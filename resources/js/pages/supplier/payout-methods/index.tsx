@@ -1,6 +1,7 @@
-import { Head } from '@inertiajs/react';
+import { Head, router } from '@inertiajs/react';
 import { CreditCard } from 'lucide-react';
 import { useState } from 'react';
+import PayoutMethodController from '@/actions/App/Http/Controllers/Supplier/PayoutMethodController';
 import PageContainer from '@/components/page-container';
 import PageHeader from '@/components/page-header';
 import EmptyState from '@/components/states/empty-state';
@@ -16,6 +17,8 @@ type Method = {
     type_label: string;
     label: string;
     masked_number: string;
+    bank_name: string | null;
+    branch_name: string | null;
     is_default: boolean;
     is_active: boolean;
     status_label: string;
@@ -78,6 +81,14 @@ export default function SupplierPayoutMethodsIndex({
                                             {method.type_label} ·{' '}
                                             {method.masked_number}
                                         </div>
+                                        {method.bank_name && (
+                                            <div className="text-muted-foreground text-xs">
+                                                {method.bank_name}
+                                                {method.branch_name
+                                                    ? ` · ${method.branch_name}`
+                                                    : ''}
+                                            </div>
+                                        )}
                                     </div>
                                     {method.is_default && (
                                         <StatusPill
@@ -105,6 +116,25 @@ export default function SupplierPayoutMethodsIndex({
                                     >
                                         {t('supplier.payout_methods.edit')}
                                     </Button>
+                                    {!method.is_default && (
+                                        <Button
+                                            variant="outline"
+                                            size="sm"
+                                            onClick={() =>
+                                                router.post(
+                                                    PayoutMethodController.setDefault.url(
+                                                        method.id,
+                                                    ),
+                                                    {},
+                                                    { preserveScroll: true },
+                                                )
+                                            }
+                                        >
+                                            {t(
+                                                'supplier.payout_methods.make_default',
+                                            )}
+                                        </Button>
+                                    )}
                                     <Button
                                         variant="ghost"
                                         size="sm"

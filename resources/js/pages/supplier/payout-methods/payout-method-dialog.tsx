@@ -15,6 +15,15 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Spinner } from '@/components/ui/spinner';
 import { useTranslation } from '@/hooks/use-translation';
+import BankFields from '@/components/payout/bank-fields';
+import {
+    branches as bankBranches,
+    index as bankIndex,
+} from '@/routes/supplier/banks';
+import {
+    children as locationChildren,
+    divisions as locationDivisions,
+} from '@/routes/supplier/locations';
 
 const controlClass =
     'border-input bg-background focus-visible:ring-ring w-full rounded-lg border px-3 py-2 text-sm focus-visible:ring-2 focus-visible:outline-none';
@@ -122,6 +131,25 @@ export default function PayoutMethodDialog({
                                 <InputError message={errors.label} />
                             </div>
 
+                            {selectedType === 'bank_account' && (
+                                <BankFields
+                                    banksUrl={bankIndex.url()}
+                                    divisionsUrl={locationDivisions.url()}
+                                    districtsUrlFor={(divisionSourceId) =>
+                                        locationChildren.url([
+                                            'division',
+                                            divisionSourceId,
+                                        ])
+                                    }
+                                    branchesUrlFor={(bankCode, districtId) =>
+                                        bankBranches.url(bankCode, {
+                                            query: { district_id: districtId },
+                                        })
+                                    }
+                                    errors={errors}
+                                />
+                            )}
+
                             {fields.map((field) => (
                                 <div key={field} className="grid gap-2">
                                     <Label htmlFor={`payout-${field}`}>
@@ -129,12 +157,36 @@ export default function PayoutMethodDialog({
                                             `supplier.payout_methods.fields.${field}`,
                                         )}
                                     </Label>
-                                    <Input
-                                        id={`payout-${field}`}
-                                        name={`details[${field}]`}
-                                        required
-                                        maxLength={120}
-                                    />
+                                    {field === 'account_type' ? (
+                                        <select
+                                            id={`payout-${field}`}
+                                            name={`details[${field}]`}
+                                            required
+                                            className={controlClass}
+                                            defaultValue=""
+                                        >
+                                            <option value="" disabled>
+                                                {t('common.actions.select')}
+                                            </option>
+                                            <option value="savings">
+                                                {t(
+                                                    'supplier.payout_methods.account_types.savings',
+                                                )}
+                                            </option>
+                                            <option value="current">
+                                                {t(
+                                                    'supplier.payout_methods.account_types.current',
+                                                )}
+                                            </option>
+                                        </select>
+                                    ) : (
+                                        <Input
+                                            id={`payout-${field}`}
+                                            name={`details[${field}]`}
+                                            required
+                                            maxLength={120}
+                                        />
+                                    )}
                                     <InputError
                                         message={
                                             errors[`details.${field}`] ??
@@ -143,6 +195,22 @@ export default function PayoutMethodDialog({
                                     />
                                 </div>
                             ))}
+
+                            {fields.includes('account_number') ? (
+                                <div className="grid gap-2">
+                                    <Label htmlFor="payout-confirm-account-number">
+                                        {t(
+                                            'supplier.payout_methods.fields.confirm_account_number',
+                                        )}
+                                    </Label>
+                                    <Input
+                                        id="payout-confirm-account-number"
+                                        name="details[confirm_account_number]"
+                                        required
+                                        maxLength={120}
+                                    />
+                                </div>
+                            ) : null}
 
                             <label className="flex items-center gap-2 text-sm">
                                 <input
