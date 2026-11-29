@@ -535,7 +535,7 @@ class SettleStorefrontProfit
         $deliveryTax = $order->delivery_tax ?? Money::zero($order->delivery->currency);
 
         return [
-            'formula' => 'final_selling_price - delivery_charge - wholesale_price - tax - banij_fees',
+            'formula' => 'final_selling_price - calculated_wholesale_price - delivery_charge - tax - banij_fees',
             'customer_total' => $order->total->toDecimal(),
             'discount' => $order->discount->toDecimal(),
             'product_tax_added' => $order->tax->toDecimal(),
@@ -546,7 +546,7 @@ class SettleStorefrontProfit
             'tax_not_owned' => $totals['tax']->toDecimal(),
             'banij_fees' => $totals['fees']->toDecimal(),
             'net_product_selling' => $totals['goods']->toDecimal(),
-            'product_base_price_total' => $totals['cost']?->toDecimal(),
+            'calculated_wholesale_price_total' => $totals['cost']?->toDecimal(),
             'banij_receivable' => $totals['banij_receivable']?->toDecimal(),
             'partner_profit' => $totals['profit']?->toDecimal(),
             'lines' => array_map(fn (array $line) => [
@@ -555,7 +555,7 @@ class SettleStorefrontProfit
                 'quantity' => $line['quantity'],
                 'returned' => $line['returned'],
                 'net_selling' => $line['selling']->toDecimal(),
-                'product_base_price' => $line['cost']?->toDecimal(),
+                'calculated_wholesale_price' => $line['cost']?->toDecimal(),
                 'unproven' => $line['unproven'],
             ], $lines),
         ];

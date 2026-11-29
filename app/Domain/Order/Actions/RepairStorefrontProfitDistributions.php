@@ -72,11 +72,11 @@ use Throwable;
  */
 class RepairStorefrontProfitDistributions
 {
-    public const FORMULA_VERSION = '2026-11-29';
+    public const FORMULA_VERSION = 'wholesale-price-v1';
 
     public const CAUSE = 'formula_restatement';
 
-    public const REASON = 'Corrects the old Storefront profit formula (2026-11-29): final selling price less the delivery charge, the Partner base cost and tax. This is not a product return.';
+    public const REASON = 'Corrects the old Storefront profit formula (wholesale-price-v1): final selling price less the frozen calculated wholesale price, the delivery charge and tax. This is not a product return.';
 
     /** @var list<string> */
     public const COUNTS = ['scanned', 'already_correct', 'over_credited', 'under_credited', 'unresolved', 'skipped', 'technical_failures'];
@@ -295,8 +295,8 @@ class RepairStorefrontProfitDistributions
 
         foreach ($lines as $line) {
             if ($line['cost'] === null || $line['basis'] === PartnerStorefrontProfitLine::BASIS_CATALOGUE_WHOLESALE_PRICE) {
-                // Only today's catalogue could price it: never a frozen cost.
-                $unresolved[] = 'missing_base_cost';
+                // No order-time wholesale value: never today's catalogue price.
+                $unresolved[] = 'missing_wholesale_snapshot';
             }
         }
 
@@ -306,7 +306,7 @@ class RepairStorefrontProfitDistributions
         $figures += [
             'final_selling_price' => $totals['selling']->toDecimal(),
             'delivery_charge' => $totals['delivery']->toDecimal(),
-            'base_cost' => $totals['cost']?->toDecimal(),
+            'calculated_wholesale_price' => $totals['cost']?->toDecimal(),
             'tax_not_owned' => $totals['tax']->toDecimal(),
             'banij_fees' => $totals['fees']->toDecimal(),
             'correct_profit' => $totals['profit']?->toDecimal(),
@@ -325,7 +325,7 @@ class RepairStorefrontProfitDistributions
         }
 
         if ($unresolved !== [] || $totals['profit'] === null) {
-            return ['unresolved', array_values(array_unique($unresolved ?: ['missing_base_cost'])), $figures, null];
+            return ['unresolved', array_values(array_unique($unresolved ?: ['missing_wholesale_snapshot'])), $figures, null];
         }
 
         $correction = $totals['profit']->minus($net);
@@ -761,7 +761,7 @@ class RepairStorefrontProfitDistributions
             'run' => $run,
             'apply' => $options->apply,
             'formula_version' => self::FORMULA_VERSION,
-            'formula' => 'final_selling_price - delivery_charge - base_cost - tax_not_owned',
+            'formula' => 'final_selling_price - calculated_wholesale_price - delivery_charge - tax_not_owned - banij_fees',
             'counts' => $counts,
             'rows' => $rows,
         ], JSON_PRETTY_PRINT));
@@ -773,7 +773,7 @@ class RepairStorefrontProfitDistributions
         }
 
         fputcsv($csv, [
-            'order', 'store', 'partner', 'old_formula', 'final_selling_price', 'delivery_charge', 'base_cost', 'tax_not_owned',
+            'order', 'store', 'partner', 'old_formula', 'final_selling_price', 'delivery_charge', 'calculated_wholesale_price', 'tax_not_owned',
             'correct_profit', 'net_distributed', 'required', 'available_withdrawable', 'would_be_owed', 'classification', 'reasons',
             'credited', 'debited', 'owed', 'failure',
         ]);
@@ -782,7 +782,7 @@ class RepairStorefrontProfitDistributions
             $figures = $row['figures'];
             fputcsv($csv, [
                 $row['order'], $row['store'], $row['partner'], $row['old_formula'],
-                $figures['final_selling_price'] ?? '', $figures['delivery_charge'] ?? '', $figures['base_cost'] ?? '', $figures['tax_not_owned'] ?? '',
+                $figures['final_selling_price'] ?? '', $figures['delivery_charge'] ?? '', $figures['calculated_wholesale_price'] ?? '', $figures['tax_not_owned'] ?? '',
                 $figures['correct_profit'] ?? '', $figures['net_distributed'] ?? '', $figures['required'] ?? '', $figures['available_withdrawable'] ?? '', $figures['owed'] ?? '',
                 $row['classification'], implode('|', $row['reasons']),
                 $row['effects']['credited'], $row['effects']['debited'], $row['effects']['owed'], $row['failure'],

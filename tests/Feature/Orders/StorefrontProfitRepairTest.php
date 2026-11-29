@@ -229,7 +229,7 @@ describe('the correction', function () {
         expect($row['classification'])->toBe('over_credited')
             ->and($row['figures']['final_selling_price'])->toBe('2700.00')
             ->and($row['figures']['delivery_charge'])->toBe('100.00')
-            ->and($row['figures']['base_cost'])->toBe('1500.00')
+            ->and($row['figures']['calculated_wholesale_price'])->toBe('1500.00')
             ->and($row['figures']['correct_profit'])->toBe('1100.00')
             ->and($row['figures']['net_distributed'])->toBe('1200.00')
             ->and($row['figures']['required'])->toBe('-100.00')
@@ -487,7 +487,7 @@ describe('idempotency and safety', function () {
         $row = profitRepairRow(profitRepairRun(), $order);
 
         expect($row['classification'])->toBe('unresolved')
-            ->and($row['reasons'])->toContain('missing_base_cost')
+            ->and($row['reasons'])->toContain('missing_wholesale_snapshot')
             ->and($row['effects'])->toBe(['credited' => '0.00', 'debited' => '0.00', 'owed' => '0.00'])
             ->and(profitRepairNet($order))->toBe('1200.00');
     });
