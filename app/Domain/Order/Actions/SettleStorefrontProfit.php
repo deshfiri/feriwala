@@ -68,6 +68,8 @@ use Throwable;
  */
 class SettleStorefrontProfit
 {
+    public const RESTATEMENT_REASON = 'Partner profit restated on 2026-11-29: final selling price less the delivery charge, the wholesale price and tax. The delivery charge credited to the Partner before is taken back.';
+
     public function __construct(
         protected DatabaseManager $database,
         protected StorefrontProfitCalculator $calculator,
@@ -522,12 +524,12 @@ class SettleStorefrontProfit
 
     /**
      * The whole calculation, frozen with the profit so it can be shown and
-     * checked: what the customer pays, what is tax, the Partner base cost (the
-     * wholesale price) Banij keeps, the delivery charge that goes to the Partner,
-     * and the Partner's profit.
+     * checked: the final selling price (delivery included once), the delivery
+     * charge, the tax and the Partner base cost (the wholesale price) taken out
+     * of it once each, what Banij keeps and the Partner's profit.
      *
      * @param  list<array{item: OrderItem, basis: string, quantity: int, returned: int, selling: Money, cost: Money|null, profit: Money|null, unproven: string|null}>  $lines
-     * @param  array{selling: Money, cost: Money|null, delivery: Money, profit: Money|null, banij_receivable: Money|null}  $totals
+     * @param  array{selling: Money, goods: Money, delivery: Money, tax: Money, cost: Money|null, profit: Money|null, banij_receivable: Money|null}  $totals
      * @return array<string, mixed>
      */
     protected function breakdown(Order $order, array $lines, array $totals): array
@@ -535,14 +537,16 @@ class SettleStorefrontProfit
         $deliveryTax = $order->delivery_tax ?? Money::zero($order->delivery->currency);
 
         return [
-            'formula' => 'net_goods_selling - wholesale_price + delivery_charge',
+            'formula' => 'final_selling_price - delivery_charge - wholesale_price - tax',
             'customer_total' => $order->total->toDecimal(),
             'discount' => $order->discount->toDecimal(),
             'product_tax_added' => $order->tax->toDecimal(),
             'product_tax_included' => $order->tax_included->toDecimal(),
-            'delivery_charge_to_partner' => $totals['delivery']->toDecimal(),
+            'final_selling_price' => $totals['selling']->toDecimal(),
+            'delivery_charge' => $totals['delivery']->toDecimal(),
             'delivery_tax' => $deliveryTax->toDecimal(),
-            'net_product_selling' => $totals['selling']->toDecimal(),
+            'tax_not_owned' => $totals['tax']->toDecimal(),
+            'net_product_selling' => $totals['goods']->toDecimal(),
             'product_base_price_total' => $totals['cost']?->toDecimal(),
             'banij_receivable' => $totals['banij_receivable']?->toDecimal(),
             'partner_profit' => $totals['profit']?->toDecimal(),
@@ -835,6 +839,7 @@ class SettleStorefrontProfit
         }
 
         $sequence = $profit->reversals()->count() + 1;
+        [$cause, $reason] = $this->reversalCause($order);
 
         /** @var PartnerStorefrontProfitReversal $reversal */
         $reversal = PartnerStorefrontProfitReversal::create([
@@ -842,12 +847,38 @@ class SettleStorefrontProfit
             'currency_code' => $profit->currency_code,
             'amount' => $due,
             'status' => PartnerStorefrontProfitReversal::STATUS_OWED,
-            'cause' => $order->cancelled_at !== null ? 'cancellation' : 'return',
+            'cause' => $cause,
             'idempotency_key' => 'partner-storefront-profit-reversal:'.$order->public_id.':'.$sequence,
-            'reason' => 'Units of this order came back after its profit was credited.',
+            'reason' => $reason,
         ]);
 
         $this->postReversal($profit, $reversal);
+    }
+
+    /**
+     * Why a credited profit shrank: the order was cancelled, units came back,
+     * or — with neither — the profit was worked out again under a corrected
+     * formula (2026-11-29: the delivery charge is taken off the Partner, never
+     * paid to them).
+     *
+     * @return array{0: string, 1: string} cause, reason
+     */
+    protected function reversalCause(Order $order): array
+    {
+        if ($order->cancelled_at !== null) {
+            return ['cancellation', 'Units of this order came back after its profit was credited.'];
+        }
+
+        $unitsCameBack = PartnerStorefrontProfitLine::query()
+            ->whereIn('order_item_id', $order->items()->select('id'))
+            ->where('returned_quantity', '>', 0)
+            ->exists();
+
+        if ($unitsCameBack) {
+            return ['return', 'Units of this order came back after its profit was credited.'];
+        }
+
+        return ['formula_restatement', self::RESTATEMENT_REASON];
     }
 
     /**

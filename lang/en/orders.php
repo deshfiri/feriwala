@@ -918,9 +918,9 @@ return [
         ],
         'profit' => [
             'title' => 'Partner profit',
-            'net_selling' => 'Net product selling',
+            'net_selling' => 'Final selling price (incl. delivery)',
             'product_base_price' => 'Partner base cost (wholesale price)',
-            'delivery_charge' => 'Delivery charge (to the Partner)',
+            'delivery_charge' => 'Delivery charge (Banij\'s, taken out of the selling price)',
             'partner_profit' => 'Partner profit',
             'banij_receivable' => 'Banij receivable',
             'unproven' => 'A product cost cannot be proven: the profit will wait for review.',

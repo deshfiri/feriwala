@@ -24,9 +24,11 @@ use App\Domain\Order\Enums\OrderDeliveryStatus;
 use App\Domain\Order\Enums\OrderStatusChangeSource;
 use App\Domain\Order\Enums\StorefrontProfitStatus;
 use App\Domain\Order\Models\Order;
+use App\Domain\Order\Models\OrderItem;
 use App\Domain\Order\Models\PartnerStorefrontProfit;
 use App\Domain\Order\Models\PartnerStorefrontProfitLine;
 use App\Domain\Order\Models\PartnerStorefrontProfitReversal;
+use App\Domain\Order\Queries\StorefrontProfitCalculator;
 use App\Domain\Package\Enums\PackageFeature;
 use App\Domain\Settings\Enums\SettingType;
 use App\Domain\Settings\SettingsRepository;
@@ -413,7 +415,7 @@ describe('who earns, and how much', function () {
 });
 
 describe('the formula and its breakdown', function () {
-    it('gives the Partner the margin over the wholesale price and the delivery charge', function (int $quantity, int $deliveryFee, string $delivery, string $customerTotal, string $base, string $banij, string $partner) {
+    it('takes the delivery charge out of the final selling price once, and gives Banij the base cost plus it', function (int $quantity, int $deliveryFee, string $delivery, string $customerTotal, string $base, string $banij, string $partner) {
         FeeRule::query()->where('fee_type', FeeType::WebsiteDelivery->value)->delete();
         websiteTestFee(FeeType::WebsiteDelivery, $deliveryFee);
         [$account, $website] = storefrontProfitPartner(AccountType::Conditional, '1500.00');
@@ -435,19 +437,68 @@ describe('the formula and its breakdown', function () {
         storefrontProfitConfirmCod($order);
 
         $profit = storefrontProfitOf($order);
-        expect($profit->breakdown['customer_total'])->toBe($customerTotal)
-            ->and($profit->breakdown['delivery_charge_to_partner'])->toBe($delivery)
-            ->and($profit->breakdown['product_base_price_total'])->toBe($base)
-            ->and($profit->breakdown['banij_receivable'])->toBe($banij)
-            ->and($profit->breakdown['partner_profit'])->toBe($partner)
-            ->and($profit->profit_amount->toDecimal())->toBe($partner);
+        $breakdown = $profit->breakdown;
+        $money = fn (string $amount) => Money::fromDecimal($amount, Currency::BDT);
+
+        // The delivery charge is in the final selling price exactly once (it is
+        // the customer's total, which counts it once) and comes out once.
+        expect($breakdown['customer_total'])->toBe($customerTotal)
+            ->and($breakdown['formula'])->toBe('final_selling_price - delivery_charge - wholesale_price - tax')
+            ->and($breakdown['final_selling_price'])->toBe($customerTotal)
+            ->and($profit->selling_amount->toDecimal())->toBe($customerTotal)
+            ->and($breakdown['delivery_charge'])->toBe($delivery)
+            ->and($breakdown['tax_not_owned'])->toBe('0.00')
+            ->and($breakdown['product_base_price_total'])->toBe($base)
+            ->and($breakdown['banij_receivable'])->toBe($banij)
+            ->and($breakdown['partner_profit'])->toBe($partner)
+            ->and($profit->profit_amount->toDecimal())->toBe($partner)
+            ->and($money($customerTotal)->minus($money($delivery))->minus($money($base))->toDecimal())->toBe($partner)
+            ->and($money($partner)->plus($money($banij))->plus($money($breakdown['tax_not_owned']))->toDecimal())->toBe($customerTotal);
     })->with([
-        '৳1,500 sold, ৳1,000 base, ৳100 delivery' => [1, 10000, '100.00', '1600.00', '1000.00', '1000.00', '600.00'],
-        'no delivery charge' => [1, 0, '0.00', '1500.00', '1000.00', '1000.00', '500.00'],
-        'two units, ৳100 delivery' => [2, 10000, '100.00', '3100.00', '2000.00', '2000.00', '1100.00'],
+        '৳1,600 final with ৳100 delivery, ৳1,000 base' => [1, 10000, '100.00', '1600.00', '1000.00', '1100.00', '500.00'],
+        'free delivery: ৳1,500 final, ৳1,000 base' => [1, 0, '0.00', '1500.00', '1000.00', '1000.00', '500.00'],
+        'two units, ৳3,100 final with ৳100 delivery' => [2, 10000, '100.00', '3100.00', '2000.00', '2100.00', '1000.00'],
     ]);
 
-    it('gives no delivery charge on an order whose every unit came back', function () {
+    it('keeps final selling = Partner profit + Banij receivable + tax, with delivery in it once', function (array $lineFigures, string $delivery, ?string $deliveryTax, string $deliveryTaxMode, string $final, string $tax, string $profit, string $banij) {
+        $money = fn (string $amount) => Money::fromDecimal($amount, Currency::BDT);
+        $order = (new Order)->forceFill([
+            'currency_code' => 'BDT', 'delivery' => $money($delivery),
+            'delivery_tax' => $deliveryTax === null ? null : $money($deliveryTax), 'delivery_tax_mode' => $deliveryTaxMode,
+        ]);
+        $lines = array_map(fn (array $figures) => [
+            'item' => (new OrderItem)->forceFill(['currency_code' => 'BDT', 'tax' => $money($figures['tax']), 'tax_included' => $money($figures['included'])]),
+            'basis' => PartnerStorefrontProfitLine::BASIS_WHOLESALE_PRICE, 'quantity' => 1, 'returned' => 0,
+            'selling' => $money($figures['goods']), 'cost' => $money($figures['cost']), 'profit' => null, 'unproven' => null,
+        ], $lineFigures);
+
+        $totals = app(StorefrontProfitCalculator::class)->totals($order, $lines);
+
+        expect($totals['selling']->toDecimal())->toBe($final)
+            ->and($totals['delivery']->toDecimal())->toBe($delivery)
+            ->and($totals['tax']->toDecimal())->toBe($tax)
+            ->and($totals['profit']?->toDecimal())->toBe($profit)
+            ->and($totals['banij_receivable']?->toDecimal())->toBe($banij)
+            // The invariant.
+            ->and($totals['profit']?->plus($totals['banij_receivable'] ?? Money::zero(Currency::BDT))->plus($totals['tax'])->toDecimal())->toBe($final)
+            // Delivery once in, once out.
+            ->and($totals['selling']->minus($totals['goods'])->minus($totals['tax'])->toDecimal())->toBe($delivery)
+            ->and($totals['selling']->minus($totals['delivery'])->minus($totals['cost'] ?? Money::zero(Currency::BDT))->minus($totals['tax'])->toDecimal())->toBe($profit);
+    })->with([
+        // ৳10 final, ৳1 delivery inside it, ৳5 base: Partner ৳4, Banij ৳6.
+        'the owner\'s example' => [[['goods' => '9.00', 'tax' => '0.00', 'included' => '0.00', 'cost' => '5.00']], '1.00', null, 'exclusive', '10.00', '0.00', '4.00', '6.00'],
+        'the owner\'s example, free delivery' => [[['goods' => '10.00', 'tax' => '0.00', 'included' => '0.00', 'cost' => '5.00']], '0.00', null, 'exclusive', '10.00', '0.00', '5.00', '5.00'],
+        // Tax inside one line's price, tax added on another and on the delivery:
+        // ৳1,150 + ৳400 + ৳100 + ৳60 + ৳15 = ৳1,725, the customer's total.
+        'product and delivery tax' => [[
+            ['goods' => '1000.00', 'tax' => '0.00', 'included' => '150.00', 'cost' => '600.00'],
+            ['goods' => '400.00', 'tax' => '60.00', 'included' => '0.00', 'cost' => '300.00'],
+        ], '100.00', '15.00', 'exclusive', '1725.00', '225.00', '500.00', '1000.00'],
+        // Tax already inside the delivery charge is not counted a second time.
+        'tax inside the delivery charge' => [[['goods' => '1000.00', 'tax' => '0.00', 'included' => '0.00', 'cost' => '600.00']], '100.00', '13.04', 'inclusive', '1100.00', '0.00', '400.00', '700.00'],
+    ]);
+
+    it('takes no delivery charge off an order whose every unit came back', function () {
         FeeRule::query()->where('fee_type', FeeType::WebsiteDelivery->value)->delete();
         websiteTestFee(FeeType::WebsiteDelivery, 10000);
         [$account, $website] = storefrontProfitPartner(AccountType::NonConditional);
@@ -466,7 +517,7 @@ describe('the formula and its breakdown', function () {
 
         app(SettleStorefrontProfit::class)->sync($order->refresh());
 
-        expect(storefrontProfitOf($order)->breakdown['delivery_charge_to_partner'])->toBe('0.00')
+        expect(storefrontProfitOf($order)->breakdown['delivery_charge'])->toBe('0.00')
             ->and(storefrontProfitOf($order)->profit_amount->toDecimal())->toBe('0.00');
     });
 });

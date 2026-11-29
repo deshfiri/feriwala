@@ -2086,6 +2086,32 @@ Partner's `available` units.
 - Review still applies to a profit below zero, a collection that differs from the order total, a
   possible duplicate credit, and an unproven Delivered time.
 
+### Amendment, 2026-11-29 — selling price is the final total; the delivery charge is Banij's
+
+**Decided by the owner on 2026-11-29.** Supersedes the first bullet of the 2026-11-28 amendment
+above. The wholesale base cost and the top-up mechanism from that amendment stand.
+
+- In Banij, **selling price** means the **final customer selling total**, and it already includes
+  the delivery charge.
+- **Partner profit = final selling price − delivery charge − Partner base cost − tax.** The tax is
+  every tax not owned by the Partner: product tax, added or inside the price, and tax added on top
+  of the delivery charge.
+- **Banij receivable = Partner base cost + delivery charge** (+ any Banij-owned fee).
+- **Invariant:** final selling price = Partner profit + Banij receivable + separately owned tax and
+  fees. The delivery charge is in the final selling price exactly once and is deducted from the
+  Partner exactly once. It is deducted only when the order has one and at least one unit was kept.
+- Example: ৳10 final selling price with ৳1 delivery inside it and ৳5 base → Partner ৳4, Banij
+  ৳6. Free delivery: ৳10 final selling price, ৳5 base → Partner ৳5, Banij ৳5.
+- The profit row's `selling_amount` and the breakdown's `final_selling_price` hold the final
+  selling price. `net_product_selling` keeps the goods-only figure.
+- A profit that comes out below zero goes to review, as before. Nothing is debited on a guess.
+- **Already-credited orders.** These include any order topped up under the 2026-11-28 formula,
+  which paid the delivery charge to the Partner on top. `storefront:reconcile-history --apply`
+  works them out again. The amount credited above the corrected profit is taken back as a
+  compensating debit with cause `formula_restatement`. It is never an edit or a deletion. When the
+  Wallet cannot carry the debit, it stays owed, as any reversal does. A second run takes nothing
+  more.
+
 ### Amendment, 2026-11-28 — a delivered cash-on-delivery order is paid
 
 **Decided by the owner on 2026-11-28.**
