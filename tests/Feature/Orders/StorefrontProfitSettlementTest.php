@@ -443,7 +443,7 @@ describe('the formula and its breakdown', function () {
         // The delivery charge is in the final selling price exactly once (it is
         // the customer's total, which counts it once) and comes out once.
         expect($breakdown['customer_total'])->toBe($customerTotal)
-            ->and($breakdown['formula'])->toBe('final_selling_price - delivery_charge - wholesale_price - tax')
+            ->and($breakdown['formula'])->toBe('final_selling_price - delivery_charge - wholesale_price - tax - banij_fees')
             ->and($breakdown['final_selling_price'])->toBe($customerTotal)
             ->and($profit->selling_amount->toDecimal())->toBe($customerTotal)
             ->and($breakdown['delivery_charge'])->toBe($delivery)
@@ -460,10 +460,10 @@ describe('the formula and its breakdown', function () {
         'two units, ৳3,100 final with ৳100 delivery' => [2, 10000, '100.00', '3100.00', '2000.00', '2100.00', '1000.00'],
     ]);
 
-    it('keeps final selling = Partner profit + Banij receivable + tax, with delivery in it once', function (array $lineFigures, string $delivery, ?string $deliveryTax, string $deliveryTaxMode, string $final, string $tax, string $profit, string $banij) {
+    it('keeps final selling = Partner profit + Banij receivable + tax, with delivery in it once', function (array $lineFigures, string $delivery, ?string $deliveryTax, string $deliveryTaxMode, string $final, string $tax, string $profit, string $banij, string $codFee = '0.00') {
         $money = fn (string $amount) => Money::fromDecimal($amount, Currency::BDT);
         $order = (new Order)->forceFill([
-            'currency_code' => 'BDT', 'delivery' => $money($delivery),
+            'currency_code' => 'BDT', 'delivery' => $money($delivery), 'cod_fee' => $money($codFee),
             'delivery_tax' => $deliveryTax === null ? null : $money($deliveryTax), 'delivery_tax_mode' => $deliveryTaxMode,
         ]);
         $lines = array_map(fn (array $figures) => [
@@ -482,8 +482,9 @@ describe('the formula and its breakdown', function () {
             // The invariant.
             ->and($totals['profit']?->plus($totals['banij_receivable'] ?? Money::zero(Currency::BDT))->plus($totals['tax'])->toDecimal())->toBe($final)
             // Delivery once in, once out.
-            ->and($totals['selling']->minus($totals['goods'])->minus($totals['tax'])->toDecimal())->toBe($delivery)
-            ->and($totals['selling']->minus($totals['delivery'])->minus($totals['cost'] ?? Money::zero(Currency::BDT))->minus($totals['tax'])->toDecimal())->toBe($profit);
+            ->and($totals['selling']->minus($totals['goods'])->minus($totals['tax'])->minus($totals['fees'])->toDecimal())->toBe($delivery)
+            ->and($totals['selling']->minus($totals['delivery'])->minus($totals['cost'] ?? Money::zero(Currency::BDT))->minus($totals['tax'])->minus($totals['fees'])->toDecimal())->toBe($profit)
+            ->and($totals['fees']->toDecimal())->toBe($codFee);
     })->with([
         // ৳10 final, ৳1 delivery inside it, ৳5 base: Partner ৳4, Banij ৳6.
         'the owner\'s example' => [[['goods' => '9.00', 'tax' => '0.00', 'included' => '0.00', 'cost' => '5.00']], '1.00', null, 'exclusive', '10.00', '0.00', '4.00', '6.00'],
@@ -496,6 +497,8 @@ describe('the formula and its breakdown', function () {
         ], '100.00', '15.00', 'exclusive', '1725.00', '225.00', '500.00', '1000.00'],
         // Tax already inside the delivery charge is not counted a second time.
         'tax inside the delivery charge' => [[['goods' => '1000.00', 'tax' => '0.00', 'included' => '0.00', 'cost' => '600.00']], '100.00', '13.04', 'inclusive', '1100.00', '0.00', '400.00', '700.00'],
+        // A cash-on-delivery fee is Banij's: in the final price, out of the profit.
+        'a cash-on-delivery fee' => [[['goods' => '1000.00', 'tax' => '0.00', 'included' => '0.00', 'cost' => '600.00']], '100.00', null, 'exclusive', '1120.00', '0.00', '400.00', '720.00', '20.00'],
     ]);
 
     it('takes no delivery charge off an order whose every unit came back', function () {

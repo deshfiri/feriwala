@@ -21,8 +21,8 @@ use Illuminate\Support\Facades\DB;
 /**
  * What a Partner earns on a Storefront order (D40, amended 2026-11-29):
  *
- *     Partner profit   = final selling price − delivery charge − Partner base cost − tax
- *     Banij receivable = Partner base cost + delivery charge
+ *     Partner profit   = final selling price − delivery charge − Partner base cost − tax − Banij fees
+ *     Banij receivable = Partner base cost + delivery charge + Banij fees
  *
  * The **final selling price** is what the customer pays and already includes
  * the delivery charge, so the delivery charge is in it once and taken off the
@@ -64,18 +64,19 @@ class StorefrontProfitCalculator
      *   - `selling` — the **final selling price**, what the customer pays for
      *     what they kept: the goods after discount, the delivery charge and the
      *     tax, so the delivery charge is in it exactly once;
-     *   - `goods`, `delivery` and `tax` — its parts; the tax is product tax
-     *     (added or inside the price) plus tax added on top of the delivery
+     *   - `goods`, `delivery`, `tax` and `fees` — its parts; the tax is product
+     *     tax (added or inside the price) plus tax added on top of the delivery
      *     charge, and is owned by neither the Partner nor Banij's receivable;
+     *     the fees are Banij's own (the cash-on-delivery fee);
      *   - `cost` — the Partner base cost;
-     *   - `profit` = selling − delivery − cost − tax;
-     *   - `banij_receivable` = cost + delivery.
+     *   - `profit` = selling − delivery − cost − tax − fees;
+     *   - `banij_receivable` = cost + delivery + fees.
      *
      * So selling = profit + banij_receivable + tax, always. Null cost, profit and
      * receivable only when a line's product no longer exists at all.
      *
      * @param  list<array{item: OrderItem, basis: string, quantity: int, returned: int, selling: Money, cost: Money|null, profit: Money|null, unproven: string|null}>  $lines
-     * @return array{selling: Money, goods: Money, delivery: Money, tax: Money, cost: Money|null, profit: Money|null, banij_receivable: Money|null}
+     * @return array{selling: Money, goods: Money, delivery: Money, tax: Money, fees: Money, cost: Money|null, profit: Money|null, banij_receivable: Money|null}
      */
     public function totals(Order $order, array $lines): array
     {
@@ -116,16 +117,21 @@ class StorefrontProfitCalculator
             }
         }
 
-        $selling = $goods->plus($delivery)->plus($tax);
+        // A fee the customer paid Banij on top (the cash-on-delivery fee) is in
+        // the final selling price and is Banij's, like the delivery charge.
+        $fees = $kept > 0 && $order->cod_fee->isPositive() ? $order->cod_fee : Money::zero($currency);
+
+        $selling = $goods->plus($delivery)->plus($tax)->plus($fees);
 
         return [
             'selling' => $selling,
             'goods' => $goods,
             'delivery' => $delivery,
             'tax' => $tax,
+            'fees' => $fees,
             'cost' => $proven ? $cost : null,
-            'profit' => $proven ? $selling->minus($delivery)->minus($cost)->minus($tax) : null,
-            'banij_receivable' => $proven ? $cost->plus($delivery) : null,
+            'profit' => $proven ? $selling->minus($delivery)->minus($cost)->minus($tax)->minus($fees) : null,
+            'banij_receivable' => $proven ? $cost->plus($delivery)->plus($fees) : null,
         ];
     }
 

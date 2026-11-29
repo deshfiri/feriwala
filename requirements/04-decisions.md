@@ -2106,11 +2106,28 @@ above. The wholesale base cost and the top-up mechanism from that amendment stan
   selling price. `net_product_selling` keeps the goods-only figure.
 - A profit that comes out below zero goes to review, as before. Nothing is debited on a guess.
 - **Already-credited orders.** These include any order topped up under the 2026-11-28 formula,
-  which paid the delivery charge to the Partner on top. `storefront:reconcile-history --apply`
-  works them out again. The amount credited above the corrected profit is taken back as a
-  compensating debit with cause `formula_restatement`. It is never an edit or a deletion. When the
-  Wallet cannot carry the debit, it stays owed, as any reversal does. A second run takes nothing
-  more.
+  which paid the delivery charge to the Partner on top. They are corrected only by the dedicated
+  command `storefront-profit:repair-distributions`, which is a dry run unless `--apply` is given.
+  Neither the general reconciliation nor any live order event moves formula money. Those flows
+  still take back units that came back and cancelled orders, as before.
+  - The command works from each order's frozen figures and the profit's settlement record, never
+    from today's catalogue, delivery rates or Store settings:
+    correction = correct lifetime profit − net profit already distributed.
+  - **Over-credited:** one compensating Withdrawable debit, as much as the Wallet can carry without
+    going below zero. The rest is recorded owed, with cause `formula_restatement`, and the existing
+    owed-reversal sweep recovers it.
+  - **Under-credited:** one Withdrawable credit, at once, with no new 24-hour hold. It is given
+    only for a released profit whose delivery and collection are proven.
+  - **Unprovable:** reported `unresolved`, with the missing fact. Examples: a base cost that only
+    today's catalogue could give, figures that do not add up to the frozen customer total, or an
+    excess sitting in an older per-line settlement.
+  - **Waits:** an order with an open return, damage or refund is skipped until that closes.
+  - **Once only:** money moves under `storefront-profit-formula-restatement:{order}:2026-11-29`,
+    once per order per formula version. Each run is recorded in `storefront_profit_repair_runs`
+    and in append-only `storefront_profit_repair_items`, and an interrupted run resumes with
+    `--resume`.
+- A fee the customer pays Banij on top, the cash-on-delivery fee, is Banij-owned. It is in the
+  final selling price, is deducted from the Partner and is part of Banij receivable.
 
 ### Amendment, 2026-11-28 — a delivered cash-on-delivery order is paid
 

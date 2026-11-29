@@ -149,6 +149,8 @@ return [
         'credit' => 'Storefront profit for order :order',
         'reversal' => 'Storefront profit taken back — order :order',
         'top_up' => 'Storefront profit topped up — order :order',
+        'formula_restatement' => 'Old Storefront profit formula corrected (not a product return) — order :order',
+        'formula_restatement_credit' => 'Old Storefront profit formula corrected: profit still due — order :order',
     ],
 
     'empty' => 'No Storefront profits match.',
