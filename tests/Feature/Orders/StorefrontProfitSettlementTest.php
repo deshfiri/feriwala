@@ -527,6 +527,7 @@ describe('the formula and its breakdown', function () {
         storefrontProfitConfirmCod($order);
 
         expect($order->items()->sole()->product_cost?->toDecimal())->toBe($frozen)
+            ->and($order->items()->sole()->calculated_wholesale_unit_price?->multipliedBy($quantity)->toDecimal())->toBe($frozen)
             ->and(storefrontProfitOf($order)->cost_amount?->toDecimal())->toBe($frozen)
             ->and(storefrontProfitOf($order)->profit_amount?->toDecimal())->toBe($profit);
     })->with([

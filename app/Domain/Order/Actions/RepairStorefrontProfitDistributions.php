@@ -10,6 +10,7 @@ use App\Domain\Order\Data\StorefrontProfitRepairOptions;
 use App\Domain\Order\Enums\OrderSource;
 use App\Domain\Order\Enums\StorefrontProfitStatus;
 use App\Domain\Order\Models\Order;
+use App\Domain\Order\Models\OrderItem;
 use App\Domain\Order\Models\PartnerStorefrontProfit;
 use App\Domain\Order\Models\PartnerStorefrontProfitLine;
 use App\Domain\Order\Models\PartnerStorefrontProfitReversal;
@@ -26,6 +27,7 @@ use App\Domain\Wallet\Models\Wallet;
 use App\Domain\Wallet\WalletService;
 use App\Domain\Website\Models\Website;
 use App\Support\Money\Currency;
+use App\Support\Money\DecimalAmount;
 use App\Support\Money\Money;
 use Carbon\CarbonImmutable;
 use Generator;
@@ -72,14 +74,23 @@ use Throwable;
  */
 class RepairStorefrontProfitDistributions
 {
-    public const FORMULA_VERSION = 'wholesale-price-v1';
+    public const FORMULA_VERSION = 'wholesale-snapshot-v2';
+
+    /** Profits not yet credited, rebuilt before they can release. */
+    public const PENDING = [
+        StorefrontProfitStatus::AwaitingFacts,
+        StorefrontProfitStatus::Holding,
+        StorefrontProfitStatus::Blocked,
+        StorefrontProfitStatus::ReviewRequired,
+        StorefrontProfitStatus::Failed,
+    ];
 
     public const CAUSE = 'formula_restatement';
 
-    public const REASON = 'Corrects the old Storefront profit formula (wholesale-price-v1): final selling price less the frozen calculated wholesale price, the delivery charge and tax. This is not a product return.';
+    public const REASON = 'Corrects the old Storefront profit formula (wholesale-snapshot-v2): final selling price less the frozen calculated wholesale price, the delivery charge and tax. This is not a product return.';
 
     /** @var list<string> */
-    public const COUNTS = ['scanned', 'already_correct', 'over_credited', 'under_credited', 'unresolved', 'skipped', 'technical_failures'];
+    public const COUNTS = ['scanned', 'already_correct', 'over_credited', 'under_credited', 'pending_recalculated', 'unresolved', 'skipped', 'technical_failures'];
 
     /** @var list<string> */
     public const TOTALS = ['total_wallet_credit', 'total_wallet_debit', 'total_owed'];
@@ -96,6 +107,69 @@ class RepairStorefrontProfitDistributions
         protected RecordAuditLog $audit,
         protected LogManager $log,
     ) {}
+
+    /**
+     * Record the one reviewed calculated wholesale unit price for an order's
+     * single central-stock line placed before the snapshot existed. Append-only
+     * and once per line; a dry run only says what it would record.
+     *
+     * @return array{order: string, line: int, unit_price: string, recorded: bool}
+     */
+    public function backfill(string $reference, string $unitPrice, string $reason, string $evidence, bool $apply): array
+    {
+        if (mb_strlen(trim($reason)) < 10 || trim($evidence) === '') {
+            throw new InvalidArgumentException('A wholesale backfill needs --reason (at least 10 characters) and --reference.');
+        }
+
+        $unit = DecimalAmount::parse($unitPrice);
+
+        /** @var Order|null $order */
+        $order = Order::query()->where('reference', $reference)->where('source', OrderSource::Website->value)->first();
+
+        if ($order === null) {
+            throw new InvalidArgumentException("No Storefront order {$reference}.");
+        }
+
+        $lines = $order->items()->with('stockReservation')->get()
+            ->filter(fn (OrderItem $item) => $item->stockReservation?->isPartnerSourced() !== true && $item->calculated_wholesale_unit_price === null);
+
+        if ($lines->count() !== 1) {
+            throw new InvalidArgumentException("Order {$reference} has {$lines->count()} central-stock lines without a wholesale snapshot; a backfill needs exactly one.");
+        }
+
+        /** @var OrderItem $line */
+        $line = $lines->first();
+        $exists = DB::table('order_item_wholesale_backfills')->where('order_item_id', $line->id)->exists();
+
+        if ($apply && ! $exists) {
+            $this->database->transaction(function () use ($order, $line, $unit, $reason, $evidence): void {
+                DB::table('order_item_wholesale_backfills')->insertOrIgnore([
+                    'public_id' => (string) Str::ulid(),
+                    'order_item_id' => $line->id,
+                    'order_id' => $order->id,
+                    'currency_code' => $line->currency_code,
+                    'unit_price' => $unit->toDecimal(),
+                    'reason' => trim($reason),
+                    'reference' => trim($evidence),
+                    'created_at' => now(),
+                ]);
+
+                $this->audit->handle(new AuditEntry(
+                    action: 'order.wholesale_snapshot_backfilled',
+                    actorType: 'system',
+                    auditableType: OrderItem::class,
+                    auditableId: $line->id,
+                    after: ['order' => $order->reference, 'line' => $line->line_number, 'calculated_wholesale_unit_price' => $unit->toDecimal(), 'reference' => trim($evidence)],
+                    reason: trim($reason),
+                    accountId: $order->business_account_id,
+                    module: PermissionModule::Order->value,
+                    isSensitive: true,
+                ));
+            });
+        }
+
+        return ['order' => $order->reference, 'line' => $line->line_number, 'unit_price' => $unit->toDecimal(), 'recorded' => $apply && ! $exists];
+    }
 
     public static function keyFor(Order $order): string
     {
@@ -223,6 +297,10 @@ class RepairStorefrontProfitDistributions
             ->lockForUpdate()
             ->first();
 
+        if (in_array($profit->status, self::PENDING, true) && ! $profit->creditedTotal()->isPositive()) {
+            return $this->repairPending($order, $profit, $apply, $run);
+        }
+
         [$classification, $reasons, $figures, $plan] = $this->evaluate($order, $profit, $wallet, $currency);
 
         $effects = ['credited' => '0.00', 'debited' => '0.00', 'owed' => '0.00'];
@@ -241,6 +319,56 @@ class RepairStorefrontProfitDistributions
 
         if ($apply && $run !== null) {
             $this->record($run, $profit, $row, $key);
+        }
+
+        return $row;
+    }
+
+    /**
+     * A profit not yet credited: rebuilt from the frozen figures before it can
+     * release, with no Wallet movement. An unproven cost leaves it in review.
+     *
+     * @param  RepairRun|null  $run
+     * @return RepairRow
+     */
+    protected function repairPending(Order $order, PartnerStorefrontProfit $profit, bool $apply, ?object $run): array
+    {
+        $before = $profit->profit_amount?->toDecimal();
+        $lines = $this->calculator->lines($order);
+        $totals = $this->calculator->totals($order, $lines);
+        $after = $totals['profit']?->toDecimal();
+        $missing = array_values(array_unique(array_filter(array_map(fn (array $line) => $line['unproven'], $lines))));
+
+        $figures = [
+            'final_selling_price' => $totals['selling']->toDecimal(),
+            'delivery_charge' => $totals['delivery']->toDecimal(),
+            'calculated_wholesale_price' => $totals['cost']?->toDecimal(),
+            'tax_not_owned' => $totals['tax']->toDecimal(),
+            'banij_fees' => $totals['fees']->toDecimal(),
+            'correct_profit' => $after,
+            'banij_receivable' => $totals['banij_receivable']?->toDecimal(),
+            'pending_profit_before' => $before,
+            'net_distributed' => '0.00',
+            'required' => '0.00',
+        ];
+
+        [$classification, $reasons] = match (true) {
+            $after === null => ['unresolved', $missing === [] ? ['missing_wholesale_snapshot'] : $missing],
+            $after === $before => ['already_correct', []],
+            default => ['pending_recalculated', ['pending_profit_'.($before ?? 'none').'_to_'.$after]],
+        };
+
+        // Rebuild the stored figures — and so the status, which an unproven
+        // cost turns to review — only on --apply; a dry run never notifies.
+        if ($apply && $classification !== 'already_correct') {
+            $this->settle->recalculate($order);
+            $profit->refresh();
+        }
+
+        $row = $this->row($order, $profit, $classification, $reasons, $figures, null);
+
+        if ($apply && $run !== null) {
+            $this->record($run, $profit, $row, null);
         }
 
         return $row;
@@ -555,7 +683,8 @@ class RepairStorefrontProfitDistributions
                 ->where(fn (Builder $query) => $query
                     ->where('released_amount', '>', 0)
                     ->orWhere('topped_up_amount', '>', 0)
-                    ->orWhere('legacy_credited_amount', '>', 0))
+                    ->orWhere('legacy_credited_amount', '>', 0)
+                    ->orWhereIn('status', array_map(fn (StorefrontProfitStatus $status) => $status->value, self::PENDING)))
                 ->whereHas('order', fn (Builder $order) => $order
                     ->where('source', OrderSource::Website->value)
                     ->when($options->order !== null, fn (Builder $query) => $query->where('reference', $options->order))

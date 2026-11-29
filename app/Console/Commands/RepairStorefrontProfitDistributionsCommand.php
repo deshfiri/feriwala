@@ -31,7 +31,10 @@ class RepairStorefrontProfitDistributionsCommand extends Command
         {--to= : Orders placed on or before this date (Y-m-d)}
         {--limit= : At most this many profits}
         {--resume= : Continue an interrupted --apply run, by its run id}
-        {--export= : Report path inside private storage, without extension}';
+        {--export= : Report path inside private storage, without extension}
+        {--backfill-wholesale= : Reviewed one-time backfill, ORDER-REF:UNIT-PRICE, for a line placed before the wholesale snapshot}
+        {--reason= : Why the backfill figure is right (with --backfill-wholesale)}
+        {--reference= : The evidence the figure was checked against (with --backfill-wholesale)}';
 
     protected $description = 'Correct Storefront profits distributed under an older formula (dry run unless --apply)';
 
@@ -72,6 +75,17 @@ class RepairStorefrontProfitDistributionsCommand extends Command
             : 'Dry run: nothing will be written.');
 
         try {
+            $backfill = $this->stringOption('backfill-wholesale');
+
+            if ($backfill !== null) {
+                [$reference, $unit] = array_pad(explode(':', $backfill, 2), 2, '');
+                $done = $repair->backfill($reference, $unit, (string) $this->stringOption('reason'), (string) $this->stringOption('reference'), $options->apply);
+                $this->components->twoColumnDetail(
+                    "Wholesale backfill {$done['order']} line {$done['line']}",
+                    $done['unit_price'].($done['recorded'] ? ' (recorded)' : ($options->apply ? ' (already recorded)' : ' (dry run: not recorded)')),
+                );
+            }
+
             $result = $repair->run($options, $this->option('details') ? fn (string $line) => $this->line($line) : fn (string $line) => $this->output->write('.'));
         } catch (InvalidArgumentException|RuntimeException $exception) {
             $this->components->error($exception->getMessage());

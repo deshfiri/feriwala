@@ -140,7 +140,7 @@ it('debits once when two workers repair the same over-credited order', function 
     $order->items()->create([
         'line_number' => 1, 'sku' => 'PRR-'.Str::upper(Str::random(5)), 'product_name' => 'Race product', 'quantity' => 1, 'currency_code' => 'BDT',
         'unit_price' => $money('2600.00'), 'line_subtotal' => $money('2600.00'), 'discount' => $money('0.00'), 'tax' => $money('0.00'),
-        'tax_included' => $money('0.00'), 'line_total' => $money('2600.00'), 'product_cost' => $money('1500.00'),
+        'tax_included' => $money('0.00'), 'line_total' => $money('2600.00'), 'product_cost' => $money('1500.00'), 'calculated_wholesale_unit_price' => $money('1500.00'),
     ]);
     $at = CarbonImmutable::now()->subDays(3);
     foreach ([OrderDeliveryStatus::CourierAssigned, OrderDeliveryStatus::Shipped, OrderDeliveryStatus::OutForDelivery, OrderDeliveryStatus::Delivered] as $step) {

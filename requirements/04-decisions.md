@@ -2141,17 +2141,21 @@ above. The wholesale base cost and the top-up mechanism from that amendment stan
   its method is applied. For a fixed method it is the saved price. For a percentage method it is
   the base cost plus the markup, which is resolved when the price is saved. A quantity tier is
   then applied.
-- The price is frozen at placement on `order_items.product_cost` as unit price × quantity. The
-  wholesale total for settlement is that frozen figure shared down to the delivered and kept
-  quantity.
-- **Older orders:** use `product_cost`. Without it, use the order-time
-  `platform_retained_amount`. A Partner's own stock uses its FIFO purchase lots, or the one
-  purchase price paid before lots existed.
-- **Never today's catalogue price.** With no order-time value, the profit is unproven
-  (`missing_wholesale_snapshot`) and goes to review. The repair command reports it unresolved.
-- The repair command now runs as formula version `wholesale-price-v1`, with idempotency key
-  `storefront-profit-formula-restatement:{order}:wholesale-price-v1`. Any dry run under the
-  previous version is superseded.
+- **Superseded the same day (wholesale-snapshot-v2).** ORD-261125-74K2ZD4X showed that
+  `product_cost` can hold a stored figure that was never the calculated price: it held ৳350, the
+  base cost, against a calculated ৳480. That made Partner ৳300 where it should be ৳170.
+  - The price is now worked out from the pricing method at placement and frozen per unit in the
+    dedicated column `order_items.calculated_wholesale_unit_price`.
+  - The wholesale total for settlement is that unit price × the delivered and kept quantity.
+- **Older lines** without that column are settled only on a reviewed backfill. That is one
+  append-only `order_item_wholesale_backfills` row per line, recorded with
+  `storefront-profit:repair-distributions --backfill-wholesale=REF:UNIT --reason --reference`.
+  - Otherwise the line is unproven (`missing_wholesale_snapshot`) and goes to review. It is never
+    priced from `product_cost`, the base cost, or today's catalogue.
+  - A Partner's own stock still uses its FIFO purchase lots.
+- **Every pending profit is worked out again before release.** The repair command rebuilds
+  pending profits with no Wallet movement. It debits a released excess once, under
+  `storefront-profit-formula-restatement:{order}:wholesale-snapshot-v2`.
 
 ### Amendment, 2026-11-28 — a delivered cash-on-delivery order is paid
 

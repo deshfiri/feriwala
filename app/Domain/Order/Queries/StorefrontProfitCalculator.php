@@ -34,9 +34,9 @@ use Illuminate\Support\Facades\DB;
  * The **calculated wholesale price** — never the base cost and never today's
  * catalogue price. By where the units came from:
  *
- *   - Banij's central stock: the calculated wholesale price frozen on the line
- *     at placement (`order_items.product_cost` = unit price × quantity), or an
- *     older order-time `platform_retained_amount` snapshot;
+ *   - Banij's central stock: the calculated wholesale unit price frozen on the
+ *     line at placement (`order_items.calculated_wholesale_unit_price`) × the
+ *     units kept, or the one reviewed backfill for a line placed before it;
  *   - the Partner's own stock: the wholesale price they actually paid for those
  *     exact units, from the cost lots the sale took them from, first in, first
  *     out, or the one price they paid before cost lots existed;
@@ -187,17 +187,15 @@ class StorefrontProfitCalculator
         if ($item->stockReservation?->isPartnerSourced() !== true) {
             // The calculated wholesale price frozen at placement: the Product's or
             // Variant's own (fixed, or base cost + markup), at the line's quantity
-            // tier, × the quantity.
-            if ($item->product_cost !== null) {
-                return [PartnerStorefrontProfitLine::BASIS_WHOLESALE_PRICE, $this->lots->share($item->product_cost, $item->quantity, 0, $kept), null];
+            // tier. Only this dedicated snapshot — `product_cost` on older lines
+            // may hold a stored figure that was never the calculated price.
+            $unit = $item->calculated_wholesale_unit_price ?? $this->backfilledUnitPrice($item);
+
+            if ($unit !== null) {
+                return [PartnerStorefrontProfitLine::BASIS_WHOLESALE_PRICE, $this->lots->share($unit->multipliedBy($item->quantity), $item->quantity, 0, $kept), null];
             }
 
-            // An older order-time snapshot of what Banij keeps from the line.
-            if ($item->platform_retained_amount !== null) {
-                return [PartnerStorefrontProfitLine::BASIS_PLATFORM_PRICE, $this->lots->share($item->platform_retained_amount, $item->quantity, 0, $kept), null];
-            }
-
-            // Never today's mutable catalogue price.
+            // Never the base cost, never today's mutable catalogue price.
             return [PartnerStorefrontProfitLine::BASIS_WHOLESALE_PRICE, null, 'missing_wholesale_snapshot'];
         }
 
@@ -210,6 +208,17 @@ class StorefrontProfitCalculator
         [$basis, $cost] = $this->historicalSingleCost($order, $item, $kept);
 
         return $cost !== null ? [$basis, $cost, null] : [$basis, null, 'missing_wholesale_snapshot'];
+    }
+
+    /**
+     * The one reviewed calculated wholesale price finance recorded for a line
+     * placed before the snapshot existed.
+     */
+    protected function backfilledUnitPrice(OrderItem $item): ?Money
+    {
+        $row = DB::table('order_item_wholesale_backfills')->where('order_item_id', $item->id)->first(['unit_price', 'currency_code']);
+
+        return $row === null ? null : Money::fromDecimal((string) $row->unit_price, Currency::from((string) $row->currency_code));
     }
 
     /**
