@@ -13,21 +13,25 @@ use App\Domain\Order\Models\Order;
 use App\Domain\Order\Models\OrderItem;
 use App\Domain\Order\Models\OrderReturnItem;
 use App\Domain\Order\Models\PartnerStorefrontProfitLine;
+use App\Domain\Tax\Enums\TaxMode;
 use App\Support\Money\Currency;
 use App\Support\Money\Money;
 use Illuminate\Support\Facades\DB;
 
 /**
- * What a Partner earns on a Storefront order (D40, amended 2026-11-28):
+ * What a Partner earns on a Storefront order (D40, amended 2026-11-29):
  *
- *     Partner profit = net goods selling − Partner base cost + delivery charge
+ *     Partner profit   = final selling price − delivery charge − Partner base cost − tax
+ *     Banij receivable = Partner base cost + delivery charge
  *
- * The delivery charge is added only when the order has one and at least one
- * unit was kept.
+ * The **final selling price** is what the customer pays and already includes
+ * the delivery charge, so the delivery charge is in it once and taken off the
+ * Partner once. Tax belongs to neither side. Only when the order has a delivery
+ * charge and at least one unit was kept.
  *
- * **Selling side** — the line's goods after its discount (the order's discount
- * is already shared across the lines, exactly, when the order is priced) and
- * without the tax inside the price.
+ * **Per line**, the selling side is the line's goods after its discount (the
+ * order's discount is already shared across the lines, exactly, when the order
+ * is priced) and without the tax inside the price.
  *
  * **Partner base cost** is the product's **wholesale price** — what a business
  * account pays per unit — never Banij's own base cost and never the suggested
@@ -55,25 +59,38 @@ class StorefrontProfitCalculator
     ) {}
 
     /**
-     * The order's figures from its lines: selling, Partner base cost, the
-     * delivery charge that goes to the Partner, the Partner's profit and what
-     * Banij keeps. Null cost and profit only when a line's product no longer
-     * exists at all.
+     * The order's figures for the kept units:
+     *
+     *   - `selling` — the **final selling price**, what the customer pays for
+     *     what they kept: the goods after discount, the delivery charge and the
+     *     tax, so the delivery charge is in it exactly once;
+     *   - `goods`, `delivery` and `tax` — its parts; the tax is product tax
+     *     (added or inside the price) plus tax added on top of the delivery
+     *     charge, and is owned by neither the Partner nor Banij's receivable;
+     *   - `cost` — the Partner base cost;
+     *   - `profit` = selling − delivery − cost − tax;
+     *   - `banij_receivable` = cost + delivery.
+     *
+     * So selling = profit + banij_receivable + tax, always. Null cost, profit and
+     * receivable only when a line's product no longer exists at all.
      *
      * @param  list<array{item: OrderItem, basis: string, quantity: int, returned: int, selling: Money, cost: Money|null, profit: Money|null, unproven: string|null}>  $lines
-     * @return array{selling: Money, cost: Money|null, delivery: Money, profit: Money|null, banij_receivable: Money|null}
+     * @return array{selling: Money, goods: Money, delivery: Money, tax: Money, cost: Money|null, profit: Money|null, banij_receivable: Money|null}
      */
     public function totals(Order $order, array $lines): array
     {
         $currency = Currency::from($order->currency_code);
-        $selling = Money::zero($currency);
+        $goods = Money::zero($currency);
+        $tax = Money::zero($currency);
         $cost = Money::zero($currency);
         $proven = true;
         $kept = 0;
 
         foreach ($lines as $line) {
-            $selling = $selling->plus($line['selling']);
-            $kept += $line['quantity'] - $line['returned'];
+            $lineKept = $line['quantity'] - $line['returned'];
+            $goods = $goods->plus($line['selling']);
+            $tax = $tax->plus($this->lots->share($line['item']->tax->plus($line['item']->tax_included), $line['quantity'], 0, $lineKept));
+            $kept += $lineKept;
 
             if ($line['cost'] === null) {
                 $proven = false;
@@ -85,14 +102,30 @@ class StorefrontProfitCalculator
         }
 
         // Nothing kept, nothing delivered to keep: no delivery charge either.
-        $delivery = $kept > 0 && $order->delivery->isPositive() ? $order->delivery : Money::zero($currency);
+        $delivery = Money::zero($currency);
+
+        if ($kept > 0 && $order->delivery->isPositive()) {
+            $delivery = $order->delivery;
+
+            // Tax inside the delivery charge is already in it; tax added on top
+            // of it is tax, not delivery.
+            $deliveryTaxMode = TaxMode::tryFrom((string) $order->delivery_tax_mode) ?? TaxMode::default();
+
+            if ($order->delivery_tax !== null && ! $deliveryTaxMode->isInclusive()) {
+                $tax = $tax->plus($order->delivery_tax);
+            }
+        }
+
+        $selling = $goods->plus($delivery)->plus($tax);
 
         return [
             'selling' => $selling,
-            'cost' => $proven ? $cost : null,
+            'goods' => $goods,
             'delivery' => $delivery,
-            'profit' => $proven ? $selling->minus($cost)->plus($delivery) : null,
-            'banij_receivable' => $proven ? $cost : null,
+            'tax' => $tax,
+            'cost' => $proven ? $cost : null,
+            'profit' => $proven ? $selling->minus($delivery)->minus($cost)->minus($tax) : null,
+            'banij_receivable' => $proven ? $cost->plus($delivery) : null,
         ];
     }
 

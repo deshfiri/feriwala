@@ -7,8 +7,10 @@ use App\Domain\Audit\Models\AuditLog;
 use App\Domain\Billing\Enums\FeeType;
 use App\Domain\Billing\Enums\GatewayOwnership;
 use App\Domain\Billing\Enums\PaymentStatus;
+use App\Domain\Billing\Models\FeeRule;
 use App\Domain\Billing\Models\PartnerGatewayConfiguration;
 use App\Domain\Billing\Models\PartnerGatewayConfigurationVersion;
+use App\Domain\Catalog\WholesalePriceResolver;
 use App\Domain\Courier\Actions\CreateShipmentFromAllocations;
 use App\Domain\Courier\Enums\CourierProviderCode;
 use App\Domain\Courier\Jobs\IssueShipmentLabelJob;
@@ -17,6 +19,7 @@ use App\Domain\Courier\Models\ShipmentLabel;
 use App\Domain\Inventory\Actions\ReceivePartnerPurchase;
 use App\Domain\Inventory\Models\StockItem;
 use App\Domain\Inventory\Models\Warehouse;
+use App\Domain\Inventory\PartnerStockCostLots;
 use App\Domain\Order\Actions\EvaluateOrderProceedsEligibility;
 use App\Domain\Order\Actions\PlaceWebsiteOrder;
 use App\Domain\Order\Actions\ReconcileStorefrontHistory;
@@ -27,6 +30,7 @@ use App\Domain\Order\Enums\OrderDeliveryStatus;
 use App\Domain\Order\Enums\OrderStatusChangeSource;
 use App\Domain\Order\Models\Order;
 use App\Domain\Order\Models\PartnerStorefrontProfit;
+use App\Domain\Order\Queries\StorefrontProfitCalculator;
 use App\Domain\Package\Enums\PackageFeature;
 use App\Domain\Settings\Enums\SettingType;
 use App\Domain\Settings\SettingsRepository;
@@ -568,6 +572,59 @@ describe('orders credited under the earlier formula', function () {
             ->and($profit->netCredited()->toDecimal())->toBe('0.00')
             ->and($profit->status->value)->toBe('reversed')
             ->and(Wallet::query()->where('business_account_id', $account->id)->sole()->total->isNegative())->toBeFalse();
+    });
+
+    it('takes back, once, the delivery charge credited under the 2026-11-28 formula', function () {
+        FeeRule::query()->where('fee_type', FeeType::WebsiteDelivery->value)->delete();
+        websiteTestFee(FeeType::WebsiteDelivery, 10000);
+        [$account, $website] = reconcilePartner(AccountType::NonConditional);
+
+        $money = fn (string $amount) => Money::fromDecimal($amount, Currency::BDT);
+        $address = ['line1' => 'House 12', 'city' => 'Dhaka', 'country' => 'BD'];
+        [$order] = app(PlaceWebsiteOrder::class)->handle($website, new WebsiteOrderSubmission(
+            deliveryLocation: deliveryTestLocation(), reference: 'SF-DC-'.Str::upper(Str::random(6)), idempotencyKey: (string) Str::uuid(),
+            customer: new WebsiteCustomerDetails(name: 'Ayesha Rahman', mobile: '+88017'.random_int(10000000, 99999999)),
+            shippingAddress: $address, billingAddress: $address,
+            items: [['sku' => test()->product->sku, 'quantity' => 1]], claimedUnitPrices: [$money('2600.00')],
+            claimedTotals: ['subtotal' => $money('2600.00'), 'discount' => $money('0.00'), 'shipping' => $money('100.00'), 'tax' => $money('0.00'), 'grand_total' => $money('2700.00')],
+            paymentMethod: 'cod',
+        ));
+        reconcileDeliveredAgo($order);
+
+        // Credited by the 2026-11-28 code: net goods − base + delivery, so the
+        // ৳100 delivery charge was paid to the Partner on top.
+        app()->bind(StorefrontProfitCalculator::class, fn ($app) => new class($app->make(PartnerStockCostLots::class), $app->make(WholesalePriceResolver::class)) extends StorefrontProfitCalculator
+        {
+            public function totals(Order $order, array $lines): array
+            {
+                $totals = parent::totals($order, $lines);
+                $totals['profit'] = $totals['profit']?->plus($totals['delivery']);
+
+                return $totals;
+            }
+        });
+        reconcileRun();
+        expect(reconcileCredited($account))->toBe('1200.00');
+
+        app()->offsetUnset(StorefrontProfitCalculator::class);
+        $first = reconcileRun();
+        $second = reconcileRun();
+
+        // ৳2,700 final − ৳100 delivery − ৳1,500 base = ৳1,100; the ৳100 comes back once.
+        $profit = PartnerStorefrontProfit::query()->where('order_id', $order->id)->sole();
+        $reversal = $profit->reversals()->sole();
+        expect($profit->selling_amount->toDecimal())->toBe('2700.00')
+            ->and($profit->profit_amount->toDecimal())->toBe('1100.00')
+            ->and($profit->breakdown['banij_receivable'])->toBe('1600.00')
+            ->and($reversal->amount->toDecimal())->toBe('100.00')
+            ->and($reversal->cause)->toBe('formula_restatement')
+            ->and($reversal->reason)->toBe(SettleStorefrontProfit::RESTATEMENT_REASON)
+            ->and($reversal->status)->toBe('posted')
+            ->and($profit->netCredited()->toDecimal())->toBe('1100.00')
+            ->and($first['counts']['profits_topped_up'])->toBe(0)
+            ->and($second['counts']['profits_topped_up'])->toBe(0)
+            ->and(reconcileToppedUp($account))->toBe('0.00')
+            ->and(app(VerifyLedgerIntegrity::class)->problemsFor(Wallet::query()->where('business_account_id', $account->id)->sole()))->toBe([]);
     });
 });
 
