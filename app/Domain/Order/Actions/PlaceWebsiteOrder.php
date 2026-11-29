@@ -588,8 +588,13 @@ class PlaceWebsiteOrder
                 'tax' => $line->addedTax(),
                 'tax_included' => $line->includedTax(),
                 'line_total' => $line->total(),
+                // The calculated wholesale price, frozen now (D40, wholesale-snapshot-v2):
+                // what the Partner's profit is measured from, never the base cost.
+                'calculated_wholesale_unit_price' => $fromCentral
+                    ? $this->wholesalePrices->calculatedUnitPrice($line->product, $line->variant, $line->quantity)
+                    : null,
                 'product_cost' => $fromCentral
-                    ? $this->wholesalePrices->unitPrice($line->product, $line->variant, $line->quantity)->multipliedBy($line->quantity)
+                    ? $this->wholesalePrices->calculatedUnitPrice($line->product, $line->variant, $line->quantity)->multipliedBy($line->quantity)
                     : null,
 
                 // What the platform keeps, frozen now: the partner's profit is

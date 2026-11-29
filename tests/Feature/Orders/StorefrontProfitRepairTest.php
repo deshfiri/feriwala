@@ -19,6 +19,7 @@ use App\Domain\Order\Enums\OrderDeliveryStatus;
 use App\Domain\Order\Enums\OrderSource;
 use App\Domain\Order\Enums\OrderStatus;
 use App\Domain\Order\Enums\OrderStatusChangeSource;
+use App\Domain\Order\Enums\StorefrontProfitStatus;
 use App\Domain\Order\Models\Order;
 use App\Domain\Order\Models\PartnerStorefrontProfit;
 use App\Domain\Order\Models\PartnerStorefrontProfitReversal;
@@ -36,6 +37,7 @@ use App\Support\Money\Currency;
 use App\Support\Money\Money;
 use App\Support\StatusHistory\StatusChange;
 use Carbon\CarbonImmutable;
+use Database\Seeders\RolesAndPermissionsSeeder;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
@@ -50,6 +52,8 @@ use Illuminate\Support\Str;
  */
 
 beforeEach(function () {
+    // A profit sent to review tells the staff who may act on it.
+    $this->seed(RolesAndPermissionsSeeder::class);
     Storage::fake('local');
 });
 
@@ -119,7 +123,10 @@ function profitRepairOrder(array $partner, array $lines, string $delivery = '0.0
             'line_number' => $number + 1, 'sku' => 'PR-'.Str::upper(Str::random(5)), 'product_name' => 'Repair product', 'quantity' => $line['qty'],
             'currency_code' => 'BDT', 'unit_price' => $money($line['unit']), 'line_subtotal' => $lineSubtotal, 'discount' => $lineDiscount,
             'tax' => $lineTax, 'tax_included' => $money($line['included'] ?? '0.00'), 'line_total' => $lineSubtotal->minus($lineDiscount)->plus($lineTax),
-            'product_cost' => $line['cost'] === null ? null : $money($line['cost']),
+            'product_cost' => $line['cost'] === null ? null : $money($line['legacy_cost'] ?? $line['cost']),
+            'calculated_wholesale_unit_price' => array_key_exists('wholesale', $line)
+                ? ($line['wholesale'] === null ? null : $money($line['wholesale']))
+                : ($line['cost'] === null || $line['qty'] !== 1 ? null : $money($line['cost'])),
         ]);
     }
 
@@ -296,7 +303,7 @@ describe('the correction', function () {
     it('takes the delivery charge once, not per unit, on more than one unit', function () {
         $partner = profitRepairPartner();
         // ৳5,300 final, ৳100 delivery, ৳3,000 base: correct ৳2,200.
-        $order = profitRepairOrder($partner, [['qty' => 2, 'unit' => '2600.00', 'cost' => '3000.00']], delivery: '100.00');
+        $order = profitRepairOrder($partner, [['qty' => 2, 'unit' => '2600.00', 'cost' => '3000.00', 'wholesale' => '1500.00']], delivery: '100.00');
         profitRepairCreditUnder(profitRepairDeliveryOnTop(), $order);
 
         profitRepairRun();
@@ -324,7 +331,7 @@ describe('the correction', function () {
 
     it('counts only the units delivered when part of the order never arrived', function () {
         $partner = profitRepairPartner();
-        $order = profitRepairOrder($partner, [['qty' => 2, 'unit' => '2600.00', 'cost' => '3000.00']], delivery: '100.00');
+        $order = profitRepairOrder($partner, [['qty' => 2, 'unit' => '2600.00', 'cost' => '3000.00', 'wholesale' => '1500.00']], delivery: '100.00');
         profitRepairReturn($order, 1);
         profitRepairCreditUnder(profitRepairDeliveryOnTop(), $order);
 
@@ -339,7 +346,7 @@ describe('the correction', function () {
 
     it('ends at the correct profit when units come back after the distribution, never twice', function () {
         $partner = profitRepairPartner();
-        $order = profitRepairOrder($partner, [['qty' => 2, 'unit' => '2600.00', 'cost' => '3000.00']], delivery: '100.00');
+        $order = profitRepairOrder($partner, [['qty' => 2, 'unit' => '2600.00', 'cost' => '3000.00', 'wholesale' => '1500.00']], delivery: '100.00');
         profitRepairCreditUnder(profitRepairDeliveryOnTop(), $order);
         expect(profitRepairNet($order))->toBe('2300.00');
 
@@ -481,7 +488,7 @@ describe('idempotency and safety', function () {
         $order = profitRepairOrder($partner, [['qty' => 1, 'unit' => '2600.00', 'cost' => '1500.00']], delivery: '100.00');
         profitRepairCreditUnder(profitRepairDeliveryOnTop(), $order);
         DB::statement('ALTER TABLE order_items DISABLE TRIGGER order_items_history_guard');
-        DB::table('order_items')->where('order_id', $order->id)->update(['product_cost' => null]);
+        DB::table('order_items')->where('order_id', $order->id)->update(['calculated_wholesale_unit_price' => null]);
         DB::statement('ALTER TABLE order_items ENABLE TRIGGER order_items_history_guard');
 
         $row = profitRepairRow(profitRepairRun(), $order);
@@ -531,6 +538,89 @@ describe('idempotency and safety', function () {
 
     it('refuses an export path outside private storage', function () {
         $this->artisan('storefront-profit:repair-distributions', ['--export' => '../../etc/report'])->assertFailed();
+    });
+});
+
+/** The code before wholesale-snapshot-v2 settled ORD-261125-74K2ZD4X on its ৳350 base cost: ৳130 too much. */
+function profitRepairOnBaseCost(): Closure
+{
+    return function (array $totals): array {
+        $base = Money::fromDecimal('350.00', Currency::BDT);
+        $totals['cost'] = $base;
+        $totals['profit'] = $totals['selling']->minus($totals['delivery'])->minus($totals['tax'])->minus($totals['fees'])->minus($base);
+        $totals['banij_receivable'] = $base->plus($totals['delivery']);
+
+        return $totals;
+    };
+}
+
+describe('ORD-261125-74K2ZD4X: ৳650 goods + ৳130 delivery = ৳780, base cost ৳350, calculated wholesale ৳480', function () {
+    it('settles on the frozen calculated wholesale price: Partner ৳170, Banij ৳610', function () {
+        $partner = profitRepairPartner();
+        $order = profitRepairOrder($partner, [['qty' => 1, 'unit' => '650.00', 'cost' => '480.00', 'legacy_cost' => '350.00', 'wholesale' => '480.00']], delivery: '130.00');
+
+        $totals = app(StorefrontProfitCalculator::class)->totals($order, app(StorefrontProfitCalculator::class)->lines($order));
+
+        expect($order->total->toDecimal())->toBe('780.00')
+            ->and($totals['selling']->toDecimal())->toBe('780.00')
+            ->and($totals['cost']?->toDecimal())->toBe('480.00')
+            ->and($totals['profit']?->toDecimal())->toBe('170.00')
+            ->and($totals['banij_receivable']?->toDecimal())->toBe('610.00');
+    });
+
+    it('never settles an older line on its stored figure: unresolved until a reviewed backfill', function () {
+        $partner = profitRepairPartner();
+        $order = profitRepairOrder($partner, [['qty' => 1, 'unit' => '650.00', 'cost' => '350.00', 'wholesale' => null]], delivery: '130.00', deliveredDaysAgo: 0);
+        profitRepairCreditUnder(profitRepairOnBaseCost(), $order);
+
+        $row = profitRepairRow(profitRepairRun(), $order);
+
+        expect($row['failure'])->toBeNull()
+            ->and($row['classification'])->toBe('unresolved')
+            ->and($row['reasons'])->toContain('missing_wholesale_snapshot')
+            ->and(profitRepairOf($order)->status)->not->toBe(StorefrontProfitStatus::Released)
+            ->and(profitRepairOf($order)->profit_amount)->toBeNull();
+    });
+
+    it('rebuilds a pending ৳300 to ৳170 before release, with no Wallet transaction, once', function () {
+        $partner = profitRepairPartner();
+        $order = profitRepairOrder($partner, [['qty' => 1, 'unit' => '650.00', 'cost' => '350.00', 'wholesale' => null]], delivery: '130.00', deliveredDaysAgo: 0);
+        profitRepairCreditUnder(profitRepairOnBaseCost(), $order);
+        expect(profitRepairOf($order)->profit_amount?->toDecimal())->toBe('300.00')
+            ->and(profitRepairOf($order)->status)->toBe(StorefrontProfitStatus::Holding);
+        $transactions = WalletTransaction::query()->count();
+
+        $this->artisan('storefront-profit:repair-distributions', [
+            '--apply' => true, '--backfill-wholesale' => $order->reference.':480.00',
+            '--reason' => 'Calculated wholesale price checked against the product pricing on 25 Nov', '--reference' => 'FIN-2026-11-29',
+        ])->assertSuccessful();
+        $second = profitRepairRun();
+
+        expect(profitRepairOf($order)->profit_amount?->toDecimal())->toBe('170.00')
+            ->and(profitRepairOf($order)->breakdown['banij_receivable'])->toBe('610.00')
+            ->and(profitRepairOf($order)->status)->toBe(StorefrontProfitStatus::Holding)
+            ->and(WalletTransaction::query()->count())->toBe($transactions)
+            ->and(DB::table('storefront_profit_repair_items')->where('order_id', $order->id)->value('classification'))->toBe('pending_recalculated')
+            ->and(profitRepairRow($second, $order)['classification'])->toBe('already_correct');
+    });
+
+    it('debits a released ৳300 by ৳130, once, and a second apply has no effect', function () {
+        $partner = profitRepairPartner();
+        $order = profitRepairOrder($partner, [['qty' => 1, 'unit' => '650.00', 'cost' => '350.00', 'wholesale' => null]], delivery: '130.00');
+        profitRepairCreditUnder(profitRepairOnBaseCost(), $order);
+        expect(profitRepairNet($order))->toBe('300.00');
+
+        app(RepairStorefrontProfitDistributions::class)->backfill($order->reference, '480.00', 'Calculated wholesale price checked against the product pricing', 'FIN-1', apply: true);
+        $first = profitRepairRun();
+        $second = profitRepairRun();
+
+        expect(profitRepairRow($first, $order)['effects'])->toBe(['credited' => '0.00', 'debited' => '130.00', 'owed' => '0.00'])
+            ->and(WalletTransaction::query()->where('idempotency_key', 'storefront-profit-formula-restatement:'.$order->public_id.':wholesale-snapshot-v2')->count())->toBe(1)
+            ->and(profitRepairNet($order))->toBe('170.00')
+            ->and($second['counts']['total_wallet_debit'])->toBe('0.00')
+            ->and($second['counts']['total_wallet_credit'])->toBe('0.00')
+            ->and($second['counts']['total_owed'])->toBe('0.00')
+            ->and(profitRepairLedgerClean($partner))->toBeTrue();
     });
 });
 

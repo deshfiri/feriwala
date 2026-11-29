@@ -210,6 +210,27 @@ class SettleStorefrontProfit
     }
 
     /**
+     * Work a profit that has not been credited out again from the order's
+     * frozen figures, under the order's lock, before it can release. Credits
+     * nothing and posts nothing: an unproven cost leaves it waiting for review.
+     * Null when the order has no profit or it is no longer unsettled.
+     */
+    public function recalculate(Order $order): ?PartnerStorefrontProfit
+    {
+        if (PartnerStorefrontProfit::query()->where('order_id', $order->id)->doesntExist()) {
+            return null;
+        }
+
+        return $this->locked($order, function (PartnerStorefrontProfit $profit, Order $lockedOrder): ?PartnerStorefrontProfit {
+            if (! $profit->status->isUnsettled()) {
+                return null;
+            }
+
+            return $this->refresh($profit, $lockedOrder);
+        });
+    }
+
+    /**
      * Staff ask for a failed credit to be tried again. Only a technical failure
      * can be retried; anything else is decided by the profit's own facts.
      */

@@ -52,6 +52,54 @@ class WholesalePriceResolver
     }
 
     /**
+     * The calculated wholesale price of one unit at `$quantity`, worked out from
+     * the pricing method itself rather than read from a stored figure:
+     *
+     *   - percentage: base cost + the markup (a Variant from its own base cost);
+     *   - fixed: the saved wholesale price;
+     *   - a Variant with no pricing of its own: its Product's calculated price;
+     *
+     * then the quantity tier, which may only lower it. This is what a
+     * Storefront line freezes at placement.
+     */
+    public function calculatedUnitPrice(Product $product, ?ProductVariant $variant, int $quantity): Money
+    {
+        if ($quantity < 1) {
+            throw new InvalidArgumentException("A quantity of {$quantity} has no unit price.");
+        }
+
+        $base = $this->calculated($variant, $product)
+            ?? $this->calculated($product, null)
+            ?? $this->basePrice($product, $variant);
+
+        $tier = $this->tiersFor($product, $variant)
+            ->filter(fn (ProductPriceTier $tier) => $tier->min_quantity <= $quantity)
+            ->sortByDesc('min_quantity')
+            ->first();
+
+        return $tier instanceof ProductPriceTier && $tier->unit_price->lessThan($base) ? $tier->unit_price : $base;
+    }
+
+    /**
+     * One record's own calculated price, or null when it prices nothing itself
+     * (a Variant that inherits its Product's).
+     */
+    protected function calculated(Product|ProductVariant|null $record, ?Product $parent): ?Money
+    {
+        if ($record === null) {
+            return null;
+        }
+
+        if ($record->wholesale_pricing_method->isPercentage()
+            && $record->base_cost !== null
+            && $record->wholesale_markup_percentage !== null) {
+            return app(WholesalePriceCalculator::class)->wholesalePrice($record->base_cost, (string) $record->wholesale_markup_percentage);
+        }
+
+        return $record->wholesale_price;
+    }
+
+    /**
      * The tiers that govern this product or variation, lowest quantity first.
      *
      * @return Collection<int, ProductPriceTier>

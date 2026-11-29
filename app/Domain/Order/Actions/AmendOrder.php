@@ -563,7 +563,8 @@ class AmendOrder
                 'tax' => $line->addedTax(),
                 'tax_included' => $line->includedTax(),
                 'line_total' => $line->total(),
-                'product_cost' => $fromCentral ? $this->wholesalePrices->unitPrice($line->product, $line->variant, $line->quantity)->multipliedBy($line->quantity) : null,
+                'calculated_wholesale_unit_price' => $fromCentral ? $this->wholesalePrices->calculatedUnitPrice($line->product, $line->variant, $line->quantity) : null,
+                'product_cost' => $fromCentral ? $this->wholesalePrices->calculatedUnitPrice($line->product, $line->variant, $line->quantity)->multipliedBy($line->quantity) : null,
                 // The Product Base Price per unit, frozen at placement, carried
                 // to the line that replaces it (D40).
                 'platform_retained_amount' => $fromCentral && $suggested !== null ? $suggested->multipliedBy($line->quantity) : null,

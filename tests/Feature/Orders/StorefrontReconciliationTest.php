@@ -488,15 +488,15 @@ describe('orders credited under the earlier formula', function () {
     function reconcileCreditedUnderOldFormula(Order $order): void
     {
         $line = $order->items()->sole();
-        $wholesale = $line->getRawOriginal('product_cost');
+        $wholesale = $line->getRawOriginal('calculated_wholesale_unit_price');
 
         $setCost = function (?string $cost) use ($line): void {
             DB::statement('ALTER TABLE order_items DISABLE TRIGGER order_items_history_guard');
-            DB::table('order_items')->where('id', $line->id)->update(['product_cost' => $cost]);
+            DB::table('order_items')->where('id', $line->id)->update(['calculated_wholesale_unit_price' => $cost]);
             DB::statement('ALTER TABLE order_items ENABLE TRIGGER order_items_history_guard');
         };
 
-        $setCost('5000.00');
+        $setCost('2500.00');
         reconcileRun();
         $setCost($wholesale);
     }
