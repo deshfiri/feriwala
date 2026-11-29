@@ -68,8 +68,6 @@ use Throwable;
  */
 class SettleStorefrontProfit
 {
-    public const RESTATEMENT_REASON = 'Partner profit restated on 2026-11-29: final selling price less the delivery charge, the wholesale price and tax. The delivery charge credited to the Partner before is taken back.';
-
     public function __construct(
         protected DatabaseManager $database,
         protected StorefrontProfitCalculator $calculator,
@@ -529,7 +527,7 @@ class SettleStorefrontProfit
      * of it once each, what Banij keeps and the Partner's profit.
      *
      * @param  list<array{item: OrderItem, basis: string, quantity: int, returned: int, selling: Money, cost: Money|null, profit: Money|null, unproven: string|null}>  $lines
-     * @param  array{selling: Money, goods: Money, delivery: Money, tax: Money, cost: Money|null, profit: Money|null, banij_receivable: Money|null}  $totals
+     * @param  array{selling: Money, goods: Money, delivery: Money, tax: Money, fees: Money, cost: Money|null, profit: Money|null, banij_receivable: Money|null}  $totals
      * @return array<string, mixed>
      */
     protected function breakdown(Order $order, array $lines, array $totals): array
@@ -537,7 +535,7 @@ class SettleStorefrontProfit
         $deliveryTax = $order->delivery_tax ?? Money::zero($order->delivery->currency);
 
         return [
-            'formula' => 'final_selling_price - delivery_charge - wholesale_price - tax',
+            'formula' => 'final_selling_price - delivery_charge - wholesale_price - tax - banij_fees',
             'customer_total' => $order->total->toDecimal(),
             'discount' => $order->discount->toDecimal(),
             'product_tax_added' => $order->tax->toDecimal(),
@@ -546,6 +544,7 @@ class SettleStorefrontProfit
             'delivery_charge' => $totals['delivery']->toDecimal(),
             'delivery_tax' => $deliveryTax->toDecimal(),
             'tax_not_owned' => $totals['tax']->toDecimal(),
+            'banij_fees' => $totals['fees']->toDecimal(),
             'net_product_selling' => $totals['goods']->toDecimal(),
             'product_base_price_total' => $totals['cost']?->toDecimal(),
             'banij_receivable' => $totals['banij_receivable']?->toDecimal(),
@@ -706,7 +705,7 @@ class SettleStorefrontProfit
     /**
      * What, if anything, keeps the profit from being credited now.
      */
-    protected function blocker(Order $order): ?string
+    public function blocker(Order $order): ?string
     {
         if (in_array($order->delivery_status, [OrderDeliveryStatus::ReturnRequested, OrderDeliveryStatus::Returned, OrderDeliveryStatus::Refunded], true)) {
             return 'delivery_reversed';
@@ -841,6 +840,13 @@ class SettleStorefrontProfit
         $sequence = $profit->reversals()->count() + 1;
         [$cause, $reason] = $this->reversalCause($order);
 
+        // Nothing came back and nothing was cancelled: the excess is an older
+        // formula's. That is corrected only by the dedicated, dry-run-first
+        // `storefront-profit:repair-distributions`, never as a side effect.
+        if ($cause === RepairStorefrontProfitDistributions::CAUSE) {
+            return;
+        }
+
         /** @var PartnerStorefrontProfitReversal $reversal */
         $reversal = PartnerStorefrontProfitReversal::create([
             'partner_storefront_profit_id' => $profit->id,
@@ -857,9 +863,7 @@ class SettleStorefrontProfit
 
     /**
      * Why a credited profit shrank: the order was cancelled, units came back,
-     * or — with neither — the profit was worked out again under a corrected
-     * formula (2026-11-29: the delivery charge is taken off the Partner, never
-     * paid to them).
+     * or — with neither — the profit was credited under an older formula.
      *
      * @return array{0: string, 1: string} cause, reason
      */
@@ -878,7 +882,7 @@ class SettleStorefrontProfit
             return ['return', 'Units of this order came back after its profit was credited.'];
         }
 
-        return ['formula_restatement', self::RESTATEMENT_REASON];
+        return [RepairStorefrontProfitDistributions::CAUSE, RepairStorefrontProfitDistributions::REASON];
     }
 
     /**
@@ -894,7 +898,9 @@ class SettleStorefrontProfit
                 $reversal->amount,
                 new PostingContext(
                     source: 'partner_storefront_profit',
-                    description: __('storefront_profit.ledger.reversal', ['order' => $profit->order->reference]),
+                    description: $reversal->cause === RepairStorefrontProfitDistributions::CAUSE
+                        ? __('storefront_profit.ledger.formula_restatement', ['order' => $profit->order->reference])
+                        : __('storefront_profit.ledger.reversal', ['order' => $profit->order->reference]),
                     idempotencyKey: $reversal->idempotency_key,
                     reason: $reversal->reason,
                     direction: LedgerDirection::Debit,

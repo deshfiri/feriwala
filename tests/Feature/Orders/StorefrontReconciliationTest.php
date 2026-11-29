@@ -23,7 +23,9 @@ use App\Domain\Inventory\PartnerStockCostLots;
 use App\Domain\Order\Actions\EvaluateOrderProceedsEligibility;
 use App\Domain\Order\Actions\PlaceWebsiteOrder;
 use App\Domain\Order\Actions\ReconcileStorefrontHistory;
+use App\Domain\Order\Actions\RepairStorefrontProfitDistributions;
 use App\Domain\Order\Actions\SettleStorefrontProfit;
+use App\Domain\Order\Data\StorefrontProfitRepairOptions;
 use App\Domain\Order\Data\StorefrontReconciliationOptions;
 use App\Domain\Order\Data\WebsiteOrderSubmission;
 use App\Domain\Order\Enums\OrderDeliveryStatus;
@@ -574,7 +576,7 @@ describe('orders credited under the earlier formula', function () {
             ->and(Wallet::query()->where('business_account_id', $account->id)->sole()->total->isNegative())->toBeFalse();
     });
 
-    it('takes back, once, the delivery charge credited under the 2026-11-28 formula', function () {
+    it('leaves an older formula\'s excess to the repair command, which takes it back once', function () {
         FeeRule::query()->where('fee_type', FeeType::WebsiteDelivery->value)->delete();
         websiteTestFee(FeeType::WebsiteDelivery, 10000);
         [$account, $website] = reconcilePartner(AccountType::NonConditional);
@@ -608,21 +610,29 @@ describe('orders credited under the earlier formula', function () {
 
         app()->offsetUnset(StorefrontProfitCalculator::class);
         $first = reconcileRun();
-        $second = reconcileRun();
+
+        // The general reconciliation recalculates but moves no formula money.
+        $profit = PartnerStorefrontProfit::query()->where('order_id', $order->id)->sole();
+        expect($profit->profit_amount->toDecimal())->toBe('1100.00')
+            ->and($profit->reversals()->count())->toBe(0)
+            ->and($first['counts']['profits_topped_up'])->toBe(0);
+
+        Storage::fake('local');
+        app(RepairStorefrontProfitDistributions::class)->run(new StorefrontProfitRepairOptions(apply: true));
+        $second = app(RepairStorefrontProfitDistributions::class)->run(new StorefrontProfitRepairOptions(apply: true));
 
         // ৳2,700 final − ৳100 delivery − ৳1,500 base = ৳1,100; the ৳100 comes back once.
-        $profit = PartnerStorefrontProfit::query()->where('order_id', $order->id)->sole();
+        $profit->refresh();
         $reversal = $profit->reversals()->sole();
         expect($profit->selling_amount->toDecimal())->toBe('2700.00')
-            ->and($profit->profit_amount->toDecimal())->toBe('1100.00')
             ->and($profit->breakdown['banij_receivable'])->toBe('1600.00')
             ->and($reversal->amount->toDecimal())->toBe('100.00')
             ->and($reversal->cause)->toBe('formula_restatement')
-            ->and($reversal->reason)->toBe(SettleStorefrontProfit::RESTATEMENT_REASON)
+            ->and($reversal->reason)->toBe(RepairStorefrontProfitDistributions::REASON)
             ->and($reversal->status)->toBe('posted')
             ->and($profit->netCredited()->toDecimal())->toBe('1100.00')
-            ->and($first['counts']['profits_topped_up'])->toBe(0)
-            ->and($second['counts']['profits_topped_up'])->toBe(0)
+            ->and($second['counts']['already_correct'])->toBe(1)
+            ->and($second['counts']['total_wallet_debit'])->toBe('0.00')
             ->and(reconcileToppedUp($account))->toBe('0.00')
             ->and(app(VerifyLedgerIntegrity::class)->problemsFor(Wallet::query()->where('business_account_id', $account->id)->sole()))->toBe([]);
     });

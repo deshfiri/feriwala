@@ -73,6 +73,8 @@ const MONEY_COLUMN_INVENTORY = [
     // older money columns are an existing gap in this inventory.
     'partner_storefront_profit_top_ups' => ['amount'],
     'partner_storefront_profits' => ['topped_up_amount'],
+    // What each profit repair moved under the formula of 2026-11-29 (D40).
+    'storefront_profit_repair_items' => ['credited_amount', 'debited_amount', 'owed_amount'],
     'packages' => ['fee', 'registration_fee', 'renewal_fee', 'required_deposit', 'minimum_balance'],
     'payment_allocations' => ['amount'],
     'payment_logs' => ['amount'],
