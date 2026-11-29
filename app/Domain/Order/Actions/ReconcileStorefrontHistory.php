@@ -74,7 +74,7 @@ use Throwable;
  */
 class ReconcileStorefrontHistory
 {
-    public const TOP_UP_REASON = 'Partner profit restated on 2026-11-29: final selling price less the delivery charge, the wholesale price and tax.';
+    public const TOP_UP_REASON = 'Partner profit restated (wholesale-price-v1): final selling price less the frozen calculated wholesale price, the delivery charge and tax.';
 
     public const LABEL_REASON = 'Reconstructed by the legacy reconciliation from the records as they stood; the Storefront branding is its current branding, not necessarily what the parcel originally shipped with.';
 

@@ -2129,6 +2129,30 @@ above. The wholesale base cost and the top-up mechanism from that amendment stan
 - A fee the customer pays Banij on top, the cash-on-delivery fee, is Banij-owned. It is in the
   final selling price, is deducted from the Partner and is part of Banij receivable.
 
+### Amendment, 2026-11-29 (wholesale-price-v1) — the cost is the frozen calculated wholesale price
+
+**Decided by the owner on 2026-11-29.**
+
+- **Partner profit = frozen final selling price − frozen calculated wholesale price − frozen
+  delivery charge** (− tax and Banij fees). **Banij receives = calculated wholesale price +
+  delivery charge.** Example: ৳10 selling, ৳6 calculated wholesale, ৳1 delivery → Partner ৳3,
+  Banij ৳7.
+- **The calculated wholesale price** is the Product's or the Variant's own wholesale price after
+  its method is applied. For a fixed method it is the saved price. For a percentage method it is
+  the base cost plus the markup, which is resolved when the price is saved. A quantity tier is
+  then applied.
+- The price is frozen at placement on `order_items.product_cost` as unit price × quantity. The
+  wholesale total for settlement is that frozen figure shared down to the delivered and kept
+  quantity.
+- **Older orders:** use `product_cost`. Without it, use the order-time
+  `platform_retained_amount`. A Partner's own stock uses its FIFO purchase lots, or the one
+  purchase price paid before lots existed.
+- **Never today's catalogue price.** With no order-time value, the profit is unproven
+  (`missing_wholesale_snapshot`) and goes to review. The repair command reports it unresolved.
+- The repair command now runs as formula version `wholesale-price-v1`, with idempotency key
+  `storefront-profit-formula-restatement:{order}:wholesale-price-v1`. Any dry run under the
+  previous version is superseded.
+
 ### Amendment, 2026-11-28 — a delivered cash-on-delivery order is paid
 
 **Decided by the owner on 2026-11-28.**

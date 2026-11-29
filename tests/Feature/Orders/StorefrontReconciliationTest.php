@@ -305,7 +305,7 @@ describe('historical Partner profit', function () {
         expect(reconcileCredited($account))->toBe('1400.00');
     });
 
-    it('credits a sale bought at more than one price at the catalogue\'s wholesale price, never review', function () {
+    it('sends a sale with no order-time wholesale value to review, never today\'s catalogue price', function () {
         [$account, $website] = reconcilePartner(AccountType::Conditional, '2200.00');
         reconcilePurchase($account, 1, '1000.00', '2026-10-01');
         reconcilePurchase($account, 1, '1200.00', '2026-10-02');
@@ -316,10 +316,8 @@ describe('historical Partner profit', function () {
 
         $result = reconcileRun();
 
-        // ৳2,200 less the product's ৳1,500 wholesale price.
-        expect(reconcileRow($result, $order)['classification'])->toBe('credited')
-            ->and($result['counts']['ambiguous_cost_basis'])->toBe(0)
-            ->and(reconcileCredited($account))->toBe('700.00');
+        expect(reconcileRow($result, $order)['classification'])->toBe('cost_basis_review_required')
+            ->and(reconcileCredited($account))->toBe('0.00');
     });
 
     it('detects an earlier SalesCredit for the order and does not duplicate it', function () {

@@ -919,7 +919,7 @@ return [
         'profit' => [
             'title' => 'Partner profit',
             'net_selling' => 'Final selling price (incl. delivery)',
-            'product_base_price' => 'Partner base cost (wholesale price)',
+            'product_base_price' => 'Calculated wholesale price (frozen at order)',
             'delivery_charge' => 'Delivery charge (Banij\'s, taken out of the selling price)',
             'partner_profit' => 'Partner profit',
             'banij_receivable' => 'Banij receivable',

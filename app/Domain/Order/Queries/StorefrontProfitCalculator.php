@@ -2,8 +2,6 @@
 
 namespace App\Domain\Order\Queries;
 
-use App\Domain\Catalog\Models\Product;
-use App\Domain\Catalog\Models\ProductVariant;
 use App\Domain\Catalog\WholesalePriceResolver;
 use App\Domain\Inventory\Enums\PartnerStockMovementType;
 use App\Domain\Inventory\Models\PartnerStockMovement;
@@ -21,8 +19,8 @@ use Illuminate\Support\Facades\DB;
 /**
  * What a Partner earns on a Storefront order (D40, amended 2026-11-29):
  *
- *     Partner profit   = final selling price − delivery charge − Partner base cost − tax − Banij fees
- *     Banij receivable = Partner base cost + delivery charge + Banij fees
+ *     Partner profit   = final selling price − calculated wholesale price − delivery charge − tax − Banij fees
+ *     Banij receivable = calculated wholesale price + delivery charge + Banij fees
  *
  * The **final selling price** is what the customer pays and already includes
  * the delivery charge, so the delivery charge is in it once and taken off the
@@ -33,23 +31,19 @@ use Illuminate\Support\Facades\DB;
  * order's discount is already shared across the lines, exactly, when the order
  * is priced) and without the tax inside the price.
  *
- * **Partner base cost** is the product's **wholesale price** — what a business
- * account pays per unit — never Banij's own base cost and never the suggested
- * selling price. By where the units came from:
+ * The **calculated wholesale price** — never the base cost and never today's
+ * catalogue price. By where the units came from:
  *
- *   - Banij's central stock: the wholesale price frozen on the line when it was
- *     placed (`product_cost`);
+ *   - Banij's central stock: the calculated wholesale price frozen on the line
+ *     at placement (`order_items.product_cost` = unit price × quantity), or an
+ *     older order-time `platform_retained_amount` snapshot;
  *   - the Partner's own stock: the wholesale price they actually paid for those
  *     exact units, from the cost lots the sale took them from, first in, first
- *     out;
- *   - the Partner's own stock sold before cost lots existed: the one price the
- *     Partner ever paid for that unit before the sale, when there was one;
- *   - a cost staff set deliberately for the line, when they have;
- *   - and when nothing was frozen at all (orders from before these records),
- *     the product's wholesale price for that quantity as the catalogue holds it.
+ *     out, or the one price they paid before cost lots existed;
+ *   - a cost staff set deliberately for the line, when they have.
  *
- * So a base cost is always known. Both sides count only the units that were
- * kept: what came back on a return is taken out of each, the newest lots first.
+ * With no order-time value the cost is unproven (`missing_wholesale_snapshot`)
+ * and the profit waits for review. Both sides count only the units kept.
  */
 class StorefrontProfitCalculator
 {
@@ -191,11 +185,20 @@ class StorefrontProfitCalculator
         }
 
         if ($item->stockReservation?->isPartnerSourced() !== true) {
+            // The calculated wholesale price frozen at placement: the Product's or
+            // Variant's own (fixed, or base cost + markup), at the line's quantity
+            // tier, × the quantity.
             if ($item->product_cost !== null) {
                 return [PartnerStorefrontProfitLine::BASIS_WHOLESALE_PRICE, $this->lots->share($item->product_cost, $item->quantity, 0, $kept), null];
             }
 
-            return $this->catalogueWholesale($item, $kept);
+            // An older order-time snapshot of what Banij keeps from the line.
+            if ($item->platform_retained_amount !== null) {
+                return [PartnerStorefrontProfitLine::BASIS_PLATFORM_PRICE, $this->lots->share($item->platform_retained_amount, $item->quantity, 0, $kept), null];
+            }
+
+            // Never today's mutable catalogue price.
+            return [PartnerStorefrontProfitLine::BASIS_WHOLESALE_PRICE, null, 'missing_wholesale_snapshot'];
         }
 
         $fromLots = $this->lots->keptCost($item, $back);
@@ -206,29 +209,7 @@ class StorefrontProfitCalculator
 
         [$basis, $cost] = $this->historicalSingleCost($order, $item, $kept);
 
-        return $cost !== null ? [$basis, $cost, null] : $this->catalogueWholesale($item, $kept);
-    }
-
-    /**
-     * The last word on a line nothing frozen prices: the product's wholesale
-     * price for the line's quantity, as the catalogue holds it now. Unknown only
-     * when the product itself is gone.
-     *
-     * @return array{0: string, 1: Money|null, 2: string|null}
-     */
-    protected function catalogueWholesale(OrderItem $item, int $kept): array
-    {
-        $basis = PartnerStorefrontProfitLine::BASIS_CATALOGUE_WHOLESALE_PRICE;
-        $product = Product::withTrashed()->find($item->product_id);
-
-        if (! $product instanceof Product) {
-            return [$basis, null, 'product_missing'];
-        }
-
-        $variant = $item->product_variant_id === null ? null : ProductVariant::query()->find($item->product_variant_id);
-        $whole = $this->wholesalePrices->unitPrice($product, $variant, $item->quantity)->multipliedBy($item->quantity);
-
-        return [$basis, $this->lots->share($whole, $item->quantity, 0, $kept), null];
+        return $cost !== null ? [$basis, $cost, null] : [$basis, null, 'missing_wholesale_snapshot'];
     }
 
     /**

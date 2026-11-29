@@ -9,6 +9,8 @@ use App\Domain\Billing\Enums\PaymentStatus;
 use App\Domain\Billing\Models\FeeRule;
 use App\Domain\Billing\Models\PartnerGatewayConfiguration;
 use App\Domain\Billing\Models\PartnerGatewayConfigurationVersion;
+use App\Domain\Catalog\Actions\ResolveWholesalePricing;
+use App\Domain\Catalog\Enums\WholesalePricingMethod;
 use App\Domain\Catalog\Models\Product;
 use App\Domain\Inventory\Actions\ReceivePartnerPurchase;
 use App\Domain\Inventory\Models\StockItem;
@@ -443,12 +445,12 @@ describe('the formula and its breakdown', function () {
         // The delivery charge is in the final selling price exactly once (it is
         // the customer's total, which counts it once) and comes out once.
         expect($breakdown['customer_total'])->toBe($customerTotal)
-            ->and($breakdown['formula'])->toBe('final_selling_price - delivery_charge - wholesale_price - tax - banij_fees')
+            ->and($breakdown['formula'])->toBe('final_selling_price - calculated_wholesale_price - delivery_charge - tax - banij_fees')
             ->and($breakdown['final_selling_price'])->toBe($customerTotal)
             ->and($profit->selling_amount->toDecimal())->toBe($customerTotal)
             ->and($breakdown['delivery_charge'])->toBe($delivery)
             ->and($breakdown['tax_not_owned'])->toBe('0.00')
-            ->and($breakdown['product_base_price_total'])->toBe($base)
+            ->and($breakdown['calculated_wholesale_price_total'])->toBe($base)
             ->and($breakdown['banij_receivable'])->toBe($banij)
             ->and($breakdown['partner_profit'])->toBe($partner)
             ->and($profit->profit_amount->toDecimal())->toBe($partner)
@@ -488,6 +490,8 @@ describe('the formula and its breakdown', function () {
     })->with([
         // ৳10 final, ৳1 delivery inside it, ৳5 base: Partner ৳4, Banij ৳6.
         'the owner\'s example' => [[['goods' => '9.00', 'tax' => '0.00', 'included' => '0.00', 'cost' => '5.00']], '1.00', null, 'exclusive', '10.00', '0.00', '4.00', '6.00'],
+        // ৳10 final, ৳6 calculated wholesale, ৳1 delivery: Partner ৳3, Banij ৳7.
+        'calculated wholesale ৳6' => [[['goods' => '9.00', 'tax' => '0.00', 'included' => '0.00', 'cost' => '6.00']], '1.00', null, 'exclusive', '10.00', '0.00', '3.00', '7.00'],
         'the owner\'s example, free delivery' => [[['goods' => '10.00', 'tax' => '0.00', 'included' => '0.00', 'cost' => '5.00']], '0.00', null, 'exclusive', '10.00', '0.00', '5.00', '5.00'],
         // Tax inside one line's price, tax added on another and on the delivery:
         // ৳1,150 + ৳400 + ৳100 + ৳60 + ৳15 = ৳1,725, the customer's total.
@@ -499,6 +503,36 @@ describe('the formula and its breakdown', function () {
         'tax inside the delivery charge' => [[['goods' => '1000.00', 'tax' => '0.00', 'included' => '0.00', 'cost' => '600.00']], '100.00', '13.04', 'inclusive', '1100.00', '0.00', '400.00', '700.00'],
         // A cash-on-delivery fee is Banij's: in the final price, out of the profit.
         'a cash-on-delivery fee' => [[['goods' => '1000.00', 'tax' => '0.00', 'included' => '0.00', 'cost' => '600.00']], '100.00', null, 'exclusive', '1120.00', '0.00', '400.00', '720.00', '20.00'],
+    ]);
+
+    it('freezes the calculated wholesale price at placement and settles on it, never on today\'s price', function (string $method, ?string $markup, string $fixed, int $quantity, string $frozen, string $profit) {
+        $resolved = app(ResolveWholesalePricing::class)->handle(
+            WholesalePricingMethod::from($method),
+            Money::fromDecimal('1000.00', Currency::BDT),
+            $markup,
+            Money::fromDecimal($fixed, Currency::BDT),
+        );
+        $this->product->forceFill([
+            'base_cost' => Money::fromDecimal('1000.00', Currency::BDT),
+            'wholesale_pricing_method' => $resolved['method'],
+            'wholesale_markup_percentage' => $resolved['markup'],
+            'wholesale_price' => $resolved['price'],
+        ])->save();
+        [$account, $website] = storefrontProfitPartner(AccountType::NonConditional);
+        $order = storefrontProfitPlace($website, $quantity, '2600.00');
+
+        // The catalogue changes after the order: the settlement does not follow it.
+        $this->product->forceFill(['wholesale_price' => Money::fromDecimal('2500.00', Currency::BDT)])->save();
+        storefrontProfitDeliver($order, CarbonImmutable::parse('2026-11-01 10:00:00'));
+        storefrontProfitConfirmCod($order);
+
+        expect($order->items()->sole()->product_cost?->toDecimal())->toBe($frozen)
+            ->and(storefrontProfitOf($order)->cost_amount?->toDecimal())->toBe($frozen)
+            ->and(storefrontProfitOf($order)->profit_amount?->toDecimal())->toBe($profit);
+    })->with([
+        'fixed ৳1,500' => ['fixed', null, '1500.00', 1, '1500.00', '1100.00'],
+        'base ৳1,000 + 20%' => ['percentage', '20', '1500.00', 1, '1200.00', '1400.00'],
+        'base ৳1,000 + 20%, two units' => ['percentage', '20', '1500.00', 2, '2400.00', '2800.00'],
     ]);
 
     it('takes no delivery charge off an order whose every unit came back', function () {
@@ -877,7 +911,7 @@ describe('the account type and the historical audit', function () {
             ->and(storefrontProfitCredited($account))->toBe('0.00');
     });
 
-    it('prices a historical sale bought at more than one price at the product\'s wholesale price', function () {
+    it('never prices a historical sale with no order-time wholesale value at today\'s catalogue price', function () {
         [$account, $website] = storefrontProfitPartner(AccountType::Conditional, '2200.00');
         storefrontProfitPurchase($account, $this->product, 1, '1000.00', paidAt: CarbonImmutable::parse('2026-10-01'));
         storefrontProfitPurchase($account, $this->product, 1, '1200.00', paidAt: CarbonImmutable::parse('2026-10-02'));
@@ -892,15 +926,14 @@ describe('the account type and the historical audit', function () {
         app(AuditStorefrontProfits::class)->handle(apply: true);
         storefrontProfitSweep($delivered->addDays(3));
 
-        // Bought at ৳1,000 and at ৳1,200: no one purchase price, so the
-        // catalogue's ৳1,500 wholesale price — never a review for want of a cost.
+        // Bought at ৳1,000 and at ৳1,200: no one order-time price, and today's
+        // catalogue price is never used — the cost is unproven and nothing is paid.
         $line = PartnerStorefrontProfitLine::query()->where('order_item_id', $order->items->first()->id)->firstOrFail();
 
-        expect($line->cost_basis)->toBe(PartnerStorefrontProfitLine::BASIS_CATALOGUE_WHOLESALE_PRICE)
-            ->and($line->cost_amount->toDecimal())->toBe('1500.00')
-            ->and($line->unproven_reason)->toBeNull()
-            ->and(storefrontProfitOf($order)->status)->toBe(StorefrontProfitStatus::Released)
-            ->and(storefrontProfitCredited($account))->toBe('700.00');
+        expect($line->cost_amount)->toBeNull()
+            ->and($line->unproven_reason)->toBe('missing_wholesale_snapshot')
+            ->and(storefrontProfitOf($order)->status)->not->toBe(StorefrontProfitStatus::Released)
+            ->and(storefrontProfitCredited($account))->toBe('0.00');
     });
 });
 
