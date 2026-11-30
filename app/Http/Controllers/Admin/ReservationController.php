@@ -54,7 +54,9 @@ class ReservationController extends Controller
             // instead (D25, P13-21, P13-28).
             ->whereNotNull('stock_item_id')
             ->with([
-                'item:id,public_id,warehouse_id,product_id,product_variant_id',
+                // A removed stock item keeps its reservation history, so it is
+                // still named here; only the link to it is withheld.
+                'item' => fn ($query) => $query->withTrashed(),
                 'item.warehouse:id,code,name',
                 'item.product:id,name,sku',
                 'item.variant:id,sku',
@@ -76,8 +78,8 @@ class ReservationController extends Controller
                 'id' => $reservation->public_id,
                 'reference' => $reservation->reference,
                 'sku' => $reservation->item?->sku(),
-                'product' => $reservation->item?->product->name,
-                'item_id' => $reservation->item?->public_id,
+                'product' => $reservation->item?->productName(),
+                'item_id' => $reservation->item?->trashed() === false ? $reservation->item->public_id : null,
                 'warehouse' => $reservation->item?->warehouse->code,
                 'quantity' => $reservation->quantity,
                 'kind' => $reservation->kind->value,

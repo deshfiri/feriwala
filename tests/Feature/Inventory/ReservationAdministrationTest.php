@@ -57,6 +57,7 @@ describe('the reservations screen', function () {
                 ->where('reservations.data.0.reference', 'ORD-1')
                 ->where('reservations.data.0.sku', 'FW-KT')
                 ->where('reservations.data.0.warehouse', 'DHK')
+                ->where('reservations.data.0.item_id', $this->item->public_id)
                 ->where('reservations.data.0.status_label', __('inventory.reservation_statuses.active'))
                 ->where('reservations.data.1.status', 'committed')
                 ->where('windows.online_minutes', 15)
@@ -67,6 +68,21 @@ describe('the reservations screen', function () {
             ->get(route('admin.inventory.reservations.index'))
             ->assertOk()
             ->assertInertia(fn (Assert $page) => $page->where('can.override', false));
+    });
+
+    it('still lists a reservation whose stock item was removed, without a link to it', function () {
+        $this->item->delete();
+
+        $this->actingAs($this->manager)
+            ->get(route('admin.inventory.reservations.index'))
+            ->assertOk()
+            ->assertInertia(fn (Assert $page) => $page
+                ->has('reservations.data', 2)
+                ->where('reservations.data.0.reference', 'ORD-1')
+                ->where('reservations.data.0.sku', 'FW-KT')
+                ->where('reservations.data.0.product', 'Kettle')
+                ->where('reservations.data.0.warehouse', 'DHK')
+                ->where('reservations.data.0.item_id', null));
     });
 
     it('filters by status, kind and reference in the database, and ignores values it does not know', function () {
