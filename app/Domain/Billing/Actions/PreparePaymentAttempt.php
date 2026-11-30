@@ -26,6 +26,14 @@ class PreparePaymentAttempt
     ) {}
 
     /**
+     * Whether a gateway refuses to open a session without the payer's postal address.
+     */
+    public static function needsPayerAddress(string $gateway): bool
+    {
+        return in_array($gateway, self::GATEWAYS, true);
+    }
+
+    /**
      * @return array{reference: string|null, address: PayerAddress|null, missing: list<string>}
      */
     public function handle(Payment $payment): array

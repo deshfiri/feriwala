@@ -12,7 +12,7 @@ use Illuminate\Http\Resources\Json\JsonResource;
  * The activation checkout: the package, the full breakdown, the coupon's outcome,
  * how long the attempt stays open and the gateways to pay with (§9).
  *
- * @property array{package: Package, quote: ActivationQuote, coupon: CouponOutcome|null, deadline: array{hours: int|null, expires_at: string|null, expired: bool, reconciling: bool}, gateways: list<array{name: string, label: string, fx: array<string, mixed>|null}>} $resource
+ * @property array{package: Package, quote: ActivationQuote, coupon: CouponOutcome|null, deadline: array{hours: int|null, expires_at: string|null, expired: bool, reconciling: bool}, gateways: list<array{name: string, label: string, fx: array<string, mixed>|null}>, payer_address: array{gateways: list<string>, current: array<string, string|null>}|null} $resource
  */
 class CheckoutResource extends JsonResource
 {
@@ -22,7 +22,8 @@ class CheckoutResource extends JsonResource
      *     quote: QuoteResource,
      *     coupon: array{accepted: bool, code: string|null, name: string|null, discount: array{amount: string, currency: string, formatted: string}|null, reason: string|null}|null,
      *     deadline: array{hours: int|null, expires_at: string|null, expired: bool, reconciling: bool},
-     *     gateways: list<array{name: string, label: string, fx: array<string, mixed>|null}>
+     *     gateways: list<array{name: string, label: string, fx: array<string, mixed>|null}>,
+     *     payer_address: array{gateways: list<string>, current: array<string, string|null>}|null
      * }
      */
     public function toArray(Request $request): array
@@ -47,6 +48,13 @@ class CheckoutResource extends JsonResource
             'deadline' => $this->resource['deadline'],
             /** Gateways that can take Taka. `name` is what `POST /checkout` expects; `fx` explains any currency conversion. */
             'gateways' => $this->resource['gateways'],
+            /**
+             * Null unless a gateway needs the payer's postal address and the account has none.
+             * Then `gateways` names those gateways and `current` holds what is already saved:
+             * paying through one of them requires `address` (`line_1`, `area`, `city`,
+             * `district`, `postcode`) in `POST /checkout`.
+             */
+            'payer_address' => $this->resource['payer_address'],
         ];
     }
 }
