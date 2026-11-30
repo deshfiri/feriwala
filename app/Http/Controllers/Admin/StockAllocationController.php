@@ -151,6 +151,50 @@ class StockAllocationController extends Controller
     }
 
     /**
+     * Release everything still set aside on several allocations at once.
+     *
+     * Each allocation is released in full — whatever it holds when it is read —
+     * through the same action as a single release, one transaction each, so one
+     * refusal never undoes the others. Emptied allocations are skipped.
+     */
+    public function bulkRelease(Request $request): RedirectResponse
+    {
+        $actor = $this->actor($request);
+
+        abort_unless(InventoryPolicy::canApprove($actor), 403);
+
+        $validated = $request->validate([
+            'allocations' => ['required', 'array', 'min:1', 'max:'.self::PER_PAGE * 4],
+            'allocations.*' => ['required', 'string', 'distinct'],
+            'reason' => ['required', 'string', 'min:'.AllocateStock::MINIMUM_REASON, 'max:1000'],
+        ]);
+
+        $records = StockAllocation::query()
+            ->with(['account', 'item.product', 'item.variant'])
+            ->whereIn('public_id', $validated['allocations'])
+            ->where('quantity', '>', 0)
+            ->get();
+
+        $released = 0;
+        $refused = 0;
+
+        foreach ($records as $record) {
+            try {
+                $this->release->handle($actor, $record, $record->quantity, $validated['reason']);
+                $released++;
+            } catch (InventoryRefused) {
+                $refused++;
+            }
+        }
+
+        Inertia::flash('toast', $refused === 0
+            ? ['type' => 'success', 'message' => __('inventory.allocations.bulk_released', ['count' => $released])]
+            : ['type' => 'warning', 'message' => __('inventory.allocations.bulk_released_partly', ['released' => $released, 'refused' => $refused])]);
+
+        return back();
+    }
+
+    /**
      * One allocation as the screens receive it. No price, no account detail beyond
      * its name and whether it can still trade.
      *

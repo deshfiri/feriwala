@@ -198,6 +198,77 @@ describe('releasing allocated stock', function () {
     });
 });
 
+describe('releasing several allocations at once', function () {
+    it('releases everything each selected allocation holds, audited, and leaves the rest alone', function () {
+        $karim = app(StockAllocations::class)->allocate($this->item, $this->karim, 3);
+        $rahim = app(StockAllocations::class)->allocate($this->item, $this->rahim, 2);
+        $other = StockItem::create(['warehouse_id' => Warehouse::create(['code' => 'CTG', 'name' => 'Chattogram'])->id, 'product_id' => $this->kettle->id]);
+        app(StockLedger::class)->move($other, null, StockBucket::Available, 5, StockMovementType::Adjustment);
+        $untouched = app(StockAllocations::class)->allocate($other, $this->karim, 4);
+
+        $this->actingAs($this->manager)
+            ->post(route('admin.inventory.allocations.bulk-release'), [
+                'allocations' => [$karim->public_id, $rahim->public_id],
+                'reason' => 'Season over for both contracts',
+            ])
+            ->assertSessionHasNoErrors()
+            ->assertInertiaFlash('toast.type', 'success');
+
+        expect($karim->refresh()->quantity)->toBe(0)
+            ->and($rahim->refresh()->quantity)->toBe(0)
+            ->and($untouched->refresh()->quantity)->toBe(4)
+            ->and($this->item->refresh()->buckets())->toMatchArray(['available' => 10, 'allocated' => 0])
+            ->and(AuditLog::query()->where('action', 'inventory.allocation_released')->count())->toBe(2);
+    });
+
+    it('still releases the others when one allocation\'s units are already reserved', function () {
+        $karim = app(StockAllocations::class)->allocate($this->item, $this->karim, 3);
+        $rahim = app(StockAllocations::class)->allocate($this->item, $this->rahim, 2);
+        app(StockReservations::class)->reserve($this->kettle, null, 3, ReservationKind::OnlinePayment, 'ORD-BULK-1', $this->karim);
+
+        $this->actingAs($this->manager)
+            ->post(route('admin.inventory.allocations.bulk-release'), [
+                'allocations' => [$karim->public_id, $rahim->public_id],
+                'reason' => 'Season over for both contracts',
+            ])
+            ->assertSessionHasNoErrors();
+
+        expect($karim->refresh()->quantity)->toBe(0)
+            ->and($rahim->refresh()->quantity)->toBe(0)
+            ->and($this->item->refresh()->buckets())->toMatchArray(['available' => 7, 'reserved' => 3, 'allocated' => 0]);
+    });
+
+    it('needs a selection and a reason', function (array $payload, string $field) {
+        $allocation = app(StockAllocations::class)->allocate($this->item, $this->karim, 3);
+
+        $this->actingAs($this->manager)
+            ->post(route('admin.inventory.allocations.bulk-release'), [
+                'allocations' => [$allocation->public_id],
+                'reason' => 'Season over for both contracts',
+                ...$payload,
+            ])
+            ->assertSessionHasErrors($field);
+
+        expect($allocation->refresh()->quantity)->toBe(3);
+    })->with([
+        'no allocations' => [['allocations' => []], 'allocations'],
+        'a reason too short to act on' => [['reason' => 'because'], 'reason'],
+    ]);
+
+    it('is refused to staff who may only view stock', function () {
+        $allocation = app(StockAllocations::class)->allocate($this->item, $this->karim, 3);
+
+        $this->actingAs(testPlatformStaff(PlatformRole::ProductManager))
+            ->post(route('admin.inventory.allocations.bulk-release'), [
+                'allocations' => [$allocation->public_id],
+                'reason' => 'Season over for both contracts',
+            ])
+            ->assertForbidden();
+
+        expect($allocation->refresh()->quantity)->toBe(3);
+    });
+});
+
 describe('the database holds allocations together', function () {
     it('refuses, at commit, an allocated figure its allocations do not add up to', function (Closure $breakIt) {
         app(StockAllocations::class)->allocate($this->item, $this->karim, 3);

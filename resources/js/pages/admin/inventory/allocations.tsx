@@ -13,6 +13,7 @@ import { index } from '@/routes/admin/inventory/allocations';
 import { show as stockItem } from '@/routes/admin/inventory/stock';
 import type { Column, Paginator } from '@/types';
 import type { StockAllocationListRow } from '@/types/inventory';
+import BulkReleaseAllocationsDialog from './bulk-release-allocations-dialog';
 import ReleaseAllocationDialog from './release-allocation-dialog';
 
 type Props = {
@@ -41,6 +42,10 @@ export default function AdminStockAllocations({
     const [releasing, setReleasing] = useState<StockAllocationListRow | null>(
         null,
     );
+    const [selected, setSelected] = useState<Set<string | number>>(
+        () => new Set(),
+    );
+    const [bulkReleasing, setBulkReleasing] = useState<string[] | null>(null);
 
     const filtered = Boolean(filters.search) || filters.held === 'all';
 
@@ -147,6 +152,43 @@ export default function AdminStockAllocations({
                     caption={t('inventory.allocations.caption')}
                     searchPlaceholder={t('inventory.allocations.search')}
                     onlyReload={['allocations', 'filters']}
+                    selection={
+                        can.release
+                            ? { selected, onChange: setSelected }
+                            : undefined
+                    }
+                    bulkActions={
+                        can.release
+                            ? (ids) => (
+                                  <>
+                                      <Button
+                                          variant="ghost"
+                                          size="sm"
+                                          onClick={() => setSelected(new Set())}
+                                      >
+                                          {t('common.actions.cancel')}
+                                      </Button>
+                                      <Button
+                                          variant="outline"
+                                          size="sm"
+                                          onClick={() =>
+                                              setBulkReleasing(
+                                                  Array.from(ids, String),
+                                              )
+                                          }
+                                      >
+                                          <Unlock
+                                              className="size-4"
+                                              aria-hidden="true"
+                                          />
+                                          {t(
+                                              'inventory.allocations.release_selected',
+                                          )}
+                                      </Button>
+                                  </>
+                              )
+                            : undefined
+                    }
                     filters={
                         <select
                             aria-label={t('inventory.allocations.filter_held')}
@@ -219,6 +261,14 @@ export default function AdminStockAllocations({
                     }
                 />
             </PageContainer>
+
+            {can.release && (
+                <BulkReleaseAllocationsDialog
+                    allocations={bulkReleasing}
+                    onClose={() => setBulkReleasing(null)}
+                    onReleased={() => setSelected(new Set())}
+                />
+            )}
 
             {can.release && (
                 <ReleaseAllocationDialog

@@ -114,6 +114,12 @@ return [
         'release_description' => 'Gives units of :sku back to available for everyone. Units already reserved by the account\'s orders stay with those orders; the allocation holds :count.',
         'release_submit' => 'Release to available',
         'released' => ':quantity × :sku released from :account back to available.',
+        'release_selected' => 'Release selected',
+        'bulk_release_title' => 'Release :count selected allocations',
+        'bulk_release_description' => 'Gives every unit still held by the selected allocations back to available for everyone. Units already reserved by an account\'s orders stay with those orders. Each allocation is released on its own, so one refusal does not stop the rest.',
+        'bulk_release_confirm' => 'Release all units held by :count allocations back to available?',
+        'bulk_released' => ':count allocations released back to available.',
+        'bulk_released_partly' => ':released allocations released; :refused could not be, because their units are already reserved by orders.',
 
         'empty' => 'No stock is allocated',
         'empty_help' => 'Allocations appear here once stock is set aside for a business account from a stock item.',
