@@ -1,6 +1,9 @@
 <?php
 
 use App\Domain\Account\Enums\AccountStatus;
+use App\Domain\Account\Enums\AddressType;
+use App\Domain\Account\Models\UserAddress;
+use App\Domain\Billing\Actions\CollectPayerAddress;
 use App\Domain\Address\Actions\SaveSharedAddress;
 use App\Domain\Address\Enums\AddressOwnerType;
 use App\Domain\Address\Enums\ClientAddressType;
@@ -105,16 +108,63 @@ it('saves the attempt id, the frozen address and the session before sending the 
         ]);
 });
 
-it('stops before contacting EPS when the account has no usable address', function () {
+it('asks a new Partner for a billing address at checkout and stops before contacting EPS without one', function () {
     $this->actingAs($this->applicant)->post(route('packages.select', $this->package));
+
+    $this->actingAs($this->applicant)->get(route('checkout.show'))
+        ->assertInertia(fn ($page) => $page
+            ->where('payer_address.gateways', ['eps'])
+            ->where('payer_address.current.line_1', null));
 
     $this->actingAs($this->applicant)
         ->post(route('checkout.pay'), ['gateway' => 'eps'])
-        ->assertSessionHasErrors('gateway');
+        ->assertSessionHasErrors(['address.line_1', 'address.city', 'address.district', 'address.postcode']);
 
-    expect(session('errors')->first('gateway'))->toContain('postal address')->toContain('Add it under Addresses');
+    $this->actingAs($this->applicant)
+        ->post(route('checkout.pay'), ['gateway' => 'eps', 'address' => ['line_1' => 'House 4, Road 7', 'city' => 'Dhanmondi', 'district' => 'Dhaka', 'postcode' => '12']])
+        ->assertSessionHasErrors('address.postcode');
 
     Http::assertNothingSent();
+    expect(UserAddress::query()->where('user_id', $this->applicant->id)->exists())->toBeFalse();
+});
+
+it('pays through EPS with the billing address typed at checkout, and keeps it for next time', function () {
+    $this->actingAs($this->applicant)->post(route('packages.select', $this->package));
+
+    $this->actingAs($this->applicant)
+        ->post(route('checkout.pay'), ['gateway' => 'eps', 'address' => ['line_1' => 'House 4, Road 7', 'area' => 'Dhanmondi', 'city' => 'Dhanmondi', 'district' => 'Dhaka', 'postcode' => '1209']])
+        ->assertRedirect('https://pg.eps.com.bd/PG?data=sess-1');
+
+    $payment = Payment::query()->where('business_account_id', $this->account->id)->latest('id')->firstOrFail();
+    $billing = UserAddress::query()->currentFor($this->applicant->id, AddressType::Billing)->sole();
+
+    expect($payment->payer_address_snapshot)->toBe([
+        'line' => 'House 4, Road 7',
+        'city' => 'Dhanmondi',
+        'state' => 'Dhaka',
+        'postcode' => '1209',
+        'country' => 'BD',
+    ])
+        ->and($billing->contact_name)->toBe($this->applicant->name)
+        ->and($billing->country)->toBe('BD');
+
+    // Already on file: the page stops asking.
+    $this->actingAs($this->applicant)->get(route('checkout.show'))
+        ->assertInertia(fn ($page) => $page->where('payer_address', null));
+});
+
+it('does not ask for an address when one is already on file or the gateway does not need one', function () {
+    $this->actingAs($this->applicant)->post(route('packages.select', $this->package));
+
+    expect(app(CollectPayerAddress::class)->isNeeded($this->account, 'sslcommerz'))->toBeFalse()
+        ->and(app(CollectPayerAddress::class)->isNeeded($this->account, 'eps'))->toBeTrue();
+
+    ($this->giveAddress)();
+
+    expect(app(CollectPayerAddress::class)->isNeeded($this->account, 'eps'))->toBeFalse();
+
+    $this->actingAs($this->applicant)->get(route('checkout.show'))
+        ->assertInertia(fn ($page) => $page->where('payer_address', null));
 });
 
 it('gives every new attempt its own transaction id', function () {

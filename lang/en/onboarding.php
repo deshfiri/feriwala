@@ -176,5 +176,14 @@ return [
         'processing' => 'Taking you to pay…',
         'redirect_notice' => 'You will be taken to your bank or wallet to complete this securely.',
         'choose_different' => 'Choose a different package',
+        'address' => [
+            'heading' => 'Billing address',
+            'description' => 'This payment method needs your postal address. It is kept as your billing address.',
+            'line_1' => 'House, road and street',
+            'area' => 'Area (optional)',
+            'city' => 'City or thana',
+            'district' => 'District',
+            'postcode' => 'Postcode',
+        ],
     ],
 ];

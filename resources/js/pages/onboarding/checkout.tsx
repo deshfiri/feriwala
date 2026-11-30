@@ -13,6 +13,7 @@ import { cn } from '@/lib/utils';
 import type { Money } from '@/lib/money';
 import GatewayName from '@/components/gateway-name';
 import GatewayFxNote, { type GatewayFx } from '@/components/gateway-fx-note';
+import InputError from '@/components/input-error';
 
 type QuoteLine = {
     type: string;
@@ -42,6 +43,16 @@ type Quote = {
     tax_included: Money;
 };
 
+const ADDRESS_FIELDS = [
+    'line_1',
+    'area',
+    'city',
+    'district',
+    'postcode',
+] as const;
+
+type AddressField = (typeof ADDRESS_FIELDS)[number];
+
 /**
  * The activation checkout (§9).
  *
@@ -59,6 +70,7 @@ export default function Checkout({
     coupon,
     deadline,
     gateways,
+    payer_address: payerAddress = null,
 }: {
     package: { slug: string; name: string; validity_days: number | null };
     quote: Quote;
@@ -79,6 +91,11 @@ export default function Checkout({
         reconciling: boolean;
     };
     gateways: { name: string; label: string; fx?: GatewayFx | null }[];
+    /** Null unless a gateway needs a postal address the account lacks. */
+    payer_address?: {
+        gateways: string[];
+        current: Partial<Record<AddressField, string | null>>;
+    } | null;
 }) {
     const { t, locale } = useTranslation();
     const [gateway, setGateway] = useState(gateways[0]?.name ?? '');
@@ -312,6 +329,65 @@ export default function Checkout({
                                 <p className="text-danger text-sm font-medium">
                                     {errors.gateway}
                                 </p>
+                            )}
+
+                            {/*
+                                EPS needs the payer's postal address, and a new
+                                Partner pays before onboarding asks where they
+                                live (D39). Asked here only when the chosen
+                                method needs it and none is on file.
+                            */}
+                            {payerAddress?.gateways.includes(gateway) && (
+                                <fieldset
+                                    className="space-y-3"
+                                    data-test="payer-address"
+                                >
+                                    <legend className="text-sm font-medium">
+                                        {t('onboarding.checkout.address.heading')}
+                                    </legend>
+                                    <p className="text-muted-foreground text-xs">
+                                        {t(
+                                            'onboarding.checkout.address.description',
+                                        )}
+                                    </p>
+
+                                    {ADDRESS_FIELDS.map((field) => (
+                                        <div key={field} className="space-y-1.5">
+                                            <Label
+                                                htmlFor={`payer-address-${field}`}
+                                            >
+                                                {t(
+                                                    `onboarding.checkout.address.${field}`,
+                                                )}
+                                            </Label>
+                                            <Input
+                                                id={`payer-address-${field}`}
+                                                name={`address[${field}]`}
+                                                defaultValue={
+                                                    payerAddress.current[
+                                                        field
+                                                    ] ?? ''
+                                                }
+                                                required={field !== 'area'}
+                                                inputMode={
+                                                    field === 'postcode'
+                                                        ? 'numeric'
+                                                        : undefined
+                                                }
+                                                maxLength={
+                                                    field === 'postcode'
+                                                        ? 4
+                                                        : 255
+                                                }
+                                            />
+                                            <InputError
+                                                message={
+                                                    errors[`address.${field}`]
+                                                }
+                                            />
+                                        </div>
+                                    ))}
+                                </fieldset>
                             )}
 
                             {/* The amount is restated next to the button — the

@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Api\Mobile\V1\Activation;
 use App\Concerns\ResolvesBusinessAccount;
 use App\Domain\Account\Models\BusinessAccount;
 use App\Domain\Billing\Actions\CalculateActivationQuote;
+use App\Domain\Billing\Actions\CollectPayerAddress;
 use App\Domain\Billing\Actions\ExpireUnpaidPayments;
 use App\Domain\Billing\Actions\RecordPaymentFromQuote;
 use App\Domain\Billing\Actions\ReserveCoupon;
@@ -51,6 +52,7 @@ class CheckoutController extends MobileController
         protected PaymentDeadline $deadline,
         protected CalculateActivationQuote $quotes,
         protected PaymentGatewayManager $gateways,
+        protected CollectPayerAddress $payerAddress,
     ) {}
 
     /**
@@ -92,7 +94,8 @@ class CheckoutController extends MobileController
      * it in a browser view; the payment is settled by the gateway's notification, so poll
      * `GET /checkout/payment` afterwards. `409 no_package_selected` when nothing is chosen;
      * `422` on `gateway` when the gateway is unavailable, a payment is being reconciled, or there
-     * is nothing to pay; `422` on `coupon` when its last slot went.
+     * is nothing to pay; `422` on `coupon` when its last slot went; `422` on `address.*` when the
+     * gateway needs a postal address (see the checkout's `payer_address`) and none was given.
      *
      * @response array{redirect_url: string, payment_id: string}
      */
@@ -106,6 +109,12 @@ class CheckoutController extends MobileController
 
         if ($subscription === null || $package === null) {
             return $this->noPackage();
+        }
+
+        // EPS needs the payer's address, and a new Partner pays before
+        // onboarding asks for it (D39), so the checkout asks instead.
+        if ($this->payerAddress->isNeeded($account, $gateway)) {
+            $this->payerAddress->save($account, $request->validate(CollectPayerAddress::rules(), [], CollectPayerAddress::attributes())['address']);
         }
 
         $coupon = $this->couponOutcome($request->validated('coupon'), $account, $package);
@@ -178,6 +187,7 @@ class CheckoutController extends MobileController
                 'label' => (string) config("payment.gateways.{$name}.label", $name),
                 'fx' => $this->gateways->conversionNotice($name, Currency::base(), $quote->total()),
             ], $this->gateways->availableFor(Currency::base())),
+            'payer_address' => $this->payerAddress->forCheckout($account, $this->gateways->availableFor(Currency::base())),
         ]);
     }
 

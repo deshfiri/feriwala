@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Erp;
 use App\Concerns\ResolvesBusinessAccount;
 use App\Domain\Account\Models\BusinessAccount;
 use App\Domain\Billing\Actions\CalculateActivationQuote;
+use App\Domain\Billing\Actions\CollectPayerAddress;
 use App\Domain\Billing\Actions\ExpireUnpaidPayments;
 use App\Domain\Billing\Actions\RecordPaymentFromQuote;
 use App\Domain\Billing\Actions\RecordPaymentLog;
@@ -69,6 +70,7 @@ class CheckoutController extends Controller
         Request $request,
         CalculateActivationQuote $quotes,
         PaymentGatewayManager $gateways,
+        CollectPayerAddress $payerAddress,
     ): Response|RedirectResponse {
         $account = $this->businessAccountFor($request);
 
@@ -109,6 +111,8 @@ class CheckoutController extends Controller
                 'label' => config("payment.gateways.{$name}.label", $name),
                 'fx' => $gateways->conversionNotice($name, Currency::base(), $quote->total()),
             ], $gateways->availableFor(Currency::base())),
+            // Asked for only when a gateway needs an address the account lacks.
+            'payer_address' => $payerAddress->forCheckout($account, $gateways->availableFor(Currency::base())),
         ]);
     }
 
@@ -142,12 +146,19 @@ class CheckoutController extends Controller
         CalculateActivationQuote $quotes,
         RecordPaymentFromQuote $record,
         PaymentGatewayManager $gateways,
+        CollectPayerAddress $payerAddress,
     ): SymfonyResponse {
         $account = $this->businessAccountFor($request);
 
         $validated = $request->validate([
             'gateway' => ['required', 'string', Rule::in($gateways->availableFor(Currency::base()))],
         ]);
+
+        // EPS needs the payer's address, and a new Partner pays before
+        // onboarding asks for it (D39), so the checkout asks instead.
+        if ($payerAddress->isNeeded($account, $validated['gateway'])) {
+            $payerAddress->save($account, $request->validate(CollectPayerAddress::rules(), [], CollectPayerAddress::attributes())['address']);
+        }
 
         $subscription = $this->pendingSubscription($account);
         $package = $subscription?->package;
