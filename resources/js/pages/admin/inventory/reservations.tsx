@@ -34,7 +34,7 @@ type ReservationRow = {
     reference: string;
     sku: string;
     product: string;
-    item_id: string;
+    item_id: string | null;
     warehouse: string;
     quantity: number;
     kind: string;
@@ -136,12 +136,18 @@ export default function AdminReservations({
                     <div className="truncate font-mono text-sm font-medium">
                         {row.reference}
                     </div>
-                    <Link
-                        href={stockItem(row.item_id)}
-                        className="text-muted-foreground truncate text-xs underline-offset-4 hover:underline"
-                    >
-                        {row.sku} · {row.warehouse}
-                    </Link>
+                    {row.item_id === null ? (
+                        <div className="text-muted-foreground truncate text-xs">
+                            {row.sku} · {row.warehouse}
+                        </div>
+                    ) : (
+                        <Link
+                            href={stockItem(row.item_id)}
+                            className="text-muted-foreground truncate text-xs underline-offset-4 hover:underline"
+                        >
+                            {row.sku} · {row.warehouse}
+                        </Link>
+                    )}
                 </div>
             ),
         },

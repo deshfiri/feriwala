@@ -58,10 +58,12 @@ or the address is taken or reserved.
 3. If the wallet is short (`422`), top up first with `POST /wallet/top-up`. See
    [MOBILE_PAYMENTS.md](MOBILE_PAYMENTS.md).
 
-Once the charges are paid, the website moves on by itself. Platform staff build and connect the
-storefront, so the app only shows the status:
+When the last charge is paid, the website moves to `development` by itself. If the wallet could not
+cover the charges, it waits in `deposit_pending` until they are paid. Platform staff build and
+connect the storefront, so the app only shows the status:
 
-`setup_pending` → `deposit_pending` → `development` → `api_connection_pending` → `active`
+`setup_pending` → (`deposit_pending`, only while waiting for money) → `development` →
+(`api_connection_pending`, staff may skip it) → `active`
 
 Other statuses: `low_wallet_balance`, `grace_period`, `temporarily_disabled`, `package_expired`,
 `domain_renewal_pending`, `hosting_renewal_pending`, `suspended`, `maintenance`, `closed`.
@@ -149,8 +151,15 @@ There are two paths.
    }
    ```
 
-   The price must stay inside the range the administrator set. Read each row's `terms` to show the
-   allowed range. A price outside it returns `422`.
+   Each row's `terms` gives the price range the administrator set and `terms.locked_fields`, the
+   fields the partner may not change. Disable locked fields in the form. The server returns `422`
+   when:
+
+   - the price is outside the range;
+   - a locked field is sent;
+   - `promotional_price` is not lower than `price`;
+   - promotion dates are sent without a `promotional_price`, or the end is not after the start.
+     Both dates are optional.
 5. Put it on sale with `PUT /websites/{website}/products/{selection}/publication` and
    `{ "published": true }`. Send `false` to take it off sale.
 6. Stop selling it with `DELETE /websites/{website}/products/{selection}`. The catalogue product is
