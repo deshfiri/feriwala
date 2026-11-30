@@ -1861,6 +1861,8 @@ Route::middleware(['auth', 'noindex', 'two-factor'])
             ->name('inventory.allocations.index');
         Route::post('inventory/stock/{item}/allocations', [StockAllocationController::class, 'store'])
             ->name('inventory.stock.allocations.store');
+        Route::post('inventory/allocations/bulk-release', [StockAllocationController::class, 'bulkRelease'])
+            ->name('inventory.allocations.bulk-release');
         Route::post('inventory/allocations/{allocation}/release', [StockAllocationController::class, 'release'])
             ->name('inventory.allocations.release');
 
