@@ -1,4 +1,4 @@
-import { Form, Head, Link, setLayoutProps } from '@inertiajs/react';
+import { Form, Head, setLayoutProps } from '@inertiajs/react';
 import InputError from '@/components/input-error';
 import LanguageSwitcher from '@/components/language-switcher';
 import PasskeyVerify from '@/components/passkey-verify';
@@ -15,26 +15,34 @@ import { useTranslation } from '@/hooks/use-translation';
 import { register } from '@/routes';
 import { store } from '@/routes/login';
 import { request } from '@/routes/password';
-import { register as supplierRegister } from '@/routes/supplier';
+import { store as supplierStore } from '@/routes/supplier/login';
+import { request as supplierRequest } from '@/routes/supplier/password';
 
 type Props = {
     status?: string;
     canResetPassword: boolean;
     staffInvitation?: StaffInvitationContext | null;
+    portal?: 'supplier';
 };
 
 /**
  * The standard sign-in form: email, password, remember me, a forgot-password
  * link and a link to registration, inside the default auth layout. Passkey
- * sign-in, a staff invitation notice and the Supplier entry point sit alongside
- * it as before.
+ * sign-in and a staff invitation notice sit alongside it.
+ *
+ * `/supplier/login` renders this same page with `portal="supplier"` (D25): the
+ * form posts to the Supplier guard and the reset link uses the Supplier
+ * broker. Passkeys and self-registration belong to the Client/Partner guard
+ * only — Supplier accounts are opened by Admin — so neither is offered there.
  */
 export default function Login({
     status,
     canResetPassword,
     staffInvitation,
+    portal,
 }: Props) {
     const { t } = useTranslation();
+    const isSupplierPortal = portal === 'supplier';
 
     setLayoutProps({
         title: t('auth.login.heading'),
@@ -55,10 +63,10 @@ export default function Login({
                 </div>
             )}
 
-            <PasskeyVerify />
+            {!isSupplierPortal && <PasskeyVerify />}
 
             <Form
-                {...store.form()}
+                {...(isSupplierPortal ? supplierStore.form() : store.form())}
                 resetOnSuccess={['password']}
                 className="flex flex-col gap-6"
             >
@@ -91,7 +99,11 @@ export default function Login({
                                     </Label>
                                     {canResetPassword && (
                                         <TextLink
-                                            href={request()}
+                                            href={
+                                                isSupplierPortal
+                                                    ? supplierRequest()
+                                                    : request()
+                                            }
                                             className="ml-auto text-sm"
                                             tabIndex={5}
                                         >
@@ -137,34 +149,27 @@ export default function Login({
                             </Button>
                         </div>
 
-                        <div className="text-muted-foreground text-center text-sm">
-                            {t('auth.login.new_here')}{' '}
-                            <TextLink
-                                href={register({
-                                    query: {
-                                        invitation: staffInvitation?.token,
-                                    },
-                                })}
-                                tabIndex={6}
-                                data-test="register-link"
-                            >
-                                {t('auth.login.create_account')}
-                            </TextLink>
-                        </div>
+                        {!isSupplierPortal && (
+                            <div className="text-muted-foreground text-center text-sm">
+                                {t('auth.login.new_here')}{' '}
+                                <TextLink
+                                    href={register({
+                                        query: {
+                                            invitation: staffInvitation?.token,
+                                        },
+                                    })}
+                                    tabIndex={6}
+                                    data-test="register-link"
+                                >
+                                    {t('auth.login.create_account')}
+                                </TextLink>
+                            </div>
+                        )}
                     </>
                 )}
             </Form>
 
-            <div className="text-muted-foreground flex flex-col items-center gap-3 border-t pt-6 text-center text-sm">
-                <p>
-                    {t('auth.login.supplier_prompt')}{' '}
-                    <Link
-                        href={supplierRegister()}
-                        className="text-foreground underline underline-offset-4"
-                    >
-                        {t('auth.login.supplier_cta')}
-                    </Link>
-                </p>
+            <div className="flex justify-center border-t pt-6">
                 <LanguageSwitcher />
             </div>
         </>

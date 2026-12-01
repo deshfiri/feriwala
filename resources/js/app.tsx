@@ -20,11 +20,7 @@ router.on('success', (event) => syncDocumentLocale(event.detail.page.props));
  * had all lost it, which left register, password reset, email verification and
  * the two-factor challenge rendering with no frame, title or logo at all.
  */
-const fullScreenPages = new Set([
-    'welcome',
-    'supplier/auth/login',
-    'supplier/auth/register',
-]);
+const fullScreenPages = new Set(['welcome']);
 
 void createInertiaApp({
     title: (title) => (title ? `${title} - ${appName}` : appName),
