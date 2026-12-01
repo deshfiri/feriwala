@@ -6,6 +6,7 @@ use App\Http\Middleware\EnsureSupplierIsOperational;
 use App\Models\User;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
+use Inertia\Testing\AssertableInertia as Assert;
 use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\HttpKernel\Exception\HttpException;
 
@@ -16,8 +17,12 @@ use Symfony\Component\HttpKernel\Exception\HttpException;
  * prove it, before anything else in the Supplier domain is built on top.
  */
 
-test('registering a supplier creates a verification-pending row and logs it in on the supplier guard', function () {
-    $response = $this->post(route('supplier.register'), [
+test('public supplier self-registration is closed with a 403 and creates nothing', function () {
+    $this->get('/supplier/register')
+        ->assertForbidden()
+        ->assertSee(__('supplier.auth.registration_closed'));
+
+    $this->post('/supplier/register', [
         'business_name' => 'Acme Wholesale',
         'contact_person_name' => 'Jamal Uddin',
         'business_address' => '12 Motijheel, Dhaka',
@@ -25,51 +30,26 @@ test('registering a supplier creates a verification-pending row and logs it in o
         'mobile' => '+8801700000001',
         'password' => testStrongPassword(),
         'password_confirmation' => testStrongPassword(),
-    ]);
+    ])->assertForbidden();
 
-    $response->assertRedirect(route('supplier.verification.notice'));
-
-    $supplier = Supplier::query()->where('email', 'supplier@example.com')->firstOrFail();
-
-    expect($supplier->status)->toBe(SupplierStatus::VerificationPending);
-    expect($supplier->statusHistory()->count())->toBe(2);
-
-    $this->assertAuthenticatedAs($supplier, 'supplier');
+    expect(Supplier::query()->where('email', 'supplier@example.com')->exists())->toBeFalse();
+    $this->assertGuest('supplier');
     $this->assertGuest('web');
 });
 
-test('registering a supplier normalises a loosely formatted mobile number to E.164', function () {
-    $response = $this->post(route('supplier.register'), [
-        'business_name' => 'Acme Wholesale',
-        'contact_person_name' => 'Jamal Uddin',
-        'business_address' => '12 Motijheel, Dhaka',
-        'email' => 'loose-mobile@example.com',
-        'mobile' => '+1 (537) 436-9372',
-        'password' => testStrongPassword(),
-        'password_confirmation' => testStrongPassword(),
-    ]);
+test('supplier registration is refused to a signed-in supplier as well', function () {
+    Auth::guard('supplier')->login(Supplier::factory()->create());
 
-    $response->assertRedirect(route('supplier.verification.notice'));
-
-    $supplier = Supplier::query()->where('email', 'loose-mobile@example.com')->firstOrFail();
-
-    expect($supplier->mobile)->toBe('+15374369372');
+    $this->get('/supplier/register')->assertForbidden();
 });
 
-test('registering a supplier with an unresolvable mobile number fails validation instead of crashing', function () {
-    $response = $this->post(route('supplier.register'), [
-        'business_name' => 'Acme Wholesale',
-        'contact_person_name' => 'Jamal Uddin',
-        'business_address' => '12 Motijheel, Dhaka',
-        'email' => 'bad-mobile@example.com',
-        'mobile' => 'not-a-number',
-        'password' => testStrongPassword(),
-        'password_confirmation' => testStrongPassword(),
-    ]);
-
-    $response->assertSessionHasErrors('mobile');
-    $this->assertGuest('supplier');
-    expect(Supplier::query()->where('email', 'bad-mobile@example.com')->exists())->toBeFalse();
+test('the supplier sign in page is the shared Banij login page in its supplier mode', function () {
+    $this->get(route('supplier.login'))
+        ->assertOk()
+        ->assertInertia(fn (Assert $page) => $page
+            ->component('auth/login')
+            ->where('portal', 'supplier')
+            ->where('canResetPassword', true));
 });
 
 test('a supplier logs in only on the supplier guard', function () {

@@ -30,9 +30,6 @@ return [
         'submitting' => 'Signing in...',
         'new_here' => 'New to the platform?',
         'create_account' => 'Create an account',
-        'supplier_prompt' => 'Want to become a supplier?',
-        'supplier_hint' => 'Join our growing supplier network.',
-        'supplier_cta' => 'Become a Supplier',
     ],
 
     'showcase' => [

@@ -16,7 +16,9 @@ use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Notification;
+use Illuminate\Support\Facades\Password;
 use Illuminate\Testing\TestResponse;
+use Inertia\Testing\AssertableInertia as Assert;
 
 /*
  * Staff-created Client/Partner and Supplier accounts: the same identities and
@@ -390,6 +392,30 @@ describe('a Supplier account', function () {
         managedReset('password.update', $body)->assertSessionHasErrors('email');
     });
 
+    it('takes a staff-created Supplier from setup link to signed in on the shared login page', function () {
+        $this->actingAs($this->manager)->post(route('admin.suppliers.store'), managedSupplierPayload());
+        $supplier = Supplier::query()->where('email', 'acme@example.com')->firstOrFail();
+        $token = managedSetupToken($supplier, SupplierResetPassword::class);
+
+        managedReset('supplier.password.update', [
+            'token' => $token, 'email' => 'acme@example.com',
+            'password' => testStrongPassword(), 'password_confirmation' => testStrongPassword(),
+        ])->assertRedirect(route('supplier.login'));
+
+        $this->get(route('supplier.login'))
+            ->assertOk()
+            ->assertInertia(fn (Assert $page) => $page
+                ->component('auth/login')
+                ->where('portal', 'supplier')
+                ->where('status', __(Password::PASSWORD_RESET)));
+
+        $this->post(route('supplier.login.store'), ['email' => 'acme@example.com', 'password' => testStrongPassword()])
+            ->assertRedirect(route('supplier.dashboard'));
+
+        $this->assertAuthenticatedAs($supplier->fresh(), 'supplier');
+        $this->assertGuest('web');
+    });
+
     it('replaces and revokes the Supplier link, with a mandatory reason', function () {
         $this->actingAs($this->manager)->post(route('admin.suppliers.store'), managedSupplierPayload());
         $supplier = Supplier::query()->where('email', 'acme@example.com')->firstOrFail();
@@ -403,6 +429,22 @@ describe('a Supplier account', function () {
 
         expect(DB::table('supplier_password_reset_tokens')->where('email', 'acme@example.com')->count())->toBe(0)
             ->and(AuditLog::query()->whereIn('action', ['password_setup.sent', 'password_setup.revoked'])->count())->toBe(3);
+    });
+
+    it('normalises a loosely formatted mobile number to E.164', function () {
+        $this->actingAs($this->manager)
+            ->post(route('admin.suppliers.store'), managedSupplierPayload(['mobile' => '+1 (537) 436-9372']))
+            ->assertSessionHasNoErrors();
+
+        expect(Supplier::query()->where('email', 'acme@example.com')->firstOrFail()->mobile)->toBe('+15374369372');
+    });
+
+    it('refuses an unresolvable mobile number with a validation error', function () {
+        $this->actingAs($this->manager)
+            ->post(route('admin.suppliers.store'), managedSupplierPayload(['mobile' => 'not-a-number']))
+            ->assertSessionHasErrors('mobile');
+
+        expect(Supplier::query()->where('email', 'acme@example.com')->exists())->toBeFalse();
     });
 
     it('rejects duplicates, bad numbers and a missing reason', function () {

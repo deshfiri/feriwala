@@ -19,9 +19,20 @@ use Inertia\Response;
  */
 class AuthenticatedSupplierSessionController extends Controller
 {
-    public function create(): Response
+    /**
+     * The same Banij sign-in page the Client/Partner side uses, in its
+     * Supplier mode: the form posts to `supplier.login.store` and the reset
+     * link goes to the `suppliers` broker, so the guard boundary is unchanged
+     * — only the screen is shared. There is no sign-up link, because Supplier
+     * accounts are opened by Admin only.
+     */
+    public function create(Request $request): Response
     {
-        return Inertia::render('supplier/auth/login');
+        return Inertia::render('auth/login', [
+            'portal' => 'supplier',
+            'canResetPassword' => true,
+            'status' => $request->session()->get('status'),
+        ]);
     }
 
     public function store(Request $request): RedirectResponse

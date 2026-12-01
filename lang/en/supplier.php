@@ -49,6 +49,7 @@ return [
     ],
 
     'auth' => [
+        'registration_closed' => 'Access denied. Supplier accounts are opened by Banij administrators only.',
         'register_title' => 'Apply as a Supplier',
         'register_description' => 'A Supplier account is separate from a Partner account. It gives access only to the Supplier portal.',
         'register_submit' => 'Create Supplier account',

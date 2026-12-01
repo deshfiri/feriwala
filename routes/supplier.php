@@ -8,7 +8,6 @@ use App\Http\Controllers\Supplier\AddressController;
 use App\Http\Controllers\Supplier\AllocationController;
 use App\Http\Controllers\Supplier\Auth\AuthenticatedSupplierSessionController;
 use App\Http\Controllers\Supplier\Auth\NewSupplierPasswordController;
-use App\Http\Controllers\Supplier\Auth\RegisteredSupplierController;
 use App\Http\Controllers\Supplier\Auth\SupplierEmailVerificationNotificationController;
 use App\Http\Controllers\Supplier\Auth\SupplierEmailVerificationPromptController;
 use App\Http\Controllers\Supplier\Auth\SupplierMobileVerificationController;
@@ -46,12 +45,16 @@ Route::prefix('supplier')
     ->name('supplier.')
     ->middleware('noindex')
     ->group(function () {
-        Route::middleware('guest:supplier')->group(function () {
-            Route::get('register', [RegisteredSupplierController::class, 'create'])
-                ->name('register');
-            Route::post('register', [RegisteredSupplierController::class, 'store'])
-                ->name('register.store');
+        /*
+         * Supplier accounts are opened by Admin only (`admin.suppliers.create`,
+         * {@see \App\Domain\Supplier\Actions\CreateManagedSupplier}). Public
+         * self-registration is closed: the address answers 403 to everyone,
+         * signed in or not, rather than 404, so a stale link says why.
+         */
+        Route::match(['get', 'post'], 'register', fn () => abort(403, __('supplier.auth.registration_closed')))
+            ->name('register');
 
+        Route::middleware('guest:supplier')->group(function () {
             Route::get('login', [AuthenticatedSupplierSessionController::class, 'create'])
                 ->name('login');
             Route::post('login', [AuthenticatedSupplierSessionController::class, 'store'])
