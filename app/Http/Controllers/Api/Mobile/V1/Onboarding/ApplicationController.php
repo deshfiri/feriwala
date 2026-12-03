@@ -14,8 +14,7 @@ use App\Domain\Account\OnboardingApplication;
 use App\Domain\Account\OnboardingProgress;
 use App\Domain\Account\PreferredDomainExtensions;
 use App\Domain\Account\Queries\PreferredDomainCheck;
-use App\Domain\Location\Enums\BdLocationType;
-use App\Domain\Location\Rules\ValidBdLocationHierarchy;
+use App\Domain\Location\AddressPlaceInput;
 use App\Http\Controllers\Api\Mobile\V1\MobileController;
 use App\Http\Resources\Mobile\Onboarding\OnboardingProgressResource;
 use App\Models\User;
@@ -92,10 +91,7 @@ class ApplicationController extends MobileController
             'country' => ['required', 'string', 'size:2', Rule::in($this->countries->codes())],
             'nationality' => ['required', 'string', 'size:2', Rule::in(array_keys($this->mobiles->codes()))],
             'date_of_birth' => ['required', 'date', 'before:-18 years', 'after:1900-01-01'],
-            'division_id' => ['exclude_unless:country,BD', 'required', 'integer', new ValidBdLocationHierarchy(BdLocationType::Division)],
-            'district_id' => ['exclude_unless:country,BD', 'required', 'integer', new ValidBdLocationHierarchy(BdLocationType::District)],
-            'upazila_id' => ['exclude_unless:country,BD', 'required', 'integer', new ValidBdLocationHierarchy(BdLocationType::Upazila)],
-            'union_id' => ['exclude_unless:country,BD', 'nullable', 'integer', new ValidBdLocationHierarchy(BdLocationType::Union)],
+            ...AddressPlaceInput::rules(['exclude_unless:country,BD']),
             'detailed_address' => ['exclude_unless:country,BD', 'required', 'string', 'max:500'],
             'postcode' => ['nullable', 'string', 'max:20'],
             'line_1' => ['exclude_if:country,BD', 'required', 'string', 'max:255'],
@@ -115,10 +111,7 @@ class ApplicationController extends MobileController
                 nationality: $validated['nationality'],
                 dateOfBirth: $validated['date_of_birth'],
                 bdAddress: $bd ? [
-                    'division_id' => (int) $validated['division_id'],
-                    'district_id' => (int) $validated['district_id'],
-                    'upazila_id' => (int) $validated['upazila_id'],
-                    'union_id' => isset($validated['union_id']) ? (int) $validated['union_id'] : null,
+                    ...app(AddressPlaceInput::class)->resolve($validated),
                     'detailed_address' => $validated['detailed_address'],
                     'postcode' => $validated['postcode'] ?? null,
                 ] : null,
@@ -164,10 +157,7 @@ class ApplicationController extends MobileController
             'use_personal_email' => ['required', 'boolean'],
             'email' => ['exclude_if:use_personal_email,true', 'required', 'email:rfc', 'max:191'],
             'has_address' => ['required', 'boolean'],
-            'division_id' => ['exclude_unless:has_address,true', 'required', 'integer', new ValidBdLocationHierarchy(BdLocationType::Division)],
-            'district_id' => ['exclude_unless:has_address,true', 'required', 'integer', new ValidBdLocationHierarchy(BdLocationType::District)],
-            'upazila_id' => ['exclude_unless:has_address,true', 'required', 'integer', new ValidBdLocationHierarchy(BdLocationType::Upazila)],
-            'union_id' => ['exclude_unless:has_address,true', 'nullable', 'integer', new ValidBdLocationHierarchy(BdLocationType::Union)],
+            ...AddressPlaceInput::rules(['exclude_unless:has_address,true']),
             'detailed_address' => ['exclude_unless:has_address,true', 'required', 'string', 'max:500'],
             'postcode' => ['exclude_unless:has_address,true', 'nullable', 'string', 'max:20'],
         ]);
@@ -187,10 +177,7 @@ class ApplicationController extends MobileController
                 businessMobile: $mobile,
                 businessEmail: $validated['use_personal_email'] ? null : $validated['email'],
                 address: $validated['has_address'] ? [
-                    'division_id' => (int) $validated['division_id'],
-                    'district_id' => (int) $validated['district_id'],
-                    'upazila_id' => (int) $validated['upazila_id'],
-                    'union_id' => isset($validated['union_id']) ? (int) $validated['union_id'] : null,
+                    ...app(AddressPlaceInput::class)->resolve($validated),
                     'detailed_address' => $validated['detailed_address'],
                     'postcode' => $validated['postcode'] ?? null,
                 ] : null,

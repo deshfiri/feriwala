@@ -3,8 +3,7 @@
 namespace App\Http\Requests\Mobile\Addresses;
 
 use App\Domain\Address\Enums\AddressOwnerType;
-use App\Domain\Location\Enums\BdLocationType;
-use App\Domain\Location\Rules\ValidBdLocationHierarchy;
+use App\Domain\Location\AddressPlaceInput;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
 
@@ -30,15 +29,8 @@ class SaveAddressRequest extends FormRequest
              * @example "+8801711111111"
              */
             'contact_mobile' => ['required', 'string', 'regex:/^\+[1-9][0-9]{7,14}$/'],
-            /** `id` of a division from the locations lookup. */
-            'division_id' => ['required', 'integer', new ValidBdLocationHierarchy(BdLocationType::Division)],
-            /** `id` of a district inside that division. */
-            'district_id' => ['required', 'integer', new ValidBdLocationHierarchy(BdLocationType::District)],
-            /** `id` of an upazila inside that district. */
-            'upazila_id' => ['required', 'integer', new ValidBdLocationHierarchy(BdLocationType::Upazila)],
-            /** `id` of a union inside that upazila, when there is one. */
-            'union_id' => ['nullable', 'integer', new ValidBdLocationHierarchy(BdLocationType::Union)],
-            /** House, road and area. */
+            ...AddressPlaceInput::rules(),
+            /** House and road. */
             'detailed_address' => ['required', 'string', 'max:500'],
             'landmark' => ['nullable', 'string', 'max:150'],
             'postcode' => ['nullable', 'string', 'max:16'],
@@ -50,15 +42,18 @@ class SaveAddressRequest extends FormRequest
     /**
      * The validated input with every optional field present, ready for the save action.
      *
-     * @return array{type: string, contact_name: string, contact_mobile: string, division_id: int, district_id: int, upazila_id: int, union_id: int|null, detailed_address: string, landmark: string|null, postcode: string|null, is_default: bool}
+     * @return array{type: string, contact_name: string, contact_mobile: string, division_id: int, district_id: int, upazila_id: int|null, union_id: int|null, area_id: int|null, detailed_address: string, landmark: string|null, postcode: string|null, is_default: bool}
      */
     public function payload(): array
     {
         $validated = $this->validated();
 
         return [
-            ...$validated,
-            'union_id' => $validated['union_id'] ?? null,
+            'type' => $validated['type'],
+            'contact_name' => $validated['contact_name'],
+            'contact_mobile' => $validated['contact_mobile'],
+            'detailed_address' => $validated['detailed_address'],
+            ...app(AddressPlaceInput::class)->resolve($validated),
             'landmark' => $validated['landmark'] ?? null,
             'postcode' => $validated['postcode'] ?? null,
             'is_default' => (bool) ($validated['is_default'] ?? false),

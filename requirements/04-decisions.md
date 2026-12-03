@@ -2301,3 +2301,29 @@ above. The wholesale base cost and the top-up mechanism from that amendment stan
   Storefronts and apps from before get the words alone; `branding.about_html` is added for new ones.
 - **Settings show what is saved.** A form opens on *Edit* and closes when it is saved.
 - **The home slider has one picture a slide, 1280 × 400**; the storefront fits it to a phone.
+
+## D46 — Addresses are District → Area; three delivery zones; weight charge (2026-12-03) — **amends D37**
+
+**Instructed by the Project Owner on 2026-12-03.**
+
+- **One address format everywhere.** An address is a District and an Area from the owner's list
+  (`database/data/address-areas`): storefront checkout and saved addresses, orders a partner enters,
+  the address book, onboarding, the apps. The divisions, upazilas and unions stay for what was saved
+  with them; their ids are still accepted.
+- **Three zones**: Inside Dhaka, Sub-Dhaka, Outside Dhaka. A district has a zone; an area may have its
+  own, which wins. Both are kept in the database and changed by staff, one at a time or many at once.
+  The code holds no list of places and no price.
+- **One charge per order**, by zone, as in D37. The Sub-Dhaka charge starts at the Inside Dhaka one if
+  that was set when the update was installed. A zone with no charge refuses orders, as before.
+- **Weight charge.** Beyond a weight the charge covers, each started kilogram of the whole order adds the
+  zone's per-kg amount. A product with no weight counts as the default weight. Off until set.
+- **One page**: Delivery settings holds charges, areas, districts and shipment settings. Delivery Charges
+  leaves the Orders menu. Prices need the billing permission; zones and areas need the delivery one.
+- **Banij decides.** The storefront sends an area id and shows what Banij answers. Storefronts are told
+  (`website.updated`) when a charge, zone or area changes.
+- **An order keeps what it was placed with**: its charge, zone, weight working and address. A later
+  change never touches it.
+- **Old and new work together.** A storefront from before this keeps its three selects and
+  `GET /delivery/areas`; the old Savar, Dhamrai and Keraniganj are Sub-Dhaka there too. A new storefront on an
+  older Banij falls back to the older selects.
+- **The audit changes nothing by itself.** It marks areas for staff (`NOTICE.md`).

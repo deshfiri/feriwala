@@ -69,6 +69,7 @@ class SaveBusinessSetup
                     districtId: $setup->address['district_id'],
                     upazilaId: $setup->address['upazila_id'],
                     unionId: $setup->address['union_id'],
+                    areaId: $setup->address['area_id'] ?? null,
                     detailedAddress: trim($setup->address['detailed_address']),
                     landmark: null,
                     postcode: $setup->address['postcode'],

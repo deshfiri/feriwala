@@ -391,6 +391,7 @@ class PlaceWebsiteOrder
             'delivery_area' => $quote->deliveryCharge?->area->value,
             'delivery_district_id' => $quote->deliveryCharge?->district->id,
             'delivery_fee_rule_id' => $quote->deliveryCharge?->rule->id,
+            'delivery_breakdown' => $quote->deliveryCharge?->breakdown(),
             'delivery_tax' => $quote->deliveryTax->tax,
             'delivery_tax_mode' => $quote->deliveryTax->mode->value,
             'tax' => $quote->tax->addedTotal(),

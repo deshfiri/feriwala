@@ -7,15 +7,15 @@ use Illuminate\Console\Command;
 
 /**
  * `php artisan delivery-charges:check` — the deployment readiness check for
- * customer delivery (D37). Fails while the Inside Dhaka or Outside Dhaka rate
- * is missing, because customer checkout refuses every order to an area with no
- * rate. Reads only; changes nothing.
+ * customer delivery (D37, D46). Fails while a zone's rate is missing, because
+ * customer checkout refuses every order to a zone with no rate. Reads only;
+ * changes nothing.
  */
 class CheckDeliveryCharges extends Command
 {
     protected $signature = 'delivery-charges:check';
 
-    protected $description = 'Fail while the Inside Dhaka or Outside Dhaka customer delivery charge is not configured';
+    protected $description = 'Fail while a delivery zone has no customer delivery charge';
 
     public function handle(OrderDeliveryCharges $charges): int
     {
@@ -31,7 +31,7 @@ class CheckDeliveryCharges extends Command
             return self::FAILURE;
         }
 
-        $this->components->info('Ready: both customer delivery charges (Inside Dhaka and Outside Dhaka) are configured.');
+        $this->components->info('Ready: the customer delivery charge of every zone (Inside Dhaka, Sub-Dhaka and Outside Dhaka) is configured.');
 
         return self::SUCCESS;
     }

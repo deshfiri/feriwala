@@ -19,6 +19,7 @@ use App\Http\Controllers\Admin\DashboardController as AdminDashboardController;
 use App\Http\Controllers\Admin\DeletionRequestController;
 use App\Http\Controllers\Admin\DeliveryChargeController;
 use App\Http\Controllers\Admin\DeliverySettingsController;
+use App\Http\Controllers\Admin\DeliveryZoneController;
 use App\Http\Controllers\Admin\DepositRuleController;
 use App\Http\Controllers\Admin\IdentityAccessController;
 use App\Http\Controllers\Admin\KycBatchController;
@@ -395,6 +396,8 @@ Route::middleware(['auth', 'business.activated'])->group(function () {
         // The Bangladesh location directory's cached child lookups, behind
         // the address book's cascading Division/District/Upazila/Union
         // selects (§39). Reference data, so no owner scoping applies.
+        Route::get('locations/districts', [LocationLookupController::class, 'districts'])->name('locations.districts');
+        Route::get('locations/areas', [LocationLookupController::class, 'areas'])->name('locations.areas');
         Route::get('locations/divisions', [LocationLookupController::class, 'divisions'])->name('locations.divisions');
         Route::get('locations/{type}/{sourceId}/children', [LocationLookupController::class, 'children'])->name('locations.children');
 
@@ -1781,15 +1784,32 @@ Route::middleware(['auth', 'noindex', 'two-factor'])
         Route::post('delivery-settings/rules/{rule}/close', [DeliverySettingsController::class, 'closeRule'])
             ->name('delivery-settings.rules.close');
 
+        // Which delivery zone every district and area is in (D46).
+        Route::get('delivery-settings/areas', [DeliveryZoneController::class, 'areas'])
+            ->name('delivery-zones.areas');
+        Route::post('delivery-settings/areas', [DeliveryZoneController::class, 'store'])
+            ->name('delivery-zones.areas.store');
+        Route::post('delivery-settings/areas/zone', [DeliveryZoneController::class, 'zoneAreas'])
+            ->name('delivery-zones.areas.zone');
+        Route::post('delivery-settings/areas/accept', [DeliveryZoneController::class, 'accept'])
+            ->name('delivery-zones.areas.accept');
+        Route::patch('delivery-settings/areas/{area}', [DeliveryZoneController::class, 'update'])
+            ->whereNumber('area')->name('delivery-zones.areas.update');
+        Route::post('delivery-settings/districts/zone', [DeliveryZoneController::class, 'zoneDistricts'])
+            ->name('delivery-zones.districts.zone');
+
         /*
-         * Admin → Orders → Delivery Charges: the Inside / Outside Dhaka customer
-         * rates (D37) and the flat wholesale charge, on the fee rules, under the
-         * billing permission Admin → Billing already uses for the same rows.
+         * The customer delivery charge of each zone (D37, D46), the extra per
+         * kilogram and the flat wholesale charge: shown on Delivery settings,
+         * saved here under the billing permission Admin → Billing already uses
+         * for the same rows. The old page sends people to Delivery settings.
          */
         Route::get('delivery-charges', [DeliveryChargeController::class, 'index'])
             ->name('delivery-charges.index');
         Route::post('delivery-charges', [DeliveryChargeController::class, 'store'])
             ->name('delivery-charges.store');
+        Route::patch('delivery-charges/weight', [DeliveryChargeController::class, 'weight'])
+            ->name('delivery-charges.weight');
         Route::delete('delivery-charges/{rule}', [DeliveryChargeController::class, 'destroy'])
             ->name('delivery-charges.destroy');
 

@@ -70,6 +70,13 @@ Route::prefix('storefront/v1')
                 ->middleware(['storefront.rate:read', 'storefront.scope:catalog:read'])
                 ->name('delivery.areas');
 
+            // The District → Area list and the delivery zones (D46, contract §5.5).
+            Route::middleware(['storefront.rate:read', 'storefront.scope:catalog:read'])->group(function () {
+                Route::get('delivery/zones', [DeliveryAreaController::class, 'zones'])->name('delivery.zones');
+                Route::get('delivery/districts', [DeliveryAreaController::class, 'districts'])->name('delivery.districts');
+                Route::get('delivery/district-areas', [DeliveryAreaController::class, 'districtAreas'])->name('delivery.district-areas');
+            });
+
             /*
              * What a cart would cost (P2 H1–H3, contract §6.0). Advisory and
              * read-only: it writes nothing, so it carries no Idempotency-Key and

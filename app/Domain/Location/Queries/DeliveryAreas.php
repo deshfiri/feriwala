@@ -3,17 +3,17 @@
 namespace App\Domain\Location\Queries;
 
 use App\Domain\Location\Enums\BdLocationType;
+use App\Domain\Location\Models\AddressArea;
 use App\Domain\Location\Models\BdLocation;
 use Illuminate\Database\Eloquent\Builder;
 
 /**
- * The Bangladesh administrative directory as a storefront walks it to pick a
- * delivery area (P2 H4).
+ * The Bangladesh administrative directory as an older storefront walks it to
+ * pick a delivery area (P2 H4). Newer ones use the District → Area list
+ * ({@see AddressDirectory}, D46); both kinds of id are found here.
  *
  * The existing {@see BdLocation} hierarchy — Division, District, Upazila,
- * Union — and nothing invented beside it. Delivery is still charged at the
- * flat per-package website fee (H3); an area only describes where an order is
- * going.
+ * Union — and nothing invented beside it.
  *
  * Identified publicly by the node's own natural key, never its database id:
  * `{type}:{source_parent_id}:{source_id}`, with `-` for a Division's missing
@@ -24,6 +24,10 @@ class DeliveryAreas
 {
     /** No level of the directory has more children than this. */
     public const MAX_RESULTS = 1000;
+
+    public function __construct(
+        protected AddressDirectory $addresses,
+    ) {}
 
     /**
      * The active children of `$parent` (null for the Divisions); null when
@@ -37,7 +41,7 @@ class DeliveryAreas
             return $this->rows(BdLocation::query()->ofType(BdLocationType::Division)->whereNull('parent_id'));
         }
 
-        $node = $this->find($parent);
+        $node = $this->location($parent);
 
         if ($node === null) {
             return null;
@@ -47,9 +51,19 @@ class DeliveryAreas
     }
 
     /**
-     * The active area a public id names, or null.
+     * The place a public id names — an area of the address list, or a place of
+     * the older one — or null when it is not an active one.
      */
-    public function find(string $publicId): ?BdLocation
+    public function find(string $publicId): BdLocation|AddressArea|null
+    {
+        if (str_starts_with($publicId, AddressArea::KEY_PREFIX)) {
+            return $this->addresses->find($publicId);
+        }
+
+        return $this->location($publicId);
+    }
+
+    protected function location(string $publicId): ?BdLocation
     {
         $parts = explode(':', $publicId);
 

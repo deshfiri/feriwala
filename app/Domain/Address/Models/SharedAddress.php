@@ -8,6 +8,7 @@ use App\Domain\Address\Actions\SaveSharedAddress;
 use App\Domain\Address\Data\AddressSnapshot;
 use App\Domain\Address\Enums\AddressOwnerType;
 use App\Domain\Address\Enums\AddressStatus;
+use App\Domain\Location\Models\AddressArea;
 use App\Domain\Location\Models\BdLocation;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -32,8 +33,10 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
  * @property string $contact_mobile
  * @property int $division_id
  * @property int $district_id
- * @property int $upazila_id
+ * @property int|null $upazila_id
  * @property int|null $union_id
+ * @property int|null $area_id the area of the address list (D46)
+ * @property-read AddressArea|null $area
  * @property string $detailed_address
  * @property string|null $landmark
  * @property string|null $postcode
@@ -88,6 +91,14 @@ class SharedAddress extends Model
     public function union(): BelongsTo
     {
         return $this->belongsTo(BdLocation::class, 'union_id');
+    }
+
+    /**
+     * @return BelongsTo<AddressArea, $this>
+     */
+    public function area(): BelongsTo
+    {
+        return $this->belongsTo(AddressArea::class, 'area_id');
     }
 
     public function ownedBy(AddressOwnerType $type, int $ownerId): bool

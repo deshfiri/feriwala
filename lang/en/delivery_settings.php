@@ -3,8 +3,6 @@
 return [
 
     'admin' => [
-        'title' => 'Delivery charge settings',
-        'description' => 'Weight-tier rules and the global knobs the delivery-charge calculator applies on top of them.',
         'settings_title' => 'Global settings',
         'volumetric_divisor' => 'Volumetric-weight divisor',
         'volumetric_divisor_help' => 'Cubic centimetres per kilogram. Common couriers use 5000 or 6000.',

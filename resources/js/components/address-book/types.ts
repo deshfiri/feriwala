@@ -1,10 +1,11 @@
-import type { LocationOption } from '@/components/address-book/location-picker';
+import type { AddressPlace } from '@/components/address-book/area-picker';
 
 export type AddressLocationSnapshot = {
     division: { en: string; bn: string } | null;
     district: { en: string; bn: string } | null;
     upazila: { en: string; bn: string } | null;
     union: { en: string; bn: string } | null;
+    area?: { en: string; bn: string } | null;
 };
 
 export type AddressRow = {
@@ -18,12 +19,7 @@ export type AddressRow = {
     landmark: string | null;
     postcode: string | null;
     location_snapshot: AddressLocationSnapshot;
-    location: {
-        division: LocationOption | null;
-        district: LocationOption | null;
-        upazila: LocationOption | null;
-        union: LocationOption | null;
-    };
+    location: AddressPlace;
 };
 
 /** What a `<Form>` needs to submit — the shape Wayfinder's `.form()` returns. */

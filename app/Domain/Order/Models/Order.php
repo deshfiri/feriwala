@@ -147,6 +147,7 @@ class Order extends Model
             'delivery' => MoneyCast::class,
             'delivery_tax' => MoneyCast::class,
             'delivery_area' => DeliveryArea::class,
+            'delivery_breakdown' => 'array',
             'tax' => MoneyCast::class,
             'tax_included' => MoneyCast::class,
             'cod_fee' => MoneyCast::class,

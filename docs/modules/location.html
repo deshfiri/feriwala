@@ -81,6 +81,7 @@
         <tr><td>Supplier web</td><td>Same controller, <code>routes/supplier.php</code>, same names under the Supplier prefix</td></tr>
         <tr><td>Mobile</td><td><code>mobile.v1.locations.divisions</code>, <code>mobile.v1.locations.children</code> under <code>/api/mobile/v1/locations</code> (inside <code>mobile.activated</code>); Supplier mobile mirror</td></tr>
         <tr><td>Storefront API</td><td><code>GET delivery/areas</code> (<code>routes/api.php</code>), <code>DeliveryAreaController</code>; <code>DeliveryAreas</code> also used by the storefront checkout and order controllers. Contract: <a href="../api/storefront-api.html">Storefront API</a></td></tr>
+        <tr><td>Address list (D46)</td><td><code>locations/districts</code> and <code>locations/areas?district=</code> on the Partner web, Supplier web and both mobile APIs; <code>GET delivery/districts</code>, <code>delivery/district-areas</code>, <code>delivery/zones</code> on the Storefront API &mdash; <code>AddressDirectory</code>. Staff manage it in Delivery settings (<code>DeliveryZoneController</code>); <code>php artisan address-areas:import</code> adds what is missing.</td></tr>
         <tr><td>Console</td><td><code>php artisan bd-locations:import --mode=validate|dry-run|import</code> (default <code>import</code>; an unknown mode fails). Prints per-level counts and the deactivated count. Also called by <code>SafeSeeder</code> with <code>import</code>.</td></tr>
         </tbody>
     </table>

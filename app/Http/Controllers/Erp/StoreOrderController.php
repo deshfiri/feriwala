@@ -11,7 +11,9 @@ use App\Domain\Courier\Queries\ShipmentLabelPanel;
 use App\Domain\Courier\Queries\StoreOrderCourierPanel;
 use App\Domain\Damage\Queries\DamageReportEligibility;
 use App\Domain\Location\Enums\BdLocationType;
+use App\Domain\Location\Models\AddressArea;
 use App\Domain\Location\Models\BdLocation;
+use App\Domain\Location\Queries\AddressDirectory;
 use App\Domain\Location\Queries\DeliveryLocationSnapshot;
 use App\Domain\Order\Actions\CancelStoreOrder;
 use App\Domain\Order\Actions\ConfirmCodOrder;
@@ -73,6 +75,7 @@ class StoreOrderController extends Controller
         protected SendCodConfirmationCode $codes,
         protected CreatableStorefronts $creatable,
         protected DeliveryLocationSnapshot $places,
+        protected AddressDirectory $directory,
     ) {}
 
     public function index(Request $request): Response
@@ -209,22 +212,25 @@ class StoreOrderController extends Controller
             'items.*.sku' => ['required', 'string', 'max:64'],
             'items.*.quantity' => ['required', 'integer', 'min:1', 'max:10000'],
             'discount' => ['nullable', new DecimalAmountRule],
-            // The place picked so far: the delivery charge is priced from its
-            // district (D37) once one is chosen.
+            // The place picked so far: the delivery charge is priced from it
+            // (D37, D46) once one is chosen.
+            'area_id' => ['nullable', 'string', 'max:80'],
             'division_id' => ['nullable', 'integer'],
             'district_id' => ['nullable', 'integer'],
         ]);
 
         $website = $this->managedWebsite($request, $validated['storefront']);
-        $district = $this->pickedDistrict($validated['division_id'] ?? null, $validated['district_id'] ?? null);
+        $place = ($validated['area_id'] ?? null) !== null
+            ? $this->pickedArea($validated['area_id'])
+            : $this->pickedDistrict($validated['division_id'] ?? null, $validated['district_id'] ?? null);
 
         try {
-            $quote = $this->place->quote($website, $validated['items'], $this->discountFrom($website, $validated['discount'] ?? null), $district);
+            $quote = $this->place->quote($website, $validated['items'], $this->discountFrom($website, $validated['discount'] ?? null), $place);
         } catch (WebsiteOrderRefused $refused) {
             throw ValidationException::withMessages([
                 match ($refused->errorCode) {
                     'discount_too_large' => 'discount',
-                    DeliveryChargeRefused::ADDRESS_UNRESOLVED => 'district_id',
+                    DeliveryChargeRefused::ADDRESS_UNRESOLVED => isset($validated['area_id']) ? 'area_id' : 'district_id',
                     default => 'items',
                 } => $refused->getMessage(),
             ]);
@@ -245,9 +251,20 @@ class StoreOrderController extends Controller
             'delivery' => $quote->isDeliveryPriced() ? $quote->delivery->jsonSerialize() : null,
             'delivery_area' => $quote->deliverySummary()['area'],
             'delivery_free' => $quote->deliveryCharge?->isFree() ?? false,
+            // What a heavy order adds, when it adds anything (D46).
+            'delivery_weight' => $quote->deliverySummary()['weight'],
             'tax' => $quote->tax->addedTotal()->jsonSerialize(),
             'total' => $quote->isDeliveryPriced() ? $quote->total->jsonSerialize() : null,
         ]]);
+    }
+
+    /**
+     * The area a form has picked from the address list, or refused.
+     */
+    protected function pickedArea(string $key): AddressArea
+    {
+        return $this->directory->find($key)
+            ?? throw ValidationException::withMessages(['area_id' => __('store_orders.create.bad_location')]);
     }
 
     /**
@@ -287,14 +304,18 @@ class StoreOrderController extends Controller
         $validated = $request->validated();
         $website = $this->managedWebsite($request, $validated['storefront']);
 
-        $shipping = $this->places->for(
-            (int) $validated['division_id'],
-            (int) $validated['district_id'],
-            (int) $validated['upazila_id'],
-            isset($validated['union_id']) ? (int) $validated['union_id'] : null,
-            $validated['line1'],
-            $validated['postcode'] ?? null,
-        );
+        $area = ($validated['area_id'] ?? null) !== null ? $this->pickedArea($validated['area_id']) : null;
+
+        $shipping = $area !== null
+            ? $this->places->forArea($area, $validated['line1'], $validated['postcode'] ?? null)
+            : $this->places->for(
+                (int) $validated['division_id'],
+                (int) $validated['district_id'],
+                (int) $validated['upazila_id'],
+                isset($validated['union_id']) ? (int) $validated['union_id'] : null,
+                $validated['line1'],
+                $validated['postcode'] ?? null,
+            );
 
         if ($shipping === null) {
             throw ValidationException::withMessages(['district_id' => __('store_orders.create.bad_location')]);
@@ -314,8 +335,9 @@ class StoreOrderController extends Controller
                 $validated['token'],
                 $validated['note'] ?? null,
                 $this->discountFrom($website, $validated['discount'] ?? null),
-                // The district of the validated chain prices the delivery (D37).
-                BdLocation::query()->find((int) $shipping['district_id']),
+                // Where the order goes prices the delivery (D37, D46): the area,
+                // or the older chain's upazila.
+                $area ?? BdLocation::query()->find((int) $shipping['upazila_id']),
                 isset($validated['expected_total']) ? DecimalAmount::parse($validated['expected_total']) : null,
             );
         } catch (WebsiteOrderRefused $refused) {
@@ -324,7 +346,7 @@ class StoreOrderController extends Controller
                     'invalid_mobile_number' => 'customer_phone',
                     'discount_too_large' => 'discount',
                     'price_mismatch' => 'expected_total',
-                    DeliveryChargeRefused::ADDRESS_UNRESOLVED => 'district_id',
+                    DeliveryChargeRefused::ADDRESS_UNRESOLVED => $area !== null ? 'area_id' : 'district_id',
                     default => 'items',
                 } => $refused->errorCode === 'price_mismatch' ? __('store_orders.create.total_changed') : $refused->getMessage(),
             ]);

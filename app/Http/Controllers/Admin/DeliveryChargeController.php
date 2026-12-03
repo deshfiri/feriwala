@@ -3,67 +3,44 @@
 namespace App\Http\Controllers\Admin;
 
 use App\Domain\Billing\Actions\ManageDeliveryCharges;
+use App\Domain\Billing\Actions\SetDeliveryWeightSettings;
+use App\Domain\Billing\Enums\DeliveryArea;
 use App\Domain\Billing\Enums\FeeType;
-use App\Domain\Billing\FeeRuleResolver;
 use App\Domain\Billing\Models\FeeRule;
-use App\Domain\Billing\OrderDeliveryCharges;
 use App\Domain\Billing\Policies\BillingSettingsPolicy;
-use App\Domain\Tax\Enums\TaxScope;
-use App\Domain\Tax\TaxEngine;
 use App\Http\Controllers\Controller;
 use App\Models\User;
+use App\Support\Money\Currency;
 use App\Support\Money\DecimalAmount;
-use App\Support\Money\Money;
 use App\Support\Money\Rules\DecimalAmountRule;
-use Carbon\CarbonImmutable;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
 use Inertia\Inertia;
-use Inertia\Response;
 use InvalidArgumentException;
 
 /**
- * Admin → Orders → Delivery Charges: the Inside Dhaka and Outside Dhaka
- * customer rates (D37) and the separate flat wholesale charge, on the existing
- * fee rules.
+ * Saving delivery charges: the three zones' (D37, D46), the flat wholesale one
+ * — all on the existing fee rules — and the extra charge per kilogram.
  *
- * The same rules Admin → Billing lists, under the same billing permission, so
- * the two screens can never disagree about who may change them. Every figure,
- * the preview included, is worked out here: the page only shows it.
+ * They are shown on Admin → Delivery settings; the page they used to have of
+ * their own sends people there. Prices stay under the billing permission, the
+ * one Admin → Billing lists the same rules under.
  */
 class DeliveryChargeController extends Controller
 {
-    /** The order subtotal the preview is worked out on. */
-    public const PREVIEW_SUBTOTAL = '1000.00';
-
     public function __construct(
-        protected OrderDeliveryCharges $charges,
-        protected FeeRuleResolver $resolver,
         protected ManageDeliveryCharges $manage,
-        protected TaxEngine $tax,
+        protected SetDeliveryWeightSettings $weights,
     ) {}
 
-    public function index(Request $request): Response
+    /** The old address of this screen. */
+    public function index(Request $request): RedirectResponse
     {
-        $actor = $this->actor($request);
+        abort_unless(BillingSettingsPolicy::canView($this->actor($request)), 403);
 
-        abort_unless(BillingSettingsPolicy::canView($actor), 403);
-
-        $now = CarbonImmutable::now();
-        $rates = [];
-
-        foreach (ManageDeliveryCharges::rates() as $key => $type) {
-            $rates[] = $this->rate($key, $type, $now);
-        }
-
-        return Inertia::render('admin/delivery-charges/index', [
-            'rates' => $rates,
-            // Customer checkout fails closed until both areas have a rate.
-            'customer_checkout_ready' => $this->charges->missingRates($now) === [],
-            'can_manage' => BillingSettingsPolicy::canManage($actor),
-        ]);
+        return to_route('admin.delivery-settings.index');
     }
 
     /**
@@ -71,9 +48,7 @@ class DeliveryChargeController extends Controller
      */
     public function store(Request $request): RedirectResponse
     {
-        $actor = $this->actor($request);
-
-        abort_unless(BillingSettingsPolicy::canManage($actor), 403);
+        $actor = $this->manager($request);
 
         $validated = $request->validate([
             'rate' => ['required', Rule::in(array_keys(ManageDeliveryCharges::rates()))],
@@ -99,13 +74,60 @@ class DeliveryChargeController extends Controller
     }
 
     /**
+     * Set the extra charge per kilogram.
+     */
+    public function weight(Request $request): RedirectResponse
+    {
+        $actor = $this->manager($request);
+
+        $rules = [
+            // Kilograms as people say them; kept as whole grams.
+            'included_kg' => ['required', 'numeric', 'between:0,1000', 'regex:/^\d{1,4}(\.\d{1,3})?$/'],
+            'default_item_kg' => ['required', 'numeric', 'between:0,1000', 'regex:/^\d{1,4}(\.\d{1,3})?$/'],
+        ];
+
+        foreach (DeliveryArea::cases() as $zone) {
+            $rules['per_kg_'.$zone->value] = ['required', new DecimalAmountRule];
+        }
+
+        $validated = $request->validate($rules);
+        $currency = Currency::base();
+        $perKg = [];
+
+        foreach (DeliveryArea::cases() as $zone) {
+            $perKg[$zone->value] = DecimalAmount::parse((string) $validated['per_kg_'.$zone->value], $currency);
+        }
+
+        try {
+            $this->weights->handle(
+                $actor,
+                includedGrams: $this->grams($validated['included_kg']),
+                defaultItemGrams: $this->grams($validated['default_item_kg']),
+                perKg: $perKg,
+            );
+        } catch (InvalidArgumentException $exception) {
+            throw ValidationException::withMessages(['included_kg' => $exception->getMessage()]);
+        }
+
+        Inertia::flash('toast', ['type' => 'success', 'message' => __('delivery_zones.flash.weight_saved')]);
+
+        return back();
+    }
+
+    /** Kilograms with up to three decimals, as whole grams. */
+    protected function grams(mixed $kilograms): int
+    {
+        [$whole, $part] = [...explode('.', (string) $kilograms, 2), ''];
+
+        return ((int) $whole) * 1000 + (int) str_pad($part, 3, '0');
+    }
+
+    /**
      * Switch a rate off from now.
      */
     public function destroy(Request $request, string $rule): RedirectResponse
     {
-        $actor = $this->actor($request);
-
-        abort_unless(BillingSettingsPolicy::canManage($actor), 403);
+        $actor = $this->manager($request);
 
         /** @var FeeRule $record */
         $record = FeeRule::query()
@@ -121,50 +143,13 @@ class DeliveryChargeController extends Controller
         return back();
     }
 
-    /**
-     * @return array<string, mixed>
-     */
-    protected function rate(string $key, FeeType $type, CarbonImmutable $now): array
+    protected function manager(Request $request): User
     {
-        $rule = $this->resolver->ruleFor($type, null, $now);
+        $actor = $this->actor($request);
 
-        return [
-            'key' => $key,
-            'group' => $type === FeeType::WholesaleDelivery ? 'wholesale' : 'customer',
-            'rule' => $rule === null ? null : [
-                'id' => $rule->public_id,
-                'amount' => $rule->amount->jsonSerialize(),
-                'is_free' => $rule->amount->isZero(),
-                'since' => $rule->effective_from->toIso8601String(),
-            ],
-            'preview' => $rule === null ? null : $this->preview($type, $rule->amount, $now),
-        ];
-    }
+        abort_unless(BillingSettingsPolicy::canManage($actor), 403);
 
-    /**
-     * An example order at {@see self::PREVIEW_SUBTOTAL}, with the delivery tax
-     * the tax rules assess on it now.
-     *
-     * @return array<string, mixed>
-     */
-    protected function preview(FeeType $type, Money $delivery, CarbonImmutable $now): array
-    {
-        $subtotal = Money::fromDecimal(self::PREVIEW_SUBTOTAL, $delivery->currency);
-        $scope = $type === FeeType::WholesaleDelivery ? FeeType::WholesaleDelivery->value : OrderDeliveryCharges::taxScopeValue();
-        $deliveryTax = $this->tax->charge(amount: $delivery, at: $now, scope: TaxScope::Fee, scopeValue: $scope);
-        $added = $deliveryTax->mode->isInclusive() ? Money::zero($delivery->currency) : $deliveryTax->tax;
-
-        return [
-            'subtotal' => $subtotal->jsonSerialize(),
-            'delivery' => $delivery->jsonSerialize(),
-            'is_free' => $delivery->isZero(),
-            'delivery_tax' => $deliveryTax->tax->isZero() ? null : [
-                'amount' => $deliveryTax->tax->jsonSerialize(),
-                'label' => $deliveryTax->label,
-                'is_inclusive' => $deliveryTax->mode->isInclusive(),
-            ],
-            'total' => $subtotal->plus($delivery)->plus($added)->jsonSerialize(),
-        ];
+        return $actor;
     }
 
     protected function actor(Request $request): User

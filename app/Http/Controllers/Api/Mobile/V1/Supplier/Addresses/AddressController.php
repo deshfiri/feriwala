@@ -9,6 +9,7 @@ use App\Domain\Address\Enums\AddressOwnerType;
 use App\Domain\Address\Enums\SupplierAddressType;
 use App\Domain\Address\Models\SharedAddress;
 use App\Domain\Address\Queries\SharedAddressesForOwner;
+use App\Domain\Location\AddressPlaceInput;
 use App\Domain\Supplier\Models\Supplier;
 use App\Http\Controllers\Api\Mobile\V1\MobileController;
 use App\Http\Requests\Mobile\Supplier\Addresses\SaveSupplierAddressRequest;
@@ -56,8 +57,8 @@ class AddressController extends MobileController
     /**
      * Add an address
      *
-     * Saves a new address. The location ids come from the location lookups and
-     * must form a valid chain (division, district, upazila, optionally union).
+     * Saves a new address. Send `area_id` from the address list, or the older ids,
+     * which must form a valid chain (division, district, upazila, optionally union).
      * `422` on any invalid field.
      */
     public function store(SaveSupplierAddressRequest $request): JsonResponse
@@ -128,11 +129,12 @@ class AddressController extends MobileController
     }
 
     /**
-     * @return array<string, mixed>
+     * @return array{ownerType: AddressOwnerType, ownerId: int, type: string, contactName: string, contactMobile: string, divisionId: int, districtId: int, upazilaId: int|null, unionId: int|null, areaId: int|null, detailedAddress: string, landmark: string|null, postcode: string|null, makeDefault: bool}
      */
     protected function arguments(SaveSupplierAddressRequest $request, Supplier $supplier): array
     {
         $validated = $request->validated();
+        $place = app(AddressPlaceInput::class)->resolve($validated);
 
         return [
             'ownerType' => AddressOwnerType::Supplier,
@@ -140,10 +142,11 @@ class AddressController extends MobileController
             'type' => $validated['type'],
             'contactName' => $validated['contact_name'],
             'contactMobile' => $validated['contact_mobile'],
-            'divisionId' => $validated['division_id'],
-            'districtId' => $validated['district_id'],
-            'upazilaId' => $validated['upazila_id'],
-            'unionId' => $validated['union_id'] ?? null,
+            'divisionId' => $place['division_id'],
+            'districtId' => $place['district_id'],
+            'upazilaId' => $place['upazila_id'],
+            'unionId' => $place['union_id'],
+            'areaId' => $place['area_id'],
             'detailedAddress' => $validated['detailed_address'],
             'landmark' => $validated['landmark'] ?? null,
             'postcode' => $validated['postcode'] ?? null,

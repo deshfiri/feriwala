@@ -69,6 +69,7 @@ class SavePersonalDetails
                     districtId: $details->bdAddress['district_id'],
                     upazilaId: $details->bdAddress['upazila_id'],
                     unionId: $details->bdAddress['union_id'],
+                    areaId: $details->bdAddress['area_id'] ?? null,
                     detailedAddress: trim($details->bdAddress['detailed_address']),
                     landmark: null,
                     postcode: $details->bdAddress['postcode'],
