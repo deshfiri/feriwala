@@ -15,7 +15,7 @@ use SensitiveParameter;
  *
  * Two ways in, and either way the old secret stops working immediately:
  *
- *   - **Generated.** Feriwala makes a new secret, shown once, for the partner
+ *   - **Generated.** Banij makes a new secret, shown once, for the partner
  *     to paste into the store. For a lost secret, or one feared leaked.
  *   - **Provided.** The store generated its own secret and the partner enters
  *     it here. It is saved encrypted and never handed back — the partner

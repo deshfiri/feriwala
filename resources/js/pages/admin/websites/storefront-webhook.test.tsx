@@ -2,6 +2,7 @@
 
 import { act, fireEvent, render, screen } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { openCards } from '@/test/open-cards';
 import type { WebhookRow } from '@/components/website-webhook-summary';
 
 const put = vi.fn();
@@ -73,6 +74,7 @@ describe("managing a storefront's webhook", () => {
         });
 
         render(<StorefrontWebhook websiteId="01WEBSITE" webhook={null} />);
+        openCards();
 
         expect(
             screen.queryByRole('button', {
@@ -119,6 +121,7 @@ describe("managing a storefront's webhook", () => {
         });
 
         render(<StorefrontWebhook websiteId="01WEBSITE" webhook={webhook} />);
+        openCards();
 
         await act(async () => {
             fireEvent.click(

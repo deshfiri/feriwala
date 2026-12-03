@@ -39,6 +39,19 @@ vi.mock('@inertiajs/react', async () => {
 const { default: EditableOrderDetails } =
     await import('./editable-order-details');
 
+/** Writes a reason of one's own: "Other" in the list, then the text. */
+function writeReason(text: string) {
+    const list = screen.queryByDisplayValue('reasons.choose');
+
+    if (list) {
+        fireEvent.change(list, { target: { value: '__other' } });
+    }
+
+    fireEvent.change(screen.getByPlaceholderText('reasons.write'), {
+        target: { value: text },
+    });
+}
+
 function panel(
     overrides: Partial<OrderRevisionPanel> = {},
 ): OrderRevisionPanel {
@@ -81,9 +94,7 @@ describe("editing an order's details in place", () => {
 
         const input = screen.getByDisplayValue('House 4, Road 2');
         fireEvent.change(input, { target: { value: 'House 12, Road 4' } });
-        fireEvent.change(screen.getByLabelText('orders.revision.reason'), {
-            target: { value: 'Customer corrected the house number.' },
-        });
+        writeReason('Customer corrected the house number.');
         fireEvent.click(
             screen.getByRole('button', { name: 'orders.revision.save' }),
         );

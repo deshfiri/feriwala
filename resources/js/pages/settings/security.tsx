@@ -1,8 +1,8 @@
-import { Form, Head } from '@inertiajs/react';
+import EditCard, { EditForm } from '@/components/edit-card';
+import { Head } from '@inertiajs/react';
 import { ShieldAlert } from 'lucide-react';
 import { useRef } from 'react';
 import SecurityController from '@/actions/App/Http/Controllers/Settings/SecurityController';
-import Heading from '@/components/heading';
 import InputError from '@/components/input-error';
 import PasswordInput from '@/components/password-input';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
@@ -57,14 +57,11 @@ export default function Security(props: Props) {
                 </Alert>
             )}
 
-            <div className="space-y-6">
-                <Heading
-                    variant="small"
-                    title={t('security.password.title')}
-                    description={t('security.password.description')}
-                />
-
-                <Form
+            <EditCard
+                title={t('security.password.title')}
+                description={t('security.password.description')}
+            >
+                <EditForm
                     {...SecurityController.update.form()}
                     options={{
                         preserveScroll: true,
@@ -152,8 +149,8 @@ export default function Security(props: Props) {
                             </div>
                         </>
                     )}
-                </Form>
-            </div>
+                </EditForm>
+            </EditCard>
 
             <ManageTwoFactor
                 canManageTwoFactor={props.canManageTwoFactor}

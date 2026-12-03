@@ -3,7 +3,6 @@ import { Download, Printer } from 'lucide-react';
 import { useState, type FormEvent } from 'react';
 import FormField from '@/components/forms/form-field';
 import SubmitButton from '@/components/forms/submit-button';
-import TextArea from '@/components/forms/text-area';
 import SectionCard from '@/components/section-card';
 import StatusPill from '@/components/status-pill';
 import { Button } from '@/components/ui/button';
@@ -18,6 +17,7 @@ import {
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group';
 import { useTranslation } from '@/hooks/use-translation';
 import type { StatusTone } from '@/lib/status';
+import ReasonTextarea from '@/components/forms/reason-textarea';
 
 export type ShippingLabelSize = '3x3' | '3x4';
 
@@ -359,8 +359,9 @@ export function StaffShippingLabelPanel({
                             required
                         >
                             {(field) => (
-                                <TextArea
+                                <ReasonTextarea
                                     {...field}
+                                    context="label_reissue"
                                     rows={3}
                                     value={form.data.reason}
                                     onChange={(e) =>

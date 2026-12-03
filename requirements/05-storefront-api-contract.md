@@ -12,14 +12,14 @@ order, and wallet modules are built against a contract that is already frozen.
 > boundary is one of the architecture-locked items in [04-decisions.md](04-decisions.md).
 
 Governing decisions: **D11** (separate storefront application, scoped credentials, no direct
-database access) and **D12** (Feriwala is merchant of record; partner gateway credentials were out
+database access) and **D12** (Banij is merchant of record; partner gateway credentials were out
 of scope for v1) — **partially superseded 2026-11-02 by D36**, which keeps D12 as Model A (Platform
 gateway) and adds Model B, where an eligible Store Order may be paid through a Partner-owned gateway.
 Spec basis: §16, §17, §36.
 
 > **D36 and this contract.** Model B changes no field of the frozen `v1` contract. The storefront
 > still never holds a gateway credential, never computes a price, and never learns which gateway
-> credentials exist: Feriwala resolves a Partner's gateway server-side and the payment flow it already
+> credentials exist: Banij resolves a Partner's gateway server-side and the payment flow it already
 > returns is unchanged. Any later additive field (for example a payment owner on an order payload)
 > ships into `v1` as a non-breaking addition under §8.
 
@@ -94,10 +94,12 @@ Each website gets a credential pair (§17.3):
 ### 3.2 Signing
 
 ```
-Authorization: Feriwala-HMAC-SHA256 Credential=<key_id>, Signature=<hex>
-X-Feriwala-Timestamp: <unix seconds>
-X-Feriwala-Nonce: <uuid v4>
+Authorization: Banij-HMAC-SHA256 Credential=<key_id>, Signature=<hex>
+X-Banij-Timestamp: <unix seconds>
+X-Banij-Nonce: <uuid v4>
 ```
+
+The earlier names (`Feriwala-HMAC-SHA256`, `X-Feriwala-*`) are still accepted from stores not updated yet, and webhooks carry both names. The signed content does not depend on the names.
 
 The signature is `HMAC-SHA256(secret, canonical_request)` where:
 
@@ -105,8 +107,8 @@ The signature is `HMAC-SHA256(secret, canonical_request)` where:
 canonical_request =
     <HTTP-METHOD>       \n
     <path + sorted query string> \n
-    <X-Feriwala-Timestamp>       \n
-    <X-Feriwala-Nonce>           \n
+    <X-Banij-Timestamp>       \n
+    <X-Banij-Nonce>           \n
     <hex sha256 of raw request body, empty string hashed when no body>
 ```
 
@@ -147,7 +149,7 @@ never accepted from the client. Cross-website access is impossible by constructi
 group at P5-29 asserts it.
 
 **Stated host (additive, D30).** A storefront serving several websites from one deployment may send
-`X-Feriwala-Storefront-Host: shop.example.com` with any request. When it is present, the ERP
+`X-Banij-Storefront-Host: shop.example.com` with any request. When it is present, the ERP
 resolves that host itself — the website's own subdomain, or one of its verified and active custom
 domains — and answers `403 host_mismatch` unless the host belongs to the website that owns the
 credential. Without the header, nothing changes. The header can only narrow a request; it never
@@ -169,7 +171,7 @@ performs arithmetic on a float:
 `amount` is **flat Taka** as a decimal string: `"100"` is BDT 100 and `"100.50"` is BDT 100.50.
 Nothing on either side multiplies or divides by 100. `formatted` is informational for display.
 
-This matches Feriwala's own convention exactly (D26) — there is no translation layer between this
+This matches Banij's own convention exactly (D26) — there is no translation layer between this
 API and the ERP, and no boundary at which the meaning of a number changes.
 
 #### Minor-unit compatibility period
@@ -191,7 +193,7 @@ behind that adapter carries minor units.
 
 - Integrations should migrate to `amount`. It is unambiguous and needs no scaling.
 - New endpoints and new fields are `amount`-only from the outset.
-- No new internal Feriwala code reads or writes `minor_units`; the repository guard test enforces
+- No new internal Banij code reads or writes `minor_units`; the repository guard test enforces
   this, and the adapter is its one documented exemption.
 - Tests assert that a legacy-shaped payload and a flat-Taka payload for the same order produce
   identical stored amounts — proving the adapter can cause neither a 100-times overcharge nor a
@@ -316,6 +318,10 @@ GET  /categories                   ?updated_since= &cursor=
 GET  /categories/{id}
 ```
 
+`GET /categories` lists Banij's own categories that hold a product on sale on this website (D45). Each
+has `id`, `slug`, `name`, `position`, `image_url` and `parent` (`{id, slug, name}` or null, additive). A
+product's `categories` is its Banij category.
+
 `updated_since` is what makes scheduled reconciliation sync cheap: the storefront asks only for
 what changed.
 
@@ -370,7 +376,7 @@ Product payload (abbreviated):
 
 **`price` is the website's own selling price** — resolved server-side from the partner's permitted
 price within admin bounds (§15.1). Wholesale price, base cost, and margin are **never** in this
-payload. The storefront cannot see what Feriwala paid, and cannot compute the partner's earning.
+payload. The storefront cannot see what Banij paid, and cannot compute the partner's earning.
 
 #### 5.1.0 Media
 
@@ -403,7 +409,7 @@ GET  /products/facets                same filters, no cursor
 | `q`                          | up to 100 characters; matches name, BPC or an active variation's BPC, case-insensitively, literally |
 | `sort`                       | `featured`, `newest`, `price_asc`, `price_desc`, `name`, `best_selling`; omitted means id order     |
 | `price_min` / `price_max`    | flat Taka (`"2500"` or `"2500.00"`), on the price a customer is charged now, promotion included     |
-| `category`                   | the shop's own category, else a catalogue category and its subcategories (slug or id)               |
+| `category`                   | a Banij category and its subcategories (slug or id); a slug from an older shop-made category also works |
 | `brand`                      | brand slug or id                                                                                    |
 | `attributes[<slug>]=<value>` | up to five; a product matches when an active variation carries each value                           |
 | `in_stock`                   | `true`/`false` — the same figure the product's own availability shows                               |
@@ -476,7 +482,8 @@ GET  /site                         scope: catalog:read
 
 What the storefront needs to present the calling website: its name and public addresses, whether
 it is open, under maintenance or unavailable, whether it is accepting orders, its branding
-(theme, colours, logo, banner, tagline, about), its public contact details, its default and
+(theme, colours, logo, banner, tagline, `about` as plain words and, additive, `about_html` with its
+formatting), its public contact details, its default and
 available locales, its currency, and its checkout settings (payment methods and the
 cash-on-delivery limit). The website is the credential's; nothing about the owner's account,
 package, wallet, suppliers or other websites is ever included, and no secret is.
@@ -509,7 +516,8 @@ POST /checkout/quote               scope: orders:write   no Idempotency-Key
     "items": [{ "sku": "FW-1043-NVY-M", "quantity": 2 }],
     "payment_method": "online",
     "delivery": { "area_id": "district:3:26" },
-    "coupon_code": null
+    "coupon_code": "EID10",
+    "customer_mobile": "01712345678"
 }
 ```
 
@@ -528,6 +536,15 @@ quote and order is caught there. It refuses what `POST /orders` refuses, with th
 `coupon_not_applicable`, `website_not_accepting_orders`, `product_unavailable`,
 `quantity_not_allowed`, `payment_method_unavailable`; a repeated BPC or an unknown `area_id` is
 `422 validation_failed`. It spends the read rate-limit budget.
+
+**Coupons (additive, D44).** `coupon_code` is a code the partner made for this website, in any letter
+case. `customer_mobile` is optional, used only to check a limit per customer, and never kept. The answer
+carries `coupon` (`{code, discount}`, or null) and the same amount in `discount`. Send the code again as
+`coupon_code` on `POST /orders`, where it is checked afresh. A code that cannot be used is
+`422 coupon_not_applicable` with `details.reason`: `unknown`, `inactive`, `not_started`, `expired`,
+`used_up`, `customer_limit`, `minimum_order` (with `details.minimum`), `no_matching_items` or
+`too_large`. More reasons may be added. `GET /site` says in `checkout.coupons` whether to show a coupon
+box at all; it never lists the codes.
 
 ### 6.1 Submit an order
 
@@ -587,7 +604,7 @@ storefront's _claim_, compared against the authoritative calculation, and a mism
 tolerance returns `422 price_mismatch` with both figures. A storefront cannot set its own prices
 by asserting them here — that would be a direct route to fraud against the ledger.
 
-Payment is likewise verified against the gateway independently (D12 — Feriwala is merchant of
+Payment is likewise verified against the gateway independently (D12 — Banij is merchant of
 record, so the ERP owns the gateway relationship and can always verify).
 
 Order acceptance is **transactional**: stock reservation, order creation, and customer upsert
@@ -652,6 +669,11 @@ currency. **A difference of `0.01` is a rejection.**
                             "amount": "2590.00",
                             "currency": "BDT",
                             "formatted": "৳2,590.00"
+                        },
+                        "line_subtotal": {
+                            "amount": "5180.00",
+                            "currency": "BDT",
+                            "formatted": "৳5,180.00"
                         },
                         "line_total": {
                             "amount": "5180.00",
@@ -765,7 +787,7 @@ billing address when it differs. **Email is optional.**
 - **The same mobile number on two partner websites is two separate customers.** Partner A's
   customer list must never be inferable from Partner B's, and one partner must not learn that a
   person also shops with another.
-- A guest checkout **never creates a Feriwala ERP user account** — an ERP account means KYC,
+- A guest checkout **never creates a Banij ERP user account** — an ERP account means KYC,
   packages, and a wallet, none of which apply to someone buying a shirt.
 - The ERP assigns the customer a `public_id`, which is what appears in API payloads.
 
@@ -838,10 +860,10 @@ The ERP `POST`s to the website's configured endpoint.
 
 ```
 POST <website webhook_url>
-X-Feriwala-Event: product.updated
-X-Feriwala-Delivery: 01J8Z9K3M7QX2P4R6T8V0W1Y3B
-X-Feriwala-Timestamp: <unix seconds>
-X-Feriwala-Signature: sha256=<hex>
+X-Banij-Event: product.updated
+X-Banij-Delivery: 01J8Z9K3M7QX2P4R6T8V0W1Y3B
+X-Banij-Timestamp: <unix seconds>
+X-Banij-Signature: sha256=<hex>
 ```
 
 Signature is `HMAC-SHA256(webhook_secret, timestamp + "." + raw_body)`. The storefront **must**
@@ -906,7 +928,7 @@ redirect it, and a `3xx` is recorded as a non-`2xx` answer — a redirect is nev
 
 - Delivery is **asynchronous and queue-based** — a slow or unreachable storefront never blocks an
   ERP request.
-- **At least once.** `X-Feriwala-Delivery` is stable across retries; the storefront deduplicates
+- **At least once.** `X-Banij-Delivery` is stable across retries; the storefront deduplicates
   on it and **must tolerate duplicate delivery**.
 - **Ordering is not guaranteed.** Every payload carries `occurred_at` and the entity's
   `updated_at`; a consumer must ignore an event older than what it already holds.

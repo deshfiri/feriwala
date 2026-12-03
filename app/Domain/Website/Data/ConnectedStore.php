@@ -35,7 +35,7 @@ final class ConnectedStore
     public function env(): string
     {
         $lines = [
-            '# Feriwala storefront connection (server-side only; never commit this)',
+            '# Banij storefront connection (server-side only; never commit this)',
             'ERP_BASE_URL='.$this->erpBaseUrl,
             'STORE_ID='.$this->storeId(),
             'STORE_TOKEN='.$this->token,

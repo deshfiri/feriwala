@@ -6,23 +6,22 @@ use App\Integrations\Payment\PaymentGatewayManager;
 
 /*
  * What a provider is allowed to be called for a Partner-owned payment (D36). Only
- * SSLCommerz has contract tests today, so only it is production-ready; the rest are
- * implemented but unverified, and Nagad cannot verify a payment on the server at
- * all. The screens read this one answer rather than guessing from the driver.
+ * SSLCommerz has contract tests today, so only it is production-ready; EPS is
+ * implemented but unverified. The screens read this one answer rather than guessing from the driver.
  */
 
 it('calls only the provider with contract tests production-ready', function () {
     expect(PartnerGatewayProviderSupport::for('sslcommerz'))->toBe(PartnerGatewayProviderSupport::SupportedAndTested)
         ->and(PartnerGatewayProviderSupport::for('sslcommerz')->isProductionReady())->toBeTrue();
 
-    foreach (['surjopay', 'amarpay', 'bkash', 'stripe', 'paypal', 'eps'] as $provider) {
+    foreach (['eps'] as $provider) {
         expect(PartnerGatewayProviderSupport::for($provider))->toBe(PartnerGatewayProviderSupport::ImplementedUnverified)
             ->and(PartnerGatewayProviderSupport::for($provider)->isProductionReady())->toBeFalse()
             ->and(PartnerGatewayProviderSupport::for($provider)->canCarryPartnerPayments())->toBeTrue();
     }
 });
 
-it('does not support Nagad, or any provider nobody has classified', function () {
+it('does not support a removed gateway, or any provider nobody has classified', function () {
     foreach (['nagad', 'something-new', ''] as $provider) {
         expect(PartnerGatewayProviderSupport::for($provider))->toBe(PartnerGatewayProviderSupport::Unsupported)
             ->and(PartnerGatewayProviderSupport::for($provider)->isProductionReady())->toBeFalse()
@@ -30,7 +29,7 @@ it('does not support Nagad, or any provider nobody has classified', function () 
     }
 });
 
-it('classifies every provider Feriwala has a driver for, in agreement with what its driver can do', function () {
+it('classifies every provider Banij has a driver for, in agreement with what its driver can do', function () {
     $gateways = app(PaymentGatewayManager::class);
 
     foreach ($gateways->names() as $name) {

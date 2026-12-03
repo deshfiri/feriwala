@@ -1,7 +1,12 @@
+import EditCard, { EditForm } from '@/components/edit-card';
 import { Form, Head, router } from '@inertiajs/react';
 import { useState } from 'react';
 import SmsController from '@/actions/App/Http/Controllers/Admin/SmsController';
 import InputError from '@/components/input-error';
+import MailSettingsCard from '@/components/messaging/mail-settings-card';
+import type { MailSettingsSummary } from '@/components/messaging/mail-settings-card';
+import SmsPriceCard from '@/components/messaging/sms-price-card';
+import type { Money } from '@/lib/money';
 import PageContainer from '@/components/page-container';
 import PageHeader from '@/components/page-header';
 import SectionCard from '@/components/section-card';
@@ -56,6 +61,10 @@ type Props = {
     providers: ProviderRow[];
     messages: MessageRow[];
     events: SmsEventRow[];
+    /** What one website SMS (per part) costs its owner (D42). */
+    website_sms_price?: Money;
+    /** Banij's SMTP server for every email (D42); never the password. */
+    mail?: MailSettingsSummary;
     can: { manage: boolean };
 };
 
@@ -72,6 +81,8 @@ export default function AdminSms({
     providers,
     messages,
     events,
+    website_sms_price: websiteSmsPrice,
+    mail,
     can,
 }: Props) {
     const { t, locale } = useTranslation();
@@ -133,7 +144,41 @@ export default function AdminSms({
                     description={t('sms.description')}
                 />
 
-                <SectionCard
+                {websiteSmsPrice && (
+                    <SmsPriceCard
+                        price={websiteSmsPrice}
+                        canManage={can.manage}
+                        form={SmsController.updateWebsitePrice.form()}
+                    />
+                )}
+
+                {mail && (
+                    <MailSettingsCard
+                        mail={mail}
+                        canManage={can.manage}
+                        saveForm={SmsController.updateMail.form()}
+                        testForm={SmsController.testMail.form()}
+                    />
+                )}
+
+                <EditCard
+                    canEdit={can.manage}
+                    summary={[
+                        {
+                            label: t('sms.switch.enabled'),
+                            value: settings.enabled,
+                        },
+                        {
+                            label: t('sms.providers.choose'),
+                            value: settings.provider,
+                        },
+                        settings.enabled &&
+                            !settings.can_send && {
+                                label: t('sms.switch.title'),
+                                value: t('sms.switch.unavailable_notice'),
+                                wide: true,
+                            },
+                    ]}
                     title={t('sms.switch.title')}
                     description={t('sms.switch.description')}
                 >
@@ -150,7 +195,7 @@ export default function AdminSms({
                     )}
 
                     {can.manage ? (
-                        <Form
+                        <EditForm
                             {...SmsController.update.form()}
                             options={{ preserveScroll: true }}
                             className="space-y-4"
@@ -211,7 +256,7 @@ export default function AdminSms({
                                     </Button>
                                 </>
                             )}
-                        </Form>
+                        </EditForm>
                     ) : (
                         <p className="text-sm">
                             {settings.enabled
@@ -219,13 +264,21 @@ export default function AdminSms({
                                 : t('sms.switch.disabled_notice')}
                         </p>
                     )}
-                </SectionCard>
+                </EditCard>
 
-                <SectionCard
+                <EditCard
+                    canEdit={can.manage}
+                    summary={[
+                        {
+                            label: t('sms.storefront_verification.label'),
+                            value: settings.storefront_verification_required,
+                            wide: true,
+                        },
+                    ]}
                     title={t('sms.storefront_verification.title')}
                     description={t('sms.storefront_verification.description')}
                 >
-                    <Form
+                    <EditForm
                         action={updateStorefrontVerification.url()}
                         method="put"
                         options={{ preserveScroll: true }}
@@ -261,219 +314,207 @@ export default function AdminSms({
                                 )}
                             </>
                         )}
-                    </Form>
-                </SectionCard>
+                    </EditForm>
+                </EditCard>
 
-                <SectionCard
-                    title={t('sms.providers.title')}
-                    description={t('sms.providers.description')}
-                    contentClassName="p-0"
-                >
-                    <ul className="divide-border divide-y text-sm">
-                        {providers.map((provider) => (
-                            <li key={provider.name} className="px-5 py-3">
-                                <div className="flex flex-wrap items-center justify-between gap-3">
-                                    <span className="font-medium">
-                                        {provider.name}
-                                    </span>
+                {providers
+                    .filter(
+                        (provider) =>
+                            provider.is_implemented &&
+                            provider.required_configuration.length > 0,
+                    )
+                    .map((provider) => (
+                        <EditCard
+                            key={provider.name}
+                            title={provider.name}
+                            canEdit={
+                                can.manage &&
+                                provider.required_configuration.length > 0
+                            }
+                            badge={
+                                <StatusPill
+                                    tone={
+                                        provider.is_active
+                                            ? 'success'
+                                            : !provider.is_implemented
+                                              ? 'neutral'
+                                              : provider.is_configured
+                                                ? 'info'
+                                                : 'warning'
+                                    }
+                                    label={t(
+                                        provider.is_active
+                                            ? 'sms.providers.active'
+                                            : !provider.is_implemented
+                                              ? 'sms.providers.not_implemented'
+                                              : provider.is_configured
+                                                ? 'sms.providers.available'
+                                                : 'sms.providers.not_configured',
+                                    )}
+                                />
+                            }
+                            summary={provider.required_configuration.map(
+                                (key) => ({
+                                    label: t(`sms.credentials.fields.${key}`),
+                                    value: provider.missing_configuration.includes(
+                                        key,
+                                    )
+                                        ? null
+                                        : t('common.saved.set'),
+                                }),
+                            )}
+                            after={
+                                provider.is_configured &&
+                                provider.name !== 'log' &&
+                                can.manage && (
+                                    <div className="flex flex-wrap items-end gap-3 border-t pt-3">
+                                        <Form
+                                            {...SmsController.checkBalance.form()}
+                                            options={{
+                                                preserveScroll: true,
+                                            }}
+                                        >
+                                            {({ processing }) => (
+                                                <>
+                                                    <input
+                                                        type="hidden"
+                                                        name="provider"
+                                                        value={provider.name}
+                                                    />
+                                                    <Button
+                                                        type="submit"
+                                                        size="sm"
+                                                        variant="outline"
+                                                        disabled={processing}
+                                                    >
+                                                        {t('sms.balance.check')}
+                                                    </Button>
+                                                </>
+                                            )}
+                                        </Form>
 
-                                    {/* Labelled, never colour alone (§33.9). */}
-                                    <StatusPill
-                                        tone={
-                                            provider.is_active
-                                                ? 'success'
-                                                : !provider.is_implemented
-                                                  ? 'neutral'
-                                                  : provider.is_configured
-                                                    ? 'info'
-                                                    : 'warning'
-                                        }
-                                        label={t(
-                                            provider.is_active
-                                                ? 'sms.providers.active'
-                                                : !provider.is_implemented
-                                                  ? 'sms.providers.not_implemented'
-                                                  : provider.is_configured
-                                                    ? 'sms.providers.available'
-                                                    : 'sms.providers.not_configured',
-                                        )}
-                                    />
-                                </div>
+                                        <Form
+                                            {...SmsController.sendTest.form()}
+                                            options={{
+                                                preserveScroll: true,
+                                            }}
+                                            className="flex flex-wrap items-end gap-2"
+                                        >
+                                            {({ errors, processing }) => (
+                                                <>
+                                                    <input
+                                                        type="hidden"
+                                                        name="provider"
+                                                        value={provider.name}
+                                                    />
+                                                    <div className="grid gap-1.5">
+                                                        <Label
+                                                            htmlFor={`${provider.name}-test-recipient`}
+                                                        >
+                                                            {t(
+                                                                'sms.test.recipient',
+                                                            )}
+                                                        </Label>
+                                                        <input
+                                                            id={`${provider.name}-test-recipient`}
+                                                            name="recipient"
+                                                            type="tel"
+                                                            required
+                                                            maxLength={20}
+                                                            className="border-input bg-background focus-visible:ring-ring w-48 rounded-lg border px-3 py-2 text-sm focus-visible:ring-2 focus-visible:outline-none"
+                                                        />
+                                                        <InputError
+                                                            message={
+                                                                errors.recipient
+                                                            }
+                                                        />
+                                                    </div>
+                                                    <Button
+                                                        type="submit"
+                                                        size="sm"
+                                                        variant="outline"
+                                                        disabled={processing}
+                                                    >
+                                                        {t('sms.test.submit')}
+                                                    </Button>
+                                                </>
+                                            )}
+                                        </Form>
+                                    </div>
+                                )
+                            }
+                        >
+                            <EditForm
+                                {...SmsController.updateCredentials.form()}
+                                options={{ preserveScroll: true }}
+                                resetOnSuccess
+                                className="space-y-3"
+                            >
+                                {({ errors, processing }) => (
+                                    <>
+                                        <input
+                                            type="hidden"
+                                            name="provider"
+                                            value={provider.name}
+                                        />
 
-                                {provider.is_implemented && can.manage && (
-                                    <Form
-                                        {...SmsController.updateCredentials.form()}
-                                        options={{ preserveScroll: true }}
-                                        resetOnSuccess
-                                        className="mt-3 space-y-3"
-                                    >
-                                        {({ errors, processing }) => (
-                                            <>
-                                                <input
-                                                    type="hidden"
-                                                    name="provider"
-                                                    value={provider.name}
-                                                />
-
-                                                <div className="grid gap-3 sm:grid-cols-2">
-                                                    {provider.required_configuration.map(
-                                                        (key) => (
-                                                            <div
-                                                                key={key}
-                                                                className="grid gap-1.5"
-                                                            >
-                                                                <Label
-                                                                    htmlFor={`${provider.name}-${key}`}
-                                                                >
-                                                                    {t(
-                                                                        `sms.credentials.fields.${key}`,
-                                                                    )}
-                                                                </Label>
-                                                                {/*
+                                        <div className="grid gap-3 sm:grid-cols-2">
+                                            {provider.required_configuration.map(
+                                                (key) => (
+                                                    <div
+                                                        key={key}
+                                                        className="grid gap-1.5"
+                                                    >
+                                                        <Label
+                                                            htmlFor={`${provider.name}-${key}`}
+                                                        >
+                                                            {t(
+                                                                `sms.credentials.fields.${key}`,
+                                                            )}
+                                                        </Label>
+                                                        {/*
                                                                     type=password and no autofill: the
                                                                     stored value is never sent here, so
                                                                     there is nothing for a browser to
                                                                     helpfully put back.
                                                                 */}
-                                                                <input
-                                                                    id={`${provider.name}-${key}`}
-                                                                    name={`credentials[${key}]`}
-                                                                    type="password"
-                                                                    autoComplete="new-password"
-                                                                    placeholder={t(
-                                                                        provider.missing_configuration.includes(
-                                                                            key,
-                                                                        )
-                                                                            ? 'sms.credentials.missing'
-                                                                            : 'sms.credentials.set',
-                                                                    )}
-                                                                    className="border-input bg-background focus-visible:ring-ring w-full rounded-lg border px-3 py-2 text-sm focus-visible:ring-2 focus-visible:outline-none"
-                                                                />
-                                                            </div>
-                                                        ),
-                                                    )}
-                                                </div>
-
-                                                <p className="text-muted-foreground text-xs">
-                                                    {t(
-                                                        'sms.credentials.blank_help',
-                                                    )}
-                                                </p>
-
-                                                <InputError
-                                                    message={errors.provider}
-                                                />
-
-                                                <Button
-                                                    type="submit"
-                                                    size="sm"
-                                                    variant="outline"
-                                                    disabled={processing}
-                                                >
-                                                    {t(
-                                                        'sms.credentials.submit',
-                                                    )}
-                                                </Button>
-                                            </>
-                                        )}
-                                    </Form>
-                                )}
-
-                                {provider.is_implemented &&
-                                    provider.is_configured &&
-                                    provider.name !== 'log' &&
-                                    can.manage && (
-                                        <div className="mt-4 flex flex-wrap items-end gap-3 border-t pt-3">
-                                            <Form
-                                                {...SmsController.checkBalance.form()}
-                                                options={{
-                                                    preserveScroll: true,
-                                                }}
-                                            >
-                                                {({ processing }) => (
-                                                    <>
                                                         <input
-                                                            type="hidden"
-                                                            name="provider"
-                                                            value={
-                                                                provider.name
-                                                            }
-                                                        />
-                                                        <Button
-                                                            type="submit"
-                                                            size="sm"
-                                                            variant="outline"
-                                                            disabled={
-                                                                processing
-                                                            }
-                                                        >
-                                                            {t(
-                                                                'sms.balance.check',
+                                                            id={`${provider.name}-${key}`}
+                                                            name={`credentials[${key}]`}
+                                                            type="password"
+                                                            autoComplete="new-password"
+                                                            placeholder={t(
+                                                                provider.missing_configuration.includes(
+                                                                    key,
+                                                                )
+                                                                    ? 'sms.credentials.missing'
+                                                                    : 'sms.credentials.set',
                                                             )}
-                                                        </Button>
-                                                    </>
-                                                )}
-                                            </Form>
-
-                                            <Form
-                                                {...SmsController.sendTest.form()}
-                                                options={{
-                                                    preserveScroll: true,
-                                                }}
-                                                className="flex flex-wrap items-end gap-2"
-                                            >
-                                                {({ errors, processing }) => (
-                                                    <>
-                                                        <input
-                                                            type="hidden"
-                                                            name="provider"
-                                                            value={
-                                                                provider.name
-                                                            }
+                                                            className="border-input bg-background focus-visible:ring-ring w-full rounded-lg border px-3 py-2 text-sm focus-visible:ring-2 focus-visible:outline-none"
                                                         />
-                                                        <div className="grid gap-1.5">
-                                                            <Label
-                                                                htmlFor={`${provider.name}-test-recipient`}
-                                                            >
-                                                                {t(
-                                                                    'sms.test.recipient',
-                                                                )}
-                                                            </Label>
-                                                            <input
-                                                                id={`${provider.name}-test-recipient`}
-                                                                name="recipient"
-                                                                type="tel"
-                                                                required
-                                                                maxLength={20}
-                                                                className="border-input bg-background focus-visible:ring-ring w-48 rounded-lg border px-3 py-2 text-sm focus-visible:ring-2 focus-visible:outline-none"
-                                                            />
-                                                            <InputError
-                                                                message={
-                                                                    errors.recipient
-                                                                }
-                                                            />
-                                                        </div>
-                                                        <Button
-                                                            type="submit"
-                                                            size="sm"
-                                                            variant="outline"
-                                                            disabled={
-                                                                processing
-                                                            }
-                                                        >
-                                                            {t(
-                                                                'sms.test.submit',
-                                                            )}
-                                                        </Button>
-                                                    </>
-                                                )}
-                                            </Form>
+                                                    </div>
+                                                ),
+                                            )}
                                         </div>
-                                    )}
-                            </li>
-                        ))}
-                    </ul>
-                </SectionCard>
+
+                                        <p className="text-muted-foreground text-xs">
+                                            {t('sms.credentials.blank_help')}
+                                        </p>
+
+                                        <InputError message={errors.provider} />
+
+                                        <Button
+                                            type="submit"
+                                            size="sm"
+                                            disabled={processing}
+                                        >
+                                            {t('sms.credentials.submit')}
+                                        </Button>
+                                    </>
+                                )}
+                            </EditForm>
+                        </EditCard>
+                    ))}
 
                 {/*
                     §30's per-event switch. Each switch posts to the server,

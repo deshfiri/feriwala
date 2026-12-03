@@ -11,7 +11,7 @@ use App\Support\Status\HasTranslatedLabel;
  *
  * Deliberately separate from {@see AccountStatus}, which governs a
  * {@see BusinessAccount}. Conflating them is what
- * made a Feriwala staff member need commercial KYC and an activation payment
+ * made a Banij staff member need commercial KYC and an activation payment
  * before they could open the admin panel, and would have made an invited staff
  * member need their own KYC to join someone else's workspace.
  *

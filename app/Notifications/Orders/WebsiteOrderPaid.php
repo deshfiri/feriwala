@@ -10,7 +10,7 @@ use Illuminate\Notifications\Notification;
 /**
  * A customer paid for an order on the owner's website (§17, §30, P5-23).
  *
- * The order's reference, its status — paid, or held for Feriwala to resolve —
+ * The order's reference, its status — paid, or held for Banij to resolve —
  * and its total. Nothing about the customer: their details are on the order,
  * behind the website's own screens.
  */

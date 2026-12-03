@@ -2,6 +2,7 @@
 
 import { fireEvent, render, screen, within } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { openCards } from '@/test/open-cards';
 import type {
     GatewaySwitchRow,
     PaymentSwitchSummary,
@@ -28,6 +29,21 @@ vi.mock('@inertiajs/react', async () => {
                 children as never,
             ),
         router,
+        Form: ({
+            action,
+            children,
+        }: {
+            action: string;
+            children: (state: {
+                errors: Record<string, string>;
+                processing: boolean;
+            }) => unknown;
+        }) =>
+            createElement(
+                'form',
+                { action, method: 'post' },
+                children({ errors: {}, processing: false }) as never,
+            ),
         usePage: () => ({ props: { translations: {}, permissions: {} } }),
     };
 });
@@ -57,14 +73,14 @@ function paymentSwitchRow(
 
 const gateways: GatewaySwitchRow[] = [
     paymentSwitchRow({ name: 'sslcommerz', is_enabled: true }),
-    paymentSwitchRow({ name: 'bkash' }),
+    paymentSwitchRow({ name: 'eps' }),
     paymentSwitchRow({
-        name: 'stripe',
+        name: 'walletpay',
         is_configured: false,
         missing_configuration: ['secret_key'],
     }),
     paymentSwitchRow({
-        name: 'nagad',
+        name: 'cardpay',
         is_implemented: true,
         is_operational: false,
         is_configured: false,
@@ -117,7 +133,7 @@ describe('the payments switch list', () => {
             'aria-checked',
             'true',
         );
-        expect(paymentSwitchFor('bkash')).toHaveAttribute(
+        expect(paymentSwitchFor('eps')).toHaveAttribute(
             'aria-checked',
             'false',
         );
@@ -133,9 +149,9 @@ describe('the payments switch list', () => {
         );
 
         expect(paymentSwitchFor('sslcommerz')).toBeEnabled();
-        expect(paymentSwitchFor('bkash')).toBeEnabled();
-        expect(paymentSwitchFor('stripe')).toBeDisabled();
-        expect(paymentSwitchFor('nagad')).toBeDisabled();
+        expect(paymentSwitchFor('eps')).toBeEnabled();
+        expect(paymentSwitchFor('walletpay')).toBeDisabled();
+        expect(paymentSwitchFor('cardpay')).toBeDisabled();
         expect(paymentSwitchFor('rocket')).toBeDisabled();
 
         expect(
@@ -151,7 +167,7 @@ describe('the payments switch list', () => {
             <PaymentSwitches
                 gateways={[
                     paymentSwitchRow({
-                        name: 'stripe',
+                        name: 'walletpay',
                         is_enabled: true,
                         is_configured: false,
                     }),
@@ -161,7 +177,7 @@ describe('the payments switch list', () => {
             />,
         );
 
-        expect(paymentSwitchFor('stripe')).toBeEnabled();
+        expect(paymentSwitchFor('walletpay')).toBeEnabled();
     });
 
     it('sends the flipped state for that gateway to the toggle action, asking first before switching one off', async () => {
@@ -176,7 +192,7 @@ describe('the payments switch list', () => {
         );
 
         // Switching on goes straight through.
-        fireEvent.click(paymentSwitchFor('bkash'));
+        fireEvent.click(paymentSwitchFor('eps'));
         await vi.waitFor(() => expect(router.put).toHaveBeenCalledTimes(1));
 
         // Switching off waits for "Are you sure?".
@@ -190,7 +206,7 @@ describe('the payments switch list', () => {
         await vi.waitFor(() => expect(router.put).toHaveBeenCalledTimes(2));
         expect(router.put.mock.calls[0][0]).toBe('/admin/gateways/enabled');
         expect(router.put.mock.calls[0][1]).toEqual({
-            gateway: 'bkash',
+            gateway: 'eps',
             enabled: true,
         });
         expect(router.put.mock.calls[1][1]).toEqual({
@@ -217,7 +233,7 @@ describe('the payments switch list', () => {
                         last_paid_at: '29 Sep 2026, 3:10 PM',
                     }),
                     paymentSwitchRow({
-                        name: 'stripe',
+                        name: 'walletpay',
                         received: [
                             {
                                 amount: '2000.00',
@@ -262,10 +278,10 @@ describe('the payments switch list', () => {
             within(received('sslcommerz')).getByText('৳1,250.75'),
         ).toBeInTheDocument();
         expect(
-            within(received('stripe')).getByText('৳2,000.00'),
+            within(received('walletpay')).getByText('৳2,000.00'),
         ).toBeInTheDocument();
         expect(
-            within(received('stripe')).getByText('$100.00'),
+            within(received('walletpay')).getByText('$100.00'),
         ).toBeInTheDocument();
         expect(screen.getByText('৳3,250.75')).toBeInTheDocument();
         expect(screen.getByText('4')).toBeInTheDocument();
@@ -286,5 +302,68 @@ describe('the payments switch list', () => {
         expect(
             screen.getByText('gateways.switches.read_only'),
         ).toBeInTheDocument();
+    });
+
+    it('shows the storefront payment hub with its default, and locks it until the deployment allows it', () => {
+        const hub = {
+            available: false,
+            enabled: false,
+            default_gateway: null,
+            default_ready: false,
+            gateways: [
+                { name: 'sslcommerz', label: 'SSLCommerz', ready: true },
+                { name: 'eps', label: 'EPS', ready: false },
+            ],
+        };
+
+        const first = render(
+            <PaymentSwitches
+                gateways={gateways}
+                summary={paymentSwitchSummary}
+                can={{ manage: true }}
+                storefront_hub={hub}
+            />,
+        );
+
+        expect(
+            screen.getByText('payment_hub.not_available'),
+        ).toBeInTheDocument();
+        // Locked: there is nothing to press.
+        expect(
+            screen.queryByRole('button', { name: /payment_hub\.title/ }),
+        ).not.toBeInTheDocument();
+
+        first.unmount();
+        render(
+            <PaymentSwitches
+                gateways={gateways}
+                summary={paymentSwitchSummary}
+                can={{ manage: true }}
+                storefront_hub={{
+                    ...hub,
+                    available: true,
+                    enabled: true,
+                    default_gateway: 'sslcommerz',
+                    default_ready: true,
+                }}
+            />,
+        );
+
+        openCards();
+
+        expect(
+            screen.getByRole('option', {
+                name: /EPS \(payment_hub\.not_ready\)/,
+            }),
+        ).toBeInTheDocument();
+        expect(
+            screen.getByLabelText('payment_hub.default_gateway'),
+        ).toHaveValue('sslcommerz');
+        expect(
+            screen.getByRole('button', { name: 'payment_hub.save' }),
+        ).toBeEnabled();
+        expect(
+            document.querySelector('form')?.getAttribute('action'),
+        ).toContain('/admin/settings/payments/storefront-hub');
     });
 });

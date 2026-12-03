@@ -13,7 +13,7 @@ import {
 /**
  * The five tones every status in the system maps to.
  *
- * Feriwala has very large status sets — 22 for accounts, 28 for orders plus
+ * Banij has very large status sets — 22 for accounts, 28 for orders plus
  * admin-defined ones, 14 for websites, and more. Mapping them all onto five
  * tones keeps the interface legible: an operator learns one colour vocabulary
  * instead of relearning it per module.

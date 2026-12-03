@@ -34,8 +34,6 @@ class UpdateWebsiteProductRequest extends FormRequest
             'promotion_ends_at' => ['sometimes', 'nullable', 'date'],
             'promo_title' => ['sometimes', 'nullable', 'string', 'max:120'],
             'marketing_description' => ['sometimes', 'nullable', 'string', 'max:1000'],
-            /** Public id of one of the storefront's categories; `null` removes it from its category. */
-            'website_category_id' => ['sometimes', 'nullable', 'string', 'size:26'],
             'display_order' => ['sometimes', 'integer', 'min:0', 'max:100000'],
             'is_featured' => ['sometimes', 'boolean'],
         ];

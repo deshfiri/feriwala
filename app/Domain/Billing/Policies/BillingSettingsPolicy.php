@@ -8,7 +8,7 @@ use App\Domain\Access\PermissionCatalogue;
 use App\Models\User;
 
 /**
- * Who may set what Feriwala charges (§9, §32).
+ * Who may set what Banij charges (§9, §32).
  *
  * Fee rules, coupons and tax rules are one decision with three shapes: they all
  * change the amount on somebody's invoice, and none of them is a package

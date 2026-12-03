@@ -15,7 +15,7 @@ use Inertia\Response;
  * Scoped through the authenticated Supplier's own `supplier_id` — one Supplier
  * can never see another's payable or its rate. Shows the pending and eligible
  * amounts, and what has been reversed; never the platform margin, which is
- * Feriwala's own figure.
+ * Banij's own figure.
  */
 class PayableController extends Controller
 {

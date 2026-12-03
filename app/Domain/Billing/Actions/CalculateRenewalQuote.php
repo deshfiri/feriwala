@@ -24,7 +24,7 @@ use Carbon\CarbonImmutable;
  * The fee comes from the terms the renewal is being taken **on**, captured
  * fresh at the moment of renewal rather than copied from the term running out.
  * That is what §8.3 means by a change of terms being something an account
- * agrees to: last year's price does not bind Feriwala forever, and this year's
+ * agrees to: last year's price does not bind Banij forever, and this year's
  * is shown in full before anything is paid.
  *
  * Where a package sets no renewal fee at all, renewing costs what the package

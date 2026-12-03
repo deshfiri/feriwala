@@ -13,7 +13,7 @@ use LogicException;
  * asks a {@see SettingsRepository} for `payment.{gateway}.mode` and
  * `payment.{gateway}.{mode}.{key}`. This answers those same questions from the
  * values of a single version, so a driver needs no change to be pointed at a
- * Partner's account instead of Feriwala's.
+ * Partner's account instead of Banij's.
  *
  * It never reads the settings table, never touches the cache, and cannot write
  * either. The values live only for as long as the driver built on them: there is

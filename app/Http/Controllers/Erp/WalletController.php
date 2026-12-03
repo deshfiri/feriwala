@@ -54,6 +54,8 @@ class WalletController extends Controller
             // Storefront profit on its way to the withdrawable balance: not
             // money in the wallet yet, so shown beside it, never added to it.
             'pending_storefront_profit' => app(StorefrontProfitSummary::class)->pendingFor($account, Currency::from($wallet->currency_code)),
+            // The account's own profit settlements, each with its calculation.
+            'storefront_profits' => app(StorefrontProfitSummary::class)->listFor($account),
 
             // Never with the internal note. The account holder is the person a
             // staff note is *about* (§23.2, §7.3).

@@ -16,11 +16,11 @@ use Inertia\Response;
  *
  * **Self-scoped by the membership, not by a parameter** (§31.3): the account is
  * the signed-in person's own, so there is no identifier in the URL to change,
- * and anything in the query string is ignored. Read-only — only Feriwala sets
+ * and anything in the query string is ignored. Read-only — only Banij sets
  * stock aside or gives it back.
  *
  * Per SKU, summed across active warehouses, and **without warehouse identity**:
- * which shelf holds a partner's stock is Feriwala's business, as it is for every
+ * which shelf holds a partner's stock is Banij's business, as it is for every
  * storefront (contract §5.2). What is shown is what this account's orders can
  * draw on beyond shared stock.
  */

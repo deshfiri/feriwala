@@ -67,7 +67,7 @@ export default function CompleteAccountDialog({
                             >
                                 {(field) => (
                                     <ReasonTextarea
-                                        context="account"
+                                        context="account_complete"
                                         {...field}
                                         name="reason"
                                         rows={3}

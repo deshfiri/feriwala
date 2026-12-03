@@ -14,7 +14,7 @@ use Illuminate\Support\Facades\Http;
 
 /*
  * Bringing a store's orders in (D29): once, exactly, with what changed
- * recorded and nothing Feriwala does with its own orders touched.
+ * recorded and nothing Banij does with its own orders touched.
  */
 
 beforeEach(function () {
@@ -171,7 +171,7 @@ describe('importing orders', function () {
         expect(ExternalOrder::query()->sole()->source_status)->toBe('delivered');
     });
 
-    it('creates no Feriwala order, payment, wallet or ledger entry', function () {
+    it('creates no Banij order, payment, wallet or ledger entry', function () {
         $before = [
             'orders' => DB::table('orders')->count(),
             'payments' => DB::table('payments')->count(),

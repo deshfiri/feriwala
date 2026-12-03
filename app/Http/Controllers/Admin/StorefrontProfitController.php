@@ -282,6 +282,11 @@ class StorefrontProfitController extends Controller
             'selling' => $profit->selling_amount?->jsonSerialize(),
             'cost' => $profit->cost_amount?->jsonSerialize(),
             'profit' => $profit->profit_amount?->jsonSerialize(),
+            // The 1% cash-on-delivery charge (formula 2) and what it was worked out under.
+            'payment_method' => $profit->breakdown['payment_method'] ?? null,
+            'delivery_charge' => isset($profit->breakdown['delivery_charge']) ? Money::fromDecimal((string) $profit->breakdown['delivery_charge'], Currency::from($profit->currency_code))->jsonSerialize() : null,
+            'cod_charge' => isset($profit->breakdown['cod_charge']) ? Money::fromDecimal((string) $profit->breakdown['cod_charge'], Currency::from($profit->currency_code))->jsonSerialize() : null,
+            'formula_version' => $profit->formula_version,
             // The first credit and any top-up since.
             'released' => $profit->creditedTotal()->jsonSerialize(),
             'reversed' => $profit->reversed_amount->jsonSerialize(),

@@ -68,11 +68,8 @@ connect the storefront, so the app only shows the status:
 Other statuses: `low_wallet_balance`, `grace_period`, `temporarily_disabled`, `package_expired`,
 `domain_renewal_pending`, `hosting_renewal_pending`, `suspended`, `maintenance`, `closed`.
 
-Renewals are also paid from the wallet, with no body. Use the opaque `id` from `data.domains` or
-`data.hostings`:
-
-- `POST /websites/{website}/domains/{domain}/renewal`
-- `POST /websites/{website}/hostings/{hosting}/renewal`
+Domains and hosting are not renewed in the app: show the days left (`time_left`) and "Contact Banij to
+renew your domain and hosting before they expire."
 
 ## Step 4. Set up the storefront
 
@@ -85,7 +82,7 @@ Renewals are also paid from the wallet, with no body. Use the opaque `id` from `
 {
   "name": "Nasrin Fashion",
   "tagline": "optional",
-  "about": "optional",
+  "about": "optional, plain words",
   "theme": "classic",
   "primary_color": "#1f2937",
   "secondary_color": "#f97316",
@@ -114,15 +111,13 @@ choice; show `effective`.
 `{ "enabled": true, "message": "optional" }`. Send `{ "enabled": false }` to go back to active.
 `422` means the current status does not allow the move.
 
-## Step 5. Categories (optional)
+## Step 5. Categories (read only)
+
+Banij manages the categories. A product's category shows on the shop by itself.
 
 | Method | Path | Body |
 | --- | --- | --- |
 | GET | `/websites/{website}/categories` | none |
-| POST | `/websites/{website}/categories` | `{ "name": "Sarees" }` |
-| PATCH | `/websites/{website}/categories/{category}` | `{ "name": "...", "is_active": false }` (either key) |
-| POST | `/websites/{website}/categories/order` | `{ "order": ["<id>", "<id>", ...] }`: every category, in display order |
-| DELETE | `/websites/{website}/categories/{category}` | none. The products in it only lose their category. |
 
 ## Step 6. Choose what the website sells
 

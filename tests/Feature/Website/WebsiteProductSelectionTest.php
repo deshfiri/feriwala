@@ -13,6 +13,7 @@ use App\Domain\Website\Models\WebsiteProductPriceRule;
 use App\Support\Money\Currency;
 use App\Support\Money\Money;
 use Database\Seeders\RolesAndPermissionsSeeder;
+use Illuminate\Support\Facades\Route;
 
 /**
  * Choosing what a storefront sells, pricing it, and putting it on sale
@@ -131,7 +132,7 @@ describe('only what was bought', function () {
 });
 
 describe('choosing a product', function () {
-    it('selects it unpublished, at the price Feriwala suggests', function () {
+    it('selects it unpublished, at the price Banij suggests', function () {
         $this->actingAs($this->account->owner)
             ->post(route('websites.products.store', $this->website->public_id), [
                 'product' => $this->product->public_id,
@@ -270,7 +271,7 @@ describe('pricing it', function () {
         expect($this->selection->refresh()->price->toDecimal())->toBe('2400.00');
     });
 
-    it('refuses any price at all where Feriwala sets it', function () {
+    it('refuses any price at all where Banij sets it', function () {
         WebsiteProductPriceRule::create([
             'product_id' => $this->product->id,
             'allows_user_pricing' => false,
@@ -315,24 +316,12 @@ describe('pricing it', function () {
             ->assertSessionHasErrors('promotional_price');
     });
 
-    it('places it in one of the shop\'s own categories, and nobody else\'s', function () {
-        $mine = WebsiteCategory::create([
-            'website_id' => $this->website->id,
-            'name' => 'Eid collection',
-            'slug' => 'eid-collection',
-            'position' => 1,
-        ]);
-
-        $others = WebsiteCategory::create([
-            'website_id' => Website::factory()->create()->id,
-            'name' => 'Somebody else',
-            'slug' => 'somebody-else',
-            'position' => 1,
-        ]);
+    it('keeps the category the product has in the catalogue, whatever is sent', function () {
+        $old = WebsiteCategory::create(['website_id' => $this->website->id, 'name' => 'Eid collection', 'slug' => 'eid-collection', 'position' => 1]);
 
         $this->actingAs($this->account->owner)
             ->patch(route('websites.products.update', [$this->website->public_id, $this->selection->public_id]), [
-                'website_category_id' => $mine->public_id,
+                'website_category_id' => $old->public_id,
                 'display_order' => 3,
                 'is_featured' => true,
             ])
@@ -340,18 +329,17 @@ describe('pricing it', function () {
 
         $this->selection->refresh();
 
-        expect($this->selection->website_category_id)->toBe($mine->id)
+        expect($this->selection->website_category_id)->toBeNull()
             ->and($this->selection->display_order)->toBe(3)
             ->and($this->selection->is_featured)->toBeTrue()
             // Any change means the storefront's copy is behind (§17.2, P5-7).
             ->and($this->selection->sync_status)->toBe(WebsiteSyncStatus::Pending);
 
         $this->actingAs($this->account->owner)
-            ->from(route('websites.products.index', $this->website->public_id))
-            ->patch(route('websites.products.update', [$this->website->public_id, $this->selection->public_id]), [
-                'website_category_id' => $others->public_id,
-            ])
-            ->assertSessionHasErrors('website_category_id');
+            ->get(route('websites.products.index', $this->website->public_id))
+            ->assertInertia(fn ($page) => $page
+                ->where('selections.data.0.category.id', $this->selection->product->category->public_id)
+                ->missing('categories'));
     });
 });
 
@@ -544,48 +532,14 @@ describe('the dropshipping catalogue', function () {
 });
 
 describe('the shop\'s own arrangement', function () {
-    it('adds, hides and removes a category without losing the products in it', function () {
-        $this->actingAs($this->account->owner)
-            ->post(route('websites.categories.store', $this->website->public_id), [
-                'name' => 'Eid collection',
-            ])
-            ->assertRedirect();
-
-        $category = WebsiteCategory::query()->firstOrFail();
-
-        $selection = WebsiteProduct::create([
-            'website_id' => $this->website->id,
-            'business_account_id' => $this->account->id,
-            'product_id' => $this->product->id,
-            'website_category_id' => $category->id,
-            'status' => WebsiteProductStatus::Selected,
-            'sync_status' => WebsiteSyncStatus::Pending,
-            'currency_code' => 'BDT',
-            'price' => Money::fromDecimal('2500.00', Currency::BDT),
-        ]);
-
-        $this->actingAs($this->account->owner)
-            ->patch(route('websites.categories.update', [$this->website->public_id, $category->public_id]), [
-                'is_active' => false,
-            ]);
-
-        expect($category->refresh()->is_active)->toBeFalse();
-
-        $this->actingAs($this->account->owner)
-            ->delete(route('websites.categories.destroy', [$this->website->public_id, $category->public_id]))
-            ->assertRedirect();
-
-        expect(WebsiteCategory::query()->count())->toBe(0)
-            ->and($selection->refresh()->website_category_id)->toBeNull();
+    it('has no page to arrange categories: Banij\'s come with the products', function () {
+        expect(Route::has('websites.categories.index'))->toBeFalse()
+            ->and(Route::has('admin.websites.categories.index'))->toBeFalse();
     });
 
     it('is reachable from the website page and lists what the shop sells', function () {
         $this->actingAs($this->account->owner)
             ->get(route('websites.products.index', $this->website->public_id))
-            ->assertOk();
-
-        $this->actingAs($this->account->owner)
-            ->get(route('websites.categories.index', $this->website->public_id))
             ->assertOk();
     });
 });

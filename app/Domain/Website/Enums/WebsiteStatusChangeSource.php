@@ -15,7 +15,7 @@ enum WebsiteStatusChangeSource: string
     /** The partner, from their own ERP. */
     case Account = 'account';
 
-    /** Feriwala staff. */
+    /** Banij staff. */
     case Staff = 'staff';
 
     /** The daily lifecycle sweep: package expiry, grace, renewals (§24.3). */

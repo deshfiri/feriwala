@@ -49,7 +49,7 @@ readonly class WebsitePricingTerms
      * The ceiling the margin allows, where a floor and a margin both exist.
      *
      * Expressed against the **minimum selling price**, which is a figure the
-     * administrator set for selling, never what Feriwala paid. A margin
+     * administrator set for selling, never what Banij paid. A margin
      * computed from cost would mean putting cost where a partner could derive
      * it, and D12 keeps cost off every surface a partner reads.
      */

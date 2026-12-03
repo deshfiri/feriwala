@@ -77,7 +77,6 @@ function open(row = selection(), onClose = vi.fn()) {
             key={row.id}
             websiteId="01WEBSITE"
             row={row}
-            categories={[]}
             onClose={onClose}
         />,
     );

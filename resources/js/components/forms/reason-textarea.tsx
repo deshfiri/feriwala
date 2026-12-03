@@ -1,6 +1,10 @@
 import { useState, type ChangeEvent, type ComponentProps } from 'react';
 import { useTranslation } from '@/hooks/use-translation';
-import { REASON_PRESETS, type ReasonContext } from '@/lib/reasons';
+import {
+    REASON_PRESETS,
+    SECURITY_REASON_CONTEXTS,
+    type ReasonContext,
+} from '@/lib/reasons';
 import { cn } from '@/lib/utils';
 
 type Props = ComponentProps<'textarea'> & {
@@ -15,10 +19,11 @@ const OTHER = '__other';
 
 /**
  * A reason is only demanded where it is a security matter: who can do what,
- * suspending an account, and moving money by hand. Everywhere else it is
- * optional, and the server fills in "No reason given." when it is left out.
+ * an account's standing, and moving money by hand ({@see SECURITY_REASON_CONTEXTS}).
+ * Everywhere else it is optional, and the server fills in "No reason given."
+ * when it is left out.
  */
-const SECURITY_CONTEXTS: ReasonContext[] = ['access', 'account', 'wallet'];
+const SECURITY_CONTEXTS: ReasonContext[] = SECURITY_REASON_CONTEXTS;
 
 /**
  * A reason, chosen rather than typed: a list of ready-made reasons for the part
@@ -73,6 +78,7 @@ export default function ReasonTextarea({
                 id={id}
                 value={choice}
                 required={required && preset === null && choice !== OTHER}
+                aria-label={rest['aria-label']}
                 aria-invalid={rest['aria-invalid']}
                 aria-describedby={rest['aria-describedby']}
                 onChange={(event) => choose(event.target.value)}

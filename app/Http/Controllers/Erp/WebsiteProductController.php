@@ -33,7 +33,7 @@ use Inertia\Response;
  * The products one storefront sells (§15, §15.1, P5-1–P5-7).
  *
  * **Selection, never authorship.** Every product here already exists in
- * Feriwala's catalogue; this screen records which of them one shop sells, at
+ * Banij's catalogue; this screen records which of them one shop sells, at
  * what price within the administrator's bounds, in what order, and whether they
  * are on sale. Nothing here creates a product — §16.3 forbids it and §12 makes
  * catalogue authorship a platform privilege (P5-14).
@@ -74,13 +74,12 @@ class WebsiteProductController extends Controller
 
         return Inertia::render('websites/products', [
             'scope' => $this->scope(),
-            'website' => $this->overview->summary($record),
+            'website' => $this->overview->frame($record),
             // The whole paginator, so the table has its range and page size.
             'selections' => $selections->through(
                 fn (WebsiteProduct $selection) => $this->catalogue->row($selection, $package),
             ),
             'filters' => $filters,
-            'categories' => $this->catalogue->categories($record),
             'statuses' => array_map(fn (WebsiteProductStatus $status) => [
                 'value' => $status->value,
                 'label' => __('website.product_statuses.'.$status->value),
@@ -171,7 +170,6 @@ class WebsiteProductController extends Controller
             'promotion_ends_at' => ['sometimes', 'nullable', 'date'],
             'promo_title' => ['sometimes', 'nullable', 'string', 'max:120'],
             'marketing_description' => ['sometimes', 'nullable', 'string', 'max:1000'],
-            'website_category_id' => ['sometimes', 'nullable', 'string', 'size:26'],
             'display_order' => ['sometimes', 'integer', 'min:0', 'max:100000'],
             'is_featured' => ['sometimes', 'boolean'],
         ]);

@@ -1,5 +1,4 @@
 import { Form } from '@inertiajs/react';
-import { useRef } from 'react';
 import ConfirmButton from '@/components/confirm/confirm-button';
 import Heading from '@/components/heading';
 import InputError from '@/components/input-error';
@@ -18,6 +17,7 @@ import {
 import { Label } from '@/components/ui/label';
 import { useTranslation } from '@/hooks/use-translation';
 import type { OwnDeletionRequest } from '@/types';
+import ReasonTextarea from '@/components/forms/reason-textarea';
 
 /** Where a form posts, as Wayfinder's `.form()` hands it over. */
 type FormTarget = {
@@ -46,7 +46,6 @@ export default function RequestAccountDeletion({
     withdrawForm: FormTarget;
 }) {
     const { t, locale } = useTranslation();
-    const reasonInput = useRef<HTMLTextAreaElement>(null);
 
     const requestedOn =
         request === null
@@ -148,7 +147,11 @@ export default function RequestAccountDeletion({
                                 <Form
                                     {...requestForm}
                                     options={{ preserveScroll: true }}
-                                    onError={() => reasonInput.current?.focus()}
+                                    onError={() =>
+                                        document
+                                            .getElementById('deletion-reason')
+                                            ?.focus()
+                                    }
                                     resetOnSuccess
                                     className="space-y-5"
                                 >
@@ -162,14 +165,13 @@ export default function RequestAccountDeletion({
                                                 <Label htmlFor="deletion-reason">
                                                     {t('deletion.reason')}
                                                 </Label>
-                                                <textarea
+                                                <ReasonTextarea
+                                                    context="account_deletion_request"
                                                     id="deletion-reason"
-                                                    ref={reasonInput}
                                                     name="reason"
                                                     rows={3}
                                                     required
                                                     maxLength={1000}
-                                                    className="border-input bg-background focus-visible:ring-ring rounded-md border px-3 py-2 text-sm focus-visible:ring-2 focus-visible:outline-hidden"
                                                 />
                                                 <InputError
                                                     message={errors.reason}

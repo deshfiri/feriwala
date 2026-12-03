@@ -2,13 +2,15 @@
 
 namespace App\Http\Resources\Mobile\Websites;
 
+use App\Domain\Website\Queries\WebsiteOverview;
+use App\Domain\Website\WebsiteAbout;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\JsonResource;
 
 /**
  * Everything one website's page shows its owner.
  *
- * Built from {@see \App\Domain\Website\Queries\WebsiteOverview::detail()} for
+ * Built from {@see WebsiteOverview::detail()} for
  * the partner (never `$forStaff`), so the registrar, the hosting provider, the
  * DNS verification record, who moved the website and any internal note are not
  * in the array to begin with. Money values are the server's own
@@ -43,7 +45,8 @@ class WebsiteDetailResource extends JsonResource
             /** The address asked for, kept until staff arrange it. */
             'requested_address' => $website['requested_address'],
             'tagline' => $website['tagline'],
-            'about' => $website['about'],
+            /** The About text as plain words. */
+            'about' => WebsiteAbout::text($website['about']),
             'theme' => $website['theme'],
             /** Six lowercase hex digits with a leading `#`. */
             'primary_color' => $website['primary_color'],
@@ -52,6 +55,24 @@ class WebsiteDetailResource extends JsonResource
             'logo_url' => $website['logo_url'],
             'banner_url' => $website['banner_url'],
             'banner_link_url' => $website['banner_link_url'],
+            /** The browser-tab icon, or null for the storefront's own. */
+            'favicon_url' => $website['favicon_url'] ?? null,
+            /**
+             * The home page slider, in the shop's order, hidden slides included.
+             *
+             * @var list<array{id: string, image_url: string|null, title: string|null, link_url: string|null, is_active: bool}>
+             */
+            'slides' => $website['slides'] ?? [],
+            /** What the shop tells its customers by email and SMS, with the SMS price (D42). */
+            'notifications' => $website['notifications'] ?? null,
+            /**
+             * Links to the shop's social media, by network.
+             *
+             * @var array<string, string>
+             */
+            'social_links' => $website['social_links'] ?? (object) [],
+            /** Contact-page messages nobody has read yet. */
+            'unread_messages' => $website['unread_messages'] ?? 0,
             /** @var array{email: string|null, phone: string|null, address: string|null} */
             'contact' => $website['contact'],
             /**

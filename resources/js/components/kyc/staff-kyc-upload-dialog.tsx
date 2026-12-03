@@ -351,7 +351,7 @@ export default function StaffKycUploadDialog({
                                 >
                                     {(field) => (
                                         <ReasonTextarea
-                                            context="account"
+                                            context="kyc_upload"
                                             {...field}
                                             name="reason"
                                             rows={2}

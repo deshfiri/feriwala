@@ -41,7 +41,7 @@ use Illuminate\Validation\ValidationException;
  * website is resolved through the signed-in person's own account — another
  * partner's website, and every order on it, is a `404`. What the owner sees is
  * their sale, in the words the customer was given: not the gateway's identifiers,
- * not a staff note, not the reason Feriwala put an order on hold.
+ * not a staff note, not the reason Banij put an order on hold.
  */
 class WebsiteOrderController extends MobileController
 {

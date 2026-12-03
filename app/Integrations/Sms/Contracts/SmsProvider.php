@@ -8,9 +8,8 @@ use App\Integrations\Sms\Data\SmsResult;
 /**
  * One SMS provider (§30.1).
  *
- * BulkSMSBD, Nova SMS, SSLCommerz SMS, and Twilio all implement this, and §30.1
- * requires the architecture accept more. Adding a provider is one class plus a
- * config entry — no core change.
+ * GenNet is the live one (D42). Adding a provider is one class plus a config
+ * entry — no core change.
  */
 interface SmsProvider
 {

@@ -64,7 +64,7 @@ return [
         'range' => 'Allowed: :min to :max',
         'no_range' => 'No limits set',
         'suggested' => 'Suggested :amount',
-        'price_fixed' => 'The price on this product is set by Feriwala.',
+        'price_fixed' => 'The price on this product is set by Banij.',
         'state' => [
             'not_selected' => 'Not on this storefront',
             'selected' => 'Chosen, not on sale',

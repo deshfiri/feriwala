@@ -82,6 +82,19 @@ function money(amount: string) {
 
 const { default: AmendOrderDialog } = await import('./amend-order-dialog');
 
+/** Writes a reason of one's own: "Other" in the list, then the text. */
+function writeReason(text: string) {
+    const list = screen.queryByDisplayValue('reasons.choose');
+
+    if (list) {
+        fireEvent.change(list, { target: { value: '__other' } });
+    }
+
+    fireEvent.change(screen.getByPlaceholderText('reasons.write'), {
+        target: { value: text },
+    });
+}
+
 function revision(): OrderRevisionPanel {
     return {
         number: 0,
@@ -240,9 +253,7 @@ describe('the Order Details editor', () => {
         }) as HTMLButtonElement;
         expect(save.disabled).toBe(true);
 
-        fireEvent.change(screen.getByLabelText('orders.amend.reason'), {
-            target: { value: 'Customer wants one more.' },
-        });
+        writeReason('Customer wants one more.');
         fireEvent.click(save);
         fireEvent.click(save);
 

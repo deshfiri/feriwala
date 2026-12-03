@@ -8,7 +8,7 @@ use Illuminate\Support\Sleep;
 use RuntimeException;
 
 /**
- * Talks to the Feriwala storefront API (contract v1).
+ * Talks to the Banij storefront API (contract v1).
  *
  * Every request is signed. Reads and writes are retried on `429` and `5xx` with
  * exponential backoff and jitter — and only those; a `4xx` is an answer, not a
@@ -150,7 +150,7 @@ final class Client
             'Authorization' => Signature::authorization($this->keyId, $signature),
             'X-Feriwala-Timestamp' => $timestamp,
             'X-Feriwala-Nonce' => $nonce,
-            'User-Agent' => 'Feriwala-Storefront/1.0',
+            'User-Agent' => 'Banij-Storefront/1.0',
         ];
 
         if ($idempotencyKey !== null) {

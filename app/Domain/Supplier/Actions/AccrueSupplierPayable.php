@@ -104,7 +104,7 @@ class AccrueSupplierPayable
     }
 
     /**
-     * The payable one staff source allocation makes Feriwala owe.
+     * The payable one staff source allocation makes Banij owe.
      *
      * Same claim, same shape, same immutability — what differs is which
      * snapshot it answers to. A placement-time payable matches the order

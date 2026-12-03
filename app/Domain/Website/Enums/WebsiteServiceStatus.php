@@ -6,7 +6,7 @@ namespace App\Domain\Website\Enums;
  * Where a domain registration or a hosting term stands (§16.2, §41, P5-11).
  *
  * Both are provisioned by hand (D9), so `Pending` is a real and often long
- * state: the partner has asked and paid, and somebody at Feriwala has not
+ * state: the partner has asked and paid, and somebody at Banij has not
  * registered it yet. Treating that as active would tell a partner their domain
  * is live when nothing answers on it.
  */

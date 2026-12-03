@@ -19,7 +19,7 @@ class RequestWebsiteRequest extends FormRequest
              */
             'name' => ['required', 'string', 'min:2', 'max:120'],
             /**
-             * The address wanted: a plain label Feriwala hosts (`nasrin`), or the partner's own
+             * The address wanted: a plain label Banij hosts (`nasrin`), or the partner's own
              * domain or URL, which is kept for staff to arrange.
              *
              * @example nasrin

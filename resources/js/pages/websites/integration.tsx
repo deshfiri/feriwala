@@ -1,8 +1,7 @@
-import { Form, Head, Link } from '@inertiajs/react';
+import { Form, Head } from '@inertiajs/react';
 import InputError from '@/components/input-error';
-import PageContainer from '@/components/page-container';
+import FoldCard from '@/components/fold-card';
 import PageHeader from '@/components/page-header';
-import SectionCard from '@/components/section-card';
 import WebsiteWebhookSummary, {
     type WebhookRow,
 } from '@/components/website-webhook-summary';
@@ -10,12 +9,13 @@ import WebsiteCredentialList, {
     type CredentialRow,
 } from '@/components/website-credential-list';
 import StatusPill from '@/components/status-pill';
+import WebsiteWorkspace from '@/components/website-workspace';
 import { Button } from '@/components/ui/button';
 import { Spinner } from '@/components/ui/spinner';
 import { useTranslation } from '@/hooks/use-translation';
 import WebsiteIntegrationController from '@/actions/App/Http/Controllers/Erp/WebsiteIntegrationController';
 import { websiteHealthTone } from '@/lib/website';
-import { index as websitesIndex, show as websiteShow } from '@/routes/websites';
+import { index as websitesIndex } from '@/routes/websites';
 import type { WebsiteDetail } from '@/types/website';
 
 export type { CredentialRow };
@@ -101,22 +101,15 @@ export default function WebsiteIntegration({
 
     return (
         <>
-            <Head title={t('website.integration.title')} />
+            <Head title={t('website.menu.integration')} />
 
-            <PageContainer>
+            <WebsiteWorkspace website={website} current="integration">
                 <PageHeader
-                    title={t('website.integration.title')}
-                    description={`${website.name} · ${apiBase}`}
-                    actions={
-                        <Button variant="ghost" size="sm" asChild>
-                            <Link href={websiteShow(website.id)}>
-                                {website.name}
-                            </Link>
-                        </Button>
-                    }
+                    title={t('website.menu.integration')}
+                    description={t('website.pages.integration')}
                 />
 
-                <div className="flex flex-wrap items-center gap-2">
+                <div className="bg-card flex flex-wrap items-center gap-x-3 gap-y-2 rounded-xl border p-5">
                     <StatusPill
                         tone={websiteHealthTone(website.connection.health)}
                         label={website.connection.health_label}
@@ -127,19 +120,23 @@ export default function WebsiteIntegration({
                     </span>
                 </div>
 
-                <SectionCard
+                <FoldCard
                     title={t('website.integration.credentials')}
                     description={t('website.integration.managed_by_admin')}
                 >
+                    <p className="text-muted-foreground mb-3 font-mono text-xs break-all">
+                        {apiBase}
+                    </p>
                     <WebsiteCredentialList
                         credentials={credentials}
                         emptyHelp={t(
                             'website.integration.no_credentials_owner',
                         )}
                     />
-                </SectionCard>
+                </FoldCard>
 
-                <SectionCard
+                <FoldCard
+                    open={webhook !== null}
                     title={t('website.integration.webhook_title')}
                     description={t('website.integration.webhook_hint')}
                 >
@@ -173,9 +170,10 @@ export default function WebsiteIntegration({
                             </Form>
                         )}
                     </div>
-                </SectionCard>
+                </FoldCard>
 
-                <SectionCard
+                <FoldCard
+                    open={failures.length > 0}
                     title={t('website.integration.failures_title')}
                     description={t('website.integration.failures_hint')}
                 >
@@ -249,9 +247,9 @@ export default function WebsiteIntegration({
                             ))}
                         </ul>
                     )}
-                </SectionCard>
+                </FoldCard>
 
-                <SectionCard title={t('website.integration.deliveries_title')}>
+                <FoldCard title={t('website.integration.deliveries_title')}>
                     {deliveries.length === 0 ? (
                         <p className="text-muted-foreground text-sm">
                             {t('website.integration.no_deliveries')}
@@ -320,9 +318,9 @@ export default function WebsiteIntegration({
                             </table>
                         </div>
                     )}
-                </SectionCard>
+                </FoldCard>
 
-                <SectionCard
+                <FoldCard
                     title={t('website.integration.recent_calls')}
                     description={t('website.integration.recent_calls_hint')}
                 >
@@ -381,8 +379,8 @@ export default function WebsiteIntegration({
                             </table>
                         </div>
                     )}
-                </SectionCard>
-            </PageContainer>
+                </FoldCard>
+            </WebsiteWorkspace>
         </>
     );
 }

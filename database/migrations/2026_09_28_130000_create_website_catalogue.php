@@ -12,14 +12,14 @@ use Illuminate\Support\Facades\Schema;
  * Three tables, and the split is the point:
  *
  *   - `website_categories` is the partner's **own** arrangement of their shop.
- *     The central catalogue's categories are Feriwala's (§11.3) and a partner
+ *     The central catalogue's categories are Banij's (§11.3) and a partner
  *     cannot write them, so a shop that wants "Eid collection" needs somewhere
  *     of its own to put it.
  *   - `website_products` is a **selection** of central products, never a copy
  *     of one. It carries only what §15.1 lets a partner decide — visibility,
  *     placement, order, featured, their own price, a promotion and its words.
  *     Nothing about the product itself is here; that stays in the catalogue,
- *     where only Feriwala writes it (§12).
+ *     where only Banij writes it (§12).
  *   - `website_product_price_rules` is the administrator's half of §15.1:
  *     whether a partner may price at all, the bounds, the allowed margin and
  *     the fields that are locked.

@@ -2,6 +2,7 @@
 
 import { render, screen } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
+import { openCards } from '@/test/open-cards';
 import type {
     WebsiteDetail,
     WebsiteDomainRow,
@@ -139,6 +140,7 @@ const field = (container: HTMLElement, name: string) =>
 describe('correcting a partner’s website, as an administrator', () => {
     it('saves the website’s details to the admin route, with what is recorded now', () => {
         const { container } = render(<WebsiteDetailsForm website={website} />);
+        openCards();
 
         expect(target(container)).toEqual({
             path: '/admin/websites/01WEBSITE/details',

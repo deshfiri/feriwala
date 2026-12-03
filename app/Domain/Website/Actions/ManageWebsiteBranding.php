@@ -60,9 +60,9 @@ class ManageWebsiteBranding
     }
 
     /**
-     * Put a logo or a banner in place, replacing whatever was there.
+     * Put a logo, banner or favicon in place, replacing whatever was there.
      *
-     * @param  string  $asset  `logo` or `banner`
+     * @param  string  $asset  `logo`, `banner` or `favicon`
      *
      * @throws WebsiteRefused
      */
@@ -141,6 +141,7 @@ class ManageWebsiteBranding
         return match ($asset) {
             'logo' => 'logo_path',
             'banner' => 'banner_path',
+            'favicon' => 'favicon_path',
             default => throw WebsiteRefused::imageTypeNotAccepted(),
         };
     }

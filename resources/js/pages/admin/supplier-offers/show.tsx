@@ -209,7 +209,7 @@ export default function AdminSupplierOfferShow({ offer }: { offer: Offer }) {
                                             >
                                                 {(field) => (
                                                     <ReasonTextarea
-                                                        context="supplier"
+                                                        context="offer_price"
                                                         {...field}
                                                         name="reason"
                                                         required
@@ -246,7 +246,7 @@ export default function AdminSupplierOfferShow({ offer }: { offer: Offer }) {
                                                     >
                                                         {(field) => (
                                                             <ReasonTextarea
-                                                                context="supplier"
+                                                                context="offer_suspend"
                                                                 {...field}
                                                                 name="reason"
                                                             />
@@ -356,7 +356,7 @@ export default function AdminSupplierOfferShow({ offer }: { offer: Offer }) {
                                             >
                                                 {(field) => (
                                                     <ReasonTextarea
-                                                        context="supplier"
+                                                        context="offer_stock"
                                                         {...field}
                                                         name="reason"
                                                         required

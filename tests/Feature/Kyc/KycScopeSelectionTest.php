@@ -197,7 +197,7 @@ describe('the supported country list', function () {
 
 describe('retiring a market', function () {
     /*
-     * The rule that makes a code permanent: a country Feriwala stops selling
+     * The rule that makes a code permanent: a country Banij stops selling
      * into disappears from every picker and stays readable everywhere else.
      * Deleting the configuration entry instead would turn every address, scope
      * rule and historical record naming it into data nothing can resolve —

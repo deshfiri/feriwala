@@ -14,6 +14,7 @@ import { cancel as cancelSubscription } from '@/routes/subscription';
 import { index as changePackage } from '@/routes/subscription/change';
 import { show as renewSubscription } from '@/routes/subscription/renew';
 import type { AccountSubscriptionRow } from '@/types';
+import ReasonTextarea from '@/components/forms/reason-textarea';
 
 type Props = {
     current: AccountSubscriptionRow | null;
@@ -282,12 +283,12 @@ function CancelTerm() {
                                     {t('package.cancel.reason')}
                                 </Label>
 
-                                <textarea
+                                <ReasonTextarea
+                                    context="package_cancel"
                                     id="cancel-reason"
                                     name="reason"
                                     rows={2}
                                     required
-                                    className="border-input bg-background focus-visible:ring-ring w-full rounded-lg border px-3 py-2 text-sm focus-visible:ring-2 focus-visible:outline-none"
                                 />
 
                                 <p className="text-muted-foreground text-xs">

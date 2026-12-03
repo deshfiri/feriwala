@@ -1,8 +1,11 @@
 // @vitest-environment jsdom
 
 import { render, screen } from '@testing-library/react';
-import { describe, expect, it, vi } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { WebsiteDetail } from '@/types/website';
+
+/** The part of the page that is open, as the address names it. */
+let section = '';
 
 vi.mock('@inertiajs/react', async () => {
     const { createElement } = await import('react');
@@ -38,7 +41,10 @@ vi.mock('@inertiajs/react', async () => {
                 children({ errors: {}, processing: false }) as never,
             ),
         useForm: () => ({ post: vi.fn(), processing: false, errors: {} }),
-        usePage: () => ({ props: { translations: {} } }),
+        usePage: () => ({
+            props: { translations: {} },
+            url: `/websites/01WEBSITE?section=${section}`,
+        }),
     };
 });
 
@@ -132,8 +138,52 @@ function website(overrides: Partial<WebsiteDetail> = {}): WebsiteDetail {
 
 const wallet = { available: money('10000.00'), currency: 'BDT' };
 
+beforeEach(() => {
+    section = '';
+});
+
 describe('a partner’s own website', () => {
-    it('leads with where it stands and what it is waiting for', () => {
+    it('leads with what needs attention and what can be done', () => {
+        render(
+            <WebsiteShow
+                website={website({ unread_messages: 2 })}
+                wallet={wallet}
+                can={{ pay: true, manage: true }}
+                figures={{ products: 0, orders: 7, open_orders: 3, coupons: 1 }}
+            />,
+        );
+
+        expect(screen.getByText('Setup pending')).toBeInTheDocument();
+        expect(screen.getByText('nasrin.feriwala.shop')).toBeInTheDocument();
+        expect(screen.getByText('website.home.bill_due')).toBeInTheDocument();
+        expect(screen.getByText('website.home.unread')).toBeInTheDocument();
+        expect(screen.getByText('7')).toBeInTheDocument();
+
+        // Nothing is set up yet, so each step has its button.
+        expect(
+            screen.getAllByRole('link', { name: 'website.home.todo_go' }),
+        ).toHaveLength(5);
+        expect(
+            screen.getByRole('link', { name: /website.menu.help.coupons/ }),
+        ).toHaveAttribute('href', '/websites/01WEBSITE/coupons');
+    });
+
+    it('lists its bills, and its history, each on their own part', () => {
+        section = 'billing';
+        const { unmount } = render(
+            <WebsiteShow
+                website={website()}
+                wallet={wallet}
+                can={{ pay: true, manage: true }}
+            />,
+        );
+
+        expect(screen.getByText('Website setup')).toBeInTheDocument();
+        expect(screen.getByText('৳5000.00')).toBeInTheDocument();
+        expect(screen.queryByText('website.home.tasks')).toBeNull();
+        unmount();
+
+        section = 'status';
         render(
             <WebsiteShow
                 website={website()}
@@ -142,16 +192,29 @@ describe('a partner’s own website', () => {
             />,
         );
 
-        // Once as the status, once in the history beneath it.
+        // Once as the status, once in the history.
         expect(screen.getAllByText('Setup pending')).toHaveLength(2);
+    });
 
-        // Beside the name, and again under the connection it is reached on.
-        expect(screen.getAllByText('nasrin.feriwala.shop')).toHaveLength(2);
-        expect(screen.getByText('Website setup')).toBeInTheDocument();
-        expect(screen.getByText('৳5000.00')).toBeInTheDocument();
+    it('shows somebody who may not change the shop no way to change it', () => {
+        render(
+            <WebsiteShow
+                website={website()}
+                wallet={wallet}
+                can={{ pay: false, manage: false }}
+            />,
+        );
+
+        expect(screen.queryByText('website.home.tasks')).toBeNull();
+        expect(screen.queryByText('website.home.ready')).toBeNull();
+        expect(
+            screen.queryByRole('link', { name: 'website.menu.products' }),
+        ).toBeNull();
     });
 
     it('offers to pay an outstanding charge, and nothing to somebody who may not', () => {
+        section = 'billing';
+
         const { unmount } = render(
             <WebsiteShow
                 website={website()}
@@ -205,6 +268,8 @@ describe('a partner’s own website', () => {
     });
 
     it('turns maintenance on for a live shop and off again for one under it', () => {
+        section = 'status';
+
         const { unmount } = render(
             <WebsiteShow
                 website={website({ status: 'active', status_label: 'Active' })}
@@ -237,56 +302,35 @@ describe('a partner’s own website', () => {
         ).toBeInTheDocument();
     });
 
-    it('never has a registrar or a host to render', () => {
-        const page = website({
-            domains: [
-                {
-                    id: 1,
-                    domain: 'nasrin-fashion.com.bd',
-                    status: 'active',
-                    status_label: 'Active',
-                    registered_at: '2026-09-01T00:00:00+06:00',
-                    expires_at: '2027-09-01T00:00:00+06:00',
-                    days_remaining: 350,
-                    auto_renew: false,
-                    fee: money('1500.00'),
-                    // The partner's props carry no supplier at all (§16.3).
-                    registrar: null,
-                },
-            ],
-            hostings: [
-                {
-                    id: 1,
-                    plan: 'Storefront standard',
-                    status: 'active',
-                    status_label: 'Active',
-                    started_at: '2026-09-01T00:00:00+06:00',
-                    expires_at: '2027-09-01T00:00:00+06:00',
-                    days_remaining: 350,
-                    auto_renew: false,
-                    fee: money('2000.00'),
-                    provider: null,
-                },
-            ],
-        });
+    it('shows only how long the domain and hosting have left, and no way to renew them', () => {
+        section = 'billing';
 
         render(
             <WebsiteShow
-                website={page}
+                website={website({ charges: [] })}
                 wallet={wallet}
                 can={{ pay: true, manage: true }}
+                time_left={{
+                    domain: {
+                        expires_at: '2027-09-01T00:00:00+06:00',
+                        days_remaining: 350,
+                    },
+                    hosting: null,
+                }}
             />,
         );
 
-        expect(screen.getByText('nasrin-fashion.com.bd')).toBeInTheDocument();
-        expect(screen.getByText('Storefront standard')).toBeInTheDocument();
-        // When each began, beside when it runs out.
         expect(
-            screen.getByText('website.show.registered_on'),
+            screen.getByText('website.allocation.days_left'),
         ).toBeInTheDocument();
-        expect(screen.getByText('website.show.started_on')).toBeInTheDocument();
         expect(
-            screen.getAllByRole('button', { name: 'website.show.renew' }),
-        ).toHaveLength(2);
+            screen.getByText('website.allocation.renew_by'),
+        ).toBeInTheDocument();
+        expect(
+            screen.getByText('website.allocation.no_date'),
+        ).toBeInTheDocument();
+        expect(screen.queryByRole('button', { name: /renew/ })).toBeNull();
+        // Nothing owed: no bills either.
+        expect(screen.queryByText('website.show.charges')).toBeNull();
     });
 });

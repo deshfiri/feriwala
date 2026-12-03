@@ -11,7 +11,7 @@ use App\Support\Status\HasTranslatedLabel;
  * provider pass — its own credentials used to start a payment, the frozen version
  * to verify it, the exact amount and currency checked, the reference's owner
  * checked, a repeated callback made harmless, a rotated credential leaving old
- * payments alone, no Feriwala credential ever used by accident, and the provider's
+ * payments alone, no Banij credential ever used by accident, and the provider's
  * own rules for proving a notification is genuine enforced — it is not presented
  * as production-ready, whatever its driver can do.
  *
@@ -40,7 +40,7 @@ enum PartnerGatewayProviderSupport: string
     {
         return match (strtolower($provider)) {
             'sslcommerz' => self::SupportedAndTested,
-            'surjopay', 'amarpay', 'bkash', 'stripe', 'paypal', 'eps' => self::ImplementedUnverified,
+            'eps' => self::ImplementedUnverified,
             default => self::Unsupported,
         };
     }

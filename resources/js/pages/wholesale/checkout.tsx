@@ -1,11 +1,5 @@
 import { Form, Head, Link } from '@inertiajs/react';
-import {
-    ArrowLeft,
-    Check,
-    CreditCard,
-    MapPin,
-    TicketPercent,
-} from 'lucide-react';
+import { ArrowLeft, Check, CreditCard, MapPin } from 'lucide-react';
 import { useState } from 'react';
 import WholesaleCheckoutController from '@/actions/App/Http/Controllers/Erp/WholesaleCheckoutController';
 import WholesaleOrderController from '@/actions/App/Http/Controllers/Erp/WholesaleOrderController';
@@ -18,7 +12,6 @@ import PageHeader from '@/components/page-header';
 import SectionCard from '@/components/section-card';
 import StatusPill from '@/components/status-pill';
 import { Button } from '@/components/ui/button';
-import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Spinner } from '@/components/ui/spinner';
 import { useTranslation } from '@/hooks/use-translation';
@@ -114,8 +107,9 @@ export default function WholesaleCheckout({ checkout }: Props) {
 
                         <AddressPicker checkout={checkout} />
 
-                        <SectionCard title={t('wholesale.checkout.coupon')}>
-                            {coupon && (
+                        {/* A code kept on the cart from before: shown so it can be taken off. */}
+                        {coupon && (
+                            <SectionCard title={t('wholesale.checkout.coupon')}>
                                 <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
                                     <div className="space-y-1">
                                         <StatusPill
@@ -166,55 +160,8 @@ export default function WholesaleCheckout({ checkout }: Props) {
                                         )}
                                     </Form>
                                 </div>
-                            )}
-
-                            <Form
-                                {...WholesaleCheckoutController.applyCoupon.form()}
-                                options={{ preserveScroll: true }}
-                                resetOnSuccess
-                                className="flex flex-wrap items-start gap-2"
-                            >
-                                {({ errors, processing }) => (
-                                    <>
-                                        <div className="grid min-w-0 flex-1 gap-2 sm:max-w-xs">
-                                            <Label htmlFor="checkout-coupon">
-                                                {t(
-                                                    'wholesale.checkout.coupon_code',
-                                                )}
-                                            </Label>
-                                            <Input
-                                                id="checkout-coupon"
-                                                name="code"
-                                                autoComplete="off"
-                                                maxLength={64}
-                                                required
-                                            />
-                                            <InputError
-                                                message={
-                                                    errors.code ?? errors.cart
-                                                }
-                                            />
-                                        </div>
-                                        <Button
-                                            type="submit"
-                                            variant="outline"
-                                            disabled={processing}
-                                            className="sm:mt-6"
-                                        >
-                                            {processing ? (
-                                                <Spinner />
-                                            ) : (
-                                                <TicketPercent
-                                                    className="size-4"
-                                                    aria-hidden="true"
-                                                />
-                                            )}
-                                            {t('wholesale.checkout.apply')}
-                                        </Button>
-                                    </>
-                                )}
-                            </Form>
-                        </SectionCard>
+                            </SectionCard>
+                        )}
                     </div>
 
                     <div className="space-y-4 lg:sticky lg:top-20 lg:self-start">

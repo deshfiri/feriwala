@@ -4,9 +4,11 @@ use App\Domain\Audit\Actions\PurgeAuditLogs;
 use App\Domain\Billing\Actions\ExpireUnpaidPayments;
 use App\Domain\Billing\Actions\ReconcileGatewayPayments;
 use App\Domain\Billing\Actions\SettleRefund;
+use App\Domain\Billing\Models\PaymentLinkToken;
 use App\Domain\ExternalStore\Actions\DispatchExternalStoreSyncs;
 use App\Domain\Inventory\Actions\ReleaseExpiredReservations;
 use App\Domain\Kyc\Actions\SweepKycDeadlines;
+use App\Domain\Notification\Website\CollectSmsCharges;
 use App\Domain\Order\Actions\ExpireUnconfirmedCodOrders;
 use App\Domain\Order\Actions\ExpireUnpaidOrders;
 use App\Domain\Order\Actions\ReleaseCollectableReceivables;
@@ -24,6 +26,8 @@ use App\Domain\Website\Actions\RefreshWebsiteBestSellers;
 use App\Domain\Website\Actions\SweepWebsiteLifecycle;
 use App\Domain\Website\Actions\SyncWebsiteCatalogue;
 use App\Domain\Website\Actions\SyncWebsiteInventory;
+use App\Domain\Website\Models\TrackedEvent;
+use App\Domain\Website\Tracking\Actions\DispatchDueTrackingRetries;
 use Illuminate\Support\Facades\Schedule;
 
 /*
@@ -379,6 +383,26 @@ Schedule::call(fn () => app(DispatchDueWebhookRetries::class)->handle())
     ->description('Queue webhook deliveries whose next attempt is due (contract §7.3)');
 
 /*
+ * Marketing and conversion tracking: queue every event whose next attempt is
+ * due, and keep the event log to `website.tracking.retain_days`.
+ */
+Schedule::call(fn () => app(DispatchDueTrackingRetries::class)->handle())
+    ->name('website-tracking-retries')
+    ->everyMinute()
+    ->onOneServer()
+    ->withoutOverlapping()
+    ->description('Queue tracking events whose next attempt is due');
+
+Schedule::call(fn () => TrackedEvent::query()
+    ->whereIn('status', [TrackedEvent::SENT, TrackedEvent::SKIPPED, TrackedEvent::FAILED])
+    ->where('created_at', '<', now()->subDays((int) config('website.tracking.retain_days', 90)))
+    ->delete())
+    ->name('website-tracking-prune')
+    ->dailyAt('03:40')
+    ->onOneServer()
+    ->description('Remove tracking events older than the retention period');
+
+/*
  * Near-real-time stock for storefronts (§17.2, P5-22, P5-25).
  *
  * Every five minutes: stock moves for reasons no website action announces, so
@@ -395,7 +419,7 @@ Schedule::call(fn () => app(SyncWebsiteInventory::class)->handle())
 /*
  * Scheduled catalogue reconciliation (§17.2, P5-22, P5-25).
  *
- * Every fifteen minutes: catches what no partner action announced — Feriwala
+ * Every fifteen minutes: catches what no partner action announced — Banij
  * changing a product centrally, a selection whose last event never went out.
  */
 Schedule::call(fn () => app(SyncWebsiteCatalogue::class)->sweep())
@@ -477,3 +501,19 @@ Schedule::call(fn () => app(DispatchExternalStoreSyncs::class)->handle())
     ->onOneServer()
     ->withoutOverlapping()
     ->description('Queue order syncs for connected external stores (D29)');
+
+/*
+ * Payment hub links a month past their expiry (D41): nothing reads them any
+ * more. The token was never stored, only its hash.
+ */
+Schedule::call(fn () => app(CollectSmsCharges::class)->sweep())
+    ->name('website-sms-charges')
+    ->hourly()
+    ->onOneServer()
+    ->withoutOverlapping()
+    ->description('Take website SMS charges still owed from wallets that now have money (D42)');
+
+Schedule::command('model:prune', ['--model' => [PaymentLinkToken::class]])
+    ->daily()
+    ->name('payment-hub:prune-links')
+    ->withoutOverlapping();

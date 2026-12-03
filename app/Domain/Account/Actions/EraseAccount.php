@@ -35,7 +35,7 @@ use Throwable;
 /**
  * Erase an account: remove what is safe to remove, anonymize what must stay.
  *
- * Feriwala keeps its ledger, orders, payments, refunds, withdrawals, stock
+ * Banij keeps its ledger, orders, payments, refunds, withdrawals, stock
  * movements and audit trail whole — they are what the books and the law rest on,
  * and the database enforces it with triggers that this never touches. So an
  * erased account is not a deleted row. The login stays as a *tombstone*: every
@@ -286,6 +286,8 @@ class EraseAccount
         $run->purge('website_webhook_endpoints', fn (Builder $q) => $q->whereIn('website_id', $websites()), ['url', 'secret', 'secret_hint', 'previous_secret']);
         $run->blank('webhook_deliveries', fn (Builder $q) => $q->whereIn('website_id', $websites()), ['payload']);
         $run->blank('website_customers', fn (Builder $q) => $q->whereIn('website_id', $websites()), ['name', 'mobile', 'email', 'storefront_customer_reference']);
+        $run->collectFiles('website_slides', fn (Builder $q) => $q->whereIn('website_id', $websites()), 'image_path', null, 'public');
+        $run->purge('website_slides', fn (Builder $q) => $q->whereIn('website_id', $websites()), ['title', 'link_url']);
         $run->collectFiles('websites', fn (Builder $q) => $q->whereIn('business_account_id', $accountIds), 'logo_path', null, 'public');
         $run->collectFiles('websites', fn (Builder $q) => $q->whereIn('business_account_id', $accountIds), 'banner_path', null, 'public');
         $run->blank('websites', fn (Builder $q) => $q->whereIn('business_account_id', $accountIds), ['tagline', 'about', 'logo_path', 'banner_path', 'contact_email', 'contact_phone', 'contact_address', 'domain']);

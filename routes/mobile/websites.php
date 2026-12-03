@@ -3,6 +3,7 @@
 use App\Http\Controllers\Api\Mobile\V1\Websites\WebsiteCategoryController;
 use App\Http\Controllers\Api\Mobile\V1\Websites\WebsiteController;
 use App\Http\Controllers\Api\Mobile\V1\Websites\WebsiteIntegrationController;
+use App\Http\Controllers\Api\Mobile\V1\Websites\WebsiteMessageController;
 use App\Http\Controllers\Api\Mobile\V1\Websites\WebsiteOrderController;
 use App\Http\Controllers\Api\Mobile\V1\Websites\WebsiteProductController;
 use App\Http\Controllers\Api\Mobile\V1\Websites\WebsiteSettingsController;
@@ -21,18 +22,19 @@ Route::middleware('mobile.activated')->prefix('websites')->name('websites.')->gr
     Route::get('create', [WebsiteController::class, 'create'])->name('create');
     Route::get('{website}', [WebsiteController::class, 'show'])->name('show');
     Route::post('{website}/charges/{charge}/payment', [WebsiteController::class, 'payCharge'])->name('charges.pay');
-    Route::post('{website}/domains/{domain}/renewal', [WebsiteController::class, 'renewDomain'])->name('domains.renew');
-    Route::post('{website}/hostings/{hosting}/renewal', [WebsiteController::class, 'renewHosting'])->name('hostings.renew');
     Route::put('{website}/maintenance', [WebsiteController::class, 'updateMaintenance'])->name('maintenance.update');
 
     Route::get('{website}/settings', [WebsiteSettingsController::class, 'show'])->name('settings.show');
     Route::put('{website}/settings', [WebsiteSettingsController::class, 'update'])->name('settings.update');
     Route::put('{website}/settings/sms-verification', [WebsiteSettingsController::class, 'updateSmsVerification'])->name('settings.sms-verification.update');
+    Route::put('{website}/settings/social', [WebsiteSettingsController::class, 'updateSocial'])->name('settings.social.update');
+    // What the shop tells its customers, by email and SMS (D42).
+    Route::put('{website}/notifications', [WebsiteSettingsController::class, 'updateNotifications'])->name('notifications.update');
     Route::post('{website}/settings/{asset}', [WebsiteSettingsController::class, 'updateImage'])
-        ->whereIn('asset', ['logo', 'banner'])
+        ->whereIn('asset', ['logo', 'banner', 'favicon'])
         ->name('settings.image.update');
     Route::delete('{website}/settings/{asset}', [WebsiteSettingsController::class, 'destroyImage'])
-        ->whereIn('asset', ['logo', 'banner'])
+        ->whereIn('asset', ['logo', 'banner', 'favicon'])
         ->name('settings.image.destroy');
 
     Route::get('{website}/products', [WebsiteProductController::class, 'index'])->name('products.index');
@@ -42,10 +44,11 @@ Route::middleware('mobile.activated')->prefix('websites')->name('websites.')->gr
     Route::delete('{website}/products/{selection}', [WebsiteProductController::class, 'destroy'])->name('products.destroy');
 
     Route::get('{website}/categories', [WebsiteCategoryController::class, 'index'])->name('categories.index');
-    Route::post('{website}/categories', [WebsiteCategoryController::class, 'store'])->name('categories.store');
-    Route::post('{website}/categories/order', [WebsiteCategoryController::class, 'reorder'])->name('categories.reorder');
-    Route::patch('{website}/categories/{category}', [WebsiteCategoryController::class, 'update'])->name('categories.update');
-    Route::delete('{website}/categories/{category}', [WebsiteCategoryController::class, 'destroy'])->name('categories.destroy');
+
+    // Messages customers left on the storefront's contact page.
+    Route::get('{website}/messages', [WebsiteMessageController::class, 'index'])->name('messages.index');
+    Route::patch('{website}/messages/{message}', [WebsiteMessageController::class, 'update'])->name('messages.update');
+    Route::delete('{website}/messages/{message}', [WebsiteMessageController::class, 'destroy'])->name('messages.destroy');
 
     Route::get('{website}/orders', [WebsiteOrderController::class, 'index'])->name('orders.index');
     Route::get('{website}/orders/{order}', [WebsiteOrderController::class, 'show'])->name('orders.show');

@@ -11,7 +11,7 @@ namespace App\Domain\Order\Enums;
  */
 enum ReceivableComponent: string
 {
-    /** What Feriwala keeps from an order line: the suggested price, or the product cost where that was all that was frozen. */
+    /** What Banij keeps from an order line: the suggested price, or the product cost where that was all that was frozen. */
     case ProductRecovery = 'product_recovery';
 
     /** The tax on that line, whether it was added to the price or already inside it. */

@@ -2,14 +2,15 @@
 
 namespace App\Http\Resources\Mobile\Websites;
 
+use App\Domain\Website\Queries\WebsiteCatalogue;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\JsonResource;
 
 /**
  * A catalogue product this storefront sells, at the partner's own price.
  *
- * Built from {@see \App\Domain\Website\Queries\WebsiteCatalogue::row()}. What
- * Feriwala paid for the product is never here; `terms` are the selling-side
+ * Built from {@see WebsiteCatalogue::row()}. What
+ * Banij paid for the product is never here; `terms` are the selling-side
  * bounds an administrator set, so the app can say what a price may be changed
  * to (the server checks them again on every save).
  *

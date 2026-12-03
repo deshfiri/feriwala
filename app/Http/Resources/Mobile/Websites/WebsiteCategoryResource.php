@@ -6,7 +6,7 @@ use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\JsonResource;
 
 /**
- * One of the storefront's own categories (the partner's arrangement of the shop).
+ * One of the categories the storefront's products bring with them.
  *
  * @property array<string, mixed> $resource
  */
@@ -15,7 +15,7 @@ class WebsiteCategoryResource extends JsonResource
     public static $wrap = 'data';
 
     /**
-     * @return array{id: string, name: string, slug: string, position: int, is_active: bool, products_count: int}
+     * @return array{id: string, name: string, slug: string, position: int, is_active: bool, image_url: string|null, products_count: int}
      */
     public function toArray(Request $request): array
     {
@@ -26,6 +26,8 @@ class WebsiteCategoryResource extends JsonResource
             'slug' => $this->resource['slug'],
             'position' => $this->resource['position'],
             'is_active' => $this->resource['is_active'],
+            /** The picture the storefront shows for this category, or null. */
+            'image_url' => $this->resource['image_url'] ?? null,
             'products_count' => $this->resource['products_count'],
         ];
     }

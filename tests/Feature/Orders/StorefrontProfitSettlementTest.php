@@ -304,13 +304,13 @@ describe('who earns, and how much', function () {
         expect($profit->status)->toBe(StorefrontProfitStatus::Holding)
             ->and($line->cost_basis)->toBe(PartnerStorefrontProfitLine::BASIS_WHOLESALE_PRICE)
             ->and($profit->cost_amount->toDecimal())->toBe('3000.00')
-            ->and($profit->profit_amount->toDecimal())->toBe('2200.00')
+            ->and($profit->profit_amount->toDecimal())->toBe('2148.00')
             ->and($profit->release_at->equalTo($delivered->addHours(24)))->toBeTrue();
 
         storefrontProfitSweep($delivered->addHours(24));
 
         expect(storefrontProfitOf($order)->status)->toBe(StorefrontProfitStatus::Released)
-            ->and(storefrontProfitCredited($account))->toBe('2200.00');
+            ->and(storefrontProfitCredited($account))->toBe('2148.00');
     });
 
     it('credits a Non-Conditional Partner paid through Banij\'s gateway', function () {
@@ -321,10 +321,17 @@ describe('who earns, and how much', function () {
         $delivered = CarbonImmutable::parse('2026-11-01 10:00:00');
         storefrontProfitDeliver($order, $delivered);
 
-        expect(storefrontProfitOf($order)->status)->toBe(StorefrontProfitStatus::Holding);
+        // Paid online: no 1% cash-on-delivery charge (D40), and nothing credited before delivery + 24 h.
+        expect(storefrontProfitOf($order)->status)->toBe(StorefrontProfitStatus::Holding)
+            ->and(storefrontProfitOf($order)->breakdown['cod_charge'] ?? null)->toBe('0.00')
+            ->and(storefrontProfitOf($order)->breakdown['payment_method'] ?? null)->toBe('online');
 
         storefrontProfitSweep($delivered->addHours(24));
 
+        expect(storefrontProfitCredited($account))->toBe('2200.00');
+
+        // The settlement job running again credits nothing twice.
+        storefrontProfitSweep($delivered->addHours(25));
         expect(storefrontProfitCredited($account))->toBe('2200.00');
     });
 
@@ -340,11 +347,11 @@ describe('who earns, and how much', function () {
         $line = PartnerStorefrontProfitLine::query()->where('order_item_id', $order->items->first()->id)->firstOrFail();
         expect($line->cost_basis)->toBe(PartnerStorefrontProfitLine::BASIS_FIFO_LOTS)
             ->and($line->cost_amount->toDecimal())->toBe('3000.00')
-            ->and(storefrontProfitOf($order)->profit_amount->toDecimal())->toBe('1400.00');
+            ->and(storefrontProfitOf($order)->profit_amount->toDecimal())->toBe('1356.00');
 
         storefrontProfitSweep($delivered->addHours(24));
 
-        expect(storefrontProfitCredited($account))->toBe('1400.00');
+        expect(storefrontProfitCredited($account))->toBe('1356.00');
     });
 
     it('credits a Conditional Partner selling their own stock paid through Banij\'s gateway', function () {
@@ -371,7 +378,7 @@ describe('who earns, and how much', function () {
 
         // One unit at ৳1,000 and one at ৳1,200 — never an average.
         expect(storefrontProfitOf($order)->cost_amount->toDecimal())->toBe('2200.00')
-            ->and(storefrontProfitOf($order)->profit_amount->toDecimal())->toBe('2200.00');
+            ->and(storefrontProfitOf($order)->profit_amount->toDecimal())->toBe('2156.00');
     });
 
     it('takes the discount off the selling side and leaves tax and delivery out', function () {
@@ -382,9 +389,10 @@ describe('who earns, and how much', function () {
         storefrontProfitDeliver($order, CarbonImmutable::parse('2026-11-01 10:00:00'));
         storefrontProfitConfirmCod($order);
 
-        // ৳1,500 less the ৳100 discount is ৳1,400; less the ৳1,000 lot: ৳400.
+        // ৳1,500 less the ৳100 discount is ৳1,400; less the ৳1,000 lot: ৳400; less
+        // the 1% COD charge on ৳1,400 (৳14): ৳386.
         expect(storefrontProfitOf($order)->selling_amount->toDecimal())->toBe('1400.00')
-            ->and(storefrontProfitOf($order)->profit_amount->toDecimal())->toBe('400.00');
+            ->and(storefrontProfitOf($order)->profit_amount->toDecimal())->toBe('386.00');
     });
 
     it('takes a purchase discount off the acquisition cost', function () {
@@ -397,7 +405,7 @@ describe('who earns, and how much', function () {
 
         // The lot cost ৳1,800 for 2 units: ৳900 each.
         expect(storefrontProfitOf($order)->cost_amount->toDecimal())->toBe('900.00')
-            ->and(storefrontProfitOf($order)->profit_amount->toDecimal())->toBe('600.00');
+            ->and(storefrontProfitOf($order)->profit_amount->toDecimal())->toBe('585.00');
     });
 
     it('credits only the Partner who owns the Storefront', function () {
@@ -410,7 +418,7 @@ describe('who earns, and how much', function () {
         storefrontProfitConfirmCod($order);
         storefrontProfitSweep($delivered->addHours(24));
 
-        expect(storefrontProfitCredited($seller))->toBe('2200.00')
+        expect(storefrontProfitCredited($seller))->toBe('2148.00')
             ->and(storefrontProfitCredited($other))->toBe('0.00')
             ->and(storefrontProfitOf($order)->business_account_id)->toBe($seller->id);
     });
@@ -445,7 +453,7 @@ describe('the formula and its breakdown', function () {
         // The delivery charge is in the final selling price exactly once (it is
         // the customer's total, which counts it once) and comes out once.
         expect($breakdown['customer_total'])->toBe($customerTotal)
-            ->and($breakdown['formula'])->toBe('final_selling_price - calculated_wholesale_price - delivery_charge - tax - banij_fees')
+            ->and($breakdown['formula'])->toBe('final_selling_price - calculated_wholesale_price - delivery_charge - tax - banij_fees - cod_charge')
             ->and($breakdown['final_selling_price'])->toBe($customerTotal)
             ->and($profit->selling_amount->toDecimal())->toBe($customerTotal)
             ->and($breakdown['delivery_charge'])->toBe($delivery)
@@ -454,12 +462,17 @@ describe('the formula and its breakdown', function () {
             ->and($breakdown['banij_receivable'])->toBe($banij)
             ->and($breakdown['partner_profit'])->toBe($partner)
             ->and($profit->profit_amount->toDecimal())->toBe($partner)
-            ->and($money($customerTotal)->minus($money($delivery))->minus($money($base))->toDecimal())->toBe($partner)
+            // The COD charge: 1% of what the customer paid (selling price plus delivery).
+            ->and($breakdown['payment_method'])->toBe('cod')
+            ->and($breakdown['customer_collection'])->toBe($customerTotal)
+            ->and($breakdown['cod_charge'])->toBe($money($customerTotal)->percentage('1')->toDecimal())
+            ->and($money($customerTotal)->minus($money($delivery))->minus($money($base))->minus($money($breakdown['cod_charge']))->toDecimal())->toBe($partner)
             ->and($money($partner)->plus($money($banij))->plus($money($breakdown['tax_not_owned']))->toDecimal())->toBe($customerTotal);
     })->with([
-        '৳1,600 final with ৳100 delivery, ৳1,000 base' => [1, 10000, '100.00', '1600.00', '1000.00', '1100.00', '500.00'],
-        'free delivery: ৳1,500 final, ৳1,000 base' => [1, 0, '0.00', '1500.00', '1000.00', '1000.00', '500.00'],
-        'two units, ৳3,100 final with ৳100 delivery' => [2, 10000, '100.00', '3100.00', '2000.00', '2100.00', '1000.00'],
+        // Partner profit less the 1% COD charge; Banij's share with it.
+        '৳1,600 final with ৳100 delivery, ৳1,000 base' => [1, 10000, '100.00', '1600.00', '1000.00', '1116.00', '484.00'],
+        'free delivery: ৳1,500 final, ৳1,000 base' => [1, 0, '0.00', '1500.00', '1000.00', '1015.00', '485.00'],
+        'two units, ৳3,100 final with ৳100 delivery' => [2, 10000, '100.00', '3100.00', '2000.00', '2131.00', '969.00'],
     ]);
 
     it('keeps final selling = Partner profit + Banij receivable + tax, with delivery in it once', function (array $lineFigures, string $delivery, ?string $deliveryTax, string $deliveryTaxMode, string $final, string $tax, string $profit, string $banij, string $codFee = '0.00') {
@@ -531,9 +544,10 @@ describe('the formula and its breakdown', function () {
             ->and(storefrontProfitOf($order)->cost_amount?->toDecimal())->toBe($frozen)
             ->and(storefrontProfitOf($order)->profit_amount?->toDecimal())->toBe($profit);
     })->with([
-        'fixed ৳1,500' => ['fixed', null, '1500.00', 1, '1500.00', '1100.00'],
-        'base ৳1,000 + 20%' => ['percentage', '20', '1500.00', 1, '1200.00', '1400.00'],
-        'base ৳1,000 + 20%, two units' => ['percentage', '20', '1500.00', 2, '2400.00', '2800.00'],
+        // Each profit less the 1% COD charge on what the customer paid (৳26 a unit).
+        'fixed ৳1,500' => ['fixed', null, '1500.00', 1, '1500.00', '1074.00'],
+        'base ৳1,000 + 20%' => ['percentage', '20', '1500.00', 1, '1200.00', '1374.00'],
+        'base ৳1,000 + 20%, two units' => ['percentage', '20', '1500.00', 2, '2400.00', '2748.00'],
     ]);
 
     it('takes no delivery charge off an order whose every unit came back', function () {
@@ -577,7 +591,7 @@ describe('the 24-hour hold', function () {
         expect(storefrontProfitCredited($account))->toBe('0.00');
 
         storefrontProfitSweep($delivered->addHours(24));
-        expect(storefrontProfitCredited($account))->toBe('2200.00');
+        expect(storefrontProfitCredited($account))->toBe('2148.00');
     });
 
     it('shows the profit as pending once the order is dispatched, before anything is credited', function () {
@@ -592,7 +606,7 @@ describe('the 24-hour hold', function () {
         $profit = storefrontProfitOf($order);
         expect($profit->status)->toBe(StorefrontProfitStatus::AwaitingFacts)
             ->and($profit->status_reason)->toBe('awaiting_delivery')
-            ->and($profit->profit_amount->toDecimal())->toBe('2200.00')
+            ->and($profit->profit_amount->toDecimal())->toBe('2148.00')
             ->and(storefrontProfitCredited($account))->toBe('0.00');
     });
 
@@ -613,7 +627,7 @@ describe('the 24-hour hold', function () {
 
         // The Partner hears at delivery: the amount and when it is credited.
         Notification::assertSentTo($account->owner, StorefrontProfitUpdated::class, fn (StorefrontProfitUpdated $notification) => $notification->event === StorefrontProfitUpdated::PENDING
-            && $notification->amount['amount'] === '700.00'
+            && $notification->amount['amount'] === '678.00'
             && $notification->releaseAt === $delivered->addHours(24)->toIso8601String());
     });
 
@@ -629,7 +643,7 @@ describe('the 24-hour hold', function () {
 
         expect($row)->not->toBeNull()
             ->and($row->description)->toContain('delivered')
-            ->and($row->description)->toContain('৳2,200.00')
+            ->and($row->description)->toContain('৳2,148.00')
             ->and($row->description)->toContain('24 hours')
             ->and($row->description)->toContain($order->reference)
             ->and($row->href)->toBe(route('store-orders.show', $order->public_id));
@@ -659,7 +673,7 @@ describe('the 24-hour hold', function () {
         expect(fn () => app(SettleStorefrontProfit::class)->confirmCodCollection($this->staff, $order->refresh(), Money::fromDecimal('5000.00', Currency::BDT)))
             ->toThrow(InvalidArgumentException::class, __('storefront_profit.refused.already_collected'));
 
-        expect(storefrontProfitCredited($account))->toBe('2200.00');
+        expect(storefrontProfitCredited($account))->toBe('2148.00');
     });
 
     it('credits nothing before 24 hours have passed since Delivered', function () {
@@ -684,7 +698,7 @@ describe('the 24-hour hold', function () {
         storefrontProfitSweep($delivered->addHours(24));
 
         expect(storefrontProfitOf($order)->status)->toBe(StorefrontProfitStatus::Released)
-            ->and(storefrontProfitCredited($account))->toBe('2200.00');
+            ->and(storefrontProfitCredited($account))->toBe('2148.00');
     });
 
     it('credits once, under the order\'s own key, however often the sweep runs', function () {
@@ -700,7 +714,7 @@ describe('the 24-hour hold', function () {
         app(SettleStorefrontProfit::class)->release(storefrontProfitOf($order)->id, $delivered->addHours(26));
 
         expect(WalletTransaction::query()->where('idempotency_key', 'partner-storefront-profit:'.$order->public_id)->count())->toBe(1)
-            ->and(storefrontProfitCredited($account))->toBe('2200.00');
+            ->and(storefrontProfitCredited($account))->toBe('2148.00');
 
         $entry = LedgerEntry::query()->where('wallet_transaction_id', storefrontProfitOf($order)->wallet_transaction_id)->firstOrFail();
         expect($entry->balance_type)->toBe(BalanceType::Withdrawable)
@@ -747,9 +761,9 @@ describe('what blocks it, and what takes it back', function () {
         DB::table('order_return_items')->where('order_return_id', $return)->update(['received_quantity' => 1]);
         storefrontProfitSweep($delivered->addHours(31));
 
-        // One unit kept: ৳2,200 less ৳1,500.
-        expect(storefrontProfitOf($order)->profit_amount->toDecimal())->toBe('700.00')
-            ->and(storefrontProfitCredited($account))->toBe('700.00');
+        // One unit kept: ৳2,200 less ৳1,500, less the 1% COD charge on ৳2,200 (৳22).
+        expect(storefrontProfitOf($order)->profit_amount->toDecimal())->toBe('678.00')
+            ->and(storefrontProfitCredited($account))->toBe('678.00');
     });
 
     it('takes back the returned units\' profit after release by a compensating debit', function () {
@@ -759,17 +773,18 @@ describe('what blocks it, and what takes it back', function () {
         storefrontProfitDeliver($order, $delivered);
         storefrontProfitConfirmCod($order);
         storefrontProfitSweep($delivered->addHours(24));
-        expect(storefrontProfitCredited($account))->toBe('2200.00');
+        expect(storefrontProfitCredited($account))->toBe('2148.00');
 
         storefrontProfitReturn($order, 1, 'completed', received: 1);
         app(SettleStorefrontProfit::class)->sync($order->refresh());
 
-        // One unit kept: ৳2,600 less ৳1,500 is ৳1,100; the other ৳1,100 comes back.
+        // One unit kept: ৳2,600 less ৳1,500 less its ৳26 COD charge is ৳1,074; the
+        // rest of the ৳2,148 credited comes back.
         $reversal = PartnerStorefrontProfitReversal::query()->sole();
         expect($reversal->status)->toBe(PartnerStorefrontProfitReversal::STATUS_POSTED)
-            ->and($reversal->amount->toDecimal())->toBe('1100.00')
-            ->and(storefrontProfitCredited($account))->toBe('1100.00')
-            ->and(storefrontProfitOf($order)->reversed_amount->toDecimal())->toBe('1100.00');
+            ->and($reversal->amount->toDecimal())->toBe('1074.00')
+            ->and(storefrontProfitCredited($account))->toBe('1074.00')
+            ->and(storefrontProfitOf($order)->reversed_amount->toDecimal())->toBe('1074.00');
     });
 
     it('never takes the Wallet negative: an uncovered reversal is owed and taken when it can be', function () {
@@ -780,9 +795,9 @@ describe('what blocks it, and what takes it back', function () {
         storefrontProfitConfirmCod($order);
         storefrontProfitSweep($delivered->addHours(24));
 
-        // The Partner spends the profit.
+        // The Partner spends the profit (৳2,200 less the ৳52 COD charge).
         $wallet = app(OpenWallet::class)->handle($account, Currency::BDT);
-        app(WalletService::class)->debit($wallet, LedgerTransactionType::ReturnAdjustment, Money::fromDecimal('2200.00', Currency::BDT), new PostingContext(source: 'test', description: 'spent', idempotencyKey: 'spent-'.Str::random(6), reason: 'Spent elsewhere.'), BalanceType::Withdrawable);
+        app(WalletService::class)->debit($wallet, LedgerTransactionType::ReturnAdjustment, Money::fromDecimal('2148.00', Currency::BDT), new PostingContext(source: 'test', description: 'spent', idempotencyKey: 'spent-'.Str::random(6), reason: 'Spent elsewhere.'), BalanceType::Withdrawable);
 
         storefrontProfitReturn($order, 2, 'completed', received: 2);
         app(SettleStorefrontProfit::class)->sync($order->refresh());
@@ -827,8 +842,9 @@ describe('what blocks it, and what takes it back', function () {
     });
 
     it('writes no Wallet entry for a profit of exactly zero', function () {
+        // Sold at ৳1,500 on cash on delivery: the ৳15 COD charge and a ৳1,485 cost leave exactly nothing.
         [$account, $website] = storefrontProfitPartner(AccountType::Conditional, '1500.00');
-        storefrontProfitPurchase($account, $this->product, 1, '1500.00');
+        storefrontProfitPurchase($account, $this->product, 1, '1485.00');
         $order = storefrontProfitPlace($website, 1, '1500.00');
         $delivered = CarbonImmutable::parse('2026-11-01 10:00:00');
         storefrontProfitDeliver($order, $delivered);
@@ -868,7 +884,7 @@ describe('failures and staff', function () {
         app(SettleStorefrontProfit::class)->retry($this->staff, $profit);
 
         expect(storefrontProfitOf($order)->status)->toBe(StorefrontProfitStatus::Released)
-            ->and(storefrontProfitCredited($account))->toBe('2200.00');
+            ->and(storefrontProfitCredited($account))->toBe('2148.00');
     });
 
     it('tells the Partner the pending amount and release time without any customer details', function () {
@@ -987,3 +1003,150 @@ function storefrontProfitForgetLots(Order $order): void
     DB::table('partner_stock_lot_movements')->where('stock_reservation_id', $reservation)->delete();
     $pdo->exec('ALTER TABLE partner_stock_lot_movements ENABLE TRIGGER partner_stock_lot_movements_no_delete');
 }
+
+/*
+ * The 1% cash-on-delivery charge (owner's rule of 2026-12-03, formula 2):
+ * on a cash-on-delivery order the Partner bears 1% of the customer collection —
+ * the product selling price plus the delivery charge; never on an online order.
+ *
+ *   ৳1,000 selling + ৳80 delivery = ৳1,080 paid by the customer
+ *   − ৳600 product cost − ৳80 delivery − ৳10.80 COD charge = ৳389.20 profit.
+ */
+describe('the 1% cash-on-delivery charge', function () {
+    /** ৳1,000 product, ৳80 delivery, the Partner's own unit bought at ৳600. */
+    function codChargeOrder(string $method): array
+    {
+        FeeRule::query()->where('fee_type', FeeType::WebsiteDelivery->value)->delete();
+        websiteTestFee(FeeType::WebsiteDelivery, 8000);
+        [$account, $website] = storefrontProfitPartner(AccountType::Conditional, '1000.00');
+        storefrontProfitPurchase($account, test()->product, 1, '600.00');
+
+        $money = fn (string $amount) => Money::fromDecimal($amount, Currency::BDT);
+        $address = ['line1' => 'House 12', 'city' => 'Dhaka', 'country' => 'BD'];
+        [$order] = app(PlaceWebsiteOrder::class)->handle($website, new WebsiteOrderSubmission(
+            deliveryLocation: deliveryTestLocation(), reference: 'SF-CC-'.Str::upper(Str::random(6)), idempotencyKey: (string) Str::uuid(),
+            customer: new WebsiteCustomerDetails(name: 'Ayesha Rahman', mobile: '+88017'.random_int(10000000, 99999999)),
+            shippingAddress: $address, billingAddress: $address,
+            items: [['sku' => test()->product->sku, 'quantity' => 1]], claimedUnitPrices: [$money('1000.00')],
+            claimedTotals: ['subtotal' => $money('1000.00'), 'discount' => $money('0.00'), 'shipping' => $money('80.00'), 'tax' => $money('0.00'), 'grand_total' => $money('1080.00')],
+            paymentMethod: $method,
+        ));
+
+        return [$account, $order->refresh()];
+    }
+
+    it('takes 1% of the selling price plus delivery off a cash-on-delivery profit, and credits it 24 hours after delivery', function () {
+        [$account, $order] = codChargeOrder('cod');
+        $delivered = CarbonImmutable::parse('2026-11-01 10:00:00');
+        storefrontProfitDeliver($order, $delivered);
+
+        $profit = storefrontProfitOf($order);
+        expect($profit->status)->toBe(StorefrontProfitStatus::Holding)
+            ->and($profit->formula_version)->toBe(2)
+            ->and($profit->breakdown['payment_method'])->toBe('cod')
+            ->and($profit->breakdown['customer_collection'])->toBe('1080.00')
+            ->and($profit->breakdown['cod_charge'])->toBe('10.80')
+            ->and($profit->breakdown['delivery_charge'])->toBe('80.00')
+            ->and($profit->breakdown['calculated_wholesale_price_total'])->toBe('600.00')
+            ->and($profit->breakdown['banij_receivable'])->toBe('690.80')
+            ->and($profit->profit_amount->toDecimal())->toBe('389.20')
+            ->and($profit->release_at->equalTo($delivered->addHours(24)))->toBeTrue();
+
+        // Not a minute early, and not into the withdrawable balance before then.
+        storefrontProfitSweep($delivered->addHours(24)->subMinute());
+        expect(storefrontProfitCredited($account))->toBe('0.00')
+            ->and(storefrontProfitOf($order)->status)->toBe(StorefrontProfitStatus::Holding);
+
+        storefrontProfitSweep($delivered->addHours(24));
+        storefrontProfitSweep($delivered->addHours(25));
+
+        $profit = storefrontProfitOf($order);
+        expect($profit->status)->toBe(StorefrontProfitStatus::Released)
+            ->and($profit->released_at)->not->toBeNull()
+            ->and($profit->wallet_transaction_id)->not->toBeNull()
+            ->and(storefrontProfitCredited($account))->toBe('389.20')
+            ->and(WalletTransaction::query()->where('idempotency_key', 'partner-storefront-profit:'.$order->public_id)->count())->toBe(1);
+    });
+
+    it('takes no COD charge off an order paid online', function () {
+        [$account, $order] = codChargeOrder('online');
+        storefrontProfitPay($order);
+        $delivered = CarbonImmutable::parse('2026-11-01 10:00:00');
+        storefrontProfitDeliver($order, $delivered);
+
+        $profit = storefrontProfitOf($order);
+        expect($profit->breakdown['payment_method'])->toBe('online')
+            ->and($profit->breakdown['cod_charge'])->toBe('0.00')
+            ->and($profit->profit_amount->toDecimal())->toBe('400.00');
+
+        storefrontProfitSweep($delivered->addHours(24));
+        expect(storefrontProfitCredited($account))->toBe('400.00');
+    });
+
+    it('works out the charge on the calculator alone: 1% of selling plus delivery, nothing online', function () {
+        [, $cod] = codChargeOrder('cod');
+        $calculator = app(StorefrontProfitCalculator::class);
+        $totals = $calculator->totals($cod, $calculator->lines($cod), 2);
+
+        expect($totals['collection']->toDecimal())->toBe('1080.00')
+            ->and($totals['cod_charge']->toDecimal())->toBe('10.80')
+            ->and($totals['profit']->toDecimal())->toBe('389.20')
+            // Under formula 1 (what credited profits were worked out under): no charge.
+            ->and($calculator->totals($cod, $calculator->lines($cod), 1)['profit']->toDecimal())->toBe('400.00');
+    });
+
+    it('never takes the charge back from a profit credited before it, when it is worked out again', function () {
+        [$account, $website] = storefrontProfitPartner(AccountType::NonConditional);
+        $order = storefrontProfitPlace($website, 2, '2600.00');
+        $delivered = CarbonImmutable::parse('2026-11-01 10:00:00');
+        storefrontProfitDeliver($order, $delivered);
+        storefrontProfitSweep($delivered->addHours(24));
+
+        // As if credited under the earlier formula: ৳2,200, no charge.
+        $profit = storefrontProfitOf($order);
+        DB::table('partner_storefront_profits')->where('id', $profit->id)->update(['formula_version' => 1]);
+
+        app(SettleStorefrontProfit::class)->sync($order->refresh());
+
+        expect(storefrontProfitOf($order)->formula_version)->toBe(1)
+            ->and(storefrontProfitOf($order)->profit_amount->toDecimal())->toBe('2200.00')
+            ->and(PartnerStorefrontProfitReversal::query()->count())->toBe(0);
+    });
+
+    it('shows the Partner each settlement with its breakdown, Awaiting Payment then Paid, and nobody else\'s', function () {
+        [$account, $order] = codChargeOrder('cod');
+        [$other] = storefrontProfitPartner(AccountType::NonConditional);
+        app(OpenWallet::class)->handle($account, Currency::BDT);
+        app(OpenWallet::class)->handle($other, Currency::BDT);
+        $delivered = CarbonImmutable::parse('2026-11-01 10:00:00');
+        storefrontProfitDeliver($order, $delivered);
+
+        $this->actingAs($account->owner)->get(route('wallet.show'))
+            ->assertOk()
+            ->assertInertia(fn ($page) => $page->component('wallet/show')
+                ->where('storefront_profits.data.0.order.reference', $order->reference)
+                ->where('storefront_profits.data.0.settlement', 'awaiting_payment')
+                ->where('storefront_profits.data.0.status_label', 'Awaiting Payment')
+                ->where('storefront_profits.data.0.payment_method', 'cod')
+                ->where('storefront_profits.data.0.breakdown.selling.amount', '1000.00')
+                ->where('storefront_profits.data.0.breakdown.cost.amount', '600.00')
+                ->where('storefront_profits.data.0.breakdown.delivery.amount', '80.00')
+                ->where('storefront_profits.data.0.breakdown.customer_collection.amount', '1080.00')
+                ->where('storefront_profits.data.0.breakdown.cod_charge.amount', '10.80')
+                ->where('storefront_profits.data.0.profit.amount', '389.20')
+                ->where('storefront_profits.data.0.release_at', $delivered->addHours(24)->toIso8601String())
+                ->where('storefront_profits.data.0.released_at', null));
+
+        storefrontProfitSweep($delivered->addHours(24));
+
+        $this->actingAs($account->owner)->get(route('wallet.show'))
+            ->assertInertia(fn ($page) => $page
+                ->where('storefront_profits.data.0.settlement', 'paid')
+                ->where('storefront_profits.data.0.status_label', 'Paid')
+                ->where('storefront_profits.data.0.description', __('storefront_profit.partner.settlement.paid_help'))
+                ->whereNot('storefront_profits.data.0.released_at', null));
+
+        $this->actingAs($other->owner)->get(route('wallet.show'))
+            ->assertInertia(fn ($page) => $page->where('storefront_profits.data', []));
+    });
+});

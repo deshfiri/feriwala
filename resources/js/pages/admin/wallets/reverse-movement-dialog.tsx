@@ -94,7 +94,7 @@ export default function ReverseMovementDialog({
                                 </Label>
 
                                 <ReasonTextarea
-                                    context="wallet"
+                                    context="wallet_reverse"
                                     id="reverse-reason"
                                     name="reason"
                                     rows={3}

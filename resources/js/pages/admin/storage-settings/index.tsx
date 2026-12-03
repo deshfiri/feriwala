@@ -1,3 +1,4 @@
+import EditCard, { EditForm } from '@/components/edit-card';
 import { Form, Head, useForm, useHttp } from '@inertiajs/react';
 import { useState } from 'react';
 import StorageSettingsController from '@/actions/App/Http/Controllers/Admin/StorageSettingsController';
@@ -143,30 +144,6 @@ export default function StorageSettingsIndex({ settings, can }: Props) {
                         />
                     }
                 >
-                    <dl className="grid gap-3 text-sm sm:grid-cols-2">
-                        <div>
-                            <dt className="text-muted-foreground text-xs">
-                                {t('storage_settings.fields.access_key_id')}
-                            </dt>
-                            <dd className="font-medium tabular-nums">
-                                {settings.access_key_id_masked ??
-                                    t('storage_settings.not_set')}
-                            </dd>
-                        </div>
-                        <div>
-                            <dt className="text-muted-foreground text-xs">
-                                {t('storage_settings.fields.secret_access_key')}
-                            </dt>
-                            <dd className="font-medium">
-                                {t(
-                                    settings.is_secret_configured
-                                        ? 'storage_settings.set'
-                                        : 'storage_settings.not_set',
-                                )}
-                            </dd>
-                        </div>
-                    </dl>
-
                     {can.manage && (
                         <Form
                             {...StorageSettingsController.enable.form()}
@@ -192,7 +169,7 @@ export default function StorageSettingsIndex({ settings, can }: Props) {
                                     >
                                         {(f) => (
                                             <ReasonTextarea
-                                                context="generic"
+                                                context="storage"
                                                 {...f}
                                                 name="reason"
                                                 placeholder={t(
@@ -236,13 +213,47 @@ export default function StorageSettingsIndex({ settings, can }: Props) {
                 </SectionCard>
 
                 {can.manage && (
-                    <SectionCard
+                    <EditCard
+                        summary={[
+                            {
+                                label: t('storage_settings.fields.account_id'),
+                                value: settings.account_id,
+                            },
+                            {
+                                label: t('storage_settings.fields.bucket'),
+                                value: settings.bucket,
+                            },
+                            {
+                                label: t(
+                                    'storage_settings.fields.access_key_id',
+                                ),
+                                value: settings.access_key_id_masked,
+                            },
+                            {
+                                label: t(
+                                    'storage_settings.fields.secret_access_key',
+                                ),
+                                value: settings.is_secret_configured
+                                    ? t('common.saved.set')
+                                    : null,
+                            },
+                            {
+                                label: t('storage_settings.fields.endpoint'),
+                                value: settings.endpoint,
+                            },
+                            {
+                                label: t(
+                                    'storage_settings.fields.public_domain',
+                                ),
+                                value: settings.public_domain,
+                            },
+                        ]}
                         title={t('storage_settings.credentials_title')}
                         description={t(
                             'storage_settings.credentials_description',
                         )}
                     >
-                        <Form
+                        <EditForm
                             {...StorageSettingsController.update.form()}
                             options={{ preserveScroll: true }}
                             transform={() => ({ ...data })}
@@ -516,7 +527,7 @@ export default function StorageSettingsIndex({ settings, can }: Props) {
                                     >
                                         {(f) => (
                                             <ReasonTextarea
-                                                context="generic"
+                                                context="storage"
                                                 {...f}
                                                 name="reason"
                                                 placeholder={t(
@@ -570,8 +581,8 @@ export default function StorageSettingsIndex({ settings, can }: Props) {
                                     </div>
                                 </>
                             )}
-                        </Form>
-                    </SectionCard>
+                        </EditForm>
+                    </EditCard>
                 )}
             </PageContainer>
         </>

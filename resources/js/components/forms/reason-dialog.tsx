@@ -12,9 +12,8 @@ import {
 import { Label } from '@/components/ui/label';
 import { Spinner } from '@/components/ui/spinner';
 import { useTranslation } from '@/hooks/use-translation';
-
-const controlClass =
-    'border-input bg-background focus-visible:ring-ring w-full rounded-lg border px-3 py-2 text-sm focus-visible:ring-2 focus-visible:outline-none';
+import ReasonTextarea from '@/components/forms/reason-textarea';
+import type { ReasonContext } from '@/lib/reasons';
 
 /**
  * A sensitive or irreversible action that requires a recorded reason
@@ -32,6 +31,7 @@ export default function ReasonDialog({
     form,
     confirmLabel,
     destructive = false,
+    context = 'generic',
 }: {
     open: boolean;
     onClose: () => void;
@@ -44,6 +44,8 @@ export default function ReasonDialog({
     };
     confirmLabel?: string;
     destructive?: boolean;
+    /** Which ready-made reasons fit this action. */
+    context?: ReasonContext;
 }) {
     const { t } = useTranslation();
 
@@ -69,13 +71,13 @@ export default function ReasonDialog({
                                 <Label htmlFor="reason-dialog-reason">
                                     {t('access.roles.reason')}
                                 </Label>
-                                <textarea
+                                <ReasonTextarea
+                                    context={context}
                                     id="reason-dialog-reason"
                                     name="reason"
                                     rows={2}
                                     required
                                     minLength={5}
-                                    className={controlClass}
                                 />
                                 <InputError message={errors.reason} />
                             </div>

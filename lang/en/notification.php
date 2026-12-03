@@ -133,7 +133,7 @@ return [
 
         'website.renewal_due' => [
             'title' => 'A website renewal is due',
-            'description' => 'A domain or hosting term is running out. Renew it to keep the shop reachable.',
+            'description' => 'A domain or hosting term is running out. Contact Banij to renew it and keep the shop reachable.',
         ],
 
         /*

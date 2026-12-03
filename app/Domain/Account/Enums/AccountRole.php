@@ -10,7 +10,7 @@ use App\Domain\Access\Enums\PlatformRole;
  * The user-facing vocabulary is **Account, Staff and Permissions**: the team
  * concept the starter kit shipped with must not surface in a route, a label or
  * a message. This enum is the account-side role, distinct from
- * {@see PlatformRole}, which is what Feriwala's own
+ * {@see PlatformRole}, which is what Banij's own
  * staff hold.
  *
  * Three, deliberately. Anything finer belongs to the permission catalogue

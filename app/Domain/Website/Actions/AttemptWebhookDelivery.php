@@ -139,9 +139,9 @@ class AttemptWebhookDelivery
             try {
                 $response = $this->http
                     ->timeout((int) config('website.webhooks.timeout_seconds', 10))
-                    ->withHeaders($headers + [
+                    ->withHeaders(WebhookSignature::withLegacyNames($headers + [
                         WebhookSignature::HEADER_SIGNATURE => WebhookSignature::sign($endpoint->secret, $timestamp, $body),
-                    ])
+                    ]))
                     ->withBody($body, 'application/json')
                     // Never followed: a redirect is an answer, not a new
                     // address to post signed data to (D3).

@@ -133,11 +133,10 @@ class SmsProviderManager
     }
 
     /**
-     * Every provider §30.1 names, and where each one stands.
+     * Every configured provider, and where each one stands.
      *
-     * All of them are reported, including the ones with no driver yet: an
-     * administrator asking why Twilio is not an option should see that it is
-     * known about and not built, rather than an absence.
+     * One configured without a driver is reported as not built and cannot be
+     * chosen.
      *
      * A provider with no driver has nothing to ask about its own credentials,
      * so `required_configuration`/`missing_configuration` stay empty for it

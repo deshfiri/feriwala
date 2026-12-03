@@ -35,7 +35,7 @@ use SensitiveParameter;
  *      the address, the key and the `orders.read` scope in one call.
  *   4. The connection is saved under the partner's own account, credentials
  *      encrypted, with the webhook secret the store already signs with — if
- *      the partner gave one — or one Feriwala generates. The capacity check
+ *      the partner gave one — or one Banij generates. The capacity check
  *      is repeated under a lock on the account, and the database's one-live-
  *      owner index settles a race for the same store.
  *   5. The first import is queued — never run inside this request.

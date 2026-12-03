@@ -82,7 +82,7 @@ class AuthorizationServiceProvider extends ServiceProvider
         Gate::policy(KycBatch::class, KycBatchPolicy::class);
         Gate::policy(BusinessAccount::class, BusinessAccountPolicy::class);
 
-        // Shaping what Feriwala sells is its own permission set (§8.1):
+        // Shaping what Banij sells is its own permission set (§8.1):
         // writing package copy and withdrawing a plan are different jobs.
         Gate::policy(Package::class, PackagePolicy::class);
 

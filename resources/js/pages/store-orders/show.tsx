@@ -34,6 +34,7 @@ import { show as showCase } from '@/routes/cases';
 import type { StoreOrderRow } from '@/components/store-order-list';
 import type { ExchangeOrigin, PartnerCaseRow } from '@/types/cases';
 import ExchangeOriginNotice from '@/components/cases/exchange-origin';
+import ReasonTextarea from '@/components/forms/reason-textarea';
 
 export type StoreOrderDetail = StoreOrderRow & {
     customer_phone: string | null;
@@ -418,7 +419,8 @@ export default function StoreOrderShow({
                         {can.cancel && cancelUrl !== '' && (
                             <SectionCard title={t('store_orders.cancel_title')}>
                                 <form onSubmit={cancel} className="space-y-2">
-                                    <Input
+                                    <ReasonTextarea
+                                        context="order_cancel"
                                         value={cancelForm.data.reason}
                                         onChange={(event) =>
                                             cancelForm.setData(
@@ -426,9 +428,6 @@ export default function StoreOrderShow({
                                                 event.target.value,
                                             )
                                         }
-                                        placeholder={t(
-                                            'store_orders.cancel_reason',
-                                        )}
                                         aria-label={t(
                                             'store_orders.cancel_reason',
                                         )}

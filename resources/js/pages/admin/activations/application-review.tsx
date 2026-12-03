@@ -15,6 +15,7 @@ import {
     requestCorrection,
     selfie as activationSelfie,
 } from '@/routes/admin/activations';
+import ReasonTextarea from '@/components/forms/reason-textarea';
 
 export type SubmittedApplication = {
     personal: {
@@ -127,8 +128,9 @@ export function PartnerSelfieSetting({
                                 required
                             >
                                 {(props) => (
-                                    <TextArea
+                                    <ReasonTextarea
                                         {...props}
+                                        context="activation_review"
                                         name="reason"
                                         rows={2}
                                         required
@@ -420,8 +422,9 @@ export default function ApplicationReview({
                                     required
                                 >
                                     {(props) => (
-                                        <TextArea
+                                        <ReasonTextarea
                                             {...props}
+                                            context="activation_review"
                                             name="reason"
                                             rows={2}
                                             required

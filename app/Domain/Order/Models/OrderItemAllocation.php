@@ -199,7 +199,7 @@ class OrderItemAllocation extends Model
     }
 
     /**
-     * What this allocation made Feriwala owe, if anything.
+     * What this allocation made Banij owe, if anything.
      *
      * @return HasOne<SupplierPayable, $this>
      */
@@ -236,7 +236,7 @@ class OrderItemAllocation extends Model
     }
 
     /**
-     * Whether this allocation is what makes Feriwala owe a Supplier.
+     * Whether this allocation is what makes Banij owe a Supplier.
      *
      * Asked of the source type rather than of the presence of a payable, so the
      * answer is the same before the payable is written as after it.

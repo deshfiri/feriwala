@@ -9,7 +9,7 @@ namespace App\Domain\Tax\Enums;
  * means 500 BDT of revenue, with tax added on top. Under inclusive pricing the
  * same 500 would silently become 434.78 of revenue and 65.22 of tax, and an
  * administrator who changed the mode without meaning to would change what
- * Feriwala earns on every sale.
+ * Banij earns on every sale.
  *
  * Both are supported because a retail price shown to a consumer is usually
  * quoted tax-inclusive, while a B2B fee is not.

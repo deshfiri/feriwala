@@ -2,7 +2,6 @@ import { Link, useForm } from '@inertiajs/react';
 import { Lock } from 'lucide-react';
 import { useRef, useState, type FormEvent } from 'react';
 import FormField from '@/components/forms/form-field';
-import TextArea from '@/components/forms/text-area';
 import Notice from '@/components/notice';
 import SectionCard from '@/components/section-card';
 import StatusPill from '@/components/status-pill';
@@ -24,6 +23,7 @@ import {
 } from '@/pages/admin/orders/order-lifecycle';
 import type { OrderShipment } from '@/pages/admin/orders/shipments-panel';
 import { show as shipmentShow } from '@/routes/admin/shipments';
+import ReasonTextarea from '@/components/forms/reason-textarea';
 
 /**
  * A move that stops, reverses or undoes an order — cancelled, on hold, a failed
@@ -388,8 +388,9 @@ export default function OrderStatusUpdate({
                                 error={errors.reason}
                             >
                                 {(field) => (
-                                    <TextArea
+                                    <ReasonTextarea
                                         {...field}
+                                        context="order_status"
                                         rows={3}
                                         maxLength={1000}
                                         value={form.data.reason}

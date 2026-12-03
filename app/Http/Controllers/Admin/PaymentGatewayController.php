@@ -9,6 +9,7 @@ use App\Domain\Billing\ExchangeRates;
 use App\Domain\Billing\Models\PaymentLog;
 use App\Domain\Billing\Policies\BillingSettingsPolicy;
 use App\Domain\Billing\Queries\GatewayPaymentTotals;
+use App\Domain\Billing\StorefrontPaymentHub;
 use App\Http\Controllers\Controller;
 use App\Integrations\Payment\Contracts\TestsConnection;
 use App\Integrations\Payment\Data\GatewayOutcome;
@@ -29,9 +30,7 @@ use RuntimeException;
 /**
  * The payment gateways, and what each one still needs (§26.4, D7).
  *
- * All eight §26 names are listed rather than only the working ones. An
- * administrator asking "why can nobody pay by bKash" needs to see that it exists
- * and what is missing, not an empty list — and "enabled but not credentialled"
+ * Every configured gateway is listed, with what is missing — "enabled but not credentialled"
  * is a state worth being able to see before a customer finds it at checkout.
  *
  * **No credential is ever sent to the browser.** The screen reports whether a
@@ -67,7 +66,7 @@ class PaymentGatewayController extends Controller
      * a gateway on — credentials present, able to verify — are the server's,
      * not this page's.
      */
-    public function switches(Request $request, PaymentGatewayManager $gateways, GatewayPaymentTotals $totals): Response
+    public function switches(Request $request, PaymentGatewayManager $gateways, GatewayPaymentTotals $totals, StorefrontPaymentHub $hub): Response
     {
         $actor = $this->actor($request);
 
@@ -94,6 +93,8 @@ class PaymentGatewayController extends Controller
                 'payments' => $received['payments'],
                 'taking_payments' => count(array_filter($catalogue, fn (array $entry) => $entry['is_available'] === true)),
             ],
+            // The partner storefront payment hub (D41): its default and its switch.
+            'storefront_hub' => $hub->summary(),
             'can' => ['manage' => BillingSettingsPolicy::canManageGateways($actor)],
         ]);
     }

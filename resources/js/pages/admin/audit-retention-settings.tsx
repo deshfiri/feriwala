@@ -1,10 +1,10 @@
-import { Form, Head } from '@inertiajs/react';
+import EditCard, { EditForm } from '@/components/edit-card';
+import { Head } from '@inertiajs/react';
 import AuditRetentionSettingsController from '@/actions/App/Http/Controllers/Admin/AuditRetentionSettingsController';
 import InputError from '@/components/input-error';
 import SubmitButton from '@/components/forms/submit-button';
 import PageContainer from '@/components/page-container';
 import PageHeader from '@/components/page-header';
-import SectionCard from '@/components/section-card';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { useTranslation } from '@/hooks/use-translation';
@@ -35,12 +35,25 @@ export default function AuditRetentionSettings({
                     description={t('audit.retention.description')}
                 />
 
-                <SectionCard
+                <EditCard
+                    canEdit={can.manage}
+                    summary={[
+                        {
+                            label: t('audit.retention.days'),
+                            value:
+                                settings.days === 0
+                                    ? t('audit.retention_off')
+                                    : t('audit.retention_note', {
+                                          days: settings.days,
+                                      }),
+                            wide: true,
+                        },
+                    ]}
                     title={t('audit.retention.section')}
                     description={t('audit.retention.section_help')}
                 >
                     {can.manage ? (
-                        <Form
+                        <EditForm
                             {...AuditRetentionSettingsController.update.form()}
                             options={{ preserveScroll: true }}
                             className="space-y-4"
@@ -77,7 +90,7 @@ export default function AuditRetentionSettings({
                                     </SubmitButton>
                                 </>
                             )}
-                        </Form>
+                        </EditForm>
                     ) : (
                         <div className="space-y-2 text-sm">
                             <p className="font-medium">
@@ -92,7 +105,7 @@ export default function AuditRetentionSettings({
                             </p>
                         </div>
                     )}
-                </SectionCard>
+                </EditCard>
             </PageContainer>
         </>
     );

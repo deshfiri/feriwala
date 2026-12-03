@@ -42,18 +42,14 @@ it('refuses a website that is not live, as order placement always has', function
 it('refuses what a storefront may not say about payment', function () {
     $rules = $this->rules;
     $website = $this->website;
+    // Cash on delivery is on by default (426824e5); this shop has switched it off.
+    $website->forceFill(['payment_config' => ['cod' => ['enabled' => false]]])->save();
 
     expect(websiteCheckoutRefusal(fn () => $rules->assertPaymentRequest($website, 'barter')))->toBe('payment_method_unavailable')
         ->and(websiteCheckoutRefusal(fn () => $rules->assertPaymentRequest($website, 'cod')))->toBe('payment_method_unavailable')
         ->and(websiteCheckoutRefusal(fn () => $rules->assertPaymentRequest($website, 'online', 'paid')))->toBe('payment_unverified')
         ->and(websiteCheckoutRefusal(fn () => $rules->assertPaymentRequest($website, 'online', null, 'https://elsewhere.example/thanks')))->toBe('return_url_not_allowed')
         ->and(websiteCheckoutRefusal(fn () => $rules->assertPaymentRequest($website, 'online', 'pending')))->toBeNull();
-});
-
-it('refuses any coupon', function () {
-    expect(websiteCheckoutRefusal(fn () => $this->rules->assertNoCoupon('EID10')))->toBe('coupon_not_applicable')
-        ->and(websiteCheckoutRefusal(fn () => $this->rules->assertNoCoupon(null)))->toBeNull()
-        ->and(websiteCheckoutRefusal(fn () => $this->rules->assertNoCoupon('')))->toBeNull();
 });
 
 it('holds cash on delivery to the website\'s own limit', function () {

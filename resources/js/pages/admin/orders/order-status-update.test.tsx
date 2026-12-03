@@ -29,6 +29,19 @@ vi.mock('@inertiajs/react', async () => {
 });
 
 const { default: OrderStatusUpdate } = await import('./order-status-update');
+
+/** Writes a reason of one's own: "Other" in the list, then the text. */
+function writeReason(text: string) {
+    const list = screen.queryByDisplayValue('reasons.choose');
+
+    if (list) {
+        fireEvent.change(list, { target: { value: '__other' } });
+    }
+
+    fireEvent.change(screen.getByPlaceholderText('reasons.write'), {
+        target: { value: text },
+    });
+}
 const { ConfirmProvider } =
     await import('@/components/confirm/confirm-provider');
 
@@ -155,9 +168,7 @@ describe('choosing what changed', () => {
         panel();
 
         choose('on_hold');
-        fireEvent.change(screen.getByRole('textbox'), {
-            target: { value: 'Stock check' },
-        });
+        writeReason('Stock check');
         track('orders.admin.lifecycle.delivery_label');
 
         expect(screen.queryByRole('textbox')).not.toBeInTheDocument();
@@ -224,14 +235,10 @@ describe('saving', () => {
         ).toBeInTheDocument();
         expect(save()).toBeDisabled();
 
-        fireEvent.change(screen.getByRole('textbox'), {
-            target: { value: '   ' },
-        });
+        writeReason('   ');
         expect(save()).toBeDisabled();
 
-        fireEvent.change(screen.getByRole('textbox'), {
-            target: { value: '  Waiting on a stock count  ' },
-        });
+        writeReason('  Waiting on a stock count  ');
         expect(save()).toBeEnabled();
 
         fireEvent.click(save());
@@ -248,9 +255,7 @@ describe('saving', () => {
         panel();
 
         choose('on_hold');
-        fireEvent.change(screen.getByRole('textbox'), {
-            target: { value: 'Stock check' },
-        });
+        writeReason('Stock check');
         fireEvent.click(save());
 
         expect(
@@ -347,9 +352,7 @@ describe('saving', () => {
         panel();
 
         choose('on_hold');
-        fireEvent.change(screen.getByRole('textbox'), {
-            target: { value: 'Stock check' },
-        });
+        writeReason('Stock check');
         fireEvent.click(save());
         await statusUpdateConfirm();
         await vi.waitFor(() => expect(requests).toHaveLength(1));
@@ -614,9 +617,7 @@ describe('one step at a time', () => {
         panel({ lifecycle: waiting() });
 
         choose('on_hold');
-        fireEvent.change(screen.getByRole('textbox'), {
-            target: { value: 'Stock check' },
-        });
+        writeReason('Stock check');
         fireEvent.click(save());
         await statusUpdateConfirm();
         await vi.waitFor(() => expect(requests).toHaveLength(1));

@@ -257,7 +257,7 @@ export default function AdminActivationsShow({
                                             >
                                                 {(field) => (
                                                     <ReasonTextarea
-                                                        context="account"
+                                                        context="activation_hold"
                                                         {...field}
                                                         name="reason"
                                                         required
@@ -522,7 +522,12 @@ export default function AdminActivationsShow({
                                                     >
                                                         {(field) => (
                                                             <ReasonTextarea
-                                                                context="account"
+                                                                context={
+                                                                    outcome ===
+                                                                    'suspend'
+                                                                        ? 'activation_suspend'
+                                                                        : 'activation_corrections'
+                                                                }
                                                                 {...field}
                                                                 name="reason"
                                                                 maxLength={1000}

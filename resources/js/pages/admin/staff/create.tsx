@@ -122,7 +122,7 @@ export default function PlatformStaffCreate({ roles }: Props) {
                                         {t('access.staff.reason')}
                                     </Label>
                                     <ReasonTextarea
-                                        context="access"
+                                        context="staff_create"
                                         id="staff-reason"
                                         name="reason"
                                         rows={2}

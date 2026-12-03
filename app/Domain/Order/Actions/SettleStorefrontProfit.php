@@ -486,12 +486,16 @@ class SettleStorefrontProfit
 
         $lines = $this->calculator->lines($order);
         $this->writeLines($profit, $lines);
-        $totals = $this->calculator->totals($order, $lines);
+        // Not yet credited: the current formula. Credited: the one it was credited
+        // under, so a later recalculation never takes back what it was not under.
+        $formula = $profit->status->isUnsettled() ? StorefrontProfitCalculator::CURRENT_FORMULA : (int) $profit->formula_version;
+        $totals = $this->calculator->totals($order, $lines, $formula);
 
         $profit->forceFill([
             'selling_amount' => $totals['selling'],
             'cost_amount' => $totals['cost'],
             'profit_amount' => $totals['profit'],
+            'formula_version' => $formula,
             'legacy_credited_amount' => $this->legacyCredited($order, $currency),
             'breakdown' => $this->breakdown($order, $lines, $totals),
         ]);
@@ -548,7 +552,7 @@ class SettleStorefrontProfit
      * of it once each, what Banij keeps and the Partner's profit.
      *
      * @param  list<array{item: OrderItem, basis: string, quantity: int, returned: int, selling: Money, cost: Money|null, profit: Money|null, unproven: string|null}>  $lines
-     * @param  array{selling: Money, goods: Money, delivery: Money, tax: Money, fees: Money, cost: Money|null, profit: Money|null, banij_receivable: Money|null}  $totals
+     * @param  array{selling: Money, goods: Money, delivery: Money, tax: Money, fees: Money, collection: Money, cod_charge: Money, cost: Money|null, profit: Money|null, banij_receivable: Money|null, formula: int, payment_method: string}  $totals
      * @return array<string, mixed>
      */
     protected function breakdown(Order $order, array $lines, array $totals): array
@@ -556,7 +560,14 @@ class SettleStorefrontProfit
         $deliveryTax = $order->delivery_tax ?? Money::zero($order->delivery->currency);
 
         return [
-            'formula' => 'final_selling_price - calculated_wholesale_price - delivery_charge - tax - banij_fees',
+            'formula' => $totals['formula'] >= 2
+                ? 'final_selling_price - calculated_wholesale_price - delivery_charge - tax - banij_fees - cod_charge'
+                : 'final_selling_price - calculated_wholesale_price - delivery_charge - tax - banij_fees',
+            'formula_version' => $totals['formula'],
+            'payment_method' => $totals['payment_method'],
+            'customer_collection' => $totals['collection']->toDecimal(),
+            'cod_charge' => $totals['cod_charge']->toDecimal(),
+            'cod_charge_percent' => $totals['formula'] >= 2 && $totals['payment_method'] === 'cod' ? StorefrontProfitCalculator::COD_CHARGE_PERCENT : '0',
             'customer_total' => $order->total->toDecimal(),
             'discount' => $order->discount->toDecimal(),
             'product_tax_added' => $order->tax->toDecimal(),
@@ -817,6 +828,12 @@ class SettleStorefrontProfit
                 'cost' => $profit->cost_amount?->toDecimal(),
                 'delivered_at' => $profit->delivered_at?->toIso8601String(),
                 'collected_at' => $profit->collected_at?->toIso8601String(),
+                'release_at' => $profit->release_at?->toIso8601String(),
+                'payment_method' => $profit->breakdown['payment_method'] ?? null,
+                'delivery_charge' => $profit->breakdown['delivery_charge'] ?? null,
+                'cod_charge' => $profit->breakdown['cod_charge'] ?? null,
+                'formula_version' => $profit->formula_version,
+                'wallet_transaction_id' => $transaction->id,
             ],
             accountId: $profit->business_account_id,
             module: PermissionModule::Order->value,

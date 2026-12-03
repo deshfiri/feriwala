@@ -85,6 +85,9 @@ function genNetTestFailed(int $code, string $message = 'failed'): array
 }
 
 beforeEach(function () {
+    // A provider that is listed but not built: Banij ships none, so the test declares one.
+    config()->set('sms.providers.twilio', ['driver' => null, 'enabled' => false]);
+
     $this->seed(RolesAndPermissionsSeeder::class);
     $this->manager = testPlatformStaff(PlatformRole::SmsManager);
 });

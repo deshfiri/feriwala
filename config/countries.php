@@ -8,7 +8,7 @@
 | ISO 3166-1 alpha-2 code => English name.
 |
 | A curated list rather than all 249 codes. Every entry here is a country a
-| Feriwala account can be scoped to — for KYC requirements (§7.2), addresses
+| Banij account can be scoped to — for KYC requirements (§7.2), addresses
 | (§5.2) and, later, courier and tax rules. A picker showing 249 options is a
 | picker nobody finds "Bangladesh" in, and most of them would be wrong answers.
 |
@@ -87,7 +87,7 @@ return [
     /*
      * No longer offered, still readable.
      *
-     * Markets Feriwala has stopped serving. Nothing new may be scoped to one,
+     * Markets Banij has stopped serving. Nothing new may be scoped to one,
      * and everything already scoped to one keeps working — which is the whole
      * point of retiring a code rather than deleting it.
      */

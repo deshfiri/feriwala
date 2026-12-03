@@ -1,9 +1,9 @@
+import EditCard, { useCloseCard } from '@/components/edit-card';
 import { Form, router, useHttp } from '@inertiajs/react';
 import { useState, type FormEvent } from 'react';
 import WebsiteWebhookController from '@/actions/App/Http/Controllers/Admin/WebsiteWebhookController';
 import ConfirmButton from '@/components/confirm/confirm-button';
 import InputError from '@/components/input-error';
-import SectionCard from '@/components/section-card';
 import WebsiteWebhookSummary, {
     type WebhookRow,
 } from '@/components/website-webhook-summary';
@@ -51,9 +51,6 @@ export default function StorefrontWebhook({
     const [secret, setSecret] = useState<string | null>(null);
     const [copied, setCopied] = useState(false);
 
-    const address = useHttp<{ url: string }, WebhookAnswer>({
-        url: webhook?.url ?? '',
-    });
     const rotation = useHttp<Record<string, never>, WebhookAnswer>({});
 
     const refresh = () => router.reload({ only: ['webhook'] });
@@ -65,20 +62,6 @@ export default function StorefrontWebhook({
 
         refresh();
     };
-
-    async function saveAddress(event: FormEvent) {
-        event.preventDefault();
-
-        try {
-            reveal(
-                await address.put(
-                    WebsiteWebhookController.store.url(websiteId),
-                ),
-            );
-        } catch {
-            // Validation errors are on address.errors.
-        }
-    }
 
     async function rotate() {
         if (
@@ -119,7 +102,6 @@ export default function StorefrontWebhook({
         }
     }
 
-    const errors = address.errors as Record<string, string | undefined>;
     const rotationErrors = rotation.errors as Record<
         string,
         string | undefined
@@ -127,100 +109,76 @@ export default function StorefrontWebhook({
 
     return (
         <>
-            <SectionCard
+            <EditCard
                 title={t('website.integration.webhook_title')}
                 description={t('website.integration.webhook_hint')}
-            >
-                <div className="space-y-4">
-                    <WebsiteWebhookSummary webhook={webhook} />
+                adding={!webhook}
+                after={
+                    <div className="space-y-4">
+                        {webhook && <WebsiteWebhookSummary webhook={webhook} />}
+                        <InputError
+                            message={
+                                rotationErrors.url ?? rotationErrors.website
+                            }
+                        />
 
-                    <form
-                        onSubmit={saveAddress}
-                        className="flex flex-wrap items-end gap-2"
-                    >
-                        <div className="grid min-w-0 flex-1 gap-1">
-                            <Label htmlFor="admin-webhook-url">
-                                {t('website.integration.webhook_url')}
-                            </Label>
-                            <Input
-                                id="admin-webhook-url"
-                                type="url"
-                                placeholder="https://"
-                                value={address.data.url}
-                                onChange={(event) =>
-                                    address.setData('url', event.target.value)
-                                }
-                                maxLength={500}
-                                required
-                            />
-                            <InputError
-                                message={errors.url ?? errors.website}
-                            />
-                        </div>
-                        <Button
-                            type="submit"
-                            size="sm"
-                            disabled={address.processing}
-                        >
-                            {address.processing && <Spinner />}
-                            {t('website.integration.webhook_save')}
-                        </Button>
-                    </form>
-
-                    <InputError
-                        message={rotationErrors.url ?? rotationErrors.website}
-                    />
-
-                    <div className="flex flex-wrap gap-2">
-                        <Button
-                            type="button"
-                            size="sm"
-                            variant="outline"
-                            disabled={rotation.processing}
-                            onClick={rotate}
-                        >
-                            {rotation.processing && <Spinner />}
-                            {t(
-                                webhook
-                                    ? 'website.integration.rotate'
-                                    : 'website.integration.generate',
-                            )}
-                        </Button>
-
-                        {webhook?.is_active && (
-                            <Form
-                                {...WebsiteWebhookController.disable.form(
-                                    websiteId,
-                                )}
-                                options={{ preserveScroll: true }}
+                        <div className="flex flex-wrap gap-2">
+                            <Button
+                                type="button"
+                                size="sm"
+                                variant="outline"
+                                disabled={rotation.processing}
+                                onClick={rotate}
                             >
-                                {({ processing }) => (
-                                    <ConfirmButton
-                                        type="submit"
-                                        size="sm"
-                                        variant="ghost"
-                                        disabled={processing}
-                                        confirm={{
-                                            description: (
-                                                <>
-                                                    {t(
-                                                        'common.confirm.description',
-                                                    )}{' '}
-                                                    <span className="text-foreground font-medium break-all">
-                                                        {webhook.url}
-                                                    </span>
-                                                </>
-                                            ),
-                                        }}
-                                    >
-                                        {t('website.integration.disable')}
-                                    </ConfirmButton>
+                                {rotation.processing && <Spinner />}
+                                {t(
+                                    webhook
+                                        ? 'website.integration.rotate'
+                                        : 'website.integration.generate',
                                 )}
-                            </Form>
-                        )}
+                            </Button>
+
+                            {webhook?.is_active && (
+                                <Form
+                                    {...WebsiteWebhookController.disable.form(
+                                        websiteId,
+                                    )}
+                                    options={{ preserveScroll: true }}
+                                >
+                                    {({ processing }) => (
+                                        <ConfirmButton
+                                            type="submit"
+                                            size="sm"
+                                            variant="ghost"
+                                            disabled={processing}
+                                            confirm={{
+                                                description: (
+                                                    <>
+                                                        {t(
+                                                            'common.confirm.description',
+                                                        )}{' '}
+                                                        <span className="text-foreground font-medium break-all">
+                                                            {webhook.url}
+                                                        </span>
+                                                    </>
+                                                ),
+                                            }}
+                                        >
+                                            {t('website.integration.disable')}
+                                        </ConfirmButton>
+                                    )}
+                                </Form>
+                            )}
+                        </div>
                     </div>
-                </div>
-            </SectionCard>
+                }
+            >
+                <AddressForm
+                    websiteId={websiteId}
+                    current={webhook?.url ?? ''}
+                    onSaved={reveal}
+                />
+            </EditCard>
 
             <Dialog
                 open={secret !== null}
@@ -259,5 +217,62 @@ export default function StorefrontWebhook({
                 )}
             </Dialog>
         </>
+    );
+}
+
+/** Where events are sent; the secret comes back once, through `onSaved`. */
+function AddressForm({
+    websiteId,
+    current,
+    onSaved,
+}: {
+    websiteId: string;
+    current: string;
+    onSaved: (answer: WebhookAnswer) => void;
+}) {
+    const { t } = useTranslation();
+    const close = useCloseCard();
+    const address = useHttp<{ url: string }, WebhookAnswer>({ url: current });
+    const errors = address.errors as Record<string, string | undefined>;
+
+    async function saveAddress(event: FormEvent) {
+        event.preventDefault();
+
+        try {
+            onSaved(
+                await address.put(
+                    WebsiteWebhookController.store.url(websiteId),
+                ),
+            );
+            close();
+        } catch {
+            // Validation errors are on address.errors.
+        }
+    }
+
+    return (
+        <form onSubmit={saveAddress} className="flex flex-wrap items-end gap-2">
+            <div className="grid min-w-0 flex-1 gap-1">
+                <Label htmlFor="admin-webhook-url">
+                    {t('website.integration.webhook_url')}
+                </Label>
+                <Input
+                    id="admin-webhook-url"
+                    type="url"
+                    placeholder="https://"
+                    value={address.data.url}
+                    onChange={(event) =>
+                        address.setData('url', event.target.value)
+                    }
+                    maxLength={500}
+                    required
+                />
+                <InputError message={errors.url ?? errors.website} />
+            </div>
+            <Button type="submit" size="sm" disabled={address.processing}>
+                {address.processing && <Spinner />}
+                {t('website.integration.webhook_save')}
+            </Button>
+        </form>
     );
 }

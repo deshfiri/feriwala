@@ -14,7 +14,7 @@ use RuntimeException;
  * 0 or 1 — and a fixed length that is easy to check.
  *
  * Codes are random rather than sequential. A sequential code would let anyone
- * enumerate the user base and estimate how fast Feriwala is growing.
+ * enumerate the user base and estimate how fast Banij is growing.
  */
 class ReferralCode
 {

@@ -208,7 +208,8 @@ it('gives every P1.F screen real content rather than a blank page', function () 
         ->assertOk()
         ->assertInertia(fn (Assert $page) => $page
             ->component('admin/gateways')
-            ->has('gateways', 8)
+            // SSLCommerz and EPS (D43).
+            ->has('gateways', 2)
             ->where('can.manage', true),
         );
 
@@ -229,7 +230,7 @@ it('gives every P1.F screen real content rather than a blank page', function () 
         ->assertInertia(fn (Assert $page) => $page
             ->component('admin/sms')
             // Every provider §30.1 names, built or not -- GenNet now among them.
-            ->has('providers', 6)
+            ->has('providers', 2)
             ->has('messages')
             ->where('settings.enabled', true),
         );

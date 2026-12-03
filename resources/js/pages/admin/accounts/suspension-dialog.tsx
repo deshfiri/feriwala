@@ -81,7 +81,11 @@ export default function SuspensionDialog({
                             >
                                 {(field) => (
                                     <ReasonTextarea
-                                        context="account"
+                                        context={
+                                            isSuspending
+                                                ? 'account_suspend'
+                                                : 'account_reactivate'
+                                        }
                                         {...field}
                                         name="reason"
                                         rows={3}

@@ -18,7 +18,7 @@ users under them.
 
 | Option                                   | Effect                                                                                                                                                                                 |
 | ---------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| **A — Repurpose as staff (recommended)** | Rename Team → Account/Organization. The owner is the Feriwala account; staff are members with roles. Package "staff limit" caps membership. Keeps the invitation flow we already have. |
+| **A — Repurpose as staff (recommended)** | Rename Team → Account/Organization. The owner is the Banij account; staff are members with roles. Package "staff limit" caps membership. Keeps the invitation flow we already have. |
 | **B — Remove entirely**                  | Simplest model, cleanest URLs. But then package staff limits need building from scratch later anyway.                                                                                  |
 | **C — Leave as-is**                      | Not viable. `{current_team}` in every ERP URL contradicts the single-panel requirement and leaks internal structure into URLs.                                                         |
 
@@ -77,7 +77,7 @@ versions before writing any migration.
 
 §33 is unusually specific about what the UI must _not_ look like: no generic admin template, no
 random gradients, no glow, no unnecessary glassmorphism, no AI-generated feel, no vanity stats.
-That tells me what to avoid but not what Feriwala _is_.
+That tells me what to avoid but not what Banij _is_.
 
 To make the design decisions once instead of drifting screen by screen, I need:
 
@@ -122,7 +122,7 @@ implement specific providers once you name them. Nothing blocks until then.
 ## Q9 — Domain and hosting provisioning: manual or automated? 🟡 affects P5.B
 
 §16.2 tracks domain and hosting charges, expiry, and renewal, and §41 schedules renewal reminders.
-It does not say whether Feriwala _automatically registers_ domains through a registrar API.
+It does not say whether Banij _automatically registers_ domains through a registrar API.
 
 **My recommendation: manual in v1** — the ERP tracks, bills, and reminds; an admin performs the
 actual registration/renewal and records it. Registrar API automation can be added later behind the
@@ -182,12 +182,12 @@ _"what did you mean"_. The spec does not answer them, and I cannot resolve them 
 **This is the most consequential unclear point in the whole document.** A customer buys from a
 partner's dedicated website. Two completely different models are consistent with the text:
 
-**Model 1 — Feriwala is merchant of record.** Customer pays into Feriwala's gateway. Feriwala
+**Model 1 — Banij is merchant of record.** Customer pays into Banij's gateway. Banij
 fulfils, then credits the partner a **commission**. Supports: all of §22 (commission rules,
-eligibility, reversal), §23.1's `Commission credit`, §28's COD flowing to Feriwala for settlement.
+eligibility, reversal), §23.1's `Commission credit`, §28's COD flowing to Banij for settlement.
 
 **Model 2 — Partner is merchant of record.** Customer pays the partner's own gateway. The partner
-keeps the **margin** between their retail price and Feriwala's wholesale price. Supports: §16.2's
+keeps the **margin** between their retail price and Banij's wholesale price. Supports: §16.2's
 per-website "Payment configuration", §15.1's user-set selling price and "allowed profit margin",
 §10.1's "commissions **or margins**".
 
@@ -203,13 +203,13 @@ path or a secondary one.
 **I need your answer before Phase 2.** I can build for either, or for a configurable both — but
 building for the wrong one and discovering it in Phase 7 would mean reworking the ledger.
 
-> **Answered twice.** D12 (2026-09) chose **Model 1**: Feriwala is merchant of record. **D36
+> **Answered twice.** D12 (2026-09) chose **Model 1**: Banij is merchant of record. **D36
 > (2026-11-02) partially supersedes that**: Model 1 stays as the Platform-gateway model (Model A), and a
 > Partner may, where Admin allows it, collect into their own gateway (Model B, "Model 2" above) with
-> Feriwala recovering its platform receivable from the Partner's Wallet. D12's text is not edited; see
+> Banij recovering its platform receivable from the Partner's Wallet. D12's text is not edited; see
 > [04-decisions.md](04-decisions.md) D12 and D36.
 
-## A2 — Are wholesale orders fulfilled and shipped by Feriwala? 🟡
+## A2 — Are wholesale orders fulfilled and shipped by Banij? 🟡
 
 §10.2 ends with "Receive Products", and §20/§21 (fulfillment, courier) read as though written for
 dropshipping. It is not stated whether a bulk wholesale order goes through the same

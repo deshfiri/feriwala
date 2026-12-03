@@ -63,12 +63,12 @@ describe('an order history', () => {
         render(
             <OrderTimeline
                 entries={[
-                    entry({ source: 'staff', source_label: 'Feriwala staff' }),
+                    entry({ source: 'staff', source_label: 'Banij staff' }),
                 ]}
             />,
         );
 
-        expect(screen.getByText(/Feriwala staff/)).toBeInTheDocument();
+        expect(screen.getByText(/Banij staff/)).toBeInTheDocument();
         expect(
             screen.queryByText(/orders\.timeline\.by/),
         ).not.toBeInTheDocument();

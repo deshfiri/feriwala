@@ -1,9 +1,9 @@
-import { Form, Head } from '@inertiajs/react';
+import EditCard, { EditForm } from '@/components/edit-card';
+import { Head } from '@inertiajs/react';
 import ProductDeletionSettingsController from '@/actions/App/Http/Controllers/Admin/ProductDeletionSettingsController';
 import SubmitButton from '@/components/forms/submit-button';
 import PageContainer from '@/components/page-container';
 import PageHeader from '@/components/page-header';
-import SectionCard from '@/components/section-card';
 import { Label } from '@/components/ui/label';
 import { useTranslation } from '@/hooks/use-translation';
 
@@ -33,14 +33,24 @@ export default function ProductDeletionSettingsIndex({
                     description={t('product_deletion_settings.description')}
                 />
 
-                <SectionCard
+                <EditCard
+                    canEdit={can.manage}
+                    summary={[
+                        {
+                            label: t('product_deletion_settings.scope.title'),
+                            value: t(
+                                `product_deletion_settings.scope.${settings.scope}`,
+                            ),
+                            wide: true,
+                        },
+                    ]}
                     title={t('product_deletion_settings.scope.title')}
                     description={t(
                         'product_deletion_settings.scope.description',
                     )}
                 >
                     {can.manage ? (
-                        <Form
+                        <EditForm
                             {...ProductDeletionSettingsController.update.form()}
                             options={{ preserveScroll: true }}
                             className="space-y-4"
@@ -89,7 +99,7 @@ export default function ProductDeletionSettingsIndex({
                                     </SubmitButton>
                                 </>
                             )}
-                        </Form>
+                        </EditForm>
                     ) : (
                         <div className="space-y-2 text-sm">
                             <p className="font-medium">
@@ -102,7 +112,7 @@ export default function ProductDeletionSettingsIndex({
                             </p>
                         </div>
                     )}
-                </SectionCard>
+                </EditCard>
             </PageContainer>
         </>
     );

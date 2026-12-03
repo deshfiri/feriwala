@@ -21,7 +21,7 @@ type Props = {
  * (D29, as amended by D30).
  *
  * Owners no longer connect stores themselves: their websites are served by
- * Feriwala's own storefront. What was connected before stays visible here,
+ * Banij's own storefront. What was connected before stays visible here,
  * with the orders it brought in, and nothing on this page changes it.
  */
 export default function StoresIndex({ stores }: Props) {

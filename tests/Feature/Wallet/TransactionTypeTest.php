@@ -15,11 +15,12 @@ it('knows the direction of every trading type', function () {
     // Twenty-two of the twenty-six are one-directional by nature, and so is
     // each half of a balance conversion and of paying an order from the wallet,
     // each of the four charges a return, exchange or damage case posts (D35), and
-    // the platform's share of a Partner-gateway order (D36).
+    // the platform's share of a Partner-gateway order (D36), and the SMS a
+    // website sends its customers (D42).
     $directed = collect(LedgerTransactionType::cases())
         ->reject(fn (LedgerTransactionType $type) => $type->isCorrection());
 
-    expect($directed)->toHaveCount(31);
+    expect($directed)->toHaveCount(32);
 
     foreach ($directed as $type) {
         expect($type->direction())->not->toBeNull();

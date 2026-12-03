@@ -2,14 +2,10 @@
 
 namespace App\Http\Controllers\Admin;
 
-use App\Domain\Billing\Actions\ManageCoupons;
 use App\Domain\Billing\Actions\ManageFeeRules;
 use App\Domain\Billing\Actions\SetPaymentDeadline;
 use App\Domain\Billing\Enums\AllocationType;
-use App\Domain\Billing\Enums\CouponScope;
-use App\Domain\Billing\Enums\DiscountType;
 use App\Domain\Billing\Enums\FeeType;
-use App\Domain\Billing\Models\Coupon;
 use App\Domain\Billing\Models\FeeRule;
 use App\Domain\Billing\PaymentDeadline;
 use App\Domain\Billing\Policies\BillingSettingsPolicy;
@@ -22,9 +18,7 @@ use App\Domain\Tax\Models\TaxRule;
 use App\Domain\Tax\TaxRuleResolver;
 use App\Http\Controllers\Controller;
 use App\Models\User;
-use App\Support\Money\Currency;
 use App\Support\Money\DecimalAmount;
-use App\Support\Money\Money;
 use App\Support\Money\Rules\DecimalAmountRule;
 use Carbon\CarbonImmutable;
 use Illuminate\Http\RedirectResponse;
@@ -36,12 +30,11 @@ use Inertia\Response;
 use InvalidArgumentException;
 
 /**
- * What Feriwala charges (§9).
+ * What Banij charges (§9).
  *
- * Fee rules, and later coupons and tax rules, on one screen: they are one
- * decision with three shapes, they all change the amount on somebody's invoice,
- * and splitting them across three destinations would mean three places to look
- * before answering "why is this total what it is".
+ * Fee rules and tax rules on one screen: they are one decision with two
+ * shapes, they both change the amount on somebody's invoice, and splitting them
+ * across two destinations would mean two places to look before answering "why is this total what it is".
  *
  * Behind `payment.manage_settings` — the person who reconciles the money is the
  * person who should be able to price it, and deliberately not the person who
@@ -51,7 +44,6 @@ class BillingController extends Controller
 {
     public function __construct(
         protected ManageFeeRules $feeRules,
-        protected ManageCoupons $coupons,
         protected ManageTaxRules $taxRules,
         protected TaxRuleResolver $taxResolver,
         protected SetPaymentDeadline $paymentDeadline,
@@ -100,44 +92,6 @@ class BillingController extends Controller
                 'value' => $type->value,
                 'label' => $type->label(),
             ], FeeType::cases()),
-
-            'coupons' => Coupon::query()
-                ->with('package:id,name')
-                ->orderByDesc('effective_from')
-                ->orderByDesc('id')
-                ->get()
-                ->map(fn (Coupon $coupon) => [
-                    'id' => $coupon->public_id,
-                    'code' => $coupon->code,
-                    'name' => $coupon->name,
-                    'discount_type' => $coupon->discount_type->value,
-                    'discount_label' => $coupon->discount_type === DiscountType::Percentage
-                        ? number_format($coupon->value / 100, 2).'%'
-                        // `value` for a fixed coupon is still stored in minor
-                        // units (D24) — the one boundary D26 left untouched.
-                        : Money::fromDecimal(bcdiv((string) $coupon->value, '100', 2), $coupon->currency())->format(),
-                    'applies_to' => $coupon->applies_to->value,
-                    'applies_to_label' => $coupon->applies_to->label(),
-                    'package' => $coupon->package?->name,
-                    'usage_limit' => $coupon->usage_limit,
-                    'redeemed_count' => $coupon->redeemed_count,
-                    'per_account_limit' => $coupon->per_account_limit,
-                    'effective_from' => $coupon->effective_from->toIso8601String(),
-                    'effective_until' => $coupon->effective_until?->toIso8601String(),
-                    'is_active' => $coupon->is_active,
-                    'is_open' => $coupon->isOpen(),
-                ])
-                ->all(),
-
-            'discount_types' => array_map(fn (DiscountType $type) => [
-                'value' => $type->value,
-                'label' => $type->label(),
-            ], DiscountType::cases()),
-
-            'coupon_scopes' => array_map(fn (CouponScope $scope) => [
-                'value' => $scope->value,
-                'label' => $scope->label(),
-            ], CouponScope::cases()),
 
             'tax_rates' => TaxRate::query()
                 ->orderBy('code')
@@ -340,100 +294,6 @@ class BillingController extends Controller
         $this->taxRules->closeRule($actor, $record);
 
         Inertia::flash('toast', ['type' => 'success', 'message' => __('billing.tax.rule_closed')]);
-
-        return back();
-    }
-
-    public function storeCoupon(Request $request): RedirectResponse
-    {
-        $actor = $this->actor($request);
-
-        abort_unless(BillingSettingsPolicy::canManage($actor), 403);
-
-        // A fixed discount is money and is typed as decimal Taka (§36.1); a
-        // percentage discount is not money at all — it stays basis points,
-        // exactly as it always was. `value`'s shape depends on which, so the
-        // type is read once, ahead of the rest of validation, to build the
-        // right rule for it.
-        $discountType = DiscountType::tryFrom((string) $request->input('discount_type'));
-        $valueRule = $discountType === DiscountType::Fixed
-            ? ['required', new DecimalAmountRule]
-            : ['required', 'integer', 'min:1'];
-
-        $validated = $request->validate([
-            'code' => ['required', 'string', 'max:40'],
-            'name' => ['required', 'string', 'max:191'],
-            'discount_type' => ['required', Rule::enum(DiscountType::class)],
-            'value' => $valueRule,
-            'applies_to' => ['required', Rule::enum(CouponScope::class)],
-            'package' => ['nullable', 'string'],
-            'minimum_spend' => ['nullable', new DecimalAmountRule],
-            'maximum_discount' => ['nullable', new DecimalAmountRule],
-            'usage_limit' => ['nullable', 'integer', 'min:1'],
-            'per_account_limit' => ['nullable', 'integer', 'min:1'],
-            'effective_from' => ['required', 'date'],
-            'effective_until' => ['nullable', 'date', 'after:effective_from'],
-        ]);
-
-        $package = empty($validated['package'])
-            ? null
-            : Package::query()->where('public_id', $validated['package'])->firstOrFail();
-
-        $type = DiscountType::from($validated['discount_type']);
-        $value = $type === DiscountType::Fixed
-            // A fixed coupon's `value` is still stored in minor units (D24) —
-            // the one boundary D26's migration deliberately left untouched,
-            // since the column is shared with the percentage path's basis
-            // points. The administrator types Taka (§36.1); this is the one
-            // place it is turned back into that stored integer.
-            ? (int) bcmul(DecimalAmount::parse($validated['value'])->toDecimal(), '100', 0)
-            : (int) $validated['value'];
-
-        try {
-            $this->coupons->create(
-                actor: $actor,
-                code: $validated['code'],
-                name: $validated['name'],
-                type: $type,
-                value: $value,
-                appliesTo: CouponScope::from($validated['applies_to']),
-                currency: Currency::BDT,
-                effectiveFrom: CarbonImmutable::parse($validated['effective_from']),
-                effectiveUntil: isset($validated['effective_until'])
-                    ? CarbonImmutable::parse($validated['effective_until'])
-                    : null,
-                packageId: $package?->id,
-                minimumSpend: isset($validated['minimum_spend'])
-                    ? DecimalAmount::parse($validated['minimum_spend'])
-                    : null,
-                maximumDiscount: isset($validated['maximum_discount'])
-                    ? DecimalAmount::parse($validated['maximum_discount'])
-                    : null,
-                usageLimit: isset($validated['usage_limit']) ? (int) $validated['usage_limit'] : null,
-                perAccountLimit: isset($validated['per_account_limit'])
-                    ? (int) $validated['per_account_limit']
-                    : null,
-            );
-        } catch (InvalidArgumentException $exception) {
-            throw ValidationException::withMessages(['code' => $exception->getMessage()]);
-        }
-
-        Inertia::flash('toast', ['type' => 'success', 'message' => __('billing.coupons.created')]);
-
-        return back();
-    }
-
-    public function withdrawCoupon(Request $request, string $coupon): RedirectResponse
-    {
-        $actor = $this->actor($request);
-
-        abort_unless(BillingSettingsPolicy::canManage($actor), 403);
-
-        $record = Coupon::query()->where('public_id', $coupon)->firstOrFail();
-
-        $this->coupons->withdraw($actor, $record);
-
-        Inertia::flash('toast', ['type' => 'success', 'message' => __('billing.coupons.closed')]);
 
         return back();
     }

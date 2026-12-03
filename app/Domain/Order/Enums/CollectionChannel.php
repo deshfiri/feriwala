@@ -17,7 +17,7 @@ enum CollectionChannel: string
     /** Staff confirmed the cash collected on delivery. */
     case Cod = 'cod';
 
-    /** The customer paid Feriwala's gateway and the payment was verified. */
+    /** The customer paid Banij's gateway and the payment was verified. */
     case PlatformGateway = 'platform_gateway';
 
     /** The customer paid the Partner's own gateway: the Partner holds the money. */
@@ -38,7 +38,7 @@ enum CollectionChannel: string
     }
 
     /**
-     * Whether Feriwala holds the money, so a Partner's profit can be paid out of it.
+     * Whether Banij holds the money, so a Partner's profit can be paid out of it.
      */
     public function feriwalaHoldsTheMoney(): bool
     {

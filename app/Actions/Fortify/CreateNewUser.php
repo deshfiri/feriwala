@@ -25,7 +25,7 @@ use Illuminate\Validation\ValidationException;
 use Laravel\Fortify\Contracts\CreatesNewUsers;
 
 /**
- * Registers a Feriwala account (§5.1 step one, §5.2).
+ * Registers a Banij account (§5.1 step one, §5.2).
  *
  * Registration only opens the account — it does not activate it. The new account
  * starts at {@see AccountStatus::Registered} and must still verify, choose a
@@ -146,7 +146,7 @@ class CreateNewUser implements CreatesNewUsers
              * the commercial funnel — KYC, package, activation payment — runs
              * against the account rather than against them.
              *
-             * Somebody Feriwala hires as platform staff gets no account, which
+             * Somebody Banij hires as platform staff gets no account, which
              * is why this belongs to registration rather than to User::create.
              */
             $account = BusinessAccount::create([

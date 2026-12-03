@@ -8,7 +8,7 @@ use Illuminate\Support\Str;
 return [
 
     'title' => 'Store Orders',
-    'partner_description' => 'Orders placed on your storefronts. You can follow every step; confirming, packing and dispatching are done by Feriwala.',
+    'partner_description' => 'Orders placed on your storefronts. You can follow every step; confirming, packing and dispatching are done by Banij.',
     'admin_description' => 'Orders from every Partner storefront. Each can take only its next step.',
     'search' => 'Search by order or storefront reference',
     'timeline' => 'Progress',
@@ -66,7 +66,7 @@ return [
         'summary_empty' => 'Add a product to see the price.',
         'discount' => 'Discount',
         'discount_label' => 'Discount (optional)',
-        'discount_help' => 'Taken off the goods and shared across the products. It comes out of your own earnings; the delivery charge is Feriwala\'s and is added as shown.',
+        'discount_help' => 'Taken off the goods and shared across the products. It comes out of your own earnings; the delivery charge is Banij\'s and is added as shown.',
         'subtotal' => 'Subtotal',
         'delivery' => 'Delivery',
         'tax' => 'Tax',
@@ -88,7 +88,7 @@ return [
         'confirm' => 'Confirm order',
         'resend' => 'Send a new code',
     ],
-    'by' => ['staff' => 'Feriwala staff', 'system' => 'System'],
+    'by' => ['staff' => 'Banij staff', 'system' => 'System'],
     'courier' => ['courier_booked' => 'Courier Booked', 'picked_up' => 'Picked Up', 'in_transit' => 'In Transit', 'out_for_delivery' => 'Out for Delivery'],
     'nav' => 'Store Orders',
     // The one status a Partner reads, from placement to the customer's door.

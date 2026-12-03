@@ -5,6 +5,7 @@ use App\Domain\Catalog\Models\Category;
 use App\Domain\Catalog\Models\Product;
 use App\Domain\Catalog\Models\ProductMedia;
 use App\Domain\Catalog\Models\ProductVariant;
+use App\Http\Controllers\Api\Storefront\V1\TrackingController;
 use App\Http\Controllers\Erp\WebsiteIntegrationController;
 use Database\Seeders\RolesAndPermissionsSeeder;
 use Illuminate\Http\UploadedFile;
@@ -89,7 +90,11 @@ describe('nothing outside a signed-in form writes the catalogue', function () {
          * reads the catalogue and writes only delivery records, which
          * WebhookDeliveryTest proves; named with the controller it must stay on.
          */
-        $outbound = ['websites.sync.store' => WebsiteIntegrationController::class];
+        $outbound = [
+            'websites.sync.store' => WebsiteIntegrationController::class,
+            // Records that an advertising platform fetched this website's product feed; writes no catalogue.
+            'storefront.v1.tracking.feeds' => TrackingController::class,
+        ];
 
         $importRoutes = collect(Route::getRoutes()->getRoutes())
             ->reject(fn (RoutingRoute $route) => ($outbound[(string) $route->getName()] ?? null) === $route->getControllerClass())

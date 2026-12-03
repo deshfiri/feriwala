@@ -22,6 +22,7 @@ import type { CredentialRow } from '@/components/website-credential-list';
 import type { WebhookRow } from '@/components/website-webhook-summary';
 import { useConfirm } from '@/hooks/use-confirm';
 import { useTranslation } from '@/hooks/use-translation';
+import ReasonTextarea from '@/components/forms/reason-textarea';
 
 /** What the server answers, once, to connecting a store or rotating its token. */
 export type ConnectedStore = {
@@ -278,7 +279,8 @@ export default function ConnectStore({
                                                     'website.connect.disconnect_reason',
                                                 )}
                                             </label>
-                                            <Input
+                                            <ReasonTextarea
+                                                context="store_disconnect"
                                                 id="disconnect-reason"
                                                 name="reason"
                                                 minLength={5}

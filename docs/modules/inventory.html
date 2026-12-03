@@ -15,7 +15,7 @@
     <h2>Purpose</h2>
     <p>Spec §19 and §19.1 require stock that cannot be oversold, that has an explanation for every change, and that is shared consistently across all partner websites. This module holds three separate pools of units, each with the same discipline (a movement between buckets, written with the figures it explains):</p>
     <ul>
-        <li><strong>Central stock</strong> (<code>stock_items</code>): Feriwala's warehouse stock, per warehouse and per stockable unit (the product, or each variation). Written only by platform staff and by order/return flows.</li>
+        <li><strong>Central stock</strong> (<code>stock_items</code>): Banij's warehouse stock, per warehouse and per stockable unit (the product, or each variation). Written only by platform staff and by order/return flows.</li>
         <li><strong>Partner stock</strong> (<code>partner_stock_items</code>, D34): the units a Partner bought through paid wholesale orders. A storefront sells from this; central stock is not read for it, except for a Non-Conditional account (below).</li>
         <li><strong>Supplier offer stock</strong> (owned by the <a href="supplier.html">Supplier</a> module) which uses the same reservation lifecycle through <code>StockReservations::reserveFromSupplier()</code>.</li>
     </ul>

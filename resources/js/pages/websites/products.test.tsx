@@ -128,7 +128,6 @@ const baseProps = {
         created_at: '2026-09-16T10:00:00+06:00',
     },
     filters: { search: null, status: null, category: null },
-    categories: [],
     statuses: [
         { value: 'selected', label: 'Selected' },
         { value: 'published', label: 'Published' },

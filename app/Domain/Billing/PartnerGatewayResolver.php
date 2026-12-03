@@ -63,13 +63,13 @@ class PartnerGatewayResolver
     }
 
     /**
-     * The driver for any payment: Feriwala's own for a Platform payment, and for a
+     * The driver for any payment: Banij's own for a Platform payment, and for a
      * Partner-owned one the driver bound to the exact credentials it was started
      * with.
      *
      * The one place a payment finds its gateway after it exists. Initiation,
      * verification, the browser return, the notification and reconciliation all
-     * come here, so none of them can reach a Partner payment through Feriwala's
+     * come here, so none of them can reach a Partner payment through Banij's
      * credentials, or through the Storefront's current ones.
      *
      * @throws GatewayUnavailable when a Partner payment's frozen version is not available

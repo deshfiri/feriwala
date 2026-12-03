@@ -75,7 +75,7 @@ export default function BulkReleaseAllocationsDialog({
                                             {t('inventory.allocations.reason')}
                                         </Label>
                                         <ReasonTextarea
-                                            context="stock"
+                                            context="stock_release"
                                             id="bulk-release-reason"
                                             name="reason"
                                             rows={3}

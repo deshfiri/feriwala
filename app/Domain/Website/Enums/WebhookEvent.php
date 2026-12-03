@@ -48,6 +48,18 @@ enum WebhookEvent: string
      */
     case WebsiteUpdated = 'website.updated';
 
+    /*
+     * An online payment of a website order moved (D41) — through the payment
+     * hub or the earlier flow alike. Additive to v1 (§8).
+     */
+    case PaymentPending = 'payment.pending';
+    case PaymentConfirmed = 'payment.confirmed';
+    case PaymentFailed = 'payment.failed';
+    case PaymentCancelled = 'payment.cancelled';
+    case PaymentExpired = 'payment.expired';
+    case PaymentRefunded = 'payment.refunded';
+    case PaymentPartiallyRefunded = 'payment.partially_refunded';
+
     /**
      * Whether a delivery of this event is about one selected product, and so
      * decides that product's synchronisation status (P5-7).

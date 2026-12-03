@@ -2,15 +2,16 @@
 
 namespace App\Http\Resources\Mobile\Websites;
 
+use App\Domain\Website\Queries\WebsiteOverview;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\JsonResource;
 
 /**
  * One of the account's websites as a row in its list.
  *
- * Built from {@see \App\Domain\Website\Queries\WebsiteOverview::summary()}, the
+ * Built from {@see WebsiteOverview::summary()}, the
  * array the web list shows. The registrar and the hosting provider are
- * Feriwala's suppliers and never appear.
+ * Banij's suppliers and never appear.
  *
  * @property array<string, mixed> $resource
  */

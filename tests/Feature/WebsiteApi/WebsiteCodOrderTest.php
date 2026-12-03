@@ -95,7 +95,9 @@ beforeEach(function () {
         PackageFeature::ProductPublishLimit->value => null,
     ]);
 
-    $this->website = Website::factory()->forAccount($this->account)->active()->create();
+    // The SMS code is the shop's own choice and off by default (2e5d81e7):
+    // this shop has switched it on, which is what these tests are about.
+    $this->website = Website::factory()->forAccount($this->account)->active()->create(['sms_verification_enabled' => true]);
 
     [$this->credential, $this->secret] = storefrontCredential($this->website, [
         CredentialScope::OrdersWrite, CredentialScope::OrdersRead,

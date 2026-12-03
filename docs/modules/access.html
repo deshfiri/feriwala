@@ -13,7 +13,7 @@
     <p class="lead">Who may do what on the platform. The module owns the closed permission catalogue, the 21 fixed platform roles, custom roles and permissions, platform-staff management, and the sensitive-action escalation rules. It is the vocabulary every policy in the codebase speaks.</p>
 
     <h2>Purpose</h2>
-    <p>Feriwala's own staff (admins, KYC reviewers, finance, and so on) are governed by role-based access control built on <code>spatie/laravel-permission</code> (§32, D2). Permissions are named <code>&lt;module&gt;.&lt;action&gt;</code>, for example <code>withdrawal.approve</code> or <code>kyc.view_kyc_documents</code>. Roles are bundles of permissions held by a <code>User</code> who has <strong>no business account membership</strong>.</p>
+    <p>Banij's own staff (admins, KYC reviewers, finance, and so on) are governed by role-based access control built on <code>spatie/laravel-permission</code> (§32, D2). Permissions are named <code>&lt;module&gt;.&lt;action&gt;</code>, for example <code>withdrawal.approve</code> or <code>kyc.view_kyc_documents</code>. Roles are bundles of permissions held by a <code>User</code> who has <strong>no business account membership</strong>.</p>
     <p>This module implements §32.1 (the roles), §32.2 (the verbs and the escalation for sensitive actions), §31.3 (one data-scope decision for pages, exports and APIs) and the Role and Permission management and Platform Staff management features. Business-side roles (owner, manager, staff) are a different scope and live in the <a href="account.html">Account module</a>.</p>
     <p>Users: <strong>Super Admin</strong> and holders of <code>access.*</code> manage roles and staff; every other module's policies read the catalogue.</p>
 

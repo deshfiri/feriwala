@@ -2,6 +2,8 @@
 
 namespace App\Domain\Order\Actions;
 
+use App\Domain\Notification\Enums\WebsiteNotificationEvent;
+use App\Domain\Notification\Website\SendWebsiteOrderNotification;
 use App\Domain\Order\Enums\OrderStatus;
 use App\Domain\Order\Enums\UnpaidOrderCancellation;
 use App\Domain\Order\Models\Order;
@@ -9,6 +11,7 @@ use App\Domain\Order\Models\OrderStatusChange;
 use App\Domain\Website\Actions\PublishWebsiteEvent;
 use App\Domain\Website\Enums\WebhookEvent;
 use App\Domain\Website\Models\Website;
+use App\Domain\Website\Tracking\Actions\TrackOrderLifecycle;
 
 /**
  * Tell a website its order moved (contract §7.1, §7.3, P5-23).
@@ -65,6 +68,16 @@ class AnnounceWebsiteOrderStatus
         }
 
         $this->announceConfirmation($website, $order, $change, $data);
+
+        // The shop's advertising and analytics platforms hear of it too, after commit.
+        app(TrackOrderLifecycle::class)->moved($order, $change->new_status);
+
+        // And the customer, by the email and SMS the shop switched on (D42), after commit.
+        $moment = WebsiteNotificationEvent::forStatus($change->new_status);
+
+        if ($moment !== null) {
+            SendWebsiteOrderNotification::dispatch($order->id, $moment->value)->afterCommit();
+        }
     }
 
     /**

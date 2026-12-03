@@ -31,9 +31,9 @@ use Illuminate\Database\Eloquent\Model;
  * never recorded does not appear.
  *
  * **What a partner may see of it.** Each entry says what changed, when, and
- * which kind of party moved it — the partner, Feriwala staff, the system, the
+ * which kind of party moved it — the partner, Banij staff, the system, the
  * external store, or a courier. A member of the partner's own business is named;
- * a Feriwala staff member is not. Only notes written for the account holder
+ * a Banij staff member is not. Only notes written for the account holder
  * are shown: internal notes and reasons stay with the platform.
  */
 class OrderTimeline

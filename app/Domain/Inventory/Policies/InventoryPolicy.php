@@ -15,7 +15,7 @@ use Illuminate\Auth\Access\AuthorizationException;
  * Who may read and change central stock (§19).
  *
  * §19: "Only the Admin or an Authorized User can directly modify Central stock."
- * Central stock is Feriwala's, like the catalogue it counts, so the same two
+ * Central stock is Banij's, like the catalogue it counts, so the same two
  * questions are asked in the same order:
  *
  *   1. **Is this person a regular user?** Anybody who belongs to a business

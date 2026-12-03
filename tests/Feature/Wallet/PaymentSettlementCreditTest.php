@@ -23,7 +23,7 @@ use Illuminate\Support\Facades\Log;
  * §26.3).
  *
  * Two purposes put money into a wallet. The other ten are money paid *to*
- * Feriwala, and crediting a wallet for one of those would hand back what was
+ * Banij, and crediting a wallet for one of those would hand back what was
  * just charged. The gateway will send the same IPN several times, so "exactly
  * once" is the other half of this.
  */
@@ -169,7 +169,7 @@ describe('exactly once (§26.4)', function () {
 describe('what is not wallet money', function () {
     it('does not credit a wallet for an activation payment', function () {
         /*
-         * An activation fee is money paid *to* Feriwala. Turning every settled
+         * An activation fee is money paid *to* Banij. Turning every settled
          * payment into wallet credit would refund the fee at the moment it was
          * charged.
          */

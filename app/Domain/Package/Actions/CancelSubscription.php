@@ -31,7 +31,7 @@ use RuntimeException;
  *
  * A reason is recorded. An account holder cancelling gives one for support to
  * read; an administrator cancelling gives one because it will be questioned.
- * It is never shown back to the account as though Feriwala had written it.
+ * It is never shown back to the account as though Banij had written it.
  *
  * The move goes through the status machine, so a term that has already ended,
  * been superseded or been cancelled is refused rather than cancelled twice.

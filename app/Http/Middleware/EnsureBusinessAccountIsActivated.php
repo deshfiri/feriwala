@@ -13,7 +13,7 @@ use Symfony\Component\HttpFoundation\Response;
  *
  * Applied to the **business ERP only**. Administration is governed by identity
  * status plus a platform permission and never reaches this class, which is what
- * lets a Feriwala staff member work the KYC queue without owning a business
+ * lets a Banij staff member work the KYC queue without owning a business
  * account, completing commercial KYC, or paying an activation fee.
  *
  * That is not a bypass. A suspended staff member still loses the admin panel —
@@ -111,7 +111,7 @@ class EnsureBusinessAccountIsActivated
 
         /*
          * Somebody with no account at all is not half-way through onboarding.
-         * They are an invitee waiting to join a business, or Feriwala's own
+         * They are an invitee waiting to join a business, or Banij's own
          * staff — and the activation stepper 403s without an account, so
          * sending them there turned "you cannot see this page" into "you cannot
          * use the product" (D23).

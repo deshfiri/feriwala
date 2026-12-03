@@ -2,21 +2,28 @@ import { Head, Link } from '@inertiajs/react';
 import { ShoppingBag } from 'lucide-react';
 import DataTable from '@/components/data-table/data-table';
 import MoneyAmount from '@/components/money-amount';
-import PageContainer from '@/components/page-container';
 import PageHeader from '@/components/page-header';
 import EmptyState from '@/components/states/empty-state';
 import StatusPill from '@/components/status-pill';
+import WebsiteWorkspace from '@/components/website-workspace';
 import { Button } from '@/components/ui/button';
 import { useTableQuery } from '@/hooks/use-table-query';
 import { useTranslation } from '@/hooks/use-translation';
 import { orderPaymentTone } from '@/lib/website-order';
-import { index as websitesIndex, show as websiteShow } from '@/routes/websites';
+import { index as websitesIndex } from '@/routes/websites';
 import { show as orderShow } from '@/routes/websites/orders';
 import type { Column, Paginator } from '@/types';
 import type { WebsiteOrderRow } from '@/types/website-order';
 
 type Props = {
-    website: { id: string; name: string };
+    website: {
+        id: string;
+        name: string;
+        host?: string;
+        status?: string;
+        status_label?: string;
+        unread_messages?: number;
+    };
     orders: Paginator<WebsiteOrderRow>;
     filters: { search: string | null; status: string | null };
     statuses: { value: string; label: string }[];
@@ -131,19 +138,12 @@ export default function WebsiteOrders({
         <>
             <Head title={t('website.orders.title')} />
 
-            <PageContainer>
+            <WebsiteWorkspace website={website} current="orders">
                 <PageHeader
                     title={t('website.orders.title')}
                     description={t('website.orders.description', {
                         website: website.name,
                     })}
-                    actions={
-                        <Button variant="ghost" size="sm" asChild>
-                            <Link href={websiteShow(website.id)}>
-                                {website.name}
-                            </Link>
-                        </Button>
-                    }
                 />
 
                 <DataTable
@@ -210,7 +210,7 @@ export default function WebsiteOrders({
                         />
                     }
                 />
-            </PageContainer>
+            </WebsiteWorkspace>
         </>
     );
 }

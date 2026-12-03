@@ -16,7 +16,7 @@ use App\Domain\Order\Models\OrderStatusChange;
  * and for how much, how long the stock is held, and the customer-facing
  * timeline — the public notes only, never a staff note or a hold's reason.
  *
- * Nothing of Feriwala's side: no cost, no wholesale price, no margin, no
+ * Nothing of Banij's side: no cost, no wholesale price, no margin, no
  * warehouse, no reservation beyond when it runs out (D12).
  */
 class WebsiteOrderPayload
@@ -56,10 +56,15 @@ class WebsiteOrderPayload
                 'variant' => $item->variant_label,
                 'quantity' => $item->quantity,
                 'unit_price' => $item->unit_price->jsonSerialize(),
+                // Before the discount, as the subtotal counts it.
+                'line_subtotal' => $item->line_subtotal->jsonSerialize(),
                 'line_total' => $item->line_total->jsonSerialize(),
             ])->all(),
             'payment' => [
                 'method' => $order->isCashOnDelivery() ? 'cod' : 'online',
+                // Additive (D41): the payment's own id and status, for `GET /payments/{id}`.
+                'id' => $payment?->public_id,
+                'status' => $payment?->status->value,
                 'state' => OrderPaymentState::forOrder($order)?->value,
                 'gateway' => $payment?->gateway,
                 'expires_at' => $payment?->expires_at?->toIso8601String(),

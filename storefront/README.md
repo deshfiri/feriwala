@@ -1,6 +1,6 @@
-# Feriwala storefront
+# Banij storefront
 
-A customer-facing shop for one Feriwala partner website, built on **Laravel 13** (PHP 8.3+, MySQL).
+A customer-facing shop for one Banij partner website, built on **Laravel 13** (PHP 8.3+, MySQL).
 It speaks to the ERP only through the frozen storefront API
 ([contract v1](../requirements/05-storefront-api-contract.md)).
 

@@ -5,6 +5,7 @@ namespace App\Domain\Order\Data;
 use App\Domain\Billing\Data\DeliveryChargeResolution;
 use App\Domain\Tax\Data\TaxBreakdown;
 use App\Domain\Tax\Data\TaxCharge;
+use App\Domain\Website\Models\WebsiteCoupon;
 use App\Support\Money\Currency;
 use App\Support\Money\Money;
 
@@ -31,6 +32,8 @@ readonly class WebsiteOrderQuote
         public Money $total,
         /** Where `$delivery` came from, frozen onto the order; null until a delivery location is known. */
         public ?DeliveryChargeResolution $deliveryCharge = null,
+        /** The partner's coupon the discount comes from, when it comes from one (D44). */
+        public ?WebsiteCoupon $coupon = null,
     ) {}
 
     /**
@@ -99,6 +102,8 @@ readonly class WebsiteOrderQuote
                 'sku' => $line->sku,
                 'quantity' => $line->quantity,
                 'unit_price' => $line->unitPrice->jsonSerialize(),
+                // Before the discount, as the subtotal counts it.
+                'line_subtotal' => $line->subtotal->jsonSerialize(),
                 'line_total' => $line->total()->jsonSerialize(),
             ], $this->lines),
             'subtotal' => $this->subtotal->jsonSerialize(),

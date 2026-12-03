@@ -10,8 +10,8 @@ use Illuminate\Http\Request;
  *     canonical_request =
  *         <HTTP-METHOD>                  \n
  *         <path + sorted query string>   \n
- *         <X-Feriwala-Timestamp>         \n
- *         <X-Feriwala-Nonce>             \n
+ *         <X-Banij-Timestamp>            \n
+ *         <X-Banij-Nonce>                \n
  *         <hex sha256 of the raw body; empty string hashed when there is none>
  *
  *     signature = hex(HMAC-SHA256(secret, canonical_request))
@@ -29,11 +29,19 @@ class RequestSignature
 {
     public const HEADER_AUTHORIZATION = 'Authorization';
 
-    public const HEADER_TIMESTAMP = 'X-Feriwala-Timestamp';
+    public const HEADER_TIMESTAMP = 'X-Banij-Timestamp';
 
-    public const HEADER_NONCE = 'X-Feriwala-Nonce';
+    /** The earlier name, still read when the Banij one is absent (storefronts not updated yet). */
+    public const LEGACY_HEADER_TIMESTAMP = 'X-Feriwala-Timestamp';
 
-    public const SCHEME = 'Feriwala-HMAC-SHA256';
+    public const HEADER_NONCE = 'X-Banij-Nonce';
+
+    public const LEGACY_HEADER_NONCE = 'X-Feriwala-Nonce';
+
+    public const SCHEME = 'Banij-HMAC-SHA256';
+
+    /** The earlier scheme name, still accepted from storefronts not updated yet. */
+    public const LEGACY_SCHEME = 'Feriwala-HMAC-SHA256';
 
     /**
      * The canonical request for a set of parts.
@@ -66,8 +74,8 @@ class RequestSignature
             $request->getMethod(),
             $request->getPathInfo(),
             is_string($rawQuery) ? $rawQuery : '',
-            (string) $request->header(self::HEADER_TIMESTAMP, ''),
-            (string) $request->header(self::HEADER_NONCE, ''),
+            self::timestampOf($request),
+            self::nonceOf($request),
             (string) $request->getContent(),
         );
     }
@@ -106,12 +114,13 @@ class RequestSignature
      */
     public static function parseAuthorization(?string $header): ?array
     {
-        if ($header === null || ! str_starts_with($header, self::SCHEME.' ')) {
+        if ($header === null) {
             return null;
         }
 
+        // Banij's scheme, or the earlier name a storefront not updated yet still sends.
         $matched = preg_match(
-            '/^'.preg_quote(self::SCHEME, '/').' Credential=(wsk_[0-9A-Z]{26}), Signature=([0-9a-fA-F]{64})$/',
+            '/^(?:'.preg_quote(self::SCHEME, '/').'|'.preg_quote(self::LEGACY_SCHEME, '/').') Credential=(wsk_[0-9A-Z]{26}), Signature=([0-9a-fA-F]{64})$/',
             $header,
             $parts,
         );
@@ -125,6 +134,18 @@ class RequestSignature
     public static function authorization(string $keyId, string $signature): string
     {
         return self::SCHEME.' Credential='.$keyId.', Signature='.$signature;
+    }
+
+    /** The request's timestamp: X-Banij-Timestamp, else the earlier X-Feriwala-Timestamp. */
+    public static function timestampOf(Request $request): string
+    {
+        return (string) ($request->header(self::HEADER_TIMESTAMP) ?? $request->header(self::LEGACY_HEADER_TIMESTAMP, ''));
+    }
+
+    /** The request's nonce: X-Banij-Nonce, else the earlier X-Feriwala-Nonce. */
+    public static function nonceOf(Request $request): string
+    {
+        return (string) ($request->header(self::HEADER_NONCE) ?? $request->header(self::LEGACY_HEADER_NONCE, ''));
     }
 
     protected static function sortedQuery(string $rawQuery): string

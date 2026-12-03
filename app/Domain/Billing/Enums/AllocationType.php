@@ -71,7 +71,7 @@ enum AllocationType: string
     }
 
     /**
-     * Whether this component is revenue Feriwala earns.
+     * Whether this component is revenue Banij earns.
      *
      * A wallet deposit is not: it remains the partner's money, held on their
      * behalf, and counting it as revenue would overstate earnings and
