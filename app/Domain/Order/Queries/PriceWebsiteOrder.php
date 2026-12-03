@@ -2,6 +2,7 @@
 
 namespace App\Domain\Order\Queries;
 
+use App\Domain\Billing\DeliveryWeightSettings;
 use App\Domain\Billing\Exceptions\DeliveryChargeRefused;
 use App\Domain\Billing\OrderDeliveryCharges;
 use App\Domain\Catalog\Enums\SalesChannel;
@@ -9,6 +10,7 @@ use App\Domain\Catalog\Models\Product;
 use App\Domain\Catalog\Models\ProductVariant;
 use App\Domain\Catalog\ProductEligibility;
 use App\Domain\Catalog\PurchasedProducts;
+use App\Domain\Location\Models\AddressArea;
 use App\Domain\Location\Models\BdLocation;
 use App\Domain\Order\Data\WebsiteCouponClaim;
 use App\Domain\Order\Data\WebsiteOrderLine;
@@ -39,9 +41,8 @@ use Carbon\CarbonImmutable;
  *     applies, its window included ({@see WebsiteProduct::sellingPrice()}) —
  *     and is taxed per line at the rule in force for the product.
  *
- * Delivery is one charge per order, Inside Dhaka or Outside Dhaka by the
- * delivery address's canonical district ({@see OrderDeliveryCharges}, D37),
- * taxed as a fee. Without a delivery location the goods are priced and the
+ * Delivery is one charge per order, by the zone the delivery address is in and
+ * what the order weighs ({@see OrderDeliveryCharges}, D37, D46), taxed as a fee. Without a delivery location the goods are priced and the
  * delivery is not: the quote says so, and placement refuses it. An address
  * with no resolvable district, or an area with no rate, is refused -- never
  * charged nothing. A coupon the partner made for this website takes its
@@ -55,6 +56,7 @@ class PriceWebsiteOrder
         protected ProductEligibility $eligibility,
         protected PurchasedProducts $purchased,
         protected OrderDeliveryCharges $deliveryCharges,
+        protected DeliveryWeightSettings $weights,
         protected TaxEngine $tax,
         protected WebsiteCouponDiscount $coupons,
     ) {}
@@ -63,11 +65,11 @@ class PriceWebsiteOrder
      * @param  array<int, array{sku: string, quantity: int}>  $items
      * @param  Money|null  $discount  a seller's discount on the goods, shared across the lines; none for a storefront's own order
      * @param  WebsiteCouponClaim|null  $coupon  a coupon code the customer typed; never together with a seller's discount
-     * @param  BdLocation|null  $deliveryLocation  where the order goes (any level at or below its district); null prices the goods only
+     * @param  BdLocation|AddressArea|null  $deliveryLocation  where the order goes (an area, or any older place at or below its district); null prices the goods only
      *
      * @throws WebsiteOrderRefused
      */
-    public function quote(Website $website, array $items, ?CarbonImmutable $at = null, ?Money $discount = null, ?BdLocation $deliveryLocation = null, ?WebsiteCouponClaim $coupon = null): WebsiteOrderQuote
+    public function quote(Website $website, array $items, ?CarbonImmutable $at = null, ?Money $discount = null, BdLocation|AddressArea|null $deliveryLocation = null, ?WebsiteCouponClaim $coupon = null): WebsiteOrderQuote
     {
         $at ??= CarbonImmutable::now();
         $currency = Currency::tryFrom($website->currency_code) ?? Currency::BDT;
@@ -113,13 +115,13 @@ class PriceWebsiteOrder
 
         $charges = array_map(fn (WebsiteOrderLine $line) => $line->tax, $lines);
 
-        // One delivery charge per order, whatever the number of products or
-        // pieces: Inside or Outside Dhaka by the address's district (D37).
+        // One delivery charge per order, by the address's zone, plus the zone's
+        // extra per kilogram on a heavy order (D37, D46).
         $deliveryCharge = null;
 
         if ($lines !== [] && $deliveryLocation !== null) {
             try {
-                $deliveryCharge = $this->deliveryCharges->forLocation($deliveryLocation, $currency, $at);
+                $deliveryCharge = $this->deliveryCharges->forLocation($deliveryLocation, $currency, $at, $this->weightOf($lines));
             } catch (DeliveryChargeRefused $refused) {
                 throw WebsiteOrderRefused::fromDeliveryCharge($refused);
             }
@@ -228,6 +230,24 @@ class PriceWebsiteOrder
             tax: $tax,
             total: $subtotal->minus($discount)->plus($delivery)->plus($tax->addedTotal()),
         );
+    }
+
+    /**
+     * What the order weighs: each product's own weight times its quantity. A
+     * product with none recorded counts as what staff set for such products.
+     *
+     * @param  array<int, WebsiteOrderLine>  $lines
+     */
+    protected function weightOf(array $lines): int
+    {
+        $grams = 0;
+
+        foreach ($lines as $line) {
+            $each = ($line->variant ?? $line->product)->logistics()->unitWeightGrams() ?? $this->weights->defaultItemGrams();
+            $grams += $line->quantity * max(0, $each);
+        }
+
+        return $grams;
     }
 
     protected function priced(WebsiteProduct $selection, Product $product, ?ProductVariant $variant, string $sku, int $quantity, Money $unitPrice, CarbonImmutable $at): WebsiteOrderLine

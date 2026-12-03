@@ -77,7 +77,6 @@ import { index as paymentLog } from '@/routes/admin/payments';
 import { index as referralCommissions } from '@/routes/admin/referral-commissions';
 import { index as referralSettings } from '@/routes/admin/referral-settings';
 import { index as adminCases } from '@/routes/admin/cases';
-import { index as deliveryCharges } from '@/routes/admin/delivery-charges';
 import { index as partnerCases } from '@/routes/cases';
 import { index as myDamages } from '@/routes/damages';
 import { index as roles } from '@/routes/admin/roles';
@@ -147,6 +146,10 @@ export function useNavigation(): {
 
     // The one Returns, Exchanges & Damages workspace is for whoever may see any
     // of the three kinds of case (D35).
+    // Prices are the billing permission's; the rest is delivery settings'.
+    const canSeeDelivery = Boolean(
+        permissions['delivery_settings.view'] || permissions['payment.view'],
+    );
     const canWorkCases = Boolean(
         permissions['return.view'] ||
         permissions['exchange.view'] ||
@@ -529,17 +532,13 @@ export function useNavigation(): {
                       ]
                     : []),
 
-                ...(permissions['order.view'] ||
-                canWorkCases ||
-                permissions['payment.view']
+                ...(permissions['order.view'] || canWorkCases
                     ? [
                           {
                               title: t('nav.sections.orders'),
                               href: permissions['order.view']
                                   ? adminOrders()
-                                  : canWorkCases
-                                    ? adminCases()
-                                    : deliveryCharges(),
+                                  : adminCases(),
                               icon: ClipboardList,
                               items: [
                                   ...(permissions['order.view']
@@ -565,18 +564,6 @@ export function useNavigation(): {
                                             {
                                                 title: t('nav.cases'),
                                                 href: adminCases(),
-                                            },
-                                        ]
-                                      : []),
-                                  // The one delivery charge per order that
-                                  // checkout adds; same permission as Billing.
-                                  ...(permissions['payment.view']
-                                      ? [
-                                            {
-                                                title: t(
-                                                    'nav.delivery_charges',
-                                                ),
-                                                href: deliveryCharges(),
                                             },
                                         ]
                                       : []),
@@ -859,8 +846,7 @@ export function useNavigation(): {
                       ]
                     : []),
 
-                ...(permissions['courier.view'] ||
-                permissions['delivery_settings.view']
+                ...(permissions['courier.view'] || canSeeDelivery
                     ? [
                           {
                               title: t('nav.sections.shipments_delivery'),
@@ -877,7 +863,7 @@ export function useNavigation(): {
                                             },
                                         ]
                                       : []),
-                                  ...(permissions['delivery_settings.view']
+                                  ...(canSeeDelivery
                                       ? [
                                             {
                                                 title: t(

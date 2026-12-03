@@ -501,6 +501,24 @@ children of `parent`. Each area is `{ id, type, name: { en, bn }, has_children }
 `404`. The same for every website, so it may be cached for an hour. Delivery is still charged at the
 flat per-package fee whatever area is chosen.
 
+**District → Area (additive, D46).** What a storefront asks for now; the directory above stays for
+storefronts made before it.
+
+```
+GET  /delivery/districts                        scope: catalog:read
+GET  /delivery/district-areas      ?district=   scope: catalog:read
+GET  /delivery/zones                            scope: catalog:read
+```
+
+- A district is `{ id, name: { en, bn }, zone, aliases }`, its `id` as in the directory (`district:30:26`).
+- An area is `{ id, name: { en, bn }, zone, aliases, replaces }`; `id` is like `area:26:savar`, and `replaces`
+  is the directory's id of the same place, or `null`. `aliases` are other spellings to search by. An
+  unknown district is `404`.
+- `zone` is `inside_dhaka`, `sub_dhaka` or `outside_dhaka`. It is for showing only: the quote decides.
+- `zones` lists each zone with its label and charges.
+- An `area:` id is accepted wherever an area id is: `delivery.area_id` and `shipping_address.area_id`.
+- `website.updated` is sent when a charge, zone or area changes. An answer may be kept for an hour.
+
 ---
 
 ## 6. Endpoints — storefront writes to ERP
@@ -630,6 +648,9 @@ Dhaka or Outside Dhaka rate, chosen by the district of `shipping_address.area_id
   `charge` and `is_free`. No rule identifier is ever returned.
 - An area with no rate configured is refused, at quote and at order, with the existing
   `409 website_not_accepting_orders` and the detail `"reason": "delivery_not_configured"`.
+- **D46:** the area decides one of three zones, so `area.code` may also be `sub_dhaka`. `delivery` gains
+  `base` and `weight { grams, included_grams, extra_kg, per_kg, charge }`; `weight` is `null` when the order adds nothing for its
+  weight. `charge` and `totals.shipping` include it.
 - A rate that changes between quote and order is caught by `price_mismatch` with the fresh
   `authoritative` figures (§6.1.1); the order is never placed at a figure the customer did not see.
 

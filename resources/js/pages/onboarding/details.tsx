@@ -1,9 +1,9 @@
 import { Head, useForm } from '@inertiajs/react';
 import type { FormEvent } from 'react';
 import OnboardingApplicationController from '@/actions/App/Http/Controllers/Erp/OnboardingApplicationController';
-import LocationPicker, {
-    type LocationChain,
-} from '@/components/address-book/location-picker';
+import AreaPicker, {
+    type AddressPlace,
+} from '@/components/address-book/area-picker';
 import FormField from '@/components/forms/form-field';
 import NativeSelect from '@/components/forms/native-select';
 import SubmitButton from '@/components/forms/submit-button';
@@ -15,14 +15,14 @@ import PageContainer from '@/components/page-container';
 import SectionCard from '@/components/section-card';
 import { Input } from '@/components/ui/input';
 import { useTranslation } from '@/hooks/use-translation';
-import { children, divisions } from '@/routes/locations';
+import { areas, districts } from '@/routes/locations';
 
 type Option = { value: string; label: string };
 
 type BdAddress = {
     detailed_address: string;
     postcode: string | null;
-    location: LocationChain;
+    location: AddressPlace;
 };
 
 type Props = {
@@ -49,18 +49,16 @@ type Props = {
     correction: { feedback: string | null } | null;
 };
 
-const divisionsUrl = divisions.url();
-const childrenUrl = (
-    parentType: 'division' | 'district' | 'upazila',
-    parentSourceId: string,
-) => children.url([parentType, parentSourceId]);
+const districtsUrl = districts.url();
+// Stable on purpose: the picker refetches whenever this changes.
+const areasUrl = (district: string) => areas.url({ query: { district } });
 
 /**
  * Onboarding step 5 (D39): who the owner is, as on their ID, and where they live.
  *
  * Name, mobile, email and country come filled in from registration. A changed
  * mobile is verified again before anything else. A Bangladeshi residence is
- * picked from the structured location list; anywhere else is typed.
+ * picked from the district and area list; anywhere else is typed.
  */
 export default function OnboardingDetails({
     details,
@@ -77,10 +75,7 @@ export default function OnboardingDetails({
         country: details.country,
         nationality: details.nationality ?? details.country,
         date_of_birth: details.date_of_birth ?? '',
-        division_id: details.bd_address?.location.division?.id ?? '',
-        district_id: details.bd_address?.location.district?.id ?? '',
-        upazila_id: details.bd_address?.location.upazila?.id ?? '',
-        union_id: details.bd_address?.location.union?.id ?? '',
+        area_id: details.bd_address?.location.area?.id ?? '',
         detailed_address: details.bd_address?.detailed_address ?? '',
         postcode:
             details.bd_address?.postcode ??
@@ -93,14 +88,7 @@ export default function OnboardingDetails({
     const errors = form.errors as Record<string, string>;
     const inBangladesh = form.data.country === 'BD';
 
-    const setPlace = (chain: LocationChain) =>
-        form.setData({
-            ...form.data,
-            division_id: chain.division?.id ?? '',
-            district_id: chain.district?.id ?? '',
-            upazila_id: chain.upazila?.id ?? '',
-            union_id: chain.union?.id ?? '',
-        });
+    const setPlace = (area: string) => form.setData('area_id', area);
 
     const save = (event: FormEvent) => {
         event.preventDefault();
@@ -277,17 +265,12 @@ export default function OnboardingDetails({
                         <div className="space-y-4">
                             {inBangladesh ? (
                                 <>
-                                    <LocationPicker
+                                    <AreaPicker
                                         initial={details.bd_address?.location}
-                                        divisionsUrl={divisionsUrl}
-                                        childrenUrl={childrenUrl}
+                                        districtsUrl={districtsUrl}
+                                        areasUrl={areasUrl}
                                         onChange={setPlace}
-                                        errors={{
-                                            division_id: errors.division_id,
-                                            district_id: errors.district_id,
-                                            upazila_id: errors.upazila_id,
-                                            union_id: errors.union_id,
-                                        }}
+                                        error={errors.area_id}
                                     />
                                     {text(
                                         'detailed_address',

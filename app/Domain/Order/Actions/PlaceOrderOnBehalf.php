@@ -4,6 +4,7 @@ namespace App\Domain\Order\Actions;
 
 use App\Domain\Audit\Actions\RecordAuditLog;
 use App\Domain\Audit\Data\AuditEntry;
+use App\Domain\Location\Models\AddressArea;
 use App\Domain\Location\Models\BdLocation;
 use App\Domain\Order\Data\WebsiteOrderQuote;
 use App\Domain\Order\Data\WebsiteOrderSubmission;
@@ -46,7 +47,7 @@ class PlaceOrderOnBehalf
      *
      * @throws WebsiteOrderRefused
      */
-    public function quote(Website $website, array $items, ?Money $discount = null, ?BdLocation $deliveryLocation = null): WebsiteOrderQuote
+    public function quote(Website $website, array $items, ?Money $discount = null, BdLocation|AddressArea|null $deliveryLocation = null): WebsiteOrderQuote
     {
         return $this->pricing->quote($website, $this->normalised($items), null, $discount, $deliveryLocation);
     }
@@ -55,7 +56,7 @@ class PlaceOrderOnBehalf
      * @param  array{name: string, mobile: string, email?: string|null}  $customer
      * @param  array<string, string|null>  $shippingAddress
      * @param  array<int, array{sku: string, quantity: int}>  $items
-     * @param  BdLocation|null  $deliveryLocation  the address's district, from its validated location chain (D37)
+     * @param  BdLocation|AddressArea|null  $deliveryLocation  the address's area, or its district from a validated older chain (D37, D46)
      * @param  Money|null  $shownTotal  the total the Partner was shown; only compared, never used to price
      * @return array{0: Order, 1: bool} the order, and whether this call placed it
      *
@@ -70,7 +71,7 @@ class PlaceOrderOnBehalf
         string $idempotencyKey,
         ?string $note = null,
         ?Money $discount = null,
-        ?BdLocation $deliveryLocation = null,
+        BdLocation|AddressArea|null $deliveryLocation = null,
         ?Money $shownTotal = null,
     ): array {
         $mobile = $this->mobiles->normalise($customer['mobile']);

@@ -1,9 +1,9 @@
 import { Head, Link, useForm } from '@inertiajs/react';
 import { useState, type FormEvent } from 'react';
 import OnboardingApplicationController from '@/actions/App/Http/Controllers/Erp/OnboardingApplicationController';
-import LocationPicker, {
-    type LocationChain,
-} from '@/components/address-book/location-picker';
+import AreaPicker, {
+    type AddressPlace,
+} from '@/components/address-book/area-picker';
 import FormField from '@/components/forms/form-field';
 import NativeSelect from '@/components/forms/native-select';
 import SubmitButton from '@/components/forms/submit-button';
@@ -18,7 +18,7 @@ import { Checkbox } from '@/components/ui/checkbox';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { useTranslation } from '@/hooks/use-translation';
-import { children, divisions } from '@/routes/locations';
+import { areas, districts } from '@/routes/locations';
 
 type Props = {
     business: {
@@ -34,7 +34,7 @@ type Props = {
         address: {
             detailed_address: string;
             postcode: string | null;
-            location: LocationChain;
+            location: AddressPlace;
         } | null;
     };
     personal: { mobile: string | null; email: string };
@@ -43,11 +43,9 @@ type Props = {
     correction: { feedback: string | null } | null;
 };
 
-const divisionsUrl = divisions.url();
-const childrenUrl = (
-    parentType: 'division' | 'district' | 'upazila',
-    parentSourceId: string,
-) => children.url([parentType, parentSourceId]);
+const districtsUrl = districts.url();
+// Stable on purpose: the picker refetches whenever this changes.
+const areasUrl = (district: string) => areas.url({ query: { district } });
 
 /**
  * Onboarding step 6 (D39): only what is needed to establish the online store.
@@ -74,10 +72,7 @@ export default function OnboardingBusiness({
         use_personal_email: business.use_personal_email,
         email: business.email,
         has_address: business.has_address,
-        division_id: business.address?.location.division?.id ?? '',
-        district_id: business.address?.location.district?.id ?? '',
-        upazila_id: business.address?.location.upazila?.id ?? '',
-        union_id: business.address?.location.union?.id ?? '',
+        area_id: business.address?.location.area?.id ?? '',
         detailed_address: business.address?.detailed_address ?? '',
         postcode: business.address?.postcode ?? '',
     });
@@ -87,14 +82,7 @@ export default function OnboardingBusiness({
             ? null
             : `${form.data.domain_name.trim().toLowerCase()}${form.data.domain_extension}`;
 
-    const setPlace = (chain: LocationChain) =>
-        form.setData({
-            ...form.data,
-            division_id: chain.division?.id ?? '',
-            district_id: chain.district?.id ?? '',
-            upazila_id: chain.upazila?.id ?? '',
-            union_id: chain.union?.id ?? '',
-        });
+    const setPlace = (area: string) => form.setData('area_id', area);
 
     const save = (event: FormEvent) => {
         event.preventDefault();
@@ -311,17 +299,12 @@ export default function OnboardingBusiness({
                             )}
                             {form.data.has_address && (
                                 <>
-                                    <LocationPicker
+                                    <AreaPicker
                                         initial={business.address?.location}
-                                        divisionsUrl={divisionsUrl}
-                                        childrenUrl={childrenUrl}
+                                        districtsUrl={districtsUrl}
+                                        areasUrl={areasUrl}
                                         onChange={setPlace}
-                                        errors={{
-                                            division_id: errors.division_id,
-                                            district_id: errors.district_id,
-                                            upazila_id: errors.upazila_id,
-                                            union_id: errors.union_id,
-                                        }}
+                                        error={errors.area_id}
                                     />
                                     <FormField
                                         label={t(

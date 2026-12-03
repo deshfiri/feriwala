@@ -1,6 +1,6 @@
 import { Form } from '@inertiajs/react';
 import InputError from '@/components/input-error';
-import LocationPicker from '@/components/address-book/location-picker';
+import AreaPicker from '@/components/address-book/area-picker';
 import type {
     AddressFormAction,
     AddressRow,
@@ -36,19 +36,16 @@ export default function AddressDialog({
     types,
     address,
     form,
-    divisionsUrl,
-    childrenUrl,
+    districtsUrl,
+    areasUrl,
 }: {
     open: boolean;
     onOpenChange: (open: boolean) => void;
     types: string[];
     address?: AddressRow;
     form: AddressFormAction;
-    divisionsUrl: string;
-    childrenUrl: (
-        parentType: 'division' | 'district' | 'upazila',
-        parentSourceId: string,
-    ) => string;
+    districtsUrl: string;
+    areasUrl: (district: string) => string;
 }) {
     const { t } = useTranslation();
     const isEditing = address !== undefined;
@@ -127,11 +124,11 @@ export default function AddressDialog({
                                 </div>
                             </div>
 
-                            <LocationPicker
+                            <AreaPicker
                                 initial={address?.location}
-                                errors={errors}
-                                divisionsUrl={divisionsUrl}
-                                childrenUrl={childrenUrl}
+                                error={errors.area_id}
+                                districtsUrl={districtsUrl}
+                                areasUrl={areasUrl}
                             />
 
                             <div className="grid gap-2">

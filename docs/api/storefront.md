@@ -43,6 +43,10 @@ Separate budgets for reads, writes and other calls, per credential and per websi
 
 Webhooks: new stores are registered at `https://<shop>/webhooks/banij-api`; stores connected earlier keep `https://<shop>/webhook/banij-api` or `https://<shop>/webhooks/feriwala` (never rewritten). Every storefront answers both addresses with the same signed payload and the same `X-Banij-*` signature headers.
 
+## Where an order goes, and what delivery costs
+
+`GET /delivery/districts`, then `GET /delivery/district-areas?district=<id>`, give the District → Area list. Send the area's `id` as `delivery.area_id` in the quote and `shipping_address.area_id` in the order. Banij works out the zone (Inside Dhaka, Sub-Dhaka, Outside Dhaka), the charge and any weight charge, and refuses an order whose total does not match. `GET /delivery/zones` lists the zones and their charges. `GET /delivery/areas` (division → district → upazila) still works for storefronts made before this. Contract §5.5.
+
 ## Cancelling an order
 
 `POST /orders/{order}/cancellation` (`orders:write`, idempotent) is the customer cancelling on the storefront, any time before dispatch. Stock held for the order is released. An unpaid order answers with `status: "cancelled"`; a paid one with `status: "refund_pending"`, where the refund process takes over. Once dispatched it answers `409 order_not_cancellable` and follows the return process instead.

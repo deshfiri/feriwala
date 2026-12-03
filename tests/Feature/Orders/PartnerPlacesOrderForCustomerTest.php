@@ -6,6 +6,7 @@ use App\Domain\Billing\Enums\DeliveryArea;
 use App\Domain\Billing\Enums\FeeType;
 use App\Domain\Billing\Models\FeeRule;
 use App\Domain\Inventory\Models\Warehouse;
+use App\Domain\Location\Models\AddressArea;
 use App\Domain\Location\Models\BdLocation;
 use App\Domain\Order\Enums\OrderSource;
 use App\Domain\Order\Enums\OrderStatus;
@@ -218,6 +219,30 @@ describe('the delivery charge (D37)', function () {
 
         // A district that does not belong to the division picked is refused.
         partnerOrderTestQuote($this->geo['chattogram'], $this->geo['dhaka_division'])->assertJsonValidationErrors('district_id');
+    });
+
+    it('quotes and places by an area of the address list alone (D46)', function () {
+        deliveryTestRate(FeeType::CustomerDeliverySubDhaka, '100.00');
+        AddressArea::query()->create(['area_key' => 'area:26:savar', 'district_id' => $this->geo['dhaka']->id, 'name_en' => 'Savar', 'zone' => 'sub_dhaka']);
+
+        $this->actingAs($this->partner)->postJson(route('store-orders.quote'), [
+            'storefront' => $this->website->public_id,
+            'items' => [['sku' => $this->selection->product->sku, 'quantity' => 2]],
+            'area_id' => 'area:26:savar',
+        ])->assertOk()
+            ->assertJsonPath('data.delivery.amount', '100.00')
+            ->assertJsonPath('data.delivery_area.code', 'sub_dhaka');
+
+        $body = array_diff_key(partnerOrderTestBody(), array_flip(['division_id', 'district_id', 'upazila_id', 'union_id']));
+
+        $this->actingAs($this->partner)->post(route('store-orders.store'), [...$body, 'area_id' => 'area:26:nowhere'])->assertSessionHasErrors('area_id');
+        $this->actingAs($this->partner)->post(route('store-orders.store'), [...$body, 'area_id' => 'area:26:savar'])->assertSessionHasNoErrors();
+
+        $order = partnerOrderTestOrders()->sole();
+
+        expect($order->delivery_area)->toBe(DeliveryArea::SubDhaka)
+            ->and($order->total->toDecimal())->toBe('5300.00')
+            ->and($order->shipping_address)->toMatchArray(['city' => 'Savar', 'district' => 'Dhaka', 'area_id' => 'area:26:savar']);
     });
 
     it('shows and charges a rate set to zero as free delivery', function () {

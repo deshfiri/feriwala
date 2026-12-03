@@ -12,7 +12,11 @@ import StatusPill from '@/components/status-pill';
 import { Button } from '@/components/ui/button';
 import { useTranslation } from '@/hooks/use-translation';
 import { index } from '@/routes/addresses';
-import { children, divisions } from '@/routes/locations';
+import { areas, districts } from '@/routes/locations';
+
+const districtsUrl = districts.url();
+// Stable on purpose: the picker refetches whenever this changes.
+const areasUrl = (district: string) => areas.url({ query: { district } });
 
 export default function ErpAddressesIndex({
     addresses,
@@ -87,9 +91,6 @@ export default function ErpAddressesIndex({
                                         address.location_snapshot.district?.[
                                             locale === 'bn' ? 'bn' : 'en'
                                         ],
-                                        address.location_snapshot.division?.[
-                                            locale === 'bn' ? 'bn' : 'en'
-                                        ],
                                     ]
                                         .filter(Boolean)
                                         .join(', ')}
@@ -145,10 +146,8 @@ export default function ErpAddressesIndex({
                 onOpenChange={setCreating}
                 types={types}
                 form={AddressController.store.form()}
-                divisionsUrl={divisions.url()}
-                childrenUrl={(parentType, parentSourceId) =>
-                    children.url([parentType, parentSourceId])
-                }
+                districtsUrl={districtsUrl}
+                areasUrl={areasUrl}
             />
 
             {editing && (
@@ -161,10 +160,8 @@ export default function ErpAddressesIndex({
                     types={types}
                     address={editing}
                     form={AddressController.update.form(editing.id)}
-                    divisionsUrl={divisions.url()}
-                    childrenUrl={(parentType, parentSourceId) =>
-                        children.url([parentType, parentSourceId])
-                    }
+                    districtsUrl={districtsUrl}
+                    areasUrl={areasUrl}
                 />
             )}
 

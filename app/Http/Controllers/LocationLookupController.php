@@ -3,13 +3,14 @@
 namespace App\Http\Controllers;
 
 use App\Domain\Location\Enums\BdLocationType;
+use App\Domain\Location\Queries\AddressDirectory;
 use App\Domain\Location\Queries\BdLocationChildren;
 use Illuminate\Http\JsonResponse;
+use Illuminate\Http\Request;
 
 /**
- * The Bangladesh location directory's cached child lookups, behind the
- * cascading Division -> District -> Upazila -> Union select every address
- * form uses (§39: never the whole directory in one page).
+ * Where an address is chosen from: the District → Area list every address form
+ * uses (D46), and the older Division -> District -> Upazila -> Union lookups.
  *
  * Registered once under the `web` guard (`routes/web.php`) and once under
  * `auth:supplier` (`routes/supplier.php`) — the same controller class either
@@ -17,7 +18,26 @@ use Illuminate\Http\JsonResponse;
  */
 class LocationLookupController extends Controller
 {
-    public function __construct(protected BdLocationChildren $children) {}
+    public function __construct(
+        protected BdLocationChildren $children,
+        protected AddressDirectory $directory,
+    ) {}
+
+    /** The districts an address is chosen from (D46). */
+    public function districts(): JsonResponse
+    {
+        return response()->json(['data' => $this->directory->districts()]);
+    }
+
+    /** The areas of one of them. */
+    public function areas(Request $request): JsonResponse
+    {
+        $areas = $this->directory->areas($request->string('district')->toString());
+
+        abort_if($areas === null, 404);
+
+        return response()->json(['data' => $areas]);
+    }
 
     public function divisions(): JsonResponse
     {

@@ -3,6 +3,7 @@
 namespace App\Domain\Order\Data;
 
 use App\Domain\Inventory\Enums\ReservationKind;
+use App\Domain\Location\Models\AddressArea;
 use App\Domain\Location\Models\BdLocation;
 use App\Domain\Website\Data\WebsiteCustomerDetails;
 use App\Support\Money\Money;
@@ -42,10 +43,10 @@ readonly class WebsiteOrderSubmission
         public ?Money $sellerDiscount = null,
         /**
          * The address's structured location, already resolved from its canonical
-         * id (never its text). The delivery charge is priced from its district
-         * (D37); without one the order is refused.
+         * id (never its text). The delivery charge is priced from its zone
+         * (D37, D46); without one the order is refused.
          */
-        public ?BdLocation $deliveryLocation = null,
+        public BdLocation|AddressArea|null $deliveryLocation = null,
     ) {}
 
     public function isCashOnDelivery(): bool

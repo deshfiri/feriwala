@@ -33,6 +33,7 @@ return [
         'contact_mobile' => 'Contact mobile',
         'division' => 'Division',
         'district' => 'District',
+        'area' => 'Area',
         'upazila' => 'Thana / Upazila',
         'union' => 'Union',
         'detailed_address' => 'Detailed address',
@@ -40,7 +41,15 @@ return [
         'postcode' => 'Postcode',
     ],
 
+    'errors' => [
+        'area' => 'Choose an area from the list.',
+    ],
+
     'select' => [
+        'search' => 'Type to search…',
+        'nothing' => 'Nothing found',
+        'loading' => 'Loading…',
+        'district_first' => 'Choose the district first',
         'placeholder' => 'Select…',
         'none' => 'None',
     ],

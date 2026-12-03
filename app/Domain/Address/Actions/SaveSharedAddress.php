@@ -5,6 +5,7 @@ namespace App\Domain\Address\Actions;
 use App\Domain\Address\Enums\AddressOwnerType;
 use App\Domain\Address\Enums\AddressStatus;
 use App\Domain\Address\Models\SharedAddress;
+use App\Domain\Location\Models\AddressArea;
 use App\Domain\Location\Models\BdLocation;
 use App\Domain\Location\Rules\ValidBdLocationHierarchy;
 use Illuminate\Database\DatabaseManager;
@@ -34,18 +35,20 @@ class SaveSharedAddress
         string $contactMobile,
         int $divisionId,
         int $districtId,
-        int $upazilaId,
+        ?int $upazilaId,
         ?int $unionId,
         string $detailedAddress,
         ?string $landmark,
         ?string $postcode,
         bool $makeDefault = false,
         ?SharedAddress $existing = null,
+        /** The area of the address list it is in (D46); an older address has an upazila instead. */
+        ?int $areaId = null,
     ): SharedAddress {
         $address = $this->database->transaction(function () use (
             $ownerType, $ownerId, $type, $contactName, $contactMobile,
             $divisionId, $districtId, $upazilaId, $unionId,
-            $detailedAddress, $landmark, $postcode, $existing,
+            $detailedAddress, $landmark, $postcode, $existing, $areaId,
         ) {
             $attributes = [
                 'owner_type' => $ownerType->value,
@@ -57,10 +60,11 @@ class SaveSharedAddress
                 'district_id' => $districtId,
                 'upazila_id' => $upazilaId,
                 'union_id' => $unionId,
+                'area_id' => $areaId,
                 'detailed_address' => $detailedAddress,
                 'landmark' => $landmark,
                 'postcode' => $postcode,
-                'location_snapshot' => $this->resolveSnapshot($divisionId, $districtId, $upazilaId, $unionId),
+                'location_snapshot' => $this->resolveSnapshot($divisionId, $districtId, $upazilaId, $unionId, $areaId),
             ];
 
             if ($existing !== null) {
@@ -89,7 +93,7 @@ class SaveSharedAddress
     /**
      * @return array<string, array{en: string, bn: string}|null>
      */
-    protected function resolveSnapshot(int $divisionId, int $districtId, int $upazilaId, ?int $unionId): array
+    protected function resolveSnapshot(int $divisionId, int $districtId, ?int $upazilaId, ?int $unionId, ?int $areaId): array
     {
         $ids = array_values(array_filter([$divisionId, $districtId, $upazilaId, $unionId]));
         $locations = BdLocation::query()->whereIn('id', $ids)->get()->keyBy('id');
@@ -105,11 +109,16 @@ class SaveSharedAddress
             return ['en' => $location->name_en, 'bn' => $location->name_bn];
         };
 
+        // An area stands where the upazila stood, so every screen and app that
+        // reads an address reads it; `area` says it came from the address list.
+        $area = $areaId === null ? null : AddressArea::query()->findOrFail($areaId)->names();
+
         return [
             'division' => $describe($divisionId),
             'district' => $describe($districtId),
-            'upazila' => $describe($upazilaId),
+            'upazila' => $area ?? $describe($upazilaId),
             'union' => $describe($unionId),
+            ...($area === null ? [] : ['area' => $area]),
         ];
     }
 }

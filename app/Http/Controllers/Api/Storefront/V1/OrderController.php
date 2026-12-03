@@ -326,8 +326,8 @@ class OrderController extends StorefrontController
         $shipping = $this->address($input['shipping_address']);
 
         // The structured delivery area, kept beside the address. It is what the
-        // delivery charge is priced from (D37): its district decides Inside or
-        // Outside Dhaka. An order without one is refused at pricing.
+        // delivery charge is priced from (D37): the zone it is in decides it (D46).
+        // An order without one is refused at pricing.
         $location = null;
 
         if (isset($input['shipping_address']['area_id'])) {

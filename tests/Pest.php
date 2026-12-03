@@ -16,6 +16,7 @@ use App\Domain\Bank\Models\BdBankBranch;
 use App\Domain\Billing\Actions\ConfigurePartnerGatewayAvailability;
 use App\Domain\Billing\Actions\SavePartnerGateway;
 use App\Domain\Billing\Enums\AllocationType;
+use App\Domain\Billing\Enums\DeliveryArea;
 use App\Domain\Billing\Enums\FeeType;
 use App\Domain\Billing\Enums\PaymentPurpose;
 use App\Domain\Billing\Enums\PaymentStatus;
@@ -43,6 +44,7 @@ use App\Domain\Inventory\PartnerStock;
 use App\Domain\Kyc\Enums\KycStatus;
 use App\Domain\Kyc\Models\KycSubmission;
 use App\Domain\Location\Enums\BdLocationType;
+use App\Domain\Location\Models\AddressDistrict;
 use App\Domain\Location\Models\BdLocation;
 use App\Domain\Location\Queries\DeliveryAreas;
 use App\Domain\Order\Actions\PlaceWebsiteOrder;
@@ -997,8 +999,8 @@ function deliveryTestRate(FeeType $type, string $amount, ?CarbonInterface $from 
 }
 
 /**
- * Real-shaped geography for the Inside / Outside Dhaka rule (D37): Dhaka
- * division with Dhaka district (natural key 26) and its Dhaka North City
+ * Real-shaped geography for the delivery zones (D37, D46): Dhaka division with
+ * Dhaka district (natural key 26, put in the Inside Dhaka zone) and its Dhaka North City
  * Corporation upazila, Gazipur -- another district of Dhaka division -- and
  * Chattogram district in another division.
  *
@@ -1019,6 +1021,8 @@ function deliveryTestDhakaGeography(): array
     $dhakaDivision = $place(BdLocationType::Division, '30', 'Dhaka', null);
     $dhaka = $place(BdLocationType::District, '26', 'Dhaka', $dhakaDivision);
     $chattogramDivision = $place(BdLocationType::Division, '20', 'Chattogram', null);
+
+    AddressDistrict::query()->create(['district_id' => $dhaka->id, 'name_en' => 'Dhaka', 'name_bn' => 'ঢাকা', 'zone' => DeliveryArea::InsideDhaka]);
 
     return [
         'dhaka_division' => $dhakaDivision,
