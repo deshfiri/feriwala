@@ -2368,3 +2368,20 @@ above. The wholesale base cost and the top-up mechanism from that amendment stan
   Delivered settles supplier payables, the delivery success fee and the reseller's delivered half).
 - A hold, a cancellation, a failed delivery or a return is not a step. Those stay under "Hold, cancel or
   report a problem", which opens the former track form.
+
+## D49 — Stores update themselves from Banij (2026-12-03) — **extends D32**
+
+**Instructed by the Project Owner on 2026-12-03.** D32 stays: every Owner's storefront is its own
+installation, with its own hosting, domain and credentials.
+
+- **One page**: Admin → Websites → Store updates. A Super Admin, with a fresh two-step code, updates a test
+  store, then all stores: 10, then 100, then the rest. It stops by itself when stores have trouble.
+- **Signed versions.** A version is made from GitHub, signed with a key kept outside Banij and every store.
+  Banij cannot make one; a store takes none without the signature.
+- **Banij says when, never what.** It asks a store, signed with that store's own token, to look. The store
+  asks over its own connection which version is meant for it.
+- **A store is never left broken.** It checks itself, copies its data, swaps whole folders, and goes back by
+  itself if its pages fail or the new version does not start. It never retries by itself.
+- **Nothing of the shop's is touched**: `.env`, data, uploads, logs. A store whose files were changed is left alone.
+- **Database changes only add.** Going back puts the files back, not the tables.
+- **Old and new together.** A store from before this needs one update by hand; the API additions are optional.

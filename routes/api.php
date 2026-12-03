@@ -14,6 +14,8 @@ use App\Http\Controllers\Api\Storefront\V1\ProductController;
 use App\Http\Controllers\Api\Storefront\V1\ReturnController;
 use App\Http\Controllers\Api\Storefront\V1\SiteController;
 use App\Http\Controllers\Api\Storefront\V1\TrackingController;
+use App\Http\Controllers\Api\Storefront\V1\UpdateController as StorefrontUpdateController;
+use App\Http\Controllers\Api\StoreReleaseController;
 use Illuminate\Support\Facades\Route;
 
 /*
@@ -49,10 +51,19 @@ Route::prefix('storefront/v1')
             ->middleware('storefront.log')
             ->name('health');
 
-        Route::middleware(['storefront.log', 'storefront.auth', 'storefront.host'])->group(function () {
+        Route::middleware(['storefront.log', 'storefront.auth', 'storefront.host', 'storefront.version'])->group(function () {
             Route::get('connection', ConnectionController::class)
                 ->middleware('storefront.rate:other')
                 ->name('connection');
+
+            // The storefront's own updates (D49, additive). Every store may ask:
+            // what it gets is only ever what Banij means it to have.
+            Route::middleware('storefront.rate:other')->group(function () {
+                Route::get('updates', [StorefrontUpdateController::class, 'show'])->name('updates.show');
+                Route::get('updates/{version}/chunks/{piece}', [StorefrontUpdateController::class, 'chunk'])
+                    ->whereNumber('piece')->name('updates.chunk');
+                Route::post('updates/report', [StorefrontUpdateController::class, 'report'])->name('updates.report');
+            });
 
             Route::middleware(['storefront.rate:read', 'storefront.scope:catalog:read'])->group(function () {
                 // How to present this website (D30, contract §5.4).
@@ -157,6 +168,16 @@ Route::prefix('storefront/v1')
             });
         });
     });
+
+/*
+ * A new storefront version arriving from where it is built (D49). Signed, not
+ * signed in: nothing is taken without a genuine signature.
+ */
+Route::prefix('store-releases')->name('store-releases.')->middleware('throttle:600,1')->group(function () {
+    Route::post('/', [StoreReleaseController::class, 'store'])->name('store');
+    Route::put('{version}/chunks/{piece}', [StoreReleaseController::class, 'chunk'])->whereNumber('piece')->name('chunk');
+    Route::post('{version}/complete', [StoreReleaseController::class, 'complete'])->name('complete');
+});
 
 /*
  * The mobile app's API, v1 (`routes/mobile.php`, docs/api/mobile.md).

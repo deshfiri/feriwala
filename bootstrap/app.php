@@ -23,6 +23,7 @@ use App\Http\Middleware\SetLocale;
 use App\Http\Middleware\Storefront\AuthenticateStorefrontRequest;
 use App\Http\Middleware\Storefront\LimitStorefrontRate;
 use App\Http\Middleware\Storefront\LogStorefrontRequest;
+use App\Http\Middleware\Storefront\RecordStorefrontVersion;
 use App\Http\Middleware\Storefront\ReplayStorefrontWrite;
 use App\Http\Middleware\Storefront\RequireStorefrontScope;
 use App\Http\Middleware\Storefront\VerifyStorefrontHost;
@@ -148,6 +149,7 @@ return Application::configure(basePath: dirname(__DIR__))
             'storefront.log' => LogStorefrontRequest::class,
             'storefront.auth' => AuthenticateStorefrontRequest::class,
             'storefront.host' => VerifyStorefrontHost::class,
+            'storefront.version' => RecordStorefrontVersion::class,
             'storefront.rate' => LimitStorefrontRate::class,
             'storefront.scope' => RequireStorefrontScope::class,
             'storefront.idempotent' => ReplayStorefrontWrite::class,
