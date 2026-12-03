@@ -119,6 +119,7 @@ return [
     'supplier_withdrawals' => 'Supplier withdrawals',
     'shipments' => 'Shipments',
     'delivery_settings' => 'Delivery settings',
+    'fraud_protection' => 'Fraud protection',
     'sourcing_groups' => 'Sourcing groups',
     'add_account' => 'Add Partner',
     'add_supplier' => 'Add Supplier',

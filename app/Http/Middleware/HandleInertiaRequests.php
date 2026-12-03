@@ -10,6 +10,7 @@ use App\Domain\Account\StaffAllowance;
 use App\Domain\Notification\Events\NotificationsChanged;
 use App\Domain\Notification\Queries\RecentNotifications;
 use App\Domain\Package\Entitlements;
+use App\Domain\Risk\RiskSettings;
 use App\Domain\Settings\Branding;
 use App\Domain\Supplier\Models\Supplier;
 use App\Models\User;
@@ -174,6 +175,10 @@ class HandleInertiaRequests extends Middleware
         // everyone, Super Admin included.
         [PermissionModule::DeliverySettings, PermissionAction::View],
 
+        // Fraud protection under Orders (D47). A Partner sees a customer's history on
+        // their own orders and holds none of this.
+        [PermissionModule::FraudProtection, PermissionAction::View],
+
         // Three more links gated on abilities that were never shipped (found
         // by NavigationPermissionsTest): Shipments, Integrations and the
         // account verification settings.
@@ -272,6 +277,10 @@ class HandleInertiaRequests extends Middleware
             ],
             'translations' => fn () => $this->translations(App::getLocale()),
             'permissions' => fn () => $this->navigationPermissions($user),
+
+            // Whether an order's "Check customer history" is offered (D47): always
+            // to staff, to a Partner while staff leave it on. The route refuses.
+            'customerHistory' => fn () => $user !== null && ($user->businessAccount === null || app(RiskSettings::class)->on('partner_history')),
 
             /*
              * The header bell (§33.2, D20).

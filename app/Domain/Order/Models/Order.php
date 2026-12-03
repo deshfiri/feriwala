@@ -23,6 +23,7 @@ use App\Domain\Order\Enums\OrderSource;
 use App\Domain\Order\Enums\OrderStatus;
 use App\Domain\Order\Enums\OrderStatusChangeSource;
 use App\Domain\Order\Enums\WholesalePaymentModel;
+use App\Domain\Risk\Models\OrderRiskAssessment;
 use App\Domain\Website\Models\Website;
 use App\Domain\Website\Models\WebsiteCustomer;
 use App\Domain\Wholesale\Models\Cart;
@@ -107,6 +108,7 @@ use LogicException;
  * @property-read BusinessAccount $businessAccount
  * @property-read User|null $placedBy
  * @property-read Website|null $website
+ * @property-read OrderRiskAssessment|null $riskAssessment
  * @property-read WebsiteCustomer|null $websiteCustomer
  * @property-read Cart|null $cart
  * @property-read Payment|null $payment
@@ -178,6 +180,16 @@ class Order extends Model
     public function referencePrefix(): ReferencePrefix
     {
         return ReferencePrefix::Order;
+    }
+
+    /**
+     * What fraud protection worked out about it (D47), once it has looked.
+     *
+     * @return HasOne<OrderRiskAssessment, $this>
+     */
+    public function riskAssessment(): HasOne
+    {
+        return $this->hasOne(OrderRiskAssessment::class);
     }
 
     /**

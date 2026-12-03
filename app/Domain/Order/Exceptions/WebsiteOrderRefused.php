@@ -195,6 +195,27 @@ class WebsiteOrderRefused extends RuntimeException
         ]);
     }
 
+    /**
+     * Fraud protection (D47). The answer is the same whoever is blocked and
+     * whatever blocked them, and never names an order the customer already has.
+     */
+    public static function customerBlocked(): self
+    {
+        return new self(422, 'order_not_accepted', 'This order cannot be taken online. Please contact the shop.');
+    }
+
+    /** The same customer ordered the same things here moments ago. */
+    public static function repeatedOrder(): self
+    {
+        return new self(409, 'repeated_order', 'This customer placed the same order a few minutes ago.');
+    }
+
+    /** Not 429: a storefront retries a 429 by itself, and this answer will not change. */
+    public static function tooManyOrders(): self
+    {
+        return new self(422, 'too_many_orders', 'Too many orders in a short time. Please try again later or contact the shop.');
+    }
+
     public static function keyReused(): self
     {
         return new self(409, 'idempotency_key_reused', 'This idempotency key was already used for a different order.');

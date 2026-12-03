@@ -118,6 +118,7 @@ class PlaceOrderOnBehalf
             customerNote: $note,
             sellerDiscount: $quote->discount->isPositive() ? $quote->discount : null,
             deliveryLocation: $deliveryLocation,
+            isManual: true,
         );
 
         [$order, $placed] = $this->orders->handle($website, $submission);

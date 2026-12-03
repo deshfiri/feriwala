@@ -24,6 +24,7 @@ use App\Domain\Order\Exceptions\StoreOrderRefused;
 use App\Domain\Order\Exceptions\WebsiteOrderRefused;
 use App\Domain\Order\Models\Order;
 use App\Domain\Order\Queries\WebsiteOrderPayload;
+use App\Domain\Risk\Data\ClientSignals;
 use App\Domain\Website\Api\StorefrontError;
 use App\Domain\Website\Data\WebsiteCustomerDetails;
 use App\Domain\Website\Models\OrderTrackingContext;
@@ -363,6 +364,7 @@ class OrderController extends StorefrontController
             couponCode: $input['coupon_code'] ?? null,
             customerNote: $input['customer_note'] ?? null,
             deliveryLocation: $location,
+            client: ClientSignals::from($input['client'] ?? null),
         );
     }
 
@@ -563,6 +565,7 @@ class OrderController extends StorefrontController
             'customer_note' => ['nullable', 'string', 'max:1000'],
         ],
             VisitorContext::rules('tracking'),
+            ClientSignals::rules('client'),
             $money('items.*.unit_price'),
             $money('totals.subtotal'),
             $money('totals.discount'),

@@ -555,6 +555,13 @@ quote and order is caught there. It refuses what `POST /orders` refuses, with th
 `quantity_not_allowed`, `payment_method_unavailable`; a repeated BPC or an unknown `area_id` is
 `422 validation_failed`. It spends the read rate-limit budget.
 
+**Fraud protection (additive, D47).** `POST /orders` takes an optional `client` object — `ip`, `user_agent`,
+`device_id` (16 to 64 letters, digits, `-` or `_`: a random code in the shop's own cookie) — for the
+customer's browser, not the shop's server. Leave `ip` out when the shop cannot know it. What is not valid is
+ignored. Three more refusals, none of which may be retried by itself: `422 order_not_accepted` (this customer
+cannot order online), `409 repeated_order` (the same order moments ago), `422 too_many_orders`. A placed or
+confirmed order may answer `status: "on_hold"` while a person checks it; `order.status_changed` follows.
+
 **Coupons (additive, D44).** `coupon_code` is a code the partner made for this website, in any letter
 case. `customer_mobile` is optional, used only to check a limit per customer, and never kept. The answer
 carries `coupon` (`{code, discount}`, or null) and the same amount in `discount`. Send the code again as

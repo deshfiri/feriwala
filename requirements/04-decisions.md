@@ -2327,3 +2327,32 @@ above. The wholesale base cost and the top-up mechanism from that amendment stan
   `GET /delivery/areas`; the old Savar, Dhamrai and Keraniganj are Sub-Dhaka there too. A new storefront on an
   older Banij falls back to the older selects.
 - **The audit changes nothing by itself.** It marks areas for staff (`NOTICE.md`).
+
+## D47 — Fraud protection and customer history (2026-12-03)
+
+**Instructed by the Project Owner on 2026-12-03.**
+
+- **One system for every shop.** Protection runs where an order reaches Banij, so every storefront, old or
+  new, is covered by the same rules. Staff set them on one page: Orders → Fraud protection.
+- **One switch, off until staff turn it on.** While off, orders are taken exactly as before and nothing
+  about a visitor is kept. Every rule has its own switch and figures.
+- **OTP is reused, not rebuilt.** Each website keeps its own switch; the fraud page lists them all. The
+  rules for every website (always, never) still win.
+- **Refusing.** The same order again within minutes, and too many orders from one number, device or IP.
+  The answer never tells about an order the number already has. A shop's own retry is never refused, and
+  nor is an order a partner enters by hand.
+- **Score and hold.** Each order gets 0 to 100 from the signs found. A high-risk order is held: its stock
+  stays set aside, and it goes on or is cancelled when somebody decides. Orders already paid are held only
+  if staff choose so.
+- **Blacklist and whitelist.** Staff list a number, IP or device for every shop. A partner lists numbers for
+  their own shops only. A trusted customer is never refused or held.
+- **Courier records** come only from services the courier or provider offers, with Banij's own
+  account: Steadfast and Pathao directly; RedX and Carrybee through BD Courier, because neither publishes
+  a customer check. No courier panel is read by a robot. What a courier did not say is shown as unknown.
+- **Privacy.** Numbers, IPs and devices are kept as keyed hashes, a masked IP and a browser name; IP and
+  device are forgotten after the days staff set. Courier answers are kept 30 days. Every check and decision
+  is in the activity log, without the number.
+- **Partner isolation.** A partner sees only their own orders with a customer. Signs from other shops are
+  one plain sentence with no number, shop or order. Fraud permissions are never given to a business.
+- **Old and new work together.** A storefront from before this sends no visitor details and shows its
+  general message when an order is refused. A new storefront on an older Banij sends details that are ignored.

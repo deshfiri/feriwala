@@ -33,6 +33,7 @@ use App\Domain\Order\Models\OrderItem;
 use App\Domain\Order\Queries\PriceWebsiteOrder;
 use App\Domain\Order\WebsiteCheckoutRules;
 use App\Domain\Package\Entitlements;
+use App\Domain\Risk\Actions\ProtectWebsiteOrder;
 use App\Domain\Website\Actions\RecordWebsiteCustomer;
 use App\Domain\Website\CheckoutVerification;
 use App\Domain\Website\Models\Website;
@@ -103,6 +104,7 @@ class PlaceWebsiteOrder
         protected RecordPaymentLog $paymentLogs,
         protected PartnerStockSingleWarehouse $singleWarehouse,
         protected PartnerLotWarehouseScope $lotScope,
+        protected ProtectWebsiteOrder $protection,
     ) {}
 
     /**
@@ -179,24 +181,9 @@ class PlaceWebsiteOrder
         }
 
         try {
-            // Priced again inside the transaction that writes the order: the
-            // products, the quantity, the delivery address's district and the
-            // delivery rate in force (D37) are the ones the order is written
-            // with, and a claim that no longer matches them is refused with the
-            // fresh figures, never placed at a different amount.
-            $order = $this->database->transaction(function () use ($website, $submission, $key) {
-                $quote = $this->authoritativeQuote($website, $submission);
-
-                return $this->write($website, $submission, $quote, $key);
-            });
-
-            // The customer is asked to confirm only once the order is real —
-            // and only where the shop (or the platform) asks for a code at all.
-            if ($submission->isCashOnDelivery() && ! $this->verification->requiredFor($website)) {
-                $order = $this->codConfirmation->withoutCode($order)->refresh()->load(['items', 'payment']);
-            } else {
-                $this->askForConfirmation($order, $submission);
-            }
+            // Fraud protection's word before anything is written (D47). A retry
+            // of an order already taken was answered above and is never refused.
+            return $this->protection->around($website, $submission, fn () => [$this->take($website, $submission, $key), true]);
         } catch (UniqueConstraintViolationException $exception) {
             // A racing submission of the same order won. Its order is the answer.
             $existing = $this->existingFor($website, $submission->reference);
@@ -209,8 +196,38 @@ class PlaceWebsiteOrder
                 ? [$existing, false]
                 : throw WebsiteOrderRefused::duplicate($existing);
         }
+    }
 
-        return [$order, true];
+    /**
+     * Write the order, look at how risky it is, and ask its customer to confirm it.
+     *
+     * @throws WebsiteOrderRefused
+     */
+    protected function take(Website $website, WebsiteOrderSubmission $submission, string $key): Order
+    {
+        // Priced again inside the transaction that writes the order: the
+        // products, the quantity, the delivery address's district and the
+        // delivery rate in force (D37) are the ones the order is written
+        // with, and a claim that no longer matches them is refused with the
+        // fresh figures, never placed at a different amount.
+        $order = $this->database->transaction(function () use ($website, $submission, $key) {
+            $quote = $this->authoritativeQuote($website, $submission);
+
+            return $this->write($website, $submission, $quote, $key);
+        });
+
+        // Looked at before it can be confirmed, so a risky one waits for a person.
+        $this->protection->assess($order, $submission);
+
+        // The customer is asked to confirm only once the order is real —
+        // and only where the shop (or the platform) asks for a code at all.
+        if ($submission->isCashOnDelivery() && ! $this->verification->requiredFor($website)) {
+            $order = $this->codConfirmation->withoutCode($order)->refresh()->load(['items', 'payment']);
+        } else {
+            $this->askForConfirmation($order, $submission);
+        }
+
+        return $order;
     }
 
     /**

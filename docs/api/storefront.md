@@ -51,6 +51,18 @@ Webhooks: new stores are registered at `https://<shop>/webhooks/banij-api`; stor
 
 `POST /orders/{order}/cancellation` (`orders:write`, idempotent) is the customer cancelling on the storefront, any time before dispatch. Stock held for the order is released. An unpaid order answers with `status: "cancelled"`; a paid one with `status: "refund_pending"`, where the refund process takes over. Once dispatched it answers `409 order_not_cancellable` and follows the return process instead.
 
+## Fraud protection (D47, additive)
+
+`POST /orders` takes an optional `client` object for the customer's browser: `ip`, `user_agent`, `device_id` (a random code kept in the shop's own HttpOnly cookie, 16 to 64 letters, digits, `-` or `_`). Values that are not valid are ignored, and nothing is kept while protection is off. Leave `ip` out if the shop is behind a proxy it does not trust.
+
+| Answer | Meaning | What to tell the customer |
+|---|---|---|
+| `422 order_not_accepted` | Blocked customer, device or address | Contact the shop |
+| `409 repeated_order` | Same customer, same products, minutes ago | It was already ordered |
+| `422 too_many_orders` | More orders than allowed in the time | Try again later |
+
+Do not retry these. An order may answer `status: "on_hold"` (also after its code is confirmed): somebody is checking it. `order.status_changed` is sent when it goes on or is cancelled.
+
 ## Marketing and conversion tracking
 
 Each website sets up Google, Meta and TikTok under *Websites → Marketing & tracking*. Server-side tokens (GA4 API secret, Conversions API token, Events API token) stay encrypted in Banij; no storefront call ever returns one.

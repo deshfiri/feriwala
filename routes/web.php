@@ -13,6 +13,7 @@ use App\Http\Controllers\Admin\BrandingController;
 use App\Http\Controllers\Admin\CaseController as AdminCaseController;
 use App\Http\Controllers\Admin\CategoryController;
 use App\Http\Controllers\Admin\ContentLibraryController;
+use App\Http\Controllers\Admin\CustomerHistoryController as AdminCustomerHistoryController;
 use App\Http\Controllers\Admin\DamageCaseActionController;
 use App\Http\Controllers\Admin\DashboardAccessController;
 use App\Http\Controllers\Admin\DashboardController as AdminDashboardController;
@@ -21,6 +22,7 @@ use App\Http\Controllers\Admin\DeliveryChargeController;
 use App\Http\Controllers\Admin\DeliverySettingsController;
 use App\Http\Controllers\Admin\DeliveryZoneController;
 use App\Http\Controllers\Admin\DepositRuleController;
+use App\Http\Controllers\Admin\FraudProtectionController;
 use App\Http\Controllers\Admin\IdentityAccessController;
 use App\Http\Controllers\Admin\KycBatchController;
 use App\Http\Controllers\Admin\KycBatchTemplateController;
@@ -114,6 +116,7 @@ use App\Http\Controllers\Erp\CaseController as ErpCaseController;
 use App\Http\Controllers\Erp\CatalogController as BusinessCatalogController;
 use App\Http\Controllers\Erp\CheckoutController;
 use App\Http\Controllers\Erp\CustomerController as BusinessCustomerController;
+use App\Http\Controllers\Erp\CustomerHistoryController as ErpCustomerHistoryController;
 use App\Http\Controllers\Erp\DamageController as ErpDamageController;
 use App\Http\Controllers\Erp\ExternalStoreController;
 use App\Http\Controllers\Erp\KycController;
@@ -736,6 +739,15 @@ Route::middleware(['auth', 'business.activated'])->group(function () {
             ->middleware('throttle:store-actions')
             ->name('orders.export');
         Route::get('orders/external/{order}', [BusinessOrderController::class, 'showExternal'])->name('orders.external.show');
+
+        // A customer's history in this business's own shops, opened from their order (D47).
+        Route::prefix('orders/{kind}/{order}/customer-history')->whereIn('kind', ['website', 'external'])->name('orders.customer-history.')->group(function () {
+            Route::get('/', [ErpCustomerHistoryController::class, 'show'])->name('show');
+            Route::post('check', [ErpCustomerHistoryController::class, 'check'])->name('check');
+            Route::post('list', [ErpCustomerHistoryController::class, 'list'])->name('list');
+            Route::post('release', [ErpCustomerHistoryController::class, 'release'])->name('release');
+            Route::post('reject', [ErpCustomerHistoryController::class, 'reject'])->name('reject');
+        });
 
         // The people who bought, store by store; never merged across stores (D29).
         Route::get('customers', [BusinessCustomerController::class, 'index'])->name('customers.index');
@@ -1775,6 +1787,29 @@ Route::middleware(['auth', 'noindex', 'two-factor'])
          * its own `delivery_settings.*` permissions, never a courier or
          * order ability.
          */
+        /*
+         * Fraud protection (D47): risky orders, the lists, the checks, the courier
+         * services asked about customers, and each website's SMS code.
+         */
+        Route::get('fraud-protection', [FraudProtectionController::class, 'index'])->name('fraud-protection.index');
+        Route::put('fraud-protection/settings', [FraudProtectionController::class, 'update'])->name('fraud-protection.settings.update');
+        Route::put('fraud-protection/rules', [FraudProtectionController::class, 'updateRules'])->name('fraud-protection.rules.update');
+        Route::put('fraud-protection/couriers/{provider}', [FraudProtectionController::class, 'updateCourier'])->name('fraud-protection.couriers.update');
+        Route::post('fraud-protection/couriers/{provider}/test', [FraudProtectionController::class, 'testCourier'])
+            ->middleware('throttle:6,1')
+            ->name('fraud-protection.couriers.test');
+        Route::post('fraud-protection/entries', [FraudProtectionController::class, 'storeEntry'])->name('fraud-protection.entries.store');
+        Route::delete('fraud-protection/entries/{entry}', [FraudProtectionController::class, 'destroyEntry'])->name('fraud-protection.entries.destroy');
+        Route::put('fraud-protection/websites/{website}', [FraudProtectionController::class, 'updateWebsite'])->name('fraud-protection.websites.update');
+
+        // A customer's history, opened from their order (D47).
+        Route::get('orders/{order}/customer-history', [AdminCustomerHistoryController::class, 'show'])->name('orders.customer-history.show');
+        Route::post('orders/{order}/customer-history/check', [AdminCustomerHistoryController::class, 'check'])->name('orders.customer-history.check');
+        Route::post('orders/{order}/customer-history/list', [AdminCustomerHistoryController::class, 'list'])->name('orders.customer-history.list');
+        Route::post('orders/{order}/customer-history/hold', [AdminCustomerHistoryController::class, 'hold'])->name('orders.customer-history.hold');
+        Route::post('orders/{order}/customer-history/release', [AdminCustomerHistoryController::class, 'release'])->name('orders.customer-history.release');
+        Route::post('orders/{order}/customer-history/reject', [AdminCustomerHistoryController::class, 'reject'])->name('orders.customer-history.reject');
+
         Route::get('delivery-settings', [DeliverySettingsController::class, 'index'])
             ->name('delivery-settings.index');
         Route::patch('delivery-settings', [DeliverySettingsController::class, 'update'])

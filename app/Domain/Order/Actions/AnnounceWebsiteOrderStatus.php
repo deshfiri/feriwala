@@ -75,7 +75,10 @@ class AnnounceWebsiteOrderStatus
         // And the customer, by the email and SMS the shop switched on (D42), after commit.
         $moment = WebsiteNotificationEvent::forStatus($change->new_status);
 
-        if ($moment !== null) {
+        // Let through after a review, the order is paid as it already was: told once.
+        $again = $change->new_status === OrderStatus::Paid && $change->previous_status === OrderStatus::OnHold;
+
+        if ($moment !== null && ! $again) {
             SendWebsiteOrderNotification::dispatch($order->id, $moment->value)->afterCommit();
         }
     }

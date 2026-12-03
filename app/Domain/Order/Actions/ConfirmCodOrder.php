@@ -11,6 +11,8 @@ use App\Domain\Order\Enums\OrderStatus;
 use App\Domain\Order\Enums\OrderStatusChangeSource;
 use App\Domain\Order\Exceptions\WebsiteOrderRefused;
 use App\Domain\Order\Models\Order;
+use App\Domain\Risk\Actions\AssessOrderRisk;
+use App\Domain\Risk\OrderHolds;
 use App\Domain\Website\CheckoutVerification;
 use App\Support\Concurrency\DistributedLock;
 use App\Support\Concurrency\Exceptions\LockTimeout;
@@ -46,6 +48,8 @@ class ConfirmCodOrder
         protected DatabaseManager $database,
         protected DistributedLock $lock,
         protected StockEnforcement $enforcement,
+        protected OrderHolds $holds,
+        protected AssessOrderRisk $risk,
     ) {}
 
     /**
@@ -74,7 +78,7 @@ class ConfirmCodOrder
         $current = Order::query()->lockForUpdate()->findOrFail($order->id);
 
         // Already confirmed by the request that got here first.
-        if ($current->status === OrderStatus::Confirmed) {
+        if ($this->isDone($current)) {
             return $current;
         }
 
@@ -94,7 +98,19 @@ class ConfirmCodOrder
             /** @var Order $locked */
             $locked = Order::query()->lockForUpdate()->findOrFail($current->id);
 
-            if ($locked->status === OrderStatus::Confirmed) {
+            if ($this->isDone($locked)) {
+                return $locked;
+            }
+
+            // The code counts in the customer's favour; a risky order still
+            // waits for a person, its stock kept set aside (D47).
+            $this->risk->again($locked, codeVerified: true);
+
+            if ($this->holds->wants($locked)) {
+                $this->assertStockHeld($locked);
+                $this->holds->hold($locked, OrderStatus::Confirmed, publicNote: 'orders.notes.cod_confirmed_held');
+                $this->sender->forget($locked);
+
                 return $locked;
             }
 
@@ -135,12 +151,19 @@ class ConfirmCodOrder
                     /** @var Order $locked */
                     $locked = Order::query()->lockForUpdate()->findOrFail($order->id);
 
-                    if ($locked->status === OrderStatus::Confirmed) {
+                    if ($this->isDone($locked)) {
                         return $locked;
                     }
 
                     if ($locked->status !== OrderStatus::CustomerVerificationPending) {
                         throw WebsiteOrderRefused::notAwaitingConfirmation();
+                    }
+
+                    // A risky order waits for a person, its stock kept set aside (D47).
+                    if ($this->holds->wants($locked)) {
+                        $this->holds->hold($locked, OrderStatus::Confirmed);
+
+                        return $locked;
                     }
 
                     $this->commitStock($locked);
@@ -161,6 +184,41 @@ class ConfirmCodOrder
             );
         } catch (LockTimeout) {
             throw WebsiteOrderRefused::busy();
+        }
+    }
+
+    /**
+     * Already confirmed, or confirmed and waiting for a person to look at it.
+     */
+    protected function isDone(Order $order): bool
+    {
+        return $order->status === OrderStatus::Confirmed || $this->holds->isHeld($order);
+    }
+
+    /**
+     * Take the stock of an order that was let through after a review (D47): what
+     * its confirmation would have taken. Stock already taken is left as it is.
+     *
+     * @throws WebsiteOrderRefused when what it was holding is gone
+     */
+    public function commitHeldStock(Order $order): void
+    {
+        $this->commitStock($order, alreadyTaken: true);
+    }
+
+    /**
+     * @throws WebsiteOrderRefused
+     */
+    protected function assertStockHeld(Order $order): void
+    {
+        if (! $this->enforcement->enforced()) {
+            return;
+        }
+
+        foreach ($order->items()->with('stockReservation')->get() as $item) {
+            if ($item->stockReservation?->status !== StockReservationStatus::Active) {
+                throw WebsiteOrderRefused::confirmationExpired();
+            }
         }
     }
 
@@ -194,10 +252,14 @@ class ConfirmCodOrder
      *
      * @throws WebsiteOrderRefused
      */
-    protected function commitStock(Order $order): void
+    protected function commitStock(Order $order, bool $alreadyTaken = false): void
     {
         foreach ($order->items()->with('stockReservation')->get() as $item) {
             $reservation = $item->stockReservation;
+
+            if ($alreadyTaken && $reservation?->status === StockReservationStatus::Committed) {
+                continue;
+            }
 
             if ($reservation === null || $reservation->status !== StockReservationStatus::Active) {
                 if (! $this->enforcement->enforced()) {
