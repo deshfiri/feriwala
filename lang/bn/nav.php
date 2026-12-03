@@ -61,6 +61,7 @@ return [
     'orders' => 'অর্ডার',
     'returns' => 'ফেরত',
     'partner_websites' => 'পার্টনার ওয়েবসাইট',
+    'store_updates' => 'স্টোর আপডেট',
     'website_pricing' => 'ওয়েবসাইট মূল্য',
     'storefront_policies' => 'স্টোরফ্রন্ট নীতিমালা',
     'marketing_tracking' => 'মার্কেটিং ও ট্র্যাকিং',

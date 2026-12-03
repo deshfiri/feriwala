@@ -17,6 +17,7 @@ use App\Domain\Order\Actions\RetryCodConfirmationCodes;
 use App\Domain\Package\Actions\SweepSubscriptionLifecycle;
 use App\Domain\Referral\Actions\ReleaseDueReferralCommissions;
 use App\Domain\Risk\Actions\ForgetOldRiskData;
+use App\Domain\StoreUpdate\Actions\AdvanceStoreRollout;
 use App\Domain\Supplier\Actions\ExpireOverdueFulfilmentCommitments;
 use App\Domain\Wallet\Actions\SweepWalletBalances;
 use App\Domain\Wallet\Actions\VerifyLedgerIntegrity;
@@ -429,6 +430,17 @@ Schedule::call(fn () => app(SyncWebsiteCatalogue::class)->sweep())
     ->onOneServer()
     ->withoutOverlapping()
     ->description('Re-announce storefront products that are out of date (§17.2)');
+
+/*
+ * Storefront updates (D49). Every minute: asks the stores that are due, stops on
+ * trouble, begins the next group. Nothing to do costs one small query.
+ */
+Schedule::call(fn () => app(AdvanceStoreRollout::class)->handle())
+    ->name('store-updates')
+    ->everyMinute()
+    ->onOneServer()
+    ->withoutOverlapping()
+    ->description('Move the sending of a storefront version on (D49)');
 
 /*
  * Best sellers (C3). Every fifteen minutes the 30-day sales summary is rebuilt
