@@ -11,7 +11,11 @@ import EmptyState from '@/components/states/empty-state';
 import StatusPill from '@/components/status-pill';
 import { Button } from '@/components/ui/button';
 import { useTranslation } from '@/hooks/use-translation';
-import { children, divisions } from '@/routes/supplier/locations';
+import { areas, districts } from '@/routes/supplier/locations';
+
+const districtsUrl = districts.url();
+// Stable on purpose: the picker refetches whenever this changes.
+const areasUrl = (district: string) => areas.url({ query: { district } });
 
 export default function SupplierAddressesIndex({
     addresses,
@@ -76,13 +80,12 @@ export default function SupplierAddressesIndex({
                                 <p className="text-muted-foreground text-xs">
                                     {[
                                         address.detailed_address,
-                                        address.location_snapshot.upazila?.[
+                                        (address.location_snapshot.area ??
+                                            address.location_snapshot
+                                                .upazila)?.[
                                             locale === 'bn' ? 'bn' : 'en'
                                         ],
                                         address.location_snapshot.district?.[
-                                            locale === 'bn' ? 'bn' : 'en'
-                                        ],
-                                        address.location_snapshot.division?.[
                                             locale === 'bn' ? 'bn' : 'en'
                                         ],
                                     ]
@@ -140,10 +143,8 @@ export default function SupplierAddressesIndex({
                 onOpenChange={setCreating}
                 types={types}
                 form={AddressController.store.form()}
-                divisionsUrl={divisions.url()}
-                childrenUrl={(parentType, parentSourceId) =>
-                    children.url([parentType, parentSourceId])
-                }
+                districtsUrl={districtsUrl}
+                areasUrl={areasUrl}
             />
 
             {editing && (
@@ -156,10 +157,8 @@ export default function SupplierAddressesIndex({
                     types={types}
                     address={editing}
                     form={AddressController.update.form(editing.id)}
-                    divisionsUrl={divisions.url()}
-                    childrenUrl={(parentType, parentSourceId) =>
-                        children.url([parentType, parentSourceId])
-                    }
+                    districtsUrl={districtsUrl}
+                    areasUrl={areasUrl}
                 />
             )}
 

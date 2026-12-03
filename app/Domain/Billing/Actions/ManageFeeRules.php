@@ -85,7 +85,7 @@ class ManageFeeRules
                 ],
                 reason: $note,
                 module: 'payment',
-                // What Feriwala charges is exactly what a reconciliation goes
+                // What Banij charges is exactly what a reconciliation goes
                 // looking for when the numbers stop adding up.
                 isSensitive: true,
             ));

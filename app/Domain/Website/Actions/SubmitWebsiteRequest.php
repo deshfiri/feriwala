@@ -16,7 +16,7 @@ use Illuminate\Validation\ValidationException;
  *
  * What the web `WebsiteController::store` does between the request and
  * {@see RequestWebsite}: read the address as asked for — a local development
- * URL taken as it is, a plain label Feriwala hosts (which must be free and not
+ * URL taken as it is, a plain label Banij hosts (which must be free and not
  * reserved), or anything else (their own domain, a URL) kept for staff to
  * arrange — and then raise the website and its charges. Refusals surface as
  * validation errors on the field they concern.
@@ -50,7 +50,7 @@ class SubmitWebsiteRequest
             }
 
             if (RequestedAddress::isPlainLabel($normalised)) {
-                // A plain label is the one Feriwala hosts: it must be free.
+                // A plain label is the one Banij hosts: it must be free.
                 validator(
                     ['subdomain' => $normalised],
                     ['subdomain' => [

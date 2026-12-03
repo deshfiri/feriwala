@@ -25,7 +25,7 @@ class PlatformReceivableRefused extends RuntimeException
 
     public static function undefinedLine(int $lineNumber): self
     {
-        return new self("Line {$lineNumber} has no frozen platform amount or product cost, so Feriwala's share of it is undefined.");
+        return new self("Line {$lineNumber} has no frozen platform amount or product cost, so Banij's share of it is undefined.");
     }
 
     public static function currencyMismatch(): self

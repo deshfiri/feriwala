@@ -4,6 +4,7 @@ namespace Database\Seeders;
 
 use App\Domain\Bank\Actions\ImportBdBanks;
 use App\Domain\Kyc\Models\KycDocumentType;
+use App\Domain\Location\Actions\ImportAddressAreas;
 use App\Domain\Location\Actions\ImportBdLocations;
 use App\Domain\Package\Models\Package;
 use App\Domain\Settings\Enums\SettingType;
@@ -35,6 +36,7 @@ class SafeSeeder extends Seeder
         $this->settings();
         $this->documentTypes();
         $this->locations();
+        $this->addressAreas();
         $this->banks();
 
         $this->command->info('Safe seed complete.');
@@ -183,6 +185,17 @@ class SafeSeeder extends Seeder
             $report->counts['union'],
             $report->counts['deactivated'],
         ));
+    }
+
+    /**
+     * The District → Area list customers choose from (D46), linked to the
+     * directory above. Adds what is missing; staff's zones are never changed.
+     */
+    protected function addressAreas(): void
+    {
+        $added = app(ImportAddressAreas::class)->handle();
+
+        $this->command->info(sprintf('Address areas: districts=%d areas=%d', $added['districts'], $added['areas']));
     }
 
     /**

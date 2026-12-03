@@ -4,6 +4,7 @@ namespace App\Domain\Billing\Actions;
 
 use App\Domain\Audit\Actions\RecordAuditLog;
 use App\Domain\Audit\Data\AuditEntry;
+use App\Domain\Billing\StorefrontPaymentHub;
 use App\Domain\Settings\Enums\SettingType;
 use App\Domain\Settings\SettingsRepository;
 use App\Domain\Website\Jobs\AnnouncePaymentMethodsChanged;
@@ -140,6 +141,13 @@ class ConfigureGateway
     {
         $driver = $this->driverFor($gateway);
         $before = $this->onlineCurrencies();
+
+        // The gateway every storefront's online payment goes through cannot be
+        // switched off from under the running hub (D41): choose another default
+        // or switch the hub off first.
+        if (! $enabled && app(StorefrontPaymentHub::class)->dependsOn($gateway)) {
+            throw new RuntimeException(__('payment_hub.refused.default_in_use'));
+        }
 
         if ($enabled) {
             $missing = $driver->missingConfiguration();

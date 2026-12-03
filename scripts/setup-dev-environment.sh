@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 #
-# Feriwala — development environment for WSL Ubuntu (decision D5, amended twice).
+# Banij — development environment for WSL Ubuntu (decision D5, amended twice).
 #
 #   bash scripts/setup-dev-environment.sh
 #

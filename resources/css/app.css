@@ -8,10 +8,10 @@
 @custom-variant dark (&:is(.dark *));
 
 /*
- * Feriwala design tokens (decision D6).
+ * Banij design tokens (decision D6).
  *
  * Direction: neutral warm grey and off-white, near-black text and primary
- * actions, one restrained brand accent in Feriwala orange. Compact and
+ * actions, one restrained brand accent in Banij orange. Compact and
  * data-dense on desktop, comfortable on mobile. §33.1 explicitly rules out
  * gradients, glow, glassmorphism, and decorative clutter — everything here
  * earns its place.
@@ -122,7 +122,7 @@
     --color-surface-hover: var(--surface-hover);
     --color-overlay: var(--overlay);
 
-    /* Feriwala brand accent */
+    /* Banij brand accent */
     --color-brand: var(--brand);
     --color-brand-foreground: var(--brand-foreground);
     --color-brand-subtle: var(--brand-subtle);
@@ -192,7 +192,7 @@
 :root {
     /*
      * The brand accent. Everything brand-coloured derives from `--brand-base`,
-     * the Feriwala orange (#ca6330 is oklch(0.615 0.145 45)) unless an
+     * the Banij orange (#ca6330 is oklch(0.615 0.145 45)) unless an
      * administrator picks another colour under Admin → Branding. That choice
      * is written onto <html> by `app.blade.php` before first paint and kept
      * in step by `BrandingHead` after a save. The label colours laid over it

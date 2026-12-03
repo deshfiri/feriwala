@@ -141,7 +141,10 @@ describe('one way out, for every payment purpose', function () {
 
             // The storefront's own return sends a customer back to their shop,
             // which is never an Inertia request.
-            if (str_contains($contents, 'redirect()->away(') && ! str_contains($file->getFilename(), 'GatewayReturnController')) {
+            // So does the payment hub's /pay/{token} link (D41): a plain browser
+            // GET from the storefront, never an Inertia request.
+            if (str_contains($contents, 'redirect()->away(') && ! str_contains($file->getFilename(), 'GatewayReturnController')
+                && ! str_contains($file->getFilename(), 'PaymentLinkController')) {
                 $offenders[] = $file->getFilename();
             }
         }

@@ -5,6 +5,7 @@ namespace App\Domain\Order\Data;
 use App\Domain\Billing\Data\DeliveryChargeResolution;
 use App\Domain\Tax\Data\TaxBreakdown;
 use App\Domain\Tax\Data\TaxCharge;
+use App\Domain\Website\Models\WebsiteCoupon;
 use App\Support\Money\Currency;
 use App\Support\Money\Money;
 
@@ -31,6 +32,8 @@ readonly class WebsiteOrderQuote
         public Money $total,
         /** Where `$delivery` came from, frozen onto the order; null until a delivery location is known. */
         public ?DeliveryChargeResolution $deliveryCharge = null,
+        /** The partner's coupon the discount comes from, when it comes from one (D44). */
+        public ?WebsiteCoupon $coupon = null,
     ) {}
 
     /**
@@ -48,7 +51,11 @@ readonly class WebsiteOrderQuote
      * The delivery as a storefront shows it: the area and whether it is free,
      * or that an address is still needed. Never a rule id or other internals.
      *
-     * @return array{status: string, area: array{code: string, label: string}|null, charge: array<string, mixed>|null, is_free: bool}
+     * `area` is the zone (its name is the contract's, from before zones were
+     * called that). `base` and `weight` are additive (D46): the zone's own
+     * charge, and what a heavy order adds to it — null when it adds nothing.
+     *
+     * @return array{status: string, area: array{code: string, label: string}|null, charge: array<string, mixed>|null, is_free: bool, base: array<string, mixed>|null, weight: array<string, mixed>|null}
      */
     public function deliverySummary(): array
     {
@@ -59,6 +66,14 @@ readonly class WebsiteOrderQuote
             'area' => $charge === null ? null : ['code' => $charge->area->value, 'label' => $charge->area->label()],
             'charge' => $charge?->amount->jsonSerialize(),
             'is_free' => $charge?->isFree() ?? false,
+            'base' => $charge?->base->jsonSerialize(),
+            'weight' => $charge === null || $charge->weight->extraKg === 0 ? null : [
+                'grams' => $charge->weight->weightGrams,
+                'included_grams' => $charge->weight->includedGrams,
+                'extra_kg' => $charge->weight->extraKg,
+                'per_kg' => $charge->weight->perKg->jsonSerialize(),
+                'charge' => $charge->weight->amount->jsonSerialize(),
+            ],
         ];
     }
 
@@ -99,6 +114,8 @@ readonly class WebsiteOrderQuote
                 'sku' => $line->sku,
                 'quantity' => $line->quantity,
                 'unit_price' => $line->unitPrice->jsonSerialize(),
+                // Before the discount, as the subtotal counts it.
+                'line_subtotal' => $line->subtotal->jsonSerialize(),
                 'line_total' => $line->total()->jsonSerialize(),
             ], $this->lines),
             'subtotal' => $this->subtotal->jsonSerialize(),

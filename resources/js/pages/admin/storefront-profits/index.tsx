@@ -25,6 +25,10 @@ export type StorefrontProfitRow = {
     selling: Money | null;
     cost: Money | null;
     profit: Money | null;
+    payment_method?: string | null;
+    delivery_charge?: Money | null;
+    cod_charge?: Money | null;
+    formula_version?: number;
     released: Money;
     reversed: Money;
     delivered_at: string | null;

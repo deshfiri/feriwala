@@ -8,7 +8,7 @@ use Illuminate\Support\Facades\Schema;
 /**
  * Who a payment's money was collected for, frozen with the payment (D36).
  *
- * `gateway_ownership` says whose gateway the customer paid: `platform` (Feriwala
+ * `gateway_ownership` says whose gateway the customer paid: `platform` (Banij
  * is merchant of record, Model A) or `partner` (the Partner is the payment
  * recipient, Model B). `funds_destination` says where the collected money went.
  * `website_id` is the Storefront it was taken for, and

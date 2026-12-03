@@ -1,0 +1,115 @@
+import MoneyAmount from '@/components/money-amount';
+import SectionCard from '@/components/section-card';
+import StatusPill from '@/components/status-pill';
+import {
+    StorefrontProfitBreakdownList,
+    type StorefrontProfitSummary,
+} from '@/components/storefront-profit-card';
+import { useTranslation } from '@/hooks/use-translation';
+import type { StatusTone } from '@/lib/status';
+import type { Paginator } from '@/types/data-table';
+
+/**
+ * The Partner's own profit settlements, newest first: each delivered order
+ * with its payment method, profit, when it is credited and when it was, and
+ * its calculation on demand. Everything is the server's; nothing is added up.
+ */
+export function StorefrontProfitSettlements({
+    settlements,
+}: {
+    settlements: Paginator<StorefrontProfitSummary> | null | undefined;
+}) {
+    const { t, locale } = useTranslation();
+
+    if (!settlements) {
+        return null;
+    }
+
+    const when = (value: string | null | undefined) =>
+        value ? new Date(value).toLocaleString(locale) : '—';
+
+    return (
+        <SectionCard
+            title={t('storefront_profit.partner.settlements')}
+            description={t('storefront_profit.partner.settlements_help')}
+        >
+            {settlements.data.length === 0 ? (
+                <p className="text-muted-foreground text-sm">
+                    {t('storefront_profit.partner.settlements_empty')}
+                </p>
+            ) : (
+                <ul className="divide-border divide-y text-sm">
+                    {settlements.data.map((row) => (
+                        <li key={row.id} className="py-3">
+                            <details>
+                                <summary className="flex cursor-pointer flex-wrap items-center justify-between gap-2">
+                                    <span className="font-medium">
+                                        {row.order?.reference}
+                                    </span>
+                                    <span className="flex items-center gap-3">
+                                        {row.profit && (
+                                            <MoneyAmount
+                                                amount={row.profit}
+                                                className="font-semibold"
+                                            />
+                                        )}
+                                        <StatusPill
+                                            tone={row.status_tone as StatusTone}
+                                            label={row.status_label}
+                                        />
+                                    </span>
+                                </summary>
+                                <div className="mt-3 space-y-3">
+                                    <dl className="text-muted-foreground grid gap-x-6 gap-y-1 text-xs sm:grid-cols-2">
+                                        <div>
+                                            {t(
+                                                'storefront_profit.partner.fields.delivered_at',
+                                            )}
+                                            : {when(row.delivered_at)}
+                                        </div>
+                                        <div>
+                                            {t(
+                                                'storefront_profit.partner.fields.payment_method',
+                                            )}
+                                            :{' '}
+                                            {row.payment_method
+                                                ? t(
+                                                      `storefront_profit.partner.payment_methods.${row.payment_method}`,
+                                                  )
+                                                : '—'}
+                                        </div>
+                                        <div>
+                                            {t(
+                                                'storefront_profit.partner.fields.due_at',
+                                            )}
+                                            : {when(row.release_at)}
+                                        </div>
+                                        <div>
+                                            {t(
+                                                'storefront_profit.partner.fields.paid_at',
+                                            )}
+                                            : {when(row.released_at)}
+                                        </div>
+                                    </dl>
+                                    {row.description && (
+                                        <p className="text-muted-foreground text-xs">
+                                            {row.description}
+                                        </p>
+                                    )}
+                                    {row.reason && (
+                                        <p className="text-muted-foreground text-xs">
+                                            {row.reason}
+                                        </p>
+                                    )}
+                                    <StorefrontProfitBreakdownList
+                                        profit={row}
+                                    />
+                                </div>
+                            </details>
+                        </li>
+                    ))}
+                </ul>
+            )}
+        </SectionCard>
+    );
+}

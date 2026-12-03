@@ -18,7 +18,7 @@ type Props = {
  * The central stock set aside for the reader's own business (§19, P3-30).
  *
  * Self-scoped through the membership — no identifier on this screen or in its
- * URL (§31.3) — and read-only: only Feriwala allocates or releases stock. Which
+ * URL (§31.3) — and read-only: only Banij allocates or releases stock. Which
  * warehouse holds it is not shown, as it is not to any storefront.
  */
 export default function AllocatedStockIndex({

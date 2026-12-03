@@ -547,7 +547,7 @@ export default function AdminSupplierListingLotShow({
                                             >
                                                 {(field) => (
                                                     <ReasonTextarea
-                                                        context="supplier"
+                                                        context="listing_review"
                                                         {...field}
                                                         value={
                                                             entryDecision.reason

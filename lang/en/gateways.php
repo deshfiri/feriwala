@@ -22,7 +22,7 @@ return [
     'rates' => [
         'title' => 'Exchange rates',
         'nav' => 'Exchange rates',
-        'description' => 'Set what one unit of a foreign currency is worth in Taka. This is what lets Stripe and PayPal take a Taka payment.',
+        'description' => 'Set what one unit of a foreign currency is worth in Taka. A gateway that cannot take Taka uses this rate.',
         'saved' => 'Exchange rates saved.',
         'unknown_currency' => 'That currency cannot have an exchange rate.',
         'read_only' => 'You can see the rates but not change them.',
@@ -83,19 +83,7 @@ return [
         'username' => 'Username',
         'password' => 'Password',
         'hash_key' => 'Hash key',
-        'prefix' => 'Transaction prefix',
-        'signature_key' => 'Signature key',
         'base_url' => 'Base URL',
-        'app_key' => 'App key',
-        'app_secret' => 'App secret',
-        'merchant_number' => 'Merchant number',
-        'merchant_private_key' => 'Merchant private key',
-        'nagad_public_key' => 'Nagad public key',
-        'secret_key' => 'Secret key',
-        'webhook_secret' => 'Webhook signing secret',
-        'client_id' => 'Client ID',
-        'client_secret' => 'Client secret',
-        'webhook_id' => 'Webhook ID',
     ],
 
     'connection' => [

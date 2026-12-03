@@ -3,56 +3,61 @@
 namespace App\Domain\Billing;
 
 use App\Domain\Billing\Data\DeliveryChargeResolution;
+use App\Domain\Billing\Data\DeliveryPlace;
 use App\Domain\Billing\Enums\DeliveryArea;
 use App\Domain\Billing\Enums\FeeType;
 use App\Domain\Billing\Exceptions\DeliveryChargeRefused;
 use App\Domain\Billing\Models\FeeRule;
 use App\Domain\Location\Enums\BdLocationType;
+use App\Domain\Location\Models\AddressArea;
+use App\Domain\Location\Models\AddressDistrict;
 use App\Domain\Location\Models\BdLocation;
 use App\Support\Money\Currency;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\Log;
 
 /**
- * The customer delivery charge (D37): one charge per order, Inside Dhaka or
- * Outside Dhaka, the same for every Partner.
+ * The customer delivery charge (D37, D46): one charge per order, by the zone
+ * its address is in — Inside Dhaka, Sub-Dhaka or Outside Dhaka — the same for
+ * every Partner, plus the zone's extra charge per kilogram on a heavy order.
  *
- *   1. The delivery address's structured location is walked up the BdLocation
- *      hierarchy to its **district**. No district (a division, nothing, an
- *      inactive or unknown place) cannot be priced: refused.
- *   2. Dhaka district -- natural key `source_id = 26` -- is Inside Dhaka; every
- *      other Bangladesh district is Outside Dhaka. A district of the Dhaka
- *      division other than Dhaka itself is Outside Dhaka.
- *   3. The area's global fee rule prices it. No rule: refused ("Delivery charge
+ *   1. The address's chosen place is an area of a district (the address list),
+ *      or a place of the older division → district → upazila list. Either is
+ *      resolved to its **district**; without one the address cannot be priced
+ *      and is refused.
+ *   2. The zone is what staff set: the area's own, else its district's. An
+ *      older place goes by the area that stands for it.
+ *   3. The zone's global fee rule prices it. No rule: refused ("Delivery charge
  *      is not configured"), never charged as zero. A rule set to zero is free
  *      delivery on purpose.
+ *   4. Weight past what the charge covers adds the zone's rate per kilogram
+ *      ({@see DeliveryWeightSettings}); none by default.
  *
- * Never from address text, postcode, division, a client flag, quantity, weight
- * or courier price. Wholesale delivery is not this: it stays one flat charge.
+ * Never from address text, postcode, a client flag or courier price. Wholesale
+ * delivery is not this: it stays one flat charge.
  */
 class OrderDeliveryCharges
 {
-    /** Dhaka district's natural key in the BdLocation directory (D37). */
-    public const DHAKA_DISTRICT_SOURCE_ID = '26';
-
     /** What the readiness check and the admin screen say while a rate is missing. */
-    public const NOT_CONFIGURED_MESSAGE = 'Delivery charge is not configured. Set both the Inside Dhaka and Outside Dhaka delivery charges before customers can check out.';
+    public const NOT_CONFIGURED_MESSAGE = 'Delivery charge is not configured. Set the Inside Dhaka, Sub-Dhaka and Outside Dhaka delivery charges before customers can check out.';
 
     /** How far up the hierarchy a location may sit below its district (union → upazila → district). */
     protected const MAX_DEPTH = 4;
 
     public function __construct(
         protected FeeRuleResolver $rules,
+        protected DeliveryWeightSettings $weights,
     ) {}
 
     /**
+     * @param  int  $weightGrams  what the whole order weighs
+     *
      * @throws DeliveryChargeRefused
      */
-    public function forLocation(?BdLocation $location, Currency $currency, ?CarbonImmutable $at = null): DeliveryChargeResolution
+    public function forLocation(BdLocation|AddressArea|null $location, Currency $currency, ?CarbonImmutable $at = null, int $weightGrams = 0): DeliveryChargeResolution
     {
-        $district = $this->districtOf($location) ?? throw DeliveryChargeRefused::addressUnresolved();
-        $area = $this->areaOf($district);
-        $rule = $this->rules->ruleFor($area->feeType(), null, $at ?? CarbonImmutable::now());
+        $place = $this->placeOf($location) ?? throw DeliveryChargeRefused::addressUnresolved();
+        $rule = $this->rules->ruleFor($place->zone->feeType(), null, $at ?? CarbonImmutable::now());
 
         if ($rule === null) {
             throw DeliveryChargeRefused::notConfigured();
@@ -69,7 +74,54 @@ class OrderDeliveryCharges
             throw DeliveryChargeRefused::notConfigured();
         }
 
-        return new DeliveryChargeResolution($rule->amount, $area, $district, $rule);
+        return new DeliveryChargeResolution(
+            base: $rule->amount,
+            weight: $this->weights->charge($place->zone, $weightGrams, $currency),
+            place: $place,
+            rule: $rule,
+        );
+    }
+
+    /**
+     * The district, area and zone a place resolves to, or null when it has no
+     * active district.
+     */
+    public function placeOf(BdLocation|AddressArea|null $location): ?DeliveryPlace
+    {
+        if ($location instanceof AddressArea) {
+            $district = $location->is_active ? $this->districtOf($location->district) : null;
+
+            return $district === null ? null : new DeliveryPlace($district, $location, $location->zone ?? $this->zoneOfDistrict($district));
+        }
+
+        $district = $this->districtOf($location);
+
+        if ($district === null) {
+            return null;
+        }
+
+        $area = $this->areaStandingFor($location);
+
+        return new DeliveryPlace($district, $area, $area->zone ?? $this->zoneOfDistrict($district));
+    }
+
+    /** The zone a district's areas follow. */
+    public function zoneOfDistrict(BdLocation $district): DeliveryArea
+    {
+        return AddressDistrict::query()->where('district_id', $district->id)->first()->zone ?? DeliveryArea::unclassified();
+    }
+
+    /**
+     * The area of the address list that means the same place as one of the
+     * older list: the upazila itself, or the one a union is in.
+     */
+    protected function areaStandingFor(?BdLocation $location): ?AddressArea
+    {
+        $upazila = $location?->type === BdLocationType::Union ? $location->parentLocation : $location;
+
+        return $upazila?->type === BdLocationType::Upazila
+            ? AddressArea::query()->where('upazila_id', $upazila->id)->where('district_id', $upazila->parent_id)->first()
+            : null;
     }
 
     /**
@@ -94,15 +146,8 @@ class OrderDeliveryCharges
         return null;
     }
 
-    public function areaOf(BdLocation $district): DeliveryArea
-    {
-        return $district->source_id === self::DHAKA_DISTRICT_SOURCE_ID
-            ? DeliveryArea::InsideDhaka
-            : DeliveryArea::OutsideDhaka;
-    }
-
     /**
-     * The areas with no rate in force: customers cannot check out to them.
+     * The zones with no rate in force: customers cannot check out to them.
      * Empty means customer checkout is ready (the readiness check).
      *
      * @return list<DeliveryArea>
@@ -121,7 +166,7 @@ class OrderDeliveryCharges
     }
 
     /**
-     * The tax scope a customer delivery charge is taxed under, whichever area:
+     * The tax scope a customer delivery charge is taxed under, whichever zone:
      * the delivery tax rules a deployment already has keep applying.
      */
     public static function taxScopeValue(): string

@@ -6,7 +6,9 @@ import StatusPill from '@/components/status-pill';
 import {
     PendingStorefrontProfitCard,
     type PendingStorefrontProfit,
+    type StorefrontProfitSummary,
 } from '@/components/storefront-profit-card';
+import { StorefrontProfitSettlements } from '@/components/storefront-profit-settlements';
 import { Button } from '@/components/ui/button';
 import WalletBalanceCards from '@/components/wallet/balance-cards';
 import WalletStatementTable from '@/components/wallet/statement-table';
@@ -31,6 +33,7 @@ type Props = {
     restrictions: WalletRestrictionRow[];
     /** Storefront profit on its way to the withdrawable balance — not in the wallet yet. */
     pending_storefront_profit?: PendingStorefrontProfit;
+    storefront_profits?: Paginator<StorefrontProfitSummary>;
 };
 
 /**
@@ -51,6 +54,7 @@ export default function WalletShow({
     options,
     restrictions,
     pending_storefront_profit,
+    storefront_profits,
 }: Props) {
     const { t, locale } = useTranslation();
 
@@ -162,6 +166,8 @@ export default function WalletShow({
                 <PendingStorefrontProfitCard
                     pending={pending_storefront_profit}
                 />
+
+                <StorefrontProfitSettlements settlements={storefront_profits} />
 
                 <SectionCard
                     title={t('wallet.statement.title')}

@@ -59,7 +59,7 @@ return [
     'reserved_subdomains' => [
         'www', 'api', 'admin', 'app', 'mail', 'smtp', 'ftp', 'cdn', 'static',
         'assets', 'status', 'support', 'help', 'billing', 'pay', 'checkout',
-        'account', 'accounts', 'dashboard', 'erp', 'feriwala', 'shop', 'store',
+        'account', 'accounts', 'banij', 'dashboard', 'erp', 'feriwala', 'shop', 'store',
         'webhook', 'webhooks', 'staging', 'dev', 'test',
     ],
 
@@ -126,6 +126,8 @@ return [
             'read' => 600,
             'write' => 120,
             'other' => 300,
+            // Browser events relayed for server-side tracking: frequent, small, never money.
+            'tracking' => 1200,
         ],
     ],
 
@@ -145,6 +147,32 @@ return [
         'queue' => env('WEBSITE_WEBHOOK_QUEUE', 'webhooks'),
         'timeout_seconds' => 10,
         'backoff' => [10, 30, 120, 600, 1800, 7200, 21600, 43200],
+    ],
+
+    /*
+    |--------------------------------------------------------------------------
+    | Marketing and conversion tracking (Google, Meta, TikTok)
+    |--------------------------------------------------------------------------
+    |
+    | Server-side events Banij sends for partner storefronts. One attempt per
+    | job; a failed attempt waits the next `backoff` step (seconds) and gives up
+    | after the last. Platform API addresses and versions are here so a version
+    | change is a configuration change, not a code change.
+    |
+    */
+    'tracking' => [
+        'queue' => env('TRACKING_QUEUE', 'tracking'),
+        'timeout_seconds' => 10,
+        'backoff' => [60, 300, 1800, 7200, 21600],
+        'ga4_endpoint' => 'https://www.google-analytics.com/mp/collect',
+        'ga4_debug_endpoint' => 'https://www.google-analytics.com/debug/mp/collect',
+        'meta_graph_url' => 'https://graph.facebook.com',
+        'meta_graph_version' => env('META_GRAPH_VERSION', 'v27.0'),
+        'tiktok_endpoint' => env('TIKTOK_EVENTS_ENDPOINT', 'https://business-api.tiktok.com/open_api/v1.3/event/track/'),
+        // Browser-reported events a storefront may relay per minute (its own API budget).
+        'relay_batch_max' => 25,
+        // How long delivered event rows are kept before pruning.
+        'retain_days' => 90,
     ],
 
     /*

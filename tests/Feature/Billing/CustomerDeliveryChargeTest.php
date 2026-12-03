@@ -21,6 +21,7 @@ beforeEach(function () {
     $this->charges = app(OrderDeliveryCharges::class);
 
     deliveryTestRate(FeeType::CustomerDeliveryInsideDhaka, '80.00');
+    deliveryTestRate(FeeType::CustomerDeliverySubDhaka, '100.00');
     deliveryTestRate(FeeType::WebsiteDelivery, '130.00');
 });
 

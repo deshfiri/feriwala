@@ -39,7 +39,7 @@
         <tr><td><code>resources/views/</code></td><td>Blade: <code>home</code>, <code>catalog/</code>, <code>cart/</code>, <code>checkout/</code>, <code>orders/</code>, <code>pages/</code>, <code>errors/</code> (<code>404</code>, <code>500</code>, <code>closed</code>, <code>unavailable</code>), <code>layouts/app</code>, <code>partials/</code>.</td></tr>
         <tr><td><code>database/migrations/</code></td><td>Cache table, and <code>2025_10_18_000001_create_storefront_tables.php</code> creating <code>sessions</code>, <code>carts</code>, <code>cart_items</code>, <code>checkouts</code>, <code>orders</code>, <code>api_cache</code>, <code>webhook_deliveries</code>. Guarded with <code>hasTable</code> so it upgrades the earlier plain-PHP storefront in place (only the sessions table is rebuilt).</td></tr>
         <tr><td><code>config/erp.php</code>, <code>config/storefront.php</code></td><td>ERP connection; shop settings (below).</td></tr>
-        <tr><td><code>routes/web.php</code>, <code>routes/system.php</code></td><td>The shop (session, CSRF, shop-status middleware); and the routes that must work without a session or shop lookup: <code>GET /health</code>, <code>GET /migrate</code>, <code>POST /webhooks/feriwala</code>. <code>bootstrap/app.php</code> loads <code>system.php</code> outside the <code>web</code> group.</td></tr>
+        <tr><td><code>routes/web.php</code>, <code>routes/system.php</code></td><td>The shop (session, CSRF, shop-status middleware); and the routes that must work without a session or shop lookup: <code>GET /health</code>, <code>GET /migrate</code>, <code>POST /webhooks/banij-api</code>. <code>bootstrap/app.php</code> loads <code>system.php</code> outside the <code>web</code> group.</td></tr>
         <tr><td><code>tests/</code></td><td>Pest; in-memory SQLite and <code>Http::fake()</code> (<code>tests/Support/FakeErp.php</code>); <code>SignatureTest</code>, <code>SupportTest</code>, <code>StorefrontDesignTest</code>.</td></tr>
         </tbody>
     </table>
@@ -62,7 +62,7 @@
         <tr><td><code>ERP_BASE_URL</code></td><td>The ERP's origin, for example <code>https://erp.example.com</code>; trailing slash stripped.</td></tr>
         <tr><td><code>STORE_ID</code></td><td>The credential's key id (<code>wsk_...</code>). <code>ERP_KEY_ID</code> is the earlier name and is still read.</td></tr>
         <tr><td><code>STORE_TOKEN</code></td><td>The credential's secret, shown once by the ERP. <code>ERP_SECRET</code> is the earlier name, still read.</td></tr>
-        <tr><td><code>ERP_STOREFRONT_HOST</code></td><td>Only when one deployment serves several websites: the host this one is. Sent as <code>X-Feriwala-Storefront-Host</code>.</td></tr>
+        <tr><td><code>ERP_STOREFRONT_HOST</code></td><td>Only when one deployment serves several websites: the host this one is. Sent as <code>X-Banij-Storefront-Host</code>.</td></tr>
         <tr><td><code>ERP_TIMEOUT</code></td><td>Seconds for an ERP call (default 10; connect timeout is fixed at 5).</td></tr>
         <tr><td><code>WEBHOOK_SECRET</code></td><td>The webhook signing secret the ERP shows when it registers a webhook. Optional: without it the catalogue refreshes as its cache expires.</td></tr>
         <tr><td><code>WEBHOOK_SECRET_PREVIOUS</code></td><td>During a rotation, the secret being retired.</td></tr>
@@ -79,7 +79,7 @@
     <h2>How it authenticates to the ERP</h2>
     <ol>
         <li>Staff with <code>website.manage_integrations</code> open the website in the ERP's admin and use "Connect the store" with the storefront's address. The ERP shows <code>ERP_BASE_URL</code>, <code>STORE_ID</code>, <code>STORE_TOKEN</code> (and <code>WEBHOOK_SECRET</code> when it could register a webhook) once; copy them into <code>.env</code>.</li>
-        <li>Every call is signed: <code>Authorization: Feriwala-HMAC-SHA256 Credential=&lt;STORE_ID&gt;, Signature=&lt;hex&gt;</code> with <code>X-Feriwala-Timestamp</code> and a fresh <code>X-Feriwala-Nonce</code>, where the signature is HMAC-SHA256 of the canonical request keyed with <code>STORE_TOKEN</code>. Each retry re-signs with a new nonce and timestamp because a nonce is accepted once. Details: <a href="api/storefront-api.html">Storefront API</a>.</li>
+        <li>Every call is signed: <code>Authorization: Banij-HMAC-SHA256 Credential=&lt;STORE_ID&gt;, Signature=&lt;hex&gt;</code> with <code>X-Banij-Timestamp</code> and a fresh <code>X-Banij-Nonce</code>, where the signature is HMAC-SHA256 of the canonical request keyed with <code>STORE_TOKEN</code>. Each retry re-signs with a new nonce and timestamp because a nonce is accepted once. Details: <a href="api/storefront-api.html">Storefront API</a>.</li>
         <li>Scopes are decided by the credential. A connected store gets all six, so <code>storefront:doctor</code> should list them.</li>
         <li>The token is never sent to the browser: the delivery-area directory is proxied so the browser holds no credentials.</li>
         <li>A rotated token keeps the old one valid for the ERP's grace window (<code>STOREFRONT_ROTATION_GRACE_MINUTES</code>, default 1440 minutes); update <code>STORE_TOKEN</code> within it.</li>
@@ -90,7 +90,7 @@
     <p><code>ApiCache</code> stores JSON in <code>api_cache</code> with a tag and an expiry (key truncated to 190 characters). TTLs come from <code>config('storefront.cache_ttl')</code> (variables above). Tags: <code>site</code> and <code>catalog</code>. Quotes, orders and anything priced at checkout are never cached; the ERP prices the cart again at <code>POST /orders</code>. <code>storefront:prune</code> removes expired entries.</p>
 
     <h2>Webhook receiver</h2>
-    <p><code>POST /webhooks/feriwala</code> (route name <code>webhooks.feriwala</code>, in <code>routes/system.php</code>: no session, no CSRF, no shop lookup) calls <code>Services\Webhooks::receive()</code> with the raw body and the <code>x-feriwala-signature</code>, <code>-timestamp</code>, <code>-delivery</code> and <code>-event</code> headers.</p>
+    <p><code>POST /webhooks/banij-api</code> (route name <code>webhooks.banij</code>; the older <code>/webhook/banij-api</code> and <code>/webhooks/feriwala</code> still answer, in <code>routes/system.php</code>: no session, no CSRF, no shop lookup) calls <code>Services\Webhooks::receive()</code> with the raw body and the <code>x-feriwala-signature</code>, <code>-timestamp</code>, <code>-delivery</code> and <code>-event</code> headers.</p>
     <ol>
         <li><strong>Verify.</strong> The timestamp must be all digits and within 300 s. The signature (with or without a <code>sha256=</code> prefix) is compared with <code>hash_equals</code> against <code>HMAC-SHA256(timestamp + "." + rawBody)</code> for each of <code>WEBHOOK_SECRET</code> and <code>WEBHOOK_SECRET_PREVIOUS</code>; every configured secret is tried whatever the first answered. No secret configured: always <code>401 invalid_signature</code>.</li>
         <li><strong>Parse.</strong> Not JSON: <code>400 malformed</code>. The delivery id must match <code>^[A-Za-z0-9_-]{8,64}$</code>, else <code>400 missing_delivery_id</code>.</li>

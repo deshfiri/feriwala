@@ -17,7 +17,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
  * The administrator's half of §15.1 (P5-5).
  *
  * Whether a partner may set their own price at all, the floor and the ceiling,
- * the price Feriwala suggests, how far above the floor a partner may go, and
+ * the price Banij suggests, how far above the floor a partner may go, and
  * which of §15.1's settings are locked.
  *
  * Scoped the way every other rule in the platform is: a rule naming this
@@ -66,7 +66,6 @@ class WebsiteProductPriceRule extends Model
         'promotional_price',
         'promo_title',
         'marketing_description',
-        'website_category',
         'display_order',
         'is_featured',
     ];

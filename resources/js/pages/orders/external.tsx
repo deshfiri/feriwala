@@ -1,4 +1,5 @@
 import { Head, Link } from '@inertiajs/react';
+import CustomerHistoryButton from '@/components/customer-history/customer-history-button';
 import DetailList, { DetailItem } from '@/components/detail-list';
 import MoneyAmount from '@/components/money-amount';
 import Notice from '@/components/notice';
@@ -8,6 +9,7 @@ import PageHeader from '@/components/page-header';
 import SectionCard from '@/components/section-card';
 import StatusPill from '@/components/status-pill';
 import { useTranslation } from '@/hooks/use-translation';
+import { show as showCustomerHistory } from '@/routes/orders/customer-history';
 import { show as customerShow } from '@/routes/customers';
 import { index as ordersIndex } from '@/routes/orders';
 import { show as storeShow } from '@/routes/stores';
@@ -240,6 +242,15 @@ export default function ExternalOrder({ order, timeline }: Props) {
                     <div className="space-y-6">
                         <SectionCard
                             title={t('orders.external.sections.customer')}
+                            actions={
+                                <CustomerHistoryButton
+                                    url={showCustomerHistory.url([
+                                        'external',
+                                        order.id,
+                                    ])}
+                                    compact
+                                />
+                            }
                         >
                             <DetailList>
                                 <DetailItem

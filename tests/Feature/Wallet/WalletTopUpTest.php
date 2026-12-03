@@ -145,7 +145,7 @@ describe('starting one', function () {
 
         expect($payment->purpose)->toBe(PaymentPurpose::WalletDeposit)
             ->and($payment->amount->toDecimal())->toBe('5000.00')
-            // Feriwala keeps nothing: the money becomes the account's balance.
+            // Banij keeps nothing: the money becomes the account's balance.
             ->and($payment->revenue->toDecimal())->toBe('0.00')
             ->and($payment->gateway)->toBe('sslcommerz');
     });

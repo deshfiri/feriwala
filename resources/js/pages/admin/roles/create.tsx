@@ -124,7 +124,7 @@ export default function RoleCreate({ permissionGroups }: Props) {
                                         {t('access.roles.reason')}
                                     </Label>
                                     <ReasonTextarea
-                                        context="access"
+                                        context="role_change"
                                         id="role-reason"
                                         name="reason"
                                         rows={2}

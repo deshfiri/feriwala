@@ -8,8 +8,16 @@ use App\Domain\Access\PermissionCatalogue;
 use App\Domain\Billing\Actions\ManageDeliveryChargeRules;
 use App\Domain\Billing\Actions\SetDeliveryChargeSettings;
 use App\Domain\Billing\DeliveryChargeSettings;
+use App\Domain\Billing\DeliveryWeightSettings;
+use App\Domain\Billing\Enums\DeliveryArea;
 use App\Domain\Billing\Models\DeliveryChargeRule;
+use App\Domain\Billing\OrderDeliveryCharges;
+use App\Domain\Billing\Policies\BillingSettingsPolicy;
+use App\Domain\Billing\Queries\DeliveryRateCards;
 use App\Domain\Courier\Models\CourierProvider;
+use App\Domain\Location\Models\AddressArea;
+use App\Domain\Location\Models\AddressDistrict;
+use App\Domain\Location\Queries\AddressAreaAudit;
 use App\Http\Controllers\Controller;
 use App\Models\User;
 use App\Support\Money\Currency;
@@ -24,8 +32,9 @@ use Inertia\Response;
 use InvalidArgumentException;
 
 /**
- * The admin screen for delivery-charge configuration (beta-critical batch,
- * Commit 2) -- the global knobs {@see
+ * Admin → Delivery settings: the customer charge of each delivery zone, which
+ * zone every district and area is in (D46), and the shipment-charge
+ * configuration (beta-critical batch, Commit 2) -- the global knobs {@see
  * \App\Domain\Billing\CalculateDeliveryCharge} applies, and the dated
  * weight-tier rules it resolves against, each gated on its own
  * `delivery_settings.*` permission rather than any courier or order ability.
@@ -36,13 +45,22 @@ class DeliverySettingsController extends Controller
         protected DeliveryChargeSettings $settings,
         protected SetDeliveryChargeSettings $setSettings,
         protected ManageDeliveryChargeRules $manageRules,
+        protected DeliveryRateCards $rates,
+        protected OrderDeliveryCharges $deliveryCharges,
+        protected DeliveryWeightSettings $weights,
+        protected AddressAreaAudit $audit,
     ) {}
 
     public function index(Request $request): Response
     {
         $actor = $this->actor($request);
 
-        abort_unless($actor->can(PermissionCatalogue::name(PermissionModule::DeliverySettings, PermissionAction::View)), 403);
+        // Prices are the billing permission's, everything else delivery
+        // settings'; either opens the page, and each sees its own part.
+        $canView = $actor->can(PermissionCatalogue::name(PermissionModule::DeliverySettings, PermissionAction::View));
+        $canViewCharges = BillingSettingsPolicy::canView($actor);
+
+        abort_unless($canView || $canViewCharges, 403);
 
         $canEdit = $actor->can(PermissionCatalogue::name(PermissionModule::DeliverySettings, PermissionAction::Edit));
         $canManageSettings = $actor->can(PermissionCatalogue::name(PermissionModule::DeliverySettings, PermissionAction::ManageSettings));
@@ -50,7 +68,9 @@ class DeliverySettingsController extends Controller
         $currency = Currency::base();
 
         return Inertia::render('admin/delivery-settings/index', [
-            'settings' => [
+            'charges' => $canViewCharges ? $this->charges($currency) : null,
+            'zones' => $canView ? $this->zones() : null,
+            'settings' => ! $canView ? null : [
                 'volumetric_divisor' => $this->settings->volumetricDivisor(),
                 'use_greater_of_actual_and_volumetric' => $this->settings->useGreaterOfActualAndVolumetric(),
                 'additional_per_kg_charge' => $this->settings->additionalPerKgCharge($currency)->jsonSerialize(),
@@ -61,7 +81,7 @@ class DeliverySettingsController extends Controller
                 'free_delivery_threshold' => $this->settings->freeDeliveryThreshold($currency)?->jsonSerialize(),
                 'delivery_success_fee_percent' => $this->settings->deliverySuccessFeePercent(),
             ],
-            'rules' => DeliveryChargeRule::query()
+            'rules' => ! $canView ? [] : DeliveryChargeRule::query()
                 ->with('courierProvider:id,code,name')
                 ->orderByDesc('is_active')
                 ->orderByDesc('effective_from')
@@ -89,8 +109,67 @@ class DeliverySettingsController extends Controller
             'can' => [
                 'edit' => $canEdit,
                 'manage_settings' => $canManageSettings,
+                'manage_charges' => BillingSettingsPolicy::canManage($actor),
             ],
         ]);
+    }
+
+    /**
+     * The charge of each zone, the wholesale one, and what a heavy order adds.
+     *
+     * @return array<string, mixed>
+     */
+    protected function charges(Currency $currency): array
+    {
+        $grams = fn (int $grams): string => rtrim(rtrim(bcdiv((string) $grams, '1000', 3), '0'), '.');
+
+        return [
+            'rates' => $this->rates->all(),
+            // Customer checkout fails closed until every zone has a rate.
+            'ready' => $this->deliveryCharges->missingRates() === [],
+            'weight' => [
+                'included_kg' => $grams($this->weights->includedGrams()),
+                'default_item_kg' => $grams($this->weights->defaultItemGrams()),
+                'per_kg' => array_map(fn (DeliveryArea $zone) => [
+                    'zone' => $zone->value,
+                    'amount' => $this->weights->perKg($zone, $currency)->jsonSerialize(),
+                    'is_set' => $this->weights->perKg($zone, $currency)->isPositive(),
+                ], DeliveryArea::cases()),
+            ],
+        ];
+    }
+
+    /**
+     * The districts with their zone and how many areas each zone has.
+     *
+     * @return array<string, mixed>
+     */
+    protected function zones(): array
+    {
+        $counts = AddressArea::query()
+            ->join('address_districts', 'address_districts.district_id', '=', 'address_areas.district_id')
+            ->where('address_areas.is_active', true)
+            ->selectRaw('address_areas.district_id, coalesce(address_areas.zone, address_districts.zone) as in_zone, count(*) as areas')
+            ->groupBy('address_areas.district_id', 'in_zone')
+            ->toBase()
+            ->get();
+
+        return [
+            'codes' => array_column(DeliveryArea::cases(), 'value'),
+            'areas' => collect(DeliveryArea::cases())->mapWithKeys(fn (DeliveryArea $zone) => [
+                $zone->value => (int) $counts->where('in_zone', $zone->value)->sum('areas'),
+            ])->all(),
+            'districts' => AddressDistrict::query()->orderBy('name_en')->get()->map(fn (AddressDistrict $district) => [
+                'id' => $district->district_id,
+                'name' => $district->names(),
+                'aliases' => $district->aliases,
+                'zone' => $district->zone->value,
+                'areas' => (int) $counts->where('district_id', $district->district_id)->sum('areas'),
+                // Areas with a zone of their own, unlike the district's.
+                'apart' => (int) $counts->where('district_id', $district->district_id)->where('in_zone', '!=', $district->zone->value)->sum('areas'),
+            ])->all(),
+            'issues' => AddressAreaAudit::counts($this->audit->issues()),
+        ];
     }
 
     public function update(Request $request): RedirectResponse

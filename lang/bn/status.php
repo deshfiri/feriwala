@@ -3,6 +3,7 @@
 return [
     'delivery_area' => [
         'inside_dhaka' => 'ঢাকার ভেতরে',
+        'sub_dhaka' => 'সাব-ঢাকা',
         'outside_dhaka' => 'ঢাকার বাইরে',
     ],
     'account' => [

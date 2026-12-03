@@ -2,7 +2,6 @@
 
 return [
     'store_orders' => 'Store Orders',
-    'delivery_charges' => 'Delivery Charges',
     'cases' => 'Returns, Exchanges & Damages',
     'returns_exchanges' => 'Returns & Exchanges',
     'my_damages' => 'My Damages',
@@ -74,6 +73,8 @@ return [
     'returns' => 'Returns',
     'partner_websites' => 'Partner websites',
     'website_pricing' => 'Website pricing',
+    'storefront_policies' => 'Storefront policies',
+    'marketing_tracking' => 'Marketing & tracking',
     'referral_settings' => 'Partner Network settings',
     'referral_commissions' => 'Partner Network commissions',
     'referral_chains' => 'Partner Network chains',
@@ -91,7 +92,7 @@ return [
     'roles' => 'Roles & permissions',
     'platform_staff' => 'Platform Staff',
     'activity_log' => 'Activity log',
-    'sms' => 'SMS',
+    'sms' => 'SMS & Email',
     'steadfast' => 'Steadfast Courier',
     'branding' => 'Branding',
     'storage_settings' => 'Storage (R2)',
@@ -118,6 +119,7 @@ return [
     'supplier_withdrawals' => 'Supplier withdrawals',
     'shipments' => 'Shipments',
     'delivery_settings' => 'Delivery settings',
+    'fraud_protection' => 'Fraud protection',
     'sourcing_groups' => 'Sourcing groups',
     'add_account' => 'Add Partner',
     'add_supplier' => 'Add Supplier',

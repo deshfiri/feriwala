@@ -11,8 +11,8 @@ use Database\Seeders\RolesAndPermissionsSeeder;
 use Inertia\Testing\AssertableInertia as Assert;
 
 /*
- * Admin → Orders → Delivery Charges: the Inside Dhaka and Outside Dhaka customer
- * rates (D37) and the separate wholesale charge, on the existing fee rules,
+ * Admin → Delivery settings, the charges: one customer rate per zone (D37, D46)
+ * and the separate wholesale charge, on the existing fee rules,
  * changed only by closing a rule and opening the next.
  */
 
@@ -30,26 +30,28 @@ function deliveryChargeScreenRule(FeeType $type): ?FeeRule
         ->first();
 }
 
-it('shows the two customer rates and the wholesale rate, a server-worked preview, and whether checkout is ready', function () {
+it('shows a rate per zone and the wholesale rate, a server-worked preview, and whether checkout is ready', function () {
     deliveryTestRate(FeeType::CustomerDeliveryInsideDhaka, '80.00');
 
     $this->actingAs($this->admin)
-        ->get(route('admin.delivery-charges.index'))
+        ->get(route('admin.delivery-settings.index'))
         ->assertOk()
         ->assertInertia(fn (Assert $page) => $page
-            ->component('admin/delivery-charges/index')
-            ->where('rates.0.key', 'inside_dhaka')
-            ->where('rates.0.group', 'customer')
-            ->where('rates.0.rule.amount.amount', '80.00')
-            ->where('rates.0.preview.subtotal.amount', '1000.00')
-            ->where('rates.0.preview.total.amount', '1080.00')
-            ->where('rates.1.key', 'outside_dhaka')
-            ->where('rates.1.rule', null)
-            ->where('rates.2.key', 'wholesale')
-            ->where('rates.2.group', 'wholesale')
-            // Outside Dhaka is missing, so customers cannot check out.
-            ->where('customer_checkout_ready', false)
-            ->where('can_manage', true));
+            ->component('admin/delivery-settings/index')
+            ->where('charges.rates.0.key', 'inside_dhaka')
+            ->where('charges.rates.0.group', 'customer')
+            ->where('charges.rates.0.rule.amount.amount', '80.00')
+            ->where('charges.rates.0.preview.subtotal.amount', '1000.00')
+            ->where('charges.rates.0.preview.total.amount', '1080.00')
+            ->where('charges.rates.1.key', 'sub_dhaka')
+            ->where('charges.rates.1.rule', null)
+            ->where('charges.rates.2.key', 'outside_dhaka')
+            ->where('charges.rates.2.rule', null)
+            ->where('charges.rates.3.key', 'wholesale')
+            ->where('charges.rates.3.group', 'wholesale')
+            // Two zones have no rate, so customers cannot check out.
+            ->where('charges.ready', false)
+            ->where('can.manage_charges', true));
 });
 
 it('sets a rate and replaces it at the same instant, never editing a rule', function () {
@@ -73,7 +75,7 @@ it('sets a rate and replaces it at the same instant, never editing a rule', func
         ->and(AuditLog::query()->where('action', 'billing.fee_rule_created')->count())->toBe(2);
 });
 
-it('keeps the three rates apart: Outside Dhaka is the existing website delivery fee, wholesale its own', function () {
+it('keeps the rates apart: Outside Dhaka is the existing website delivery fee, wholesale its own', function () {
     $this->actingAs($this->admin)->post(route('admin.delivery-charges.store'), ['rate' => 'outside_dhaka', 'amount' => '120']);
     $this->actingAs($this->admin)->post(route('admin.delivery-charges.store'), ['rate' => 'wholesale', 'amount' => '200']);
 
@@ -84,13 +86,14 @@ it('keeps the three rates apart: Outside Dhaka is the existing website delivery 
 
 it('takes zero as free delivery, and deactivates a rate so its area fails closed', function () {
     $this->actingAs($this->admin)->post(route('admin.delivery-charges.store'), ['rate' => 'inside_dhaka', 'amount' => '0']);
+    $this->actingAs($this->admin)->post(route('admin.delivery-charges.store'), ['rate' => 'sub_dhaka', 'amount' => '100']);
     $this->actingAs($this->admin)->post(route('admin.delivery-charges.store'), ['rate' => 'outside_dhaka', 'amount' => '60']);
 
     $this->actingAs($this->admin)
-        ->get(route('admin.delivery-charges.index'))
+        ->get(route('admin.delivery-settings.index'))
         ->assertInertia(fn (Assert $page) => $page
-            ->where('rates.0.rule.is_free', true)
-            ->where('customer_checkout_ready', true));
+            ->where('charges.rates.0.rule.is_free', true)
+            ->where('charges.ready', true));
 
     $this->actingAs($this->admin)
         ->delete(route('admin.delivery-charges.destroy', deliveryChargeScreenRule(FeeType::CustomerDeliveryInsideDhaka)->public_id))
@@ -118,12 +121,15 @@ it('refuses a negative or over-precise amount, and anything that is not one of i
         ->and($registration->refresh()->is_active)->toBeTrue();
 });
 
-it('has a deployment readiness check that fails until both customer rates exist', function () {
+it('has a deployment readiness check that fails until every zone has a rate', function () {
     $this->artisan('delivery-charges:check')
         ->expectsOutputToContain(OrderDeliveryCharges::NOT_CONFIGURED_MESSAGE)
         ->assertFailed();
 
     deliveryTestRate(FeeType::CustomerDeliveryInsideDhaka, '80.00');
+    $this->artisan('delivery-charges:check')->assertFailed();
+
+    deliveryTestRate(FeeType::CustomerDeliverySubDhaka, '100.00');
     $this->artisan('delivery-charges:check')->assertFailed();
 
     deliveryTestRate(FeeType::WebsiteDelivery, '0.00');
@@ -133,9 +139,9 @@ it('has a deployment readiness check that fails until both customer rates exist'
 it('is closed to staff without the billing permission, and to partners', function () {
     $outsider = testPlatformStaff(PlatformRole::InventoryManager);
 
-    $this->actingAs($outsider)->get(route('admin.delivery-charges.index'))->assertForbidden();
+    $this->actingAs($outsider)->get(route('admin.delivery-settings.index'))->assertForbidden();
     $this->actingAs($outsider)->post(route('admin.delivery-charges.store'), ['rate' => 'inside_dhaka', 'amount' => '1'])->assertForbidden();
-    $this->actingAs(testBusinessAccount()->owner)->get(route('admin.delivery-charges.index'))->assertForbidden();
+    $this->actingAs(testBusinessAccount()->owner)->get(route('admin.delivery-settings.index'))->assertForbidden();
 
     expect(FeeRule::query()->count())->toBe(0);
 });

@@ -134,12 +134,6 @@ class WebsiteRefused extends RuntimeException
         return new self(__('website.refused.closed'), 'status');
     }
 
-    /** Only a running domain or hosting term can be renewed. */
-    public static function nothingToRenew(): self
-    {
-        return new self(__('website.refused.nothing_to_renew'), 'service');
-    }
-
     /** Somebody else is already working on this website; trying again works. */
     public static function busy(): self
     {
@@ -155,6 +149,24 @@ class WebsiteRefused extends RuntimeException
     public static function imageTooLarge(): self
     {
         return new self(__('website.refused.image_too_large'), 'image');
+    }
+
+    /** The home page slider holds a fixed number of pictures. */
+    public static function tooManySlides(int $limit): self
+    {
+        return new self(__('website.refused.too_many_slides', ['limit' => $limit]), 'image');
+    }
+
+    /** This shop already has a coupon with that code. */
+    public static function couponCodeTaken(): self
+    {
+        return new self(__('website.refused.coupon_code_taken'), 'code');
+    }
+
+    /** The slides to arrange are not exactly this shop's slides. */
+    public static function slidesMismatch(): self
+    {
+        return new self(__('website.refused.slides_mismatch'), 'slides');
     }
 
     /** A closed storefront is not edited; it is finished with. */
@@ -253,12 +265,6 @@ class WebsiteRefused extends RuntimeException
         ]), $field);
     }
 
-    /** A category belongs to one storefront, and this is not one of its own. */
-    public static function categoryNotFound(): self
-    {
-        return new self(__('website.refused.category_not_found'), 'website_category_id');
-    }
-
     /**
      * A webhook must go to a public HTTPS address (contract §3.3, §7.2).
      *
@@ -281,11 +287,5 @@ class WebsiteRefused extends RuntimeException
     public static function credentialRevoked(): self
     {
         return new self(__('website.refused.credential_revoked'), 'credential');
-    }
-
-    /** Two categories on one storefront cannot share an address. */
-    public static function categoryNameTaken(): self
-    {
-        return new self(__('website.refused.category_name_taken'), 'name');
     }
 }

@@ -15,7 +15,7 @@ use Illuminate\Support\Facades\Schema;
  * beside it, and leaves the cash-on-delivery columns exactly as they are:
  *
  *   - `cod` — staff confirm the cash collected (the existing facts);
- *   - `platform_gateway` — the customer paid Feriwala's gateway and the payment
+ *   - `platform_gateway` — the customer paid Banij's gateway and the payment
  *     was verified: the line's share of that payment is the collection fact;
  *   - `partner_gateway_external` — the customer paid the Partner's own gateway.
  *     The Partner already holds the money, so the row records the fact for

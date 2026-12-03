@@ -64,7 +64,7 @@ export default function WithdrawKycRequestDialog({
                                         {t('account.kyc_withdraw.reason')}
                                     </Label>
                                     <ReasonTextarea
-                                        context="account"
+                                        context="kyc_request_withdraw"
                                         id="withdraw-reason"
                                         name="reason"
                                         rows={3}

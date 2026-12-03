@@ -8,7 +8,7 @@ use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\JsonResource;
 
 /**
- * What Feriwala owes the Supplier for one allocated order line (D25, P13-22).
+ * What Banij owes the Supplier for one allocated order line (D25, P13-22).
  * Never the platform margin.
  *
  * @mixin SupplierPayable

@@ -185,7 +185,7 @@ export default function AllocateStockDialog({
                                     {t('inventory.allocations.reason')}
                                 </Label>
                                 <ReasonTextarea
-                                    context="stock"
+                                    context="stock_allocate"
                                     id="allocate-reason"
                                     name="reason"
                                     rows={3}

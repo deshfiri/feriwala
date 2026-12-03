@@ -25,8 +25,7 @@ use Throwable;
  * Five rules, and every one of them is about **not** making things worse:
  *
  *   1. **Only providers that can be asked.** A status lookup is a capability
- *      some providers do not have; bKash publishes none, and calling something
- *      else instead would be inventing a protocol. Those payments are skipped
+ *      some providers do not have, and calling something else instead would be inventing a protocol. Those payments are skipped
  *      rather than guessed at.
  *   2. **Never downgrade a settled payment.** A stale provider answer must not
  *      un-pay something. Settled payments are checked for *mismatches* and
@@ -158,10 +157,8 @@ class ReconcileGatewayPayments
         }
 
         /*
-         * Only providers that publish a status lookup. bKash has none — its
-         * execute call is both the completion and the answer, and a payment id
-         * executes once — so calling something else instead would be inventing
-         * a protocol for somebody else's system.
+         * Only providers that publish a status lookup. Calling something else
+         * instead would be inventing a protocol for somebody else's system.
          */
         if (! $driver->supports(GatewayCapability::StatusQuery)) {
             return 'unchanged';

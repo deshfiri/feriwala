@@ -6,6 +6,7 @@ use App\Domain\Billing\Enums\DeliveryArea;
 use App\Domain\Billing\Enums\FeeType;
 use App\Domain\Billing\FeeRuleResolver;
 use App\Domain\Billing\Models\FeeRule;
+use App\Domain\Website\Jobs\AnnounceDeliveryChanged;
 use App\Models\User;
 use App\Support\Money\Money;
 use Carbon\CarbonImmutable;
@@ -13,9 +14,9 @@ use Illuminate\Database\DatabaseManager;
 use InvalidArgumentException;
 
 /**
- * What Admin → Orders → Delivery Charges does, on the existing `fee_rules`:
- * the two customer rates (Inside and Outside Dhaka, D37) and the separate flat
- * wholesale charge. Global only -- the same for every Partner and plan.
+ * What Admin → Delivery settings does, on the existing `fee_rules`: the three
+ * customer rates (Inside Dhaka, Sub-Dhaka and Outside Dhaka; D37, D46) and the
+ * separate flat wholesale charge. Global only -- the same for every Partner and plan.
  *
  * **A rate is never edited in place.** Setting a new amount closes the rule in
  * force and opens the next at the same instant ({@see ManageFeeRules}), so
@@ -39,6 +40,7 @@ class ManageDeliveryCharges
     {
         return [
             DeliveryArea::InsideDhaka->value => DeliveryArea::InsideDhaka->feeType(),
+            DeliveryArea::SubDhaka->value => DeliveryArea::SubDhaka->feeType(),
             DeliveryArea::OutsideDhaka->value => DeliveryArea::OutsideDhaka->feeType(),
             'wholesale' => FeeType::WholesaleDelivery,
         ];
@@ -65,13 +67,17 @@ class ManageDeliveryCharges
                 $this->feeRules->close($actor, $current, $now);
             }
 
-            return $this->feeRules->create(
+            $rule = $this->feeRules->create(
                 actor: $actor,
                 type: $type,
                 amount: $amount,
                 effectiveFrom: $now,
                 note: $note,
             );
+
+            $this->announce($type);
+
+            return $rule;
         });
     }
 
@@ -90,6 +96,15 @@ class ManageDeliveryCharges
         }
 
         $this->feeRules->close($actor, $rule);
+        $this->announce($rule->fee_type);
+    }
+
+    /** Storefronts read their zones again; the wholesale charge is not theirs. */
+    protected function announce(FeeType $type): void
+    {
+        if ($type !== FeeType::WholesaleDelivery) {
+            AnnounceDeliveryChanged::dispatch()->afterCommit();
+        }
     }
 
     protected function assertManaged(FeeType $type): void

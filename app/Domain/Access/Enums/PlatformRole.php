@@ -186,6 +186,7 @@ enum PlatformRole: string
                 Module::KycBatch->value => [Action::View],
                 Module::Catalog->value => [...$manage, Action::ManageSettings],
                 Module::Order->value => [...$manage, ...$review],
+                Module::FraudProtection->value => [Action::View, Action::Edit, Action::ManageSettings],
 
                 // The whole of a case except the money and the liability (D35):
                 // those are the Finance Manager's, so the person who accepts the
@@ -288,6 +289,7 @@ enum PlatformRole: string
 
             self::OrderManager => [
                 Module::Order->value => [...$manage, ...$review, Action::Archive, Action::ManageSettings],
+                Module::FraudProtection->value => [Action::View, Action::Edit],
                 Module::ReturnCase->value => [
                     Action::View, Action::Create, Action::Review,
                     Action::Receive, Action::Inspect, Action::Export,

@@ -67,21 +67,12 @@ type AddressField = (typeof ADDRESS_FIELDS)[number];
 export default function Checkout({
     package: pkg,
     quote,
-    coupon,
     deadline,
     gateways,
     payer_address: payerAddress = null,
 }: {
     package: { slug: string; name: string; validity_days: number | null };
     quote: Quote;
-    /** The code held for this checkout, accepted or refused with a reason. */
-    coupon?: {
-        accepted: boolean;
-        code: string | null;
-        name: string | null;
-        discount: Money | null;
-        reason: string | null;
-    } | null;
     /** Where the last attempt at paying for this got to. */
     deadline: {
         hours: number | null;
@@ -215,67 +206,6 @@ export default function Checkout({
                     )}
                 </section>
 
-                {/*
-                    Applying a code recalculates the quote and reserves nothing:
-                    a coupon is held when somebody commits to paying, not when
-                    they look at the page (§9). The refusal says which part
-                    failed, because "not valid" gives nobody a next step.
-                */}
-                <Form
-                    action="/checkout/coupon"
-                    method="post"
-                    className="bg-card border-border space-y-3 rounded-xl border p-5 shadow-sm"
-                >
-                    {({ processing }) => (
-                        <>
-                            <Label htmlFor="coupon-code">
-                                {t('billing.coupons.label')}
-                            </Label>
-
-                            <div className="flex gap-2">
-                                <Input
-                                    id="coupon-code"
-                                    name="code"
-                                    defaultValue={coupon?.code ?? ''}
-                                    placeholder={t(
-                                        'billing.coupons.placeholder',
-                                    )}
-                                    className="font-mono uppercase"
-                                />
-
-                                <Button
-                                    type="submit"
-                                    variant="secondary"
-                                    disabled={processing}
-                                >
-                                    {t('billing.coupons.apply')}
-                                </Button>
-                            </div>
-
-                            {coupon?.accepted === true && (
-                                <p
-                                    className="text-sm font-medium"
-                                    role="status"
-                                >
-                                    {t('billing.coupons.applied', {
-                                        code: coupon.code ?? '',
-                                    })}
-                                </p>
-                            )}
-
-                            {coupon?.accepted === false &&
-                                coupon.reason !== null && (
-                                    <p
-                                        className="text-danger text-sm font-medium"
-                                        role="status"
-                                    >
-                                        {coupon.reason}
-                                    </p>
-                                )}
-                        </>
-                    )}
-                </Form>
-
                 <Form
                     action="/checkout"
                     method="post"
@@ -343,7 +273,9 @@ export default function Checkout({
                                     data-test="payer-address"
                                 >
                                     <legend className="text-sm font-medium">
-                                        {t('onboarding.checkout.address.heading')}
+                                        {t(
+                                            'onboarding.checkout.address.heading',
+                                        )}
                                     </legend>
                                     <p className="text-muted-foreground text-xs">
                                         {t(
@@ -352,7 +284,10 @@ export default function Checkout({
                                     </p>
 
                                     {ADDRESS_FIELDS.map((field) => (
-                                        <div key={field} className="space-y-1.5">
+                                        <div
+                                            key={field}
+                                            className="space-y-1.5"
+                                        >
                                             <Label
                                                 htmlFor={`payer-address-${field}`}
                                             >

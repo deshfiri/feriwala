@@ -2,8 +2,7 @@ import { useForm, useHttp } from '@inertiajs/react';
 import { Plus, Trash2 } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { FormEvent, ReactNode } from 'react';
-import LocationPicker from '@/components/address-book/location-picker';
-import type { LocationChain } from '@/components/address-book/location-picker';
+import AreaPicker from '@/components/address-book/area-picker';
 import NativeSelect from '@/components/forms/native-select';
 import Textarea from '@/components/forms/textarea';
 import InputError from '@/components/input-error';
@@ -22,7 +21,7 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { useTranslation } from '@/hooks/use-translation';
 import type { Money } from '@/lib/money';
-import { children, divisions } from '@/routes/locations';
+import { areas, districts } from '@/routes/locations';
 
 type Quote = {
     lines: {
@@ -34,12 +33,14 @@ type Quote = {
     }[];
     subtotal: Money;
     discount: Money;
-    /** Null until a district is picked: the charge depends on it (D37). */
+    /** Null until an area is picked: the charge depends on its zone (D37, D46). */
     delivery: Money | null;
-    /** Inside or Outside Dhaka, from the picked district; never worked out here. */
+    /** The delivery zone of the picked area; never worked out here. */
     delivery_area: { code: string; label: string } | null;
     /** A rule set the delivery charge to zero on purpose. */
     delivery_free: boolean;
+    /** What a heavy order adds to the charge, when it adds anything. */
+    delivery_weight: { grams: number; extra_kg: number; charge: Money } | null;
     tax: Money;
     /** Null until the delivery charge is known. */
     total: Money | null;
@@ -55,20 +56,16 @@ export type NewStoreOrderUrls = {
 
 const emptyLine = (): Line => ({ sku: '', label: null, quantity: '1' });
 
-const divisionsUrl = divisions.url();
+const districtsUrl = districts.url();
 
-// Stable on purpose: the location picker refetches whenever this changes.
-const childrenUrl = (
-    parentType: 'division' | 'district' | 'upazila',
-    parentSourceId: string,
-) => children.url([parentType, parentSourceId]);
+// Stable on purpose: the picker refetches whenever this changes.
+const areasUrl = (district: string) => areas.url({ query: { district } });
 
 /**
  * A Partner takes an order for their own customer, in a popup.
  *
- * The delivery place is picked Division, then District, then Upazila, then
- * Union, each list opening once the one before it is chosen. Products are found
- * by typing. The price is never worked out here: every change to the lines asks
+ * The delivery place is picked District, then Area. Products are found by
+ * typing. The price is never worked out here: every change to the lines asks
  * the server for a quote and shows exactly what it answers (§36.1). The order is
  * cash on delivery, and a double click is one order because the form carries a
  * single token for its whole life.
@@ -88,7 +85,7 @@ export default function NewStoreOrderDialog({
     const [token, setToken] = useState(() => crypto.randomUUID());
     const [lines, setLines] = useState<Line[]>([emptyLine()]);
     const [quote, setQuote] = useState<Quote | null>(null);
-    const [place, setPlace] = useState<LocationChain | null>(null);
+    const [place, setPlace] = useState('');
 
     const form = useForm({
         storefront: storefronts.length === 1 ? storefronts[0].value : '',
@@ -96,10 +93,7 @@ export default function NewStoreOrderDialog({
         customer_name: '',
         customer_phone: '',
         customer_email: '',
-        division_id: '',
-        district_id: '',
-        upazila_id: '',
-        union_id: '',
+        area_id: '',
         line1: '',
         postcode: '',
         note: '',
@@ -112,16 +106,14 @@ export default function NewStoreOrderDialog({
             storefront: string;
             discount: string;
             items: { sku: string; quantity: number }[];
-            division_id: number | '';
-            district_id: number | '';
+            area_id: string;
         },
         { data: Quote }
     >({
         storefront: '',
         discount: '',
         items: [],
-        division_id: '',
-        district_id: '',
+        area_id: '',
     });
     // Each quote request is numbered; only the newest one's answer is shown,
     // so a slow earlier answer can never overwrite a later one.
@@ -152,11 +144,8 @@ export default function NewStoreOrderDialog({
         [urls.products, storefront],
     );
 
-    const divisionId = place?.division?.id ?? '';
-    const districtId = place?.district?.id ?? '';
-
     // The price: asked of the server whenever what is bought, or where it
-    // goes, changes. The district decides the delivery charge (D37).
+    // goes, changes. The area decides the delivery charge (D37, D46).
     useEffect(() => {
         if (!open || storefront === '' || picked.length === 0) {
             return;
@@ -166,8 +155,7 @@ export default function NewStoreOrderDialog({
             storefront,
             discount: discountText,
             items: picked,
-            division_id: divisionId,
-            district_id: districtId,
+            area_id: place,
         }));
 
         const sequence = ++quoteSequence.current;
@@ -188,15 +176,7 @@ export default function NewStoreOrderDialog({
 
         return () => window.clearTimeout(timer);
         // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, [
-        open,
-        storefront,
-        pickedKey,
-        discountText,
-        divisionId,
-        districtId,
-        requote,
-    ]);
+    }, [open, storefront, pickedKey, discountText, place, requote]);
 
     const shownQuote = picked.length === 0 ? null : quote;
     // Ready to place only on a complete, current quote: delivery included and
@@ -219,7 +199,7 @@ export default function NewStoreOrderDialog({
             form.clearErrors();
             setLines([emptyLine()]);
             setQuote(null);
-            setPlace(null);
+            setPlace('');
             setToken(crypto.randomUUID());
         }
     };
@@ -230,10 +210,7 @@ export default function NewStoreOrderDialog({
         form.transform((data) => ({
             ...data,
             token,
-            division_id: place?.division?.id ?? '',
-            district_id: place?.district?.id ?? '',
-            upazila_id: place?.upazila?.id ?? '',
-            union_id: place?.union?.id ?? '',
+            area_id: place,
             items: picked,
             // Only compared by the server: a different total asks the
             // Partner to look again instead of placing a figure they did not see.
@@ -364,16 +341,12 @@ export default function NewStoreOrderDialog({
                                 number={2}
                                 title={t('store_orders.create.address')}
                             >
-                                <LocationPicker
-                                    divisionsUrl={divisionsUrl}
-                                    childrenUrl={childrenUrl}
+                                <AreaPicker
+                                    idPrefix="new-order"
+                                    districtsUrl={districtsUrl}
+                                    areasUrl={areasUrl}
                                     onChange={setPlace}
-                                    errors={{
-                                        division_id: errors.division_id,
-                                        district_id: errors.district_id,
-                                        upazila_id: errors.upazila_id,
-                                        union_id: errors.union_id,
-                                    }}
+                                    error={errors.area_id}
                                 />
                                 <div className="grid gap-4 sm:grid-cols-[1fr_11rem]">
                                     {field(
@@ -583,6 +556,23 @@ export default function NewStoreOrderDialog({
                                             )}
                                         </dd>
                                     </div>
+                                    {shownQuote.delivery_weight && (
+                                        <p className="text-muted-foreground text-end text-xs">
+                                            {t(
+                                                'store_orders.create.delivery_weight',
+                                                {
+                                                    kg: kilograms(
+                                                        shownQuote
+                                                            .delivery_weight
+                                                            .grams,
+                                                    ),
+                                                    amount: shownQuote
+                                                        .delivery_weight.charge
+                                                        .formatted,
+                                                },
+                                            )}
+                                        </p>
+                                    )}
                                     <div className="flex justify-between">
                                         <dt className="text-muted-foreground">
                                             {t('store_orders.create.tax')}
@@ -610,8 +600,7 @@ export default function NewStoreOrderDialog({
                             )}
                             <InputError
                                 message={
-                                    errors.expected_total ??
-                                    quoteErrors.district_id
+                                    errors.expected_total ?? quoteErrors.area_id
                                 }
                             />
 
@@ -648,7 +637,7 @@ export default function NewStoreOrderDialog({
                                         form.processing ||
                                         storefront === '' ||
                                         picked.length === 0 ||
-                                        place?.upazila == null ||
+                                        place === '' ||
                                         !quoteReady
                                     }
                                     data-test="place-store-order"
@@ -665,6 +654,9 @@ export default function NewStoreOrderDialog({
         </Dialog>
     );
 }
+
+/** Whole grams as the kilograms people say. */
+const kilograms = (grams: number) => String(grams / 1000);
 
 /** One numbered block of the order form. */
 function Step({

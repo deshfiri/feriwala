@@ -16,7 +16,7 @@ use Illuminate\Log\LogManager;
  * The collection fact for an online order is **the verified payment itself**, not
  * a cash amount somebody types. Each line that recovers its cost from its
  * proceeds takes its own total out of the payment as its collection fact, by the
- * channel the payment's frozen ownership names: Feriwala's gateway, or the
+ * channel the payment's frozen ownership names: Banij's gateway, or the
  * Partner's own. The profit still waits for delivery and is credited exactly once
  * through {@see EvaluateOrderProceedsEligibility}, which a repeat of this changes
  * nothing in.

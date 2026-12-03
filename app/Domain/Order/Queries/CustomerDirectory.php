@@ -18,7 +18,7 @@ use stdClass;
 /**
  * The people who bought from a business, store by store (D29).
  *
- * Two sources, never merged: the customers its Feriwala-hosted websites know,
+ * Two sources, never merged: the customers its Banij-hosted websites know,
  * and the customers its external stores reported. A customer is always one
  * store's customer — two records with the same phone number in two stores stay
  * two records, because nothing proves they are one person. Every row is reached

@@ -10,7 +10,7 @@ use Illuminate\Support\Str;
  *
  * A partner may ask for anything — `myshop`, `myshop.com`, `https://www.myshop.com/`
  * — so the form never refuses on shape. A plain subdomain label is the one thing
- * Feriwala hosts itself and is checked as before. Anything else is kept as
+ * Banij hosts itself and is checked as before. Anything else is kept as
  * typed in `websites.requested_address` for staff, who register and verify the
  * domain (D9), and the website gets an ordinary generated subdomain label, which
  * is what the rest of the platform keys on. Asking never claims a domain.

@@ -252,8 +252,8 @@ describe('historical Partner profit', function () {
         $result = reconcileRun();
 
         expect(reconcileRow($result, $order)['classification'])->toBe('credited')
-            ->and(reconcileCredited($account))->toBe('2200.00')
-            ->and($result['counts']['withdrawable_credited'])->toBe('2200.00')
+            ->and(reconcileCredited($account))->toBe('2148.00')
+            ->and($result['counts']['withdrawable_credited'])->toBe('2148.00')
             ->and(WalletTransaction::query()->where('idempotency_key', 'partner-storefront-profit:'.$order->public_id)->count())->toBe(1);
     });
 
@@ -266,7 +266,7 @@ describe('historical Partner profit', function () {
 
         expect(reconcileRow($result, $order)['classification'])->toBe('credited')
             ->and($result['counts']['awaiting_cod_collection'])->toBe(0)
-            ->and(reconcileCredited($account))->toBe('2200.00');
+            ->and(reconcileCredited($account))->toBe('2148.00');
     });
 
     it('credits a verified Banij-gateway order', function () {
@@ -302,7 +302,7 @@ describe('historical Partner profit', function () {
 
         reconcileRun();
 
-        expect(reconcileCredited($account))->toBe('1400.00');
+        expect(reconcileCredited($account))->toBe('1356.00');
     });
 
     it('sends a sale with no order-time wholesale value to review, never today\'s catalogue price', function () {
@@ -344,7 +344,7 @@ describe('historical Partner profit', function () {
 
         reconcileRun();
 
-        expect(reconcileCredited($account))->toBe('1100.00');
+        expect(reconcileCredited($account))->toBe('1074.00');
     });
 
     it('credits nothing when everything came back', function () {
@@ -384,7 +384,7 @@ describe('historical Partner profit', function () {
         expect(Wallet::query()->where('business_account_id', $account->id)->exists())->toBeFalse();
 
         reconcileRun();
-        expect(Wallet::query()->where('business_account_id', $account->id)->sole()->total->toDecimal())->toBe('2200.00');
+        expect(Wallet::query()->where('business_account_id', $account->id)->sole()->total->toDecimal())->toBe('2148.00');
     });
 
     it('corrects the account type only from a frozen placement record', function () {
@@ -420,7 +420,7 @@ describe('runs', function () {
 
         expect(collect($resumed['rows'])->pluck('order')->all())->toBe($orders->slice(1)->pluck('reference')->values()->all())
             ->and($resumed['counts']['orders_scanned'])->toBe(3)
-            ->and(reconcileCredited($account))->toBe('3300.00');
+            ->and(reconcileCredited($account))->toBe('3222.00');
     });
 
     it('records one failing order and keeps the others', function () {
@@ -456,7 +456,7 @@ describe('runs', function () {
         expect(reconcileRow($result, $bad)['classification'])->toBe('technical_failure')
             ->and(reconcileRow($result, $good)['classification'])->toBe('credited')
             ->and($result['counts']['technical_failures'])->toBe(1)
-            ->and(reconcileCredited($account))->toBe('1100.00');
+            ->and(reconcileCredited($account))->toBe('1074.00');
     });
 
     it('puts no customer data in the report or the audit trail', function () {
@@ -517,7 +517,7 @@ describe('orders credited under the earlier formula', function () {
         reconcileDeliveredAgo($order);
         reconcileLegacyCod($order);
         reconcileCreditedUnderOldFormula($order);
-        expect(reconcileCredited($account))->toBe('200.00');
+        expect(reconcileCredited($account))->toBe('148.00');
 
         $first = reconcileRun();
         $second = reconcileRun();
@@ -528,9 +528,9 @@ describe('orders credited under the earlier formula', function () {
             ->and($first['counts']['withdrawable_credited'])->toBe('2000.00')
             ->and(reconcileToppedUp($account))->toBe('2000.00')
             ->and(WalletTransaction::query()->where('idempotency_key', 'partner-storefront-profit-top-up:'.$order->public_id.':1')->count())->toBe(1)
-            ->and($profit->released_amount->toDecimal())->toBe('200.00')
+            ->and($profit->released_amount->toDecimal())->toBe('148.00')
             ->and($profit->topped_up_amount->toDecimal())->toBe('2000.00')
-            ->and($profit->netCredited()->toDecimal())->toBe('2200.00')
+            ->and($profit->netCredited()->toDecimal())->toBe('2148.00')
             ->and(reconcileRow($second, $order)['classification'])->toBe('already_credited')
             ->and($second['counts']['profits_topped_up'])->toBe(0)
             ->and(reconcileToppedUp($account))->toBe('2000.00')
@@ -553,7 +553,7 @@ describe('orders credited under the earlier formula', function () {
         reconcileRun();
 
         expect(reconcileToppedUp($account))->toBe('0.00')
-            ->and(PartnerStorefrontProfit::query()->where('order_id', $order->id)->value('topped_up_amount'))->toBe('0.00');
+            ->and(PartnerStorefrontProfit::query()->where('order_id', $order->id)->sole()->topped_up_amount?->toDecimal() ?? '0.00')->toBe('0.00');
     });
 
     it('takes back a topped-up profit in full when every unit comes back, never below zero', function () {
@@ -568,7 +568,7 @@ describe('orders credited under the earlier formula', function () {
         app(SettleStorefrontProfit::class)->sync($order->refresh());
 
         $profit = PartnerStorefrontProfit::query()->where('order_id', $order->id)->sole();
-        expect($profit->reversed_amount->toDecimal())->toBe('2200.00')
+        expect($profit->reversed_amount->toDecimal())->toBe('2148.00')
             ->and($profit->netCredited()->toDecimal())->toBe('0.00')
             ->and($profit->status->value)->toBe('reversed')
             ->and(Wallet::query()->where('business_account_id', $account->id)->sole()->total->isNegative())->toBeFalse();
@@ -595,23 +595,23 @@ describe('orders credited under the earlier formula', function () {
         // ৳100 delivery charge was paid to the Partner on top.
         app()->bind(StorefrontProfitCalculator::class, fn ($app) => new class($app->make(PartnerStockCostLots::class), $app->make(WholesalePriceResolver::class)) extends StorefrontProfitCalculator
         {
-            public function totals(Order $order, array $lines): array
+            public function totals(Order $order, array $lines, ?int $formula = null): array
             {
-                $totals = parent::totals($order, $lines);
+                $totals = parent::totals($order, $lines, $formula);
                 $totals['profit'] = $totals['profit']?->plus($totals['delivery']);
 
                 return $totals;
             }
         });
         reconcileRun();
-        expect(reconcileCredited($account))->toBe('1200.00');
+        expect(reconcileCredited($account))->toBe('1173.00');
 
         app()->offsetUnset(StorefrontProfitCalculator::class);
         $first = reconcileRun();
 
         // The general reconciliation recalculates but moves no formula money.
         $profit = PartnerStorefrontProfit::query()->where('order_id', $order->id)->sole();
-        expect($profit->profit_amount->toDecimal())->toBe('1100.00')
+        expect($profit->profit_amount->toDecimal())->toBe('1073.00')
             ->and($profit->reversals()->count())->toBe(0)
             ->and($first['counts']['profits_topped_up'])->toBe(0);
 
@@ -619,16 +619,17 @@ describe('orders credited under the earlier formula', function () {
         app(RepairStorefrontProfitDistributions::class)->run(new StorefrontProfitRepairOptions(apply: true));
         $second = app(RepairStorefrontProfitDistributions::class)->run(new StorefrontProfitRepairOptions(apply: true));
 
-        // ৳2,700 final − ৳100 delivery − ৳1,500 base = ৳1,100; the ৳100 comes back once.
+        // ৳2,700 final − ৳100 delivery − ৳1,500 base − ৳27 COD charge = ৳1,073; the
+        // ৳100 delivery once paid on top comes back once.
         $profit->refresh();
         $reversal = $profit->reversals()->sole();
         expect($profit->selling_amount->toDecimal())->toBe('2700.00')
-            ->and($profit->breakdown['banij_receivable'])->toBe('1600.00')
+            ->and($profit->breakdown['banij_receivable'])->toBe('1627.00')
             ->and($reversal->amount->toDecimal())->toBe('100.00')
             ->and($reversal->cause)->toBe('formula_restatement')
             ->and($reversal->reason)->toBe(RepairStorefrontProfitDistributions::REASON)
             ->and($reversal->status)->toBe('posted')
-            ->and($profit->netCredited()->toDecimal())->toBe('1100.00')
+            ->and($profit->netCredited()->toDecimal())->toBe('1073.00')
             ->and($second['counts']['already_correct'])->toBe(1)
             ->and($second['counts']['total_wallet_debit'])->toBe('0.00')
             ->and(reconcileToppedUp($account))->toBe('0.00')
@@ -653,7 +654,7 @@ describe('the command', function () {
         $this->artisan('storefront:reconcile-history', ['--apply' => true, '--no-courier-api' => true, '--website' => $website->public_id, '--from' => now()->subMonth()->toDateString()])
             ->assertSuccessful();
 
-        expect(reconcileCredited($chosen))->toBe('2200.00')
+        expect(reconcileCredited($chosen))->toBe('2148.00')
             ->and(reconcileCredited($other))->toBe('0.00');
     });
 

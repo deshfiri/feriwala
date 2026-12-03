@@ -4,6 +4,7 @@ import type { FormEvent } from 'react';
 import ConfirmButton from '@/components/confirm/confirm-button';
 import InputError from '@/components/input-error';
 import MoneyAmount from '@/components/money-amount';
+import CustomerHistoryButton from '@/components/customer-history/customer-history-button';
 import OrderCustomerCard from '@/components/order-customer-card';
 import type { OrderCustomerDetails } from '@/components/order-customer-card';
 import PageContainer from '@/components/page-container';
@@ -31,9 +32,11 @@ import { Input } from '@/components/ui/input';
 import { useTranslation } from '@/hooks/use-translation';
 import type { Money } from '@/lib/money';
 import { show as showCase } from '@/routes/cases';
+import { show as showCustomerHistory } from '@/routes/orders/customer-history';
 import type { StoreOrderRow } from '@/components/store-order-list';
 import type { ExchangeOrigin, PartnerCaseRow } from '@/types/cases';
 import ExchangeOriginNotice from '@/components/cases/exchange-origin';
+import ReasonTextarea from '@/components/forms/reason-textarea';
 
 export type StoreOrderDetail = StoreOrderRow & {
     customer_phone: string | null;
@@ -298,7 +301,18 @@ export default function StoreOrderShow({
                     </div>
 
                     <div className="space-y-4">
-                        <OrderCustomerCard customer={order.customer_details} />
+                        <OrderCustomerCard
+                            customer={order.customer_details}
+                            actions={
+                                <CustomerHistoryButton
+                                    url={showCustomerHistory.url([
+                                        'website',
+                                        order.id,
+                                    ])}
+                                    compact
+                                />
+                            }
+                        />
 
                         {can.confirm_with_code && urls.confirm && (
                             <SectionCard
@@ -418,7 +432,8 @@ export default function StoreOrderShow({
                         {can.cancel && cancelUrl !== '' && (
                             <SectionCard title={t('store_orders.cancel_title')}>
                                 <form onSubmit={cancel} className="space-y-2">
-                                    <Input
+                                    <ReasonTextarea
+                                        context="order_cancel"
                                         value={cancelForm.data.reason}
                                         onChange={(event) =>
                                             cancelForm.setData(
@@ -426,9 +441,6 @@ export default function StoreOrderShow({
                                                 event.target.value,
                                             )
                                         }
-                                        placeholder={t(
-                                            'store_orders.cancel_reason',
-                                        )}
                                         aria-label={t(
                                             'store_orders.cancel_reason',
                                         )}

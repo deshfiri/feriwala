@@ -14,6 +14,7 @@ use App\Support\Money\Currency;
 use App\Support\Money\Money;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;
+use Tests\Support\Gateways\ForeignPayGateway;
 
 /*
  * Original currency, settlement and fees (P2-37, D4).
@@ -167,10 +168,13 @@ describe('the ledger stays in taka (D4)', function () {
          * rate. Setting one is the administrator's act; see
          * ExchangeRateConversionTest.
          */
-        $offered = app(PaymentGatewayManager::class)->availableFor(Currency::BDT);
+        ForeignPayGateway::register();
+        $settings = app(SettingsRepository::class);
+        $settings->define('payment.foreignpay.enabled', 'payment', SettingType::Boolean, true);
+        $settings->define('payment.foreignpay.sandbox.secret_key', 'payment', SettingType::String, 'key', isEncrypted: true);
 
-        expect($offered)->not->toContain('stripe')
-            ->and($offered)->not->toContain('paypal');
+        expect(app(PaymentGatewayManager::class)->available())->toContain('foreignpay')
+            ->and(app(PaymentGatewayManager::class)->availableFor(Currency::BDT))->not->toContain('foreignpay');
     });
 
     it('keeps an exchange rate only as the quote beside a charge', function () {

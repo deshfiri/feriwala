@@ -29,7 +29,7 @@ use Throwable;
  *
  * `updated_since` is what makes scheduled reconciliation cheap: a storefront
  * asks only for what changed, whether the partner changed the price or
- * Feriwala changed the product.
+ * Banij changed the product.
  *
  * @phpstan-import-type Filters from StorefrontProductListing
  */
@@ -41,7 +41,6 @@ class ProductController extends StorefrontController
         'product.category',
         'product.media',
         'product.variants.values.attribute',
-        'websiteCategory',
     ];
 
     public function __construct(

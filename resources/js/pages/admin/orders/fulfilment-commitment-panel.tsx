@@ -3,7 +3,6 @@ import { useState, type FormEvent } from 'react';
 import OrderController from '@/actions/App/Http/Controllers/Admin/OrderController';
 import FormField from '@/components/forms/form-field';
 import SubmitButton from '@/components/forms/submit-button';
-import TextArea from '@/components/forms/text-area';
 import StatusPill from '@/components/status-pill';
 import { Button } from '@/components/ui/button';
 import {
@@ -16,6 +15,7 @@ import {
 } from '@/components/ui/dialog';
 import { useTranslation } from '@/hooks/use-translation';
 import type { StatusTone } from '@/lib/status';
+import ReasonTextarea from '@/components/forms/reason-textarea';
 
 export type FulfilmentCommitmentAction =
     | 'confirm'
@@ -245,8 +245,9 @@ export default function FulfilmentCommitmentPanel({
                             required
                         >
                             {(field) => (
-                                <TextArea
+                                <ReasonTextarea
                                     {...field}
+                                    context="fulfilment_change"
                                     rows={3}
                                     value={form.data.reason}
                                     onChange={(e) =>

@@ -3,7 +3,6 @@ import { ArrowLeft } from 'lucide-react';
 import { useState, type FormEvent } from 'react';
 import FormField from '@/components/forms/form-field';
 import SubmitButton from '@/components/forms/submit-button';
-import TextArea from '@/components/forms/text-area';
 import PageContainer from '@/components/page-container';
 import PageHeader from '@/components/page-header';
 import SectionCard from '@/components/section-card';
@@ -22,6 +21,7 @@ import { Label } from '@/components/ui/label';
 import { useTranslation } from '@/hooks/use-translation';
 import type { StatusTone } from '@/lib/status';
 import { advance, index } from '@/routes/supplier/fulfilment';
+import ReasonTextarea from '@/components/forms/reason-textarea';
 
 type Action = 'confirm' | 'decline' | 'start_preparing' | 'mark_ready';
 
@@ -279,8 +279,9 @@ export default function SupplierFulfilmentShow({
                                 required
                             >
                                 {(field) => (
-                                    <TextArea
+                                    <ReasonTextarea
                                         {...field}
+                                        context="supplier_ready_date"
                                         rows={3}
                                         value={form.data.reason}
                                         onChange={(e) =>

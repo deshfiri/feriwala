@@ -17,7 +17,7 @@ use Illuminate\Http\Resources\Json\JsonResource;
  *
  * Their sale: who bought, where it goes, what it cost, where the payment stands
  * and how long the stock is held. Not the gateway's own identifiers, not a staff
- * note, not the reason Feriwala put an order on hold, not a courier label or
+ * note, not the reason Banij put an order on hold, not a courier label or
  * cost. Expects `items.stockReservation`, `payment`, `statusHistory` and
  * `shipments.courierProvider` / `shipments.trackingEvents` to be loaded.
  *

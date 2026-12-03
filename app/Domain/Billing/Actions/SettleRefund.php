@@ -77,7 +77,8 @@ class SettleRefund
 
         $gateway = (string) $refund->gateway;
 
-        if ($gateway === '') {
+        // No gateway, or one Banij no longer has: nobody to ask.
+        if ($gateway === '' || ! $this->gateways->isImplemented($gateway)) {
             return $refund;
         }
 

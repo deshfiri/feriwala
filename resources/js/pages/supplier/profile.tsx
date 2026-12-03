@@ -1,4 +1,5 @@
-import { Form, Head } from '@inertiajs/react';
+import EditCard, { EditForm } from '@/components/edit-card';
+import { Head } from '@inertiajs/react';
 import FormField from '@/components/forms/form-field';
 import SubmitButton from '@/components/forms/submit-button';
 import TextArea from '@/components/forms/text-area';
@@ -70,8 +71,25 @@ export default function SupplierProfile({
                     </dl>
                 </SectionCard>
 
-                <SectionCard title={t('supplier.profile.title')}>
-                    <Form
+                <EditCard
+                    summary={[
+                        {
+                            label: t('supplier.fields.contact_person_name'),
+                            value: profile.contact_person_name,
+                        },
+                        {
+                            label: t('supplier.fields.language'),
+                            value: profile.locale === 'bn' ? 'বাংলা' : 'English',
+                        },
+                        {
+                            label: t('supplier.fields.business_address'),
+                            value: profile.business_address,
+                            wide: true,
+                        },
+                    ]}
+                    title={t('supplier.profile.title')}
+                >
+                    <EditForm
                         {...update.form()}
                         options={{ preserveScroll: true }}
                         className="space-y-4"
@@ -136,8 +154,8 @@ export default function SupplierProfile({
                                 </SubmitButton>
                             </>
                         )}
-                    </Form>
-                </SectionCard>
+                    </EditForm>
+                </EditCard>
 
                 <RequestAccountDeletion
                     request={deletionRequest}

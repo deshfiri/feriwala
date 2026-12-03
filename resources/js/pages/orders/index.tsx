@@ -1,6 +1,7 @@
 import { Head, Link } from '@inertiajs/react';
 import { Download, Plus, ShoppingBag } from 'lucide-react';
 import { useState } from 'react';
+import CustomerHistoryButton from '@/components/customer-history/customer-history-button';
 import DataTable from '@/components/data-table/data-table';
 import NativeSelect from '@/components/forms/native-select';
 import MoneyAmount from '@/components/money-amount';
@@ -15,6 +16,7 @@ import { Input } from '@/components/ui/input';
 import { useTableQuery } from '@/hooks/use-table-query';
 import { useTranslation } from '@/hooks/use-translation';
 import { exportMethod as ordersExport, index } from '@/routes/orders';
+import { show as showCustomerHistory } from '@/routes/orders/customer-history';
 import type { Column, Paginator } from '@/types';
 import type { BusinessOrderRow } from '@/types/stores';
 
@@ -104,6 +106,15 @@ export default function OrdersIndex({
             ))}
         </NativeSelect>
     );
+
+    // A wholesale order is this business's own: there is no customer to look up.
+    const history = (row: BusinessOrderRow) =>
+        row.kind !== 'wholesale' && (
+            <CustomerHistoryButton
+                url={showCustomerHistory.url([row.kind, row.id])}
+                compact
+            />
+        );
 
     const columns: Column<BusinessOrderRow>[] = [
         {
@@ -228,9 +239,12 @@ export default function OrdersIndex({
             alwaysVisible: true,
             align: 'end',
             cell: (row) => (
-                <Button variant="ghost" size="sm" asChild>
-                    <Link href={row.href}>{t('orders.unified.open')}</Link>
-                </Button>
+                <div className="flex justify-end gap-1">
+                    {history(row)}
+                    <Button variant="ghost" size="sm" asChild>
+                        <Link href={row.href}>{t('orders.unified.open')}</Link>
+                    </Button>
+                </div>
             ),
         },
     ];
@@ -380,6 +394,7 @@ export default function OrdersIndex({
                                 <span className="text-muted-foreground text-xs">
                                     {when(row.placed_at)}
                                 </span>
+                                {history(row)}
                             </div>
                         </div>
                     )}

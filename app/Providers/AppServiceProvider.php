@@ -6,11 +6,13 @@ use App\Domain\Billing\Events\PartnerGatewayPaymentVerified;
 use App\Domain\Billing\Models\RefundRequest;
 use App\Domain\Courier\Events\SteadfastStatusNeedsReview;
 use App\Domain\Notification\Listeners\BroadcastStoredNotification;
+use App\Domain\Notification\MailSettings;
 use App\Domain\Order\Actions\SyncReturnRefund;
 use App\Domain\Settings\SettingsRepository;
 use App\Domain\Wallet\Events\WalletCredited;
 use App\Listeners\AnnounceSteadfastReview;
 use App\Listeners\CollectPartnerReceivableOnVerifiedPayment;
+use App\Listeners\CollectSmsChargesOnWalletCredit;
 use App\Listeners\RecordEmailVerification;
 use App\Listeners\ReleasePartnerReceivablesOnWalletCredit;
 use App\Listeners\SecureAccountAfterPasswordReset;
@@ -24,6 +26,7 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Event;
 use Illuminate\Support\ServiceProvider;
 use Illuminate\Validation\Rules\Password;
+use Throwable;
 
 class AppServiceProvider extends ServiceProvider
 {
@@ -78,6 +81,16 @@ class AppServiceProvider extends ServiceProvider
          */
         Event::listen(PartnerGatewayPaymentVerified::class, CollectPartnerReceivableOnVerifiedPayment::class);
         Event::listen(WalletCredited::class, ReleasePartnerReceivablesOnWalletCredit::class);
+        // What the account owes for website SMS is taken from the money that arrived (D42).
+        Event::listen(WalletCredited::class, CollectSmsChargesOnWalletCredit::class);
+
+        // Banij's own SMTP server, when an administrator has set it up (D42). Not
+        // before the database exists: a fresh install has no settings yet.
+        try {
+            app(MailSettings::class)->apply();
+        } catch (Throwable) {
+            // No settings table yet, or the database is not reachable: mail as .env says.
+        }
 
         /*
          * A refund for returned goods tells its return what happened to the

@@ -16,7 +16,7 @@ use Illuminate\Log\LogManager;
  * for (§23.1, §26.3).
  *
  * Two purposes put money **into** a wallet: a deposit and a top-up. Everything
- * else a customer pays for is money paid **to** Feriwala — an activation fee, a
+ * else a customer pays for is money paid **to** Banij — an activation fee, a
  * package, a renewal — and crediting a wallet for those would hand back the
  * money that was just charged. So this action answers "is this wallet money?"
  * rather than "did a payment settle?", and the answer is no for ten of the
@@ -154,7 +154,7 @@ class CreditSettledPayment
             PaymentPurpose::WalletDeposit => LedgerTransactionType::DepositCredit,
             PaymentPurpose::WalletTopUp => LedgerTransactionType::TopUpCredit,
 
-            // Money paid to Feriwala, not into the wallet. Crediting any of
+            // Money paid to Banij, not into the wallet. Crediting any of
             // these would give back what was just charged.
             PaymentPurpose::Activation,
             PaymentPurpose::PackageRenewal,

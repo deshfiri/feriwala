@@ -68,7 +68,7 @@ return [
 
     'rules' => [
         'title' => 'Deposit rules',
-        'description' => 'What accounts are required to deposit and keep (§24.1). The most specific rule wins.',
+        'description' => 'What accounts are required to deposit and keep. The most specific rule wins.',
         'caption' => 'Deposit rules, newest first',
         'nav' => 'Deposit rules',
         'add' => 'Add a rule',
@@ -156,7 +156,7 @@ return [
 
     'restrictions' => [
         'title' => 'Active restrictions',
-        'description' => 'What is paused while the balance is below the required amount (§24.3).',
+        'description' => 'What is paused while the balance is below the required amount.',
         'none' => 'Nothing is restricted.',
         'since' => 'Since :date',
         'notified' => 'Low balance notice',
@@ -208,7 +208,7 @@ return [
         'payment' => 'Payment',
         'at' => 'When',
         'entries' => 'Ledger entries',
-        'entries_help' => 'Written once and never changed. A correction is a new entry pointing at this one (§23.2).',
+        'entries_help' => 'Written once and never changed. A correction is a new entry pointing at this one.',
         'entry_reference' => 'Entry',
         'balance_before' => 'Balance before',
         'balance_after' => 'Balance after',

@@ -4,7 +4,6 @@ import { useState, type FormEvent } from 'react';
 import ShipmentController from '@/actions/App/Http/Controllers/Admin/ShipmentController';
 import FormField from '@/components/forms/form-field';
 import SubmitButton from '@/components/forms/submit-button';
-import TextArea from '@/components/forms/text-area';
 import DetailList, { DetailItem } from '@/components/detail-list';
 import MoneyAmount from '@/components/money-amount';
 import PageContainer from '@/components/page-container';
@@ -29,6 +28,7 @@ import { useTranslation } from '@/hooks/use-translation';
 import type { Money } from '@/lib/money';
 import type { StatusTone } from '@/lib/status';
 import { index } from '@/routes/admin/shipments';
+import ReasonTextarea from '@/components/forms/reason-textarea';
 
 type ShipmentPackage = {
     weight: string | null;
@@ -352,8 +352,9 @@ export default function AdminShipmentShow({
                             required
                         >
                             {(field) => (
-                                <TextArea
+                                <ReasonTextarea
                                     {...field}
+                                    context="shipment_status"
                                     rows={3}
                                     value={form.data.reason}
                                     onChange={(e) =>
@@ -464,8 +465,9 @@ function CourierReferencesForm({
                     required
                 >
                     {(field) => (
-                        <TextArea
+                        <ReasonTextarea
                             {...field}
+                            context="shipment_reference"
                             rows={2}
                             value={form.data.reason}
                             onChange={(e) =>

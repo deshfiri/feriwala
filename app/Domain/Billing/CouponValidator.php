@@ -54,7 +54,8 @@ class CouponValidator
             return CouponOutcome::refused('billing.coupons.refused.missing');
         }
 
-        $coupon = Coupon::query()->withCode($code)->first();
+        // Banij's own coupons are no longer offered (D44): no code is one.
+        $coupon = config('payment.platform_coupons') ? Coupon::query()->withCode($code)->first() : null;
 
         if ($coupon === null) {
             return CouponOutcome::refused('billing.coupons.refused.unknown');
@@ -119,7 +120,8 @@ class CouponValidator
             return CouponOutcome::refused('billing.coupons.refused.missing');
         }
 
-        $coupon = Coupon::query()->withCode($code)->first();
+        // Banij's own coupons are no longer offered (D44): no code is one.
+        $coupon = config('payment.platform_coupons') ? Coupon::query()->withCode($code)->first() : null;
 
         if ($coupon === null) {
             return CouponOutcome::refused('billing.coupons.refused.unknown');

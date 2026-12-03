@@ -26,7 +26,7 @@ type Props = {
 };
 
 /**
- * Opening a Feriwala account (§5.1 step one, §5.2).
+ * Opening a Banij account (§5.1 step one, §5.2).
  *
  * The form asks for exactly what `CreateNewUser` requires and nothing more.
  * It had drifted to four fields while the validator wanted seven, which meant

@@ -1,9 +1,9 @@
-Feriwala ERP: Complete Project Requirements and Technical Specification
+Banij ERP: Complete Project Requirements and Technical Specification
 1. Project Overview
-Feriwala will be a centralized ERP-based Wholesale and Dropshipping Management System.
-The main Feriwala website will not operate as a public Product Storefront. Public visitors will not be able to browse Products, add Products to a cart, or complete a wholesale Checkout from the public website.
-The public-facing Feriwala website will contain an Admin-managed Dynamic Landing Page with platform information, services, Package details, benefits, FAQs, Registration, Login, and other relevant content.
-All operational activities will take place inside the authenticated Feriwala ERP Panel, including:
+Banij will be a centralized ERP-based Wholesale and Dropshipping Management System.
+The main Banij website will not operate as a public Product Storefront. Public visitors will not be able to browse Products, add Products to a cart, or complete a wholesale Checkout from the public website.
+The public-facing Banij website will contain an Admin-managed Dynamic Landing Page with platform information, services, Package details, benefits, FAQs, Registration, Login, and other relevant content.
+All operational activities will take place inside the authenticated Banij ERP Panel, including:
 Product browsing
 Dropshipping Product selection
 Bulk Wholesale Purchasing
@@ -19,7 +19,7 @@ Withdrawals
 Payments
 Notifications
 Reports
-Eligible Packages may include Dedicated Customer-facing E-commerce Websites. These Partner Websites will operate as public Product Storefronts and will be connected to the Feriwala ERP through secure APIs and Webhooks.
+Eligible Packages may include Dedicated Customer-facing E-commerce Websites. These Partner Websites will operate as public Product Storefronts and will be connected to the Banij ERP through secure APIs and Webhooks.
 The system will have a Single Account structure. Every user will register, update KYC, select a Package, pay the combined Registration Fee and Package Fee, complete administrative verification, and activate the same Account.
 After activation, the user may use the same Account and ERP Panel for:
 Dropshipping only
@@ -35,7 +35,7 @@ PostgreSQL
 Redis
 The final system must follow a modular architecture so that its core business modules, Payment Gateways, SMS Providers, Courier Providers, and Website integrations can be extended without rewriting the entire application.
 3. Core System Modules
-Feriwala ERP will include the following core modules:
+Banij ERP will include the following core modules:
 Dynamic Landing Page and CMS
 Registration and Authentication
 Single Account Management
@@ -67,9 +67,9 @@ Security and Audit Logs
 Monitoring and Error Management
 SaaS-style UI and UX
 4. Public Dynamic Landing Page
-The public Feriwala website will only contain public information and Account access options.
+The public Banij website will only contain public information and Account access options.
 It will not contain:
-Public Feriwala Product Catalog
+Public Banij Product Catalog
 Public wholesale Product listing
 Public Product details
 Public wholesale Cart
@@ -84,7 +84,7 @@ Hero Section
 Main headline
 Supporting text
 Call-to-action buttons
-About Feriwala
+About Banij
 Platform benefits
 Dropshipping information
 Wholesale Purchasing information
@@ -140,7 +140,7 @@ section describes the Client/Partner account domain only. Suppliers are a wholly
 domain with their own registration, authentication, session, KYC, approval lifecycle, profile and
 portal — never a role, capability or conversion path inside a Client/Partner account. Everything
 below continues to hold, unchanged, for Client/Partner accounts.
-Every user will have only one Feriwala Account.
+Every user will have only one Banij Account.
 There will be no separate:
 Customer Account
 Partner Account
@@ -591,7 +591,7 @@ Editable fields
 Product publishing limits
 16. Dedicated E-commerce Websites
 Eligible Packages may include Dedicated Customer-facing E-commerce Websites.
-These Websites will remain separate public Storefronts while being centrally managed through Feriwala ERP.
+These Websites will remain separate public Storefronts while being centrally managed through Banij ERP.
 16.1 Dedicated Website Features
 Depending on Package, the Website may include:
 Homepage
@@ -674,7 +674,7 @@ Suspended
 Maintenance
 Closed
 17. API and Webhook Integration
-Dedicated Websites will communicate with Feriwala ERP using secure APIs and Webhooks.
+Dedicated Websites will communicate with Banij ERP using secure APIs and Webhooks.
 17.1 Synchronized Data
 The following Data may be synchronized:
 Selected Products
@@ -723,7 +723,7 @@ Credential revocation
 Connection monitoring
 One user’s credentials must never provide access to another user’s Website or Data.
 18. Advanced Order Management System
-Feriwala will operate as a Centralized Advanced Order Management System.
+Banij will operate as a Centralized Advanced Order Management System.
 The OMS will manage:
 ERP Wholesale Orders
 Dropshipping Orders
@@ -1582,7 +1582,7 @@ Mandatory reason
 Audit logging
 33. SaaS-style UI and UX Requirements
 The ERP must have a clear, smooth and professional SaaS-style User Interface.
-The design should feel custom-built for Feriwala and should not look like a generic Admin template or automatically generated interface.
+The design should feel custom-built for Banij and should not look like a generic Admin template or automatically generated interface.
 33.1 Visual Design Direction
 The UI should use:
 Clean visual hierarchy
@@ -2107,10 +2107,10 @@ Accessibility
 Loading, Empty and Error states
 44. Mandatory Business Rules
 The following Business Rules are mandatory:
-Feriwala will operate as an ERP-based Wholesale and Dropshipping Management System.
-The main public Website will have a Dynamic Landing Page and will not have a public Feriwala Product Storefront.
+Banij will operate as an ERP-based Wholesale and Dropshipping Management System.
+The main public Website will have a Dynamic Landing Page and will not have a public Banij Product Storefront.
 Wholesale Product browsing and purchasing will take place inside the authenticated ERP.
-Every user will have only one Feriwala Account.
+Every user will have only one Banij Account.
 There will be no separate Customer or Partner Account.
 The user must submit KYC after Registration.
 The user must select a Package.
@@ -2122,7 +2122,7 @@ Eligible Packages may include Dedicated Customer-facing E-commerce Websites.
 Only the Admin or an Authorized User can create Products.
 Users can only select Products from the Central Product Catalog.
 Dedicated Websites will connect through secure APIs and Webhooks.
-Feriwala will operate as a Centralized Advanced Order Management System.
+Banij will operate as a Centralized Advanced Order Management System.
 Users can only access their own operational and Financial Data.
 Every Active Account will have a Wallet and immutable Financial Ledger.
 The Admin may configure required deposits and minimum Wallet balances.
@@ -2146,7 +2146,7 @@ Combined Registration Fee and Package Fee Payment
 Administrative verification
 Dropshipping and Wholesale facilities from the same ERP Panel
 Dynamic Landing Page
-No public Feriwala Product Storefront
+No public Banij Product Storefront
 ERP-only Wholesale Purchasing
 Central Product Catalog
 Product creation by Admin or Authorized User only
@@ -2203,7 +2203,7 @@ Inertia.js
 PostgreSQL
 Redis
 46. Final Implementation Principle
-This document represents the complete functional, Financial, operational, UI and technical requirements for Feriwala ERP.
+This document represents the complete functional, Financial, operational, UI and technical requirements for Banij ERP.
 Developers may add supporting validation, security controls, monitoring, automation, performance improvements and usability enhancements where necessary.
 No mandatory Account rule, KYC requirement, Package rule, Payment flow, Product restriction, Dropshipping facility, Wholesale facility, Website integration, Order Management feature, Wallet requirement, Referral rule, Withdrawal rule, Notification Provider, UI requirement, Reporting requirement, Security control or Technology Stack requirement may be removed, reduced or changed without explicit written approval from the Project Owner.
 

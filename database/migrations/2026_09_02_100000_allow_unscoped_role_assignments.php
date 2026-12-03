@@ -8,7 +8,7 @@ use Illuminate\Support\Facades\DB;
  *
  * Spatie's teams migration puts the team key in the primary key of
  * `model_has_roles` and `model_has_permissions`, which makes it NOT NULL. That
- * suits per-team roles but not Feriwala's **platform** roles — a Finance Manager
+ * suits per-team roles but not Banij's **platform** roles — a Finance Manager
  * is not a Finance Manager *of an account*, they are one for the whole system
  * (§32.1).
  *

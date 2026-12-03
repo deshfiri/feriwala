@@ -39,7 +39,7 @@ class UserFactory extends Factory
 
             // An ordinary, usable login. The commercial lifecycle is not here
             // any more (D23) — a user with no business account is a perfectly
-            // valid Feriwala staff member.
+            // valid Banij staff member.
             'identity_status' => UserStatus::Active,
             'mobile_verified_at' => now(),
             'password' => static::$password ??= Hash::make('password'),
@@ -62,7 +62,7 @@ class UserFactory extends Factory
      */
 
     /**
-     * A Feriwala staff account: a login with **no business account**.
+     * A Banij staff account: a login with **no business account**.
      *
      * The point of D23 in one factory state — administering the platform takes
      * an identity and a permission, not commercial KYC and an activation fee.

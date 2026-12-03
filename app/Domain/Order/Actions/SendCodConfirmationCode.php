@@ -42,7 +42,7 @@ class SendCodConfirmationCode
      *
      * Each code has five guesses; without a ceiling on codes, "resend" is an
      * unlimited supply of guesses at a million possibilities, and an unlimited
-     * supply of texts at Feriwala's cost to whoever the number belongs to.
+     * supply of texts at Banij's cost to whoever the number belongs to.
      */
     public const MAX_SENDS = 5;
 

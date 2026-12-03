@@ -2,6 +2,7 @@
 
 import { act, fireEvent, render, screen } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
+import { openCards } from '@/test/open-cards';
 import type { PlanVersion } from './referral-settings';
 
 vi.mock('@inertiajs/react', async () => {
@@ -190,6 +191,8 @@ describe('referral settings', () => {
                 {...options}
             />,
         );
+
+        openCards();
 
         expect(screen.getAllByTestId('level-row')).toHaveLength(3);
 

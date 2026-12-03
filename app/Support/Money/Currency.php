@@ -39,7 +39,7 @@ enum Currency: string
      * The smallest amount this currency can express, as an exact decimal string
      * — "0.01" for BDT. Used to hand out an allocation remainder a step at a
      * time. This is a unit of the currency itself, not a separate minor
-     * denomination: Feriwala stores no minor units anywhere (D26).
+     * denomination: Banij stores no minor units anywhere (D26).
      */
     /**
      * @return numeric-string

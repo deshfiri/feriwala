@@ -6,7 +6,6 @@ use App\Domain\Account\Models\BusinessAccount;
 use App\Domain\Wallet\DepositGuard;
 use App\Domain\Website\Actions\AllocatePackageWebsite;
 use App\Domain\Website\Actions\MoveWebsiteStatus;
-use App\Domain\Website\Actions\RenewWebsiteService;
 use App\Domain\Website\Actions\RequestWebsite;
 use App\Domain\Website\Actions\SettleWebsiteCharge;
 use App\Domain\Website\Actions\SubmitWebsiteRequest;
@@ -20,7 +19,6 @@ use App\Http\Controllers\Api\Mobile\V1\Websites\Concerns\ResolvesOwnWebsite;
 use App\Http\Requests\Mobile\Websites\RequestWebsiteRequest;
 use App\Http\Requests\Mobile\Websites\UpdateMaintenanceRequest;
 use App\Http\Resources\Mobile\MoneyResource;
-use App\Http\Resources\Mobile\Websites\ServiceHandle;
 use App\Http\Resources\Mobile\Websites\WebsiteAllocationResource;
 use App\Http\Resources\Mobile\Websites\WebsiteDetailResource;
 use App\Http\Resources\Mobile\Websites\WebsiteResource;
@@ -29,7 +27,6 @@ use App\Support\Money\Money;
 use App\Support\StatusHistory\StatusChange;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
-use Illuminate\Http\Resources\Json\AnonymousResourceCollection;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Validation\ValidationException;
 
@@ -169,59 +166,6 @@ class WebsiteController extends MobileController
         abort_if($due === null, 404);
 
         $this->attempt(fn () => $settle->handle($due, $this->person($request)));
-
-        return $this->detail($record);
-    }
-
-    /**
-     * Renew a domain
-     *
-     * Buys another term of the domain, paid from the wallet, and returns the website.
-     * `domain` is the opaque `id` from the website's `domains`. `403` without the right
-     * to pay, `404` for a domain that is not this website's, `422` when it cannot be
-     * renewed.
-     */
-    public function renewDomain(Request $request, string $website, string $domain, RenewWebsiteService $renew): WebsiteDetailResource
-    {
-        $record = $this->websiteFor($request, $website);
-
-        Gate::authorize('pay', $record);
-
-        $registration = ServiceHandle::find('domain', $domain, $record->domains()->get());
-
-        abort_if($registration === null, 404);
-
-        $this->attempt(fn () => $renew->renewDomain(
-            $registration,
-            $this->person($request),
-            (int) config('website.term_months', 12),
-        ));
-
-        return $this->detail($record);
-    }
-
-    /**
-     * Renew hosting
-     *
-     * Buys another term of hosting, paid from the wallet, and returns the website.
-     * `hosting` is the opaque `id` from the website's `hostings`. Errors as for a
-     * domain renewal.
-     */
-    public function renewHosting(Request $request, string $website, string $hosting, RenewWebsiteService $renew): WebsiteDetailResource
-    {
-        $record = $this->websiteFor($request, $website);
-
-        Gate::authorize('pay', $record);
-
-        $term = ServiceHandle::find('hosting', $hosting, $record->hostings()->get());
-
-        abort_if($term === null, 404);
-
-        $this->attempt(fn () => $renew->renewHosting(
-            $term,
-            $this->person($request),
-            (int) config('website.term_months', 12),
-        ));
 
         return $this->detail($record);
     }

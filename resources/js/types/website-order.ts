@@ -44,7 +44,7 @@ export type WebsiteOrderReturnable = {
 
 /**
  * One return, as the shop's owner and its customer see it: where it stands,
- * what was agreed and received, and where the money is — never where Feriwala
+ * what was agreed and received, and where the money is — never where Banij
  * keeps the goods or what it did with them.
  */
 export type WebsiteOrderReturn = {

@@ -29,14 +29,14 @@ use Illuminate\Database\Eloquent\SoftDeletes;
 use Illuminate\Support\Carbon;
 
 /**
- * A commercial Feriwala workspace (§5, D1).
+ * A commercial Banij workspace (§5, D1).
  *
  * The **business**, as distinct from the people who log into it. Everything
  * commercial hangs here — the activation funnel, KYC, packages, payments,
  * wallet, orders, websites — and the account's {@see AccountStatus} governs
  * whether the business may trade.
  *
- * It governs nothing about administration. A Feriwala staff member reviewing a
+ * It governs nothing about administration. A Banij staff member reviewing a
  * KYC queue needs no business account at all, and an invited staff member works
  * inside their owner's account without ever having their own. Both were
  * impossible while the commercial funnel lived on `users`: staff had to complete

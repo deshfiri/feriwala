@@ -2,18 +2,20 @@
 
 namespace App\Domain\Website\Actions;
 
+use App\Domain\Catalog\Models\Category;
 use App\Domain\Website\Enums\WebhookDeliveryState;
 use App\Domain\Website\Enums\WebhookEvent;
 use App\Domain\Website\Enums\WebsiteProductStatus;
 use App\Domain\Website\Enums\WebsiteSyncStatus;
 use App\Domain\Website\Models\Website;
-use App\Domain\Website\Models\WebsiteCategory;
 use App\Domain\Website\Models\WebsiteProduct;
 use App\Domain\Website\Models\WebsiteWebhookEndpoint;
+use App\Domain\Website\Queries\WebsiteCategories;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\Query\Builder as QueryBuilder;
+use Illuminate\Support\Facades\DB;
 
 /**
  * Bringing a storefront's copy of its catalogue up to date
@@ -22,7 +24,7 @@ use Illuminate\Database\Query\Builder as QueryBuilder;
  * Two of §17.2's four modes live here:
  *
  *   - **Scheduled** — {@see sweep()} runs on the scheduler and catches what no
- *     partner action announced: Feriwala changing a product centrally, or a
+ *     partner action announced: Banij changing a product centrally, or a
  *     selection whose last event never went out. A product whose catalogue
  *     record changed after the shop last synchronised is announced again.
  *   - **Manual** — {@see handle()} with `$everything`, pressed by a person who
@@ -37,6 +39,7 @@ class SyncWebsiteCatalogue
     public function __construct(
         protected SyncWebsiteProduct $product,
         protected PublishWebsiteEvent $publish,
+        protected WebsiteCategories $shown,
     ) {}
 
     /**
@@ -80,7 +83,7 @@ class SyncWebsiteCatalogue
 
         $announced += $this->withdrawn($website);
 
-        if ($everything) {
+        if ($everything || $this->categoriesChanged($website)) {
             $this->categories($website);
         }
 
@@ -145,7 +148,33 @@ class SyncWebsiteCatalogue
     }
 
     /**
-     * The shop's arrangement changed (contract §7.1 `category.updated`).
+     * Whether Banij has renamed, rearranged, hidden or redecorated a category
+     * of something on sale here since the storefront was last told. Products
+     * coming and going announce themselves.
+     */
+    protected function categoriesChanged(Website $website): bool
+    {
+        $told = DB::table('webhook_deliveries')
+            ->where('website_id', $website->id)
+            ->where('event_type', WebhookEvent::CategoryUpdated->value)
+            ->max('created_at') ?? $website->created_at;
+
+        $sold = WebsiteProduct::query()
+            ->where('website_products.website_id', $website->id)
+            ->where('website_products.status', WebsiteProductStatus::Published->value)
+            ->join('products', 'products.id', '=', 'website_products.product_id')
+            ->select('products.category_id');
+
+        return Category::query()
+            ->where('updated_at', '>', $told)
+            ->where(fn (Builder $query) => $query
+                ->whereIn('id', clone $sold)
+                ->orWhereIn('id', Category::query()->whereIn('id', clone $sold)->whereNotNull('parent_id')->select('parent_id')))
+            ->exists();
+    }
+
+    /**
+     * The shop's categories changed (contract §7.1 `category.updated`).
      */
     public function categories(Website $website): void
     {
@@ -153,15 +182,14 @@ class SyncWebsiteCatalogue
             $website,
             WebhookEvent::CategoryUpdated,
             [
-                'categories' => WebsiteCategory::query()
-                    ->where('website_id', $website->id)
-                    ->arranged()
+                'categories' => $this->shown->shown($website)
+                    ->orderBy('position')
                     ->get()
-                    ->map(fn (WebsiteCategory $category) => [
+                    ->map(fn (Category $category) => [
                         'id' => $category->public_id,
                         'slug' => $category->slug,
-                        'is_active' => $category->is_active,
-                        'updated_at' => $category->updated_at->toIso8601String(),
+                        'is_active' => true,
+                        'updated_at' => $category->updated_at?->toIso8601String(),
                     ])
                     ->all(),
             ],

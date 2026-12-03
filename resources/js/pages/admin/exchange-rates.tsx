@@ -1,3 +1,4 @@
+import EditCard, { useCloseCard } from '@/components/edit-card';
 import { Head, router } from '@inertiajs/react';
 import { useState } from 'react';
 import PaymentGatewayController from '@/actions/App/Http/Controllers/Admin/PaymentGatewayController';
@@ -50,28 +51,6 @@ type Props = {
  */
 export default function ExchangeRates({ rates, gateways, sample, can }: Props) {
     const { t } = useTranslation();
-    const [values, setValues] = useState<Record<string, string>>(() =>
-        Object.fromEntries(rates.map((row) => [row.currency, row.rate ?? ''])),
-    );
-    const [errors, setErrors] = useState<Record<string, string>>({});
-    const [processing, setProcessing] = useState(false);
-
-    const save = () => {
-        router.put(
-            PaymentGatewayController.updateExchangeRates.url(),
-            { rates: values },
-            {
-                preserveScroll: true,
-                onStart: () => {
-                    setProcessing(true);
-                    setErrors({});
-                },
-                onError: (failed) => setErrors(failed),
-                onFinish: () => setProcessing(false),
-            },
-        );
-    };
-
     const missingFor = (gateway: DependentGateway): string =>
         gateway.currencies.join(', ');
 
@@ -93,102 +72,30 @@ export default function ExchangeRates({ rates, gateways, sample, can }: Props) {
                     <Notice tone="info">{t('gateways.rates.read_only')}</Notice>
                 )}
 
-                <SectionCard
+                <EditCard
                     title={t('gateways.rates.rates_title')}
                     description={t('gateways.rates.rates_description')}
+                    canEdit={can.manage}
+                    summary={rates.map((row) => ({
+                        label: t('gateways.rates.per_unit', {
+                            currency: row.currency,
+                        }),
+                        value: row.rate && (
+                            <>
+                                ৳ {row.rate}
+                                {row.sample && (
+                                    <span className="text-muted-foreground block text-xs font-normal">
+                                        <MoneyAmount amount={sample} />{' '}
+                                        {t('gateways.rates.sample')}{' '}
+                                        <MoneyAmount amount={row.sample} />
+                                    </span>
+                                )}
+                            </>
+                        ),
+                    }))}
                 >
-                    <form
-                        className="space-y-5"
-                        onSubmit={(event) => {
-                            event.preventDefault();
-                            save();
-                        }}
-                    >
-                        {rates.map((row) => {
-                            const id = `rate-${row.currency}`;
-
-                            return (
-                                <div
-                                    key={row.currency}
-                                    className="grid gap-2 sm:grid-cols-[1fr_auto] sm:items-end"
-                                    data-test={`rate-row-${row.currency}`}
-                                >
-                                    <div className="grid gap-2">
-                                        <Label htmlFor={id}>
-                                            {t('gateways.rates.per_unit', {
-                                                currency: row.currency,
-                                            })}
-                                        </Label>
-                                        <div className="flex items-center gap-2">
-                                            <span
-                                                aria-hidden="true"
-                                                className="text-muted-foreground"
-                                            >
-                                                ৳
-                                            </span>
-                                            <Input
-                                                id={id}
-                                                name={`rates.${row.currency}`}
-                                                inputMode="decimal"
-                                                autoComplete="off"
-                                                value={
-                                                    values[row.currency] ?? ''
-                                                }
-                                                disabled={!can.manage}
-                                                onChange={(event) =>
-                                                    setValues((current) => ({
-                                                        ...current,
-                                                        [row.currency]:
-                                                            event.target.value,
-                                                    }))
-                                                }
-                                                aria-invalid={
-                                                    errors[
-                                                        `rates.${row.currency}`
-                                                    ]
-                                                        ? true
-                                                        : undefined
-                                                }
-                                                className="tabular max-w-48"
-                                            />
-                                        </div>
-                                        <InputError
-                                            message={
-                                                errors[`rates.${row.currency}`]
-                                            }
-                                        />
-                                    </div>
-
-                                    <p
-                                        className="text-muted-foreground text-sm tabular-nums"
-                                        aria-live="polite"
-                                    >
-                                        {row.sample ? (
-                                            <>
-                                                <MoneyAmount amount={sample} />{' '}
-                                                {t('gateways.rates.sample')}{' '}
-                                                <MoneyAmount
-                                                    amount={row.sample}
-                                                />
-                                            </>
-                                        ) : (
-                                            t('gateways.rates.not_set')
-                                        )}
-                                    </p>
-                                </div>
-                            );
-                        })}
-
-                        <InputError message={errors.rates} />
-
-                        {can.manage && (
-                            <Button type="submit" disabled={processing}>
-                                {processing && <Spinner />}
-                                {t('gateways.rates.save')}
-                            </Button>
-                        )}
-                    </form>
-                </SectionCard>
+                    <RatesForm rates={rates} sample={sample} />
+                </EditCard>
 
                 <SectionCard
                     title={t('gateways.rates.gateways_title')}
@@ -259,6 +166,116 @@ export default function ExchangeRates({ rates, gateways, sample, can }: Props) {
                 </SectionCard>
             </PageContainer>
         </>
+    );
+}
+
+/** Typed and sent as typed; mounted only while the card is open. */
+function RatesForm({ rates, sample }: Pick<Props, 'rates' | 'sample'>) {
+    const { t } = useTranslation();
+    const close = useCloseCard();
+    const [values, setValues] = useState<Record<string, string>>(() =>
+        Object.fromEntries(rates.map((row) => [row.currency, row.rate ?? ''])),
+    );
+    const [errors, setErrors] = useState<Record<string, string>>({});
+    const [processing, setProcessing] = useState(false);
+
+    const save = () => {
+        router.put(
+            PaymentGatewayController.updateExchangeRates.url(),
+            { rates: values },
+            {
+                preserveScroll: true,
+                onStart: () => {
+                    setProcessing(true);
+                    setErrors({});
+                },
+                onSuccess: close,
+                onError: (failed) => setErrors(failed),
+                onFinish: () => setProcessing(false),
+            },
+        );
+    };
+
+    return (
+        <form
+            className="space-y-5"
+            onSubmit={(event) => {
+                event.preventDefault();
+                save();
+            }}
+        >
+            {rates.map((row) => {
+                const id = `rate-${row.currency}`;
+
+                return (
+                    <div
+                        key={row.currency}
+                        className="grid gap-2 sm:grid-cols-[1fr_auto] sm:items-end"
+                        data-test={`rate-row-${row.currency}`}
+                    >
+                        <div className="grid gap-2">
+                            <Label htmlFor={id}>
+                                {t('gateways.rates.per_unit', {
+                                    currency: row.currency,
+                                })}
+                            </Label>
+                            <div className="flex items-center gap-2">
+                                <span
+                                    aria-hidden="true"
+                                    className="text-muted-foreground"
+                                >
+                                    ৳
+                                </span>
+                                <Input
+                                    id={id}
+                                    name={`rates.${row.currency}`}
+                                    inputMode="decimal"
+                                    autoComplete="off"
+                                    value={values[row.currency] ?? ''}
+                                    onChange={(event) =>
+                                        setValues((current) => ({
+                                            ...current,
+                                            [row.currency]: event.target.value,
+                                        }))
+                                    }
+                                    aria-invalid={
+                                        errors[`rates.${row.currency}`]
+                                            ? true
+                                            : undefined
+                                    }
+                                    className="tabular max-w-48"
+                                />
+                            </div>
+                            <InputError
+                                message={errors[`rates.${row.currency}`]}
+                            />
+                        </div>
+
+                        <p
+                            className="text-muted-foreground text-sm tabular-nums"
+                            aria-live="polite"
+                        >
+                            {row.sample ? (
+                                <>
+                                    <MoneyAmount amount={sample} />{' '}
+                                    {t('gateways.rates.sample')}{' '}
+                                    <MoneyAmount amount={row.sample} />
+                                </>
+                            ) : (
+                                t('gateways.rates.not_set')
+                            )}
+                        </p>
+                    </div>
+                );
+            })}
+
+            <InputError message={errors.rates} />
+
+            <Button type="submit" disabled={processing}>
+                {processing && <Spinner />}
+                {t('gateways.rates.save')}
+            </Button>
+        </form>
     );
 }
 

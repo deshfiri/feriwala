@@ -6,7 +6,7 @@ use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Facades\Schema;
 
 /**
- * Extends users into Feriwala accounts (§5).
+ * Extends users into Banij accounts (§5).
  *
  * One account structure — no separate customer, partner, wholesale, or
  * dropshipping account, and no conversion between them (§5, §44). Everything

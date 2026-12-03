@@ -27,9 +27,9 @@ class ManualSettlementRefused extends RuntimeException
 
     /**
      * The customer paid the Partner's own gateway (D36). Whether that money arrived
-     * is between the Partner and their provider, and only Feriwala's own
+     * is between the Partner and their provider, and only Banij's own
      * verification with the Partner's frozen credentials can say so: a person here
-     * cannot attest to a payment Feriwala did not receive.
+     * cannot attest to a payment Banij did not receive.
      */
     public static function partnerOwned(): self
     {

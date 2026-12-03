@@ -57,7 +57,7 @@ enum PermissionModule: string
     case SupplierPricing = 'supplier_pricing';
     case SupplierStock = 'supplier_stock';
 
-    /** What Feriwala owes a Supplier for allocated order lines (D25, P13-22). */
+    /** What Banij owes a Supplier for allocated order lines (D25, P13-22). */
     case SupplierPayable = 'supplier_payable';
 
     /** Weight-tier delivery-charge rules and their global settings (beta-critical batch, Commit 2). */
@@ -80,6 +80,9 @@ enum PermissionModule: string
     case ReturnCase = 'return';
     case Exchange = 'exchange';
     case Damage = 'damage';
+
+    /** Risky orders, the blacklist and whitelist, and what stops an order (D47). Platform staff only. */
+    case FraudProtection = 'fraud_protection';
 
     public function label(): string
     {
@@ -126,6 +129,7 @@ enum PermissionModule: string
             self::ReturnCase => 'Returns',
             self::Exchange => 'Exchanges',
             self::Damage => 'Damages',
+            self::FraudProtection => 'Fraud protection',
         };
     }
 }

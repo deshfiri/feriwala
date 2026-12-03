@@ -3,6 +3,7 @@
 use App\Domain\Account\Enums\AccountType;
 use App\Domain\Account\Models\BusinessAccount;
 use App\Domain\Billing\Actions\ManageDeliveryCharges;
+use App\Domain\Billing\Actions\SetDeliveryWeightSettings;
 use App\Domain\Billing\Enums\DeliveryArea;
 use App\Domain\Billing\Enums\FeeType;
 use App\Domain\Billing\Enums\GatewayOwnership;
@@ -22,6 +23,8 @@ use App\Domain\Inventory\Models\Warehouse;
 use App\Domain\Inventory\PartnerStock;
 use App\Domain\Inventory\StockReservations;
 use App\Domain\Location\Enums\BdLocationType;
+use App\Domain\Location\Models\AddressArea;
+use App\Domain\Location\Models\AddressDistrict;
 use App\Domain\Location\Models\BdLocation;
 use App\Domain\Location\Queries\DeliveryAreas;
 use App\Domain\Order\Actions\ExpireUnpaidOrders;
@@ -49,6 +52,7 @@ use App\Models\User;
 use App\Notifications\Orders\WebsiteOrderPaid;
 use App\Support\Money\Currency;
 use App\Support\Money\Money;
+use Illuminate\Database\QueryException;
 use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Http\Client\Request as ClientRequest;
 use Illuminate\Support\Facades\DB;
@@ -525,10 +529,13 @@ describe('taking the order', function () {
             ->and($this->stock->refresh()->reserved)->toBe(0);
     });
 
-    it('never believes a payment the storefront says is done, and has no cash on delivery yet', function () {
+    it('never believes a payment the storefront says is done, and takes no cash on delivery where the shop switched it off', function () {
         websiteOrderSubmit(['payment' => ['method' => 'online', 'status' => 'paid', 'gateway_reference' => 'SSLCZ_TXN_1']])
             ->assertStatus(422)
             ->assertJsonPath('error.code', 'payment_unverified');
+
+        // Cash on delivery is on by default (426824e5); this shop has switched it off.
+        $this->website->forceFill(['payment_config' => ['cod' => ['enabled' => false]]])->save();
 
         websiteOrderSubmit(['payment' => ['method' => 'cod']])
             ->assertStatus(422)
@@ -717,7 +724,7 @@ describe('reading back and cancelling (contract §5.3, §6.1.2)', function () {
         expect(WebhookDelivery::query()->where('event_type', WebhookEvent::OrderCancelled->value)->count())->toBe(1);
     });
 
-    it('refuses to cancel an order that has been paid', function () {
+    it('cancels a paid order into a refund rather than refusing it, before dispatch', function () {
         websiteOrderSubmit()->assertCreated();
         $order = websiteTestOrders()->sole();
 
@@ -727,7 +734,7 @@ describe('reading back and cancelling (contract §5.3, §6.1.2)', function () {
 
         storefrontCall($this->credential, $this->secret, 'orders/'.$order->public_id.'/cancellation', method: 'POST', overrides: [
             'headers' => ['Idempotency-Key' => (string) Str::uuid()],
-        ])->assertStatus(409)->assertJsonPath('error.code', 'order_not_cancellable');
+        ])->assertOk()->assertJsonPath('status', OrderStatus::RefundPending->value);
     });
 });
 
@@ -972,7 +979,8 @@ describe('the checkout quote (P2 H1–H3)', function () {
             ->assertJsonPath('data.delivery.basis', 'area')
             ->assertJsonPath('data.delivery.area.code', 'outside_dhaka')
             ->assertJsonPath('data.items.0.availability.reservable', true)
-            ->assertJsonPath('data.payment.methods', ['online']);
+            // Cash on delivery is on unless the shop switches it off (426824e5).
+            ->assertJsonPath('data.payment.methods', ['online', 'cod']);
 
         $body = websiteOrderBody(websiteOrderFromQuote($quote));
 
@@ -1074,6 +1082,8 @@ describe('the checkout quote (P2 H1–H3)', function () {
     });
 
     it('answers cash on delivery the way placement does', function () {
+        $this->website->forceFill(['payment_config' => ['cod' => ['enabled' => false]]])->save();
+
         websiteOrderQuote(['payment_method' => 'cod'])
             ->assertStatus(422)
             ->assertJsonPath('error.code', 'payment_method_unavailable');
@@ -1095,7 +1105,7 @@ describe('the checkout quote (P2 H1–H3)', function () {
 
         websiteOrderQuote($body)->assertStatus($status)->assertJsonPath('error.code', $code);
     })->with([
-        'a coupon' => [fn () => null, ['coupon_code' => 'EID10'], 422, 'coupon_not_applicable'],
+        'a coupon the shop does not have' => [fn () => null, ['coupon_code' => 'EID10'], 422, 'coupon_not_applicable'],
         'a website not taking orders' => [fn ($test) => $test->website->forceFill(['status' => WebsiteStatus::Maintenance])->save(), [], 409, 'website_not_accepting_orders'],
         'an unknown product' => [fn () => null, ['items' => [['sku' => 'NO-SUCH-SKU', 'quantity' => 1]]], 422, 'product_unavailable'],
         'too many of one product' => [fn ($test) => $test->selection->product->forceFill(['max_order_quantity' => 1])->save(), [], 422, 'quantity_not_allowed'],
@@ -1149,7 +1159,8 @@ describe('delivery areas (P2 H4)', function () {
     });
 
     it('accepts a known area on a quote and an order, and refuses an unknown one', function () {
-        // District 26 is Dhaka district: the Inside Dhaka rate (D37).
+        // Staff put Dhaka district in the Inside Dhaka zone (D46).
+        AddressDistrict::query()->create(['district_id' => $this->district->id, 'name_en' => 'Dhaka', 'zone' => DeliveryArea::InsideDhaka]);
         deliveryTestRate(FeeType::CustomerDeliveryInsideDhaka, '60.00');
 
         websiteOrderQuote(['delivery' => ['area_id' => 'district:3:26']])->assertOk()
@@ -1167,4 +1178,103 @@ describe('delivery areas (P2 H4)', function () {
             ->assertStatus(422)
             ->assertJsonPath('error.code', 'validation_failed');
     });
+});
+
+describe('delivery zones and areas (D46)', function () {
+    beforeEach(function () {
+        deliveryTestRate(FeeType::CustomerDeliveryInsideDhaka, '80.00');
+        deliveryTestRate(FeeType::CustomerDeliverySubDhaka, '100.00');
+        $this->geo = deliveryTestDhakaGeography();
+
+        $area = fn (string $code, string $name, array $more = []) => AddressArea::query()->create([
+            'area_key' => "area:26:{$code}", 'district_id' => $this->geo['dhaka']->id, 'name_en' => $name, ...$more,
+        ]);
+        $this->dhanmondi = $area('dhanmondi', 'Dhanmondi', ['upazila_id' => $this->geo['dhaka_north']->id]);
+        $this->savar = $area('savar', 'Savar', ['name_bn' => 'সাভার', 'zone' => 'sub_dhaka']);
+        $area('closed', 'Closed', ['is_active' => false]);
+
+        $this->read = fn (string $path, array $query = []) => storefrontCall(...[...storefrontCredential($this->website, [CredentialScope::CatalogRead]), $path, $query]);
+        $this->perKg = fn (string $zone, string $amount) => app(SetDeliveryWeightSettings::class)->handle(User::factory()->create(), 1000, 0, [
+            ...array_fill_keys(array_column(DeliveryArea::cases(), 'value'), Money::zero(Currency::BDT)),
+            $zone => Money::fromDecimal($amount),
+        ]);
+    });
+
+    it('gives the storefront the zones, the districts and a district\'s areas', function () {
+        ($this->perKg)('sub_dhaka', '20.00');
+
+        $zones = ($this->read)('delivery/zones')->assertOk()
+            ->assertJsonPath('data.zones.0.code', 'inside_dhaka')
+            ->assertJsonPath('data.zones.1.name.en', 'Sub-Dhaka')
+            ->assertJsonPath('data.zones.1.charge.amount', '100.00')
+            ->assertJsonPath('data.zones.1.extra_per_kg.amount', '20.00')
+            ->assertJsonPath('data.zones.0.extra_per_kg', null)
+            ->assertJsonPath('data.included_grams', 1000);
+
+        expect($zones->headers->get('Cache-Control'))->toContain('max-age=3600');
+
+        // The version is the same until something changes.
+        expect(($this->read)('delivery/zones')->json('data.version'))->toBe($zones->json('data.version'));
+        app(ManageDeliveryCharges::class)->set(User::factory()->create(), FeeType::CustomerDeliverySubDhaka, Money::fromDecimal('110.00'));
+        expect(($this->read)('delivery/zones')->json('data.version'))->not->toBe($zones->json('data.version'));
+
+        ($this->read)('delivery/districts')->assertOk()
+            ->assertJsonPath('data.0.id', 'district:30:26')
+            ->assertJsonPath('data.0.zone', 'inside_dhaka');
+
+        ($this->read)('delivery/district-areas', ['district' => 'district:30:26'])->assertOk()
+            ->assertJsonCount(2, 'data')
+            ->assertJsonPath('data.0.id', 'area:26:dhanmondi')
+            ->assertJsonPath('data.0.replaces', 'upazila:26:493')
+            ->assertJsonPath('data.1.zone', 'sub_dhaka')
+            ->assertJsonPath('data.1.name.bn', 'সাভার');
+
+        ($this->read)('delivery/district-areas', ['district' => 'district:9:999'])->assertNotFound();
+        ($this->read)('delivery/district-areas')->assertStatus(422);
+    });
+
+    it('prices and places an order by its area, and keeps how the charge was made up for good', function () {
+        ($this->perKg)('sub_dhaka', '20.00');
+        $this->selection->product->forceFill(['shipping_weight_grams' => 1300])->save();
+
+        // Two kettles of 1.3 kg: 2.6 kg, 1 kg covered, 2 kg started past it.
+        websiteOrderQuote(['delivery' => ['area_id' => 'area:26:savar']])->assertOk()
+            ->assertJsonPath('data.delivery.area.code', 'sub_dhaka')
+            ->assertJsonPath('data.delivery.base.amount', '100.00')
+            ->assertJsonPath('data.delivery.weight.extra_kg', 2)
+            ->assertJsonPath('data.delivery.weight.charge.amount', '40.00')
+            ->assertJsonPath('data.shipping.amount', '140.00');
+
+        // A cheaper figure from the storefront is refused; the real one is taken.
+        websiteOrderSubmit(storefrontDeliveryBody('area:26:savar', '100.00'))->assertUnprocessable();
+        websiteOrderSubmit(storefrontDeliveryBody('area:26:savar', '140.00'))->assertCreated();
+
+        $order = websiteTestOrders()->sole();
+
+        expect($order->delivery_area)->toBe(DeliveryArea::SubDhaka)
+            ->and($order->shipping_address['area_id'])->toBe('area:26:savar')
+            ->and($order->delivery_breakdown)->toMatchArray(['zone' => 'sub_dhaka', 'base' => '100.00', 'weight_grams' => 2600, 'extra_kg' => 2, 'weight_charge' => '40.00']);
+
+        // Moving the area or changing the charge never reaches it.
+        $this->savar->forceFill(['zone' => DeliveryArea::OutsideDhaka])->save();
+        app(ManageDeliveryCharges::class)->set(User::factory()->create(), FeeType::CustomerDeliverySubDhaka, Money::fromDecimal('500.00'));
+
+        expect($order->refresh()->delivery->toDecimal())->toBe('140.00')
+            ->and($order->delivery_area)->toBe(DeliveryArea::SubDhaka)
+            ->and(fn () => DB::transaction(fn () => DB::table('orders')->where('id', $order->id)->update(['delivery_breakdown' => '{}'])))->toThrow(QueryException::class);
+    });
+
+    it('still takes the older ids, in the zone of the area that stands for them', function () {
+        $this->dhanmondi->forceFill(['zone' => DeliveryArea::SubDhaka])->save();
+
+        websiteOrderQuote(['delivery' => ['area_id' => 'upazila:26:493']])->assertOk()
+            ->assertJsonPath('data.delivery.area.code', 'sub_dhaka')
+            ->assertJsonPath('data.shipping.amount', '100.00');
+        websiteOrderQuote(['delivery' => ['area_id' => 'district:30:26']])->assertOk()->assertJsonPath('data.delivery.area.code', 'inside_dhaka');
+    });
+
+    it('refuses an area that is unknown or switched off', function (string $id) {
+        websiteOrderQuote(['delivery' => ['area_id' => $id]])->assertStatus(422);
+        websiteOrderSubmit(['shipping_address' => ['area_id' => $id]])->assertStatus(422);
+    })->with(['area:26:nowhere', 'area:26:closed', 'area:', 'area:26:']);
 });

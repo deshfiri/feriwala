@@ -8,7 +8,7 @@ use Illuminate\Support\Str;
 return [
 
     'title' => 'Store Orders',
-    'partner_description' => 'Orders placed on your storefronts. You can follow every step; confirming, packing and dispatching are done by Feriwala.',
+    'partner_description' => 'Orders placed on your storefronts. You can follow every step; confirming, packing and dispatching are done by Banij.',
     'admin_description' => 'Orders from every Partner storefront. Each can take only its next step.',
     'search' => 'Search by order or storefront reference',
     'timeline' => 'Progress',
@@ -46,11 +46,12 @@ return [
         'customer_phone' => 'Mobile number',
         'customer_email' => 'Email (optional)',
         'address' => 'Delivery address',
-        'line1' => 'House, road and area',
+        'line1' => 'House and road',
         'postcode' => 'Postcode (optional)',
-        'bad_location' => 'Choose the division, district and upazila again — that combination is not valid.',
+        'bad_location' => 'Choose the district and area again — that area is not in that district.',
         'total_changed' => 'The total has changed since you looked. Check the new total below and place the order again.',
-        'delivery_pick_place' => 'Choose the district to see the delivery charge.',
+        'delivery_pick_place' => 'Choose the district and area to see the delivery charge.',
+        'delivery_weight' => 'Includes :amount for :kg kg',
         'items' => 'Products',
         'product' => 'Product',
         'product_search' => 'Search by name or SKU',
@@ -66,7 +67,7 @@ return [
         'summary_empty' => 'Add a product to see the price.',
         'discount' => 'Discount',
         'discount_label' => 'Discount (optional)',
-        'discount_help' => 'Taken off the goods and shared across the products. It comes out of your own earnings; the delivery charge is Feriwala\'s and is added as shown.',
+        'discount_help' => 'Taken off the goods and shared across the products. It comes out of your own earnings; the delivery charge is Banij\'s and is added as shown.',
         'subtotal' => 'Subtotal',
         'delivery' => 'Delivery',
         'tax' => 'Tax',
@@ -88,7 +89,7 @@ return [
         'confirm' => 'Confirm order',
         'resend' => 'Send a new code',
     ],
-    'by' => ['staff' => 'Feriwala staff', 'system' => 'System'],
+    'by' => ['staff' => 'Banij staff', 'system' => 'System'],
     'courier' => ['courier_booked' => 'Courier Booked', 'picked_up' => 'Picked Up', 'in_transit' => 'In Transit', 'out_for_delivery' => 'Out for Delivery'],
     'nav' => 'Store Orders',
     // The one status a Partner reads, from placement to the customer's door.
@@ -126,6 +127,8 @@ return [
         'start_packing' => 'Start Packing',
         'mark_packed' => 'Mark Packed',
         'dispatch' => 'Dispatch Order',
+        'out_for_delivery' => 'Out for Delivery',
+        'mark_delivered' => 'Mark Delivered',
     ],
     'refused' => [
         'not_store_order' => 'This is not a Store Order.',
@@ -150,4 +153,6 @@ return [
         ...array_map(fn ($c) => $c->value, OrderCourierStatus::cases()),
         ...array_map(fn ($c) => $c->value, OrderDeliveryStatus::cases()),
     ])->unique()->mapWithKeys(fn ($value) => [$value => Str::headline($value)])->all(),
+
+    'other_changes' => 'Hold, cancel or report a problem',
 ];

@@ -4,7 +4,7 @@ import { cn } from '@/lib/utils';
 /**
  * Label-and-value pairs on a detail screen (§33.2).
  *
- * A `<dl>`, because that is what these are: "Gateway, bKash" is one fact, and
+ * A `<dl>`, because that is what these are: "Gateway, SSLCommerz" is one fact, and
  * marking it up as two unrelated lines loses that for anyone reading the page
  * structurally. Screens had each grown a private `Detail` helper or a `field()`
  * function to produce this, with the label a different size on every one.

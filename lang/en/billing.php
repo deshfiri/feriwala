@@ -6,7 +6,7 @@ return [
     'nav' => 'Billing rules',
 
     'forbidden_title' => 'You cannot manage billing rules',
-    'forbidden_description' => 'Pricing fees, coupons and tax needs the payment settings permission. Ask an administrator if you need it.',
+    'forbidden_description' => 'Pricing fees and tax needs the payment settings permission. Ask an administrator if you need it.',
 
     'fees' => [
         'title' => 'Fee rules',
@@ -33,43 +33,7 @@ return [
     ],
 
     'coupons' => [
-        'title' => 'Coupons and promotions',
-        'description' => 'Held when somebody commits to paying, used when the money arrives, and given back if it never does.',
-        'add' => 'Add a coupon',
-        'code' => 'Code',
-        'name' => 'Name',
-        'type' => 'Discount',
-        'value' => 'Value',
-        'value_percentage_help' => 'Basis points — 1500 is 15%.',
-        'value_fixed_help' => 'The fixed discount amount, in BDT.',
-        'applies_to' => 'Comes off',
-        'package' => 'Package',
-        'package_any' => 'Any package',
-        'minimum_spend' => 'Minimum spend (BDT)',
-        'maximum_discount' => 'Maximum discount (BDT)',
-        'usage_limit' => 'Total uses',
-        'usage_unlimited' => 'Unlimited',
-        'per_account_limit' => 'Uses per account',
-        'effective_from' => 'Valid from',
-        'effective_until' => 'Valid until',
-        'submit' => 'Add coupon',
-        'close' => 'Withdraw',
-        'created' => 'Coupon added.',
-        'closed' => 'Coupon withdrawn.',
-        'used' => ':used of :limit used',
-        'used_unlimited' => ':used used',
-        'open' => 'Live',
-        'scheduled' => 'Scheduled',
-        'ended' => 'Withdrawn',
-        'empty' => 'No coupons yet.',
-
         'line' => 'Coupon :code',
-        'apply' => 'Apply',
-        'remove' => 'Remove',
-        'placeholder' => 'Coupon code',
-        'label' => 'Have a coupon?',
-        'applied' => ':code applied',
-
         'refused' => [
             'missing' => 'Enter a coupon code.',
             'unknown' => 'We do not recognise that code.',

@@ -125,7 +125,7 @@ export default function AssignPackageDialog({
                                 </Label>
 
                                 <ReasonTextarea
-                                    context="account"
+                                    context="package_assign"
                                     id="assign-reason"
                                     name="reason"
                                     rows={3}

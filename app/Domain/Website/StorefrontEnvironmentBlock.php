@@ -27,7 +27,7 @@ class StorefrontEnvironmentBlock
     public static function for(IssuedCredential $issued, string $erpOrigin): string
     {
         return implode("\n", [
-            '# Feriwala storefront connection (server-side only; never commit this)',
+            '# Banij storefront connection (server-side only; never commit this)',
             self::BASE_URL.'='.self::origin($erpOrigin),
             self::KEY_ID.'='.$issued->credential->key_id,
             self::SECRET.'='.$issued->secret,

@@ -154,9 +154,9 @@ function profitRepairCreditUnder(?Closure $adjust, Order ...$orders): void
                 parent::__construct($lots, $prices);
             }
 
-            public function totals(Order $order, array $lines): array
+            public function totals(Order $order, array $lines, ?int $formula = null): array
             {
-                return ($this->adjust)(parent::totals($order, $lines));
+                return ($this->adjust)(parent::totals($order, $lines, $formula));
             }
         });
     }

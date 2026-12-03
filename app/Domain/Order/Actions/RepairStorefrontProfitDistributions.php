@@ -335,7 +335,7 @@ class RepairStorefrontProfitDistributions
     {
         $before = $profit->profit_amount?->toDecimal();
         $lines = $this->calculator->lines($order);
-        $totals = $this->calculator->totals($order, $lines);
+        $totals = $this->calculator->totals($order, $lines, StorefrontProfitCalculator::CURRENT_FORMULA);
         $after = $totals['profit']?->toDecimal();
         $missing = array_values(array_unique(array_filter(array_map(fn (array $line) => $line['unproven'], $lines))));
 
@@ -428,7 +428,8 @@ class RepairStorefrontProfitDistributions
             }
         }
 
-        $totals = $this->calculator->totals($order, $lines);
+        // A credited profit is judged by the formula it was credited under.
+        $totals = $this->calculator->totals($order, $lines, (int) $profit->formula_version);
         $returned = array_sum(array_map(fn (array $line) => $line['returned'], $lines));
 
         $figures += [

@@ -21,7 +21,6 @@ use App\Domain\Website\Data\WebsiteCustomerDetails;
 use App\Domain\Website\Enums\WebsiteProductStatus;
 use App\Domain\Website\Enums\WebsiteSyncStatus;
 use App\Domain\Website\Models\Website;
-use App\Domain\Website\Models\WebsiteCategory;
 use App\Domain\Website\Models\WebsiteProduct;
 use App\Http\Controllers\Admin\BrandController;
 use App\Http\Controllers\Admin\CategoryController;
@@ -39,7 +38,6 @@ use App\Http\Controllers\Api\Storefront\V1\CheckoutController as StorefrontCheck
 use App\Http\Controllers\Api\Storefront\V1\CustomerController as StorefrontCustomerController;
 use App\Http\Controllers\Api\Storefront\V1\OrderController as StorefrontOrderController;
 use App\Http\Controllers\Api\Storefront\V1\ReturnController as StorefrontReturnController;
-use App\Http\Controllers\Erp\WebsiteCategoryController;
 use App\Http\Controllers\Erp\WebsiteProductController;
 use App\Models\User;
 use App\Support\Money\Currency;
@@ -107,10 +105,7 @@ function catalogueApiWebsiteCopyRoutes(): array
         'websites.products.update' => WebsiteProductController::class,
         'websites.products.publication.update' => WebsiteProductController::class,
         'websites.products.destroy' => WebsiteProductController::class,
-        'websites.categories.store' => WebsiteCategoryController::class,
-        'websites.categories.reorder' => WebsiteCategoryController::class,
-        'websites.categories.update' => WebsiteCategoryController::class,
-        'websites.categories.destroy' => WebsiteCategoryController::class,
+        // A website category's tile picture: the shop's own file, never the catalogue's.
     ];
 }
 
@@ -357,14 +352,6 @@ describe('no way into the catalogue except the administration', function () {
         $this->patch(route('websites.products.update', $pair), ['price' => '2600.00', 'marketing_description' => 'Eid favourite'])->assertSessionHasNoErrors();
         $this->put(route('websites.products.publication.update', $pair), ['published' => true])->assertSessionHasNoErrors();
         $this->put(route('websites.products.publication.update', $pair), ['published' => false])->assertSessionHasNoErrors();
-
-        $this->post(route('websites.categories.store', $website->public_id), ['name' => 'Eid'])->assertSessionHasNoErrors();
-        $category = WebsiteCategory::query()->where('website_id', $website->id)->firstOrFail();
-        $categoryPair = [$website->public_id, $category->public_id];
-
-        $this->patch(route('websites.categories.update', $categoryPair), ['name' => 'Eid sale'])->assertSessionHasNoErrors();
-        $this->post(route('websites.categories.reorder', $website->public_id), ['order' => [$category->public_id]])->assertSessionHasNoErrors();
-        $this->delete(route('websites.categories.destroy', $categoryPair))->assertSessionHasNoErrors();
         $this->delete(route('websites.products.destroy', $pair))->assertSessionHasNoErrors();
 
         expect(WebsiteProduct::query()->count())->toBe(0)

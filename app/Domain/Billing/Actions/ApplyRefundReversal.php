@@ -19,7 +19,7 @@ use Throwable;
 /**
  * The wallet side of a refund (§23.1, §26.3).
  *
- * Most payments are money paid **to** Feriwala — an activation fee, a package,
+ * Most payments are money paid **to** Banij — an activation fee, a package,
  * a renewal — and refunding one reverses nothing in a wallet, because nothing
  * was ever credited to one. Only a deposit or a top-up put money in, and only
  * those take it back out.

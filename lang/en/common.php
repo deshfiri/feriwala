@@ -14,7 +14,16 @@ return [
         'description' => 'This action may not be easy to undo. Confirm only if you are sure you want to go ahead.',
     ],
 
+    /* How a closed settings card reads what is saved. */
+    'saved' => [
+        'on' => 'On',
+        'off' => 'Off',
+        'not_set' => 'Not set',
+        'set' => 'Saved',
+    ],
+
     'actions' => [
+        'add' => 'Add',
         'save' => 'Save',
         'cancel' => 'Cancel',
         'confirm' => 'Confirm',

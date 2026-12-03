@@ -209,7 +209,7 @@ Use Wayfinder to generate TypeScript functions for Laravel routes. Import from `
 > Everything below is project-specific and sits outside the Boost block on purpose, so
 > `boost:update` cannot overwrite it.
 
-Feriwala is an ERP for wholesale and dropshipping. Read [requirements.txt](requirements.txt) for
+Banij is an ERP for wholesale and dropshipping. Read [requirements.txt](requirements.txt) for
 the specification and [requirements/](requirements/) for the plan — start with
 [requirements/04-decisions.md](requirements/04-decisions.md), which is the authoritative record of
 what has been approved.
@@ -223,7 +223,7 @@ seems wrong, raise it rather than routing past it.
    `App\Casts\MoneyCast`. Stored as `NUMERIC(19,2)` plus a `currency_code` column. All calculation
    is server-side — the client displays figures, never computes them.
 
-    _There is no poisha or minor-unit convention anywhere in Feriwala._ `100` means BDT 100 at
+    _There is no poisha or minor-unit convention anywhere in Banij._ `100` means BDT 100 at
     every layer without exception: typed into a form, held in a column, carried in an API payload,
     used in a calculation, and rendered as `৳100.00`. `100.50` is stored and calculated as
     `100.50`. **Nothing multiplies or divides by 100 to cross a boundary** — not a form, not a
@@ -260,7 +260,7 @@ seems wrong, raise it rather than routing past it.
    data through a URL, an API call, an export, or a modified parameter (§31.3).
 6. **Only admins create products.** Regular users select from the central catalog. Enforced at UI,
    controller, policy, API, and validation layers, with tests that assert rejection (§12).
-7. **Feriwala is merchant of record** for dropshipping. Partner websites never use their own
+7. **Banij is merchant of record** for dropshipping. Partner websites never use their own
    gateway credentials. Retail margin is a commission _calculation base_, not a separate money
    path (D12).
 8. **No database IDs in public URLs.** Use `HasPublicId` (ULID) or `HasSlug`.

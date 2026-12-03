@@ -1,4 +1,4 @@
-The API behind the Feriwala mobile app. JSON over HTTPS, versioned in the path (`/api/mobile/v1`).
+The API behind the Banij mobile app. JSON over HTTPS, versioned in the path (`/api/mobile/v1`).
 
 ## Authentication
 
@@ -36,13 +36,13 @@ A business account must be activated before most of the API opens (onboarding, K
 
 ## Errors
 
-| Status | Meaning                                                             |
-| ------ | ------------------------------------------------------------------- |
-| `401`  | Missing, expired or revoked token.                                  |
-| `403`  | Not allowed. Check `code` (`account_not_activated`, …).             |
-| `404`  | Does not exist, or is not yours.                                    |
-| `422`  | Validation failed. `errors` maps each field to its messages.        |
-| `429`  | Too many requests. Wait `Retry-After` seconds.                      |
+| Status | Meaning                                                      |
+| ------ | ------------------------------------------------------------ |
+| `401`  | Missing, expired or revoked token.                           |
+| `403`  | Not allowed. Check `code` (`account_not_activated`, …).      |
+| `404`  | Does not exist, or is not yours.                             |
+| `422`  | Validation failed. `errors` maps each field to its messages. |
+| `429`  | Too many requests. Wait `Retry-After` seconds.               |
 
 Validation errors look like `{ "message": "…", "errors": { "field": ["…"] } }`.
 

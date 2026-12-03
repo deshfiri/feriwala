@@ -29,7 +29,7 @@ type Props = {
     batches: KycBatchRow[];
     /** Packages a batch rule may name. */
     packages: SelectOption[];
-    /** The countries Feriwala serves (config/countries.php). */
+    /** The countries Banij serves (config/countries.php). */
     countries: SelectOption[];
     can: { create: boolean };
 };

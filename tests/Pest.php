@@ -16,6 +16,7 @@ use App\Domain\Bank\Models\BdBankBranch;
 use App\Domain\Billing\Actions\ConfigurePartnerGatewayAvailability;
 use App\Domain\Billing\Actions\SavePartnerGateway;
 use App\Domain\Billing\Enums\AllocationType;
+use App\Domain\Billing\Enums\DeliveryArea;
 use App\Domain\Billing\Enums\FeeType;
 use App\Domain\Billing\Enums\PaymentPurpose;
 use App\Domain\Billing\Enums\PaymentStatus;
@@ -43,6 +44,7 @@ use App\Domain\Inventory\PartnerStock;
 use App\Domain\Kyc\Enums\KycStatus;
 use App\Domain\Kyc\Models\KycSubmission;
 use App\Domain\Location\Enums\BdLocationType;
+use App\Domain\Location\Models\AddressDistrict;
 use App\Domain\Location\Models\BdLocation;
 use App\Domain\Location\Queries\DeliveryAreas;
 use App\Domain\Order\Actions\PlaceWebsiteOrder;
@@ -147,6 +149,18 @@ pest()->extend(TestCase::class)
 pest()->group('onboarding')->in('Feature/Onboarding');
 pest()->group('kyc')->in('Feature/Kyc');
 pest()->group('package')->in('Feature/Package');
+// Banij's own coupons are off (D44); their engine is kept for past payments, and
+// these tests of it run with them on.
+pest()->beforeEach(fn () => config()->set('payment.platform_coupons', true))->in(
+    'Feature/Payment/ActivationInvoiceTest.php',
+    'Feature/Payment/CouponTest.php',
+    'Feature/Payment/PaymentDeadlineTest.php',
+    'Feature/Wholesale/WholesaleCheckoutChargesTest.php',
+    'Feature/Wholesale/WholesaleCheckoutConfirmationTest.php',
+    'Feature/Wholesale/WholesaleCouponTest.php',
+    'Feature/Wholesale/WholesaleOrderPaymentTest.php',
+);
+
 pest()->group('payment')->in('Feature/Payment');
 pest()->group('tax')->in('Feature/Tax');
 pest()->group('wallet')->in('Feature/Wallet');
@@ -276,7 +290,7 @@ function testAccountReadyForActivation(int $readyDaysAgo = 0): BusinessAccount
 }
 
 /**
- * A Feriwala staff member: an active login holding `$role`, and **no business
+ * A Banij staff member: an active login holding `$role`, and **no business
  * account** — which is the whole point of D23.
  */
 /**
@@ -290,7 +304,7 @@ function testAccountReadyForActivation(int $readyDaysAgo = 0): BusinessAccount
  */
 function testStrongPassword(): string
 {
-    return 'Feriwala!Test#2026';
+    return 'Banij!Test#2026';
 }
 
 function testPlatformStaff(PlatformRole $role): User
@@ -407,7 +421,7 @@ function websiteTestAccount(?int $limit = 1, bool $entitled = true, array $extra
 }
 
 /**
- * What Feriwala charges for one of the website services, from today.
+ * What Banij charges for one of the website services, from today.
  *
  * `$minorUnits` keeps its old poisha-shorthand name so call sites do not all
  * need to change, but it is converted to exact Taka once, here, via bcmath —
@@ -607,8 +621,8 @@ function storefrontCall(
     );
 
     $headers = [
-        'X-Feriwala-Timestamp' => $timestamp,
-        'X-Feriwala-Nonce' => $nonce,
+        'X-Banij-Timestamp' => $timestamp,
+        'X-Banij-Nonce' => $nonce,
         'Accept' => 'application/json',
     ];
 
@@ -985,8 +999,8 @@ function deliveryTestRate(FeeType $type, string $amount, ?CarbonInterface $from 
 }
 
 /**
- * Real-shaped geography for the Inside / Outside Dhaka rule (D37): Dhaka
- * division with Dhaka district (natural key 26) and its Dhaka North City
+ * Real-shaped geography for the delivery zones (D37, D46): Dhaka division with
+ * Dhaka district (natural key 26, put in the Inside Dhaka zone) and its Dhaka North City
  * Corporation upazila, Gazipur -- another district of Dhaka division -- and
  * Chattogram district in another division.
  *
@@ -1007,6 +1021,8 @@ function deliveryTestDhakaGeography(): array
     $dhakaDivision = $place(BdLocationType::Division, '30', 'Dhaka', null);
     $dhaka = $place(BdLocationType::District, '26', 'Dhaka', $dhakaDivision);
     $chattogramDivision = $place(BdLocationType::Division, '20', 'Chattogram', null);
+
+    AddressDistrict::query()->create(['district_id' => $dhaka->id, 'name_en' => 'Dhaka', 'name_bn' => 'ঢাকা', 'zone' => DeliveryArea::InsideDhaka]);
 
     return [
         'dhaka_division' => $dhakaDivision,
@@ -1299,7 +1315,7 @@ function externalStoreSignature(string $body, string $secret = 'webhook-secret')
 /**
  * Sets `account`, `owner`, `website`, `product`, `selection`, `admin` and `provider`.
  *
- * Feriwala's own SSLCommerz credentials are `platform-store` / `platform-pass`;
+ * Banij's own SSLCommerz credentials are `platform-store` / `platform-pass`;
  * the Partner's are `partner-store` / `partner-secret-pass`. Delivery is ৳60.
  */
 function partnerCheckoutWorld(bool $withPartnerGateway = true): void

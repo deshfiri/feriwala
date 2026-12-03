@@ -8,7 +8,7 @@ use App\Support\Status\HasTranslatedLabel;
 /**
  * The twenty-two account statuses from requirements.txt §5.3.
  *
- * These are **states of one account**, not account types (§5, §44). Feriwala has
+ * These are **states of one account**, not account types (§5, §44). Banij has
  * a single account structure: there is no customer account, no partner account,
  * and no conversion between them. Everything that looks like a "type" is either
  * a status here, a package entitlement, or a role.

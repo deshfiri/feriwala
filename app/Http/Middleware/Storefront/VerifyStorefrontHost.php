@@ -27,7 +27,10 @@ use Symfony\Component\HttpFoundation\Response;
  */
 class VerifyStorefrontHost
 {
-    public const HEADER = 'X-Feriwala-Storefront-Host';
+    public const HEADER = 'X-Banij-Storefront-Host';
+
+    /** The earlier name, still read from storefronts not updated yet. */
+    public const LEGACY_HEADER = 'X-Feriwala-Storefront-Host';
 
     public function __construct(
         protected ResolveWebsiteHost $hosts,
@@ -35,7 +38,7 @@ class VerifyStorefrontHost
 
     public function handle(Request $request, Closure $next): Response
     {
-        $stated = $request->headers->get(self::HEADER);
+        $stated = $request->headers->get(self::HEADER) ?? $request->headers->get(self::LEGACY_HEADER);
 
         if ($stated === null) {
             return $next($request);

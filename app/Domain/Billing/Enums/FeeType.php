@@ -31,18 +31,21 @@ enum FeeType: string
     case WholesaleDelivery = 'wholesale_delivery';
 
     /**
-     * The customer delivery charge for an address **outside Dhaka district**
-     * (D37), on a storefront order or one a Partner enters by hand.
+     * The customer delivery charge for an address in the **Outside Dhaka** zone
+     * (D37, D46), on a storefront order or one a Partner enters by hand.
      *
      * The value is the original website delivery fee's, kept so the rule a
      * deployment already priced stays in force for the area it now names.
-     * Feriwala is merchant of record and delivers the order (D12): the charge is
-     * Feriwala's, from the global rule only, never a figure the storefront sends.
+     * Banij is merchant of record and delivers the order (D12): the charge is
+     * Banij's, from the global rule only, never a figure the storefront sends.
      */
     case WebsiteDelivery = 'website_delivery';
 
-    /** The customer delivery charge for an address inside Dhaka district (D37). */
+    /** The customer delivery charge for an address in the Inside Dhaka zone (D37, D46). */
     case CustomerDeliveryInsideDhaka = 'customer_delivery_inside_dhaka';
+
+    /** The customer delivery charge for an address in the Sub-Dhaka zone (D46). */
+    case CustomerDeliverySubDhaka = 'customer_delivery_sub_dhaka';
 
     /**
      * What a dedicated website costs to build, to keep a domain for, to host,
@@ -66,6 +69,7 @@ enum FeeType: string
             self::WholesaleDelivery => 'Wholesale delivery charge',
             self::WebsiteDelivery => 'Customer delivery charge — Outside Dhaka',
             self::CustomerDeliveryInsideDhaka => 'Customer delivery charge — Inside Dhaka',
+            self::CustomerDeliverySubDhaka => 'Customer delivery charge — Sub-Dhaka',
             self::WebsiteSetup => 'Website setup charge',
             self::WebsiteDomain => 'Domain charge',
             self::WebsiteHosting => 'Hosting charge',

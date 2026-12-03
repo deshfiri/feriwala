@@ -1,3 +1,4 @@
+import EditCard, { EditForm } from '@/components/edit-card';
 import { Form, Head, router, useHttp } from '@inertiajs/react';
 import { useState } from 'react';
 import SteadfastSettingsController from '@/actions/App/Http/Controllers/Admin/SteadfastSettingsController';
@@ -109,8 +110,68 @@ export default function Steadfast({
                     description={t('steadfast.ui.description')}
                 />
 
-                <SectionCard title={t('steadfast.ui.connection_title')}>
-                    <Form
+                <EditCard
+                    badge={
+                        <StatusPill
+                            tone={verification.tone}
+                            label={t(verification.label)}
+                        />
+                    }
+                    summary={[
+                        {
+                            label: t('steadfast.ui.enabled'),
+                            value: settings.enabled,
+                        },
+                        {
+                            label: t('steadfast.ui.api_key'),
+                            value: settings.has_api_key
+                                ? t('common.saved.set')
+                                : null,
+                        },
+                        {
+                            label: t('steadfast.ui.secret_key'),
+                            value: settings.has_secret_key
+                                ? t('common.saved.set')
+                                : null,
+                        },
+                    ]}
+                    after={
+                        <>
+                            <div className="flex flex-wrap items-center gap-3 border-t pt-4">
+                                <Form
+                                    {...SteadfastSettingsController.test.form()}
+                                    options={{ preserveScroll: true }}
+                                >
+                                    {({ processing }) => (
+                                        <Button
+                                            type="submit"
+                                            variant="outline"
+                                            size="sm"
+                                            disabled={
+                                                processing ||
+                                                !settings.configured
+                                            }
+                                        >
+                                            {processing && <Spinner />}
+                                            {t('steadfast.ui.test')}
+                                        </Button>
+                                    )}
+                                </Form>
+                                {settings.last_test_at && (
+                                    <span className="text-muted-foreground text-xs">
+                                        {t('steadfast.ui.last_tested', {
+                                            time: new Date(
+                                                settings.last_test_at,
+                                            ).toLocaleString(),
+                                        })}
+                                    </span>
+                                )}
+                            </div>
+                        </>
+                    }
+                    title={t('steadfast.ui.connection_title')}
+                >
+                    <EditForm
                         {...SteadfastSettingsController.update.form()}
                         options={{ preserveScroll: true }}
                         resetOnSuccess={['api_key', 'secret_key']}
@@ -217,49 +278,8 @@ export default function Steadfast({
                                 </Button>
                             </>
                         )}
-                    </Form>
-
-                    <div className="mt-5 space-y-3 border-t pt-4">
-                        <div className="flex flex-wrap items-center gap-3">
-                            {/* Labelled, never colour alone (§33.9). */}
-                            <StatusPill
-                                tone={verification.tone}
-                                label={t(verification.label)}
-                            />
-                            {settings.last_test_at && (
-                                <span className="text-muted-foreground text-xs">
-                                    {t('steadfast.ui.last_tested', {
-                                        time: new Date(
-                                            settings.last_test_at,
-                                        ).toLocaleString(),
-                                    })}
-                                </span>
-                            )}
-                        </div>
-
-                        <Form
-                            {...SteadfastSettingsController.test.form()}
-                            options={{ preserveScroll: true }}
-                        >
-                            {({ processing }) => (
-                                <Button
-                                    type="submit"
-                                    variant="outline"
-                                    size="sm"
-                                    disabled={
-                                        processing || !settings.configured
-                                    }
-                                >
-                                    {processing && <Spinner />}
-                                    {t('steadfast.ui.test')}
-                                </Button>
-                            )}
-                        </Form>
-                        <p className="text-muted-foreground text-xs">
-                            {t('steadfast.ui.test_help')}
-                        </p>
-                    </div>
-                </SectionCard>
+                    </EditForm>
+                </EditCard>
 
                 <SectionCard
                     title={t('steadfast.ui.webhook_title')}

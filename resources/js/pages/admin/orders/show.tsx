@@ -8,6 +8,7 @@ import AdminStorefrontProfitPanel, {
 import InputError from '@/components/input-error';
 import ExchangeOriginNotice from '@/components/cases/exchange-origin';
 import MoneyAmount from '@/components/money-amount';
+import CustomerHistoryButton from '@/components/customer-history/customer-history-button';
 import OrderCustomerCard from '@/components/order-customer-card';
 import type { OrderCustomerDetails } from '@/components/order-customer-card';
 import type { ExchangeOrigin } from '@/types/cases';
@@ -46,6 +47,7 @@ import ShipmentsPanel, {
     type OrderShipment,
 } from '@/pages/admin/orders/shipments-panel';
 import { index } from '@/routes/admin/orders';
+import { show as showCustomerHistory } from '@/routes/admin/orders/customer-history';
 import ReasonTextarea from '@/components/forms/reason-textarea';
 import type { OrderRevisionPanel } from '@/pages/admin/orders/editable-order-details';
 import RevisionHistory from '@/pages/admin/orders/revision-history';
@@ -223,6 +225,8 @@ type Props = {
     exchange_origin?: ExchangeOrigin | null;
     /** A storefront order's steps (D34), shown on this page; null for every other order. */
     store_order?: StoreOrderSteps | null;
+    /** Every other order's named steps (D48); null for a storefront order. */
+    order_steps?: StoreOrderSteps | null;
     /** Correcting the order through revisions, and its revision history (D38). */
     revision?: OrderRevisionPanel | null;
 };
@@ -243,6 +247,7 @@ export default function AdminOrder({
     can,
     exchange_origin,
     store_order = null,
+    order_steps = null,
     revision = null,
 }: Props) {
     const { t, locale } = useTranslation();
@@ -293,6 +298,11 @@ export default function AdminOrder({
                                 tone={order.status_tone}
                                 label={t(`orders.statuses.${order.status}`)}
                             />
+                            {order.source === 'website' && (
+                                <CustomerHistoryButton
+                                    url={showCustomerHistory.url(order.id)}
+                                />
+                            )}
                             {mayAmend && revision?.amend && (
                                 <AmendOrderDialog
                                     orderId={order.id}
@@ -346,12 +356,27 @@ export default function AdminOrder({
                         {store_order ? (
                             <StoreOrderStepsPanel steps={store_order} />
                         ) : (
-                            <OrderStatusUpdate
-                                orderId={order.id}
-                                lifecycle={order.lifecycle}
-                                shipments={order.shipments}
-                                canManageShipments={can.manage_shipments}
-                            />
+                            order_steps && (
+                                <>
+                                    <StoreOrderStepsPanel steps={order_steps} />
+                                    {/* What is not the next step: a hold, a cancellation, a failed delivery, a return. */}
+                                    <details className="group">
+                                        <summary className="text-primary cursor-pointer text-sm font-medium">
+                                            {t('store_orders.other_changes')}
+                                        </summary>
+                                        <div className="mt-3">
+                                            <OrderStatusUpdate
+                                                orderId={order.id}
+                                                lifecycle={order.lifecycle}
+                                                shipments={order.shipments}
+                                                canManageShipments={
+                                                    can.manage_shipments
+                                                }
+                                            />
+                                        </div>
+                                    </details>
+                                </>
+                            )
                         )}
 
                         {can.manage_shipments && (
@@ -985,7 +1010,7 @@ export default function AdminOrder({
                                             {t('orders.admin.reason')}
                                         </Label>
                                         <ReasonTextarea
-                                            context="order"
+                                            context="order_cancel"
                                             id="cancel-reason"
                                             name="reason"
                                             rows={3}

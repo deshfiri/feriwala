@@ -104,7 +104,7 @@ class ActivationQuote implements PaymentQuote
     }
 
     /**
-     * The part of this payment that is Feriwala's revenue.
+     * The part of this payment that is Banij's revenue.
      *
      * Excludes the wallet deposit, which stays the partner's money, and the tax
      * and gateway charge, which are collected on someone else's behalf.

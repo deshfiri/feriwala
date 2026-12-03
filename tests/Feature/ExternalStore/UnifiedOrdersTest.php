@@ -179,7 +179,7 @@ describe('an external order', function () {
 });
 
 describe('a website order\'s history', function () {
-    it('names the partner\'s own people and never a Feriwala staff member or an internal note', function () {
+    it('names the partner\'s own people and never a Banij staff member or an internal note', function () {
         $order = unifiedOrdersWebsiteOrder($this->account);
         $staffMember = User::factory()->create(['name' => 'Platform Operator']);
 

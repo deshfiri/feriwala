@@ -21,6 +21,7 @@ use App\Support\Money\Currency;
 use App\Support\Money\Money;
 use Database\Seeders\RolesAndPermissionsSeeder;
 use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\Route;
 use Illuminate\Support\Str;
 use Inertia\Testing\AssertableInertia as Assert;
 
@@ -503,107 +504,28 @@ describe('the checkout', function () {
     });
 });
 
-describe('managing coupons', function () {
-    beforeEach(function () {
-        $this->seed(RolesAndPermissionsSeeder::class);
-        $this->manager = testPlatformStaff(PlatformRole::PaymentManager);
-    });
-
-    it('lists them for somebody with the payment permission', function () {
-        couponTestCoupon();
-
-        $this->actingAs($this->manager)
-            ->get(route('admin.billing.index'))
-            ->assertOk()
-            ->assertInertia(fn (Assert $page) => $page
-                ->component('admin/billing')
-                ->has('coupons', 1)
-                ->where('coupons.0.is_open', true),
-            );
-    });
-
-    it('refuses a duplicate code', function () {
+describe('Banij\'s own coupons, no longer offered', function () {
+    it('refuses every code while they are off, and still keeps what was used', function () {
+        config()->set('payment.platform_coupons', false);
         couponTestCoupon(['code' => 'LAUNCH']);
 
-        $this->actingAs($this->manager)
-            ->post(route('admin.billing.coupons.store'), [
-                'code' => 'launch',
-                'name' => 'Another',
-                'discount_type' => DiscountType::Percentage->value,
-                'value' => 1000,
-                'applies_to' => CouponScope::Fees->value,
-                'effective_from' => now()->toDateString(),
-            ])
-            ->assertSessionHasErrors('code');
+        $outcome = app(CouponValidator::class)->validateForWholesale('LAUNCH', $this->account, Money::fromDecimal('5000.00', Currency::BDT));
 
-        expect(Coupon::query()->count())->toBe(1);
-    });
-
-    it('converts Taka form input to exact minor units for a fixed-amount coupon', function () {
-        // §36.1: the administrator types Taka for a fixed discount; the
-        // percentage path stays basis points and is untouched (D24).
-        $this->actingAs($this->manager)
-            ->post(route('admin.billing.coupons.store'), [
-                'code' => 'FIXED500',
-                'name' => 'Fixed 500',
-                'discount_type' => DiscountType::Fixed->value,
-                'value' => '500.50',
-                'applies_to' => CouponScope::Fees->value,
-                'minimum_spend' => '1000.00',
-                'maximum_discount' => '500.50',
-                'effective_from' => now()->toDateString(),
-            ])
-            ->assertSessionHasNoErrors();
-
-        $coupon = Coupon::query()->where('code', 'FIXED500')->firstOrFail();
-
-        expect($coupon->value)->toBe(50050)
-            ->and($coupon->minimum_spend->toDecimal())->toBe('1000.00')
-            ->and($coupon->maximum_discount->toDecimal())->toBe('500.50');
-    });
-
-    it('refuses a percentage above one hundred', function () {
-        $this->actingAs($this->manager)
-            ->post(route('admin.billing.coupons.store'), [
-                'code' => 'TOOMUCH',
-                'name' => 'Too much',
-                'discount_type' => DiscountType::Percentage->value,
-                'value' => 12000,
-                'applies_to' => CouponScope::Fees->value,
-                'effective_from' => now()->toDateString(),
-            ])
-            ->assertSessionHasErrors('code');
-
-        expect(Coupon::query()->count())->toBe(0);
-    });
-
-    it('withdraws rather than deletes', function () {
-        // Redemptions reference it, and an invoice names the discount it made.
-        $coupon = couponTestCoupon();
-
-        $this->actingAs($this->manager)
-            ->delete(route('admin.billing.coupons.withdraw', $coupon->public_id))
-            ->assertRedirect();
-
-        expect($coupon->refresh()->is_active)->toBeFalse()
+        expect($outcome->isAccepted)->toBeFalse()
+            ->and(app(CouponValidator::class)->validate('LAUNCH', $this->account, $this->package, ...couponTestFees())->isAccepted)->toBeFalse()
+            ->and((require config_path('payment.php'))['platform_coupons'])->toBeFalse()
             ->and(Coupon::query()->count())->toBe(1);
     });
 
-    it('is closed to somebody without the payment permission', function () {
-        // Writing package copy and giving revenue away are different jobs.
-        $packageManager = testPlatformStaff(PlatformRole::PackageManager);
+    it('has no admin screen or route left', function () {
+        expect(Route::has('admin.billing.coupons.store'))->toBeFalse()
+            ->and(Route::has('admin.billing.coupons.withdraw'))->toBeFalse();
 
-        $this->actingAs($packageManager)
-            ->post(route('admin.billing.coupons.store'), [
-                'code' => 'NOPE',
-                'name' => 'Nope',
-                'discount_type' => DiscountType::Fixed->value,
-                'value' => 1000,
-                'applies_to' => CouponScope::Fees->value,
-                'effective_from' => now()->toDateString(),
-            ])
-            ->assertForbidden();
+        $this->seed(RolesAndPermissionsSeeder::class);
 
-        expect(Coupon::query()->count())->toBe(0);
+        $this->actingAs(testPlatformStaff(PlatformRole::PaymentManager))
+            ->get(route('admin.billing.index'))
+            ->assertOk()
+            ->assertInertia(fn (Assert $page) => $page->component('admin/billing')->missing('coupons'));
     });
 });

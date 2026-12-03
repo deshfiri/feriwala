@@ -13,7 +13,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 /**
  * A partner's own arrangement of their shop (§15).
  *
- * Not the central catalogue's categories — those are Feriwala's and a partner
+ * Not the central catalogue's categories — those are Banij's and a partner
  * cannot write them (§11.3, §12). These are how one storefront groups what it
  * sells: "Eid collection", "Under 500 taka", whatever the shop wants.
  *
@@ -28,6 +28,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
  * @property string $slug
  * @property int $position
  * @property bool $is_active
+ * @property string|null $image_path
  * @property CarbonImmutable $created_at
  * @property CarbonImmutable $updated_at
  * @property-read Website $website

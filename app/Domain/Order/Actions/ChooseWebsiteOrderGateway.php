@@ -25,7 +25,7 @@ use Throwable;
 /**
  * Decides, at placement, which gateway a website order's payment goes to (D36).
  *
- * A Storefront with no Partner gateway simply uses Feriwala's, as it always did.
+ * A Storefront with no Partner gateway simply uses Banij's, as it always did.
  * A Storefront that has one gets Model B only when **everything** holds, and the
  * answer is made here — before any payment is stamped and before any gateway is
  * contacted:
@@ -38,13 +38,13 @@ use Throwable;
  *   - the Storefront did not ask for a different provider by name;
  *   - and the immutable receivable snapshot was written completely.
  *
- * Anything else takes Feriwala's gateway, with the reason as a name from a fixed
+ * Anything else takes Banij's gateway, with the reason as a name from a fixed
  * list. The snapshot is written last and in a savepoint: if it cannot be written,
- * nothing of it remains, the order is Feriwala's, and no Partner payment ever
+ * nothing of it remains, the order is Banij's, and no Partner payment ever
  * existed to be contacted.
  *
  * **Final.** The choice is made once. A Partner payment that later fails to
- * start is never moved to Feriwala's gateway, because by then the customer may
+ * start is never moved to Banij's gateway, because by then the customer may
  * be paying it.
  */
 class ChooseWebsiteOrderGateway
@@ -60,7 +60,7 @@ class ChooseWebsiteOrderGateway
     /**
      * @param  array<int, StockReservation>  $reservations  keyed by the line's position
      *
-     * @throws WebsiteOrderRefused when Feriwala's own gateway has to be used and none can take the order
+     * @throws WebsiteOrderRefused when Banij's own gateway has to be used and none can take the order
      */
     public function handle(Website $website, Order $order, WebsiteOrderQuote $quote, array $reservations, ?string $requested): WebsiteOrderGatewayChoice
     {
@@ -136,7 +136,7 @@ class ChooseWebsiteOrderGateway
      * Write the receivable snapshot, completely or not at all.
      *
      * In a savepoint, so a refusal or a database error leaves nothing behind and
-     * the surrounding placement carries on as a Feriwala-gateway order.
+     * the surrounding placement carries on as a Banij-gateway order.
      */
     protected function freeze(Order $order, WebsiteOrderQuote $quote, AccountType $accountType): ?PartnerGatewayFallbackReason
     {
@@ -150,13 +150,13 @@ class ChooseWebsiteOrderGateway
     }
 
     /**
-     * Feriwala's own gateway, chosen exactly as it always was.
+     * Banij's own gateway, chosen exactly as it always was.
      *
      * The one difference: a Storefront that asked for its own Partner provider by
-     * name, and fell back for another reason, may be asking for something Feriwala
-     * does not offer. That is not a refusal — the order is Feriwala's and takes
-     * Feriwala's default — whereas a name the Storefront gave for any other reason
-     * is still refused when Feriwala cannot take it.
+     * name, and fell back for another reason, may be asking for something Banij
+     * does not offer. That is not a refusal — the order is Banij's and takes
+     * Banij's default — whereas a name the Storefront gave for any other reason
+     * is still refused when Banij cannot take it.
      *
      * @throws WebsiteOrderRefused
      */

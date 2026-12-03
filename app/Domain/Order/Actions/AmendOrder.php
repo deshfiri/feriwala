@@ -411,6 +411,10 @@ class AmendOrder
                 $discount,
                 $delivery,
                 taxAt: $order->placed_at ?? CarbonImmutable::now(),
+                // A coupon's discount stays on the lines it was given for (D44).
+                discountWeights: $order->coupon_code === null ? null : array_filter(
+                    array_map(fn (array $entry) => $entry['item']?->discount, $wanted),
+                ),
             );
         } catch (WebsiteOrderRefused $refused) {
             throw new OrderRevisionRefused('pricing_refused', __('orders.revision.refused.pricing_refused', ['message' => $refused->getMessage()]), 'lines');
@@ -868,6 +872,8 @@ class AmendOrder
                 'net_selling' => $totals['selling']->jsonSerialize(),
                 'product_base_price' => $totals['cost']?->jsonSerialize(),
                 'delivery_charge' => $totals['delivery']->jsonSerialize(),
+                // 1% of the customer's payment on a cash-on-delivery order (D40).
+                'cod_charge' => $totals['cod_charge']->jsonSerialize(),
                 'partner_profit' => $totals['profit']?->jsonSerialize(),
                 'banij_receivable' => $totals['banij_receivable']?->jsonSerialize(),
                 'unproven' => $totals['profit'] === null,

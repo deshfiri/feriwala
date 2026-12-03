@@ -20,7 +20,7 @@ use Laravel\Fortify\Contracts\VerifyEmailResponse as VerifyEmailResponseContract
  * `/dashboard`; the dashboard is business ERP; the §5.4 gate turned an
  * account-less user back to the onboarding stepper; and the stepper refuses
  * anyone without a business account. Three correct-looking steps produced a
- * 403 at the front door for every Feriwala staff member — the exact people D23
+ * 403 at the front door for every Banij staff member — the exact people D23
  * exists to let in without a business.
  */
 

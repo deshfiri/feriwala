@@ -17,8 +17,8 @@ use App\Integrations\Payment\Data\GatewayResult;
  *
  *   1. **Our reference**, when the provider echoes it back. Exact, and the one
  *      most providers give.
- *   2. **The provider's transaction**, when it does not. bKash's callback
- *      carries nothing but a payment id; Stripe's carries a session id.
+ *   2. **The provider's transaction**, when it does not. Some
+ *      callbacks carry only the provider's own id.
  *
  * **The gateway is part of the question.** A reference is only a reference for
  * the provider that was asked to take the money. Without that condition, a

@@ -39,7 +39,7 @@ use Illuminate\Testing\TestResponse;
 
 /**
  * A Non-Conditional account sells straight from the catalogue: it need not buy a
- * product to publish it, the order is filled from central stock, and Feriwala
+ * product to publish it, the order is filled from central stock, and Banij
  * recovers the product cost from the sale's proceeds. A Conditional account is
  * unchanged — it must buy first.
  */
@@ -210,7 +210,7 @@ describe('publishing without buying', function () {
 });
 
 describe('selling it', function () {
-    it('fills the order from central stock and snapshots what Feriwala is owed', function () {
+    it('fills the order from central stock and snapshots what Banij is owed', function () {
         nonConditionalMake($this->account);
         $central = nonConditionalCentralStock(20);
         nonConditionalPublish()->assertSessionHasNoErrors();

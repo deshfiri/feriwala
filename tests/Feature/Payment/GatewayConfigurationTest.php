@@ -100,49 +100,24 @@ describe('when a gateway is offered', function () {
         expect(app(PaymentGatewayManager::class)->isAvailable('sslcommerz'))->toBeFalse();
     });
 
-    it('reports every gateway §26 names, not only the working one', function () {
-        // "Why can nobody pay by bKash" is answered by seeing it listed with
-        // what it still needs. An empty list answers nothing.
+    it('reports both gateways, with what is missing', function () {
         $catalogue = app(PaymentGatewayManager::class)->catalogue();
 
-        expect($catalogue)->toHaveCount(8);
+        expect(array_column($catalogue, 'name'))->toBe(['sslcommerz', 'eps']);
 
-        $bkash = collect($catalogue)->firstWhere('name', 'bkash');
+        $eps = collect($catalogue)->firstWhere('name', 'eps');
 
-        expect($bkash['is_implemented'])->toBeTrue()
-            ->and($bkash['is_configured'])->toBeFalse()
-            ->and($bkash['is_available'])->toBeFalse()
-            ->and($bkash['missing_configuration'])->toContain('app_key');
-    });
-
-    it('is never offered by a driver that cannot confirm a payment', function () {
-        /*
-         * Nagad rests here: a class is wired up and its credentials have
-         * somewhere to live, but its protocol could not be confirmed against
-         * official documentation, so it declares nothing.
-         *
-         * Checked at the catalogue as well as when enabling, because this is
-         * what the checkout reads. "Switched on" is a decision somebody made
-         * once; this is whether the gateway can work at all.
-         */
-        $catalogue = collect(app(PaymentGatewayManager::class)->catalogue());
-
-        $nagad = $catalogue->firstWhere('name', 'nagad');
-
-        expect($nagad['is_implemented'])->toBeTrue()
-            ->and($nagad['is_operational'])->toBeFalse()
-            ->and($nagad['capabilities'])->toBe([])
-            ->and($nagad['is_available'])->toBeFalse();
-
-        expect($catalogue->firstWhere('name', 'sslcommerz')['is_operational'])->toBeTrue();
+        expect($eps['is_implemented'])->toBeTrue()
+            ->and($eps['is_configured'])->toBeFalse()
+            ->and($eps['is_available'])->toBeFalse()
+            ->and($eps['missing_configuration'])->toContain('merchant_id');
     });
 
     it('lets EPS confirm a payment but still keeps it unavailable with no credentials configured', function () {
         /*
          * Initiate/Verify/StatusQuery are real (EpsGatewayTest), so EPS is
-         * "operational" here unlike Nagad -- what still keeps it off the
-         * checkout is that nobody has entered a real merchant account's
-         * credentials, exactly the same gap Stripe and PayPal ship with.
+         * "operational" -- what still keeps it off the checkout is that
+         * nobody has entered a real merchant account's credentials.
          */
         $eps = collect(app(PaymentGatewayManager::class)->catalogue())->firstWhere('name', 'eps');
 
@@ -189,7 +164,7 @@ describe('the settings screen', function () {
             ->assertOk()
             ->assertInertia(fn (Assert $page) => $page
                 ->component('admin/gateways')
-                ->has('gateways', 8)
+                ->has('gateways', 2)
                 ->where('gateways.0.name', 'sslcommerz')
                 ->where('gateways.0.is_configured', false)
                 ->where('can.manage', true),
@@ -340,7 +315,7 @@ describe('the payments switch list', function () {
             ->assertDontSee('super-secret-value', escape: false)
             ->assertInertia(fn (Assert $page) => $page
                 ->component('admin/payment-switches')
-                ->has('gateways', 8)
+                ->has('gateways', 2)
                 ->where('gateways.0.name', 'sslcommerz')
                 ->where('gateways.0.is_enabled', true)
                 ->where('gateways.0.is_configured', true)
@@ -395,12 +370,12 @@ describe('the payments switch list', function () {
 
         gatewayTestPayment($account, 'sslcommerz', '1000.50', PaymentStatus::Paid, completedAt: now()->subDays(3));
         gatewayTestPayment($account, 'sslcommerz', '250.25', PaymentStatus::PartiallyRefunded, completedAt: now()->subDay());
-        gatewayTestPayment($account, 'bkash', '499.99', PaymentStatus::Paid);
+        gatewayTestPayment($account, 'eps', '499.99', PaymentStatus::Paid);
 
         // Not money received: still at the gateway, failed, or given back.
         gatewayTestPayment($account, 'sslcommerz', '9000.00', PaymentStatus::Pending);
         gatewayTestPayment($account, 'sslcommerz', '8000.00', PaymentStatus::Failed);
-        gatewayTestPayment($account, 'bkash', '7000.00', PaymentStatus::Refunded);
+        gatewayTestPayment($account, 'eps', '7000.00', PaymentStatus::Refunded);
 
         $this->actingAs($this->manager)
             ->get(route('admin.gateways.switches'))
@@ -411,13 +386,9 @@ describe('the payments switch list', function () {
                 ->where('gateways.0.received.0.amount', '1250.75')
                 ->where('gateways.0.received.0.currency', 'BDT')
                 ->whereNot('gateways.0.last_paid_at', null)
-                ->where('gateways.4.name', 'bkash')
-                ->where('gateways.4.payments', 1)
-                ->where('gateways.4.received.0.amount', '499.99')
-                ->where('gateways.2.name', 'surjopay')
-                ->where('gateways.2.payments', 0)
-                ->where('gateways.2.received.0.amount', '0.00')
-                ->where('gateways.2.last_paid_at', null)
+                ->where('gateways.1.name', 'eps')
+                ->where('gateways.1.payments', 1)
+                ->where('gateways.1.received.0.amount', '499.99')
                 ->where('summary.payments', 3)
                 ->where('summary.received.0.amount', '1750.74')
                 ->has('summary.received', 1),
@@ -427,19 +398,19 @@ describe('the payments switch list', function () {
     it('keeps each currency separate rather than adding them together', function () {
         $account = testBusinessAccount(AccountStatus::Active);
 
-        gatewayTestPayment($account, 'stripe', '100.00', PaymentStatus::Paid, Currency::USD);
-        gatewayTestPayment($account, 'stripe', '2000.00', PaymentStatus::Paid);
+        gatewayTestPayment($account, 'eps', '100.00', PaymentStatus::Paid, Currency::USD);
+        gatewayTestPayment($account, 'eps', '2000.00', PaymentStatus::Paid);
 
         $this->actingAs($this->manager)
             ->get(route('admin.gateways.switches'))
             ->assertInertia(fn (Assert $page) => $page
-                ->where('gateways.6.name', 'stripe')
-                ->where('gateways.6.payments', 2)
-                ->has('gateways.6.received', 2)
-                ->where('gateways.6.received.0.currency', 'BDT')
-                ->where('gateways.6.received.0.amount', '2000.00')
-                ->where('gateways.6.received.1.currency', 'USD')
-                ->where('gateways.6.received.1.amount', '100.00')
+                ->where('gateways.1.name', 'eps')
+                ->where('gateways.1.payments', 2)
+                ->has('gateways.1.received', 2)
+                ->where('gateways.1.received.0.currency', 'BDT')
+                ->where('gateways.1.received.0.amount', '2000.00')
+                ->where('gateways.1.received.1.currency', 'USD')
+                ->where('gateways.1.received.1.amount', '100.00')
                 ->has('summary.received', 2),
             );
     });

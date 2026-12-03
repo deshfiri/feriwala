@@ -214,6 +214,8 @@ Route::prefix('supplier')
 
                 // The Bangladesh location directory's cached child lookups —
                 // reference data, so no owner scoping applies.
+                Route::get('locations/districts', [LocationLookupController::class, 'districts'])->name('locations.districts');
+                Route::get('locations/areas', [LocationLookupController::class, 'areas'])->name('locations.areas');
                 Route::get('locations/divisions', [LocationLookupController::class, 'divisions'])->name('locations.divisions');
                 Route::get('locations/{type}/{sourceId}/children', [LocationLookupController::class, 'children'])->name('locations.children');
 

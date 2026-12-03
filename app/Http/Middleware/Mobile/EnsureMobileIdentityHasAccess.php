@@ -4,6 +4,7 @@ namespace App\Http\Middleware\Mobile;
 
 use App\Domain\Supplier\Enums\SupplierStatus;
 use App\Domain\Supplier\Models\Supplier;
+use App\Http\Middleware\EnsureIdentityHasPlatformAccess;
 use App\Models\User;
 use Closure;
 use Illuminate\Http\JsonResponse;
@@ -11,11 +12,11 @@ use Illuminate\Http\Request;
 use Symfony\Component\HttpFoundation\Response;
 
 /**
- * The mobile counterpart of {@see \App\Http\Middleware\EnsureIdentityHasPlatformAccess}
+ * The mobile counterpart of {@see EnsureIdentityHasPlatformAccess}
  * (§6, D23): is this token held by the right kind of login, and may that login
  * use the platform at all?
  *
- * Two audiences, because Feriwala has two separate account models (D25) that
+ * Two audiences, because Banij has two separate account models (D25) that
  * Sanctum would otherwise treat alike: `mobile.access:user` for Client, Partner
  * and staff logins (`User`), `mobile.access:supplier` for Suppliers. A token
  * for one is refused on the other's routes — a controller written for a `User`

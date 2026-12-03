@@ -87,7 +87,7 @@ function amendOrderList(Website $website, BusinessAccount $account, Product $pro
     ]);
 }
 
-function amendOrderPlace(int $quantity = 2, string $method = 'cod'): Order
+function amendOrderPlace(int $quantity = 2, string $method = 'cod', ?string $coupon = null, string $discount = '0.00'): Order
 {
     $money = fn (string $amount) => Money::fromDecimal($amount, Currency::BDT);
     $address = ['line1' => 'House 12', 'city' => 'Dhaka', 'country' => 'BD'];
@@ -98,8 +98,9 @@ function amendOrderPlace(int $quantity = 2, string $method = 'cod'): Order
         customer: new WebsiteCustomerDetails(name: 'Ayesha Rahman', mobile: '+88017'.random_int(10000000, 99999999)),
         shippingAddress: $address, billingAddress: $address,
         items: [['sku' => test()->product->sku, 'quantity' => $quantity]], claimedUnitPrices: [$money('2600.00')],
-        claimedTotals: ['subtotal' => $total, 'discount' => $money('0.00'), 'shipping' => $money('0.00'), 'tax' => $money('0.00'), 'grand_total' => $total],
+        claimedTotals: ['subtotal' => $total, 'discount' => $money($discount), 'shipping' => $money('0.00'), 'tax' => $money('0.00'), 'grand_total' => $total->minus($money($discount))],
         paymentMethod: $method,
+        couponCode: $coupon,
     ));
 
     return $order->refresh();
@@ -188,6 +189,24 @@ describe('lines and stock', function () {
             ->and(StockItem::query()->where('product_id', $this->other->id)->value('available'))->toBe(49);
     });
 
+    it('keeps a coupon\'s discount on the line it was given for when another line is added (D44)', function () {
+        $coupon = $this->website->coupons()->create(['code' => 'EID400', 'type' => 'fixed', 'amount_off' => Money::fromDecimal('400.00', Currency::BDT), 'currency_code' => 'BDT', 'applies_to' => 'products']);
+        $coupon->products()->sync([$this->product->id]);
+        $order = amendOrderPlace(2, coupon: 'EID400', discount: '400.00');
+
+        amendOrderApply($order, amendOrderRequest($order, [
+            amendOrderLine($order, 2),
+            ['id' => null, 'sku' => $this->other->sku, 'quantity' => 1, 'unit_price' => null],
+        ]));
+
+        $lines = $order->refresh()->items()->get()->keyBy('sku');
+
+        expect($lines[$this->product->sku]->discount->toDecimal())->toBe('400.00')
+            ->and($lines[$this->other->sku]->discount->toDecimal())->toBe('0.00')
+            ->and($order->discount->toDecimal())->toBe('400.00')
+            ->and($order->total->toDecimal())->toBe('7800.00');
+    });
+
     it('refuses more units than there is stock for, and changes nothing', function () {
         $order = amendOrderPlace(2);
         $buckets = fn () => StockItem::query()->where('product_id', $this->product->id)->first()->only(['available', 'reserved', 'processing']);
@@ -227,7 +246,9 @@ describe('the Partner\'s own stock and profit', function () {
             ->and($line->platform_retained_amount)->toBeNull()
             // 1 × ৳1,000 + 2 × ৳1,200: the oldest lot first.
             ->and($preview['profit']['product_base_price']['amount'])->toBe('3400.00')
-            ->and($preview['profit']['partner_profit']['amount'])->toBe('4400.00');
+            // Less the 1% COD charge on the ৳7,800 the customer pays.
+            ->and($preview['profit']['cod_charge']['amount'])->toBe('78.00')
+            ->and($preview['profit']['partner_profit']['amount'])->toBe('4322.00');
     });
 
     it('settles the Partner\'s profit on the amended lines', function () {
@@ -240,10 +261,10 @@ describe('the Partner\'s own stock and profit', function () {
         }
         $profit = app(SettleStorefrontProfit::class)->confirmCodCollection($this->staff, $order->refresh(), $order->total);
 
-        // Three units at the ৳1,500 wholesale price.
+        // Three units at the ৳1,500 wholesale price, less the 1% COD charge (৳78).
         expect($profit->selling_amount?->toDecimal())->toBe('7800.00')
             ->and($profit->cost_amount?->toDecimal())->toBe('4500.00')
-            ->and($profit->profit_amount?->toDecimal())->toBe('3300.00');
+            ->and($profit->profit_amount?->toDecimal())->toBe('3222.00');
     });
 });
 
@@ -420,8 +441,10 @@ describe('the preview', function () {
             ->and($preview['profit']['net_selling']['amount'])->toBe('7800.00')
             ->and($preview['profit']['product_base_price']['amount'])->toBe('4500.00')
             ->and($preview['profit']['delivery_charge']['amount'])->toBe('0.00')
-            ->and($preview['profit']['partner_profit']['amount'])->toBe('3300.00')
-            ->and($preview['profit']['banij_receivable']['amount'])->toBe('4500.00')
+            ->and($preview['profit']['cod_charge']['amount'])->toBe('78.00')
+            ->and($preview['profit']['partner_profit']['amount'])->toBe('3222.00')
+            // The base price and the COD charge Banij keeps.
+            ->and($preview['profit']['banij_receivable']['amount'])->toBe('4578.00')
             ->and($order->refresh()->total->toDecimal())->toBe('5200.00')
             ->and(OrderItem::query()->count())->toBe($items)
             ->and(OrderRevision::query()->count())->toBe(0);

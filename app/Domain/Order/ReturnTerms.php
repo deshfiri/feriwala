@@ -7,7 +7,7 @@ use App\Domain\Settings\SettingsRepository;
 /**
  * How long a customer has to send something back (§18.2, P6-12).
  *
- * The specification leaves the length to Feriwala, so it is a setting with a
+ * The specification leaves the length to Banij, so it is a setting with a
  * default rather than a constant: **seven days** from delivery, which is the
  * common expectation in this market, adjustable by the platform.
  *

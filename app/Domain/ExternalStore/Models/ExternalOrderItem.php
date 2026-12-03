@@ -10,7 +10,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 /**
  * One line of an external order, as the store reported it (D29).
  *
- * The store's own product, by its own SKU and id — never a Feriwala catalogue
+ * The store's own product, by its own SKU and id — never a Banij catalogue
  * product, which this line does not and cannot point at.
  *
  * @property int $id

@@ -30,7 +30,7 @@ class WalletResource extends JsonResource
             'total' => new MoneyResource($this->total),
             /** What the account can use right now. */
             'usable' => new MoneyResource($this->usableBalance()),
-            /** Platform credit: spendable inside Feriwala, never withdrawable. */
+            /** Platform credit: spendable inside Banij, never withdrawable. */
             'platform_credit' => new MoneyResource($this->platformCreditAvailable()),
             /** Exactly what may be withdrawn now. */
             'withdrawable' => new MoneyResource($this->availableForWithdrawal()),

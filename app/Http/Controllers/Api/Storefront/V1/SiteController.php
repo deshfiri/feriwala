@@ -4,12 +4,18 @@ namespace App\Http\Controllers\Api\Storefront\V1;
 
 use App\Domain\Order\Exceptions\WebsiteOrderRefused;
 use App\Domain\Order\WebsiteCheckoutRules;
+use App\Domain\Order\WebsiteCouponDiscount;
 use App\Domain\Website\BannerLink;
 use App\Domain\Website\CheckoutVerification;
 use App\Domain\Website\Enums\DomainRoutingStatus;
 use App\Domain\Website\Enums\WebsiteStatus;
 use App\Domain\Website\Models\Website;
 use App\Domain\Website\Models\WebsiteDomain;
+use App\Domain\Website\Models\WebsiteSlide;
+use App\Domain\Website\SocialLinks;
+use App\Domain\Website\StorefrontPolicies;
+use App\Domain\Website\Tracking\PublicTrackingConfig;
+use App\Domain\Website\WebsiteAbout;
 use App\Domain\Website\WebsiteImageStore;
 use App\Support\Localization\Locale;
 use App\Support\Money\Currency;
@@ -35,6 +41,8 @@ class SiteController extends StorefrontController
         protected WebsiteImageStore $images,
         protected WebsiteCheckoutRules $checkout,
         protected CheckoutVerification $verification,
+        protected StorefrontPolicies $policies,
+        protected WebsiteCouponDiscount $coupons,
     ) {}
 
     public function __invoke(Request $request): JsonResponse
@@ -75,8 +83,27 @@ class SiteController extends StorefrontController
                         ? $website->banner_link_url
                         : null,
                     'tagline' => $website->tagline,
-                    'about' => $website->about,
+                    'about' => WebsiteAbout::text($website->about),
+                    // Additive (v1): the same text with its formatting, as safe HTML.
+                    'about_html' => WebsiteAbout::html($website->about),
+                    // Additive (v1): the browser-tab icon; null for the storefront's own.
+                    'favicon_url' => $this->images->url($website->favicon_path),
+                    // Additive (v1): the home page slider, shown slides only, in the
+                    // shop's order. Empty: the storefront shows banner_url as before.
+                    'slides' => $this->slides($website),
                 ],
+                // Additive (v1): the policy pages, one wording for every website,
+                // kept in Banij; each `{en, bn}`, plain text, with `:shop` and
+                // `:contact` for the storefront to fill in. Null: its standard text.
+                'pages' => [
+                    'about' => WebsiteAbout::text($website->about),
+                    ...$this->policies->all(),
+                ],
+                // Additive (v1): the public side of the shop's marketing and
+                // conversion tracking — ids and switches only, never a token.
+                'tracking' => PublicTrackingConfig::for($website),
+                // Additive (v1): links to the shop's social media, by network.
+                'social' => (object) SocialLinks::normalise($website->social_links ?? []),
                 'contact' => [
                     'email' => $website->contact_email,
                     'phone' => $website->contact_phone,
@@ -96,6 +123,9 @@ class SiteController extends StorefrontController
                         'maximum' => $codEnabled ? $this->checkout->codMaximum($website, $currency)?->jsonSerialize() : null,
                     ],
                     'guest_checkout' => true,
+                    // Additive (v1): whether to show a coupon box — this shop has a
+                    // coupon a customer could use (D44). Never the codes.
+                    'coupons' => $this->coupons->offeredOn($website),
                     // Whether a cash-on-delivery customer must confirm with an SMS
                     // code: the platform's policy, else this shop's own choice.
                     'sms_verification_required' => $this->verification->requiredFor($website),
@@ -144,5 +174,20 @@ class SiteController extends StorefrontController
             'subdomain' => $subdomain,
             'aliases' => array_values(array_filter($active, fn (string $host) => $host !== $primary)),
         ];
+    }
+
+    /**
+     * @return list<array{image_url: string|null, link_url: string|null, title: string|null}>
+     */
+    private function slides(Website $website): array
+    {
+        return array_values($website->slides()->where('is_active', true)->arranged()->get()
+            ->map(fn (WebsiteSlide $slide): array => [
+                'image_url' => $this->images->url($slide->image_path),
+                // Only an address the ERP has already vetted, as for the banner.
+                'link_url' => $slide->link_url !== null && BannerLink::isAcceptable($slide->link_url) ? $slide->link_url : null,
+                'title' => $slide->title,
+            ])
+            ->all());
     }
 }

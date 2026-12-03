@@ -13,13 +13,16 @@ use App\Http\Controllers\Admin\BrandingController;
 use App\Http\Controllers\Admin\CaseController as AdminCaseController;
 use App\Http\Controllers\Admin\CategoryController;
 use App\Http\Controllers\Admin\ContentLibraryController;
+use App\Http\Controllers\Admin\CustomerHistoryController as AdminCustomerHistoryController;
 use App\Http\Controllers\Admin\DamageCaseActionController;
 use App\Http\Controllers\Admin\DashboardAccessController;
 use App\Http\Controllers\Admin\DashboardController as AdminDashboardController;
 use App\Http\Controllers\Admin\DeletionRequestController;
 use App\Http\Controllers\Admin\DeliveryChargeController;
 use App\Http\Controllers\Admin\DeliverySettingsController;
+use App\Http\Controllers\Admin\DeliveryZoneController;
 use App\Http\Controllers\Admin\DepositRuleController;
+use App\Http\Controllers\Admin\FraudProtectionController;
 use App\Http\Controllers\Admin\IdentityAccessController;
 use App\Http\Controllers\Admin\KycBatchController;
 use App\Http\Controllers\Admin\KycBatchTemplateController;
@@ -73,6 +76,8 @@ use App\Http\Controllers\Admin\StockAdjustmentController;
 use App\Http\Controllers\Admin\StockAllocationController;
 use App\Http\Controllers\Admin\StockController;
 use App\Http\Controllers\Admin\StorageSettingsController;
+use App\Http\Controllers\Admin\StorefrontPaymentHubController;
+use App\Http\Controllers\Admin\StorefrontPoliciesController;
 use App\Http\Controllers\Admin\StorefrontProfitController;
 use App\Http\Controllers\Admin\StoreOrderController as AdminStoreOrderController;
 use App\Http\Controllers\Admin\SupplierAllocationController;
@@ -85,15 +90,17 @@ use App\Http\Controllers\Admin\SupplierStockController;
 use App\Http\Controllers\Admin\SupplierWalletAdjustmentController;
 use App\Http\Controllers\Admin\SupplierWalletController;
 use App\Http\Controllers\Admin\SupplierWithdrawalController;
+use App\Http\Controllers\Admin\TrackingMonitorController;
 use App\Http\Controllers\Admin\WalletAdjustmentController;
 use App\Http\Controllers\Admin\WalletController as AdminWalletController;
 use App\Http\Controllers\Admin\WalletConversionController;
 use App\Http\Controllers\Admin\WalletCreditRetryController;
 use App\Http\Controllers\Admin\WarehouseController;
-use App\Http\Controllers\Admin\WebsiteCategoryController as AdminWebsiteCategoryController;
 use App\Http\Controllers\Admin\WebsiteConnectionController as AdminWebsiteConnectionController;
+use App\Http\Controllers\Admin\WebsiteContactMessageController as AdminWebsiteContactMessageController;
 use App\Http\Controllers\Admin\WebsiteController as AdminWebsiteController;
 use App\Http\Controllers\Admin\WebsiteCredentialController as AdminWebsiteCredentialController;
+use App\Http\Controllers\Admin\WebsiteMarketingController as AdminWebsiteMarketingController;
 use App\Http\Controllers\Admin\WebsitePricingController;
 use App\Http\Controllers\Admin\WebsiteProductController as AdminWebsiteProductController;
 use App\Http\Controllers\Admin\WebsiteSettingsController as AdminWebsiteSettingsController;
@@ -109,6 +116,7 @@ use App\Http\Controllers\Erp\CaseController as ErpCaseController;
 use App\Http\Controllers\Erp\CatalogController as BusinessCatalogController;
 use App\Http\Controllers\Erp\CheckoutController;
 use App\Http\Controllers\Erp\CustomerController as BusinessCustomerController;
+use App\Http\Controllers\Erp\CustomerHistoryController as ErpCustomerHistoryController;
 use App\Http\Controllers\Erp\DamageController as ErpDamageController;
 use App\Http\Controllers\Erp\ExternalStoreController;
 use App\Http\Controllers\Erp\KycController;
@@ -129,9 +137,11 @@ use App\Http\Controllers\Erp\StoreOrderController as ErpStoreOrderController;
 use App\Http\Controllers\Erp\StoreOrderLabelController;
 use App\Http\Controllers\Erp\WalletController;
 use App\Http\Controllers\Erp\WalletTopUpController;
-use App\Http\Controllers\Erp\WebsiteCategoryController;
+use App\Http\Controllers\Erp\WebsiteContactMessageController;
 use App\Http\Controllers\Erp\WebsiteController;
+use App\Http\Controllers\Erp\WebsiteCouponController;
 use App\Http\Controllers\Erp\WebsiteIntegrationController;
+use App\Http\Controllers\Erp\WebsiteMarketingController;
 use App\Http\Controllers\Erp\WebsiteOrderController;
 use App\Http\Controllers\Erp\WebsiteProductController;
 use App\Http\Controllers\Erp\WebsiteSettingsController;
@@ -141,6 +151,8 @@ use App\Http\Controllers\Erp\WholesaleOrderController;
 use App\Http\Controllers\Erp\WholesaleOrderPaymentReturnController;
 use App\Http\Controllers\LocaleController;
 use App\Http\Controllers\LocationLookupController;
+use App\Http\Controllers\Payment\PaymentLinkController;
+use App\Http\Controllers\Tracking\GoogleAdsOfflineConversionsController;
 use App\Http\Controllers\Webhook\ExternalStoreWebhookController;
 use App\Http\Controllers\Webhook\GatewayReturnController;
 use App\Http\Controllers\Webhook\PaymentWebhookController;
@@ -150,6 +162,14 @@ use Illuminate\Support\Facades\Route;
 
 // The login screen is the landing page — no separate public marketing page.
 Route::get('/', fn () => redirect()->route('login'))->name('home');
+
+/*
+ * Google Ads offline click conversions for one storefront, the CSV Google Ads
+ * fetches on a schedule. Opened only with the website's own random key.
+ */
+Route::get('tracking/{website}/google-ads-offline.csv', GoogleAdsOfflineConversionsController::class)
+    ->middleware('throttle:30,1')
+    ->name('tracking.google-ads-offline');
 
 // Language switching is available to guests as well, so the public site and the
 // login screen can be read in Bangla before an account exists (D6).
@@ -379,6 +399,8 @@ Route::middleware(['auth', 'business.activated'])->group(function () {
         // The Bangladesh location directory's cached child lookups, behind
         // the address book's cascading Division/District/Upazila/Union
         // selects (§39). Reference data, so no owner scoping applies.
+        Route::get('locations/districts', [LocationLookupController::class, 'districts'])->name('locations.districts');
+        Route::get('locations/areas', [LocationLookupController::class, 'areas'])->name('locations.areas');
         Route::get('locations/divisions', [LocationLookupController::class, 'divisions'])->name('locations.divisions');
         Route::get('locations/{type}/{sourceId}/children', [LocationLookupController::class, 'children'])->name('locations.children');
 
@@ -520,10 +542,6 @@ Route::middleware(['auth', 'business.activated'])->group(function () {
             ->name('websites.show');
         Route::post('websites/{website}/charges/{charge}/payment', [WebsiteController::class, 'payCharge'])
             ->name('websites.charges.pay');
-        Route::post('websites/{website}/domains/{domain}/renewal', [WebsiteController::class, 'renewDomain'])
-            ->name('websites.domains.renew');
-        Route::post('websites/{website}/hostings/{hosting}/renewal', [WebsiteController::class, 'renewHosting'])
-            ->name('websites.hostings.renew');
 
         // The one §16.4 state a partner chooses for themselves (P5-15).
         Route::put('websites/{website}/maintenance', [WebsiteController::class, 'updateMaintenance'])
@@ -544,11 +562,28 @@ Route::middleware(['auth', 'business.activated'])->group(function () {
         // Whether this storefront's cash-on-delivery customers confirm with an SMS code.
         Route::put('websites/{website}/settings/sms-verification', [WebsiteSettingsController::class, 'updateSmsVerification'])
             ->name('websites.settings.sms-verification.update');
+        // Whether this storefront offers online payment at checkout (D41).
+        // What the shop tells its customers, by email (free) and SMS (charged) (D42).
+        Route::put('websites/{website}/settings/notifications', [WebsiteSettingsController::class, 'updateNotifications'])
+            ->name('websites.settings.notifications.update');
+        Route::put('websites/{website}/settings/online-payment', [WebsiteSettingsController::class, 'updateOnlinePayment'])
+            ->name('websites.settings.online-payment.update');
+        Route::put('websites/{website}/settings/social', [WebsiteSettingsController::class, 'updateSocial'])
+            ->name('websites.settings.social.update');
+        // The home page slider: add, arrange, change, remove its pictures.
+        Route::post('websites/{website}/settings/slides', [WebsiteSettingsController::class, 'storeSlide'])
+            ->name('websites.settings.slides.store');
+        Route::post('websites/{website}/settings/slides/order', [WebsiteSettingsController::class, 'reorderSlides'])
+            ->name('websites.settings.slides.reorder');
+        Route::post('websites/{website}/settings/slides/{slide}', [WebsiteSettingsController::class, 'updateSlide'])
+            ->name('websites.settings.slides.update');
+        Route::delete('websites/{website}/settings/slides/{slide}', [WebsiteSettingsController::class, 'destroySlide'])
+            ->name('websites.settings.slides.destroy');
         Route::post('websites/{website}/settings/{asset}', [WebsiteSettingsController::class, 'updateImage'])
-            ->whereIn('asset', ['logo', 'banner'])
+            ->whereIn('asset', ['logo', 'banner', 'favicon'])
             ->name('websites.settings.image.update');
         Route::delete('websites/{website}/settings/{asset}', [WebsiteSettingsController::class, 'destroyImage'])
-            ->whereIn('asset', ['logo', 'banner'])
+            ->whereIn('asset', ['logo', 'banner', 'favicon'])
             ->name('websites.settings.image.destroy');
 
         /*
@@ -607,16 +642,44 @@ Route::middleware(['auth', 'business.activated'])->group(function () {
             ->name('websites.sync.store');
 
         // The shop's own arrangement of what it sells (§15, P5-4).
-        Route::get('websites/{website}/categories', [WebsiteCategoryController::class, 'index'])
-            ->name('websites.categories.index');
-        Route::post('websites/{website}/categories', [WebsiteCategoryController::class, 'store'])
-            ->name('websites.categories.store');
-        Route::post('websites/{website}/categories/order', [WebsiteCategoryController::class, 'reorder'])
-            ->name('websites.categories.reorder');
-        Route::patch('websites/{website}/categories/{category}', [WebsiteCategoryController::class, 'update'])
-            ->name('websites.categories.update');
-        Route::delete('websites/{website}/categories/{category}', [WebsiteCategoryController::class, 'destroy'])
-            ->name('websites.categories.destroy');
+
+        // Messages customers left on the storefront's contact page.
+        Route::get('websites/{website}/messages', [WebsiteContactMessageController::class, 'index'])
+            ->name('websites.messages.index');
+        Route::patch('websites/{website}/messages/{message}', [WebsiteContactMessageController::class, 'update'])
+            ->name('websites.messages.update');
+        Route::delete('websites/{website}/messages/{message}', [WebsiteContactMessageController::class, 'destroy'])
+            ->name('websites.messages.destroy');
+
+        // The coupons the partner makes for this website (D44).
+        Route::get('websites/{website}/coupons', [WebsiteCouponController::class, 'index'])
+            ->name('websites.coupons.index');
+        Route::get('websites/{website}/coupons/products', [WebsiteCouponController::class, 'products'])
+            ->name('websites.coupons.products');
+        Route::post('websites/{website}/coupons', [WebsiteCouponController::class, 'store'])
+            ->name('websites.coupons.store');
+        Route::put('websites/{website}/coupons/{coupon}', [WebsiteCouponController::class, 'update'])
+            ->name('websites.coupons.update');
+        Route::patch('websites/{website}/coupons/{coupon}', [WebsiteCouponController::class, 'toggle'])
+            ->name('websites.coupons.toggle');
+        Route::delete('websites/{website}/coupons/{coupon}', [WebsiteCouponController::class, 'destroy'])
+            ->name('websites.coupons.destroy');
+
+        // Marketing & Tracking Integrations: Google, Meta and TikTok for this storefront.
+        Route::get('websites/{website}/marketing', [WebsiteMarketingController::class, 'index'])
+            ->name('websites.marketing.index');
+        Route::put('websites/{website}/marketing/options', [WebsiteMarketingController::class, 'options'])
+            ->name('websites.marketing.options');
+        Route::put('websites/{website}/marketing/{platform}', [WebsiteMarketingController::class, 'update'])
+            ->whereIn('platform', ['google', 'meta', 'tiktok'])
+            ->name('websites.marketing.update');
+        Route::post('websites/{website}/marketing/{platform}/test', [WebsiteMarketingController::class, 'test'])
+            ->whereIn('platform', ['google', 'meta', 'tiktok'])
+            ->middleware('throttle:20,1')
+            ->name('websites.marketing.test');
+        Route::post('websites/{website}/marketing/{platform}/retry', [WebsiteMarketingController::class, 'retry'])
+            ->whereIn('platform', ['google', 'meta', 'tiktok'])
+            ->name('websites.marketing.retry');
 
         /*
          * The partner's previously connected stores, read-only (D29, as
@@ -677,6 +740,15 @@ Route::middleware(['auth', 'business.activated'])->group(function () {
             ->name('orders.export');
         Route::get('orders/external/{order}', [BusinessOrderController::class, 'showExternal'])->name('orders.external.show');
 
+        // A customer's history in this business's own shops, opened from their order (D47).
+        Route::prefix('orders/{kind}/{order}/customer-history')->whereIn('kind', ['website', 'external'])->name('orders.customer-history.')->group(function () {
+            Route::get('/', [ErpCustomerHistoryController::class, 'show'])->name('show');
+            Route::post('check', [ErpCustomerHistoryController::class, 'check'])->name('check');
+            Route::post('list', [ErpCustomerHistoryController::class, 'list'])->name('list');
+            Route::post('release', [ErpCustomerHistoryController::class, 'release'])->name('release');
+            Route::post('reject', [ErpCustomerHistoryController::class, 'reject'])->name('reject');
+        });
+
         // The people who bought, store by store; never merged across stores (D29).
         Route::get('customers', [BusinessCustomerController::class, 'index'])->name('customers.index');
         Route::get('customers/{source}/{customer}', [BusinessCustomerController::class, 'show'])
@@ -699,7 +771,7 @@ Route::middleware(['auth', 'business.activated'])->group(function () {
  * Administration (§32, D23).
  *
  * Outside `business.activated` on purpose, and this is the whole point of the
- * identity/account split: a Feriwala staff member administers the platform
+ * identity/account split: a Banij staff member administers the platform
  * without owning a business, so requiring commercial KYC and an activation
  * payment to open the KYC queue was never right.
  *
@@ -1074,10 +1146,10 @@ Route::middleware(['auth', 'noindex', 'two-factor'])
          * an administrator is standing when the question comes up.
          */
         /*
-         * What Feriwala charges (§9, P1-43).
+         * What Banij charges (§9, P1-43).
          *
-         * Fee rules, coupons and tax rules on one screen: one decision with
-         * three shapes, all of which change the amount on somebody's invoice.
+         * Fee rules and tax rules on one screen: one decision with two
+         * shapes, both of which change the amount on somebody's invoice.
          * Behind `payment.manage_settings` — the person who reconciles the money
          * is the person who should be able to price it.
          */
@@ -1086,11 +1158,6 @@ Route::middleware(['auth', 'noindex', 'two-factor'])
             ->name('billing.fee-rules.store');
         Route::delete('billing/fee-rules/{rule}', [BillingController::class, 'closeFeeRule'])
             ->name('billing.fee-rules.close');
-        Route::post('billing/coupons', [BillingController::class, 'storeCoupon'])
-            ->name('billing.coupons.store');
-        Route::delete('billing/coupons/{coupon}', [BillingController::class, 'withdrawCoupon'])
-            ->name('billing.coupons.withdraw');
-
         /*
          * Tax rates and the rules that point at them (D19, P1-47).
          *
@@ -1139,6 +1206,10 @@ Route::middleware(['auth', 'noindex', 'two-factor'])
         Route::get('settings/payments', [PaymentGatewayController::class, 'switches'])
             ->name('gateways.switches');
 
+        // The partner storefront payment hub: its default gateway and its switch (D41).
+        Route::put('settings/payments/storefront-hub', [StorefrontPaymentHubController::class, 'update'])
+            ->name('gateways.storefront-hub.update');
+
         // The rates that let a Taka payment go through an international gateway
         // (D4, amended). Behind the same permission as the credentials.
         Route::get('settings/payments/exchange-rates', [PaymentGatewayController::class, 'exchangeRates'])
@@ -1172,6 +1243,10 @@ Route::middleware(['auth', 'noindex', 'two-factor'])
         Route::post('sms/test', [SmsController::class, 'sendTest'])->middleware('throttle:6,1')->name('sms.test');
         // §30's per-event switch: one business event's texts on or off.
         Route::put('sms/events', [SmsController::class, 'toggleEvent'])->name('sms.events.toggle');
+        // What one website SMS costs its owner, and Banij's SMTP server (D42).
+        Route::put('sms/website-price', [SmsController::class, 'updateWebsitePrice'])->name('sms.website-price.update');
+        Route::put('sms/mail', [SmsController::class, 'updateMail'])->name('sms.mail.update');
+        Route::post('sms/mail/test', [SmsController::class, 'testMail'])->middleware('throttle:6,1')->name('sms.mail.test');
         // Require the order confirmation code of every storefront (platform policy).
         Route::put('sms/storefront-verification', [SmsController::class, 'updateStorefrontVerification'])->name('sms.storefront-verification.update');
 
@@ -1657,6 +1732,9 @@ Route::middleware(['auth', 'noindex', 'two-factor'])
          * §21) — three independent axes beside the order's own status, each
          * its own guarded transition map.
          */
+        // One named step at a time, for every order that is not a storefront order (D48).
+        Route::post('orders/{order}/steps/{action}', [OrderController::class, 'advanceStep'])
+            ->name('orders.steps.advance');
         Route::post('orders/{order}/fulfilment-status/advance', [OrderController::class, 'advanceFulfilmentStatus'])
             ->name('orders.fulfilment-status.advance');
         Route::post('orders/{order}/delivery-status/advance', [OrderController::class, 'advanceDeliveryStatus'])
@@ -1712,6 +1790,29 @@ Route::middleware(['auth', 'noindex', 'two-factor'])
          * its own `delivery_settings.*` permissions, never a courier or
          * order ability.
          */
+        /*
+         * Fraud protection (D47): risky orders, the lists, the checks, the courier
+         * services asked about customers, and each website's SMS code.
+         */
+        Route::get('fraud-protection', [FraudProtectionController::class, 'index'])->name('fraud-protection.index');
+        Route::put('fraud-protection/settings', [FraudProtectionController::class, 'update'])->name('fraud-protection.settings.update');
+        Route::put('fraud-protection/rules', [FraudProtectionController::class, 'updateRules'])->name('fraud-protection.rules.update');
+        Route::put('fraud-protection/couriers/{provider}', [FraudProtectionController::class, 'updateCourier'])->name('fraud-protection.couriers.update');
+        Route::post('fraud-protection/couriers/{provider}/test', [FraudProtectionController::class, 'testCourier'])
+            ->middleware('throttle:6,1')
+            ->name('fraud-protection.couriers.test');
+        Route::post('fraud-protection/entries', [FraudProtectionController::class, 'storeEntry'])->name('fraud-protection.entries.store');
+        Route::delete('fraud-protection/entries/{entry}', [FraudProtectionController::class, 'destroyEntry'])->name('fraud-protection.entries.destroy');
+        Route::put('fraud-protection/websites/{website}', [FraudProtectionController::class, 'updateWebsite'])->name('fraud-protection.websites.update');
+
+        // A customer's history, opened from their order (D47).
+        Route::get('orders/{order}/customer-history', [AdminCustomerHistoryController::class, 'show'])->name('orders.customer-history.show');
+        Route::post('orders/{order}/customer-history/check', [AdminCustomerHistoryController::class, 'check'])->name('orders.customer-history.check');
+        Route::post('orders/{order}/customer-history/list', [AdminCustomerHistoryController::class, 'list'])->name('orders.customer-history.list');
+        Route::post('orders/{order}/customer-history/hold', [AdminCustomerHistoryController::class, 'hold'])->name('orders.customer-history.hold');
+        Route::post('orders/{order}/customer-history/release', [AdminCustomerHistoryController::class, 'release'])->name('orders.customer-history.release');
+        Route::post('orders/{order}/customer-history/reject', [AdminCustomerHistoryController::class, 'reject'])->name('orders.customer-history.reject');
+
         Route::get('delivery-settings', [DeliverySettingsController::class, 'index'])
             ->name('delivery-settings.index');
         Route::patch('delivery-settings', [DeliverySettingsController::class, 'update'])
@@ -1721,15 +1822,32 @@ Route::middleware(['auth', 'noindex', 'two-factor'])
         Route::post('delivery-settings/rules/{rule}/close', [DeliverySettingsController::class, 'closeRule'])
             ->name('delivery-settings.rules.close');
 
+        // Which delivery zone every district and area is in (D46).
+        Route::get('delivery-settings/areas', [DeliveryZoneController::class, 'areas'])
+            ->name('delivery-zones.areas');
+        Route::post('delivery-settings/areas', [DeliveryZoneController::class, 'store'])
+            ->name('delivery-zones.areas.store');
+        Route::post('delivery-settings/areas/zone', [DeliveryZoneController::class, 'zoneAreas'])
+            ->name('delivery-zones.areas.zone');
+        Route::post('delivery-settings/areas/accept', [DeliveryZoneController::class, 'accept'])
+            ->name('delivery-zones.areas.accept');
+        Route::patch('delivery-settings/areas/{area}', [DeliveryZoneController::class, 'update'])
+            ->whereNumber('area')->name('delivery-zones.areas.update');
+        Route::post('delivery-settings/districts/zone', [DeliveryZoneController::class, 'zoneDistricts'])
+            ->name('delivery-zones.districts.zone');
+
         /*
-         * Admin → Orders → Delivery Charges: the Inside / Outside Dhaka customer
-         * rates (D37) and the flat wholesale charge, on the fee rules, under the
-         * billing permission Admin → Billing already uses for the same rows.
+         * The customer delivery charge of each zone (D37, D46), the extra per
+         * kilogram and the flat wholesale charge: shown on Delivery settings,
+         * saved here under the billing permission Admin → Billing already uses
+         * for the same rows. The old page sends people to Delivery settings.
          */
         Route::get('delivery-charges', [DeliveryChargeController::class, 'index'])
             ->name('delivery-charges.index');
         Route::post('delivery-charges', [DeliveryChargeController::class, 'store'])
             ->name('delivery-charges.store');
+        Route::patch('delivery-charges/weight', [DeliveryChargeController::class, 'weight'])
+            ->name('delivery-charges.weight');
         Route::delete('delivery-charges/{rule}', [DeliveryChargeController::class, 'destroy'])
             ->name('delivery-charges.destroy');
 
@@ -1898,10 +2016,10 @@ Route::middleware(['auth', 'noindex', 'two-factor'])
             ->name('websites.status.store');
         // Staff may set a partner's logo and banner too (`website.edit`).
         Route::post('websites/{website}/images/{asset}', [AdminWebsiteController::class, 'updateImage'])
-            ->whereIn('asset', ['logo', 'banner'])
+            ->whereIn('asset', ['logo', 'banner', 'favicon'])
             ->name('websites.images.update');
         Route::delete('websites/{website}/images/{asset}', [AdminWebsiteController::class, 'destroyImage'])
-            ->whereIn('asset', ['logo', 'banner'])
+            ->whereIn('asset', ['logo', 'banner', 'favicon'])
             ->name('websites.images.destroy');
         Route::post('websites/{website}/domains', [AdminWebsiteController::class, 'storeDomain'])
             ->name('websites.domains.store');
@@ -1979,11 +2097,28 @@ Route::middleware(['auth', 'noindex', 'two-factor'])
             ->name('websites.settings.update');
         Route::put('websites/{website}/settings/sms-verification', [AdminWebsiteSettingsController::class, 'updateSmsVerification'])
             ->name('websites.settings.sms-verification.update');
+        // Whether this storefront offers online payment at checkout (D41).
+        // What the shop tells its customers, by email (free) and SMS (charged) (D42).
+        Route::put('websites/{website}/settings/notifications', [AdminWebsiteSettingsController::class, 'updateNotifications'])
+            ->name('websites.settings.notifications.update');
+        Route::put('websites/{website}/settings/online-payment', [AdminWebsiteSettingsController::class, 'updateOnlinePayment'])
+            ->name('websites.settings.online-payment.update');
+        Route::put('websites/{website}/settings/social', [AdminWebsiteSettingsController::class, 'updateSocial'])
+            ->name('websites.settings.social.update');
+        // The home page slider: add, arrange, change, remove its pictures.
+        Route::post('websites/{website}/settings/slides', [AdminWebsiteSettingsController::class, 'storeSlide'])
+            ->name('websites.settings.slides.store');
+        Route::post('websites/{website}/settings/slides/order', [AdminWebsiteSettingsController::class, 'reorderSlides'])
+            ->name('websites.settings.slides.reorder');
+        Route::post('websites/{website}/settings/slides/{slide}', [AdminWebsiteSettingsController::class, 'updateSlide'])
+            ->name('websites.settings.slides.update');
+        Route::delete('websites/{website}/settings/slides/{slide}', [AdminWebsiteSettingsController::class, 'destroySlide'])
+            ->name('websites.settings.slides.destroy');
         Route::post('websites/{website}/settings/{asset}', [AdminWebsiteSettingsController::class, 'updateImage'])
-            ->whereIn('asset', ['logo', 'banner'])
+            ->whereIn('asset', ['logo', 'banner', 'favicon'])
             ->name('websites.settings.image.update');
         Route::delete('websites/{website}/settings/{asset}', [AdminWebsiteSettingsController::class, 'destroyImage'])
-            ->whereIn('asset', ['logo', 'banner'])
+            ->whereIn('asset', ['logo', 'banner', 'favicon'])
             ->name('websites.settings.image.destroy');
 
         Route::get('websites/{website}/products', [AdminWebsiteProductController::class, 'index'])
@@ -1997,16 +2132,29 @@ Route::middleware(['auth', 'noindex', 'two-factor'])
         Route::delete('websites/{website}/products/{selection}', [AdminWebsiteProductController::class, 'destroy'])
             ->name('websites.products.destroy');
 
-        Route::get('websites/{website}/categories', [AdminWebsiteCategoryController::class, 'index'])
-            ->name('websites.categories.index');
-        Route::post('websites/{website}/categories', [AdminWebsiteCategoryController::class, 'store'])
-            ->name('websites.categories.store');
-        Route::post('websites/{website}/categories/order', [AdminWebsiteCategoryController::class, 'reorder'])
-            ->name('websites.categories.reorder');
-        Route::patch('websites/{website}/categories/{category}', [AdminWebsiteCategoryController::class, 'update'])
-            ->name('websites.categories.update');
-        Route::delete('websites/{website}/categories/{category}', [AdminWebsiteCategoryController::class, 'destroy'])
-            ->name('websites.categories.destroy');
+        // Messages customers left on the storefront's contact page.
+        Route::get('websites/{website}/messages', [AdminWebsiteContactMessageController::class, 'index'])
+            ->name('websites.messages.index');
+        Route::patch('websites/{website}/messages/{message}', [AdminWebsiteContactMessageController::class, 'update'])
+            ->name('websites.messages.update');
+        Route::delete('websites/{website}/messages/{message}', [AdminWebsiteContactMessageController::class, 'destroy'])
+            ->name('websites.messages.destroy');
+
+        // Marketing & Tracking Integrations: Google, Meta and TikTok for this storefront.
+        Route::get('websites/{website}/marketing', [AdminWebsiteMarketingController::class, 'index'])
+            ->name('websites.marketing.index');
+        Route::put('websites/{website}/marketing/options', [AdminWebsiteMarketingController::class, 'options'])
+            ->name('websites.marketing.options');
+        Route::put('websites/{website}/marketing/{platform}', [AdminWebsiteMarketingController::class, 'update'])
+            ->whereIn('platform', ['google', 'meta', 'tiktok'])
+            ->name('websites.marketing.update');
+        Route::post('websites/{website}/marketing/{platform}/test', [AdminWebsiteMarketingController::class, 'test'])
+            ->whereIn('platform', ['google', 'meta', 'tiktok'])
+            ->middleware('throttle:20,1')
+            ->name('websites.marketing.test');
+        Route::post('websites/{website}/marketing/{platform}/retry', [AdminWebsiteMarketingController::class, 'retry'])
+            ->whereIn('platform', ['google', 'meta', 'tiktok'])
+            ->name('websites.marketing.retry');
 
         /*
          * What partners may charge for what they sell (§15.1, P5-5). Behind
@@ -2014,6 +2162,18 @@ Route::middleware(['auth', 'noindex', 'two-factor'])
          * not the same job as administering one storefront. Rules are opened
          * and closed, never edited.
          */
+        // Every storefront's tracking integrations: health, queues, errors, retry.
+        Route::get('marketing-tracking', [TrackingMonitorController::class, 'index'])
+            ->name('marketing-tracking.index');
+        Route::post('marketing-tracking/retry', [TrackingMonitorController::class, 'retry'])
+            ->name('marketing-tracking.retry');
+
+        // The policy pages every storefront shows, kept once for all websites.
+        Route::get('storefront-policies', [StorefrontPoliciesController::class, 'index'])
+            ->name('storefront-policies.index');
+        Route::put('storefront-policies', [StorefrontPoliciesController::class, 'update'])
+            ->name('storefront-policies.update');
+
         Route::get('website-pricing', [WebsitePricingController::class, 'index'])
             ->name('website-pricing.index');
         Route::post('website-pricing', [WebsitePricingController::class, 'store'])
@@ -2165,8 +2325,8 @@ Route::post('webhooks/courier/steadfast', SteadfastWebhookController::class)
 /*
  * A gateway posting the payer's browser back (§26.4, §36).
  *
- * SSLCommerz and aamarPay return the person with a form POST from their own
- * site, which carries neither the `SameSite=Lax` session cookie nor a CSRF token.
+ * SSLCommerz returns the person with a form POST from its own site,
+ * which carries neither the `SameSite=Lax` session cookie nor a CSRF token.
  * These exact POST routes — and nothing else — therefore run **without the web
  * middleware group**: no session, no cookies written, no CSRF check. They settle
  * nothing; a return is verified with the gateway only on a valid signature or an
@@ -2192,7 +2352,7 @@ Route::withoutMiddleware('web')
         /*
          * A website's customer coming back from the gateway (§17, D12, P5-23).
          *
-         * Feriwala is merchant of record, so the gateway returns the customer
+         * Banij is merchant of record, so the gateway returns the customer
          * here — by POST from the provider, or by GET where one redirects — and
          * this sends them on to the storefront they came from. There is no
          * signed-in page behind these: the customer has no ERP account.
@@ -2204,6 +2364,18 @@ Route::withoutMiddleware('web')
         Route::match(['get', 'post'], 'website-orders/{order}/payment/failed', [GatewayReturnController::class, 'websiteOrderFailed'])
             ->name('website-orders.payment.failed');
     });
+
+/*
+ * A storefront customer's Banij payment hub link (D41). No web middleware: no
+ * session, no cookie written on Banij's domain for a customer who has no
+ * account here. It shows no page: it redirects to the gateway's hosted
+ * checkout, or back to the shop.
+ */
+Route::withoutMiddleware('web')
+    ->middleware('throttle:payment-links')
+    ->get('pay/{token}', PaymentLinkController::class)
+    ->where('token', '[A-Za-z0-9_-]{32,64}')
+    ->name('payments.link');
 
 require __DIR__.'/settings.php';
 

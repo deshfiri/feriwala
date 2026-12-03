@@ -249,7 +249,7 @@ export default function RoleShow({
                                             {t('access.roles.reason')}
                                         </Label>
                                         <ReasonTextarea
-                                            context="access"
+                                            context="role_change"
                                             id="role-edit-reason"
                                             name="reason"
                                             rows={2}
@@ -402,7 +402,7 @@ export default function RoleShow({
                                             {t('access.roles.reason')}
                                         </Label>
                                         <ReasonTextarea
-                                            context="access"
+                                            context="role_change"
                                             id="clone-reason"
                                             name="reason"
                                             rows={2}
@@ -438,6 +438,7 @@ export default function RoleShow({
             )}
 
             <ReasonDialog
+                context="role_change"
                 open={archiving}
                 onClose={() => setArchiving(false)}
                 title={t('access.roles.archive_title')}

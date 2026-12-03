@@ -11,7 +11,7 @@ use Illuminate\Support\Facades\Schema;
  * Domains, hosting terms, and what a website is charged for (§16.2, §41, P5-10, P5-11).
  *
  * Domains and hosting are **provisioned by hand** (D9): a partner asks and
- * pays, and somebody at Feriwala registers it. So each row carries the term it
+ * pays, and somebody at Banij registers it. So each row carries the term it
  * was bought for and the date it runs out, which is what the renewal reminders
  * and the two "renewal pending" website statuses are read from.
  *

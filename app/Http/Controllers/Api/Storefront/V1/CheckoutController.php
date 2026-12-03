@@ -4,12 +4,14 @@ namespace App\Http\Controllers\Api\Storefront\V1;
 
 use App\Domain\Inventory\Queries\PartnerStockAvailability;
 use App\Domain\Location\Queries\DeliveryAreas;
+use App\Domain\Order\Data\WebsiteCouponClaim;
 use App\Domain\Order\Data\WebsiteOrderLine;
 use App\Domain\Order\Exceptions\WebsiteOrderRefused;
 use App\Domain\Order\Queries\PriceWebsiteOrder;
 use App\Domain\Order\Queries\WebsiteOrderReservability;
 use App\Domain\Order\WebsiteCheckoutRules;
 use App\Domain\Website\Api\StorefrontError;
+use App\Support\Localization\MobileNumber;
 use Carbon\CarbonImmutable;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -41,6 +43,7 @@ class CheckoutController extends StorefrontController
         protected WebsiteOrderReservability $reservability,
         protected PartnerStockAvailability $stock,
         protected DeliveryAreas $areas,
+        protected MobileNumber $mobiles,
     ) {}
 
     public function quote(Request $request): JsonResponse
@@ -55,6 +58,9 @@ class CheckoutController extends StorefrontController
             'delivery' => ['sometimes', 'array'],
             'delivery.area_id' => ['nullable', 'string', 'max:80'],
             'coupon_code' => ['nullable', 'string', 'max:64'],
+            // Additive (v1): who is buying, so a coupon's limit per customer is
+            // answered before they place the order. Never kept.
+            'customer_mobile' => ['nullable', 'string', 'max:32'],
         ]);
 
         if ($validator->fails()) {
@@ -63,7 +69,7 @@ class CheckoutController extends StorefrontController
             ]));
         }
 
-        /** @var array{items: list<array{sku: string, quantity: int|string}>, payment_method: string, delivery?: array{area_id?: string|null}, coupon_code?: string|null} $input */
+        /** @var array{items: list<array{sku: string, quantity: int|string}>, payment_method: string, delivery?: array{area_id?: string|null}, coupon_code?: string|null, customer_mobile?: string|null} $input */
         $input = $validator->validated();
 
         $items = array_map(fn (array $item) => [
@@ -89,12 +95,15 @@ class CheckoutController extends StorefrontController
         try {
             $this->rules->assertAcceptingOrders($website);
             $this->rules->assertPaymentRequest($website, $input['payment_method']);
-            $this->rules->assertNoCoupon($input['coupon_code'] ?? null);
 
             // With a delivery area the quote is complete, delivery and grand
             // total included (D37). Without one the goods are priced and the
             // delivery says an address is needed.
-            $quote = $this->pricing->quote($website, $items, null, null, $location);
+            $quote = $this->pricing->quote($website, $items, null, null, $location, WebsiteCouponClaim::from(
+                $input['coupon_code'] ?? null,
+                $input['payment_method'],
+                $this->mobiles->normalise((string) ($input['customer_mobile'] ?? '')),
+            ));
         } catch (WebsiteOrderRefused $refused) {
             return $this->noStore(StorefrontError::respond($request, $refused->status, $refused->errorCode, $refused->getMessage(), $refused->details));
         }
@@ -127,6 +136,11 @@ class CheckoutController extends StorefrontController
                 'items' => $lines,
                 'subtotal' => $authoritative['subtotal'],
                 'discount' => $authoritative['discount'],
+                // Additive (v1): the coupon the discount comes from, or null (D44).
+                'coupon' => $quote->coupon === null ? null : [
+                    'code' => $quote->coupon->code,
+                    'discount' => $authoritative['discount'],
+                ],
                 'shipping' => $authoritative['shipping'],
                 'tax' => $authoritative['tax'],
                 'tax_included' => $quote->tax->includedTotal()->jsonSerialize(),

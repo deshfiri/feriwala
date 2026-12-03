@@ -80,7 +80,7 @@ export default function AccountTypeDialog({
                                     {t('account.account_type.reason')}
                                 </Label>
                                 <ReasonTextarea
-                                    context="account"
+                                    context="account_type"
                                     id="account-type-reason"
                                     name="reason"
                                     rows={3}

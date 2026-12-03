@@ -29,6 +29,7 @@ use App\Support\Money\Currency;
 use App\Support\Money\Money;
 use Database\Seeders\RolesAndPermissionsSeeder;
 use Illuminate\Support\Facades\Http;
+use Tests\Support\Gateways\TestPayGateway;
 
 /*
  * Sending an approved refund back through the gateway (P2-31, §26.3, D17).
@@ -510,7 +511,7 @@ describe('the wallet is never silently overdrawn', function () {
     });
 
     it('does not touch a wallet for a payment that never credited one', function () {
-        // An activation fee is money paid *to* Feriwala. Refunding it reverses
+        // An activation fee is money paid *to* Banij. Refunding it reverses
         // nothing in a wallet, because nothing was ever credited to one.
         $wallet = walletWith('2000.00', 'test:unrelated');
         $before = $wallet->total->toDecimal();
@@ -551,15 +552,15 @@ describe('the wallet is never silently overdrawn', function () {
 describe('what the gateway can do', function () {
     it('refuses a partial refund through a provider that offers none', function () {
         /*
-         * Nothing offers a button that calls an endpoint nobody has. aamarPay
-         * documents no refund API at all, so a refund through it is refused
-         * before anything is sent.
+         * Nothing offers a button that calls an endpoint nobody has: a refund
+         * through a gateway with no refund API is refused before anything is sent.
          */
-        app(SettingsRepository::class)->define('payment.amarpay.mode', 'payment', SettingType::String, 'sandbox');
-        app(SettingsRepository::class)->define('payment.amarpay.sandbox.store_id', 'payment', SettingType::String, 'store', isEncrypted: true);
-        app(SettingsRepository::class)->define('payment.amarpay.sandbox.signature_key', 'payment', SettingType::String, 'key', isEncrypted: true);
+        TestPayGateway::register();
+        app(SettingsRepository::class)->define('payment.testpay.mode', 'payment', SettingType::String, 'sandbox');
+        app(SettingsRepository::class)->define('payment.testpay.sandbox.store_id', 'payment', SettingType::String, 'store', isEncrypted: true);
+        app(SettingsRepository::class)->define('payment.testpay.sandbox.signature_key', 'payment', SettingType::String, 'key', isEncrypted: true);
 
-        $this->payment->forceFill(['gateway' => 'amarpay'])->save();
+        $this->payment->forceFill(['gateway' => 'testpay'])->save();
 
         $refund = approvedRefund($this->payment);
 
@@ -567,6 +568,31 @@ describe('what the gateway can do', function () {
 
         expect(fn () => processRefund($refund))
             ->toThrow(RefundRefused::class, 'does not support');
+
+        Http::assertNothingSent();
+    });
+});
+
+describe('a gateway Banij has removed', function () {
+    it('refuses the refund and says why, sending nothing', function () {
+        $this->payment->forceFill(['gateway' => 'bkash'])->save();
+        $refund = approvedRefund($this->payment);
+
+        Http::fake();
+
+        expect(fn () => processRefund($refund))->toThrow(RefundRefused::class, 'no longer uses');
+
+        Http::assertNothingSent();
+    });
+
+    it('leaves a refund already sent through it as it is', function () {
+        $refund = approvedRefund($this->payment);
+        $refund->forceFill(['gateway' => 'bkash', 'gateway_refund_reference' => 'old-1'])->save();
+        $before = $refund->refresh()->status;
+
+        Http::fake();
+
+        expect(app(SettleRefund::class)->handle($refund)->status)->toBe($before);
 
         Http::assertNothingSent();
     });

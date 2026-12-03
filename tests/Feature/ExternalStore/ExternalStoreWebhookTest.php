@@ -14,7 +14,7 @@ use Illuminate\Support\Facades\Queue;
 use Illuminate\Testing\TestResponse;
 
 /*
- * A store telling Feriwala about its orders (D29): signed, recognised when it
+ * A store telling Banij about its orders (D29): signed, recognised when it
  * repeats itself, and applied through the same path a sync uses.
  */
 

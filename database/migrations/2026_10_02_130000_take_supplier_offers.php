@@ -19,7 +19,7 @@ use Illuminate\Support\Facades\Schema;
  * (no cheapest-supplier algorithm).
  *
  * **Two rates, two audiences.** The Supplier Rate is what was agreed with the
- * Supplier; the Platform Rate is what Feriwala charges a Client/Partner. Every
+ * Supplier; the Platform Rate is what Banij charges a Client/Partner. Every
  * change to either is a new, effective-dated row in
  * `supplier_offer_price_changes` — never an edit to a past one — so an order
  * priced last month keeps citing the rate that was actually in force then.

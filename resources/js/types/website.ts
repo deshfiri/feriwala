@@ -13,6 +13,8 @@ export type WebsiteSummary = {
     connection_health: string;
     last_synced_at: string | null;
     outstanding_charges: number;
+    /** Contact-page messages nobody has read yet, where the page counts them. */
+    unread_messages?: number;
     account: { id: string; name: string } | null;
     created_at: string;
 };
@@ -43,6 +45,7 @@ export type WebsiteHostingRecord = {
  */
 export type WebsiteOwnerSummary = WebsiteSummary & {
     domain_record: WebsiteDomainRecord | null;
+    time_left: WebsiteTimeLeft;
     hosting_record: WebsiteHostingRecord | null;
 };
 
@@ -72,6 +75,14 @@ export type WebsiteAllocationTerm = {
 };
 
 /**
+ * How long the domain and hosting still run; null where no date is known.
+ */
+export type WebsiteTimeLeft = Record<
+    'domain' | 'hosting',
+    { expires_at: string | null; days_remaining: number | null } | null
+>;
+
+/**
  * A website an account's package purchase entitles it to (§16.1, §16.2).
  */
 export type WebsiteAllocationCard = {
@@ -83,6 +94,7 @@ export type WebsiteAllocationCard = {
     website: { id: string; host: string; url: string } | null;
     domain_name: string | null;
     partner_name: string;
+    time_left: WebsiteTimeLeft;
     package_name: string | null;
     status: 'pending_setup' | 'active' | 'suspended' | 'expired';
     status_label: string;
@@ -114,7 +126,7 @@ export type WebsiteDomainRow = {
     days_remaining: number | null;
     auto_renew: boolean;
     fee: Money;
-    /** Feriwala's own supplier — null for the partner (§16.3). */
+    /** Banij's own supplier — null for the partner (§16.3). */
     registrar: string | null;
     /** Whether the shared storefront may answer on it (D30 §3). */
     routing_status?: 'unverified' | 'verified' | 'active' | 'suspended';
@@ -141,7 +153,7 @@ export type WebsiteHostingRow = {
     days_remaining: number | null;
     auto_renew: boolean;
     fee: Money;
-    /** Feriwala's own supplier — null for the partner (§16.3). */
+    /** Banij's own supplier — null for the partner (§16.3). */
     provider: string | null;
 };
 
@@ -162,6 +174,16 @@ export type WebsiteStatusEntry = {
 /**
  * Everything one website's page shows.
  */
+/** One picture of the storefront's home page slider. */
+export type WebsiteSlide = {
+    id: string;
+    image_url: string | null;
+    /** The caption, read out as the picture's alt text. */
+    title: string | null;
+    link_url: string | null;
+    is_active: boolean;
+};
+
 export type WebsiteDetail = WebsiteSummary & {
     subdomain: string;
     domain: string | null;
@@ -174,6 +196,13 @@ export type WebsiteDetail = WebsiteSummary & {
     logo_url: string | null;
     banner_url: string | null;
     banner_link_url?: string | null;
+    favicon_url?: string | null;
+    /** The home page slider, in the shop's order, hidden slides included. */
+    slides?: WebsiteSlide[];
+    /** Links to the shop's social media, by network. */
+    social_links?: Record<string, string>;
+    /** Contact-page messages nobody has read yet. */
+    unread_messages?: number;
     contact: {
         email: string | null;
         phone: string | null;
@@ -266,19 +295,60 @@ export type WebsiteSelection = {
     marketing_description: string | null;
     is_featured: boolean;
     display_order: number;
+    /** The product's own catalogue category. */
     category: { id: string; name: string } | null;
     terms: WebsitePricingTerms;
     published_at: string | null;
 };
 
 /**
- * A storefront's own arrangement of what it sells (§15).
+ * A message a customer left on the storefront's contact page.
  */
-export type WebsiteCategoryRow = {
+export type WebsiteContactMessageRow = {
     id: string;
     name: string;
-    slug: string;
-    position: number;
+    email: string;
+    phone: string | null;
+    subject: string;
+    message: string;
+    read: boolean;
+    emailed: boolean;
+    received_at: string;
+};
+
+/** Something a coupon can be limited to: a product, a category or a brand. */
+export type CouponChoice = { id: string; name: string; sku?: string };
+
+export type WebsiteCouponScope = 'all' | 'categories' | 'products' | 'brands';
+
+/** A coupon a partner made for their website (D44). */
+export type WebsiteCouponRow = {
+    id: string;
+    code: string;
+    description: string | null;
+    type: 'percent' | 'fixed';
+    amount_off: Money | null;
+    percent_off: string | null;
+    min_order_amount: Money | null;
+    max_discount_amount: Money | null;
+    applies_to: WebsiteCouponScope;
+    include_subcategories: boolean;
+    eligible_quantity: number | null;
+    usage_limit: number | null;
+    usage_limit_per_customer: number | null;
     is_active: boolean;
-    products_count: number;
+    /** `YYYY-MM-DDTHH:mm`, as a datetime field takes it. */
+    starts_at: string | null;
+    expires_at: string | null;
+    state: 'on' | 'off' | 'scheduled' | 'expired' | 'used_up';
+    uses: number;
+    discount_given: Money;
+    products: CouponChoice[];
+    categories: CouponChoice[];
+    brands: CouponChoice[];
+};
+
+export type WebsiteCouponChoices = {
+    categories: CouponChoice[];
+    brands: CouponChoice[];
 };

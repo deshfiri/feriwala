@@ -282,7 +282,7 @@ export function AssignDialog({
                     <FormField label={t('product_suppliers.fields.reason')}>
                         {(field) => (
                             <ReasonTextarea
-                                context="supplier"
+                                context="offer_capacity"
                                 {...field}
                                 value={reason}
                                 onChange={(event) =>
@@ -406,7 +406,7 @@ export function PriceDialog({
                 <FormField label={t('product_suppliers.fields.reason')}>
                     {(field) => (
                         <ReasonTextarea
-                            context="supplier"
+                            context="offer_price"
                             {...field}
                             value={reason}
                             onChange={(event) => setReason(event.target.value)}
@@ -515,7 +515,11 @@ export function StatusDialog({
                 <FormField label={t('product_suppliers.fields.reason')}>
                     {(field) => (
                         <ReasonTextarea
-                            context="supplier"
+                            context={
+                                suspending
+                                    ? 'offer_suspend'
+                                    : 'offer_reactivate'
+                            }
                             {...field}
                             value={reason}
                             onChange={(event) => setReason(event.target.value)}

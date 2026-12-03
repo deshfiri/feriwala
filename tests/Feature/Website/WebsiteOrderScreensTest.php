@@ -39,7 +39,7 @@ use Inertia\Testing\AssertableInertia as Assert;
  * P6-8, P6-10).
  *
  * Their shop's orders and nobody else's, in the words their customer was given —
- * never a staff note, never the reason Feriwala held an order, never the
+ * never a staff note, never the reason Banij held an order, never the
  * gateway's own identifiers.
  */
 beforeEach(function () {

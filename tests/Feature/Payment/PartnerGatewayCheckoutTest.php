@@ -27,9 +27,9 @@ use Illuminate\Support\Facades\Http;
 /*
  * Taking an order through a Partner's own gateway (D36, Model B): who qualifies,
  * what is frozen before the gateway is ever contacted, and that a payment started
- * with a Partner's gateway is never quietly moved to Feriwala's.
+ * with a Partner's gateway is never quietly moved to Banij's.
  *
- * Two units at ৳2,600 and ৳60 delivery: the customer pays ৳5,260. Feriwala keeps
+ * Two units at ৳2,600 and ৳60 delivery: the customer pays ৳5,260. Banij keeps
  * its suggested ৳2,500 each and the delivery, so its receivable is ৳5,060.
  */
 
@@ -92,7 +92,7 @@ describe('an eligible order', function () {
         Http::assertNothingSent();
     });
 
-    it('starts the payment with the Partner\'s own credentials, never Feriwala\'s', function () {
+    it('starts the payment with the Partner\'s own credentials, never Banij\'s', function () {
         $order = partnerCheckoutPlace();
 
         $url = app(InitiateOrderPayment::class)->handle($order);
@@ -144,7 +144,7 @@ describe('an eligible order', function () {
 });
 
 describe('when the Partner\'s gateway cannot be used', function () {
-    it('takes Feriwala\'s gateway, and says so, when Admin has switched the feature off', function () {
+    it('takes Banij\'s gateway, and says so, when Admin has switched the feature off', function () {
         partnerCheckoutEnable(enabled: false);
 
         $order = partnerCheckoutPlace();
@@ -159,8 +159,8 @@ describe('when the Partner\'s gateway cannot be used', function () {
             ->and(OrderPlatformReceivable::query()->count())->toBe(0);
     });
 
-    it('takes Feriwala\'s gateway when Admin has taken the provider off the list', function () {
-        partnerCheckoutEnable(['stripe']);
+    it('takes Banij\'s gateway when Admin has taken the provider off the list', function () {
+        partnerCheckoutEnable(['eps']);
 
         $order = partnerCheckoutPlace();
 
@@ -168,7 +168,7 @@ describe('when the Partner\'s gateway cannot be used', function () {
             ->and(partnerCheckoutFallbackReason($order))->toBe(PartnerGatewayFallbackReason::ProviderNotAllowed->value);
     });
 
-    it('takes Feriwala\'s gateway when a sandbox configuration would take a real order in production', function () {
+    it('takes Banij\'s gateway when a sandbox configuration would take a real order in production', function () {
         app()->detectEnvironment(fn () => 'production');
 
         $order = partnerCheckoutPlace();
@@ -177,7 +177,7 @@ describe('when the Partner\'s gateway cannot be used', function () {
             ->and(partnerCheckoutFallbackReason($order))->toBe(PartnerGatewayFallbackReason::SandboxNotAllowedInProduction->value);
     });
 
-    it('takes Feriwala\'s gateway for a Conditional account, whatever its stock', function () {
+    it('takes Banij\'s gateway for a Conditional account, whatever its stock', function () {
         $this->account->forceFill(['account_type' => AccountType::Conditional])->save();
         websiteTestOwnsSelection($this->selection, 20);
 
@@ -187,7 +187,7 @@ describe('when the Partner\'s gateway cannot be used', function () {
             ->and(partnerCheckoutFallbackReason($order))->toBe(PartnerGatewayFallbackReason::AccountNotNonConditional->value);
     });
 
-    it('takes Feriwala\'s gateway for a line filled from the Partner\'s own stock', function () {
+    it('takes Banij\'s gateway for a line filled from the Partner\'s own stock', function () {
         websiteTestOwnsSelection($this->selection, 20);
 
         $order = partnerCheckoutPlace();
@@ -213,7 +213,7 @@ describe('when the Partner\'s gateway cannot be used', function () {
             ->and(OrderPlatformReceivable::query()->count())->toBe(0);
     });
 
-    it('takes Feriwala\'s gateway, and calls nothing, when the receivable snapshot cannot be written', function () {
+    it('takes Banij\'s gateway, and calls nothing, when the receivable snapshot cannot be written', function () {
         $this->mock(FreezePlatformReceivable::class, fn ($mock) => $mock->shouldReceive('handle')->andThrow(PlatformReceivableRefused::noLines()));
 
         $order = partnerCheckoutPlace();
@@ -249,7 +249,7 @@ describe('when the Partner\'s gateway cannot be used', function () {
             ->and(PaymentLog::query()->where('event', 'partner_gateway_not_used')->count())->toBe(0);
     });
 
-    it('leaves a Feriwala-gateway order exactly as it was, including who was paid', function () {
+    it('leaves a Banij-gateway order exactly as it was, including who was paid', function () {
         app(UsePlatformGateway::class)->handle($this->owner, $this->website);
 
         $order = partnerCheckoutPlace();

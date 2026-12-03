@@ -49,7 +49,7 @@ return new class extends Migration
             /*
              * The posting that took the money back out of the wallet, when the
              * original payment had put it in. Null for everything else — most
-             * payments are money paid *to* Feriwala, and refunding one reverses
+             * payments are money paid *to* Banij, and refunding one reverses
              * nothing in a wallet.
              */
             $table->foreignId('wallet_transaction_id')

@@ -13,17 +13,14 @@ use App\Domain\Settings\Enums\SettingType;
 use App\Domain\Settings\SettingsRepository;
 use App\Domain\Wallet\Models\LedgerEntry;
 use App\Domain\Wallet\Models\Wallet;
-use App\Integrations\Payment\Data\PaymentIntent;
 use App\Integrations\Payment\Exceptions\GatewayUnavailable;
-use App\Integrations\Payment\Gateways\PayPal\PayPalGateway;
-use App\Integrations\Payment\Gateways\Stripe\StripeGateway;
 use App\Integrations\Payment\PaymentGatewayManager;
 use App\Support\Money\Currency;
 use App\Support\Money\Money;
 use Database\Seeders\RolesAndPermissionsSeeder;
-use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Support\Facades\Http;
 use Inertia\Testing\AssertableInertia as Assert;
+use Tests\Support\Gateways\ForeignPayGateway;
 
 /*
  * Taking a Taka payment through an international gateway (D4, amended).
@@ -36,12 +33,13 @@ use Inertia\Testing\AssertableInertia as Assert;
 beforeEach(function () {
     $this->seed(RolesAndPermissionsSeeder::class);
 
+    ForeignPayGateway::register();
+
     $settings = app(SettingsRepository::class);
-    $settings->define('payment.stripe.mode', 'payment', SettingType::String, 'sandbox');
-    $settings->define('payment.stripe.sandbox.secret_key', 'payment', SettingType::String, 'sk_test_abc123', isEncrypted: true);
-    $settings->define('payment.stripe.sandbox.webhook_secret', 'payment', SettingType::String, 'whsec_x', isEncrypted: true);
-    $settings->define('payment.stripe.enabled', 'payment', SettingType::Boolean, true);
-    $settings->set('payment.stripe.enabled', true);
+    $settings->define('payment.foreignpay.mode', 'payment', SettingType::String, 'sandbox');
+    $settings->define('payment.foreignpay.sandbox.secret_key', 'payment', SettingType::String, 'key', isEncrypted: true);
+    $settings->define('payment.foreignpay.enabled', 'payment', SettingType::Boolean, true);
+    $settings->set('payment.foreignpay.enabled', true);
 });
 
 /** Set the stored rates directly, as the admin screen would leave them. */
@@ -67,7 +65,7 @@ function fxPayment(string $amount = '1000.00', PaymentPurpose $purpose = Payment
         'status' => PaymentStatus::Initiated,
         'amount' => Money::fromDecimal($amount, Currency::BDT),
         'currency_code' => 'BDT',
-        'gateway' => 'stripe',
+        'gateway' => 'foreignpay',
     ]);
 }
 
@@ -112,33 +110,33 @@ describe('the conversion', function () {
 
 describe('what a Taka payer is offered', function () {
     it('does not offer an international gateway until a rate is set', function () {
-        expect(app(PaymentGatewayManager::class)->availableFor(Currency::BDT))->not->toContain('stripe');
+        expect(app(PaymentGatewayManager::class)->availableFor(Currency::BDT))->not->toContain('foreignpay');
 
         fxRates(['USD' => '120.50']);
 
-        expect(app(PaymentGatewayManager::class)->availableFor(Currency::BDT))->toContain('stripe')
+        expect(app(PaymentGatewayManager::class)->availableFor(Currency::BDT))->toContain('foreignpay')
             // And a foreign payer is unaffected: it takes USD natively.
-            ->and(app(PaymentGatewayManager::class)->availableFor(Currency::USD))->toContain('stripe');
+            ->and(app(PaymentGatewayManager::class)->availableFor(Currency::USD))->toContain('foreignpay');
     });
 
     it('takes a rate away again by blanking it', function () {
         fxRates(['USD' => '120.50']);
         fxRates([]);
 
-        expect(app(PaymentGatewayManager::class)->availableFor(Currency::BDT))->not->toContain('stripe');
+        expect(app(PaymentGatewayManager::class)->availableFor(Currency::BDT))->not->toContain('foreignpay');
     });
 
     it('never converts one foreign currency into another', function () {
         fxRates(['USD' => '120.50']);
 
-        expect(app(PaymentGatewayManager::class)->chargeCurrencyFor('stripe', Currency::USD))->toBe(Currency::USD)
+        expect(app(PaymentGatewayManager::class)->chargeCurrencyFor('foreignpay', Currency::USD))->toBe(Currency::USD)
             ->and(app(PaymentGatewayManager::class)->chargeCurrencyFor('sslcommerz', Currency::USD))->toBeNull();
     });
 
     it('tells the payer the currency, the rate and the figure before they choose', function () {
         fxRates(['USD' => '120']);
 
-        $notice = app(PaymentGatewayManager::class)->conversionNotice('stripe', Currency::BDT, Money::fromDecimal('1000', Currency::BDT));
+        $notice = app(PaymentGatewayManager::class)->conversionNotice('foreignpay', Currency::BDT, Money::fromDecimal('1000', Currency::BDT));
 
         expect($notice['currency'])->toBe('USD')
             ->and($notice['rate'])->toBe('120')
@@ -206,16 +204,12 @@ describe('settling in the charge currency', function () {
         fxRates(['USD' => '120']);
     });
 
-    function fxStripePaid(Payment $payment, string $cents, string $currency = 'usd'): void
+    function fxPaid(Payment $payment, string $cents): void
     {
         Http::fake(['*' => Http::response([
-            'id' => 'cs_fx_1',
-            'status' => 'complete',
-            'payment_status' => 'paid',
-            'amount_total' => (int) $cents,
-            'currency' => $currency,
-            'client_reference_id' => $payment->reference,
-            'payment_intent' => 'pi_fx_1',
+            'reference' => $payment->reference,
+            'amount' => bcdiv($cents, '100', 2),
+            'currency' => 'USD',
         ])]);
     }
 
@@ -223,7 +217,7 @@ describe('settling in the charge currency', function () {
         $payment = fxPayment('1000.00', PaymentPurpose::WalletTopUp);
         app(QuoteGatewayCharge::class)->handle($payment);
 
-        fxStripePaid($payment, '834');
+        fxPaid($payment, '834');
 
         app(SettlePayment::class)->handle($payment->refresh(), 'cs_fx_1');
         $payment->refresh();
@@ -248,7 +242,7 @@ describe('settling in the charge currency', function () {
         app(QuoteGatewayCharge::class)->handle($payment);
 
         // 8.33 is one cent short of the quote: not payment for this order.
-        fxStripePaid($payment, '833');
+        fxPaid($payment, '833');
 
         $result = app(SettlePayment::class)->handle($payment->refresh(), 'cs_fx_1');
 
@@ -261,7 +255,7 @@ describe('settling in the charge currency', function () {
         app(QuoteGatewayCharge::class)->handle($payment);
 
         // The face value of the Taka amount, in the wrong currency.
-        fxStripePaid($payment, '100000');
+        fxPaid($payment, '100000');
 
         $result = app(SettlePayment::class)->handle($payment->refresh(), 'cs_fx_1');
 
@@ -305,7 +299,7 @@ describe('the administrator screen', function () {
             ->assertSessionHasNoErrors();
 
         expect(app(ExchangeRates::class)->all())->toBe(['USD' => '120.50'])
-            ->and(app(PaymentGatewayManager::class)->availableFor(Currency::BDT))->toContain('stripe');
+            ->and(app(PaymentGatewayManager::class)->availableFor(Currency::BDT))->toContain('foreignpay');
     });
 
     it('records the change in the audit trail with the old and new rates', function () {
@@ -350,36 +344,6 @@ describe('the administrator screen', function () {
                 ->where('rates.0.rate', '120')
                 ->where('rates.0.sample.amount', '8.34')
                 ->where('rates.1.rate', null)
-                ->where('gateways', fn ($gateways) => collect($gateways)->firstWhere('name', 'stripe')['offered_for_taka'] === true));
-    });
-});
-
-describe('a provider that cannot be reached', function () {
-    it('is reported as unavailable rather than as a server error', function () {
-        // Stripe and PayPal became reachable by a Taka payer with the rates, so
-        // their outage must read as "gateway unavailable", never a 500.
-        Http::fake(fn () => throw new ConnectionException('cURL error 7'));
-
-        $settings = app(SettingsRepository::class);
-        $settings->define('payment.paypal.mode', 'payment', SettingType::String, 'sandbox');
-        $settings->define('payment.paypal.sandbox.client_id', 'payment', SettingType::String, 'id', isEncrypted: true);
-        $settings->define('payment.paypal.sandbox.client_secret', 'payment', SettingType::String, 'secret', isEncrypted: true);
-        $settings->define('payment.paypal.sandbox.webhook_id', 'payment', SettingType::String, 'wh', isEncrypted: true);
-
-        $intent = fn () => new PaymentIntent(
-            reference: 'PAY-OUTAGE-1',
-            amount: Money::fromDecimal('8.34', Currency::USD),
-            customerName: 'Nusrat',
-            customerEmail: 'n@example.test',
-            customerMobile: null,
-            successUrl: 'https://erp.test/s',
-            failUrl: 'https://erp.test/f',
-            cancelUrl: 'https://erp.test/c',
-            ipnUrl: 'https://erp.test/i',
-            description: 'Top-up',
-        );
-
-        expect(fn () => app(StripeGateway::class)->initiate($intent()))->toThrow(GatewayUnavailable::class)
-            ->and(fn () => app(PayPalGateway::class)->initiate($intent()))->toThrow(GatewayUnavailable::class);
+                ->where('gateways', fn ($gateways) => collect($gateways)->firstWhere('name', 'foreignpay')['offered_for_taka'] === true));
     });
 });

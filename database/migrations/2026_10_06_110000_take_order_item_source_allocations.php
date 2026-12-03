@@ -75,7 +75,7 @@ return new class extends Migration
 
             $table->unsignedInteger('quantity');
 
-            // What this source costs Feriwala per unit: the Supplier Rate, or
+            // What this source costs Banij per unit: the Supplier Rate, or
             // the warehouse's own internal cost.
             $table->decimal('unit_cost', 19, 2);
             // What the line sells for per unit.

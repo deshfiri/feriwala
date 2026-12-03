@@ -24,7 +24,7 @@ use App\Domain\Website\Models\Website;
  *
  * **A hint, never the return.** Its identifiers, where it stands, what is
  * coming back and how much money. No warehouse, no disposition, no staff note:
- * where Feriwala keeps its stock is not the shop's business (D12).
+ * where Banij keeps its stock is not the shop's business (D12).
  */
 class AnnounceReturnStatus
 {

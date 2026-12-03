@@ -46,11 +46,12 @@ return [
         'customer_phone' => 'মোবাইল নম্বর',
         'customer_email' => 'ইমেইল (ঐচ্ছিক)',
         'address' => 'ডেলিভারির ঠিকানা',
-        'line1' => 'বাড়ি, রাস্তা ও এলাকা',
+        'line1' => 'বাড়ি ও রাস্তা',
         'postcode' => 'পোস্টকোড (ঐচ্ছিক)',
-        'bad_location' => 'বিভাগ, জেলা ও উপজেলা আবার বেছে নিন — এই সংমিশ্রণটি সঠিক নয়।',
+        'bad_location' => 'জেলা ও এলাকা আবার বেছে নিন — এই এলাকাটি ওই জেলায় নেই।',
         'total_changed' => 'আপনি দেখার পর মোট পরিমাণ বদলেছে। নিচের নতুন মোট দেখে আবার অর্ডার দিন।',
-        'delivery_pick_place' => 'ডেলিভারি চার্জ দেখতে জেলা বেছে নিন।',
+        'delivery_pick_place' => 'ডেলিভারি চার্জ দেখতে জেলা ও এলাকা বেছে নিন।',
+        'delivery_weight' => ':kg কেজির জন্য :amount সহ',
         'items' => 'পণ্য',
         'product' => 'পণ্য',
         'product_search' => 'নাম বা SKU দিয়ে খুঁজুন',
@@ -125,6 +126,8 @@ return [
         'start_packing' => 'প্যাকিং শুরু করুন',
         'mark_packed' => 'প্যাক সম্পন্ন',
         'dispatch' => 'অর্ডার পাঠান',
+        'out_for_delivery' => 'ডেলিভারির জন্য পাঠান',
+        'mark_delivered' => 'ডেলিভারি সম্পন্ন',
     ],
     'refused' => [
         'not_store_order' => 'এটি স্টোর অর্ডার নয়।',
@@ -149,4 +152,6 @@ return [
         ...array_map(fn ($c) => $c->value, OrderCourierStatus::cases()),
         ...array_map(fn ($c) => $c->value, OrderDeliveryStatus::cases()),
     ])->unique()->mapWithKeys(fn ($value) => [$value => Str::headline($value)])->all(),
+
+    'other_changes' => 'আটকানো, বাতিল বা সমস্যা জানানো',
 ];

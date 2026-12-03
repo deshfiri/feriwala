@@ -3,8 +3,13 @@
 namespace App\Domain\Website\Queries;
 
 use App\Domain\Account\Models\BusinessAccount;
+use App\Domain\Notification\Website\WebsiteNotificationSettings;
+use App\Domain\Order\Enums\OrderSource;
+use App\Domain\Order\Enums\OrderStatus;
+use App\Domain\Order\Models\Order;
 use App\Domain\Website\Enums\PackageWebsiteStatus;
 use App\Domain\Website\Enums\WebsiteChargeStatus;
+use App\Domain\Website\Enums\WebsiteProductStatus;
 use App\Domain\Website\Enums\WebsiteStatusChangeSource;
 use App\Domain\Website\Enums\WebsiteStatusReason;
 use App\Domain\Website\Models\Website;
@@ -12,7 +17,10 @@ use App\Domain\Website\Models\WebsiteAllocation;
 use App\Domain\Website\Models\WebsiteCharge;
 use App\Domain\Website\Models\WebsiteDomain;
 use App\Domain\Website\Models\WebsiteHosting;
+use App\Domain\Website\Models\WebsiteProduct;
+use App\Domain\Website\Models\WebsiteSlide;
 use App\Domain\Website\Models\WebsiteStatusChange;
+use App\Domain\Website\WebsiteAbout;
 use App\Domain\Website\WebsiteImageStore;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Builder;
@@ -29,7 +37,7 @@ use Illuminate\Pagination\LengthAwarePaginator;
  *   - **internal notes** on status changes, written about the partner for the
  *     platform (§7.2's reasoning, applied to §16.4);
  *   - **who** made a change and why, which is platform decision metadata;
- *   - **the registrar and the hosting provider**, which are Feriwala's own
+ *   - **the registrar and the hosting provider**, which are Banij's own
  *     suppliers. A partner is told when their hosting runs out, never where
  *     their shop is hosted.
  *
@@ -70,6 +78,7 @@ class WebsiteOverview
                 ...$this->summary($website),
                 'domain_record' => $this->domainRecord($this->currentDomain($website), $now),
                 'hosting_record' => $this->hostingRecord($this->currentHosting($website), $now),
+                'time_left' => $this->timeLeft($website, now: $now),
             ])
             ->all();
     }
@@ -212,6 +221,7 @@ class WebsiteOverview
             ],
             'domain_name' => $registeredDomain->domain ?? $website?->domain,
             'partner_name' => $allocation->businessAccount->name,
+            'time_left' => $this->timeLeft($website, $allocation, $now),
             'package_name' => $allocation->userPackage->terms()?->name,
 
             'status' => $status->value,
@@ -248,6 +258,43 @@ class WebsiteOverview
                 ],
             ],
         ];
+    }
+
+    /**
+     * How long the domain and hosting still run: the date recorded for the
+     * real one, otherwise the package's period; null where there is neither.
+     * All a partner needs — both are bought from outside, and the partner
+     * contacts Banij to renew them.
+     *
+     * @return array{domain: array{expires_at: string|null, days_remaining: int|null}|null, hosting: array{expires_at: string|null, days_remaining: int|null}|null}
+     */
+    public function timeLeft(?Website $website, ?WebsiteAllocation $allocation = null, ?CarbonImmutable $now = null): array
+    {
+        $now ??= CarbonImmutable::now();
+
+        $left = fn (WebsiteDomain|WebsiteHosting|null $record): ?array => $record === null ? null : [
+            'expires_at' => $record->expires_at?->toIso8601String(),
+            'days_remaining' => $record->daysRemaining($now),
+        ];
+
+        return [
+            'domain' => ($website === null ? null : $left($this->currentDomain($website))) ?? ($allocation === null ? null : [
+                'expires_at' => $allocation->domain_expires_at?->toIso8601String(),
+                'days_remaining' => $allocation->domainDaysRemaining($now),
+            ]),
+            'hosting' => ($website === null ? null : $left($this->currentHosting($website))) ?? ($allocation === null ? null : [
+                'expires_at' => $allocation->hosting_expires_at?->toIso8601String(),
+                'days_remaining' => $allocation->hostingDaysRemaining($now),
+            ]),
+        ];
+    }
+
+    /**
+     * The package that gave the website, newest term first; null when none did.
+     */
+    public function allocationOf(Website $website): ?WebsiteAllocation
+    {
+        return WebsiteAllocation::query()->where('website_id', $website->id)->latest('id')->first();
     }
 
     /**
@@ -309,6 +356,46 @@ class WebsiteOverview
     }
 
     /**
+     * The website as the frame around each of its pages shows it.
+     *
+     * @return array<string, mixed>
+     */
+    public function frame(Website $website): array
+    {
+        return [
+            ...$this->summary($website),
+            'logo_url' => $this->images->url($website->logo_path),
+            'unread_messages' => $website->contactMessages()->whereNull('read_at')->count(),
+        ];
+    }
+
+    /**
+     * How the shop is doing, in a few numbers.
+     *
+     * @return array{products: int, orders: int, open_orders: int, coupons: int}
+     */
+    public function figures(Website $website): array
+    {
+        $orders = Order::query()
+            ->where('source', OrderSource::Website)
+            ->where('website_id', $website->id)
+            ->where('status', '!=', OrderStatus::Draft);
+
+        return [
+            'products' => WebsiteProduct::query()
+                ->where('website_id', $website->id)
+                ->where('status', WebsiteProductStatus::Published)
+                ->count(),
+            'orders' => (clone $orders)->count(),
+            'open_orders' => $orders->whereNotIn('status', [
+                OrderStatus::Delivered, OrderStatus::Completed, OrderStatus::Cancelled,
+                OrderStatus::Returned, OrderStatus::PartiallyRefunded, OrderStatus::Refunded,
+            ])->count(),
+            'coupons' => $website->coupons()->usable()->count(),
+        ];
+    }
+
+    /**
      * Everything one website's page shows.
      *
      * @return array<string, mixed>
@@ -325,7 +412,8 @@ class WebsiteOverview
             'domain' => $website->domain,
             'requested_address' => $website->requested_address,
             'tagline' => $website->tagline,
-            'about' => $website->about,
+            // Formatted, for the editor; {@see WebsiteAbout::text()} is the words alone.
+            'about' => WebsiteAbout::html($website->about),
             'theme' => $website->theme->value,
             'primary_color' => $website->primary_color,
             'secondary_color' => $website->secondary_color,
@@ -333,6 +421,18 @@ class WebsiteOverview
             'logo_url' => $this->images->url($website->logo_path),
             'banner_url' => $this->images->url($website->banner_path),
             'banner_link_url' => $website->banner_link_url,
+            'favicon_url' => $this->images->url($website->favicon_path),
+            // The home page slider, in the shop's order, hidden ones included.
+            'slides' => $website->slides()->arranged()->get()->map(fn (WebsiteSlide $slide): array => [
+                'id' => $slide->public_id,
+                'image_url' => $this->images->url($slide->image_path),
+                'title' => $slide->title,
+                'link_url' => $slide->link_url,
+                'is_active' => $slide->is_active,
+            ])->values()->all(),
+            'social_links' => (object) ($website->social_links ?? []),
+            'notifications' => app(WebsiteNotificationSettings::class)->present($website),
+            'unread_messages' => $website->contactMessages()->whereNull('read_at')->count(),
             'contact' => [
                 'email' => $website->contact_email,
                 'phone' => $website->contact_phone,
@@ -396,7 +496,7 @@ class WebsiteOverview
                     'auto_renew' => $domain->auto_renew,
                     'fee' => $domain->fee->jsonSerialize(),
 
-                    // Feriwala's supplier, not the partner's business.
+                    // Banij's supplier, not the partner's business.
                     'registrar' => $forStaff ? $domain->registrar : null,
 
                     // Whether the shared storefront may answer on it (D30 §3).

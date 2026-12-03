@@ -51,7 +51,7 @@ enum Refundability: string
      * a human can then grant, rather than paying out money nobody agreed to.
      *
      * The wallet deposit is the exception. It is the partner's own money held
-     * on their behalf, never Feriwala's revenue, and §24.4 gives it its own
+     * on their behalf, never Banij's revenue, and §24.4 gives it its own
      * withdrawal rules — refusing to return it by default would be refusing to
      * hand back something that was never ours.
      */

@@ -45,11 +45,9 @@ export default function BankFields({
 }) {
     const { t, locale } = useTranslation();
     const [banks, setBanks] = useState<Bank[]>([]);
-    const [divisions, setDivisions] = useState<LocationOption[]>([]);
     const [districts, setDistricts] = useState<LocationOption[]>([]);
     const [branches, setBranches] = useState<Branch[]>([]);
     const [bankCode, setBankCode] = useState(defaultBankCode ?? '');
-    const [divisionId, setDivisionId] = useState('');
     const [districtId, setDistrictId] = useState<number | ''>('');
     const [routingNumber, setRoutingNumber] = useState(
         defaultRoutingNumber ?? '',
@@ -61,27 +59,31 @@ export default function BankFields({
             .then((body: { data: Bank[] }) => setBanks(body.data))
             .catch(() => setBanks([]));
 
-        fetch(divisionsUrl, { headers: { Accept: 'application/json' } })
-            .then((response) => response.json())
-            .then((body: { data: LocationOption[] }) => setDivisions(body.data))
-            .catch(() => setDivisions([]));
+        // Every district in one list, as on every address form: the
+        // divisions are only how the directory is read.
+        const read = (url: string) =>
+            fetch(url, { headers: { Accept: 'application/json' } })
+                .then((response) => response.json())
+                .then((body: { data: LocationOption[] }) => body.data);
+
+        read(divisionsUrl)
+            .then((divisions) =>
+                Promise.all(
+                    divisions.map((division) =>
+                        read(districtsUrlFor(division.source_id)),
+                    ),
+                ),
+            )
+            .then((lists) =>
+                setDistricts(
+                    lists
+                        .flat()
+                        .sort((a, b) => a.name_en.localeCompare(b.name_en)),
+                ),
+            )
+            .catch(() => setDistricts([]));
         // eslint-disable-next-line react-hooks/exhaustive-deps
     }, []);
-
-    useEffect(() => {
-        if (divisionId === '') {
-            setDistricts([]);
-
-            return;
-        }
-
-        fetch(districtsUrlFor(divisionId), {
-            headers: { Accept: 'application/json' },
-        })
-            .then((response) => response.json())
-            .then((body: { data: LocationOption[] }) => setDistricts(body.data))
-            .catch(() => setDistricts([]));
-    }, [divisionId, districtsUrlFor]);
 
     useEffect(() => {
         if (bankCode === '' || districtId === '') {
@@ -128,36 +130,6 @@ export default function BankFields({
             </div>
 
             <div className="grid gap-2">
-                <Label htmlFor="payout-division">
-                    {t('address.fields.division')}
-                </Label>
-                <select
-                    id="payout-division"
-                    className={controlClass}
-                    value={divisionId}
-                    onChange={(event) => {
-                        setDivisionId(event.target.value);
-                        setDistrictId('');
-                        setRoutingNumber('');
-                    }}
-                >
-                    <option value="" disabled>
-                        {t('common.actions.select')}
-                    </option>
-                    {divisions.map((division) => (
-                        <option
-                            key={division.source_id}
-                            value={division.source_id}
-                        >
-                            {locale === 'bn'
-                                ? division.name_bn
-                                : division.name_en}
-                        </option>
-                    ))}
-                </select>
-            </div>
-
-            <div className="grid gap-2">
                 <Label htmlFor="payout-district">
                     {t('supplier.payout_methods.fields.district')}
                 </Label>
@@ -165,7 +137,7 @@ export default function BankFields({
                     id="payout-district"
                     className={controlClass}
                     value={districtId}
-                    disabled={divisionId === ''}
+                    disabled={districts.length === 0}
                     onChange={(event) => {
                         setDistrictId(Number(event.target.value));
                         setRoutingNumber('');

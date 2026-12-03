@@ -174,6 +174,7 @@
             group: 'Orders & delivery',
             items: [
                 ['modules/order.html', 'Order'],
+                ['modules/risk.html', 'Fraud protection'],
                 ['modules/courier.html', 'Courier'],
                 ['modules/cases.html', 'Cases'],
                 ['modules/notification.html', 'Notification'],

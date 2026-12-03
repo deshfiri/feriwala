@@ -26,6 +26,7 @@ import type { Money } from '@/lib/money';
 import { index } from '@/routes/admin/account-withdrawals';
 import { confirm as confirmPassword } from '@/routes/password';
 import ReasonTextarea from '@/components/forms/reason-textarea';
+import type { ReasonContext } from '@/lib/reasons';
 
 type Withdrawal = {
     id: string;
@@ -323,6 +324,7 @@ export default function AdminAccountWithdrawalShow({
                 <ReasonDialog
                     title={t('withdrawal.admin.reject')}
                     label={t('withdrawal.admin.reject_reason')}
+                    context="withdrawal_reject"
                     action={AccountWithdrawalController.reject.form(
                         withdrawal.id,
                     )}
@@ -334,6 +336,7 @@ export default function AdminAccountWithdrawalShow({
                 <ReasonDialog
                     title={t('withdrawal.admin.mark_failed')}
                     label={t('withdrawal.admin.failed_reason')}
+                    context="withdrawal_failed"
                     action={AccountWithdrawalController.markFailed.form(
                         withdrawal.id,
                     )}
@@ -396,9 +399,12 @@ function ReasonDialog({
     label,
     action,
     onClose,
+    context,
 }: {
     title: string;
     label: string;
+    /** Which ready-made reasons fit this action (reject, or mark failed). */
+    context: ReasonContext;
     action: ReturnType<typeof AccountWithdrawalController.reject.form>;
     onClose: () => void;
 }) {
@@ -423,7 +429,7 @@ function ReasonDialog({
                             <div className="grid gap-2">
                                 <Label htmlFor="reason">{label}</Label>
                                 <ReasonTextarea
-                                    context="withdrawal"
+                                    context={context}
                                     id="reason"
                                     name="reason"
                                     rows={3}

@@ -5,11 +5,17 @@ namespace App\Domain\Website\Actions;
 use App\Domain\Audit\Actions\RecordAuditLog;
 use App\Domain\Audit\Data\AuditEntry;
 use App\Domain\Website\Enums\DomainRoutingStatus;
+use App\Domain\Website\Enums\WebsiteServiceStatus;
+use App\Domain\Website\Enums\WebsiteStatus;
+use App\Domain\Website\Enums\WebsiteStatusChangeSource;
+use App\Domain\Website\Enums\WebsiteStatusReason;
 use App\Domain\Website\Exceptions\WebsiteRefused;
 use App\Domain\Website\Models\Website;
 use App\Domain\Website\Models\WebsiteDomain;
 use App\Domain\Website\Models\WebsiteHosting;
 use App\Models\User;
+use App\Support\StatusHistory\StatusChange;
+use Carbon\CarbonImmutable;
 use Carbon\CarbonInterface;
 use Illuminate\Database\DatabaseManager;
 use Illuminate\Database\Eloquent\Model;
@@ -51,6 +57,7 @@ class ManageWebsiteRecords
         protected RecordAuditLog $audit,
         protected DatabaseManager $database,
         protected AnnounceWebsiteUpdated $announce,
+        protected MoveWebsiteStatus $move,
     ) {}
 
     /**
@@ -103,7 +110,7 @@ class ManageWebsiteRecords
      */
     public function updateDomain(WebsiteDomain $domain, User $actor, array $attributes): WebsiteDomain
     {
-        return $this->database->transaction(function () use ($domain, $actor, $attributes) {
+        $updated = $this->database->transaction(function () use ($domain, $actor, $attributes) {
             /** @var WebsiteDomain $locked */
             $locked = WebsiteDomain::query()->with('website')->whereKey($domain->id)->lockForUpdate()->firstOrFail();
             $website = $locked->website;
@@ -142,9 +149,7 @@ class ManageWebsiteRecords
                 ]);
             }
 
-            if ($locked->isDirty('expires_at')) {
-                $locked->forceFill(['reminded_at' => null, 'reminder_stage' => null]);
-            }
+            $this->rearm($locked);
 
             $changed = array_values(array_intersect($keys, array_keys($locked->getDirty())));
             $becomesPrimary = (bool) ($attributes['make_primary'] ?? false) && $website->domain !== $name;
@@ -185,6 +190,10 @@ class ManageWebsiteRecords
 
             return $locked;
         });
+
+        $this->reopen($updated, $actor);
+
+        return $updated;
     }
 
     /**
@@ -196,7 +205,7 @@ class ManageWebsiteRecords
      */
     public function updateHosting(WebsiteHosting $hosting, User $actor, array $attributes): WebsiteHosting
     {
-        return $this->database->transaction(function () use ($hosting, $actor, $attributes) {
+        $updated = $this->database->transaction(function () use ($hosting, $actor, $attributes) {
             /** @var WebsiteHosting $locked */
             $locked = WebsiteHosting::query()->with('website')->whereKey($hosting->id)->lockForUpdate()->firstOrFail();
 
@@ -207,9 +216,7 @@ class ManageWebsiteRecords
 
             $locked->fill(Arr::only($attributes, $keys));
 
-            if ($locked->isDirty('expires_at')) {
-                $locked->forceFill(['reminded_at' => null, 'reminder_stage' => null]);
-            }
+            $this->rearm($locked);
 
             $changed = array_values(array_intersect($keys, array_keys($locked->getDirty())));
 
@@ -232,6 +239,76 @@ class ManageWebsiteRecords
 
             return $locked;
         });
+
+        $this->reopen($updated, $actor);
+
+        return $updated;
+    }
+
+    /**
+     * A changed term counts down again from its new date, and one that had
+     * run out is running again once that date is ahead.
+     */
+    protected function rearm(WebsiteDomain|WebsiteHosting $service): void
+    {
+        if (! $service->isDirty('expires_at')) {
+            return;
+        }
+
+        $service->forceFill(['reminded_at' => null, 'reminder_stage' => null]);
+
+        if ($service->status === WebsiteServiceStatus::Expired && ($service->expires_at === null || $service->expires_at->isFuture())) {
+            $service->status = WebsiteServiceStatus::Active;
+        }
+    }
+
+    /**
+     * A partner renews the domain and hosting by contacting Banij, and staff
+     * recording the new date is the renewal: a shop closed by this term running out, or
+     * waiting on its renewal, is open again. A shop closed for any other
+     * reason stays closed, and so does one whose other term has run out.
+     */
+    protected function reopen(WebsiteDomain|WebsiteHosting $service, User $actor): void
+    {
+        $kind = $service instanceof WebsiteDomain ? 'domain' : 'hosting';
+
+        if (! $service->wasChanged('expires_at') || $service->status !== WebsiteServiceStatus::Active) {
+            return;
+        }
+
+        /** @var Website $website */
+        $website = Website::query()->findOrFail($service->website_id);
+
+        // Still inside the reminder window: it is still falling due.
+        $days = $service->daysRemaining(CarbonImmutable::now());
+        $due = $days !== null && $days <= max([0, ...(array) config('website.renewal_reminder_days', [30, 14, 7, 1])]);
+
+        $waiting = $website->status === ($kind === 'domain' ? WebsiteStatus::DomainRenewalPending : WebsiteStatus::HostingRenewalPending) && ! $due;
+        $closedByTerm = $website->status === WebsiteStatus::TemporarilyDisabled
+            && in_array(
+                $website->statusHistory()->reorder()->latest('id')->value('reason'),
+                [WebsiteStatusReason::DomainExpired->value, WebsiteStatusReason::HostingExpired->value],
+                true,
+            );
+
+        $otherRunOut = $kind === 'domain'
+            ? $website->hostings()->where('status', WebsiteServiceStatus::Expired->value)->exists() && ! $website->hostings()->where('status', WebsiteServiceStatus::Active->value)->exists()
+            : $website->domains()->where('status', WebsiteServiceStatus::Expired->value)->exists() && ! $website->domains()->where('status', WebsiteServiceStatus::Active->value)->exists();
+
+        if ((! $waiting && ! $closedByTerm) || $otherRunOut) {
+            return;
+        }
+
+        $this->move->handle(
+            $website,
+            WebsiteStatus::Active,
+            WebsiteStatusChangeSource::Staff,
+            new StatusChange(
+                actorId: $actor->id,
+                reason: WebsiteStatusReason::Renewed->value,
+                publicNote: WebsiteStatusReason::Renewed->note(),
+            ),
+        );
     }
 
     /**

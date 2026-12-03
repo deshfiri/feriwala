@@ -198,7 +198,11 @@ export default function PlatformStaffShow({
                                                 {t('access.staff.reason')}
                                             </Label>
                                             <ReasonTextarea
-                                                context="access"
+                                                context={
+                                                    statusAction === 'activate'
+                                                        ? 'staff_activate'
+                                                        : 'staff_suspend'
+                                                }
                                                 id="status-reason"
                                                 name="reason"
                                                 rows={2}
@@ -277,7 +281,7 @@ export default function PlatformStaffShow({
                                             {t('access.staff.reason')}
                                         </Label>
                                         <ReasonTextarea
-                                            context="access"
+                                            context="staff_roles"
                                             id="roles-reason"
                                             name="reason"
                                             rows={2}

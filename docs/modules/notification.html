@@ -10,7 +10,7 @@
 <body>
 <main id="doc">
     <h1>Notification module</h1>
-    <p class="lead">How Feriwala tells people things: the header bell (database notifications, pushed live), staff work-queue alerts, case and courier announcements, and SMS as a Laravel notification channel with a queued, deduplicated delivery log. Read it before adding any notification or text message.</p>
+    <p class="lead">How Banij tells people things: the header bell (database notifications, pushed live), staff work-queue alerts, case and courier announcements, and SMS as a Laravel notification channel with a queued, deduplicated delivery log. Read it before adding any notification or text message.</p>
 
     <h2>Purpose</h2>
     <p>The platform uses Laravel's own notification system rather than a parallel one (§30: SMS is a delivery channel for notifications the platform already sends). This module supplies what Laravel does not: the <code>sms</code> channel, the SMS log (<code>sms_messages</code>), the global/provider/per-event SMS switches (§30, §30.2), the bell presentation (§33.2, D20), live updates over Reverb, and the helper actions that find the right recipients and write idempotent notifications.</p>
@@ -166,7 +166,7 @@ queued --> queued       (retryable result: released with backoff)</code></pre>
         <tbody>
         <tr><td><code>config('sms.default')</code> (<code>SMS_PROVIDER</code>, default <code>log</code>)</td><td>Default provider. <code>log</code> writes to the sms log channel instead of sending.</td></tr>
         <tr><td><code>config('sms.enabled')</code> (<code>SMS_ENABLED</code>, default true)</td><td>Global switch default; the <code>sms.enabled</code> setting overrides it.</td></tr>
-        <tr><td><code>config('sms.providers')</code></td><td><code>log</code> and <code>gennet</code> have drivers (<code>LogSmsProvider</code>, <code>GenNetSmsProvider</code>, timeout <code>SMS_GENNET_TIMEOUT</code>, default 20 s). <code>bulksmsbd</code>, <code>novasms</code>, <code>sslcommerz</code>, <code>twilio</code> are declared with <code>driver =&gt; null</code> and cannot be chosen.</td></tr>
+        <tr><td><code>config('sms.providers')</code></td><td><code>log</code> and <code>gennet</code> have drivers (<code>LogSmsProvider</code>, <code>GenNetSmsProvider</code>, timeout <code>SMS_GENNET_TIMEOUT</code>, default 20 s). No other provider is configured.</td></tr>
         <tr><td><code>config('sms.queue')</code> (<code>SMS_QUEUE</code>, default <code>sms</code>)</td><td>Queue for <code>DeliverSmsMessage</code>.</td></tr>
         <tr><td>Settings: <code>sms.provider</code>, <code>sms.enabled</code>, <code>sms.event.{event}</code></td><td>Admin-changeable without a deploy. Provider credentials (GenNet address, token, sender id) are encrypted settings, never <code>.env</code>.</td></tr>
         <tr><td><code>QUEUE_CONNECTION=redis</code>, <code>REDIS_QUEUE_DB=2</code></td><td>Queue backend (from <code>.env.example</code>).</td></tr>

@@ -180,7 +180,7 @@ class DfcommerceDriver implements StorePlatformDriver
                 ->withHeaders([
                     'X-API-Key' => $endpoint->apiKey,
                     'X-API-Secret' => $endpoint->apiSecret,
-                    'User-Agent' => 'Feriwala/1.0',
+                    'User-Agent' => 'Banij/1.0',
                 ])
                 ->acceptJson()
                 ->connectTimeout(3)

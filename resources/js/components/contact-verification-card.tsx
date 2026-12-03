@@ -3,7 +3,6 @@ import { useState } from 'react';
 import ConfirmButton from '@/components/confirm/confirm-button';
 import FormField from '@/components/forms/form-field';
 import SubmitButton from '@/components/forms/submit-button';
-import TextArea from '@/components/forms/text-area';
 import SectionCard from '@/components/section-card';
 import StatusPill from '@/components/status-pill';
 import { Button } from '@/components/ui/button';
@@ -17,6 +16,7 @@ import {
 import { Input } from '@/components/ui/input';
 import { Spinner } from '@/components/ui/spinner';
 import { useTranslation } from '@/hooks/use-translation';
+import ReasonTextarea from '@/components/forms/reason-textarea';
 
 export type ContactChannelState = {
     verified: boolean;
@@ -210,8 +210,9 @@ export default function ContactVerificationCard({
                                     required
                                 >
                                     {(field) => (
-                                        <TextArea
+                                        <ReasonTextarea
                                             {...field}
+                                            context="contact_confirm"
                                             name="reason"
                                             required
                                         />
@@ -279,7 +280,14 @@ function SetPasswordForm({ target }: { target: FormTarget }) {
                         error={errors.reason}
                         required
                     >
-                        {(field) => <Input {...field} name="reason" required />}
+                        {(field) => (
+                            <ReasonTextarea
+                                {...field}
+                                context="set_password"
+                                name="reason"
+                                required
+                            />
+                        )}
                     </FormField>
                     <SubmitButton processing={processing}>
                         {t('managed_accounts.set_password')}
@@ -318,7 +326,14 @@ function ReasonForm({
                         className="min-w-48 flex-1"
                         required
                     >
-                        {(field) => <Input {...field} name="reason" required />}
+                        {(field) => (
+                            <ReasonTextarea
+                                {...field}
+                                context="set_password"
+                                name="reason"
+                                required
+                            />
+                        )}
                     </FormField>
                     {asksFirst ? (
                         <ConfirmButton

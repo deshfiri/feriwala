@@ -3,11 +3,12 @@
 namespace App\Domain\Location\Queries;
 
 use App\Domain\Location\Enums\BdLocationType;
+use App\Domain\Location\Models\AddressArea;
 use App\Domain\Location\Models\BdLocation;
 
 /**
- * A delivery place chosen Division -> District -> Upazila (-> Union), as an
- * address an order keeps.
+ * A delivery place — an area of the address list (D46), or one chosen the older
+ * way, Division -> District -> Upazila (-> Union) — as an address an order keeps.
  *
  * The chain is checked here, not trusted from the form: each place must exist,
  * be active, and sit inside the one above it, so a district of another division
@@ -47,13 +48,29 @@ class DeliveryLocationSnapshot
         ];
     }
 
+    /**
+     * @return array<string, string|null>
+     */
+    public function forArea(AddressArea $area, string $line1, ?string $postcode): array
+    {
+        return [
+            'line1' => trim($line1),
+            'line2' => null,
+            'city' => $area->name_en,
+            'district' => $area->addressDistrict->name_en ?? $area->district->name_en,
+            'postcode' => $postcode !== null && trim($postcode) !== '' ? trim($postcode) : null,
+            'country' => 'BD',
+            'area_id' => $area->area_key,
+        ];
+    }
+
     protected function place(int $id, BdLocationType $type, ?BdLocation $parent): ?BdLocation
     {
         return BdLocation::query()
             ->ofType($type)
             ->where('id', $id)
             ->where('is_active', true)
-            ->when($parent !== null, fn ($query) => $query->where('parent_id', $parent->id))
+            ->when($parent, fn ($query, BdLocation $parent) => $query->where('parent_id', $parent->id))
             ->first();
     }
 }

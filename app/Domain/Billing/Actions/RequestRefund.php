@@ -57,7 +57,7 @@ class RequestRefund
             $locked = Payment::query()->lockForUpdate()->findOrFail($payment->id);
             $locked->load('allocations');
 
-            // Feriwala never held a Partner-gateway payment, so there is nothing
+            // Banij never held a Partner-gateway payment, so there is nothing
             // for it to refund (D36).
             if ($locked->isPartnerOwned()) {
                 throw new InvalidArgumentException(RefundRefused::partnerOwnedPayment()->getMessage());

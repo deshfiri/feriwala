@@ -9,7 +9,7 @@ use App\Domain\Package\Models\Package;
 use App\Models\User;
 
 /**
- * Who may shape what Feriwala sells (§8.1, §32).
+ * Who may shape what Banij sells (§8.1, §32).
  *
  * Creating a package sets prices, limits and facilities for every account that
  * buys it, so it sits behind `package.create` and `package.edit` rather than a
