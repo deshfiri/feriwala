@@ -48,7 +48,7 @@ return [
         'address' => 'Delivery address',
         'line1' => 'House and road',
         'postcode' => 'Postcode (optional)',
-        'bad_location' => 'Choose the division, district and upazila again — that combination is not valid.',
+        'bad_location' => 'Choose the district and area again — that area is not in that district.',
         'total_changed' => 'The total has changed since you looked. Check the new total below and place the order again.',
         'delivery_pick_place' => 'Choose the district and area to see the delivery charge.',
         'delivery_weight' => 'Includes :amount for :kg kg',
