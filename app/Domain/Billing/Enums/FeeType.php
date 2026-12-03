@@ -36,8 +36,8 @@ enum FeeType: string
      *
      * The value is the original website delivery fee's, kept so the rule a
      * deployment already priced stays in force for the area it now names.
-     * Feriwala is merchant of record and delivers the order (D12): the charge is
-     * Feriwala's, from the global rule only, never a figure the storefront sends.
+     * Banij is merchant of record and delivers the order (D12): the charge is
+     * Banij's, from the global rule only, never a figure the storefront sends.
      */
     case WebsiteDelivery = 'website_delivery';
 

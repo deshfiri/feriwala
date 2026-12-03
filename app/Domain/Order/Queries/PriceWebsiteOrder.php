@@ -10,9 +10,11 @@ use App\Domain\Catalog\Models\ProductVariant;
 use App\Domain\Catalog\ProductEligibility;
 use App\Domain\Catalog\PurchasedProducts;
 use App\Domain\Location\Models\BdLocation;
+use App\Domain\Order\Data\WebsiteCouponClaim;
 use App\Domain\Order\Data\WebsiteOrderLine;
 use App\Domain\Order\Data\WebsiteOrderQuote;
 use App\Domain\Order\Exceptions\WebsiteOrderRefused;
+use App\Domain\Order\WebsiteCouponDiscount;
 use App\Domain\Tax\Data\TaxBreakdown;
 use App\Domain\Tax\Enums\TaxScope;
 use App\Domain\Tax\TaxEngine;
@@ -42,8 +44,9 @@ use Carbon\CarbonImmutable;
  * taxed as a fee. Without a delivery location the goods are priced and the
  * delivery is not: the quote says so, and placement refuses it. An address
  * with no resolvable district, or an area with no rate, is refused -- never
- * charged nothing. There is no website coupon yet, so the discount is zero.
- * The customer is a consumer, never a business account, so no account's tax
+ * charged nothing. A coupon the partner made for this website takes its
+ * discount off the lines it covers ({@see WebsiteCouponDiscount}, D44). The
+ * customer is a consumer, never a business account, so no account's tax
  * exemption applies.
  */
 class PriceWebsiteOrder
@@ -53,16 +56,18 @@ class PriceWebsiteOrder
         protected PurchasedProducts $purchased,
         protected OrderDeliveryCharges $deliveryCharges,
         protected TaxEngine $tax,
+        protected WebsiteCouponDiscount $coupons,
     ) {}
 
     /**
      * @param  array<int, array{sku: string, quantity: int}>  $items
      * @param  Money|null  $discount  a seller's discount on the goods, shared across the lines; none for a storefront's own order
+     * @param  WebsiteCouponClaim|null  $coupon  a coupon code the customer typed; never together with a seller's discount
      * @param  BdLocation|null  $deliveryLocation  where the order goes (any level at or below its district); null prices the goods only
      *
      * @throws WebsiteOrderRefused
      */
-    public function quote(Website $website, array $items, ?CarbonImmutable $at = null, ?Money $discount = null, ?BdLocation $deliveryLocation = null): WebsiteOrderQuote
+    public function quote(Website $website, array $items, ?CarbonImmutable $at = null, ?Money $discount = null, ?BdLocation $deliveryLocation = null, ?WebsiteCouponClaim $coupon = null): WebsiteOrderQuote
     {
         $at ??= CarbonImmutable::now();
         $currency = Currency::tryFrom($website->currency_code) ?? Currency::BDT;
@@ -80,13 +85,26 @@ class PriceWebsiteOrder
         // A discount the seller gives: shared across the lines exactly, and each
         // line is taxed on what is left of it.
         $discount ??= Money::zero($currency);
+        $couponResult = null;
 
-        if ($discount->isPositive()) {
+        if ($coupon !== null) {
+            if ($discount->isPositive()) {
+                throw WebsiteOrderRefused::couponRefused($coupon->code, 'too_large');
+            }
+
+            $couponResult = $this->coupons->apply($website, $coupon, $lines, $at);
+            $discount = $couponResult->discount;
+
+            foreach ($lines as $position => $line) {
+                $share = $couponResult->shares[$position];
+                $lines[$position] = $share->isZero() ? $line : $this->discounted($line, $share, $at);
+            }
+        } elseif ($discount->isPositive()) {
             if ($discount->currency !== $currency || ! $discount->lessThan($subtotal)) {
                 throw WebsiteOrderRefused::discountTooLarge();
             }
 
-            $shares = $this->shareDiscount($discount, array_map(fn (WebsiteOrderLine $line) => $line->subtotal, $lines));
+            $shares = self::shareAmount($discount, array_map(fn (WebsiteOrderLine $line) => $line->subtotal, $lines));
 
             foreach ($lines as $position => $line) {
                 $lines[$position] = $shares[$position]->isZero() ? $line : $this->discounted($line, $shares[$position], $at);
@@ -120,7 +138,7 @@ class PriceWebsiteOrder
 
         $tax = TaxBreakdown::of($charges, $currency);
 
-        return new WebsiteOrderQuote(
+        $quote = new WebsiteOrderQuote(
             lines: $lines,
             currency: $currency,
             subtotal: $subtotal,
@@ -130,7 +148,14 @@ class PriceWebsiteOrder
             tax: $tax,
             total: $subtotal->minus($discount)->plus($delivery)->plus($tax->addedTotal()),
             deliveryCharge: $deliveryCharge,
+            coupon: $couponResult?->coupon,
         );
+
+        if ($coupon !== null) {
+            $this->coupons->assertAffordable($website, $coupon, $quote);
+        }
+
+        return $quote;
     }
 
     /**
@@ -145,10 +170,11 @@ class PriceWebsiteOrder
      * frozen when the order was placed.
      *
      * @param  list<array{sku: string, quantity: int, unit_price: Money|null, kept: array{selection: WebsiteProduct, product: Product, variant: ProductVariant|null}|null}>  $items
+     * @param  array<int, Money>|null  $discountWeights  by line position: how a coupon's discount was shared before, so it stays on the lines it was given for (D44)
      *
      * @throws WebsiteOrderRefused
      */
-    public function requote(Website $website, array $items, Money $discount, Money $delivery, CarbonImmutable $taxAt, ?CarbonImmutable $at = null): WebsiteOrderQuote
+    public function requote(Website $website, array $items, Money $discount, Money $delivery, CarbonImmutable $taxAt, ?CarbonImmutable $at = null, ?array $discountWeights = null): WebsiteOrderQuote
     {
         $at ??= CarbonImmutable::now();
         $currency = Currency::tryFrom($website->currency_code) ?? Currency::BDT;
@@ -181,7 +207,8 @@ class PriceWebsiteOrder
                 throw WebsiteOrderRefused::discountTooLarge();
             }
 
-            $shares = $this->shareDiscount($discount, array_map(fn (WebsiteOrderLine $line) => $line->subtotal, $lines));
+            $shares = $this->sharesAsBefore($discount, $lines, $discountWeights)
+                ?? self::shareAmount($discount, array_map(fn (WebsiteOrderLine $line) => $line->subtotal, $lines));
 
             foreach ($lines as $position => $line) {
                 $lines[$position] = $shares[$position]->isZero() ? $line : $this->discounted($line, $shares[$position], $taxAt);
@@ -312,9 +339,9 @@ class PriceWebsiteOrder
      * the shares adding back to it exactly ({@see Money::allocate()}).
      *
      * @param  array<int, Money>  $lineTotals
-     * @return array<int, Money>
+     * @return array<int, Money> under the same keys
      */
-    protected function shareDiscount(Money $discount, array $lineTotals): array
+    public static function shareAmount(Money $discount, array $lineTotals): array
     {
         $weights = array_map(fn (Money $total) => (int) bcdiv($total->toDecimal(), $total->currency->smallestUnit(), 0), $lineTotals);
 
@@ -328,7 +355,44 @@ class PriceWebsiteOrder
             $weights = array_map(fn (int $weight) => intdiv($weight, $step), $weights);
         }
 
-        return array_values($discount->allocate($weights));
+        $shares = [];
+
+        foreach ($discount->allocate($weights) as $position => $share) {
+            $shares[(int) $position] = $share;
+        }
+
+        return $shares;
+    }
+
+    /**
+     * A discount kept on the lines it was given for, in the proportion it was
+     * first shared in; null when there is no such proportion, or a line can no
+     * longer carry its part.
+     *
+     * @param  array<int, WebsiteOrderLine>  $lines
+     * @param  array<int, Money>|null  $weights
+     * @return array<int, Money>|null
+     */
+    protected function sharesAsBefore(Money $discount, array $lines, ?array $weights): ?array
+    {
+        $weights = array_filter($weights ?? [], fn (Money $weight) => $weight->isPositive());
+
+        if ($weights === []) {
+            return null;
+        }
+
+        $given = self::shareAmount($discount, $weights);
+        $shares = [];
+
+        foreach ($lines as $position => $line) {
+            $shares[$position] = $given[$position] ?? Money::zero($discount->currency);
+
+            if (! $shares[$position]->lessThan($line->subtotal)) {
+                return null;
+            }
+        }
+
+        return $shares;
     }
 
     /**

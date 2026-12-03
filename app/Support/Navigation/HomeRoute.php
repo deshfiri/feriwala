@@ -13,7 +13,7 @@ use App\Models\User;
  *
  * One place, because there are three: signing in, being turned away by the
  * §5.4 funnel gate, and finishing registration. Each was answering "/dashboard"
- * on its own, and for a Feriwala staff member that answer is wrong in a way
+ * on its own, and for a Banij staff member that answer is wrong in a way
  * that locks them out entirely — the dashboard is business ERP, the gate sends
  * them to the onboarding stepper, and the stepper refuses somebody with no
  * business account. Three correct-looking steps produced a 403 at the front

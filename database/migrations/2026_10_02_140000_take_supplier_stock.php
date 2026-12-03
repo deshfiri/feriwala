@@ -11,7 +11,7 @@ use Illuminate\Support\Facades\Schema;
  * P13-17).
  *
  * **Not a second inventory system.** `stock_items`/`stock_movements` (§19)
- * remain the record of what is physically in a Feriwala warehouse and what a
+ * remain the record of what is physically in a Banij warehouse and what a
  * reservation holds against it; this is a separate, smaller thing — what a
  * Supplier says they can supply against one offer, which is not warehouse
  * stock until fulfilment actually draws on it (a later phase's integration

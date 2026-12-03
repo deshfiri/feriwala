@@ -1,24 +1,31 @@
 <?php
 
-use App\Integrations\Payment\Gateways\AmarPay\AmarPayGateway;
-use App\Integrations\Payment\Gateways\Bkash\BkashGateway;
 use App\Integrations\Payment\Gateways\Eps\EpsGateway;
-use App\Integrations\Payment\Gateways\Nagad\NagadGateway;
-use App\Integrations\Payment\Gateways\PayPal\PayPalGateway;
 use App\Integrations\Payment\Gateways\SslCommerz\SslCommerzGateway;
-use App\Integrations\Payment\Gateways\Stripe\StripeGateway;
-use App\Integrations\Payment\Gateways\SurjoPay\SurjoPayGateway;
 
 return [
+
+    /*
+    |--------------------------------------------------------------------------
+    | Banij's own coupons (D44)
+    |--------------------------------------------------------------------------
+    |
+    | Codes that came off package fees and wholesale orders. No longer offered:
+    | the admin screen is gone and every code is refused. The records stay, for
+    | the payments and invoices that used one. A partner's coupons for their own
+    | website are separate (`website_coupons`).
+    |
+    */
+
+    'platform_coupons' => false,
 
     /*
     |--------------------------------------------------------------------------
     | Gateways
     |--------------------------------------------------------------------------
     |
-    | All eight gateways §26 requires are listed so they are visible in one
-    | place, but only those with an implemented driver, switched on, and fully
-    | credentialled are offered at checkout.
+    | Banij takes payments through SSLCommerz and EPS (D43). Only a gateway that
+    | is switched on and fully credentialled is offered at checkout.
     |
     | `enabled` here is the **shipped default**, not the live answer. Switching a
     | gateway on is an administrator's decision (§26.4) and an administrator
@@ -64,9 +71,36 @@ return [
 
     'webhook_rate_limit' => (int) env('PAYMENT_WEBHOOK_RATE_LIMIT', 120),
 
+    /*
+    |--------------------------------------------------------------------------
+    | Partner storefront payment hub (D41)
+    |--------------------------------------------------------------------------
+    |
+    | Every storefront's online payment through Banij's one default gateway,
+    | reached by a `/pay/{token}` link. `available` is the deployment's switch
+    | and stays false until the gateway merchant has approved centralized
+    | collection for several partner websites; administrators then choose the
+    | default and switch the hub on (StorefrontPaymentHub). While it is off,
+    | storefront online payment works as it did before.
+    |
+    */
+
+    'storefront_hub' => [
+        'available' => (bool) env('PAYMENT_HUB_AVAILABLE', false),
+        // The gateways the hub can use as its default.
+        'gateways' => ['sslcommerz', 'eps'],
+        // How long a link lives (never past the payment's own window).
+        'token_ttl' => (int) env('PAYMENT_LINK_TTL', 900),
+        // Opening the same link again within this reuses the checkout it opened.
+        'session_reuse_seconds' => 600,
+        'link_rate_limit' => (int) env('PAYMENT_LINK_RATE_LIMIT', 20),
+    ],
+
     'gateways' => [
 
         'sslcommerz' => [
+            // Where its hosted checkout is served from: the payment hub redirects nowhere else (D41).
+            'checkout_hosts' => ['sslcommerz.com'],
             'driver' => SslCommerzGateway::class,
             'enabled' => env('PAYMENT_SSLCOMMERZ_ENABLED', true),
             'label' => 'SSLCommerz',
@@ -91,60 +125,11 @@ return [
          * The IPN channel remains unconfirmed and unimplemented.
          */
         'eps' => [
+            // Where its hosted checkout is served from: the payment hub redirects nowhere else (D41).
+            'checkout_hosts' => ['eps.com.bd'],
             'driver' => EpsGateway::class,
             'enabled' => false,
             'label' => 'EPS',
-        ],
-
-        'surjopay' => [
-            'driver' => SurjoPayGateway::class,
-            'enabled' => false,
-            'label' => 'shurjoPay',
-        ],
-
-        'amarpay' => [
-            'driver' => AmarPayGateway::class,
-            'enabled' => false,
-            'label' => 'aamarPay',
-        ],
-
-        'bkash' => [
-            'driver' => BkashGateway::class,
-            'enabled' => false,
-            'label' => 'bKash',
-        ],
-
-        /*
-         * Configuration foundation only, like EPS. Nagad's Merchant API guide
-         * is issued to registered merchants, and an RSA signing scheme is not
-         * something to reconstruct from the outside. See NagadGateway.
-         */
-        'nagad' => [
-            'driver' => NagadGateway::class,
-            'enabled' => false,
-            'label' => 'Nagad',
-        ],
-
-        /*
-         * Implemented against each provider's published API and **shipped
-         * disabled** until merchant accounts exist (D4, P2-38). Neither can be
-         * switched on regardless: enabling requires complete credentials, and
-         * there are no accounts to issue them.
-         *
-         * Neither accepts BDT here. The base ledger is in taka, version 1
-         * performs no exchange-rate accounting, and a gateway that cannot take
-         * the currency of an amount is never offered for it.
-         */
-        'stripe' => [
-            'driver' => StripeGateway::class,
-            'enabled' => false,
-            'label' => 'Stripe',
-        ],
-
-        'paypal' => [
-            'driver' => PayPalGateway::class,
-            'enabled' => false,
-            'label' => 'PayPal',
         ],
 
     ],

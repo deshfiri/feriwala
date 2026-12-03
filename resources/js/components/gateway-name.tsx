@@ -6,13 +6,7 @@ import { useState } from 'react';
  */
 const GATEWAY_LOGOS: Record<string, string> = {
     eps: '/images/eps_logo.png',
-    bkash: '/images/bkash_logo.png',
-    nagad: '/images/nagad_logo.png',
     sslcommerz: '/images/sslcommerz_logo.png',
-    surjopay: '/images/surjopay_logo.png',
-    amarpay: '/images/amarpay_logo.png',
-    stripe: '/images/stripe_logo.png',
-    paypal: '/images/paypal_logo.png',
 };
 
 /**

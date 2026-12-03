@@ -1,3 +1,4 @@
+import EditCard, { EditForm } from '@/components/edit-card';
 import { Form, Head } from '@inertiajs/react';
 import { Plus } from 'lucide-react';
 import { useState } from 'react';
@@ -85,10 +86,55 @@ export default function DeliverySettingsIndex({
                     description={t('delivery_settings.admin.description')}
                 />
 
-                <SectionCard
+                <EditCard
+                    canEdit={can.manage_settings}
+                    summary={[
+                        {
+                            label: t(
+                                'delivery_settings.admin.volumetric_divisor',
+                            ),
+                            value: String(settings.volumetric_divisor),
+                        },
+                        {
+                            label: t('delivery_settings.admin.minimum_charge'),
+                            value: settings.minimum_charge.formatted,
+                        },
+                        {
+                            label: t('delivery_settings.admin.maximum_charge'),
+                            value: settings.maximum_charge?.formatted,
+                        },
+                        {
+                            label: t(
+                                'delivery_settings.admin.additional_per_kg_charge',
+                            ),
+                            value: settings.additional_per_kg_charge.formatted,
+                        },
+                        {
+                            label: t('delivery_settings.admin.per_box_charge'),
+                            value: settings.per_box_charge.formatted,
+                        },
+                        {
+                            label: t(
+                                'delivery_settings.admin.fragile_handling_charge',
+                            ),
+                            value: settings.fragile_handling_charge.formatted,
+                        },
+                        {
+                            label: t(
+                                'delivery_settings.admin.free_delivery_threshold',
+                            ),
+                            value: settings.free_delivery_threshold?.formatted,
+                        },
+                        {
+                            label: t(
+                                'delivery_settings.admin.delivery_success_fee_percent',
+                            ),
+                            value: `${settings.delivery_success_fee_percent}%`,
+                        },
+                    ]}
                     title={t('delivery_settings.admin.settings_title')}
                 >
-                    <Form
+                    <EditForm
                         {...DeliverySettingsController.update.form()}
                         options={{ preserveScroll: true }}
                         className="space-y-4"
@@ -320,8 +366,8 @@ export default function DeliverySettingsIndex({
                                 )}
                             </fieldset>
                         )}
-                    </Form>
-                </SectionCard>
+                    </EditForm>
+                </EditCard>
 
                 <SectionCard
                     title={t('delivery_settings.admin.rules_title')}

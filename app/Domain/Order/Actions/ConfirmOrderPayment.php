@@ -117,7 +117,7 @@ class ConfirmOrderPayment
 
     /**
      * A customer paid on the owner's shop: tell them there is an order to look
-     * at — paid and on its way, or held for Feriwala to resolve.
+     * at — paid and on its way, or held for Banij to resolve.
      *
      * Never allowed to fail the confirmation that has already happened.
      */

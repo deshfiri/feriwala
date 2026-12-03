@@ -50,7 +50,7 @@ use Inertia\Response;
  * What the owner sees is their sale: who bought, where it goes, what it cost,
  * where the payment stands, how long the stock is held, and the timeline in the
  * words the customer was given. Not the gateway's own identifiers, not a staff
- * note, not the reason Feriwala put an order on hold.
+ * note, not the reason Banij put an order on hold.
  */
 class WebsiteOrderController extends Controller
 {
@@ -89,7 +89,7 @@ class WebsiteOrderController extends Controller
             ->through(fn (Order $order) => $this->row($order));
 
         return Inertia::render('websites/orders', [
-            'website' => ['id' => $record->public_id, 'name' => $record->name],
+            'website' => $this->websites->frame($record),
             'orders' => $orders,
             'filters' => $filters,
             'statuses' => $this->statuses($record),
@@ -106,7 +106,7 @@ class WebsiteOrderController extends Controller
         $returnable = $this->eligibility->for($found);
 
         return Inertia::render('websites/order', [
-            'website' => ['id' => $record->public_id, 'name' => $record->name],
+            'website' => $this->websites->frame($record),
             'order' => $this->detail($found),
             /*
              * Everything recorded about the order, oldest first, from every
@@ -116,7 +116,7 @@ class WebsiteOrderController extends Controller
             'history' => $this->timeline->forOrder($found),
             /*
              * What may still come back, and every return asked for (P6-12) —
-             * in the reader's own language, and nothing of where Feriwala keeps
+             * in the reader's own language, and nothing of where Banij keeps
              * the goods or what it did with them.
              */
             'returnable' => [

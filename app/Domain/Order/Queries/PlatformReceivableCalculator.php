@@ -20,7 +20,7 @@ use Illuminate\Database\Eloquent\Collection;
  *
  *     receivable = Σ OrderItem::recoverableAmount() + delivery charge + delivery tax
  *
- * `recoverableAmount()` is Feriwala's own rule for what it keeps from a line —
+ * `recoverableAmount()` is Banij's own rule for what it keeps from a line —
  * the frozen platform amount (else the frozen product cost, never both) plus the
  * tax on that line — and is the authority. This only splits it into its product
  * and tax parts so each can be explained and reversed, and refuses the order if

@@ -25,7 +25,7 @@ use Throwable;
  *     sync uses, so a webhook and a sync can never write it twice.
  *   - A **payment** confirmation is recorded as an event on the order and
  *     updates what the store says was paid. It is the store's account of its
- *     own payment — no Feriwala payment, wallet or ledger is involved.
+ *     own payment — no Banij payment, wallet or ledger is involved.
  *   - Anything else is understood and ignored.
  *
  * Once applied, the stored payload is cleared: it held a customer's details and

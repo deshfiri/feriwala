@@ -11,7 +11,7 @@ use App\Support\Money\Money;
  * Everything a gateway needs to start a payment.
  *
  * Built from a stored {@see Payment} rather than from request input, so the
- * amount sent to the gateway is always the amount Feriwala calculated (§36.1).
+ * amount sent to the gateway is always the amount Banij calculated (§36.1).
  */
 class PaymentIntent
 {

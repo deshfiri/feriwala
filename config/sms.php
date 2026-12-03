@@ -45,29 +45,6 @@ return [
             'timeout' => (int) env('SMS_GENNET_TIMEOUT', 20),
         ],
 
-        // Credentials are never read from here directly — they live encrypted
-        // in the settings table (§26.4, §36). These entries only declare which
-        // providers exist and whether they are switched on.
-        'bulksmsbd' => [
-            'driver' => null,
-            'enabled' => false,
-        ],
-
-        'novasms' => [
-            'driver' => null,
-            'enabled' => false,
-        ],
-
-        'sslcommerz' => [
-            'driver' => null,
-            'enabled' => false,
-        ],
-
-        'twilio' => [
-            'driver' => null,
-            'enabled' => false,
-        ],
-
     ],
 
     /*

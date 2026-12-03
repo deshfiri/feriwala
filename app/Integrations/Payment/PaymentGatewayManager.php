@@ -70,7 +70,7 @@ class PaymentGatewayManager
     }
 
     /**
-     * A driver bound to one Partner's own credentials rather than Feriwala's (D36).
+     * A driver bound to one Partner's own credentials rather than Banij's (D36).
      *
      * Built fresh every time and never remembered: the manager's own cache holds
      * the platform drivers, and a Partner's driver sitting in it would be the next
@@ -119,7 +119,7 @@ class PaymentGatewayManager
     }
 
     /**
-     * Every gateway §26 names, whether or not it is built.
+     * Every configured gateway, whether or not it is built.
      *
      * @return array<int, string>
      */
@@ -271,11 +271,9 @@ class PaymentGatewayManager
     }
 
     /**
-     * Every gateway §26 names, and where each one stands.
+     * Every configured gateway, and where each one stands.
      *
-     * All eight are reported rather than only the working ones: an administrator
-     * asking "why can nobody pay by bKash" needs to see that it exists and what
-     * is missing, not an empty list.
+     * All are reported rather than only the working ones, with what is missing.
      *
      * **No credential ever appears here.** Only whether the credentials are
      * present, and the *names* of the ones that are not — this feeds an Inertia
@@ -313,10 +311,7 @@ class PaymentGatewayManager
 
             /*
              * A driver that cannot confirm a payment with its provider cannot
-             * take one (§26.4). That is the state EPS and Nagad rest in: a
-             * class is wired up and their credentials have somewhere to live,
-             * but their protocol could not be confirmed, so they declare
-             * nothing and can do nothing.
+             * take one (§26.4).
              *
              * Checked here as well as when enabling, because this is what the
              * checkout reads. "Switched on" is a decision somebody made once;

@@ -29,7 +29,7 @@ interface PaymentQuote
     /** What is actually paid. */
     public function total(): Money;
 
-    /** The part of the payment that is Feriwala's revenue. */
+    /** The part of the payment that is Banij's revenue. */
     public function revenue(): Money;
 
     /** The tax behind the Tax component, per rate. */

@@ -1,4 +1,4 @@
-The API behind the Feriwala mobile app. JSON over HTTPS, versioned in the path (`/api/mobile/v1`).
+The API behind the Banij mobile app. JSON over HTTPS, versioned in the path (`/api/mobile/v1`).
 
 ## Authentication
 

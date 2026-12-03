@@ -30,7 +30,7 @@ use Illuminate\Database\Eloquent\SoftDeletes;
 /**
  * One product in the central catalogue (§11.1).
  *
- * Feriwala's record, never a partner's (§12). Business accounts reach products
+ * Banij's record, never a partner's (§12). Business accounts reach products
  * only through eligibility-scoped queries, and nothing they can post writes to
  * this model.
  *

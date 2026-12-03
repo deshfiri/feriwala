@@ -57,7 +57,7 @@ enum PermissionModule: string
     case SupplierPricing = 'supplier_pricing';
     case SupplierStock = 'supplier_stock';
 
-    /** What Feriwala owes a Supplier for allocated order lines (D25, P13-22). */
+    /** What Banij owes a Supplier for allocated order lines (D25, P13-22). */
     case SupplierPayable = 'supplier_payable';
 
     /** Weight-tier delivery-charge rules and their global settings (beta-critical batch, Commit 2). */

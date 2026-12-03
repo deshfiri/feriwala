@@ -74,6 +74,14 @@ class SmsChannel
             'dedupe_key' => $this->dedupeKey($notification, $event, $recipient),
         ];
 
+        // Sent on a website's behalf: its owner pays, once it has gone (D42).
+        $billing = method_exists($notification, 'smsBilling') ? $notification->smsBilling() : null;
+
+        if (is_array($billing)) {
+            $record['business_account_id'] = $billing['business_account_id'];
+            $record['website_id'] = $billing['website_id'];
+        }
+
         try {
             /*
              * Wrapped, so the duplicate we are expecting cannot take the

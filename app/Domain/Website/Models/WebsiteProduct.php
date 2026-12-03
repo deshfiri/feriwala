@@ -21,7 +21,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
  * One central product, selected for one storefront (§15, §15.1, P5-2).
  *
  * A **selection**, never a copy. What the product is — its name, images,
- * variants, stock — stays in the catalogue, where only Feriwala writes it
+ * variants, stock — stays in the catalogue, where only Banij writes it
  * (§12). What lives here is only what §15.1 lets a partner decide: where it
  * sits in their shop, in what order, whether it is featured, what they charge,
  * and the words they sell it with.

@@ -6,7 +6,7 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
 
 /**
- * What Feriwala is owed for a storefront line it filled from central stock for a
+ * What Banij is owed for a storefront line it filled from central stock for a
  * Non-Conditional account (the account never bought it), frozen at placement.
  *
  * Needs no locked-columns trigger of its own: `order_items_are_snapshots`

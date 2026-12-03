@@ -8,7 +8,7 @@ use App\Domain\Access\PermissionCatalogue;
  * What a person may do inside their own business account (§8.1, §32).
  *
  * Distinct from {@see PermissionCatalogue}, which is the
- * platform-wide catalogue Feriwala's own staff hold roles in. This one never
+ * platform-wide catalogue Banij's own staff hold roles in. This one never
  * leaves the account: holding `staff:invite` here says nothing about any other
  * business, and everything is resolved through `business_account_members`.
  *

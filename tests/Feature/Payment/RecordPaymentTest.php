@@ -86,7 +86,7 @@ describe('recording', function () {
     });
 
     it('records revenue separately from the amount charged', function () {
-        // A deposit is the partner's money, not Feriwala's earnings.
+        // A deposit is the partner's money, not Banij's earnings.
         $payment = recordActivation(deposit: Money::fromDecimal('10000.00'));
 
         expect($payment->amount->toDecimal())->toBe('16900.00')

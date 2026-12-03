@@ -35,6 +35,7 @@ use App\Domain\Settings\Enums\SettingType;
 use App\Domain\Settings\SettingsRepository;
 use App\Domain\Website\CodTerms;
 use App\Domain\Website\Data\WebsiteCustomerDetails;
+use App\Domain\Website\Enums\CredentialScope;
 use App\Domain\Website\Enums\WebsiteProductStatus;
 use App\Domain\Website\Enums\WebsiteSyncStatus;
 use App\Domain\Website\Models\Website;
@@ -46,6 +47,7 @@ use Database\Seeders\RolesAndPermissionsSeeder;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Str;
+use Illuminate\Testing\TestResponse;
 
 /**
  * The Store Order workflow (D34): one named action per step, in one fixed order;
@@ -343,6 +345,57 @@ describe('cancellation', function () {
 
         expect($pending->refresh()->status)->toBe(OrderStatus::Cancelled)
             ->and($confirmed->refresh()->status)->toBe(OrderStatus::Confirmed);
+    });
+});
+
+describe('the customer cancelling on the storefront', function () {
+    beforeEach(function () {
+        [$this->credential, $this->secret] = storefrontCredential($this->website, [CredentialScope::OrdersWrite]);
+    });
+
+    function storefrontCancel(Order $order): TestResponse
+    {
+        return storefrontCall(test()->credential, test()->secret, 'orders/'.$order->public_id.'/cancellation', method: 'POST', body: '{}', overrides: [
+            'headers' => ['Idempotency-Key' => (string) Str::uuid(), 'Content-Type' => 'application/json'],
+        ]);
+    }
+
+    it('cancels until dispatch, giving the stock back', function (array $walk) {
+        $order = storeOrderAdvance(storeOrderPlace(codeNeeded: false), $walk);
+
+        storefrontCancel($order)->assertOk()->assertJsonPath('status', 'cancelled');
+
+        expect($order->refresh()->status)->toBe(OrderStatus::Cancelled)
+            ->and($order->cancellation_reason)->toBe(CancelStoreOrder::STOREFRONT_REASON)
+            ->and(storeOrderReservationStatus($order))->toBe(StockReservationStatus::Released)
+            ->and(storeOrderBuckets())->toMatchArray(['available' => 20, 'reserved' => 0, 'processing' => 0])
+            ->and(DB::table('order_status_history')->where('order_id', $order->id)->where('new_status', 'cancelled')->value('source'))
+            ->toBe(OrderStatusChangeSource::Storefront->value);
+    })->with([
+        'confirmed' => [[]],
+        'processing' => [[StoreOrderAction::StartProcessing]],
+        'packed' => [[StoreOrderAction::StartProcessing, StoreOrderAction::StartPacking, StoreOrderAction::MarkPacked]],
+    ]);
+
+    it('sends a paid order to refund pending', function () {
+        $order = storeOrderPlace(method: 'online');
+        $payment = $order->payment;
+        $payment->transitionTo(PaymentStatus::Initiated)->save();
+        $payment->transitionTo(PaymentStatus::Paid);
+        $payment->forceFill(['completed_at' => now(), 'gateway_reference' => 'sf-'.Str::random(8)])->save();
+        app(ConfirmOrderPayment::class)->handle($payment->refresh());
+
+        storefrontCancel($order->refresh())->assertOk()->assertJsonPath('status', 'refund_pending');
+
+        expect($order->refresh()->status)->toBe(OrderStatus::RefundPending);
+    });
+
+    it('refuses once dispatched', function () {
+        $order = storeOrderAdvance(storeOrderPlace(codeNeeded: false), STORE_ORDER_FULL_RUN);
+
+        storefrontCancel($order)->assertStatus(409)->assertJsonPath('error.code', 'order_not_cancellable');
+
+        expect($order->refresh()->status)->not->toBe(OrderStatus::Cancelled);
     });
 });
 

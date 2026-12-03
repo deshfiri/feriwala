@@ -10,24 +10,24 @@
 <body>
 <main id="doc">
     <h1>Architecture</h1>
-    <p class="lead">The system map: what Feriwala does for the business, who uses which surface, how the code is layered, and what happens to a request on each of the four entry paths (web, mobile API, storefront API, webhook). Read this first, then <a href="conventions.html">Conventions</a>.</p>
+    <p class="lead">The system map: what Banij does for the business, who uses which surface, how the code is layered, and what happens to a request on each of the four entry paths (web, mobile API, storefront API, webhook). Read this first, then <a href="conventions.html">Conventions</a>.</p>
 
-    <h2>What Feriwala is</h2>
-    <p>Feriwala is a centralized ERP for wholesale and dropshipping in Bangladesh. It is <strong>not a shop</strong>. The public Feriwala site has no catalog, no prices, no cart and no checkout (spec §1, <code>requirements/00-understanding.md</code>); the login screen is the landing page (<code>Route::get('/')</code> redirects to <code>login</code>). All real work happens behind login.</p>
+    <h2>What Banij is</h2>
+    <p>Banij is a centralized ERP for wholesale and dropshipping in Bangladesh. It is <strong>not a shop</strong>. The public Banij site has no catalog, no prices, no cart and no checkout (spec §1, <code>requirements/00-understanding.md</code>); the login screen is the landing page (<code>Route::get('/')</code> redirects to <code>login</code>). All real work happens behind login.</p>
 
     <h3>The business model in one page</h3>
     <ul>
-        <li><strong>Feriwala (the platform)</strong> owns the <em>central catalog</em> and the <em>central stock pool</em>. Only admins create products; partners select from the catalog (§11, §12).</li>
-        <li><strong>Partners</strong> are the businesses that register, pass KYC, pick a package, pay the combined registration + package fee, and become <code>Active</code>. A partner can then buy in bulk (<strong>wholesale</strong>, for their own stock) and/or resell through <strong>dropshipping</strong> (publish catalog products to their own storefront; the customer's order is fulfilled by Feriwala).</li>
-        <li><strong>Suppliers</strong> sell goods to Feriwala. They are a <em>separate account domain</em> (D25) with their own login, KYC, portal, wallet and payables. Suppliers list products, set confidential rates, hold offers and stock, and are paid through payables and withdrawals.</li>
+        <li><strong>Banij (the platform)</strong> owns the <em>central catalog</em> and the <em>central stock pool</em>. Only admins create products; partners select from the catalog (§11, §12).</li>
+        <li><strong>Partners</strong> are the businesses that register, pass KYC, pick a package, pay the combined registration + package fee, and become <code>Active</code>. A partner can then buy in bulk (<strong>wholesale</strong>, for their own stock) and/or resell through <strong>dropshipping</strong> (publish catalog products to their own storefront; the customer's order is fulfilled by Banij).</li>
+        <li><strong>Suppliers</strong> sell goods to Banij. They are a <em>separate account domain</em> (D25) with their own login, KYC, portal, wallet and payables. Suppliers list products, set confidential rates, hold offers and stock, and are paid through payables and withdrawals.</li>
         <li><strong>Storefronts</strong> are each partner's public website. Each Owner has one independently installed storefront built from a master template (D32). The storefront reads catalog/stock/prices from the ERP and writes orders and customers back through the frozen <a href="../api/storefront-api.html">Storefront API</a>. See <a href="../storefront-app.html">Storefront app</a>.</li>
         <li><strong>Customers</strong> of a storefront have no ERP account. They exist as website customers and pay for orders through a payment gateway or choose cash on delivery.</li>
         <li><strong>Couriers</strong> (Steadfast is the implemented driver) deliver orders; cash-on-delivery is tracked and reconciled separately from online payments.</li>
     </ul>
 
     <h3>Money flow and merchant of record</h3>
-    <p>For dropshipping, <strong>Feriwala is the merchant of record</strong> (D12, non-negotiable 7): the customer pays a Feriwala-controlled gateway or selects COD; Feriwala verifies the payment, controls inventory, fulfilment, courier and COD reconciliation; the partner's <em>earning</em> (commission) is calculated once the order is eligible and credited to the partner's wallet; the partner withdraws from the ERP. "Retail margin" is a commission calculation base, not a separate money path.</p>
-    <div class="callout callout-note"><p><strong>D36 amends D12 for one case.</strong> D12 stands unchanged as <em>Model A</em> (Platform gateway). D36 (2026-11-02) adds <em>Model B</em>: where Admin allows it, a partner may collect a storefront customer's payment into the partner's own gateway account. For that transaction the partner is the payment recipient and Feriwala recovers its platform receivable from the partner's wallet. The payment direction is frozen on the payment when it is handed to a gateway. Read <a href="decisions.html">Decisions</a> before touching payment code.</p></div>
+    <p>For dropshipping, <strong>Banij is the merchant of record</strong> (D12, non-negotiable 7): the customer pays a Banij-controlled gateway or selects COD; Banij verifies the payment, controls inventory, fulfilment, courier and COD reconciliation; the partner's <em>earning</em> (commission) is calculated once the order is eligible and credited to the partner's wallet; the partner withdraws from the ERP. "Retail margin" is a commission calculation base, not a separate money path.</p>
+    <div class="callout callout-note"><p><strong>D36 amends D12 for one case.</strong> D12 stands unchanged as <em>Model A</em> (Platform gateway). D36 (2026-11-02) adds <em>Model B</em>: where Admin allows it, a partner may collect a storefront customer's payment into the partner's own gateway account. For that transaction the partner is the payment recipient and Banij recovers its platform receivable from the partner's wallet. The payment direction is frozen on the payment when it is handed to a gateway. Read <a href="decisions.html">Decisions</a> before touching payment code.</p></div>
 
     <h2>Actors and portals</h2>
     <table>
@@ -35,7 +35,7 @@
         <tbody>
             <tr><td>Auth screens (landing = login)</td><td>Everyone</td><td><code>routes/web.php</code>, Fortify</td><td>Guest</td></tr>
             <tr><td>ERP (business panel)</td><td>Partner owner and invited staff</td><td><code>routes/web.php</code> and <code>routes/settings.php</code>, controllers in <code>app/Http/Controllers/Erp</code>, pages <code>resources/js/pages/**</code>. No URL prefix; route names like <code>wallet.show</code>, <code>kyc.create</code></td><td><code>auth</code>, <code>business.activated</code> (allow-list funnel gate), <code>noindex</code></td></tr>
-            <tr><td>Admin panel</td><td>Feriwala platform staff</td><td><code>/admin/*</code>, route names <code>admin.*</code>, controllers in <code>app/Http/Controllers/Admin</code></td><td><code>auth</code>, <code>noindex</code>, <code>two-factor</code>, plus permissions via policies/Gates</td></tr>
+            <tr><td>Admin panel</td><td>Banij platform staff</td><td><code>/admin/*</code>, route names <code>admin.*</code>, controllers in <code>app/Http/Controllers/Admin</code></td><td><code>auth</code>, <code>noindex</code>, <code>two-factor</code>, plus permissions via policies/Gates</td></tr>
             <tr><td>Supplier portal</td><td>Suppliers</td><td><code>/supplier/*</code>, <code>routes/supplier.php</code>, route names <code>supplier.*</code>, controllers in <code>app/Http/Controllers/Supplier</code></td><td>Separate guard <code>auth:supplier</code>; <code>supplier.operational</code> on operational routes</td></tr>
             <tr><td>Mobile app API</td><td>Partners, staff and suppliers on a phone</td><td><code>/api/mobile/v1</code>, <code>routes/mobile.php</code> + <code>routes/mobile/**</code></td><td>Sanctum bearer token, <code>mobile.*</code> gates. See <a href="../api/mobile-api.html">Mobile API</a></td></tr>
             <tr><td>Storefront API</td><td>A partner's storefront installation (server to server)</td><td><code>/api/storefront/v1</code>, <code>routes/api.php</code></td><td>Signed requests, per-website credential, <code>storefront.*</code> middleware. See <a href="../api/storefront-api.html">Storefront API</a></td></tr>
@@ -53,7 +53,7 @@
             <tr><td>Login identity</td><td><code>App\Models\User</code>, <code>identity_status</code></td><td>May this person sign in at all? Gates <em>everything</em>, admin included.</td></tr>
             <tr><td>Commercial workspace</td><td><code>App\Domain\Account\Models\BusinessAccount</code>, <code>AccountStatus</code> (the 22 &sect;5.3 statuses)</td><td>May this business trade? Gates the ERP: wallet, orders, websites.</td></tr>
             <tr><td>Staff of a business</td><td><code>AccountMembership</code>, <code>AccountInvitation</code></td><td>A member belongs to the owner's account and does no KYC or payment of their own.</td></tr>
-            <tr><td>Platform authority</td><td>Roles and permissions (<code>app/Domain/Access</code>, <code>PlatformRole</code>, <code>PermissionCatalogue</code>)</td><td>What a Feriwala staff member may administer.</td></tr>
+            <tr><td>Platform authority</td><td>Roles and permissions (<code>app/Domain/Access</code>, <code>PlatformRole</code>, <code>PermissionCatalogue</code>)</td><td>What a Banij staff member may administer.</td></tr>
             <tr><td>Supplier</td><td><code>App\Domain\Supplier\Models\Supplier</code>, guard <code>supplier</code>, provider <code>suppliers</code></td><td>A wholly separate identity; never converts to or from a <code>User</code>.</td></tr>
         </tbody>
     </table>
@@ -197,7 +197,7 @@ class CreditSettledPayment
     <table>
         <thead><tr><th>Locked area</th><th>Where it is decided</th><th>What it means in code</th></tr></thead>
         <tbody>
-            <tr><td>Merchant of record</td><td>D12, amended by D30, partly superseded by D36</td><td>Feriwala verifies payments and controls fulfilment; Model A / Model B payment directions.</td></tr>
+            <tr><td>Merchant of record</td><td>D12, amended by D30, partly superseded by D36</td><td>Banij verifies payments and controls fulfilment; Model A / Model B payment directions.</td></tr>
             <tr><td>Financial ledger</td><td>&sect;23.2, &sect;36.1</td><td>Append-only ledger; every mutation is a locked transaction with a ledger entry.</td></tr>
             <tr><td>Payment direction</td><td>D12, D36</td><td>Frozen on the payment when handed to a gateway.</td></tr>
             <tr><td>Storefront separation</td><td>D11, D30, D32; contract <code>05</code></td><td>The ERP is authoritative for catalog, prices, stock, orders, payments, customers and money; storefronts are separate installs behind the frozen v1 API.</td></tr>

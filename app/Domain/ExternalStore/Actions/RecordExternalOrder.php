@@ -39,7 +39,7 @@ use Illuminate\Database\UniqueConstraintViolationException;
  *     merged.
  *
  * The lines are the store's snapshot at import and are not rewritten.
- * Nothing here touches Feriwala's own orders, payments, stock or wallet.
+ * Nothing here touches Banij's own orders, payments, stock or wallet.
  */
 class RecordExternalOrder
 {

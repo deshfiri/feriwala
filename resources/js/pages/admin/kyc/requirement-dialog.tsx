@@ -38,7 +38,7 @@ type Props = {
     defaultBatch: string | null;
     /** Packages a rule may name. Empty until P1-32 builds Package CRUD. */
     packages: SelectOption[];
-    /** The countries Feriwala serves (config/countries.php). */
+    /** The countries Banij serves (config/countries.php). */
     countries: SelectOption[];
 };
 

@@ -83,7 +83,7 @@ class WebsitePolicy
     /**
      * Spend the account's money on it — a setup charge, a renewal (§24).
      *
-     * Deliberately not open to platform staff: Feriwala may suspend a website,
+     * Deliberately not open to platform staff: Banij may suspend a website,
      * but taking money out of a partner's wallet is the partner's own act.
      */
     public function pay(User $user, Website $website): bool

@@ -23,7 +23,7 @@ use Illuminate\Support\Facades\Schema;
  * keeps buckets rather than derived totals (§24.2's own reasoning): `total`
  * is everything ever credited less everything ever debited; `reserved` is
  * money set aside for a withdrawal not yet paid or released; `recovery` is
- * the outstanding amount owed back to Feriwala when a reversal arrived after
+ * the outstanding amount owed back to Banij when a reversal arrived after
  * the money had already been settled and there was not enough available to
  * take it back from directly (P13-23's "controlled debt", never a negative
  * balance). Available balance is `total - reserved - recovery`, worked out

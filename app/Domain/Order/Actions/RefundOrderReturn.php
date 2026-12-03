@@ -252,7 +252,7 @@ class RefundOrderReturn
      */
     protected function openRefund(User $actor, OrderReturn $return, Payment $payment): RefundRequest
     {
-        // The Partner was paid, not Feriwala, so Feriwala has no refund to open (D36).
+        // The Partner was paid, not Banij, so Banij has no refund to open (D36).
         if ($payment->isPartnerOwned()) {
             throw RefundRefused::partnerOwnedPayment();
         }

@@ -23,7 +23,7 @@ use Inertia\Response;
  *
  * The codes and their limits live in {@see VerificationCodes}; this only carries
  * them to and from the person. Nothing is sent on opening the page: a GET that
- * texts somebody is one a prefetch or a reload fires again, at Feriwala's cost,
+ * texts somebody is one a prefetch or a reload fires again, at Banij's cost,
  * so a code goes out only when it is asked for.
  *
  * An identity question, like the email address. Moving the business on once the

@@ -19,7 +19,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 
 /**
- * What Feriwala owes one Supplier for one allocated order line (D25, P13-22).
+ * What Banij owes one Supplier for one allocated order line (D25, P13-22).
  *
  * A claim, never money: it credits no wallet and creates nothing withdrawable.
  * The figures — Supplier, line, offer, price version, quantity, Supplier Rate,

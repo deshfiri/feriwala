@@ -258,7 +258,7 @@ export default function AdminPaymentShow({ payment, logs, manual }: Props) {
                                             {t('payments.manual.reason')}
                                         </Label>
                                         <ReasonTextarea
-                                            context="generic"
+                                            context="payment_manual"
                                             id="manual-reason"
                                             name="reason"
                                             minLength={10}

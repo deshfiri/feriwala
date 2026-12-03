@@ -2,6 +2,7 @@
 
 import { act, fireEvent, render, screen } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { openCards } from '@/test/open-cards';
 import type { WebsiteDetail, WebsiteSummary } from '@/types/website';
 
 const setLayoutProps = vi.fn();
@@ -58,7 +59,6 @@ vi.mock('@inertiajs/react', async () => {
 });
 
 const { default: WebsiteSettings } = await import('./settings');
-const { default: WebsiteCategories } = await import('./categories');
 const { default: WebsiteProducts } = await import('./products');
 
 const money = (amount: string) => ({
@@ -136,7 +136,6 @@ const productProps = {
     website: summary,
     selections: paginator,
     filters: { search: null, status: null, category: null },
-    categories: [],
     statuses: [],
     publishing: { limit: 5, used: 0, remaining: 5 },
 };
@@ -174,6 +173,8 @@ describe('a platform administrator editing a partner’s storefront', () => {
                 }}
             />,
         );
+
+        openCards();
 
         const actions = formActions(container);
 
@@ -219,34 +220,6 @@ describe('a platform administrator editing a partner’s storefront', () => {
             ),
         ).toBe(true);
         expect(setLayoutProps).not.toHaveBeenCalled();
-    });
-
-    it('arranges categories through the admin routes', () => {
-        const { container } = render(
-            <WebsiteCategories
-                scope="admin"
-                website={summary}
-                categories={[
-                    {
-                        id: '01CATEGORY',
-                        name: 'Summer',
-                        slug: 'summer',
-                        position: 1,
-                        is_active: true,
-                        products_count: 2,
-                    },
-                ]}
-            />,
-        );
-
-        const actions = formActions(container);
-
-        expect(actions).toContain('/admin/websites/01WEBSITE/categories');
-        expect(
-            actions.every((action) =>
-                action?.startsWith('/admin/websites/01WEBSITE/categories'),
-            ),
-        ).toBe(true);
     });
 });
 

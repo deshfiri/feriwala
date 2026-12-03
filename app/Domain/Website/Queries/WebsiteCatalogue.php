@@ -2,13 +2,14 @@
 
 namespace App\Domain\Website\Queries;
 
+use App\Domain\Catalog\CatalogImageStore;
+use App\Domain\Catalog\Models\Category;
 use App\Domain\Catalog\Models\Product;
 use App\Domain\Catalog\Models\ProductMedia;
 use App\Domain\Catalog\ProductMediaStore;
 use App\Domain\Package\Models\Package;
 use App\Domain\Website\Data\WebsitePricingTerms;
 use App\Domain\Website\Models\Website;
-use App\Domain\Website\Models\WebsiteCategory;
 use App\Domain\Website\Models\WebsiteProduct;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Pagination\LengthAwarePaginator;
@@ -22,7 +23,7 @@ use Illuminate\Pagination\LengthAwarePaginator;
  * allowed to change it to — and the same terms are re-checked server-side on
  * every save, so the screen showing them is a convenience rather than the rule.
  *
- * Costs are never here. What Feriwala paid for a product is not on any surface
+ * Costs are never here. What Banij paid for a product is not on any surface
  * a partner reads (D12); the bounds are selling-side figures an administrator
  * set.
  */
@@ -41,6 +42,8 @@ class WebsiteCatalogue
     public function __construct(
         protected ResolveWebsitePriceRule $pricing,
         protected ProductMediaStore $media,
+        protected WebsiteCategories $categories,
+        protected CatalogImageStore $images,
     ) {}
 
     /**
@@ -58,13 +61,13 @@ class WebsiteCatalogue
         return WebsiteProduct::query()
             ->where('website_id', $website->id)
             ->with([
-                'product:id,public_id,name,sku,slug,status',
+                'product:id,public_id,name,sku,slug,status,category_id',
+                'product.category:id,public_id,name',
                 'product.media' => fn ($query) => $query->where('type', ProductMedia::TYPE_IMAGE)->orderBy('position')->limit(1),
-                'websiteCategory:id,public_id,name',
             ])
             ->when($status !== null && $status !== '', fn (Builder $query) => $query->where('status', $status))
             ->when($category !== null && $category !== '', fn (Builder $query) => $query
-                ->whereHas('websiteCategory', fn (Builder $inner) => $inner->where('public_id', $category)))
+                ->whereHas('product.category', fn (Builder $inner) => $inner->where('public_id', $category)))
             ->when($search !== '', fn (Builder $query) => $query
                 ->whereHas('product', fn (Builder $inner) => $inner
                     ->where('name', 'ilike', '%'.$search.'%')
@@ -109,9 +112,9 @@ class WebsiteCatalogue
             'marketing_description' => $selection->marketing_description,
             'is_featured' => $selection->is_featured,
             'display_order' => $selection->display_order,
-            'category' => $selection->websiteCategory === null ? null : [
-                'id' => $selection->websiteCategory->public_id,
-                'name' => $selection->websiteCategory->name,
+            'category' => [
+                'id' => $product->category->public_id,
+                'name' => $product->category->name,
             ],
             'terms' => $terms->toArray(),
             'published_at' => $selection->published_at?->toIso8601String(),
@@ -119,24 +122,21 @@ class WebsiteCatalogue
     }
 
     /**
-     * The storefront's own arrangement.
+     * The categories its products bring with them, in the catalogue's order.
      *
      * @return array<int, array<string, mixed>>
      */
     public function categories(Website $website): array
     {
-        return WebsiteCategory::query()
-            ->where('website_id', $website->id)
-            ->arranged()
-            ->withCount('products')
-            ->get()
-            ->map(fn (WebsiteCategory $category) => [
+        return $this->categories->chosen($website)
+            ->map(fn (Category $category) => [
                 'id' => $category->public_id,
                 'name' => $category->name,
                 'slug' => $category->slug,
-                'position' => $category->position,
-                'is_active' => $category->is_active,
-                'products_count' => (int) ($category->getAttribute('products_count') ?? 0),
+                'position' => (int) $category->getAttribute('position'),
+                'is_active' => $category->isAvailable(),
+                'image_url' => $this->images->url($category->image_path),
+                'products_count' => (int) $category->getAttribute('products_count'),
             ])
             ->all();
     }

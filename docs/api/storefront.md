@@ -5,10 +5,12 @@ The API a partner's website uses to read the catalogue and place orders (`/api/s
 There are no tokens. Every request is signed with the website's credential:
 
 ```
-Authorization: Feriwala-HMAC-SHA256 Credential=<key_id>, Signature=<hex>
-X-Feriwala-Timestamp: <unix seconds>
-X-Feriwala-Nonce: <uuid v4>
+Authorization: Banij-HMAC-SHA256 Credential=<key_id>, Signature=<hex>
+X-Banij-Timestamp: <unix seconds>
+X-Banij-Nonce: <uuid v4>
 ```
+
+The earlier names (`Feriwala-HMAC-SHA256`, `X-Feriwala-*`) are still accepted from stores not updated yet, and webhooks carry both names. The signed content does not depend on the names.
 
 The signature is `HMAC-SHA256(secret, canonical_request)`, where the canonical request is the method, the path plus sorted query string, the timestamp, the nonce and the hex SHA-256 of the raw body, one per line. HTTPS is required. A timestamp more than 300 seconds from server time, or a nonce seen in the last 600 seconds, answers `401`. Each credential carries scopes (`catalog:read`, `inventory:read`, `orders:read`, `orders:write`, `customers:write`, `returns:write`); a call outside them answers `403`. The credential identifies the website, so no call names one.
 
@@ -25,3 +27,37 @@ Flat Taka. Amounts are in the additive `amount` field as a decimal string. The l
 ## Rate limits
 
 Separate budgets for reads, writes and other calls, per credential and per website. A `429` carries `Retry-After`.
+
+## Messages
+
+`POST /messages` (`customers:write`, idempotent) sends email or SMS for the website, so the storefront needs no mail server or SMS gateway of its own. Two kinds only:
+
+- `{"type":"password_reset","to":{"email"|"mobile"},"name","url","expires_minutes","locale"}` sends the reset link to the customer who asked: by email, or by SMS (under the `storefront_password_reset` switch). `url` must be on the website's own address, or the call answers `422 url_not_this_website`.
+- `{"type":"contact_message","from":{"name","email","phone"},"subject","message","locale"}` is kept in Banij (the shop reads it under its website's *Contact messages*) and emailed to the website's `contact_email` when it has one, with the customer as the reply-to. The answer's `channel` is `email`, or `stored` when there was no address to send it to.
+
+`202 {"status":"accepted","channel":"email"|"sms"|"stored"}` means queued, not delivered. Each recipient gets at most 5 messages an hour from one website, and a website can forward 30 contact messages an hour; past that, the call answers `429 too_many_messages`. SMS switched off answers `409 channel_unavailable`.
+
+## Site content kept in Banij
+
+`GET /site` also carries (additive): `branding.favicon_url`; `pages` — `about` (the website's own text) and `privacy_policy`, `terms_of_service`, `delivery_return_policy`, each `{"en", "bn"}`: one wording for every website, set by Banij staff under *Settings → Storefront policies*, rich text as cleaned HTML (`p`, `br`, `strong`/`b`, `em`/`i`, `u`, `h2`–`h4`, `ul`/`ol`/`li`, `a` with an http(s), mailto, tel or `/path` address, `blockquote`, `hr`; nothing else, no attributes but `href`) with `:shop` and `:contact` for the storefront to fill in, null for its standard text — a page saved earlier as plain text comes back as paragraphs, and a storefront should clean it again before printing it; and `social` — `{network: https address}` for `facebook`, `messenger`, `instagram`, `youtube`, `tiktok`, `whatsapp`, `x`, `linkedin`, `pinterest`, `telegram`. `branding.slides` — the home page slider, shown slides only, in the shop's order: each `{image_url, link_url, title}` (the picture is 1280 × 400; `link_url` may be null; `title` is the picture's alt text, null for none); ten at most, and an empty list means the storefront shows `banner_url` as before. Adding, changing, arranging or removing a slide sends `website.updated`. `branding.about_html` — the shop's About text with its formatting, cleaned HTML of the same kind as the policies (null for none; `branding.about` and `pages.about` stay plain words, for storefronts that print text); clean it again before printing it. `GET /categories` lists Banij's categories that hold a product on sale on the website, each with its `image_url` (or null) and `parent` (`{id, slug, name}` or null). Saving the policies sends every website `website.updated`.
+
+Webhooks: new stores are registered at `https://<shop>/webhooks/banij-api`; stores connected earlier keep `https://<shop>/webhook/banij-api` or `https://<shop>/webhooks/feriwala` (never rewritten). Every storefront answers both addresses with the same signed payload and the same `X-Banij-*` signature headers.
+
+## Cancelling an order
+
+`POST /orders/{order}/cancellation` (`orders:write`, idempotent) is the customer cancelling on the storefront, any time before dispatch. Stock held for the order is released. An unpaid order answers with `status: "cancelled"`; a paid one with `status: "refund_pending"`, where the refund process takes over. Once dispatched it answers `409 order_not_cancellable` and follows the return process instead.
+
+## Marketing and conversion tracking
+
+Each website sets up Google, Meta and TikTok under *Websites → Marketing & tracking*. Server-side tokens (GA4 API secret, Conversions API token, Events API token) stay encrypted in Banij; no storefront call ever returns one.
+
+- `GET /site` carries `tracking`: `consent_mode` (`granted`|`ask`), `cod_purchase_trigger` (`placed`|`confirmed`|`delivered`), and for each platform the shop switched on, its public ids and switches only — `google {gtm_container_id, sgtm_url, ga4_measurement_id, ads_conversion_id, ads_conversion_label, search_console_verification, browser_tags: gtag|gtm, enhanced_conversions, feed, server_events}`, `meta {pixel_id, domain_verification, browser_tags: pixel|gtm, feed, server_events}`, `tiktok {pixel_id, browser_tags, feed, server_events}`.
+- `POST /orders` takes an optional `tracking` object: the visit behind the order — `page_url`, `landing_url`, `referrer`, `consent {ad_storage, analytics_storage, ad_user_data, ad_personalization: granted|denied}`, `client {ip, user_agent, fbp, fbc, ttp, ttclid, ga_client_id, ga_session_id, gclid, gbraid, wbraid, fbclid}`, `utm {source, medium, campaign, term, content}`. Unknown keys are dropped.
+- `POST /tracking/events` (`catalog:read`, own rate class `tracking`): up to 25 browser events `{event, event_id, event_time, currency, value, search_term, items[{id, name, price, quantity}], user{em, em_google, ph, ph_e164, external_id: SHA-256 hex}}` plus a shared `context` (as above). Only `view_item, search, add_to_wishlist, add_to_cart, begin_checkout, add_payment_info, sign_up, contact, generate_lead` are taken; they go to Meta's Conversions API and TikTok's Events API with the browser's `event_id` (deduplicated there), never to GA4. `202 {"queued": n}`.
+- `POST /tracking/feeds` `{platform, item_count}`: the storefront's product feed was fetched; shown as the feed's sync status.
+
+Order conversions are sent by Banij from the order itself: `purchase` once per order (online: when paid; cash on delivery: at the shop's trigger), event id `purchase.{storefront_order_reference}` — the one the storefront's browser tag uses — plus `order_confirmed`, `order_dispatched`, `order_delivered`, `order_cancelled`, `order_returned`, and GA4 `refund` when a purchased order is cancelled or refunded. Google Ads offline click conversions are served as a CSV at `/tracking/{website}/google-ads-offline.csv?key=…` for a scheduled upload.
+
+**Payment hub (D41, additive).** When Banij's payment hub is on, an online order's `payment.redirect_url` (and the payment-session answer's `redirect_url` / `payment_url`) is a Banij link `https://<banij>/pay/{token}` — follow it as before; it redirects to the gateway. The payment-session answer also carries `payment_id`, `payment_status`, `expires_in`; the order payload `payment.id` and `payment.status`. `GET /payments/{payment}` (`orders:read`) answers one payment's status, scoped to the website. New webhook events: `payment.pending`, `payment.confirmed`, `payment.failed`, `payment.cancelled`, `payment.expired`, `payment.refunded`, `payment.partially_refunded` (`data`: `order_id`, `payment_id`, `payment_method`, `payment_status`, `gateway`, `amount`, `currency`, `order{id, reference, storefront_order_reference}`) — hints; read the order back before showing it paid. With the hub on, `checkout.gateways` in `GET /site` is empty: the customer chooses only *Online payment*. Full details: `docs/api/payment-hub.md`.
+
+**Cancellation reason (additive).** `POST /orders/{order}/cancellation` takes an optional `reason`: one of `changed_mind`, `ordered_by_mistake`, `found_better_price`, `delivery_too_slow`, `wrong_item_or_size`, `payment_problem`, `other` (`StorefrontCancellationReason`). It is written into the order's cancellation record for staff. Any other value is ignored, never refused; a request without one cancels exactly as before.

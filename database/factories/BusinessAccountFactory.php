@@ -14,7 +14,7 @@ use Illuminate\Support\Str;
  *
  * The commercial lifecycle lives here, not on {@see UserFactory} (D23). A test
  * that wants an activated trader asks for an activated *account*; one that wants
- * a Feriwala staff member asks for a user and gives them no account at all.
+ * a Banij staff member asks for a user and gives them no account at all.
  *
  * Every state a gate turns on has a name, because a default that quietly
  * satisfies the gate under test is how a broken gate passes its own suite.

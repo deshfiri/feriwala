@@ -132,7 +132,7 @@ class DemoSeeder extends Seeder
     }
 
     /**
-     * Feriwala's own staff — no business account between them (D23).
+     * Banij's own staff — no business account between them (D23).
      */
     protected function platformStaff(): void
     {

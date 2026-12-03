@@ -3,7 +3,11 @@
 namespace App\Http\Controllers\Api\Storefront\V1;
 
 use App\Domain\Account\Exceptions\ResendTooSoon;
+use App\Domain\Billing\Enums\PaymentStatus;
+use App\Domain\Billing\PaymentLinkTokens;
+use App\Domain\Billing\StorefrontPaymentHub;
 use App\Domain\Location\Queries\DeliveryAreas;
+use App\Domain\Order\Actions\CancelStoreOrder;
 use App\Domain\Order\Actions\CancelUnpaidOrder;
 use App\Domain\Order\Actions\ConfirmCodOrder;
 use App\Domain\Order\Actions\InitiateOrderPayment;
@@ -12,15 +16,20 @@ use App\Domain\Order\Actions\SendCodConfirmationCode;
 use App\Domain\Order\Data\WebsiteOrderSubmission;
 use App\Domain\Order\Enums\OrderSource;
 use App\Domain\Order\Enums\OrderStatus;
+use App\Domain\Order\Enums\StorefrontCancellationReason;
 use App\Domain\Order\Enums\UnpaidOrderCancellation;
 use App\Domain\Order\Exceptions\ConfirmationCodesExhausted;
 use App\Domain\Order\Exceptions\OrderRefused;
+use App\Domain\Order\Exceptions\StoreOrderRefused;
 use App\Domain\Order\Exceptions\WebsiteOrderRefused;
 use App\Domain\Order\Models\Order;
 use App\Domain\Order\Queries\WebsiteOrderPayload;
 use App\Domain\Website\Api\StorefrontError;
 use App\Domain\Website\Data\WebsiteCustomerDetails;
+use App\Domain\Website\Models\OrderTrackingContext;
 use App\Domain\Website\Models\Website;
+use App\Domain\Website\Tracking\Actions\TrackOrderLifecycle;
+use App\Domain\Website\Tracking\VisitorContext;
 use App\Integrations\Payment\Exceptions\GatewayUnavailable;
 use App\Support\Concurrency\Exceptions\LockTimeout;
 use App\Support\Localization\MobileNumber;
@@ -28,6 +37,7 @@ use App\Support\Money\Currency;
 use App\Support\Money\DecimalAmount;
 use App\Support\Money\Money;
 use App\Support\Money\Rules\DecimalAmountRule;
+use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Http\JsonResponse;
@@ -54,9 +64,13 @@ class OrderController extends StorefrontController
         protected SendCodConfirmationCode $confirmationCodes,
         protected InitiateOrderPayment $sessions,
         protected CancelUnpaidOrder $cancellations,
+        protected CancelStoreOrder $storeCancellations,
         protected WebsiteOrderPayload $payload,
         protected MobileNumber $mobiles,
         protected DeliveryAreas $areas,
+        protected TrackOrderLifecycle $lifecycle,
+        protected StorefrontPaymentHub $hub,
+        protected PaymentLinkTokens $links,
     ) {}
 
     public function store(Request $request): JsonResponse
@@ -90,17 +104,37 @@ class OrderController extends StorefrontController
             return $this->invalid($request, ['shipping_address.area_id' => ['No such delivery area.']]);
         }
 
+        // The visit behind the order, for its conversions (additive, optional). Kept
+        // before the order exists, so the order's first events already have it.
+        $context = VisitorContext::normalise($input['tracking'] ?? null);
+
+        if ($context !== []) {
+            OrderTrackingContext::query()->updateOrCreate(
+                ['website_id' => $website->id, 'storefront_order_reference' => (string) $input['storefront_order_reference']],
+                ['context' => $context],
+            );
+        }
+
         try {
             [$order, $placed] = $this->orders->handle($website, $this->submission($request, $input, $mobile));
         } catch (WebsiteOrderRefused $refused) {
             return $this->refused($request, $refused);
         }
 
+        if ($placed) {
+            OrderTrackingContext::query()
+                ->where('website_id', $website->id)
+                ->where('storefront_order_reference', (string) $input['storefront_order_reference'])
+                ->update(['order_id' => $order->id]);
+
+            $this->lifecycle->placed($order);
+        }
+
         // Cash on delivery opens no gateway session: it is confirmed by the
         // customer and collected on delivery (§28).
-        $redirect = $placed && ! $order->isCashOnDelivery() ? $this->openSession($order) : null;
+        $opened = $placed && ! $order->isCashOnDelivery() ? $this->openPayment($order) : null;
 
-        return $this->orderResponse($this->payload->for($order, $redirect), $placed ? 201 : 200);
+        return $this->orderResponse($this->payload->for($order, $opened['url'] ?? null), $placed ? 201 : 200);
     }
 
     public function index(Request $request): JsonResponse
@@ -150,9 +184,9 @@ class OrderController extends StorefrontController
             return $this->notFound($request);
         }
 
-        $redirect = $this->openSession($record);
+        $opened = $this->openPayment($record);
 
-        if ($redirect === null) {
+        if ($opened === null) {
             return StorefrontError::respond(
                 $request,
                 409,
@@ -161,7 +195,16 @@ class OrderController extends StorefrontController
             );
         }
 
-        return new JsonResponse(['redirect_url' => $redirect]);
+        $payment = $record->refresh()->payment;
+
+        // `redirect_url` as always; the rest is additive (D41).
+        return new JsonResponse([
+            'redirect_url' => $opened['url'],
+            'payment_url' => $opened['url'],
+            'payment_id' => $payment?->public_id,
+            'payment_status' => $payment?->status->value,
+            'expires_in' => $opened['expires_in'],
+        ]);
     }
 
     /**
@@ -235,18 +278,32 @@ class OrderController extends StorefrontController
             return $this->notFound($request);
         }
 
+        // Why the customer cancelled, when the shop asked (additive, optional):
+        // one of a fixed list; anything else is not refused, just not kept.
+        $why = StorefrontCancellationReason::tryFrom(is_string($request->input('reason')) ? $request->input('reason') : '');
+
         try {
-            $cancelled = $this->cancellations->handle($record, UnpaidOrderCancellation::ByStorefront);
+            $cancelled = $this->cancellations->handle($record, UnpaidOrderCancellation::ByStorefront, internalNote: $why?->sentence());
         } catch (OrderRefused|LockTimeout) {
             $cancelled = false;
         }
 
-        if (! $cancelled && $record->refresh()->status !== OrderStatus::Cancelled) {
+        // Past waiting for payment or its code, but not yet dispatched: the
+        // customer may still cancel. A paid order goes to Refund pending.
+        if (! $cancelled && ! in_array($record->refresh()->status, [OrderStatus::Cancelled, OrderStatus::RefundPending], true)) {
+            try {
+                [, $cancelled] = $this->storeCancellations->byStorefront($record, $why);
+            } catch (StoreOrderRefused|LockTimeout) {
+                $cancelled = false;
+            }
+        }
+
+        if (! $cancelled && ! in_array($record->refresh()->status, [OrderStatus::Cancelled, OrderStatus::RefundPending], true)) {
             return StorefrontError::respond(
                 $request,
                 409,
                 'order_not_cancellable',
-                'This order can no longer be cancelled. A paid order is refunded, not cancelled.',
+                'This order can no longer be cancelled: it has been dispatched. It follows the return process instead.',
             );
         }
 
@@ -372,6 +429,44 @@ class OrderController extends StorefrontController
      * An unreachable gateway never fails an order that has already been taken:
      * the stock is held, the window is open, and the storefront asks again.
      */
+    /**
+     * Where to send the customer to pay: through the payment hub (D41), a
+     * Banij `/pay/{token}` link — no gateway is contacted until it is opened;
+     * otherwise, and always for a Partner's own gateway (D36), a gateway
+     * session opened now, as before.
+     *
+     * @return array{url: string, expires_in: int|null}|null null when the order has no payment that can be opened
+     */
+    protected function openPayment(Order $order): ?array
+    {
+        $payment = $order->payment;
+
+        if ($this->hub->enabled() && $payment !== null && ! $payment->isPartnerOwned()) {
+            $payable = $order->status === OrderStatus::PaymentPending
+                && in_array($payment->status, [PaymentStatus::Draft, PaymentStatus::Initiated], true)
+                && $payment->expires_at !== null
+                && $payment->expires_at->isFuture();
+
+            if (! $payable) {
+                return null;
+            }
+
+            $link = $this->links->issue($order, $payment);
+
+            return ['url' => $link['url'], 'expires_in' => max(0, (int) CarbonImmutable::now()->diffInSeconds($link['expires_at'], false))];
+        }
+
+        $url = $this->openSession($order);
+
+        if ($url === null) {
+            return null;
+        }
+
+        $expiresAt = $order->refresh()->payment?->expires_at;
+
+        return ['url' => $url, 'expires_in' => $expiresAt === null ? null : max(0, (int) CarbonImmutable::now()->diffInSeconds($expiresAt, false))];
+    }
+
     protected function openSession(Order $order): ?string
     {
         try {
@@ -467,6 +562,7 @@ class OrderController extends StorefrontController
             'coupon_code' => ['nullable', 'string', 'max:64'],
             'customer_note' => ['nullable', 'string', 'max:1000'],
         ],
+            VisitorContext::rules('tracking'),
             $money('items.*.unit_price'),
             $money('totals.subtotal'),
             $money('totals.discount'),

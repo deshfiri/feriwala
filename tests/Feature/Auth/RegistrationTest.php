@@ -34,7 +34,7 @@ test('registration screen names the account an invitation came from', function (
 });
 
 test('new users can register', function () {
-    // Feriwala registration also requires a mobile number and explicit
+    // Banij registration also requires a mobile number and explicit
     // acceptance of the terms and privacy policy (§5.2).
     $response = $this->post(route('register.store'), [
         'name' => 'Test User',

@@ -146,7 +146,7 @@ return [
         'payment_method' => 'Paid by :method',
         'imported_as' => 'First received as :status',
         'by' => 'by :name',
-        'reported_at' => 'Received by Feriwala :date',
+        'reported_at' => 'Received by Banij :date',
         'types' => [
             'order_status' => 'Order status',
             'fulfillment' => 'Fulfilment',
@@ -162,7 +162,7 @@ return [
         ],
         'sources' => [
             'partner' => 'You',
-            'staff' => 'Feriwala staff',
+            'staff' => 'Banij staff',
             'system' => 'System',
             'external_store' => 'Your store',
             'courier' => 'Courier',
@@ -198,7 +198,7 @@ return [
             'placed_at' => 'Placed',
         ],
         'sources' => [
-            'website' => 'Feriwala website',
+            'website' => 'Banij website',
             'wholesale' => 'Wholesale',
             'external' => 'Connected store',
         ],
@@ -921,6 +921,7 @@ return [
             'net_selling' => 'Final selling price (incl. delivery)',
             'product_base_price' => 'Calculated wholesale price (frozen at order)',
             'delivery_charge' => 'Delivery charge (Banij\'s, taken out of the selling price)',
+            'cod_charge' => 'COD charge (1% of the customer\'s payment, cash on delivery only)',
             'partner_profit' => 'Partner profit',
             'banij_receivable' => 'Banij receivable',
             'unproven' => 'A product cost cannot be proven: the profit will wait for review.',

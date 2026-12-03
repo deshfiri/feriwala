@@ -26,6 +26,10 @@ enum SmsEvent: string
     case MobileVerification = 'mobile_verification';
     case SupplierMobileVerification = 'supplier_mobile_verification';
     case CodConfirmation = 'cod_confirmation';
+    case StorefrontPasswordReset = 'storefront_password_reset';
+
+    /** A website telling its customer where their order stands — charged to the shop owner (D42). */
+    case WebsiteOrderUpdate = 'website_order_update';
 
     /**
      * Whether this event carries a one-time code somebody has to type in —

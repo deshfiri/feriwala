@@ -3,7 +3,7 @@
 namespace App\Domain\ExternalStore\Enums;
 
 /**
- * The store platforms Feriwala can connect to (D29).
+ * The store platforms Banij can connect to (D29).
  *
  * Only platforms with a working driver are listed. Another is added with its
  * driver, not before.

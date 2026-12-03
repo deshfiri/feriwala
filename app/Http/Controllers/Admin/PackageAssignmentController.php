@@ -48,7 +48,7 @@ class PackageAssignmentController extends Controller
             ->firstOrFail();
 
         // The package policy, not the account's: this is a decision about what
-        // Feriwala gives away, and it is checked before anything is read.
+        // Banij gives away, and it is checked before anything is read.
         Gate::authorize('assign', $package);
 
         try {

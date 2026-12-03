@@ -125,7 +125,7 @@ class ProcessRefund
             /** @var Payment $payment */
             $payment = Payment::query()->lockForUpdate()->findOrFail($locked->payment_id);
 
-            // Money Feriwala never held cannot go back from Feriwala (D36).
+            // Money Banij never held cannot go back from Banij (D36).
             if ($payment->isPartnerOwned()) {
                 throw RefundRefused::partnerOwnedPayment();
             }
@@ -144,6 +144,11 @@ class ProcessRefund
             // A payment taken from the wallet goes back to the wallet: nothing to
             // ask of a provider, so no driver and no gateway capability.
             $viaWallet = WalletPaymentMethod::is($gateway);
+
+            if (! $viaWallet && ! $this->gateways->isImplemented($gateway)) {
+                throw RefundRefused::gatewayRemoved($gateway);
+            }
+
             $driver = $viaWallet ? null : $this->gateways->driver($gateway);
 
             /*
@@ -209,6 +214,10 @@ class ProcessRefund
             $this->record($payment, $request, $result->outcome->value, $result->raw);
 
             return $this->apply($payment, $request, $result);
+        }
+
+        if (! $this->gateways->isImplemented((string) $request->gateway)) {
+            throw RefundRefused::gatewayRemoved((string) $request->gateway);
         }
 
         $driver = $this->gateways->driver((string) $request->gateway);

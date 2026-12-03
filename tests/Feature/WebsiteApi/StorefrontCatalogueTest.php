@@ -1,21 +1,26 @@
 <?php
 
 use App\Domain\Catalog\Enums\ProductStatus;
+use App\Domain\Catalog\Models\Category;
 use App\Domain\Catalog\Models\Product;
 use App\Domain\Package\Enums\PackageFeature;
+use App\Domain\Website\Actions\SyncWebsiteCatalogue;
 use App\Domain\Website\Enums\WebsiteProductStatus;
 use App\Domain\Website\Enums\WebsiteSyncStatus;
 use App\Domain\Website\Models\Website;
 use App\Domain\Website\Models\WebsiteCategory;
 use App\Domain\Website\Models\WebsiteProduct;
+use App\Domain\Website\Models\WebsiteWebhookEndpoint;
 use App\Support\Money\Currency;
 use App\Support\Money\Money;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
 
 /**
  * A storefront reading what it sells (contract §5.1, §5.2, P5-22).
  *
  * Only this website's published selections, at this website's price, and never
- * a figure that would let the storefront work out what Feriwala paid.
+ * a figure that would let the storefront work out what Banij paid.
  */
 beforeEach(function () {
     $this->account = websiteTestAccount(extra: [
@@ -132,33 +137,129 @@ describe('products', function () {
         $second->assertOk()->assertJsonCount(1, 'data')->assertJsonPath('meta.has_more', false);
     });
 
-    it('places a product in the shop\'s own category where it has one', function () {
-        $category = WebsiteCategory::create([
-            'website_id' => $this->website->id,
-            'name' => 'Eid collection',
-            'slug' => 'eid-collection',
-            'position' => 1,
-        ]);
-
-        $selection = storefrontSelection($this->website, ['website_category_id' => $category->id]);
+    it('files a product under its own Banij category, whatever the shop once chose', function () {
+        $old = WebsiteCategory::create(['website_id' => $this->website->id, 'name' => 'Eid collection', 'slug' => 'eid-collection', 'position' => 1]);
+        $selection = storefrontSelection($this->website, ['website_category_id' => $old->id]);
 
         storefrontCall($this->credential, $this->secret, 'products/'.$selection->product->public_id)
             ->assertOk()
-            ->assertJsonPath('categories.0.slug', 'eid-collection');
+            ->assertJsonCount(1, 'categories')
+            ->assertJsonPath('categories.0.id', $selection->product->category->public_id)
+            ->assertJsonPath('categories.0.slug', $selection->product->category->slug);
+
+        // An old link to the shop's own category still finds what was in it.
+        storefrontCall($this->credential, $this->secret, 'products', ['category' => 'eid-collection'])
+            ->assertOk()
+            ->assertJsonCount(1, 'data');
+        storefrontCall($this->credential, $this->secret, 'products', ['category' => $selection->product->category->slug])
+            ->assertOk()
+            ->assertJsonCount(1, 'data');
     });
 });
 
 describe('categories', function () {
-    it('lists the shop\'s visible categories in its own order', function () {
-        WebsiteCategory::create(['website_id' => $this->website->id, 'name' => 'Second', 'slug' => 'second', 'position' => 2]);
-        WebsiteCategory::create(['website_id' => $this->website->id, 'name' => 'First', 'slug' => 'first', 'position' => 1]);
-        WebsiteCategory::create(['website_id' => $this->website->id, 'name' => 'Hidden', 'slug' => 'hidden', 'position' => 3, 'is_active' => false]);
+    beforeEach(function () {
+        $make = fn (string $name, int $order, ?Category $parent = null) => Category::create([
+            'name' => $name, 'slug' => Str::slug($name), 'sort_order' => $order, 'is_active' => true, 'parent_id' => $parent?->id,
+        ]);
 
-        storefrontCall($this->credential, $this->secret, 'categories')
+        $this->home = $make('Zz Home', 1);
+        $this->kitchen = $make('Zz Kitchen', 5, $this->home);
+        $this->fashion = $make('Aa Fashion', 2);
+        $this->empty = $make('Nothing sold', 0);
+
+        $this->sell = function (Category $category): WebsiteProduct {
+            $selection = storefrontSelection($this->website);
+            $selection->product->forceFill(['category_id' => $category->id])->save();
+
+            return $selection;
+        };
+        $this->slugs = fn () => array_column(storefrontCall($this->credential, $this->secret, 'categories')->assertOk()->json('data'), 'slug');
+    });
+
+    it('shows the categories of the products on sale, in Banij\'s order, with nobody adding them', function () {
+        WebsiteCategory::create(['website_id' => $this->website->id, 'name' => 'Made by the shop', 'slug' => 'made-by-the-shop', 'position' => 1]);
+
+        expect(($this->slugs)())->toBe([]);
+
+        ($this->sell)($this->fashion);
+        $inKitchen = ($this->sell)($this->kitchen);
+        ($this->sell)($this->kitchen);
+
+        expect(($this->slugs)())->toBe(['zz-kitchen', 'aa-fashion']);
+
+        storefrontCall($this->credential, $this->secret, 'categories/zz-kitchen')
             ->assertOk()
-            ->assertJsonCount(2, 'data')
-            ->assertJsonPath('data.0.slug', 'first')
-            ->assertJsonPath('data.1.slug', 'second');
+            ->assertJsonPath('id', $this->kitchen->public_id)
+            ->assertJsonPath('name', 'Zz Kitchen')
+            ->assertJsonPath('position', 1)
+            ->assertJsonPath('image_url', null)
+            ->assertJsonPath('parent.slug', 'zz-home');
+        storefrontCall($this->credential, $this->secret, 'categories/nothing-sold')->assertNotFound();
+        storefrontCall($this->credential, $this->secret, 'categories/made-by-the-shop')->assertNotFound();
+
+        // Taken off sale, its category goes with the last product in it.
+        WebsiteProduct::query()->where('website_id', $this->website->id)
+            ->whereIn('product_id', Product::query()->where('category_id', $this->kitchen->id)->select('id'))
+            ->update(['status' => WebsiteProductStatus::Unpublished->value]);
+
+        expect(($this->slugs)())->toBe(['aa-fashion'])
+            ->and($inKitchen->refresh()->status)->toBe(WebsiteProductStatus::Unpublished);
+
+        $this->fashion->forceFill(['is_active' => false])->save();
+        expect(($this->slugs)())->toBe([]);
+    });
+
+    it('pages through them, and lists what is new since a moment', function () {
+        ($this->sell)($this->kitchen);
+        $later = ($this->sell)($this->fashion);
+
+        $first = storefrontCall($this->credential, $this->secret, 'categories', ['limit' => 1])
+            ->assertOk()
+            ->assertJsonPath('data.0.slug', 'zz-kitchen')
+            ->assertJsonPath('meta.has_more', true);
+
+        storefrontCall($this->credential, $this->secret, 'categories', ['limit' => 1, 'cursor' => $first->json('meta.next_cursor')])
+            ->assertOk()
+            ->assertJsonPath('data.0.slug', 'aa-fashion')
+            ->assertJsonPath('meta.has_more', false);
+
+        Category::query()->toBase()->update(['updated_at' => now()->subMonth()]);
+        WebsiteProduct::query()->toBase()->update(['published_at' => now()->subMonth()]);
+        WebsiteProduct::query()->whereKey($later->id)->toBase()->update(['published_at' => now()]);
+
+        expect(array_column(storefrontCall($this->credential, $this->secret, 'categories', ['updated_since' => now()->subDay()->toIso8601String()])->json('data'), 'slug'))
+            ->toBe(['aa-fashion']);
+    });
+
+    it('tells the storefront once when Banij changes a category it shows', function () {
+        WebsiteWebhookEndpoint::query()->create(['website_id' => $this->website->id, 'url' => 'https://shop.example/webhooks/banij-api', 'secret' => 'secret-for-tests-123456', 'secret_hint' => '3456', 'is_active' => true]);
+        ($this->sell)($this->kitchen);
+
+        Category::query()->toBase()->update(['updated_at' => now()->subMonth()]);
+        $this->website->forceFill(['created_at' => now()->subDay()])->save();
+
+        $told = fn () => DB::table('webhook_deliveries')->where('website_id', $this->website->id)->where('event_type', 'category.updated')->count();
+        $sweep = fn () => app(SyncWebsiteCatalogue::class)->handle($this->website->refresh());
+
+        $sweep();
+        expect($told())->toBe(0);
+
+        $this->kitchen->forceFill(['name' => 'Cooking', 'updated_at' => now()])->save();
+        $sweep();
+        $this->travel(1)->minutes();
+        $sweep();
+        expect($told())->toBe(1);
+
+        // The category above it, and one it sells nothing from.
+        $this->home->forceFill(['sort_order' => 9, 'updated_at' => now()])->save();
+        $sweep();
+        expect($told())->toBe(2);
+
+        $this->travel(1)->minutes();
+        $this->empty->forceFill(['name' => 'Still nothing'])->save();
+        $sweep();
+        expect($told())->toBe(2);
     });
 });
 

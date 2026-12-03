@@ -2,6 +2,7 @@
 
 namespace App\Domain\Order;
 
+use App\Domain\Billing\StorefrontPaymentHub;
 use App\Domain\Kyc\KycRestrictions;
 use App\Domain\Order\Exceptions\WebsiteOrderRefused;
 use App\Domain\Website\CodTerms;
@@ -32,6 +33,7 @@ class WebsiteCheckoutRules
         protected KycRestrictions $kycRestrictions,
         protected PaymentGatewayManager $gateways,
         protected WebsiteAddresses $addresses,
+        protected StorefrontPaymentHub $hub,
     ) {}
 
     /**
@@ -74,24 +76,19 @@ class WebsiteCheckoutRules
             throw WebsiteOrderRefused::codNotAvailable();
         }
 
+        // Switched off for this shop: refused before anything is held (D41).
+        // Whether a gateway can take it is answered where the gateway is chosen,
+        // after the products are checked, as it always was.
+        if ($method === 'online' && ! $this->hub->onlineEnabledFor($website)) {
+            throw WebsiteOrderRefused::paymentMethodUnavailable($method);
+        }
+
         if ($claimedStatus !== null && $claimedStatus !== 'pending') {
             throw WebsiteOrderRefused::paymentUnverified();
         }
 
         if ($returnUrl !== null && ! $this->addresses->allows($website, $returnUrl)) {
             throw WebsiteOrderRefused::returnUrlNotAllowed();
-        }
-    }
-
-    /**
-     * Coupons are not offered on websites yet.
-     *
-     * @throws WebsiteOrderRefused
-     */
-    public function assertNoCoupon(?string $couponCode): void
-    {
-        if ($couponCode !== null && $couponCode !== '') {
-            throw WebsiteOrderRefused::couponNotApplicable($couponCode);
         }
     }
 
@@ -143,9 +140,28 @@ class WebsiteCheckoutRules
     public function paymentMethods(Website $website, Currency $currency): array
     {
         return array_values(array_filter([
-            $this->gateways->availableFor($currency) !== [] ? 'online' : null,
+            $this->onlineOffered($website, $currency) ? 'online' : null,
             $this->codEnabled($website) ? 'cod' : null,
         ]));
+    }
+
+    /**
+     * Whether this website's customers can pay online in `$currency`: the
+     * shop has not switched it off, and a payment can be taken — through the
+     * payment hub, only by its default gateway (no failover, D41); otherwise
+     * by any gateway switched on, as before.
+     */
+    public function onlineOffered(Website $website, Currency $currency): bool
+    {
+        return $this->hub->onlineEnabledFor($website) && $this->canTakeOnline($currency);
+    }
+
+    /** Whether Banij can take an online payment in `$currency` at all right now. */
+    public function canTakeOnline(Currency $currency): bool
+    {
+        return $this->hub->enabled()
+            ? $this->hub->defaultGateway($currency) !== null
+            : $this->gateways->availableFor($currency) !== [];
     }
 
     /**
@@ -156,6 +172,11 @@ class WebsiteCheckoutRules
      */
     public function gatewayChoices(Currency $currency): array
     {
+        // Through the hub the customer chooses "Online payment" only (D41).
+        if ($this->hub->enabled()) {
+            return [];
+        }
+
         return array_values(array_map(fn (string $name): array => [
             'name' => $name,
             'label' => (string) config("payment.gateways.{$name}.label", $name),
@@ -170,6 +191,14 @@ class WebsiteCheckoutRules
      */
     public function gatewayFor(?string $requested, Currency $currency): string
     {
+        // Through the hub it is always the default — a gateway a storefront
+        // still names is not refused, just not used (D41) — and none when the
+        // default cannot take it: never another gateway in its place.
+        if ($this->hub->enabled()) {
+            return $this->hub->defaultGateway($currency)
+                ?? throw WebsiteOrderRefused::paymentMethodUnavailable('online');
+        }
+
         $available = $this->gateways->availableFor($currency);
 
         if ($requested !== null) {

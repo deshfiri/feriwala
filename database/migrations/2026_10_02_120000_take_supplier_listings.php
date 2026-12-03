@@ -14,7 +14,7 @@ use Illuminate\Support\Facades\Schema;
  * an Authorized User reviews it and either connects it to an existing central
  * product, or creates a new one through the existing product architecture —
  * both are application-level actions using the catalogue this migration never
- * touches. §12 continues to hold: only Feriwala creates products.
+ * touches. §12 continues to hold: only Banij creates products.
  *
  * A listing carries one or more **items** — one per proposed variation — so a
  * single request can be partially approved: some variations connected and

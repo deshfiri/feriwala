@@ -12,6 +12,7 @@ use App\Support\Money\Currency;
 use App\Support\Money\Money;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Log;
+use Tests\Support\Gateways\TestPayGateway;
 
 /*
  * Gateway reconciliation (P2-34, §28.1).
@@ -33,12 +34,11 @@ beforeEach(function () {
     $settings->define('payment.sslcommerz.sandbox.store_id', 'payment', SettingType::String, 'store', isEncrypted: true);
     $settings->define('payment.sslcommerz.sandbox.store_password', 'payment', SettingType::String, 'pass', isEncrypted: true);
 
-    // bKash, which publishes no status lookup at all.
-    $settings->define('payment.bkash.mode', 'payment', SettingType::String, 'sandbox');
-
-    foreach (['base_url' => 'https://tokenized.example.test', 'app_key' => 'k', 'app_secret' => 's', 'username' => 'u', 'password' => 'p'] as $key => $value) {
-        $settings->define("payment.bkash.sandbox.{$key}", 'payment', SettingType::String, $value, isEncrypted: true);
-    }
+    // One that publishes no status lookup at all.
+    TestPayGateway::register();
+    $settings->define('payment.testpay.mode', 'payment', SettingType::String, 'sandbox');
+    $settings->define('payment.testpay.sandbox.store_id', 'payment', SettingType::String, 'store', isEncrypted: true);
+    $settings->define('payment.testpay.sandbox.signature_key', 'payment', SettingType::String, 'key', isEncrypted: true);
 
     $this->account = testBusinessAccount(AccountStatus::Active);
 });
@@ -251,12 +251,8 @@ describe('an outage changes nothing', function () {
 
 describe('only providers that can be asked', function () {
     it('skips a provider that publishes no status lookup', function () {
-        /*
-         * bKash has none — its execute call is both the completion and the
-         * answer, and a payment id executes once. Calling something else
-         * instead would be inventing a protocol for somebody else's system.
-         */
-        stalePayment(['gateway' => 'bkash']);
+        // Calling something else instead would be inventing a protocol.
+        stalePayment(['gateway' => 'testpay']);
 
         Http::fake();
 

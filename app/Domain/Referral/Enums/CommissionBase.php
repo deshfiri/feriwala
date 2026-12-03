@@ -9,7 +9,7 @@ use App\Domain\Billing\Enums\AllocationType;
  *
  * Taken from the qualifying payment's own allocations — what was actually
  * charged and paid — and never including tax or a deposit: tax is not
- * Feriwala's revenue, and a deposit is the account's own money held for it. A
+ * Banij's revenue, and a deposit is the account's own money held for it. A
  * discount on the payment is shared across its revenue lines in proportion,
  * and the share is rounded **up**, so the base rounds down and a commission is
  * never calculated on money nobody paid.

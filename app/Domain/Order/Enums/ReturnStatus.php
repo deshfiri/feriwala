@@ -121,7 +121,7 @@ enum ReturnStatus: string implements TransitionableState
     }
 
     /**
-     * Whether the parcel has reached Feriwala — from here nothing is simply
+     * Whether the parcel has reached Banij — from here nothing is simply
      * withdrawn; what is left is a decision about what came back.
      */
     public function hasParcel(): bool

@@ -17,7 +17,7 @@ use Illuminate\Contracts\Translation\Translator;
  * Issues and sends a mobile verification code (§5.1).
  *
  * Sending is throttled: without a cooldown, "resend" becomes a way to send
- * someone dozens of texts, at Feriwala's cost, from a form that needs no login.
+ * someone dozens of texts, at Banij's cost, from a form that needs no login.
  */
 class SendMobileVerificationCode
 {

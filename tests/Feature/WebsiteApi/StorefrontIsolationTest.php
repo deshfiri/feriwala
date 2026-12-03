@@ -4,7 +4,6 @@ use App\Domain\Package\Enums\PackageFeature;
 use App\Domain\Website\Enums\WebsiteProductStatus;
 use App\Domain\Website\Enums\WebsiteSyncStatus;
 use App\Domain\Website\Models\Website;
-use App\Domain\Website\Models\WebsiteCategory;
 use App\Domain\Website\Models\WebsiteProduct;
 use App\Support\Money\Currency;
 use App\Support\Money\Money;
@@ -48,12 +47,7 @@ beforeEach(function () {
     ]);
     websiteTestOwnsSelection($this->theirSelection, 100);
 
-    $this->theirCategory = WebsiteCategory::create([
-        'website_id' => $this->theirs->id,
-        'name' => 'Their category',
-        'slug' => 'their-category',
-        'position' => 1,
-    ]);
+    $this->theirCategory = $this->theirProduct->category;
 });
 
 it('does not list another website\'s products', function () {
@@ -128,7 +122,7 @@ it('never carries a Supplier\'s identity or rate through stock or a product page
 
 it('answers another website\'s category and stock as not found', function () {
     storefrontCall($this->credential, $this->secret, 'categories/'.$this->theirCategory->public_id)->assertNotFound();
-    storefrontCall($this->credential, $this->secret, 'categories/their-category')->assertNotFound();
+    storefrontCall($this->credential, $this->secret, 'categories/'.$this->theirCategory->slug)->assertNotFound();
     storefrontCall($this->credential, $this->secret, 'inventory/'.$this->theirProduct->sku)->assertNotFound();
 
     storefrontCall($this->credential, $this->secret, 'inventory', ['skus' => [$this->theirProduct->sku]])

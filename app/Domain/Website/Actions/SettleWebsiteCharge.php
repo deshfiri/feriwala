@@ -25,7 +25,7 @@ use Illuminate\Database\DatabaseManager;
 /**
  * Pay one website charge out of the account's wallet (§16.2, §24, P5-10).
  *
- * The wallet is the only way these are paid. Feriwala is merchant of record for
+ * The wallet is the only way these are paid. Banij is merchant of record for
  * everything a partner sells (D12) and already holds their balance, so a
  * separate gateway checkout for a hosting charge would be a second money path
  * to reconcile for no gain — a partner tops the wallet up (P2-19) and the
@@ -167,7 +167,7 @@ class SettleWebsiteCharge
      *
      * There is nothing to debit -- the wallet refuses a zero posting, and a
      * paid charge must point at the transaction that paid it -- so it is
-     * waived: Feriwala takes nothing for it. The renewal or build waiting on it
+     * waived: Banij takes nothing for it. The renewal or build waiting on it
      * then goes ahead exactly as it would after a payment.
      */
     protected function waiveNothingOwed(WebsiteCharge $charge, Website $website, ?User $actor): WebsiteCharge

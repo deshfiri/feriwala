@@ -6,11 +6,11 @@ import MoneyAmount from '@/components/money-amount';
 import SectionCard from '@/components/section-card';
 import StatusPill from '@/components/status-pill';
 import { Button } from '@/components/ui/button';
-import { Input } from '@/components/ui/input';
 import { useConfirm } from '@/hooks/use-confirm';
 import { useTranslation } from '@/hooks/use-translation';
 import type { Money } from '@/lib/money';
 import type { StatusTone } from '@/lib/status';
+import ReasonTextarea from '@/components/forms/reason-textarea';
 
 export type StaffCourierData = {
     enabled: boolean;
@@ -280,13 +280,14 @@ export function StaffCourierPanel({ courier }: { courier: StaffCourierData }) {
                         >
                             {t('steadfast.panel.not_booked_action')}
                         </label>
-                        <Input
+                        <ReasonTextarea
+                            context="courier_not_booked"
                             id="steadfast-not-booked-reason"
                             value={notBooked.data.reason}
                             onChange={(event) =>
                                 notBooked.setData('reason', event.target.value)
                             }
-                            placeholder={t('steadfast.panel.not_booked_reason')}
+                            aria-label={t('steadfast.panel.not_booked_reason')}
                             maxLength={500}
                             required
                         />

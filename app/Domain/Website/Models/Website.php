@@ -64,7 +64,11 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
  * @property string|null $contact_email
  * @property string|null $contact_phone
  * @property string|null $contact_address
+ * @property array<string, string>|null $social_links network => address
+ * @property string|null $favicon_path
+ * @property array<string, mixed>|null $tracking_options purchase trigger, consent mode, milestone reporting
  * @property array<string, mixed> $payment_config
+ * @property array<string, mixed>|null $notification_settings what the shop tells its customers, by email and SMS (D42)
  * @property array<string, mixed> $shipping_config
  * @property CarbonImmutable|null $api_connected_at
  * @property CarbonImmutable|null $webhook_connected_at
@@ -85,6 +89,8 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
  * @property-read User|null $createdBy
  * @property-read Collection<int, WebsiteStatusChange> $statusHistory
  * @property-read Collection<int, WebsiteDomain> $domains
+ * @property-read Collection<int, WebsiteSlide> $slides
+ * @property-read Collection<int, WebsiteCoupon> $coupons
  * @property-read Collection<int, WebsiteHosting> $hostings
  * @property-read Collection<int, WebsiteCharge> $charges
  */
@@ -111,7 +117,10 @@ class Website extends Model
             'minimum_balance' => MoneyCast::class,
             'sms_verification_enabled' => 'boolean',
             'lists_whole_catalogue' => 'boolean',
+            'social_links' => 'array',
+            'tracking_options' => 'array',
             'payment_config' => 'array',
+            'notification_settings' => 'array',
             'shipping_config' => 'array',
             'api_connected_at' => 'immutable_datetime',
             'webhook_connected_at' => 'immutable_datetime',
@@ -157,6 +166,42 @@ class Website extends Model
     }
 
     /**
+     * @return HasMany<WebsiteTrackingIntegration, $this>
+     */
+    public function trackingIntegrations(): HasMany
+    {
+        return $this->hasMany(WebsiteTrackingIntegration::class);
+    }
+
+    /**
+     * @return HasMany<WebsiteContactMessage, $this>
+     */
+    public function contactMessages(): HasMany
+    {
+        return $this->hasMany(WebsiteContactMessage::class);
+    }
+
+    /**
+     * The home page slider's pictures, in any order (see WebsiteSlide::scopeArranged).
+     *
+     * @return HasMany<WebsiteSlide, $this>
+     */
+    public function slides(): HasMany
+    {
+        return $this->hasMany(WebsiteSlide::class);
+    }
+
+    /**
+     * The coupons the partner made for this website (D44).
+     *
+     * @return HasMany<WebsiteCoupon, $this>
+     */
+    public function coupons(): HasMany
+    {
+        return $this->hasMany(WebsiteCoupon::class);
+    }
+
+    /**
      * @return HasMany<WebsiteDomain, $this>
      */
     public function domains(): HasMany
@@ -192,7 +237,7 @@ class Website extends Model
     /**
      * The address customers reach this storefront at.
      *
-     * The partner's own domain once there is one, and the subdomain Feriwala
+     * The partner's own domain once there is one, and the subdomain Banij
      * always provides until then — so a website in development still has an
      * address to show, rather than a blank where one will eventually be.
      */

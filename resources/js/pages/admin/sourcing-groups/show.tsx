@@ -233,7 +233,7 @@ export default function SourcingGroupShow({
                                         >
                                             {(field) => (
                                                 <ReasonTextarea
-                                                    context="generic"
+                                                    context="sourcing"
                                                     {...field}
                                                     name="reason"
                                                     required
@@ -334,7 +334,7 @@ export default function SourcingGroupShow({
                                                 {({ processing }) => (
                                                     <>
                                                         <ReasonTextarea
-                                                            context="generic"
+                                                            context="sourcing"
                                                             name="reason"
                                                             required
                                                             className="h-8 w-44"
@@ -424,7 +424,7 @@ export default function SourcingGroupShow({
                                                             </span>
                                                         </span>
                                                         <ReasonTextarea
-                                                            context="generic"
+                                                            context="sourcing"
                                                             name="reason"
                                                             required
                                                             className="h-8 w-48"
@@ -513,7 +513,7 @@ export default function SourcingGroupShow({
                                                 {({ processing }) => (
                                                     <>
                                                         <ReasonTextarea
-                                                            context="generic"
+                                                            context="sourcing"
                                                             name="reason"
                                                             required
                                                             className="h-8 w-44"
@@ -789,7 +789,7 @@ function MappingForm({
                     >
                         {(field) => (
                             <ReasonTextarea
-                                context="generic"
+                                context="sourcing"
                                 {...field}
                                 name="reason"
                                 required

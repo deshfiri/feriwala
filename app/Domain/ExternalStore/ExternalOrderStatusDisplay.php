@@ -3,11 +3,11 @@
 namespace App\Domain\ExternalStore;
 
 /**
- * How a status reported by an external store reads in Feriwala (D29).
+ * How a status reported by an external store reads in Banij (D29).
  *
- * The store's word, translated where Feriwala knows it and shown as the store
+ * The store's word, translated where Banij knows it and shown as the store
  * wrote it where not. It is display only: nothing here maps a store's status
- * onto Feriwala's own order statuses, which these orders never enter.
+ * onto Banij's own order statuses, which these orders never enter.
  */
 final class ExternalOrderStatusDisplay
 {

@@ -8,7 +8,7 @@ use Illuminate\Support\Facades\Schema;
 /**
  * The central product catalogue (§11.1).
  *
- * One row per product master record, owned by Feriwala (§12). Business accounts
+ * One row per product master record, owned by Banij (§12). Business accounts
  * never write here — they select from it for dropshipping and buy from it for
  * wholesale, and both of those are separate tables pointing at this one.
  *
@@ -67,7 +67,7 @@ return new class extends Migration
 
             $table->char('currency_code', 3)->default('BDT');
 
-            // What Feriwala pays. Internal: never sent to a partner, a
+            // What Banij pays. Internal: never sent to a partner, a
             // storefront, or a business account (storefront contract §5.1).
             $table->bigInteger('base_cost_minor')->default(0);
 

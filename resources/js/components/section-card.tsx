@@ -56,7 +56,7 @@ export default function SectionCard({
             {hasHeader && (
                 <CardHeader
                     className={cn(
-                        'flex flex-wrap items-start justify-between gap-x-4 gap-y-3 border-b px-5 py-4',
+                        'flex flex-row flex-wrap items-start justify-between gap-x-4 gap-y-3 border-b px-5 py-4',
                         tone === 'destructive' &&
                             'border-b-danger/25 bg-danger-subtle/60',
                     )}

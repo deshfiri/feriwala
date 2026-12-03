@@ -25,7 +25,7 @@ use Database\Seeders\RolesAndPermissionsSeeder;
 /*
  * The allocation lifecycle (batch §5, §6, §7): staff choose the source, the
  * platform commits to it exactly once, and a Supplier source — and only a
- * Supplier source — makes Feriwala owe something.
+ * Supplier source — makes Banij owe something.
  */
 
 beforeEach(function () {

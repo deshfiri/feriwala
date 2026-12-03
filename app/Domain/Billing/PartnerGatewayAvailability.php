@@ -36,7 +36,7 @@ class PartnerGatewayAvailability
     }
 
     /**
-     * Providers Admin has allowed Partners to configure.
+     * Providers Admin has allowed Partners to configure, without any that Banij has since removed.
      *
      * @return list<string>
      */
@@ -45,7 +45,7 @@ class PartnerGatewayAvailability
         $providers = $this->settings->get(self::PROVIDERS, []);
 
         return is_array($providers)
-            ? array_values(array_filter($providers, fn (mixed $provider) => is_string($provider) && $provider !== ''))
+            ? array_values(array_filter($providers, fn (mixed $provider) => is_string($provider) && $provider !== '' && config("payment.gateways.{$provider}") !== null))
             : [];
     }
 

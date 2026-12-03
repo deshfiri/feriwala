@@ -698,7 +698,7 @@ describe('where an order stands, as the screens read it', function () {
     });
 });
 
-it('does not run anything for an order paid to Feriwala\'s own gateway', function () {
+it('does not run anything for an order paid to Banij\'s own gateway', function () {
     Event::fake([WalletCredited::class]);
     partnerCheckoutEnable(enabled: false);
 

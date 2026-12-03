@@ -121,7 +121,7 @@ class SettlePayment
         }
 
         // A Partner-owned payment is verified with the exact credentials it was
-        // started with, never with Feriwala's and never with the Storefront's
+        // started with, never with Banij's and never with the Storefront's
         // current ones (D36).
         $gateway = $this->partnerGateways->driverFor($payment);
 
@@ -404,7 +404,7 @@ class SettlePayment
         /*
          * The customer paid the Partner's own gateway (D36). Verification proves
          * that; it does not make the order actionable, and it is not a payment
-         * Feriwala received — so none of what follows applies to it.
+         * Banij received — so none of what follows applies to it.
          */
         if ($payment->isPartnerOwned()) {
             $this->applyPartnerPayment($payment);
@@ -461,7 +461,7 @@ class SettlePayment
             /*
              * The only two purposes that put money **into** a wallet (§23.1).
              *
-             * Everything else on this list is money paid *to* Feriwala, and
+             * Everything else on this list is money paid *to* Banij, and
              * crediting a wallet for it would hand back what was just charged.
              */
             PaymentPurpose::WalletDeposit,

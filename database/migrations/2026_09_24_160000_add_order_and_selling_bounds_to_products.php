@@ -11,7 +11,7 @@ use Illuminate\Support\Facades\Schema;
  * Two different audiences. The order quantities bound what a business account
  * may put in one wholesale order (§14). The selling prices are what a partner is
  * told to sell at and the range their own storefront price must stay inside
- * (§15.1) — they are not what Feriwala charges the partner, which is the
+ * (§15.1) — they are not what Banij charges the partner, which is the
  * wholesale price.
  *
  * Every bound is optional except the minimum order quantity, and "no bound" is

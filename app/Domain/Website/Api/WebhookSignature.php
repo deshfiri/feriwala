@@ -21,13 +21,43 @@ namespace App\Domain\Website\Api;
  */
 class WebhookSignature
 {
-    public const HEADER_EVENT = 'X-Feriwala-Event';
+    public const HEADER_EVENT = 'X-Banij-Event';
 
-    public const HEADER_DELIVERY = 'X-Feriwala-Delivery';
+    public const HEADER_DELIVERY = 'X-Banij-Delivery';
 
-    public const HEADER_TIMESTAMP = 'X-Feriwala-Timestamp';
+    public const HEADER_TIMESTAMP = 'X-Banij-Timestamp';
 
-    public const HEADER_SIGNATURE = 'X-Feriwala-Signature';
+    public const HEADER_SIGNATURE = 'X-Banij-Signature';
+
+    /**
+     * The same four values under their earlier names, sent beside the Banij
+     * ones so a storefront not updated yet keeps verifying its webhooks.
+     *
+     * @var array<string, string> Banij name => earlier name
+     */
+    public const LEGACY_HEADERS = [
+        self::HEADER_EVENT => 'X-Feriwala-Event',
+        self::HEADER_DELIVERY => 'X-Feriwala-Delivery',
+        self::HEADER_TIMESTAMP => 'X-Feriwala-Timestamp',
+        self::HEADER_SIGNATURE => 'X-Feriwala-Signature',
+    ];
+
+    /**
+     * Every header under both names.
+     *
+     * @param  array<string, string>  $headers
+     * @return array<string, string>
+     */
+    public static function withLegacyNames(array $headers): array
+    {
+        foreach (self::LEGACY_HEADERS as $name => $legacy) {
+            if (array_key_exists($name, $headers)) {
+                $headers[$legacy] = $headers[$name];
+            }
+        }
+
+        return $headers;
+    }
 
     public const TOLERANCE_SECONDS = 300;
 

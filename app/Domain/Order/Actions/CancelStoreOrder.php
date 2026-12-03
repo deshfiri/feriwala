@@ -10,6 +10,7 @@ use App\Domain\Inventory\StockReservations;
 use App\Domain\Order\Enums\OrderSource;
 use App\Domain\Order\Enums\OrderStatus;
 use App\Domain\Order\Enums\OrderStatusChangeSource;
+use App\Domain\Order\Enums\StorefrontCancellationReason;
 use App\Domain\Order\Exceptions\StoreOrderRefused;
 use App\Domain\Order\Models\Order;
 use App\Domain\Order\Models\OrderHoldReservation;
@@ -34,6 +35,8 @@ use Illuminate\Database\DatabaseManager;
  *   refund process takes over — this never refunds anything itself.
  * - **A Partner may cancel only while the order is still Pending.** Once it is
  *   being processed, packed or packed-and-waiting, cancelling needs staff.
+ * - **The customer may cancel on the storefront until dispatch** (see
+ *   {@see byStorefront()}), the same way and with the same stock and money rules.
  */
 class CancelStoreOrder
 {
@@ -46,6 +49,8 @@ class CancelStoreOrder
         OrderStatus::ReadyForFulfillment, OrderStatus::Packing, OrderStatus::ReadyForPickup,
     ];
 
+    public const STOREFRONT_REASON = 'Cancelled by the customer on the storefront.';
+
     public function __construct(
         protected StockReservations $reservations,
         protected DatabaseManager $database,
@@ -57,15 +62,20 @@ class CancelStoreOrder
      *
      * @throws StoreOrderRefused
      */
-    public function handle(Order $order, User $actor, string $reason, bool $asPartner = false): array
-    {
+    public function handle(
+        Order $order,
+        ?User $actor,
+        string $reason,
+        bool $asPartner = false,
+        OrderStatusChangeSource $source = OrderStatusChangeSource::Staff,
+    ): array {
         $reason = trim($reason);
 
         if ($reason === '') {
             throw StoreOrderRefused::reasonRequired();
         }
 
-        return $this->database->transaction(function () use ($order, $actor, $reason, $asPartner) {
+        return $this->database->transaction(function () use ($order, $actor, $reason, $asPartner, $source) {
             /** @var Order $locked */
             $locked = Order::query()->lockForUpdate()->findOrFail($order->id);
 
@@ -109,15 +119,31 @@ class CancelStoreOrder
             $locked->moveTo(
                 $paid ? OrderStatus::RefundPending : OrderStatus::Cancelled,
                 new StatusChange(
-                    actorId: $actor->id,
+                    actorId: $actor?->id,
                     reason: $reason,
                     publicNote: $paid ? 'store_orders.notes.cancelled_refund' : 'store_orders.notes.cancelled',
                 ),
-                OrderStatusChangeSource::Staff,
+                $source,
             );
 
             return [$locked, true];
         });
+    }
+
+    /**
+     * The customer cancelling on the storefront (storefront API
+     * `POST orders/{order}/cancellation`): the same rules, any time before
+     * dispatch. A paid order goes to Refund pending, never refunded here.
+     *
+     * @return array{0: Order, 1: bool} the order, and whether this call cancelled it
+     *
+     * @throws StoreOrderRefused
+     */
+    public function byStorefront(Order $order, ?StorefrontCancellationReason $why = null): array
+    {
+        $reason = $why === null ? self::STOREFRONT_REASON : self::STOREFRONT_REASON.' '.$why->sentence();
+
+        return $this->handle($order, null, $reason, false, OrderStatusChangeSource::Storefront);
     }
 
     /**

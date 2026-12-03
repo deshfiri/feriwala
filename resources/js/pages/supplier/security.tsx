@@ -1,10 +1,10 @@
-import { Form, Head } from '@inertiajs/react';
+import EditCard, { EditForm } from '@/components/edit-card';
+import { Head } from '@inertiajs/react';
 import FormField from '@/components/forms/form-field';
 import SubmitButton from '@/components/forms/submit-button';
 import PageContainer from '@/components/page-container';
 import PageHeader from '@/components/page-header';
 import PasswordInput from '@/components/password-input';
-import SectionCard from '@/components/section-card';
 import { useTranslation } from '@/hooks/use-translation';
 import { update } from '@/routes/supplier/security/password';
 
@@ -21,8 +21,16 @@ export default function SupplierSecurity() {
                     description={t('supplier.security.description')}
                 />
 
-                <SectionCard title={t('supplier.fields.password')}>
-                    <Form
+                <EditCard
+                    summary={[
+                        {
+                            label: t('supplier.fields.password'),
+                            value: '••••••••',
+                        },
+                    ]}
+                    title={t('supplier.fields.password')}
+                >
+                    <EditForm
                         {...update.form()}
                         resetOnSuccess
                         options={{ preserveScroll: true }}
@@ -80,8 +88,8 @@ export default function SupplierSecurity() {
                                 </SubmitButton>
                             </>
                         )}
-                    </Form>
-                </SectionCard>
+                    </EditForm>
+                </EditCard>
             </PageContainer>
         </>
     );

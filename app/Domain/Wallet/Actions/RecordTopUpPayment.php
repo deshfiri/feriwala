@@ -21,7 +21,7 @@ use Illuminate\Database\UniqueConstraintViolationException;
  * locking that every other payment gets, rather than a second path that would
  * have to be kept in step with the first.
  *
- * `revenue` is zero, and that is not an oversight. Feriwala keeps nothing
+ * `revenue` is zero, and that is not an oversight. Banij keeps nothing
  * from a top-up: the money becomes the account's own balance. A report summing
  * revenue would otherwise count somebody's deposit as income.
  *

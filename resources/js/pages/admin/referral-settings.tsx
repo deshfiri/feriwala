@@ -1,3 +1,4 @@
+import EditCard, { EditForm } from '@/components/edit-card';
 import { Form, Head, Link } from '@inertiajs/react';
 import { Network } from 'lucide-react';
 import { useState } from 'react';
@@ -168,7 +169,18 @@ export default function ReferralSettings({
                     </p>
                 )}
 
-                <SectionCard
+                <EditCard
+                    canEdit={canManage}
+                    badge={
+                        <StatusPill
+                            tone={enabled ? 'success' : 'neutral'}
+                            label={
+                                enabled
+                                    ? t('referral.settings.on')
+                                    : t('referral.settings.off')
+                            }
+                        />
+                    }
                     title={t('referral.settings.switch_title')}
                     description={t('referral.settings.switch_hint')}
                 >
@@ -186,7 +198,7 @@ export default function ReferralSettings({
                         </p>
 
                         {canManage && (
-                            <Form
+                            <EditForm
                                 {...ReferralSettingsController.toggle.form()}
                                 options={{ preserveScroll: true }}
                                 resetOnSuccess
@@ -251,17 +263,18 @@ export default function ReferralSettings({
                                         )}
                                     </>
                                 )}
-                            </Form>
+                            </EditForm>
                         )}
                     </div>
-                </SectionCard>
+                </EditCard>
 
                 {canManage && (
-                    <SectionCard
+                    <EditCard
+                        adding
                         title={t('referral.settings.open_title')}
                         description={t('referral.settings.open_hint')}
                     >
-                        <Form
+                        <EditForm
                             {...ReferralSettingsController.store.form()}
                             options={{ preserveScroll: true }}
                             className="space-y-6"
@@ -739,8 +752,8 @@ export default function ReferralSettings({
                                     </Button>
                                 </>
                             )}
-                        </Form>
-                    </SectionCard>
+                        </EditForm>
+                    </EditCard>
                 )}
 
                 <SectionCard title={t('referral.settings.versions')}>
@@ -925,7 +938,7 @@ export default function ReferralSettings({
                                                             )}
                                                         </Label>
                                                         <ReasonTextarea
-                                                            context="referral"
+                                                            context="referral_close"
                                                             id={`close-${plan.id}`}
                                                             name="reason"
                                                             minLength={10}

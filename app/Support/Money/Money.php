@@ -11,13 +11,13 @@ use Stringable;
 /**
  * An immutable monetary amount, held as an exact decimal string in major units.
  *
- * Feriwala has no poisha or minor-unit convention at any layer (decision D26):
+ * Banij has no poisha or minor-unit convention at any layer (decision D26):
  * `100` means BDT 100 in a form, a column, an API payload, a calculation and a
  * display alike, and nothing multiplies or divides by 100 to cross a boundary.
  * This object holds `"100.00"`, and the `NUMERIC(19,2)` column behind it holds
  * `100.00`.
  *
- * Every monetary value in Feriwala flows through here, and none of it touches a
+ * Every monetary value in Banij flows through here, and none of it touches a
  * float. Arithmetic is bcmath throughout — `float`, `double`, `round()` and
  * `number_format()` cannot represent 0.10 exactly, and a ledger that must
  * reconcile to the last decimal place cannot tolerate that drift.

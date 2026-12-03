@@ -8,7 +8,7 @@ namespace App\Domain\Website\Enums;
  * A charge is raised **due** and is only ever paid by a wallet debit that
  * carries its own idempotency key, so a charge cannot be paid twice however
  * many times the button is pressed. Waived and cancelled are kept apart:
- * waiving means Feriwala decided not to take the money, cancelling means the
+ * waiving means Banij decided not to take the money, cancelling means the
  * thing being charged for never happened.
  */
 enum WebsiteChargeStatus: string

@@ -1,12 +1,12 @@
-import { Form, Head, Link } from '@inertiajs/react';
+import { Form, Head } from '@inertiajs/react';
 import { useState } from 'react';
 import InputError from '@/components/input-error';
 import MoneyAmount from '@/components/money-amount';
 import OrderTimeline from '@/components/order-timeline';
-import PageContainer from '@/components/page-container';
 import PageHeader from '@/components/page-header';
 import SectionCard from '@/components/section-card';
 import StatusPill from '@/components/status-pill';
+import WebsiteWorkspace from '@/components/website-workspace';
 import { Button } from '@/components/ui/button';
 import { Spinner } from '@/components/ui/spinner';
 import { useTranslation } from '@/hooks/use-translation';
@@ -24,7 +24,14 @@ import type {
 import type { TimelineEntry } from '@/types/stores';
 
 type Props = {
-    website: { id: string; name: string };
+    website: {
+        id: string;
+        name: string;
+        host?: string;
+        status?: string;
+        status_label?: string;
+        unread_messages?: number;
+    };
     order: WebsiteOrderDetail;
     returnable: WebsiteOrderReturnable;
     returns: WebsiteOrderReturn[];
@@ -74,17 +81,14 @@ export default function WebsiteOrder({
         <>
             <Head title={order.reference} />
 
-            <PageContainer>
+            <WebsiteWorkspace website={website} current="orders">
                 <PageHeader
                     title={order.reference}
-                    description={`${website.name} · ${order.storefront_reference ?? ''}`}
-                    actions={
-                        <Button variant="ghost" size="sm" asChild>
-                            <Link href={ordersIndex(website.id)}>
-                                {t('website.orders.title')}
-                            </Link>
-                        </Button>
-                    }
+                    description={order.storefront_reference ?? undefined}
+                    back={{
+                        href: ordersIndex(website.id),
+                        label: t('website.orders.title'),
+                    }}
                 />
 
                 <div className="flex flex-wrap items-center gap-2">
@@ -469,7 +473,7 @@ export default function WebsiteOrder({
                         )}
                     </SectionCard>
                 )}
-            </PageContainer>
+            </WebsiteWorkspace>
         </>
     );
 }

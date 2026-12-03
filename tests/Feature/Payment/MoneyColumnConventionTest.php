@@ -34,7 +34,7 @@ const MONEY_COLUMN_INVENTORY = [
     'coupons' => ['minimum_spend', 'maximum_discount'],
     'deposit_rules' => ['required_initial_deposit', 'minimum_balance', 'required_top_up', 'low_balance_threshold', 'critical_balance_threshold'],
     // External store orders, as the store reported them (D29): display only,
-    // never a Feriwala payment, wallet or ledger amount.
+    // never a Banij payment, wallet or ledger amount.
     'external_order_items' => ['unit_price', 'line_total'],
     'external_orders' => ['subtotal', 'discount', 'shipping_total', 'tax', 'total', 'paid_total'],
     'fee_rules' => ['amount'],
@@ -90,6 +90,7 @@ const MONEY_COLUMN_INVENTORY = [
     'referral_plans' => ['joining_reward_amount', 'joining_reward_cap', 'minimum_qualifying_payment'],
     'referral_qualifying_events' => ['commission_base'],
     'refund_requests' => ['amount'],
+    'sms_messages' => ['charge_amount'],
     'supplier_ledger_entries' => ['debit', 'credit', 'balance_before', 'balance_after', 'reserved_before', 'reserved_after', 'recovery_before', 'recovery_after'],
     'supplier_offer_price_changes' => ['supplier_rate', 'platform_rate'],
     'supplier_offers' => ['supplier_rate', 'platform_rate'],
@@ -105,6 +106,7 @@ const MONEY_COLUMN_INVENTORY = [
     'wallet_transactions' => ['amount', 'platform_credit_amount'],
     'wallets' => ['total', 'platform_credit', 'required_deposit', 'reserved', 'pending', 'hold', 'cod_receivable', 'minimum_balance'],
     'website_charges' => ['amount'],
+    'website_coupons' => ['amount_off', 'min_order_amount', 'max_discount_amount'],
     'website_domains' => ['fee'],
     'website_hostings' => ['fee'],
     'website_product_price_rules' => ['min_price', 'max_price', 'suggested_price'],
@@ -128,6 +130,9 @@ const MONEY_COLUMN_CURRENCY_EXEMPTIONS = [
     // The same shape, for the Client/Partner side: a BusinessAccount's
     // withdrawal overrides bound its own wallet's balance.
     'business_accounts' => "withdrawal overrides bound the account's own wallet, which already carries the currency",
+
+    // The charge names its own currency, beside it.
+    'sms_messages' => 'charge_amount carries charge_currency_code',
 ];
 
 /**

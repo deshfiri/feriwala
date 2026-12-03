@@ -23,6 +23,7 @@ import {
     show,
 } from '@/routes/admin/storefront-profits';
 import type { StorefrontProfitRow } from './index';
+import ReasonTextarea from '@/components/forms/reason-textarea';
 
 type Lot = {
     id: string;
@@ -124,6 +125,30 @@ export default function StorefrontProfitShow({
         [
             t('storefront_profit.fields.cost'),
             profit.cost ? <MoneyAmount amount={profit.cost} /> : '—',
+        ],
+        [
+            t('storefront_profit.partner.fields.delivery'),
+            profit.delivery_charge ? (
+                <MoneyAmount amount={profit.delivery_charge} />
+            ) : (
+                '—'
+            ),
+        ],
+        [
+            t('storefront_profit.partner.fields.cod_charge'),
+            profit.cod_charge ? (
+                <MoneyAmount amount={profit.cod_charge} />
+            ) : (
+                '—'
+            ),
+        ],
+        [
+            t('storefront_profit.partner.fields.payment_method'),
+            profit.payment_method
+                ? t(
+                      `storefront_profit.partner.payment_methods.${profit.payment_method}`,
+                  )
+                : '—',
         ],
         [
             t('storefront_profit.fields.profit'),
@@ -312,7 +337,8 @@ export default function StorefrontProfitShow({
                                         <Label htmlFor="hold-reason">
                                             {t('storefront_profit.hold.reason')}
                                         </Label>
-                                        <Input
+                                        <ReasonTextarea
+                                            context="profit_hold_release"
                                             id="hold-reason"
                                             value={holdForm.data.reason}
                                             onChange={(event) =>
@@ -590,7 +616,8 @@ function CorrectionForm({
                 <Label htmlFor={`reason-${line.id}`}>
                     {t('storefront_profit.correction.reason')}
                 </Label>
-                <Input
+                <ReasonTextarea
+                    context="profit_correction"
                     id={`reason-${line.id}`}
                     value={form.data.reason}
                     onChange={(event) =>

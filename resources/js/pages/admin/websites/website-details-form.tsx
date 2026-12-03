@@ -1,7 +1,6 @@
-import { Form } from '@inertiajs/react';
+import EditCard, { EditForm } from '@/components/edit-card';
 import FormField from '@/components/forms/form-field';
 import Textarea from '@/components/forms/textarea';
-import SectionCard from '@/components/section-card';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Spinner } from '@/components/ui/spinner';
@@ -28,14 +27,31 @@ export default function WebsiteDetailsForm({
 }: {
     website: WebsiteDetail;
 }) {
-    const { t } = useTranslation();
+    const { t, locale } = useTranslation();
+    const when = (value: string | null) =>
+        value ? new Date(value).toLocaleString(locale) : null;
 
     return (
-        <SectionCard
+        <EditCard
+            summary={[
+                { label: t('website.edit.domain'), value: website.domain },
+                {
+                    label: t('website.edit.expires_at'),
+                    value: when(website.lifecycle.expires_at),
+                },
+                {
+                    label: t('website.edit.grace_ends_at'),
+                    value: when(website.lifecycle.grace_ends_at),
+                },
+                {
+                    label: t('website.edit.maintenance_message'),
+                    value: website.lifecycle.maintenance_message,
+                },
+            ]}
             title={t('website.edit.details_title')}
             description={t('website.edit.details_hint')}
         >
-            <Form
+            <EditForm
                 {...WebsiteController.updateDetails.form(website.id)}
                 options={{ preserveScroll: true }}
                 transform={(data) => ({
@@ -122,7 +138,7 @@ export default function WebsiteDetailsForm({
                         </div>
                     </>
                 )}
-            </Form>
-        </SectionCard>
+            </EditForm>
+        </EditCard>
     );
 }

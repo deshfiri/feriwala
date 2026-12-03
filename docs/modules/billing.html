@@ -10,20 +10,20 @@
 <body>
 <main id="doc">
     <h1>Billing and payments</h1>
-    <p class="lead">Billing prices what Feriwala charges (fees, coupons, tax, delivery), records a payment with its itemised components and invoice, settles it against a gateway, and refunds it. It also covers manual settlement, the exchange-rate layer for international gateways, webhook receipt, and the Partner-owned gateway model (D36). The Money API reference is at the end of the page.</p>
+    <p class="lead">Billing prices what Banij charges (fees, coupons, tax, delivery), records a payment with its itemised components and invoice, settles it against a gateway, and refunds it. It also covers manual settlement, the exchange-rate layer for international gateways, webhook receipt, and the Partner-owned gateway model (D36). The Money API reference is at the end of the page.</p>
 
     <div class="callout callout-rule"><p><strong>Rule.</strong> <code>SettlePayment</code> is the only place a payment becomes paid. Every route in (browser return, IPN, reconciliation sweep, manual settlement) lands there or in <code>applyPurpose()</code>. A browser return or webhook body is never evidence: the gateway is asked server to server, every time. Payment status moves only through <code>transitionTo()</code>.</p></div>
 
     <h2>Purpose</h2>
-    <p>Everything a customer or partner pays Feriwala goes through one <code>payments</code> table with child allocations (registration fee, package fee, discount, tax, gateway charge, wallet deposit, goods, delivery and so on, §5.1, §9). The split is the data model: it is what makes a refund of just the package fee, or a report of registration revenue in March, possible.</p>
+    <p>Everything a customer or partner pays Banij goes through one <code>payments</code> table with child allocations (registration fee, package fee, discount, tax, gateway charge, wallet deposit, goods, delivery and so on, §5.1, §9). The split is the data model: it is what makes a refund of just the package fee, or a report of registration revenue in March, possible.</p>
     <ul>
         <li><strong>Applicant / partner</strong> pays an activation, renewal, package change, top-up or wholesale order and reads invoices and receipts.</li>
-        <li><strong>Admin staff</strong> price fees, coupons, tax and delivery; enable gateways and enter credentials; settle by hand; decide and send refunds.</li>
+        <li><strong>Admin staff</strong> price fees, tax and delivery; enable gateways and enter credentials; settle by hand; decide and send refunds.</li>
         <li><strong>Partner</strong> (D36) may configure its own gateway for its Storefront, where Admin allows it.</li>
         <li><strong>System</strong> verifies notifications, reconciles with providers, expires unpaid checkouts, settles refunds.</li>
     </ul>
     <p>Specification: §5.1, §8.2 to §8.4, §9, §26.3, §26.4, §28.1, §36, §42. Decisions: D4 (currency, amended for exchange rates), D12 (merchant of record, Model A), D17 (refundability), D19 (tax, see <a href="tax.html">Tax</a>), D26 (flat Taka), D36 (Partner-owned gateways, Model B).</p>
-    <div class="callout callout-note"><p><strong>Merchant of record.</strong> For dropshipping, Feriwala is merchant of record and partner websites never use their own gateway credentials (D12). D36 adds a second, separately approved payment direction (Model B) for eligible Storefront orders only. Retail margin remains a commission calculation base, not a money path.</p></div>
+    <div class="callout callout-note"><p><strong>Merchant of record.</strong> For dropshipping, Banij is merchant of record and partner websites never use their own gateway credentials (D12). D36 adds a second, separately approved payment direction (Model B) for eligible Storefront orders only. Retail margin remains a commission calculation base, not a money path.</p></div>
 
     <h2>Where it lives</h2>
     <table>
@@ -37,7 +37,7 @@
             <tr><td><code>app/Http/Controllers/Erp/CheckoutController.php</code>, <code>PaymentReturnController.php</code></td><td>Activation checkout and the signed-in return pages.</td></tr>
             <tr><td><code>app/Http/Controllers/Webhook/PaymentWebhookController.php</code>, <code>GatewayReturnController.php</code></td><td>Stateless IPN and browser-post receivers.</td></tr>
             <tr><td><code>app/Http/Controllers/Admin/</code></td><td><code>BillingController</code>, <code>PaymentGatewayController</code>, <code>PaymentLogController</code>, <code>PaymentManualSettlementController</code>, <code>PaymentRefundController</code>, <code>DeliverySettingsController</code>.</td></tr>
-            <tr><td><code>resources/js/pages/admin/</code></td><td><code>billing.tsx</code>, <code>billing-coupons.tsx</code>, <code>billing-tax.tsx</code>, <code>gateways.tsx</code>, <code>payment-switches.tsx</code>, <code>exchange-rates.tsx</code>, <code>payments/index.tsx</code>, <code>payments/show.tsx</code>.</td></tr>
+            <tr><td><code>resources/js/pages/admin/</code></td><td><code>billing.tsx</code>, <code>billing-tax.tsx</code>, <code>gateways.tsx</code>, <code>payment-switches.tsx</code>, <code>exchange-rates.tsx</code>, <code>payments/index.tsx</code>, <code>payments/show.tsx</code>.</td></tr>
             <tr><td><code>lang/en/billing.php</code>, <code>payment.php</code>, <code>payments.php</code>, <code>gateways.php</code> (and <code>lang/bn</code>)</td><td>Strings.</td></tr>
             <tr><td><code>app/Support/Money/</code>, <code>app/Casts/MoneyCast.php</code></td><td>Money API (below).</td></tr>
             <tr><td><code>tests/Feature/Payment/</code></td><td>The billing tests (about 40 files).</td></tr>
@@ -53,7 +53,7 @@
         <dt>Purpose</dt>
         <dd>What a payment is for (<code>PaymentPurpose</code>, §26.3). Decides what settlement unlocks.</dd>
         <dt>Revenue</dt>
-        <dd>The part of a payment that is Feriwala's earning. Excludes wallet deposit, tax, gateway charge and discount. A top-up has revenue zero.</dd>
+        <dd>The part of a payment that is Banij's earning. Excludes wallet deposit, tax, gateway charge and discount. A top-up has revenue zero.</dd>
         <dt>Settled</dt>
         <dd><code>paid</code> or <code>partially_refunded</code> (<code>PaymentStatus::isSettled()</code>). Only settled money releases anything.</dd>
         <dt>IPN</dt>
@@ -65,7 +65,7 @@
         <dt>Platform / Partner ownership</dt>
         <dd><code>GatewayOwnership</code>: whose gateway took the money. Frozen on the payment.</dd>
         <dt>Platform receivable</dt>
-        <dd>Under Model B, Feriwala's share of a Storefront order, collected from the Partner's wallet (D36).</dd>
+        <dd>Under Model B, Banij's share of a Storefront order, collected from the Partner's wallet (D36).</dd>
     </dl>
 
     <h2>Data model</h2>
@@ -140,7 +140,7 @@
             <tr><td><code>SettlePayment</code></td><td>Verify, check, mark paid under lock, then apply the purpose.</td></tr>
             <tr><td><code>SettlePaymentManually</code></td><td>Audited override for a confirmation that never landed.</td></tr>
             <tr><td><code>ReconcileGatewayPayments</code>, <code>ExpireUnpaidPayments</code>, <code>SetPaymentDeadline</code></td><td>Scheduled sweeps and the deadline setting.</td></tr>
-            <tr><td><code>ReserveCoupon</code>, <code>SettleCouponRedemption</code>, <code>ManageCoupons</code></td><td>Coupon slot lifecycle and admin management.</td></tr>
+            <tr><td><code>ReserveCoupon</code>, <code>SettleCouponRedemption</code></td><td>Coupon slot lifecycle. Banij's own coupons are no longer offered (D44): no admin screen, and every code is refused.</td></tr>
             <tr><td><code>RequestRefund</code>, <code>DecideRefund</code>, <code>ProcessRefund</code>, <code>SettleRefund</code>, <code>ApplyRefundReversal</code>, <code>RefundPaymentToWallet</code></td><td>The refund pipeline.</td></tr>
             <tr><td><code>ManageFeeRules</code>, <code>ManageDeliveryChargeRules</code>, <code>SetDeliveryChargeSettings</code></td><td>Rule management (close and reopen, never edit).</td></tr>
             <tr><td><code>ConfigureGateway</code>, <code>TestGatewayConnection</code>, <code>ConfigureExchangeRates</code></td><td>Platform gateways and rates. Credentials encrypted in settings, write-only.</td></tr>
@@ -157,7 +157,7 @@
         <li>Either way <code>SettleGatewayNotification</code> runs. It uses <code>dispatchSync</code> first and falls back to the <code>payments</code> queue with five tries and backoff 30, 120, 600, 1800 seconds. It exits if already settled, and uses <code>WithoutOverlapping</code> per payment.</li>
         <li><code>SettlePayment::handle</code> takes the distributed lock <code>payment:settle:{id}</code> (ttl 30s, wait 10s), re-reads the payment, and returns early if settled.</li>
         <li>A closed payment is still verified: a confirmed success lands in <code>reconciliation_required</code>, nothing activates. An overdue order is cancelled first.</li>
-        <li>Verification: <code>PartnerGatewayResolver::driverFor</code> picks the driver (Feriwala's, or the frozen Partner version), then <code>verify()</code>; the answer is logged to <code>payment_logs</code>.</li>
+        <li>Verification: <code>PartnerGatewayResolver::driverFor</code> picks the driver (Banij's, or the frozen Partner version), then <code>verify()</code>; the answer is logged to <code>payment_logs</code>.</li>
         <li>Checks, in order: <code>belongsToPayment</code> (the gateway's reference matches ours; no other payment already holds this gateway or settlement reference), then <code>matchesAmount(expectedGatewayAmount())</code>. A mismatch is logged critical and marks a live payment failed.</li>
         <li>Inside a transaction, re-read with <code>lockForUpdate</code>, go <code>draft</code> to <code>initiated</code> if needed, then <code>paid</code>, storing reference, settlement reference, <code>settled_amount</code>, <code>gateway_fee</code>, <code>completed_at</code>.</li>
         <li>After commit, <code>applyPurpose()</code> (below). It never fails the settlement: each consequence is wrapped, logged and left for a sweep or an admin.</li>
@@ -199,7 +199,7 @@
     <h3>Flow 4: webhook receipt (<code>PaymentWebhookController</code>)</h3>
     <ol>
         <li>Unknown gateway: 404. On the Partner address (<code>/webhooks/payment/{gateway}/{payment}</code>) the payment must exist, be Partner-owned and of this gateway, or 404; the signature is checked with that payment's frozen version.</li>
-        <li>A driver that cannot verify (EPS, Nagad) is answered 404: no notification from it means anything.</li>
+        <li>A driver that cannot verify is answered 404: no notification from it means anything.</li>
         <li>If the driver signs notifications and the signature is bad: 401 and an inbound log row (<code>refused_signature</code>). Three providers do not sign; they are accepted because a notification only names a payment, and the job asks the gateway.</li>
         <li>Parse with <code>handleCallback</code>; an unreadable body is logged (<code>unreadable</code>) and acknowledged. Resolve the payment (<code>ResolveNotifiedPayment</code>); unknown, a Partner payment on the platform endpoint, or no transaction id: logged and acknowledged.</li>
         <li>Otherwise log <code>queued</code> and call <code>SettleGatewayNotification::now()</code>. Every non-signature outcome returns the same <code>{"message":"Acknowledged."}</code>, so the endpoint cannot be used to ask whether a reference exists or is paid.</li>
@@ -223,7 +223,7 @@
         <li>The payment freezes ownership, funds destination, website and the exact configuration version. From then on <code>PartnerGatewayResolver::driverFor</code> resolves that version for verify, notify, reconcile and refund status. Credentials are never copied into payments, logs or audit; provider HTTP errors are replaced by a generic "could not be reached".</li>
         <li>Settlement of a Partner payment verifies the same way but then does only <code>applyPartnerPayment()</code>: record the collection fact for the order, log <code>partner_payment_verified</code>, dispatch <code>PartnerGatewayPaymentVerified</code>. It does not confirm the order, commit stock, credit a profit, or debit a wallet.</li>
         <li><code>CollectPartnerReceivable</code> (Order domain) then collects the frozen receivable from the Partner's wallet all-or-nothing under the order, collection, payment and wallet locks: platform credit first, one <code>partner_gateway_receivable_debit</code> entry per kind used. A short wallet is not touched; the order is held with <code>partner_wallet_insufficient</code> and the withdrawal path refuses new withdrawals while a live hold exists. A wallet credit (<code>WalletCredited</code>) or the every-minute sweep <code>partner-receivable-collection-sweep</code> releases waiting collections oldest first.</li>
-        <li>Feriwala never records the customer's gross payment as received or refunded in Model B. The standard refund refuses a Partner-owned payment; manual settlement does too.</li>
+        <li>Banij never records the customer's gross payment as received or refunded in Model B. The standard refund refuses a Partner-owned payment; manual settlement does too.</li>
     </ol>
 
     <h2>Entry points</h2>
@@ -239,7 +239,7 @@
             <tr><td><code>webhooks.partner-payment</code></td><td>POST <code>/webhooks/payment/{gateway}/{payment}</code></td><td>same</td><td>same</td></tr>
             <tr><td><code>subscription.invoices.index|show</code>, <code>subscription.receipts.index|show</code></td><td>GET <code>/settings/invoices[/{invoice}]</code>, <code>/settings/receipts[/{payment}]</code></td><td><code>InvoiceController</code>, <code>ReceiptController</code> (routes/settings.php)</td><td>Named under <code>subscription.</code> so the §5.4 allow-list keeps them reachable</td></tr>
             <tr><td><code>admin.billing.index</code></td><td>GET <code>/admin/billing</code></td><td><code>Admin\BillingController</code></td><td><code>payment.view</code>; changes need <code>payment.manage_settings</code></td></tr>
-            <tr><td><code>admin.billing.fee-rules.store|close</code>, <code>.coupons.store|withdraw</code>, <code>.tax-rates.store|close</code>, <code>.tax-rules.store|close</code>, <code>.payment-deadline</code></td><td>POST/DELETE <code>/admin/billing/...</code>; PUT <code>/admin/billing/payment-deadline</code></td><td><code>Admin\BillingController</code></td><td><code>payment.manage_settings</code></td></tr>
+            <tr><td><code>admin.billing.fee-rules.store|close</code>, <code>.tax-rates.store|close</code>, <code>.tax-rules.store|close</code>, <code>.payment-deadline</code></td><td>POST/DELETE <code>/admin/billing/...</code>; PUT <code>/admin/billing/payment-deadline</code></td><td><code>Admin\BillingController</code></td><td><code>payment.manage_settings</code></td></tr>
             <tr><td><code>admin.gateways.index|update|test-connection|toggle|switches</code></td><td>GET, PUT <code>/admin/gateways</code>; POST <code>/gateways/test-connection</code>; PUT <code>/gateways/enabled</code>; GET <code>/settings/payments</code></td><td><code>Admin\PaymentGatewayController</code></td><td>View <code>payment.view</code>; change <code>payment.manage_integrations</code></td></tr>
             <tr><td><code>admin.gateways.exchange-rates</code>, <code>.update</code></td><td>GET, PUT <code>/admin/settings/payments/exchange-rates</code></td><td><code>Admin\PaymentGatewayController</code></td><td>same</td></tr>
             <tr><td><code>admin.payments.index|show</code></td><td>GET <code>/admin/payments[/{payment}]</code></td><td><code>Admin\PaymentLogController</code></td><td><code>payment.view</code></td></tr>
@@ -266,7 +266,7 @@
         <thead><tr><th>Permission</th><th>Allows</th></tr></thead>
         <tbody>
             <tr><td><code>payment.view</code></td><td>Billing screens, gateway list, payment log (<code>BillingSettingsPolicy::canView</code>). Also lets staff see <em>that</em> a Storefront uses a Partner gateway.</td></tr>
-            <tr><td><code>payment.manage_settings</code></td><td>Fees, coupons, tax rates and rules, payment deadline (<code>canManage</code>). Deliberately not <code>package.edit</code>.</td></tr>
+            <tr><td><code>payment.manage_settings</code></td><td>Fees, tax rates and rules, payment deadline (<code>canManage</code>). Deliberately not <code>package.edit</code>.</td></tr>
             <tr><td><code>payment.manage_integrations</code></td><td>Gateway credentials and switches, exchange rates, Partner-gateway availability (<code>canManageGateways</code>). Narrower than pricing: it holds the keys to where money lands.</td></tr>
             <tr><td><code>payment.settle_manually</code></td><td>Manual settlement.</td></tr>
             <tr><td><code>payment.reverse_transaction</code></td><td>Sending an approved refund.</td></tr>
@@ -277,7 +277,7 @@
     <h2>Money, ledger &amp; audit effects</h2>
     <ul>
         <li>Amounts are <code>Money</code> in <code>NUMERIC(19,2)</code>. A payment's <code>amount</code> is always the Taka the payer owes; foreign figures sit in <code>charge_amount</code> / <code>settled_amount</code> with their own currency columns.</li>
-        <li>Billing itself writes no ledger entry for a gateway payment into Feriwala's revenue. Ledger effects are: wallet credit for deposit and top-up (key <code>payment:{reference}</code>), the refund wallet reversal (<code>refund_debit</code>) or wallet credit (<code>order_refund_credit</code>), and under Model B the receivable debit (<code>partner_gateway_receivable_debit</code>).</li>
+        <li>Billing itself writes no ledger entry for a gateway payment into Banij's revenue. Ledger effects are: wallet credit for deposit and top-up (key <code>payment:{reference}</code>), the refund wallet reversal (<code>refund_debit</code>) or wallet credit (<code>order_refund_credit</code>), and under Model B the receivable debit (<code>partner_gateway_receivable_debit</code>).</li>
         <li>Audit actions: <code>billing.payment_settled_manually</code>, <code>billing.refund_requested</code>, <code>billing.refund_approved</code>, <code>billing.refund_rejected</code>, <code>billing.refund_processed</code>, <code>billing.fee_rule_created</code> / <code>_closed</code>, <code>billing.coupon_created</code> / <code>_withdrawn</code>, <code>billing.delivery_charge_rule_created</code> / <code>_closed</code>, <code>billing.payment_deadline_set</code>, <code>payment.gateway_configured</code>, <code>payment.gateway_enabled</code> / <code>_disabled</code>, <code>payment.gateway_connection_tested</code>, <code>payment.exchange_rates_updated</code>, <code>payment.partner_gateway_configured</code>, <code>payment.partner_gateway_disabled</code>, <code>payment.partner_gateways_availability_changed</code>.</li>
         <li>Idempotency: <code>payments.idempotency_key</code> (unique) for recording; <code>refund:{public id}</code> for refunds; <code>payment:settle:{id}</code> lock and <code>payment:notification:{id}</code> job overlap key for settlement.</li>
         <li>Logs: <code>payment</code> channel (90 days) for critical events; <code>payment_logs</code> table for the per-payment trail, redacted by <code>PaymentLogRedactor</code> (§42: no passwords, tokens, secrets, full credentials, unmasked personal data).</li>
@@ -295,7 +295,7 @@
         <thead><tr><th>Key</th><th>Purpose</th></tr></thead>
         <tbody>
             <tr><td><code>config/payment.php</code>: <code>queue</code> (env <code>PAYMENT_QUEUE</code>, default <code>payments</code>), <code>webhook_rate_limit</code> (env <code>PAYMENT_WEBHOOK_RATE_LIMIT</code>, default 120)</td><td>Settlement queue and IPN throttle.</td></tr>
-            <tr><td><code>config/payment.php</code> <code>gateways</code></td><td>Keys: sslcommerz (enabled by default), eps, surjopay, amarpay, bkash, nagad, stripe, paypal (disabled by default). <code>enabled</code> is only the shipped default; the live switch is a setting. Credentials are never in config: they are encrypted in the settings table under separate sandbox and live keys (<code>payment.gateways.*</code>). Env <code>PAYMENT_SSLCOMMERZ_ENABLED</code> and <code>PAYMENT_SSLCOMMERZ_SANDBOX_HOST</code> exist for a local stub.</td></tr>
+            <tr><td><code>config/payment.php</code> <code>gateways</code></td><td>Keys: sslcommerz (enabled by default), eps (disabled by default). <code>enabled</code> is only the shipped default; the live switch is a setting. Credentials are never in config: they are encrypted in the settings table under separate sandbox and live keys (<code>payment.gateways.*</code>). Env <code>PAYMENT_SSLCOMMERZ_ENABLED</code> and <code>PAYMENT_SSLCOMMERZ_SANDBOX_HOST</code> exist for a local stub.</td></tr>
             <tr><td>Setting <code>billing.payment_deadline_hours</code></td><td>Opt-in checkout window, 1 to 720 hours; stamped onto each payment at creation.</td></tr>
             <tr><td>Setting <code>billing.gateway_charge_percent</code></td><td>Passes a gateway charge on to the payer (activation and renewal quotes).</td></tr>
             <tr><td>Setting <code>billing.registration_fee</code></td><td>Legacy fallback when no fee rule exists.</td></tr>
@@ -398,7 +398,7 @@
             <tr><td><code>ProcessRefundTest</code>, <code>RefundabilityTest</code></td><td>Refunds.</td></tr>
             <tr><td><code>ExchangeRateConversionTest</code>, <code>SettlementCurrencyTest</code></td><td>FX.</td></tr>
             <tr><td><code>PartnerGateway*Test</code> (Configuration, Checkout, Verification, ProviderSupport)</td><td>D36.</td></tr>
-            <tr><td>One file per provider (<code>Stripe</code>, <code>PayPal</code>, <code>Bkash</code>, <code>Nagad</code>, <code>Eps</code>, <code>SslCommerz</code>, <code>SurjoPay</code>, <code>AmarPay</code> plus <code>EpsSettlementTest</code>)</td><td>Drivers.</td></tr>
+            <tr><td>One file per provider (<code>Eps</code>, <code>SslCommerz</code> plus <code>EpsSettlementTest</code>)</td><td>Drivers.</td></tr>
             <tr><td><code>MoneyColumnConventionTest</code>, <code>tests/Unit/Support/Money/*</code></td><td>Flat-Taka guards.</td></tr>
         </tbody>
     </table>

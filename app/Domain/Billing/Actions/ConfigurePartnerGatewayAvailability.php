@@ -18,7 +18,7 @@ use Illuminate\Auth\Access\AuthorizationException;
  * Admin decides whether Partners may use their own gateway, and which providers (D36).
  *
  * Behind `payment.manage_integrations`, the permission that already guards
- * Feriwala's own gateway credentials. Turning the feature off, or taking a
+ * Banij's own gateway credentials. Turning the feature off, or taking a
  * provider off the list, stops **new** configuration and **new** payment
  * attempts. It never touches a payment already made.
  */

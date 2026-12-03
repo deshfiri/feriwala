@@ -14,8 +14,7 @@ use Illuminate\Http\Request;
 /**
  * One payment gateway (§26).
  *
- * EPS, SSLCommerz, SurjoPay, AmarPay, bKash, Nagad, Stripe, and PayPal all
- * implement this. Adding a gateway is one class plus a config entry — the core
+ * SSLCommerz and EPS implement this (D43). Adding a gateway is one class plus a config entry — the core
  * payment flow never changes (D7).
  *
  * Four rules every implementation must hold to:
@@ -27,7 +26,7 @@ use Illuminate\Http\Request;
  *      activated and no wallet credited on a redirect alone.
  *   3. **Never throw for a declined payment.** A decline is a result. Only
  *      genuine faults — an unreachable gateway, a malformed response — throw.
- *   4. **Declare only what the provider actually does.** The eight providers do
+ *   4. **Declare only what the provider actually does.** Providers do
  *      not offer the same operations, and a driver that pretends otherwise ends
  *      with a screen offering a button that calls an endpoint nobody has. What
  *      is not in {@see capabilities()} is refused rather than attempted, and a

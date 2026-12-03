@@ -20,11 +20,6 @@ import AdminWebsiteProductController from '@/actions/App/Http/Controllers/Admin/
 import WebsiteProductController from '@/actions/App/Http/Controllers/Erp/WebsiteProductController';
 import type { WebsiteSelection } from '@/types/website';
 
-type Category = { id: string; name: string };
-
-const selectClass =
-    'border-input bg-background focus-visible:ring-ring h-9 w-full rounded-lg border px-3 text-sm focus-visible:ring-2 focus-visible:outline-none disabled:opacity-50';
-
 /**
  * An instant as a `datetime-local` value, in the browser's own time.
  */
@@ -63,14 +58,12 @@ export default function WebsiteSelectionDialog({
     scope = 'partner',
     websiteId,
     row,
-    categories,
     onClose,
 }: {
     /** Saves through the admin route when platform staff are editing for a partner. */
     scope?: 'partner' | 'admin';
     websiteId: string;
     row: WebsiteSelection;
-    categories: Category[];
     onClose: () => void;
 }) {
     const { t } = useTranslation();
@@ -96,7 +89,6 @@ export default function WebsiteSelectionDialog({
         promotion_starts_at: toLocalInput(row.promotion_starts_at),
         promotion_ends_at: toLocalInput(row.promotion_ends_at),
         promo_title: row.promo_title ?? '',
-        website_category_id: row.category?.id ?? '',
         display_order: String(row.display_order),
         is_featured: row.is_featured,
         marketing_description: row.marketing_description ?? '',
@@ -115,9 +107,6 @@ export default function WebsiteSelectionDialog({
                   promotion_ends_at: toInstant(data.promotion_ends_at),
               }),
         ...(locked('promo_title') ? {} : { promo_title: data.promo_title }),
-        ...(locked('website_category')
-            ? {}
-            : { website_category_id: data.website_category_id }),
         ...(locked('display_order')
             ? {}
             : { display_order: data.display_order }),
@@ -175,7 +164,6 @@ export default function WebsiteSelectionDialog({
         starts: `selection-starts-${row.id}`,
         ends: `selection-ends-${row.id}`,
         title: `selection-title-${row.id}`,
-        category: `selection-category-${row.id}`,
         order: `selection-order-${row.id}`,
         description: `selection-description-${row.id}`,
     };
@@ -374,44 +362,6 @@ export default function WebsiteSelectionDialog({
                                     />
                                     <InputError
                                         message={form.errors.promo_title}
-                                    />
-                                </div>
-
-                                <div className="grid gap-1.5">
-                                    <Label htmlFor={ids.category}>
-                                        {t('website.products.category')}
-                                    </Label>
-                                    <select
-                                        id={ids.category}
-                                        name="website_category_id"
-                                        value={form.data.website_category_id}
-                                        onChange={(event) =>
-                                            form.setData(
-                                                'website_category_id',
-                                                event.target.value,
-                                            )
-                                        }
-                                        className={selectClass}
-                                        disabled={locked('website_category')}
-                                    >
-                                        <option value="">
-                                            {t(
-                                                'website.products.uncategorised',
-                                            )}
-                                        </option>
-                                        {categories.map((category) => (
-                                            <option
-                                                key={category.id}
-                                                value={category.id}
-                                            >
-                                                {category.name}
-                                            </option>
-                                        ))}
-                                    </select>
-                                    <InputError
-                                        message={
-                                            form.errors.website_category_id
-                                        }
                                     />
                                 </div>
 

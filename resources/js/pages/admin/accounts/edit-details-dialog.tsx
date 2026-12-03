@@ -168,7 +168,7 @@ export default function EditDetailsDialog({
                                     {t('account.edit_details.reason')}
                                 </Label>
                                 <ReasonTextarea
-                                    context="account"
+                                    context="account_details"
                                     id="details-reason"
                                     name="reason"
                                     rows={3}

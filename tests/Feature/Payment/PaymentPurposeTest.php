@@ -104,7 +104,7 @@ it('issues the invoice when the payment is recorded for everything but a wholesa
 });
 
 it('credits a wallet for exactly two of them', function () {
-    // Everything else is money paid *to* Feriwala, and crediting a wallet for
+    // Everything else is money paid *to* Banij, and crediting a wallet for
     // one of those would hand back what was just charged (§23.1).
     $crediting = array_values(array_filter(
         PaymentPurpose::cases(),

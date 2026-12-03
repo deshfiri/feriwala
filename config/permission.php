@@ -111,7 +111,7 @@ return [
          */
 
         /*
-         * Feriwala scopes staff roles to an Account (decision D1, D2). The
+         * Banij scopes staff roles to an Account (decision D1, D2). The
          * column is named for the Account rather than the starter kit's Team,
          * which is being renamed as part of P1-64.
          */

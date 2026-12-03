@@ -11,7 +11,7 @@ use RuntimeException;
  * The `reason` is for staff and logs. It never reaches a Client, a Partner or a
  * Storefront: they are told only that the item cannot be ordered right now,
  * because which Supplier is behind it, and why that offer failed, is
- * Feriwala's own business. And it is a refusal, never a redirect — no other
+ * Banij's own business. And it is a refusal, never a redirect — no other
  * Supplier is ever silently tried in its place.
  */
 class SupplierAllocationRefused extends RuntimeException

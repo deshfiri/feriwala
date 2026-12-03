@@ -58,7 +58,7 @@ class PaymentWebhookController extends Controller
 
     /**
      * @param  string|null  $payment  the payment's public id, on the address a Partner's
-     *                                provider is given (D36); absent on Feriwala's own
+     *                                provider is given (D36); absent on Banij's own
      */
     public function __invoke(
         Request $request,
@@ -79,7 +79,7 @@ class PaymentWebhookController extends Controller
          * only the payment says whose credentials can check its signature. Anything
          * that is not a Partner-owned payment of this very gateway is answered as
          * an unknown gateway, and the signature is checked with the payment's
-         * frozen version — never with Feriwala's credentials, never with the
+         * frozen version — never with Banij's credentials, never with the
          * Storefront's current ones.
          */
         $partnerPayment = null;
@@ -101,9 +101,8 @@ class PaymentWebhookController extends Controller
         }
 
         /*
-         * A provider that cannot confirm a payment cannot be told one arrived.
-         * EPS and Nagad rest here — no capabilities, so no notification from
-         * them means anything and none is accepted.
+         * A provider that cannot confirm a payment cannot be told one arrived,
+         * so no notification from it is accepted.
          */
         if (! $driver->supports(GatewayCapability::Verify)) {
             return response()->json(['message' => 'Unknown gateway.'], 404);
@@ -112,11 +111,10 @@ class PaymentWebhookController extends Controller
         /*
          * The signature, where there is one.
          *
-         * Three of the eight providers do not sign their notifications, and for
-         * two of those that is documented behaviour rather than an omission —
-         * shurjoPay's own guidance is to verify through its API on receiving
-         * one. Refusing those outright would throw away a settlement path the
-         * provider designed.
+         * Some providers do not sign their notifications, by design: they expect
+         * the merchant to verify through their API on receiving one. Refusing
+         * those outright would throw away a settlement path the provider
+         * designed.
          *
          * What makes accepting them safe is that a notification has never been
          * evidence here. Signed or not, it only says *which* payment to look at;
@@ -159,7 +157,7 @@ class PaymentWebhookController extends Controller
         }
 
         // On a Partner's address the payment is the one the address names, and the
-        // notification has to name it too. On Feriwala's own, a Partner-owned
+        // notification has to name it too. On Banij's own, a Partner-owned
         // payment is not notifiable at all: its signature was checked with
         // credentials that mean nothing for it.
         $payment = $partnerPayment !== null
@@ -252,7 +250,7 @@ class PaymentWebhookController extends Controller
     /**
      * Check the signature without letting a driver fault read as a pass.
      *
-     * PayPal verifies by asking PayPal, so this can fail for reasons that have
+     * Some providers verify by being asked, so this can fail for reasons that have
      * nothing to do with the notification. Any of them mean the same thing: not
      * verified.
      */

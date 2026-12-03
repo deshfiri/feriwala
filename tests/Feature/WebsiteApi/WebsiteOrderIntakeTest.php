@@ -525,10 +525,13 @@ describe('taking the order', function () {
             ->and($this->stock->refresh()->reserved)->toBe(0);
     });
 
-    it('never believes a payment the storefront says is done, and has no cash on delivery yet', function () {
+    it('never believes a payment the storefront says is done, and takes no cash on delivery where the shop switched it off', function () {
         websiteOrderSubmit(['payment' => ['method' => 'online', 'status' => 'paid', 'gateway_reference' => 'SSLCZ_TXN_1']])
             ->assertStatus(422)
             ->assertJsonPath('error.code', 'payment_unverified');
+
+        // Cash on delivery is on by default (426824e5); this shop has switched it off.
+        $this->website->forceFill(['payment_config' => ['cod' => ['enabled' => false]]])->save();
 
         websiteOrderSubmit(['payment' => ['method' => 'cod']])
             ->assertStatus(422)
@@ -717,7 +720,7 @@ describe('reading back and cancelling (contract §5.3, §6.1.2)', function () {
         expect(WebhookDelivery::query()->where('event_type', WebhookEvent::OrderCancelled->value)->count())->toBe(1);
     });
 
-    it('refuses to cancel an order that has been paid', function () {
+    it('cancels a paid order into a refund rather than refusing it, before dispatch', function () {
         websiteOrderSubmit()->assertCreated();
         $order = websiteTestOrders()->sole();
 
@@ -727,7 +730,7 @@ describe('reading back and cancelling (contract §5.3, §6.1.2)', function () {
 
         storefrontCall($this->credential, $this->secret, 'orders/'.$order->public_id.'/cancellation', method: 'POST', overrides: [
             'headers' => ['Idempotency-Key' => (string) Str::uuid()],
-        ])->assertStatus(409)->assertJsonPath('error.code', 'order_not_cancellable');
+        ])->assertOk()->assertJsonPath('status', OrderStatus::RefundPending->value);
     });
 });
 
@@ -972,7 +975,8 @@ describe('the checkout quote (P2 H1–H3)', function () {
             ->assertJsonPath('data.delivery.basis', 'area')
             ->assertJsonPath('data.delivery.area.code', 'outside_dhaka')
             ->assertJsonPath('data.items.0.availability.reservable', true)
-            ->assertJsonPath('data.payment.methods', ['online']);
+            // Cash on delivery is on unless the shop switches it off (426824e5).
+            ->assertJsonPath('data.payment.methods', ['online', 'cod']);
 
         $body = websiteOrderBody(websiteOrderFromQuote($quote));
 
@@ -1074,6 +1078,8 @@ describe('the checkout quote (P2 H1–H3)', function () {
     });
 
     it('answers cash on delivery the way placement does', function () {
+        $this->website->forceFill(['payment_config' => ['cod' => ['enabled' => false]]])->save();
+
         websiteOrderQuote(['payment_method' => 'cod'])
             ->assertStatus(422)
             ->assertJsonPath('error.code', 'payment_method_unavailable');
@@ -1095,7 +1101,7 @@ describe('the checkout quote (P2 H1–H3)', function () {
 
         websiteOrderQuote($body)->assertStatus($status)->assertJsonPath('error.code', $code);
     })->with([
-        'a coupon' => [fn () => null, ['coupon_code' => 'EID10'], 422, 'coupon_not_applicable'],
+        'a coupon the shop does not have' => [fn () => null, ['coupon_code' => 'EID10'], 422, 'coupon_not_applicable'],
         'a website not taking orders' => [fn ($test) => $test->website->forceFill(['status' => WebsiteStatus::Maintenance])->save(), [], 409, 'website_not_accepting_orders'],
         'an unknown product' => [fn () => null, ['items' => [['sku' => 'NO-SUCH-SKU', 'quantity' => 1]]], 422, 'product_unavailable'],
         'too many of one product' => [fn ($test) => $test->selection->product->forceFill(['max_order_quantity' => 1])->save(), [], 422, 'quantity_not_allowed'],

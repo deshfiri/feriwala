@@ -985,7 +985,7 @@ export default function AdminOrder({
                                             {t('orders.admin.reason')}
                                         </Label>
                                         <ReasonTextarea
-                                            context="order"
+                                            context="order_cancel"
                                             id="cancel-reason"
                                             name="reason"
                                             rows={3}

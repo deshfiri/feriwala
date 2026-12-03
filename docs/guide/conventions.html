@@ -13,7 +13,7 @@
     <p class="lead">The non-negotiables explained: why each exists, which class enforces it, and what a correct change looks like. Followed by the everyday coding conventions, where files go, and the lang rules. If a rule here seems wrong for your task, raise it; do not route around it.</p>
 
     <h2>1. Money is flat Taka, never a float</h2>
-    <p><strong>Why.</strong> A ledger that must reconcile to the last paisa cannot tolerate float drift (0.10 has no exact binary form). Feriwala previously used a minor-unit (poisha) convention; D26 withdrew it. <code>100</code> now means BDT 100 at every layer and nothing multiplies or divides by 100 to cross a boundary.</p>
+    <p><strong>Why.</strong> A ledger that must reconcile to the last paisa cannot tolerate float drift (0.10 has no exact binary form). Banij previously used a minor-unit (poisha) convention; D26 withdrew it. <code>100</code> now means BDT 100 at every layer and nothing multiplies or divides by 100 to cross a boundary.</p>
     <table>
         <thead><tr><th>Piece</th><th>Class / file</th><th>Role</th></tr></thead>
         <tbody>
@@ -79,7 +79,7 @@ $total = $line-&gt;unit_price-&gt;multipliedBy($quantity)-&gt;minus($discount);
     <div class="callout callout-warn"><p><strong>Gotcha.</strong> Concurrency tests live in <code>tests/Feature/Concurrency/**</code> and have their own rules in <code>.ai/rules/concurrency.md</code>. Run only one Pest suite at a time against a schema; <code>RefreshDatabase</code> drops every table and two runs deadlock. See <a href="testing.html">Testing</a>.</p></div>
 
     <h2>4. Statuses move through <code>transitionTo()</code></h2>
-    <p><strong>Why.</strong> Feriwala has very large status sets (22 account, 28+ order, 14 website...). Declaring legal moves beside the states stops a Refunded order being dragged back to Processing.</p>
+    <p><strong>Why.</strong> Banij has very large status sets (22 account, 28+ order, 14 website...). Declaring legal moves beside the states stops a Refunded order being dragged back to Processing.</p>
     <ul>
         <li><code>App\Support\StateMachine\TransitionableState</code> is the interface status enums implement: <code>transitionsTo(): array</code>, <code>label(): string</code>, <code>isTerminal(): bool</code>.</li>
         <li><code>App\Concerns\HasStateMachine</code> gives the model <code>currentState()</code>, <code>canTransitionTo()</code>, <code>transitionTo()</code> and <code>availableTransitions()</code>. An illegal move throws <code>IllegalStateTransition</code>. <code>transitionTo()</code> does <strong>not</strong> persist; the caller saves it inside the same transaction as the ledger entries and history. A model with several independent lifecycles (an order's status and its fulfilment status) passes the <code>$attribute</code> explicitly.</li>
@@ -132,7 +132,7 @@ $order-&gt;transitionWithHistory(OrderStatus::Confirmed, new StatusChange(actorI
 
     <h2>7. Merchant of record and payment direction</h2>
     <ul>
-        <li>For dropshipping, Feriwala verifies payment, controls inventory, fulfilment, courier and COD reconciliation, and credits the partner's earning to the wallet (D12). Retail margin is a commission calculation base, not a separate money path.</li>
+        <li>For dropshipping, Banij verifies payment, controls inventory, fulfilment, courier and COD reconciliation, and credits the partner's earning to the wallet (D12). Retail margin is a commission calculation base, not a separate money path.</li>
         <li><strong>Webhooks never decide money.</strong> <code>PaymentWebhookController</code> records the message, queues <code>SettleGatewayNotification</code>, acknowledges identically for every non-signature outcome, and the job asks the gateway directly. <code>Billing\Actions\SettlePayment</code> is the only thing that decides a payment was made.</li>
         <li><strong>D36 caveat.</strong> Where Admin allows it, a partner-owned gateway (Model B) may receive the customer's payment; the partner's credentials are a separate, versioned, encrypted store, and a payment points at the exact version it started with. This is a recorded amendment, not a loophole: do not add partner-gateway paths outside the D36 design. Credentials of any gateway never appear in logs (<code>RecordAuditLog::REDACTED</code> and per-driver redaction).</li>
     </ul>

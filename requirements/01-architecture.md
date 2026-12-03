@@ -49,8 +49,8 @@ app/
     Backup/
     Access/         # roles, permissions, policies
   Integrations/
-    Payment/        # contract + Eps, SslCommerz, SurjoPay, AmarPay, Bkash, Nagad, Stripe, PayPal
-    Sms/            # contract + BulkSmsBd, NovaSms, SslCommerzSms, Twilio
+    Payment/        # contract + Eps, SslCommerz (D43)
+    Sms/            # contract + GenNet (D42)
     Courier/        # contract + drivers
   Support/          # money, idempotency, locks, state machines, shared casts/rules
   Http/
@@ -184,9 +184,9 @@ interface PaymentGateway {
   row + one seeder line. No core changes. Same for `SmsProviderManager`, `CourierProviderManager`.
 - Credentials live in a table, **encrypted at rest**, with sandbox/live sets and an enable toggle.
 - **Payment direction (D12, amended by D36).** A payment is collected in one of two directions, frozen
-  on the payment when it is handed to a gateway: **Platform** (Feriwala's gateway; Feriwala is merchant
+  on the payment when it is handed to a gateway: **Platform** (Banij's gateway; Banij is merchant
   of record) or **Partner** (the Partner's own gateway; the Partner is the payment recipient and
-  Feriwala recovers its receivable from the Partner's Wallet). A Partner's credentials are a separate,
+  Banij recovers its receivable from the Partner's Wallet). A Partner's credentials are a separate,
   versioned, encrypted store; a payment points at the exact version it started with and is verified and
   reconciled with that, never with the Storefront's current settings.
 - Every driver call is logged (request/response, secrets redacted per §42).

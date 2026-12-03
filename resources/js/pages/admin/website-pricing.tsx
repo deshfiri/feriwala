@@ -1,3 +1,4 @@
+import EditCard, { EditForm } from '@/components/edit-card';
 import { Form, Head } from '@inertiajs/react';
 import { Scale } from 'lucide-react';
 import ConfirmButton from '@/components/confirm/confirm-button';
@@ -8,7 +9,6 @@ import MoneyAmount from '@/components/money-amount';
 import MoneyInput from '@/components/money-input';
 import PageContainer from '@/components/page-container';
 import PageHeader from '@/components/page-header';
-import SectionCard from '@/components/section-card';
 import EmptyState from '@/components/states/empty-state';
 import StatusPill from '@/components/status-pill';
 import { Button } from '@/components/ui/button';
@@ -179,11 +179,12 @@ export default function WebsitePricing({
                     description={t('website.pricing.description')}
                 />
 
-                <SectionCard
+                <EditCard
+                    adding
                     title={t('website.pricing.open_title')}
                     description={t('website.pricing.open_hint')}
                 >
-                    <Form
+                    <EditForm
                         {...WebsitePricingController.store.form()}
                         options={{ preserveScroll: true }}
                         className="space-y-4"
@@ -324,8 +325,8 @@ export default function WebsitePricing({
                                 </Button>
                             </>
                         )}
-                    </Form>
-                </SectionCard>
+                    </EditForm>
+                </EditCard>
 
                 <DataTable
                     columns={columns}

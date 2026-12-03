@@ -14,9 +14,9 @@ must be raised for approval _before_ implementation, because they affect the who
 Repurpose the starter kit's Teams as **staff management under one Account**.
 
 - Business layer renames Team → **Account / Organization**.
-- The registered, activated Feriwala user is the **Account Owner**. 🔒
+- The registered, activated Banij user is the **Account Owner**. 🔒
 - Staff are sub-users under the same Account, with **their own login credentials**.
-- Staff are **not** separate Feriwala business accounts. 🔒
+- Staff are **not** separate Banij business accounts. 🔒
 - Package **Staff Limit** caps how many staff an owner may add.
 - Staff access is governed by roles and permissions.
 - **Remove `{current_team}` from authenticated ERP URLs**; resolve account context from session.
@@ -100,7 +100,7 @@ The original D5 specified Docker/Sail with PostgreSQL 16 and Redis 7. Two findin
 2. **You chose native over Docker** on 2026-09-01: "no docker need, build everything in this wsl".
 
 **Redis is therefore pinned to 8, not 7**, across development, CI, and `compose.yaml`. Redis 8 is
-backward compatible with everything Feriwala uses it for — cache, sessions, queues, rate limiting,
+backward compatible with everything Banij uses it for — cache, sessions, queues, rate limiting,
 temporary tokens, and locks. A pin the development machine cannot satisfy is not a pin; it is a
 divergence waiting to cause a bug that only appears in one environment.
 
@@ -133,12 +133,12 @@ stateless, and no local-only persistent files are introduced.
 
 ## D6 — Brand & visual direction (was Q6)
 
-Existing Feriwala logo and brand identity as the foundation.
+Existing Banij logo and brand identity as the foundation.
 
-- Neutral grey / off-white SaaS surface; **Feriwala orange** as the single primary accent;
+- Neutral grey / off-white SaaS surface; **Banij orange** as the single primary accent;
   near-black for primary text and navigation; restrained colour overall.
 - Clean, professional, data-focused. Quality references: Stripe Dashboard, Shopify Admin.
-- **Custom Feriwala design system** — must not read as a generic admin template or AI-generated
+- **Custom Banij design system** — must not read as a generic admin template or AI-generated
   dashboard.
 - Compact and data-dense on desktop; comfortable and simplified on mobile.
 - **English default, with a Bangla/English toggle.** SMS templates in both languages.
@@ -212,27 +212,27 @@ certificate. Docker and Caddy are production concerns only; D5 still holds for l
 
 ## D12 — Dropshipping money flow (was A1) 🔒 **the most load-bearing decision in the project** — **AMENDED 2026-10-12 by D30**
 
-> **D30 amends step 4 only.** Feriwala stays merchant of record, and payment verification, COD
+> **D30 amends step 4 only.** Banij stays merchant of record, and payment verification, COD
 > reconciliation, refunds' approval and execution, the ledger, and supplier payables stay with
-> Feriwala. What changes is who runs the **operational** steps of a website order: the owner of the
+> Banij. What changes is who runs the **operational** steps of a website order: the owner of the
 > website may now operate every order that came from their own websites (confirmation, processing,
 > fulfilment, courier, delivery, returns, and asking for a refund), subject to supplier fulfilment
 > ownership. Platform staff keep every capability across all websites. See D30 §7. Not yet built.
 
 > **PARTIALLY SUPERSEDED 2026-11-02 by D36.** D12 stands unchanged as **Model A** (Platform
 > gateway). D36 adds **Model B** (Partner-owned gateway) and supersedes only these parts of D12, for
-> Model B orders only: step 2's "Feriwala-controlled gateway", the rule that "Partner websites must not
+> Model B orders only: step 2's "Banij-controlled gateway", the rule that "Partner websites must not
 > use the partner's own gateway credentials in v1", and "the customer payment is still collected and
-> settled through Feriwala". The text below is the historical decision and is not edited.
+> settled through Banij". The text below is the historical decision and is not edited.
 
-**Feriwala is the merchant of record for dropshipping orders.**
+**Banij is the merchant of record for dropshipping orders.**
 
 Approved flow:
 
 1. Customer orders on a partner's dedicated website.
-2. Customer pays through a **Feriwala-controlled gateway**, or selects COD.
+2. Customer pays through a **Banij-controlled gateway**, or selects COD.
 3. Order syncs to the ERP.
-4. Feriwala controls payment verification, inventory, fulfillment, courier, COD reconciliation.
+4. Banij controls payment verification, inventory, fulfillment, courier, COD reconciliation.
 5. Once eligible, the user's **earning** is calculated.
 6. Earning is credited to the user's wallet.
 7. User withdraws from the ERP.
@@ -243,8 +243,8 @@ Earning may be configured as: fixed commission · percentage commission · produ
 package-specific · **retail margin derived from the permitted selling price** · campaign-specific.
 
 Even when the earning is a retail margin, the **customer payment is still collected and settled
-through Feriwala**, and the calculated earning is then credited to the user's wallet. COD likewise
-flows to Feriwala for courier reconciliation before eligible earnings release.
+through Banij**, and the calculated earning is then credited to the user's wallet. COD likewise
+flows to Banij for courier reconciliation before eligible earnings release.
 
 _Design consequence I am taking from this:_ "retail margin" becomes a **calculation base on the
 commission rule**, not a separate money path. One earnings engine, several calculation bases.
@@ -402,7 +402,7 @@ nothing — no status change, no history row, no audit entry, no subscription ch
 **Approved, not yet implemented.** Amends D1. Supersedes the single-status model on `users`.
 
 The problem it fixes: `users.status` was answering two different questions at once — "may this
-person sign in" and "may this business trade". So a Feriwala staff member had to complete commercial
+person sign in" and "may this business trade". So a Banij staff member had to complete commercial
 KYC, choose a package and pay an activation fee before they could open the admin panel, and an
 invited staff member would have had to do the same to join someone else's workspace.
 
@@ -536,10 +536,10 @@ than being silently rewritten.
 
 ### The two domains
 
-Feriwala now has **two account domains that never merge and never convert into one another**:
+Banij now has **two account domains that never merge and never convert into one another**:
 
 1. **Client/Partner**, exactly as D1 and D23 describe it: one `User` identity, at most one owned
-   `BusinessAccount`, staff as members of it, platform roles for Feriwala staff.
+   `BusinessAccount`, staff as members of it, platform roles for Banij staff.
 2. **Supplier**, wholly new and wholly separate: its own identity model, its own authentication
    guard and session boundary, its own KYC and approval lifecycle, its own portal.
 
@@ -590,9 +590,9 @@ session) without inventing new primitives for problems Laravel already solves:
   procedurally similar on purpose (the same "submit, review, approve/reject/request-correction"
   shape the Client/Partner KYC engine already established) but share no table and no foreign key.
 
-### Product ownership stays with Feriwala
+### Product ownership stays with Banij
 
-D1 and D23 are unaffected: only Feriwala's central catalogue (`App\Domain\Catalog\Models\Product`)
+D1 and D23 are unaffected: only Banij's central catalogue (`App\Domain\Catalog\Models\Product`)
 is ever sold to Client/Partner accounts, and only Admin or an Authorized User creates or publishes a
 product — §12 continues to hold exactly as it always has. A Supplier's **listing request** is a
 proposal that may be connected to an existing central product or used as the basis for Admin to
@@ -606,7 +606,7 @@ sensitive in the ordinary sense a wholesale cost price always is, and is treated
 severity §12 and D12 already give wholesale cost data: it is visible only to that Supplier and to
 staff holding `supplier_pricing.view`, and it must never reach a Client/Partner Inertia prop, a
 Partner Website API response, an export, a log, or a notification. The **Platform Rate** — what
-Feriwala actually charges — is the only figure a Client/Partner ever sees, exactly as a partner
+Banij actually charges — is the only figure a Client/Partner ever sees, exactly as a partner
 never sees `Product.base_cost` today. This is not a new policy; it is the existing wholesale-
 price confidentiality boundary extended to a second source of cost data.
 
@@ -618,7 +618,7 @@ and it **replaces** the minor-unit boundary architecture that had been implement
 
 ### The rule
 
-Feriwala has **no poisha or minor-unit convention at any layer**. A monetary value means Taka
+Banij has **no poisha or minor-unit convention at any layer**. A monetary value means Taka
 wherever it appears:
 
 | Layer       | `100` means | `100.50` is stored/carried as |
@@ -839,7 +839,7 @@ regression to the D4/D24-frozen boundaries this decision does not touch.
 ## D29 — External store connections: partner-merchant orders, mirrored read-only (2026-10-11) 🔒 — **AMENDED 2026-10-12 by D30**
 
 > **D30 retires the owner's self-service connection** (decision 4 below, and the `store:manage`
-> permission's use in the Owner Panel). Partner websites are now served by Feriwala's own shared
+> permission's use in the Owner Panel). Partner websites are now served by Banij's own shared
 > storefront and take orders through the native Storefront API, so they are never connected through
 > this mirror. The tables, the records, the imported orders, the webhook endpoint and the code all
 > stay; nothing is deleted, and existing orders remain in All orders and Customers. Whether the
@@ -851,16 +851,16 @@ changes nothing about any existing one.
 ### What was approved
 
 Partners may connect stores they run on other platforms (first: DFCOMMERCE) and follow those
-stores' orders in the Owner Panel beside their Feriwala orders. Four decisions settle it:
+stores' orders in the Owner Panel beside their Banij orders. Four decisions settle it:
 
 1. **A separate, read-only mirror.** External orders live in their own tables (`external_orders`,
    `external_order_items`, `external_order_events`, `external_customers`), not in `orders`.
-   `order_items` is bound to Feriwala's catalogue and `orders` to its status machine, stock, payment
-   and earnings workflows; none of that may see an order Feriwala did not sell.
-2. **The store is the source of truth.** Feriwala records what the store reports — by sync and by
+   `order_items` is bound to Banij's catalogue and `orders` to its status machine, stock, payment
+   and earnings workflows; none of that may see an order Banij did not sell.
+2. **The store is the source of truth.** Banij records what the store reports — by sync and by
    signed webhook — and changes nothing at the store. No status, refund, payment or shipment is
-   pushed back. Feriwala's own status vocabulary is never applied to these orders.
-3. **Partner-merchant, with no Feriwala money path.** The partner collects payment and fulfils.
+   pushed back. Banij's own status vocabulary is never applied to these orders.
+3. **Partner-merchant, with no Banij money path.** The partner collects payment and fulfils.
    Amounts are stored for display only: no payment, wallet, ledger, commission, settlement, refund
    or fulfilment row is ever written for an external order.
 4. **A package feature with a per-package limit.** `external_store_access` and
@@ -869,9 +869,9 @@ stores' orders in the Owner Panel beside their Feriwala orders. Four decisions s
 
 ### What it does not change
 
-- **D11 still holds for Feriwala-hosted storefronts.** They remain the only storefronts that consume
-  the ERP API; an external store is never given ERP credentials — Feriwala calls it.
-- **D12 still holds for every existing order source.** Website and wholesale orders keep Feriwala as
+- **D11 still holds for Banij-hosted storefronts.** They remain the only storefronts that consume
+  the ERP API; an external store is never given ERP credentials — Banij calls it.
+- **D12 still holds for every existing order source.** Website and wholesale orders keep Banij as
   merchant of record exactly as before.
 
 ### Invariants the code enforces
@@ -981,9 +981,9 @@ reused.
   existing `POST /orders` (contract §6.1), with the website and owner taken from the credential,
   idempotency keys, and the `(website_id, storefront_order_reference)` uniqueness. The read-only
   external-store mirror (D29) is never used for these websites.
-- **Payments go through Feriwala's gateway** from launch, using its payment sessions; the
+- **Payments go through Banij's gateway** from launch, using its payment sessions; the
   storefront can never declare an order paid (contract §6.1). Stock reservation, ledger and
-  settlement rules are unchanged. Feriwala stays merchant of record (D12).
+  settlement rules are unchanged. Banij stays merchant of record (D12).
 - **Publishing** reuses the existing website product selection: a product the owner is eligible for
   appears in My Products; _Connect to Website_ adds it to one or more of the owner's own websites,
   subject to package limits, website status, pricing rules and stock. The storefront shows only that
@@ -1122,7 +1122,7 @@ money. Architecture-locked: changes need approval before implementation.
 Per-website credentials and the ERP's independent host check (§2, except automatic provisioning);
 domain verification by DNS TXT before a domain counts as the website's (§3) — now the evidence for
 return-URL and host checks rather than for shared TLS; caching and session rules (§5), now the
-template's obligation; one order path through `POST /orders` with Feriwala's gateway and Feriwala as
+template's obligation; one order path through `POST /orders` with Banij's gateway and Banij as
 merchant of record (§6); owner order operations (§7); customer accounts (§8); website capacity (§9);
 additive, reversible migrations (§10, first bullet).
 
@@ -1484,7 +1484,7 @@ Model B orders.
 
 ### Context and reason
 
-D12 fixed Feriwala as merchant of record for every dropshipping order and forbade a Partner website
+D12 fixed Banij as merchant of record for every dropshipping order and forbade a Partner website
 from using the Partner's own gateway credentials in v1. The Project Owner has instructed that, where
 Admin allows it, a Partner may collect a Storefront customer's payment into the Partner's own gateway
 account. That is a second **payment direction**, so it is recorded here rather than treated as a
@@ -1492,36 +1492,36 @@ setting.
 
 ### What this supersedes (Model B orders only)
 
-- "Customer pays through a **Feriwala-controlled gateway**" (D12 step 2).
+- "Customer pays through a **Banij-controlled gateway**" (D12 step 2).
 - "**Partner websites must not use the partner's own gateway credentials in v1.**"
-- "The customer payment is still collected and settled through Feriwala."
+- "The customer payment is still collected and settled through Banij."
 
-Everything else in D12 stands: Feriwala controls inventory, fulfilment, courier and supplier payables;
+Everything else in D12 stands: Banij controls inventory, fulfilment, courier and supplier payables;
 "retail margin" is a calculation base, not a separate money path.
 
 ### Two payment models
 
-**Model A — Platform gateway (unchanged).** The customer pays a gateway Feriwala configures and owns.
-Feriwala is merchant of record and controls verification, collection, settlement, refund and ledger
-effects. Feriwala never debits the Partner Wallet for an amount already retained from that payment.
+**Model A — Platform gateway (unchanged).** The customer pays a gateway Banij configures and owns.
+Banij is merchant of record and controls verification, collection, settlement, refund and ledger
+effects. Banij never debits the Partner Wallet for an amount already retained from that payment.
 
 **Model B — Partner-owned gateway.** Admin may allow a Partner to configure approved providers for the
 Partner's own Storefront. The customer's payment goes directly to the Partner's gateway account; for
 that transaction the **Partner is the payment recipient** and is responsible for the customer-facing
-collection and refund. Feriwala remains the platform, catalogue, order, stock, courier and service
+collection and refund. Banij remains the platform, catalogue, order, stock, courier and service
 provider, and recovers its **platform receivable** from the Partner's Banij Wallet. The Store Order
 continues only once that receivable is collected in full.
 
 | | Model A | Model B |
 | --- | --- | --- |
-| Receives customer payment | Feriwala | Partner |
-| Verifies the payment | Feriwala (its gateway) | Feriwala, server-side, with the Partner's frozen credentials version |
-| Refunds the customer | Feriwala | Partner, through the Partner's gateway; Feriwala records it only after provider verification |
-| Chargeback / dispute risk | Feriwala | Partner |
-| Provider (gateway) fees | Existing behaviour | Borne by the Partner; outside Feriwala's ledger |
+| Receives customer payment | Banij | Partner |
+| Verifies the payment | Banij (its gateway) | Banij, server-side, with the Partner's frozen credentials version |
+| Refunds the customer | Banij | Partner, through the Partner's gateway; Banij records it only after provider verification |
+| Chargeback / dispute risk | Banij | Partner |
+| Provider (gateway) fees | Existing behaviour | Borne by the Partner; outside Banij's ledger |
 
-Feriwala never records that it received or refunded the customer's gross payment in Model B. The
-standard refund process, which asks a gateway to refund through Feriwala's own credentials, refuses a
+Banij never records that it received or refunded the customer's gross payment in Model B. The
+standard refund process, which asks a gateway to refund through Banij's own credentials, refuses a
 Partner-owned payment and points to the external-refund workflow.
 
 ### Eligibility (Model B v1)
@@ -1563,7 +1563,7 @@ One canonical, server-side calculator, frozen once when the order is placed:
 `recoverableAmount()` is `platform_retained_amount` (else `product_cost`, never both) plus the tax on
 the line, so Product tax is never added again. The delivery charge and the tax charged on it are
 **separate immutable component lines**, taken from the authoritative pricing breakdown and never derived
-by subtracting unrelated order totals; Feriwala controls courier operations and remits that tax. The
+by subtracting unrelated order totals; Banij controls courier operations and remits that tax. The
 snapshot identifies **product/platform recovery**, **tax** and **delivery** with component type, key,
 unit amount, quantity, line amount, total, currency, rule reference and timestamp. It excludes the
 selling price, Partner margin, the Supplier delivery-success fee, Supplier payables, any provider fee, a
@@ -1616,7 +1616,7 @@ secured. Held orders have an authorised cancellation path through the canonical 
 
 ### Refund and reversal policy
 
-- **Customer refund** is the Partner's, outside Feriwala's ledger.
+- **Customer refund** is the Partner's, outside Banij's ledger.
 - **Cancelled before dispatch, after collection:** reverse the product/platform component in full, the
   unincurred delivery component in full, and tax proportionally. Credits go to the balance types
   originally debited, as compensating entries, exactly once per component; nothing is edited or deleted.
@@ -1676,7 +1676,7 @@ existing `payment:settle:{id}` lock. A scheduled sweep repairs a missed event.
 ### Operational and compliance risks
 
 The Partner holds customer funds, so gateway outage, chargebacks and refund conduct are outside
-Feriwala's control and belong in the Partner terms. Verification depends on credentials the Partner can
+Banij's control and belong in the Partner terms. Verification depends on credentials the Partner can
 revoke. A held order is a customer-visible delay. Providers differ in server-side verification,
 non-chargeable test calls and refund-status APIs; only providers with a Verify capability may be
 offered.
@@ -1817,7 +1817,7 @@ preview and nothing is written.
   pipeline (approval, then `ProcessRefund` with its own password, two-factor and reason controls). A
   wallet-paid order is refunded to the wallet in the kinds it was paid from. Nothing is shown as
   refunded until the gateway or the authorised manual process confirms it.
-- **Partner-owned gateway (D36):** the platform receivable is frozen and append-only, and Feriwala
+- **Partner-owned gateway (D36):** the platform receivable is frozen and append-only, and Banij
   never refunds through a Partner's gateway. Any revision that changes money or lines is refused, with
   the Partner-settlement and Replace-order instructions; a correction that leaves every amount
   unchanged is allowed.
@@ -2174,3 +2174,130 @@ above. The wholesale base cost and the top-up mechanism from that amendment stan
   `collection_mismatch`. Once the profit is credited, the collection cannot be changed.
 - Older delivered COD orders that were waiting on staff confirmation are credited by
   `storefront:reconcile-history --apply`.
+
+### Amendment, 2026-12-03 — the 1% cash-on-delivery charge (formula 2)
+
+- **The rule.** On a cash-on-delivery order the Partner bears a COD charge of 1% of the
+  customer collection: the product selling price plus the delivery charge. Never on an order
+  paid online (or on the Partner's own gateway). The delivery charge the customer pays still
+  covers delivery: it is taken out of the final selling price once, as before.
+
+  ```
+  ৳1,000 selling + ৳80 delivery = ৳1,080 paid by the customer
+  − ৳600 product cost − ৳80 delivery − ৳10.80 COD charge (1% of ৳1,080) = ৳389.20 profit
+  prepaid: ৳1,080 − ৳600 − ৳80 = ৳400.00 profit, no COD charge
+  ```
+
+- **Banij's side.** Banij's receivable gains the COD charge: cost + delivery + Banij fees + COD
+  charge. Final selling price = Partner profit + Banij receivable + tax, always.
+- **Formula version.** `partner_storefront_profits.formula_version`: 1 for every profit worked out
+  before this rule, 2 from now. A profit not yet credited is worked out again under the current
+  formula before it releases; a profit already credited keeps the version it was credited under,
+  so a later recalculation (a return, say) never takes back a charge it was not credited under.
+  `StorefrontProfitCalculator::CURRENT_FORMULA`, `COD_CHARGE_PERCENT`.
+- **Timing unchanged.** Still credited exactly 24 hours after the later of the authoritative
+  Delivered time and the collection time (cash on delivery: collected at delivery unless staff
+  record otherwise), once, under the order's own idempotency key.
+- **Partner dashboard.** A profit in its 24-hour hold reads **Awaiting Payment** ("Your profit has
+  been calculated and will be credited 24 hours after successful delivery."); a credited one reads
+  **Paid** ("Your profit has been successfully credited to your Banij account."). The wallet page
+  lists every settlement with the order, delivery time, payment method, selling price, product
+  cost, delivery charge, COD charge, profit, due time and paid time.
+
+
+## D41 — Centralized payment hub for partner storefronts (2026-12-02) — **extends D12, keeps D36 and D40**
+
+- **What.** Every partner storefront's online payment is taken by Banij (merchant of record, D12)
+  through one **default gateway** (EPS or SSLCOMMERZ). The customer chooses *Online payment*, never
+  a provider. The storefront sends them to Banij's `/pay/{token}`, which redirects straight to the
+  gateway's hosted checkout — no Banij page in between — and the gateway returns them through
+  Banij's existing return routes to the shop they came from.
+- **Off by default.** Two switches: `PAYMENT_HUB_AVAILABLE` (deployment, false until the gateway
+  merchant approves centralized collection for several partner websites) and the administrators'
+  switch (needs a default that can take payments). While off, storefront online payment is exactly
+  as before. Turning it off never stops verification, callbacks or refunds of existing payments.
+- **Default gateway.** One setting, written under a lock and audited. Resolved on the payment's
+  first attempt and persisted on it before any provider call; a payment already handed to a gateway
+  keeps it. No failover: a default that cannot take payments means storefronts do not offer online
+  payment. The default cannot be switched off while the hub runs on it. A Partner's own gateway
+  (D36) is never replaced. Each website can switch online payment off (`payment_config.online`).
+- **Links.** 32 random bytes; only the SHA-256 is stored (`payment_link_tokens`), bound to payment,
+  order and website, 15 minutes by default and never past the payment's window. Re-opening within
+  10 minutes reuses the hosted checkout it opened; after that, a new session for the same payment
+  (same merchant reference), never a second payment. Redirects only to the gateway's own checkout
+  hosts (`payment.gateways.*.checkout_hosts`). `no-store`, `no-referrer`, rate limited.
+- **Proof of payment** is unchanged: only the provider's verification settles a payment; a browser
+  return proves nothing. The payment state machine (no regression from Paid; late successes to
+  `ReconciliationRequired`) is unchanged.
+- **Storefront contract, additive.** `payment.*` webhooks (`pending`, `confirmed`, `failed`,
+  `cancelled`, `expired`, `refunded`, `partially_refunded`) through the existing signed outbox;
+  `GET /payments/{payment}`; `payment.id` / `payment.status` in the order payload; payment-session
+  answers `payment_url`, `payment_id`, `payment_status`, `expires_in` beside `redirect_url`.
+- **Money unchanged (D40).** Payment confirmation credits no partner profit; delivery + 24 hours
+  does, once. The 1% COD charge is never applied to an online order. Gateway fees are recorded on
+  the payment and not deducted from partners (Banij absorbs them — *pending business approval*).
+- **Open.** Merchant approval for multi-website collection (not covered by either provider's public
+  documentation); EPS sandbox confirmation and its IPN; refund-after-payout adjustment policy.
+  Details: `docs/api/payment-hub.md`.
+
+## D42 — Website customer notifications: email and SMS (2026-12-03) — **narrows §30.1**
+
+- **What.** A partner's website tells its customers about their order (confirmed, payment received,
+  dispatched, delivered, cancelled) by email (SMTP, set in the admin panel) and SMS (GenNet). The
+  partner switches each channel, and each moment, on or off per website. Email starts on, SMS off.
+- **Price.** Banij sets one price per SMS part (160 characters in English, 70 in Bangla). Email is
+  free. The partner sees the price where SMS is switched on.
+- **Charged after sending.** An SMS is never held back for money: it goes out with an empty wallet.
+  Once it is sent its charge is recorded; codes, password resets and other platform SMS are not
+  charged. Owed charges are taken together, oldest first, from the next money that reaches the
+  wallet (top-up, profit, sale), and an hourly sweep catches anything missed. The debit is
+  `sms_charge_debit` in the ledger.
+- **No limit.** There is no cap on what a partner may owe (decided by the owner).
+- **Providers.** §30.1 also named BulkSMSBD, Nova SMS, SSLCommerz SMS and Twilio. They are removed:
+  GenNet is the provider, `log` is for development.
+
+## D43 — Only SSLCommerz and EPS (2026-12-03) — **narrows §26, amends D4 and D7**
+
+- shurjoPay, aamarPay, bKash, Nagad, Stripe and PayPal are removed as payment gateways: config,
+  drivers, credentials, labels and logos. None had ever been credentialled on the owner's screens.
+- **bKash and Nagad stay as payout methods** (how partners and suppliers are paid). Only the
+  gateways are removed.
+- A past payment naming a removed gateway is never an error: notifications answer 404, it is left out
+  of reconciliation, a refund is refused with a plain reason, and a Partner's own configuration of one
+  stops being allowed.
+- The exchange-rate code (D4 amendment) stays, but its link shows only when a gateway needs a rate.
+- Adding a gateway again is one class and one config entry.
+
+## D44 — Partners make coupons for their own website; Banij's own coupons end (2026-12-03) — **amends §9, §14, P1-46, P4-6**
+
+- **Banij's own coupons are no longer offered.** The admin screen, its routes and the boxes to type a
+  code (package checkout, wholesale checkout) are removed, and every code is refused
+  (`payment.platform_coupons`, off). The records stay for the payments that used one.
+- **A partner makes coupons for each of their websites** (Website → Coupons), in the style of DF
+  Commerce: percentage or fixed amount, minimum order, maximum discount, entire cart / categories (with
+  or without subcategories) / products / brands, how many pieces, dates,
+  total uses, uses per customer (by mobile number), on or off. A code is unique per website, whatever
+  its letters.
+- **The discount comes out of the partner's profit**, through the discount the order already had: it is
+  shared across the lines the coupon covers, and tax and profit follow.
+- **A coupon is refused, never made smaller, when it would make the sale lose money** (goods after
+  discount and included tax, less the calculated wholesale price, less the 1% COD charge) **or sell a
+  Non-Conditional shop's product under its minimum price.** Otherwise Banij would carry the loss; and a
+  trimmed discount would reveal the wholesale price.
+- A use belongs to its order: a cancelled order gives it back. The limits are checked again, under a
+  lock on the coupon, when the order is placed.
+- Banij checks and prices the coupon; a storefront only sends the code. A seller's own discount and a
+  coupon are never used together.
+
+## D45 — Banij manages categories, domains and hosting; About is rich text; settings open on Edit (2026-12-03) — **amends §16.3, P5-12, P5-13**
+
+- **Categories are Banij's.** A shop shows the Banij categories that hold a product it has on sale. A
+  partner (or staff for them) has nothing to create or arrange. Shop-made categories stay as records;
+  links to them still find their products.
+- **A partner does not renew a domain or hosting in Banij.** They see the days left and "Contact Banij to
+  renew your domain and hosting before they expire." Staff enter the new date, which also reopens a shop
+  closed only because that term ran out.
+- **The About text is written in the same editor as the policies.** It is cleaned and kept as HTML.
+  Storefronts and apps from before get the words alone; `branding.about_html` is added for new ones.
+- **Settings show what is saved.** A form opens on *Edit* and closes when it is saved.
+- **The home slider has one picture a slide, 1280 × 400**; the storefront fits it to a phone.

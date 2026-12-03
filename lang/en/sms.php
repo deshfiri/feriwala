@@ -1,24 +1,24 @@
 <?php
 
 return [
-    'title' => 'SMS',
-    'description' => 'Whether text messages go out, and which provider carries them.',
-    'nav' => 'SMS',
+    'title' => 'SMS & Email',
+    'description' => 'Text messages and email: whether they go out, through which SMS provider and mail server, and what a website SMS costs.',
+    'nav' => 'SMS & Email',
 
     'saved' => 'SMS settings saved.',
     'credentials_saved' => 'SMS provider credentials saved.',
 
     'switch' => [
         'title' => 'Sending',
-        'description' => 'The global switch §30 requires. With this off nothing is sent, whatever any individual notification says.',
+        'description' => 'With this off, no text message is sent at all.',
         'enabled' => 'Send text messages',
         'disabled_notice' => 'SMS is switched off. Messages are recorded as suppressed rather than queued.',
-        'unavailable_notice' => 'The selected provider has no driver yet, so nothing can be sent.',
+        'unavailable_notice' => 'The selected provider is not set up yet, so nothing can be sent.',
     ],
 
     'providers' => [
         'title' => 'Providers',
-        'description' => 'Every provider §30.1 names. Real providers arrive in a later phase; the log provider records messages instead of sending them.',
+        'description' => 'The companies that can send your text messages.',
         'active' => 'In use',
         'not_implemented' => 'Not built yet',
         'not_configured' => 'Needs credentials',
@@ -64,6 +64,7 @@ return [
     'templates' => [
         'mobile_verification' => 'Your Banij verification code is :code. It expires in 5 minutes. Do not share it with anyone.',
         'cod_confirmation' => 'Your code to confirm order :reference is :code. It expires in 5 minutes. Do not share it with anyone.',
+        'storefront_password_reset' => ':shop: reset your password here: :url (valid :minutes minutes). Ignore this if you did not ask.',
         'kyc_deadline_missed' => 'Your Banij verification deadline has passed. Send your documents to restore your account.',
         'account_activated' => 'Your Banij account is now active. You can sign in and start trading.',
         'payment_received' => 'Banij received your payment of :amount. Reference :reference.',
@@ -103,6 +104,14 @@ return [
             'title' => 'Cash on delivery confirmation code',
             'description' => 'The one-time code a buyer enters to confirm a cash-on-delivery order.',
         ],
+        'website_order_update' => [
+            'title' => 'Website order updates',
+            'description' => 'What a partner website tells its customer about their order (confirmed, paid, dispatched, delivered, cancelled), when the shop has switched SMS on. Charged to the shop owner\'s wallet.',
+        ],
+        'storefront_password_reset' => [
+            'title' => 'Website password reset link',
+            'description' => 'The link a partner website\'s customer opens to choose a new password, when they ask by mobile number.',
+        ],
     ],
 
     'event_switch' => [
@@ -121,7 +130,7 @@ return [
 
     'history' => [
         'title' => 'Recent messages',
-        'description' => 'Delivery status, and every message that failed (§30.2).',
+        'description' => 'Delivery status, and every message that failed.',
         'empty' => 'Nothing has been sent yet.',
         'event' => 'Event',
         'recipient' => 'To',

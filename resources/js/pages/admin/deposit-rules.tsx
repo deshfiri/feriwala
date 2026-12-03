@@ -461,7 +461,7 @@ export default function AdminDepositRules({
                                             {t('wallet.rules.reason')}
                                         </Label>
                                         <ReasonTextarea
-                                            context="generic"
+                                            context="wallet_rules"
                                             id="rule-reason"
                                             name="reason"
                                             rows={2}

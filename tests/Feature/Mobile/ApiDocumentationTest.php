@@ -16,8 +16,8 @@ test('each API publishes an OpenAPI document', function (string $api, string $ti
         ->and($document['info']['title'])->toBe($title)
         ->and($document['paths'])->not->toBeEmpty();
 })->with([
-    'mobile' => ['mobile', 'Feriwala Mobile API'],
-    'storefront' => ['storefront', 'Feriwala Storefront API'],
+    'mobile' => ['mobile', 'Banij Mobile API'],
+    'storefront' => ['storefront', 'Banij Storefront API'],
 ]);
 
 test('the mobile document declares bearer authentication and leaves login public', function () {

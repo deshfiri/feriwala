@@ -24,7 +24,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
  *
  *   - `total` — everything ever credited less everything ever debited.
  *   - `reserved` — set aside against a withdrawal not yet paid or released.
- *   - `recovery` — the outstanding amount owed back to Feriwala, raised when a
+ *   - `recovery` — the outstanding amount owed back to Banij, raised when a
  *     reversal arrives after the money was already settled and there was not
  *     enough available to take it back directly (P13-25's "controlled debt",
  *     never a negative balance). It is not paid down by later settlements —

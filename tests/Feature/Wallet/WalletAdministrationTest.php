@@ -173,7 +173,7 @@ describe('the staff note (§23.2)', function () {
             ]));
 
         $response->assertOk();
-        expect($response->getContent())->not->toContain('social media');
+        expect($response->getContent())->not->toContain('complained loudly');
     });
 });
 

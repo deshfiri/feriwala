@@ -105,7 +105,7 @@ class WebsiteOrderRefused extends RuntimeException
 
     public static function paymentUnverified(): self
     {
-        return new self(422, 'payment_unverified', 'A payment cannot be claimed by the storefront. Feriwala opens the payment and confirms it with the gateway.');
+        return new self(422, 'payment_unverified', 'A payment cannot be claimed by the storefront. Banij opens the payment and confirms it with the gateway.');
     }
 
     public static function paymentMethodUnavailable(string $method): self
@@ -162,9 +162,20 @@ class WebsiteOrderRefused extends RuntimeException
         return new self(429, 'confirmation_code_limit_reached', 'No more codes can be sent for this order.');
     }
 
-    public static function couponNotApplicable(string $code): self
+    /**
+     * The coupon cannot be used on this order (D44). `reason` is one of:
+     * unknown, inactive, not_started, expired, used_up, customer_limit,
+     * minimum_order (with the `minimum`), no_matching_items, too_large.
+     *
+     * @param  array<string, mixed>  $details
+     */
+    public static function couponRefused(string $code, string $reason, array $details = []): self
     {
-        return new self(422, 'coupon_not_applicable', 'Coupons are not available on this website.', ['coupon_code' => $code]);
+        return new self(422, 'coupon_not_applicable', 'That coupon cannot be used on this order.', [
+            'coupon_code' => mb_substr($code, 0, 64),
+            'reason' => $reason,
+            ...$details,
+        ]);
     }
 
     public static function invalidMobileNumber(): self

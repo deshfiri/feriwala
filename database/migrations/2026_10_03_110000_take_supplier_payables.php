@@ -6,7 +6,7 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
 
 /**
- * What Feriwala owes a Supplier for one allocated order line (D25, P13-22).
+ * What Banij owes a Supplier for one allocated order line (D25, P13-22).
  *
  * **A payable is a claim, never money.** It credits no wallet and creates
  * nothing withdrawable; settlement into a Supplier wallet is P13-23 and needs a
@@ -89,7 +89,7 @@ return new class extends Migration
 
             // Set by P13-23 when a settled amount has been taken back from the
             // Supplier wallet; null until then, and for reversals of unsettled
-            // payables, which never left Feriwala.
+            // payables, which never left Banij.
             $table->string('settlement_reversal_reference', 64)->nullable();
 
             $table->timestamp('created_at');

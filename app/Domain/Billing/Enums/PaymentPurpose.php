@@ -114,7 +114,7 @@ enum PaymentPurpose: string
      *
      * A website order's money comes from the shop's customer, not from the
      * partner whose shop it is: it belongs to the partner's records of sales,
-     * never to what the partner has paid Feriwala (§8.2, §17).
+     * never to what the partner has paid Banij (§8.2, §17).
      */
     public function isPaidByAccount(): bool
     {
@@ -124,7 +124,7 @@ enum PaymentPurpose: string
     /**
      * Whether settling this puts money **into** the account's wallet (§23.1).
      *
-     * Two of the twelve do. Everything else is money paid *to* Feriwala, and
+     * Two of the twelve do. Everything else is money paid *to* Banij, and
      * crediting a wallet for one of those would hand back what was just charged.
      */
     public function creditsWallet(): bool

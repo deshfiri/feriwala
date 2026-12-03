@@ -196,7 +196,7 @@ class SupplierOffer extends Model
     }
 
     /**
-     * The platform margin — Feriwala's own figure, never exposed to a
+     * The platform margin — Banij's own figure, never exposed to a
      * Client/Partner or a Partner Website (D25).
      */
     public function platformMargin(): Money

@@ -8,7 +8,7 @@ use App\Support\Money\Money;
  * A request to give money back through a provider (§26.3, §26.4).
  *
  * Built from stored payment facts, never from request input: the amount sent to
- * a provider is the amount Feriwala calculated is still refundable, not a figure
+ * a provider is the amount Banij calculated is still refundable, not a figure
  * that arrived in a form (§36.1).
  *
  * `idempotencyKey` is the whole defence against refunding twice. Providers that

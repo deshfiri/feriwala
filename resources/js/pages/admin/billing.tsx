@@ -1,3 +1,4 @@
+import EditCard, { EditForm } from '@/components/edit-card';
 import { Form, Head } from '@inertiajs/react';
 import { useState } from 'react';
 import BillingController from '@/actions/App/Http/Controllers/Admin/BillingController';
@@ -13,7 +14,6 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { useTranslation } from '@/hooks/use-translation';
-import BillingCoupons, { type CouponRow } from './billing-coupons';
 import BillingTax, { type TaxRateRow, type TaxRuleRow } from './billing-tax';
 import type { Money } from '@/lib/money';
 
@@ -34,9 +34,6 @@ type Props = {
     fee_rules: FeeRuleRow[];
     packages: { id: string; name: string }[];
     fee_types: { value: string; label: string }[];
-    coupons: CouponRow[];
-    discount_types: { value: string; label: string }[];
-    coupon_scopes: { value: string; label: string }[];
     tax_rates: TaxRateRow[];
     tax_rules: TaxRuleRow[];
     tax_scopes: { value: string; label: string; requires_value: boolean }[];
@@ -47,7 +44,7 @@ type Props = {
 };
 
 /**
- * What Feriwala charges (§9).
+ * What Banij charges (§9).
  *
  * Fee rules are dated rather than edited, and the list says so by showing the
  * window each price applied to. A screen that offered "change the fee" would be
@@ -60,9 +57,6 @@ export default function Billing({
     fee_rules: feeRules,
     packages,
     fee_types: feeTypes,
-    coupons,
-    discount_types: discountTypes,
-    coupon_scopes: couponScopes,
     tax_rates: taxRates,
     tax_rules: taxRules,
     tax_scopes: taxScopes,
@@ -319,14 +313,6 @@ export default function Billing({
                     )}
                 </SectionCard>
 
-                <BillingCoupons
-                    coupons={coupons}
-                    packages={packages}
-                    discountTypes={discountTypes}
-                    scopes={couponScopes}
-                    canManage={can.manage}
-                />
-
                 <BillingTax
                     rates={taxRates}
                     rules={taxRules}
@@ -341,7 +327,20 @@ export default function Billing({
                     because "72" alone does not say whether checkouts expire at
                     all — and off is a real, and the initial, setting.
                 */}
-                <SectionCard
+                <EditCard
+                    canEdit={can.manage}
+                    summary={[
+                        {
+                            label: t('billing.deadline.hours'),
+                            value:
+                                paymentDeadline.hours === null
+                                    ? t('billing.deadline.off')
+                                    : t('billing.deadline.current', {
+                                          hours: paymentDeadline.hours,
+                                      }),
+                            wide: true,
+                        },
+                    ]}
                     title={t('billing.deadline.title')}
                     description={t('billing.deadline.description')}
                 >
@@ -354,7 +353,7 @@ export default function Billing({
                     </p>
 
                     {can.manage && (
-                        <Form
+                        <EditForm
                             {...BillingController.updateDeadline.form()}
                             options={{ preserveScroll: true }}
                             className="flex flex-wrap items-end gap-3"
@@ -387,9 +386,9 @@ export default function Billing({
                                     </Button>
                                 </>
                             )}
-                        </Form>
+                        </EditForm>
                     )}
-                </SectionCard>
+                </EditCard>
             </PageContainer>
         </>
     );

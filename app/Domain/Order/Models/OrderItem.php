@@ -51,7 +51,7 @@ use LogicException;
  * @property Money $tax_included
  * @property Money $line_total
  * @property Money|null $resale_amount a Non-Conditional account's declared resale/COD amount for this line
- * @property Money|null $product_cost what Feriwala is owed for a line filled from central stock for an account that never bought it
+ * @property Money|null $product_cost what Banij is owed for a line filled from central stock for an account that never bought it
  * @property Money|null $calculated_wholesale_unit_price the calculated wholesale price per unit, frozen at placement: what a Storefront profit is settled on
  * @property Money|null $platform_retained_amount the suggested selling price times the quantity, frozen at placement: what the platform keeps from that line, and the base the partner's profit is measured from
  * @property Money|null $suggested_unit_price the platform's suggested selling price per unit when the line was placed, frozen with it: what a damaged unit of it is worth at most (D35)
@@ -87,7 +87,7 @@ use LogicException;
  *
  * A Supplier-backed line also snapshots, once and immutably, the Supplier, the
  * exact offer and price version it was allocated at, both rates and the margin
- * (D25, P13-21). Those columns are Feriwala's own: never part of a Client,
+ * (D25, P13-21). Those columns are Banij's own: never part of a Client,
  * Partner or Storefront payload — {@see isSupplierBacked()}.
  */
 class OrderItem extends Model

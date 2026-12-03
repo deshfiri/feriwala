@@ -237,7 +237,7 @@ describe('endpoint', function () {
 
         $endpoint = WebsiteWebhookEndpoint::query()->where('website_id', $this->website->id)->firstOrFail();
 
-        expect($endpoint->url)->toBe('https://shop.example.com/webhooks/feriwala')
+        expect($endpoint->url)->toBe('https://shop.example.com/webhooks/banij-api')
             ->and($endpoint->is_active)->toBeTrue()
             ->and($response->json('secret'))->toBe($endpoint->secret)
             ->and(strlen($endpoint->secret))->toBe(64);
@@ -249,7 +249,7 @@ describe('endpoint', function () {
         $this->actingAs($this->superAdmin)
             ->postJson(route('admin.websites.webhook.rotate', $this->website->public_id))
             ->assertOk()
-            ->assertJsonPath('url', 'https://127.0.0.1/webhooks/feriwala');
+            ->assertJsonPath('url', 'https://127.0.0.1/webhooks/banij-api');
 
         expect(WebsiteWebhookEndpoint::query()->count())->toBe(1);
     });
@@ -575,7 +575,7 @@ describe('synchronisation', function () {
             ->and(WebhookDelivery::query()->where('subject_id', $selection->id)->count())->toBe(1);
     });
 
-    it('announces a product Feriwala changed after the storefront last synchronised', function () {
+    it('announces a product Banij changed after the storefront last synchronised', function () {
         webhookTestEndpoint($this->website);
         $selection = webhookTestSelection($this->website);
 

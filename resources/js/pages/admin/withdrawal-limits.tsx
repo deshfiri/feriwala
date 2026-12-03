@@ -1,10 +1,10 @@
-import { Form, Head } from '@inertiajs/react';
+import EditCard, { EditForm } from '@/components/edit-card';
+import { Head } from '@inertiajs/react';
 import WithdrawalLimitsController from '@/actions/App/Http/Controllers/Admin/WithdrawalLimitsController';
 import InputError from '@/components/input-error';
 import MoneyInput from '@/components/money-input';
 import PageContainer from '@/components/page-container';
 import PageHeader from '@/components/page-header';
-import SectionCard from '@/components/section-card';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
@@ -42,10 +42,21 @@ export default function WithdrawalLimits({ account, supplier, can }: Props) {
                     description={t('withdrawal.admin.limits.description')}
                 />
 
-                <SectionCard
+                <EditCard
+                    canEdit={can.manage}
+                    summary={[
+                        {
+                            label: t('withdrawal.admin.limits.minimum'),
+                            value: account.minimum,
+                        },
+                        {
+                            label: t('withdrawal.admin.limits.maximum'),
+                            value: account.maximum,
+                        },
+                    ]}
                     title={t('withdrawal.admin.limits.account_section')}
                 >
-                    <Form
+                    <EditForm
                         {...WithdrawalLimitsController.updateAccountDefault.form()}
                         options={{ preserveScroll: true }}
                         className="grid gap-4 sm:grid-cols-2"
@@ -83,13 +94,24 @@ export default function WithdrawalLimits({ account, supplier, can }: Props) {
                                 )}
                             </>
                         )}
-                    </Form>
-                </SectionCard>
+                    </EditForm>
+                </EditCard>
 
-                <SectionCard
+                <EditCard
+                    canEdit={can.manage}
+                    summary={[
+                        {
+                            label: t('withdrawal.admin.limits.minimum'),
+                            value: supplier.minimum,
+                        },
+                        {
+                            label: t('withdrawal.admin.limits.maximum'),
+                            value: supplier.maximum,
+                        },
+                    ]}
                     title={t('withdrawal.admin.limits.supplier_section')}
                 >
-                    <Form
+                    <EditForm
                         {...WithdrawalLimitsController.updateSupplierDefault.form()}
                         options={{ preserveScroll: true }}
                         className="grid gap-4 sm:grid-cols-2"
@@ -127,15 +149,16 @@ export default function WithdrawalLimits({ account, supplier, can }: Props) {
                                 )}
                             </>
                         )}
-                    </Form>
-                </SectionCard>
+                    </EditForm>
+                </EditCard>
 
                 {can.manage && (
                     <>
-                        <SectionCard
+                        <EditCard
+                            adding
                             title={`${t('withdrawal.admin.limits.override_section')} — ${t('withdrawal.admin.limits.account_section')}`}
                         >
-                            <Form
+                            <EditForm
                                 {...WithdrawalLimitsController.updateAccountOverride.form()}
                                 options={{ preserveScroll: true }}
                                 resetOnSuccess
@@ -186,13 +209,14 @@ export default function WithdrawalLimits({ account, supplier, can }: Props) {
                                         </Button>
                                     </>
                                 )}
-                            </Form>
-                        </SectionCard>
+                            </EditForm>
+                        </EditCard>
 
-                        <SectionCard
+                        <EditCard
+                            adding
                             title={`${t('withdrawal.admin.limits.override_section')} — ${t('withdrawal.admin.limits.supplier_section')}`}
                         >
-                            <Form
+                            <EditForm
                                 {...WithdrawalLimitsController.updateSupplierOverride.form()}
                                 options={{ preserveScroll: true }}
                                 resetOnSuccess
@@ -243,8 +267,8 @@ export default function WithdrawalLimits({ account, supplier, can }: Props) {
                                         </Button>
                                     </>
                                 )}
-                            </Form>
-                        </SectionCard>
+                            </EditForm>
+                        </EditCard>
                     </>
                 )}
             </PageContainer>

@@ -10,7 +10,6 @@ use App\Domain\Website\Enums\WebhookEvent;
 use App\Domain\Website\Enums\WebsiteProductStatus;
 use App\Domain\Website\Enums\WebsiteSyncStatus;
 use App\Domain\Website\Exceptions\WebsiteRefused;
-use App\Domain\Website\Models\WebsiteCategory;
 use App\Domain\Website\Models\WebsiteProduct;
 use App\Domain\Website\Queries\ResolveWebsitePriceRule;
 use App\Models\User;
@@ -21,7 +20,7 @@ use Carbon\CarbonImmutable;
 /**
  * What a partner sets on one of their selected products (§15.1, P5-4, P5-6).
  *
- * Website category, display order, featured status, their own selling price, a
+ * Display order, featured status, their own selling price, a
  * promotional price, a short promotional title and a short marketing
  * description — §15.1's list, and only where the administrator's rule permits
  * it. A promotion may carry a window (a flash deal, C4), locked with it.
@@ -107,12 +106,6 @@ class UpdateWebsiteProduct
             $changes[$field] = $attributes[$field];
         }
 
-        if (array_key_exists('website_category_id', $attributes)) {
-            $this->assertUnlocked($terms, 'website_category');
-
-            $changes['website_category_id'] = $this->category($selection, $attributes['website_category_id']);
-        }
-
         $this->assertPromotionIsAReduction($selection, $changes);
         $this->assertPromotionWindow($selection, $changes);
 
@@ -175,30 +168,6 @@ class UpdateWebsiteProduct
         }
 
         return $amount;
-    }
-
-    /**
-     * The category, if it belongs to this storefront.
-     *
-     * @throws WebsiteRefused
-     */
-    protected function category(WebsiteProduct $selection, mixed $publicId): ?int
-    {
-        if ($publicId === null || $publicId === '') {
-            return null;
-        }
-
-        /** @var WebsiteCategory|null $category */
-        $category = WebsiteCategory::query()
-            ->where('website_id', $selection->website_id)
-            ->where('public_id', (string) $publicId)
-            ->first();
-
-        if ($category === null) {
-            throw WebsiteRefused::categoryNotFound();
-        }
-
-        return $category->id;
     }
 
     /**

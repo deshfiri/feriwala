@@ -93,7 +93,7 @@ export default function ReleaseAllocationDialog({
                                             {t('inventory.allocations.reason')}
                                         </Label>
                                         <ReasonTextarea
-                                            context="stock"
+                                            context="stock_release"
                                             id="release-reason"
                                             name="reason"
                                             rows={3}

@@ -19,7 +19,7 @@ use RuntimeException;
  * ended up (§19.1, P6-12).
  *
  * Three quantities, because they are three different facts and collapsing them
- * loses the argument: what the customer **asked** to send back, what Feriwala
+ * loses the argument: what the customer **asked** to send back, what Banij
  * **approved**, and what actually **arrived**. Each is capped by the one before
  * it, in the database.
  *

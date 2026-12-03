@@ -25,7 +25,7 @@ use Illuminate\Support\Str;
  * the ERP from the website's selling prices ({@see PriceWebsiteOrder}), the
  * figures the Partner saw are the figures it is held to, and it goes through
  * {@see PlaceWebsiteOrder} — the same checks, the same stock hold, the same
- * payment record. It is always cash on delivery: Feriwala is merchant of
+ * payment record. It is always cash on delivery: Banij is merchant of
  * record, and an online payment needs the customer's own browser.
  *
  * Nothing here chooses a price. The Partner names what and how many.

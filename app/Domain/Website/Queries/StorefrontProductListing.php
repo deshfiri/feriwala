@@ -313,42 +313,40 @@ class StorefrontProductListing
     }
 
     /**
-     * The shop's own category where one matches, otherwise the catalogue
-     * category and its subcategories for selections the shop has not placed —
-     * exactly the category the payload shows (contract §5.1). A category that
-     * matches neither leaves nothing.
+     * A catalogue category and its subcategories (D45). An address from when
+     * shops kept categories of their own still finds what was placed there;
+     * anything else leaves nothing.
      *
      * @param  Builder<WebsiteProduct>  $query
      */
     protected function inCategory(Builder $query, Website $website, string $category): void
     {
-        $shopCategory = WebsiteCategory::query()
-            ->where('website_id', $website->id)
-            ->where(fn (Builder $match) => $match->where('slug', $category)->orWhere('public_id', $category))
-            ->value('id');
-
-        if ($shopCategory !== null) {
-            $query->where('website_products.website_category_id', $shopCategory);
-
-            return;
-        }
-
         /** @var Category|null $catalogueCategory */
         $catalogueCategory = Category::query()
             ->where('is_active', true)
             ->where(fn (Builder $match) => $match->where('slug', $category)->orWhere('public_id', $category))
             ->first();
 
-        if ($catalogueCategory === null) {
+        if ($catalogueCategory !== null) {
+            $query->whereIn('website_products.product_id', fn (QueryBuilder $products) => $products
+                ->select('products.id')
+                ->from('products')
+                ->whereIn('products.category_id', $catalogueCategory->descendantIds()));
+
+            return;
+        }
+
+        $shopCategory = WebsiteCategory::query()
+            ->where('website_id', $website->id)
+            ->where(fn (Builder $match) => $match->where('slug', $category)->orWhere('public_id', $category))
+            ->value('id');
+
+        if ($shopCategory === null) {
             $query->whereRaw('FALSE');
 
             return;
         }
 
-        $query->whereNull('website_products.website_category_id')
-            ->whereIn('website_products.product_id', fn (QueryBuilder $products) => $products
-                ->select('products.id')
-                ->from('products')
-                ->whereIn('products.category_id', $catalogueCategory->descendantIds()));
+        $query->where('website_products.website_category_id', $shopCategory);
     }
 }

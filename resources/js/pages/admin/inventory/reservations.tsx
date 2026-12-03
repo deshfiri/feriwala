@@ -380,7 +380,7 @@ export default function AdminReservations({
                                             {t('inventory.reservations.reason')}
                                         </Label>
                                         <ReasonTextarea
-                                            context="stock"
+                                            context="reservation_enforcement"
                                             id="stock-enforced-reason"
                                             name="reason"
                                             rows={2}
@@ -596,7 +596,11 @@ export default function AdminReservations({
                                             {t('inventory.reservations.reason')}
                                         </Label>
                                         <ReasonTextarea
-                                            context="stock"
+                                            context={
+                                                overriding.mode === 'release'
+                                                    ? 'reservation_release'
+                                                    : 'reservation_extend'
+                                            }
                                             id="override-reason"
                                             name="reason"
                                             rows={3}

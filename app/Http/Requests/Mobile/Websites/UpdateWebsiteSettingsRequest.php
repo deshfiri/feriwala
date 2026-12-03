@@ -19,7 +19,8 @@ class UpdateWebsiteSettingsRequest extends FormRequest
             /** The shop's name. */
             'name' => ['required', 'string', 'min:2', 'max:120'],
             'tagline' => ['nullable', 'string', 'max:160'],
-            'about' => ['nullable', 'string', 'max:2000'],
+            /** Plain text; formatting added on the website is kept while the words are unchanged. */
+            'about' => ['nullable', 'string', 'max:20000'],
             /** A value from `themes` on the settings endpoint. */
             'theme' => ['required', Rule::enum(WebsiteTheme::class)],
             /**

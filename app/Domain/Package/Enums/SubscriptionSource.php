@@ -53,7 +53,7 @@ enum SubscriptionSource: string
      *
      * A revenue report asks this. An administratively granted or promotional
      * term is real entitlement and no money, and counting it as a sale would
-     * overstate what Feriwala earned.
+     * overstate what Banij earned.
      */
     public function isPaid(): bool
     {

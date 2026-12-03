@@ -12,6 +12,7 @@ use App\Domain\Billing\Enums\GatewayOwnership;
 use App\Domain\Billing\Enums\PaymentPurpose;
 use App\Domain\Billing\Enums\PaymentStatus;
 use App\Domain\Billing\ExchangeRates;
+use App\Domain\Order\Actions\AnnounceWebsitePayment;
 use App\Support\Money\Money;
 use App\Support\References\ReferencePrefix;
 use App\Support\StateMachine\Exceptions\IllegalStateTransition;
@@ -58,6 +59,20 @@ class Payment extends Model
     protected $guarded = [];
 
     /**
+     * A website order's online payment that moves tells its storefront
+     * (`payment.*`, D41), in the same transaction as the move: the delivery
+     * row is written with it and sent after it commits.
+     */
+    protected static function booted(): void
+    {
+        static::updated(function (Payment $payment): void {
+            if ($payment->wasChanged('status')) {
+                app(AnnounceWebsitePayment::class)->handle($payment);
+            }
+        });
+    }
+
+    /**
      * The gateway reference is not secret, but it is not for public payloads
      * either — it identifies the transaction at the provider.
      *
@@ -73,9 +88,9 @@ class Payment extends Model
             'gateway_ownership' => GatewayOwnership::class,
             'amount' => MoneyCast::class,
             'revenue' => MoneyCast::class,
-            'settled_amount' => MoneyCast::class . ':settled_currency_code',
-            'gateway_fee' => MoneyCast::class . ':gateway_fee_currency_code',
-            'charge_amount' => MoneyCast::class . ':charge_currency_code',
+            'settled_amount' => MoneyCast::class.':settled_currency_code',
+            'gateway_fee' => MoneyCast::class.':gateway_fee_currency_code',
+            'charge_amount' => MoneyCast::class.':charge_currency_code',
             'fx_quoted_at' => 'immutable_datetime',
             'payer_address_snapshot' => 'array',
             'initiated_at' => 'immutable_datetime',
@@ -268,7 +283,7 @@ class Payment extends Model
      */
     public function transitionToPaidManually(): static
     {
-        if (!$this->canBeSettledManually()) {
+        if (! $this->canBeSettledManually()) {
             throw IllegalStateTransition::between(static::class, $this->status, PaymentStatus::Paid);
         }
 

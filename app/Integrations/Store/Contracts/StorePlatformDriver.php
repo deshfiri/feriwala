@@ -9,7 +9,7 @@ use App\Integrations\Store\Exceptions\StorePlatformException;
 use Carbon\CarbonImmutable;
 
 /**
- * What Feriwala needs from a store platform, and nothing more (D29).
+ * What Banij needs from a store platform, and nothing more (D29).
  *
  * Read-only by design: the store is the source of truth for its own orders, so
  * nothing here writes to a store. A platform is added by writing its driver.

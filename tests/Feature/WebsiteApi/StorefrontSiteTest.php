@@ -80,7 +80,7 @@ describe('GET /site', function () {
             ->not->toContain('package')
             ->and(array_keys($response->json('data')))->toBe([
                 'id', 'name', 'status', 'accepting_orders', 'maintenance_message', 'hosts',
-                'branding', 'contact', 'locale', 'currency', 'checkout',
+                'branding', 'pages', 'tracking', 'social', 'contact', 'locale', 'currency', 'checkout',
             ]);
     });
 
@@ -136,7 +136,7 @@ describe('a stated storefront host', function () {
 
         foreach ([$subdomain, 'KARIM.example.', 'karim.example:443'] as $host) {
             storefrontCall($this->credential, $this->secret, 'site', overrides: [
-                'headers' => ['X-Feriwala-Storefront-Host' => $host],
+                'headers' => ['X-Banij-Storefront-Host' => $host],
             ])->assertOk();
         }
     });
@@ -147,7 +147,7 @@ describe('a stated storefront host', function () {
 
         foreach (['other.example', $other->subdomain.'.'.config('website.storefront_domain')] as $host) {
             storefrontCall($this->credential, $this->secret, 'site', overrides: [
-                'headers' => ['X-Feriwala-Storefront-Host' => $host],
+                'headers' => ['X-Banij-Storefront-Host' => $host],
             ])->assertForbidden()->assertJsonPath('error.code', 'host_mismatch');
         }
     });
@@ -156,7 +156,7 @@ describe('a stated storefront host', function () {
         WebsiteDomain::factory()->create(['website_id' => $this->website->id, 'domain' => 'unproven.example']);
 
         storefrontCall($this->credential, $this->secret, 'site', overrides: [
-            'headers' => ['X-Feriwala-Storefront-Host' => $host],
+            'headers' => ['X-Banij-Storefront-Host' => $host],
         ])->assertForbidden()->assertJsonPath('error.code', 'host_mismatch');
     })->with([
         'unknown' => ['nobody.example'],

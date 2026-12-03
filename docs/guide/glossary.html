@@ -12,7 +12,7 @@
     <h1>Glossary</h1>
     <p class="lead">Domain terms and project acronyms as the code, the specification (<code>requirements.txt</code>) and the decision log use them, in alphabetical order. Where a term has a module page it is linked.</p>
 
-    <div class="callout callout-note"><p><strong>Note.</strong> The product's brand name is Banij (<code>APP_NAME</code>, many comments and seeded emails), while the repository, spec and some logins say Feriwala. Both mean this system. "Partner" and "Client" both appear for the account that trades; the code's entity is <code>BusinessAccount</code>.</p></div>
+    <div class="callout callout-note"><p><strong>Note.</strong> The product's brand name is Banij (<code>APP_NAME</code>, many comments and seeded emails), while the repository, spec and some logins say Banij. Both mean this system. "Partner" and "Client" both appear for the account that trades; the code's entity is <code>BusinessAccount</code>.</p></div>
 
     <dl>
         <dt>§ (section reference)</dt>
@@ -58,7 +58,7 @@
         <dd>A return, an exchange or a damage handled by the one case workflow (D35). Returns and exchanges share <code>order_returns</code>; a damage is <code>order_damages</code>. See <a href="../modules/cases.html">Cases</a> and <a href="../modules/damage.html">Damage</a>.</dd>
 
         <dt>Central catalogue / Central Product</dt>
-        <dd>Feriwala's single product catalogue. Only admins create products; partners select from it and Suppliers propose listings against it (§12, D25). See <a href="../modules/catalog.html">Catalog</a>.</dd>
+        <dd>Banij's single product catalogue. Only admins create products; partners select from it and Suppliers propose listings against it (§12, D25). See <a href="../modules/catalog.html">Catalog</a>.</dd>
 
         <dt>Collection channel</dt>
         <dd>How the money behind a Partner's proceeds was collected: <code>cod</code>, <code>platform_gateway</code> or <code>partner_gateway_external</code> (<code>CollectionChannel</code>, D36). A settlement row with no channel predates the field and is COD.</dd>
@@ -106,7 +106,7 @@
         <dd><code>App\Support\Concurrency\DistributedLock</code>, backed by the isolated Redis lock database (connection <code>locks</code>). Also used by the scheduler's <code>onOneServer()</code>.</dd>
 
         <dt>Dropshipping / Partner Selling</dt>
-        <dd>A Partner publishes selected catalogue products on their website; Feriwala fulfils, so the Partner holds no stock. Feriwala is merchant of record (D12) except under Model B (D36).</dd>
+        <dd>A Partner publishes selected catalogue products on their website; Banij fulfils, so the Partner holds no stock. Banij is merchant of record (D12) except under Model B (D36).</dd>
 
         <dt>Entitlement</dt>
         <dd>What an account's package grants, read from a real subscription term (<code>PackageFeature</code> values such as <code>staff_limit</code>, <code>website_limit</code>). A missing feature row means zero, not unlimited. Enforced by the <code>entitled</code> middleware. See <a href="../modules/package.html">Package</a>.</dd>
@@ -121,7 +121,7 @@
         <dd>The replacement order created at an exchange request (<code>source = exchange</code>), released to fulfilment only as inspection approves the returned goods. Numbered <code>EX-{original order number}</code>, then <code>-2</code>, <code>-3</code> (D35).</dd>
 
         <dt>External store</dt>
-        <dd>A partner's store on another platform, mirrored read-only (D29). No Feriwala payment, wallet or ledger row is ever written for its orders. Owner self-service connection was retired by D30. See <a href="../modules/external-store.html">External store</a>.</dd>
+        <dd>A partner's store on another platform, mirrored read-only (D29). No Banij payment, wallet or ledger row is ever written for its orders. Owner self-service connection was retired by D30. See <a href="../modules/external-store.html">External store</a>.</dd>
 
         <dt>Flat Taka</dt>
         <dd>The money convention of D26: exact decimal Taka in <code>NUMERIC(19,2)</code>, no poisha, nothing multiplied or divided by 100. See <a href="database.html">Database</a>.</dd>
@@ -130,7 +130,7 @@
         <dd>A Supplier's commitment to fulfil one order line from an on-demand or pre-order offer; the row is the capacity reservation, with a confirmation deadline swept hourly. See <a href="../modules/supplier.html">Supplier</a>.</dd>
 
         <dt>Gateway (payment gateway)</dt>
-        <dd>A payment provider behind the <code>PaymentGateway</code> contract: SSLCommerz, EPS, SurjoPay, AmarPay, bKash, Nagad, Stripe, PayPal. Credentials are encrypted rows, never env variables. See <a href="../integrations/overview.html">Integrations</a>.</dd>
+        <dd>A payment provider behind the <code>PaymentGateway</code> contract: SSLCommerz, EPS. Credentials are encrypted rows, never env variables. See <a href="../integrations/overview.html">Integrations</a>.</dd>
 
         <dt>Grace period</dt>
         <dd>A window after a package term ends or a balance falls short before services are restricted, configured per package or deposit rule (§8.4, §24.3). A stamped grace deadline is never moved by a repeat sweep.</dd>
@@ -163,7 +163,7 @@
         <dd>A wallet below what its account must hold: the graded response is notify, grace, restrict, disable, auto-restore on top-up (§24.3). Also the account status <code>LowWalletBalance</code> and the website status of the same name.</dd>
 
         <dt>Merchant of record</dt>
-        <dd>The party that takes the customer's payment and carries refund and chargeback duty. Feriwala for dropshipping Model A (D12); the Partner for Model B (D36).</dd>
+        <dd>The party that takes the customer's payment and carries refund and chargeback duty. Banij for dropshipping Model A (D12); the Partner for Model B (D36).</dd>
 
         <dt>Minimum balance / required deposit</dt>
         <dd>Wallet amounts an account must keep (protected from withdrawal) and the initial deposit it must make, set by deposit rules (§24).</dd>
@@ -172,7 +172,7 @@
         <dd>The Sanctum bearer-token, JSON-only API under <code>/api/mobile/v1</code>, self-scoped like the web ERP (§31.3) and reusing the same Actions and policies. See <a href="../api/mobile-api.html">Mobile API</a>.</dd>
 
         <dt>Model A / Model B</dt>
-        <dd>The two payment directions for Store Orders: A, Feriwala's platform gateway (D12); B, the Partner's own gateway with a platform receivable recovered from the Partner wallet (D36). Frozen per payment as <code>GatewayOwnership</code> (<code>Platform</code> or <code>Partner</code>).</dd>
+        <dd>The two payment directions for Store Orders: A, Banij's platform gateway (D12); B, the Partner's own gateway with a platform receivable recovered from the Partner wallet (D36). Frozen per payment as <code>GatewayOwnership</code> (<code>Platform</code> or <code>Partner</code>).</dd>
 
         <dt>Money</dt>
         <dd><code>App\Support\Money\Money</code>: an exact decimal Taka string with bcmath arithmetic, explicit rounding, exact allocation and currency checking. Cast with <code>MoneyCast</code>. Parsed from input by <code>DecimalAmount::parse()</code>.</dd>
@@ -196,7 +196,7 @@
         <dd>Units a Partner owns after an ERP wholesale purchase, in buckets (<code>PartnerStockItem</code>). A Storefront sells these or, for Non-Conditional accounts, platform stock, but the two are never mixed (D34). See <a href="../modules/inventory.html">Inventory</a>.</dd>
 
         <dt>Payable (Supplier payable)</dt>
-        <dd>What Feriwala owes a Supplier for one allocated order line. A claim, not money: it credits no wallet until settlement. Figures are locked by the database; a return appends a reversal. See <a href="../modules/supplier.html">Supplier</a>.</dd>
+        <dd>What Banij owes a Supplier for one allocated order line. A claim, not money: it credits no wallet until settlement. Figures are locked by the database; a return appends a reversal. See <a href="../modules/supplier.html">Supplier</a>.</dd>
 
         <dt>Payout method</dt>
         <dd>Where a Supplier or Partner is paid: one owner-polymorphic table, details encrypted, masked display, snapshotted onto a withdrawal at request time. See <a href="../modules/payout.html">Payout</a>.</dd>
@@ -208,13 +208,13 @@
         <dd>The wallet kind that is spendable inside Banij but never withdrawable (top-ups, deposits, rewards). It becomes withdrawable only through an audited conversion; there is no reverse. A spend takes platform credit first.</dd>
 
         <dt>Platform rate</dt>
-        <dd>What Feriwala charges for a Supplier-sourced item; the only figure a Partner ever sees. The Supplier Rate stays confidential (D25).</dd>
+        <dd>What Banij charges for a Supplier-sourced item; the only figure a Partner ever sees. The Supplier Rate stays confidential (D25).</dd>
 
         <dt>Platform receivable</dt>
         <dd>What Banij is owed on a Model B Store Order, frozen at placement: product/platform recovery plus delivery plus delivery tax. Append-only; collected from the Partner wallet all-or-nothing (D36).</dd>
 
         <dt>Platform role</dt>
-        <dd>One of the twenty-one Feriwala staff roles, not bound to a business account (D2, D23), as distinct from an account staff role such as <code>Owner</code>, <code>Manager</code> or <code>Staff</code> (<code>AccountRole</code>).</dd>
+        <dd>One of the twenty-one Banij staff roles, not bound to a business account (D2, D23), as distinct from an account staff role such as <code>Owner</code>, <code>Manager</code> or <code>Staff</code> (<code>AccountRole</code>).</dd>
 
         <dt>Poisha</dt>
         <dd>One hundredth of a Taka. Deliberately absent from the system since D26; the word survives only in historical migrations and a few comments. A guard test fails the build if poisha conversion returns.</dd>
@@ -283,13 +283,13 @@
         <dd>The first and only default-enabled gateway (D7). Its sandbox cannot reach a local address, which is why a local payment may need the reconciliation sweep. Also the name of a (disabled) SMS provider entry.</dd>
 
         <dt>Staff</dt>
-        <dd>Either Feriwala's own platform staff (platform roles) or an account's staff members under one owner, capped by the package Staff Limit (D1). Different scopes that never mix (D2).</dd>
+        <dd>Either Banij's own platform staff (platform roles) or an account's staff members under one owner, capped by the package Staff Limit (D1). Different scopes that never mix (D2).</dd>
 
         <dt>Steadfast</dt>
         <dd>The first real courier API behind the provider-neutral shipment domain (D8). Statuses arrive by webhook (Bearer token) and a five-minute poll through one locked action. "Delivered" never means "cash collected". See <a href="../modules/courier.html">Courier</a>.</dd>
 
         <dt>Store ID / store password</dt>
-        <dd>The SSLCommerz credential pair a gateway configuration holds, either Feriwala's own or a Partner's under Model B. Held encrypted and masked; never copied into payment rows or logs.</dd>
+        <dd>The SSLCommerz credential pair a gateway configuration holds, either Banij's own or a Partner's under Model B. Held encrypted and masked; never copied into payment rows or logs.</dd>
 
         <dt>Storefront</dt>
         <dd>A customer-facing partner website application consuming the ERP's Storefront API. Since D32 each Owner has an independent installation built from the Master Storefront Template. See <a href="../storefront-app.html">Storefront app</a>.</dd>

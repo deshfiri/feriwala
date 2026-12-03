@@ -14,7 +14,7 @@ use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
 
 /**
- * Registering a Feriwala account from the app.
+ * Registering a Banij account from the app.
  *
  * Mirrors the rules {@see CreateNewUser} applies, which stays
  * the authority: it validates again before anything is written.

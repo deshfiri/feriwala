@@ -93,7 +93,7 @@ export default function ReferralEvent({
                     {t('referral.event.reason')}
                 </Label>
                 <ReasonTextarea
-                    context="referral"
+                    context="referral_commission"
                     id={`reason-${id}`}
                     name="reason"
                     minLength={10}

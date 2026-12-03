@@ -72,6 +72,9 @@ enum LedgerTransactionType: string
     case WholesaleOrderDebit = 'wholesale_order_debit';
     case OrderRefundCredit = 'order_refund_credit';
 
+    /** A website's SMS to its customer, paid by the shop owner (D42). */
+    case SmsChargeDebit = 'sms_charge_debit';
+
     /**
      * What a return, exchange or damage case costs a Partner (D35): half the
      * original delivery for a parcel coming back, the one new delivery an
@@ -176,6 +179,7 @@ enum LedgerTransactionType: string
             self::DamageLossDebit,
             self::DamageDeliveryDebit,
             self::PartnerGatewayReceivableDebit,
+            self::SmsChargeDebit,
             self::RefundDebit => LedgerDirection::Debit,
 
             // A correction goes whichever way the thing it corrects went.
@@ -267,6 +271,7 @@ enum LedgerTransactionType: string
             self::DamageLossDebit => 'Damage loss',
             self::DamageDeliveryDebit => 'Damaged-item delivery charge',
             self::PartnerGatewayReceivableDebit => 'Platform share of a shop order',
+            self::SmsChargeDebit => 'SMS notifications',
         };
     }
 }

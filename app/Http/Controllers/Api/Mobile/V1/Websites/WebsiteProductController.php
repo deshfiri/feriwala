@@ -33,7 +33,7 @@ use Illuminate\Support\Facades\Gate;
  * The products one storefront sells (§15, §15.1).
  *
  * **Selection, never authorship.** Every product here already exists in
- * Feriwala's catalogue; this records which of them one shop sells, at what price
+ * Banij's catalogue; this records which of them one shop sells, at what price
  * within the administrator's bounds, in what order, and whether they are on
  * sale. Nothing here creates a product (§12, §16.3). Self-scoped: the selection
  * is found inside the website, which is found inside the account.
@@ -214,9 +214,9 @@ class WebsiteProductController extends MobileController
     protected function rowFor(Website $website, WebsiteProduct $selection): array
     {
         $selection->refresh()->load([
-            'product:id,public_id,name,sku,slug,status',
+            'product:id,public_id,name,sku,slug,status,category_id',
+            'product.category:id,public_id,name',
             'product.media' => fn ($query) => $query->where('type', ProductMedia::TYPE_IMAGE)->orderBy('position')->limit(1),
-            'websiteCategory:id,public_id,name',
         ]);
 
         $package = $this->entitlements->activePackage($website->businessAccount)?->package;

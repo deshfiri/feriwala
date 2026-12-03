@@ -286,7 +286,7 @@ export default function ReferralChains({
                                                     )}
                                                 </Label>
                                                 <ReasonTextarea
-                                                    context="referral"
+                                                    context="referral_attach"
                                                     id="referrer-reason"
                                                     name="reason"
                                                     minLength={10}

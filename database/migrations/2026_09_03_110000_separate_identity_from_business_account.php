@@ -12,7 +12,7 @@ use Illuminate\Support\Str;
  * Splits the login identity from the commercial account (D1, §5, §6).
  *
  * `users` was carrying both: one status column answered "may this person sign
- * in" and "may this business trade" at once. That made a Feriwala staff member
+ * in" and "may this business trade" at once. That made a Banij staff member
  * complete commercial KYC and pay an activation fee before they could open the
  * admin panel, and would have made every invited staff member do the same to
  * join someone else's workspace.

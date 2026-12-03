@@ -767,7 +767,7 @@ function ConfirmAllocationDialog({
                                     {t('orders.admin.allocation.reason')}
                                 </Label>
                                 <ReasonTextarea
-                                    context="order"
+                                    context="order_allocation"
                                     id="allocation-reason"
                                     name="reason"
                                     rows={3}

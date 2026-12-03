@@ -16,7 +16,7 @@ use Inertia\Response;
  * as amended by D30).
  *
  * Owners no longer connect, test, sync, re-key or disconnect stores themselves:
- * their websites are served by Feriwala's own storefront and take orders through
+ * their websites are served by Banij's own storefront and take orders through
  * the Storefront API. What was connected before stays visible, with its orders,
  * and the integration itself — the actions, the sync, the webhook endpoint —
  * is untouched.

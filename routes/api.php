@@ -7,10 +7,13 @@ use App\Http\Controllers\Api\Storefront\V1\ConnectionController;
 use App\Http\Controllers\Api\Storefront\V1\CustomerController;
 use App\Http\Controllers\Api\Storefront\V1\DeliveryAreaController;
 use App\Http\Controllers\Api\Storefront\V1\InventoryController;
+use App\Http\Controllers\Api\Storefront\V1\MessageController;
 use App\Http\Controllers\Api\Storefront\V1\OrderController;
+use App\Http\Controllers\Api\Storefront\V1\PaymentController;
 use App\Http\Controllers\Api\Storefront\V1\ProductController;
 use App\Http\Controllers\Api\Storefront\V1\ReturnController;
 use App\Http\Controllers\Api\Storefront\V1\SiteController;
+use App\Http\Controllers\Api\Storefront\V1\TrackingController;
 use Illuminate\Support\Facades\Route;
 
 /*
@@ -42,7 +45,7 @@ Route::prefix('storefront/v1')
     ->name('storefront.v1.')
     ->group(function () {
         // Liveness. Unauthenticated, and says nothing but that it is alive.
-        Route::get('health', fn() => response()->json(['status' => 'ok']))
+        Route::get('health', fn () => response()->json(['status' => 'ok']))
             ->middleware('storefront.log')
             ->name('health');
 
@@ -85,11 +88,14 @@ Route::prefix('storefront/v1')
             Route::middleware(['storefront.rate:read', 'storefront.scope:orders:read'])->group(function () {
                 Route::get('orders', [OrderController::class, 'index'])->name('orders.index');
                 Route::get('orders/{order}', [OrderController::class, 'show'])->name('orders.show');
+                // An online payment's status, for a storefront that missed a webhook (D41).
+                Route::get('payments/{payment}', [PaymentController::class, 'show'])->name('payments.show');
             });
 
             /*
-             * Submitting an order, opening its payment again, and cancelling it
-             * before it is paid (contract §6.1, §6.1.2).
+             * Submitting an order, opening its payment again, and the customer
+             * cancelling it any time before dispatch — a paid one goes to Refund
+             * pending (contract §6.1, §6.1.2; CancelStoreOrder::byStorefront).
              */
             Route::middleware(['storefront.rate:write', 'storefront.scope:orders:write', 'storefront.idempotent'])->group(function () {
                 Route::post('orders', [OrderController::class, 'store'])->name('orders.store');
@@ -119,10 +125,28 @@ Route::prefix('storefront/v1')
                     ->name('orders.return-requests.store');
             });
 
+            /*
+             * Marketing and conversion tracking (additive). Browser events the
+             * storefront relays for Meta's Conversions API and TikTok's Events
+             * API, and its product feeds being fetched. Its own rate budget, so
+             * tracking can never crowd out an order.
+             */
+            Route::middleware(['storefront.rate:tracking', 'storefront.scope:catalog:read'])->group(function () {
+                Route::post('tracking/events', [TrackingController::class, 'events'])->name('tracking.events');
+                Route::post('tracking/feeds', [TrackingController::class, 'feeds'])->name('tracking.feeds');
+            });
+
             // The website's own customers (contract §6.2).
             Route::middleware(['storefront.rate:write', 'storefront.scope:customers:write', 'storefront.idempotent'])->group(function () {
                 Route::post('customers', [CustomerController::class, 'store'])->name('customers.store');
                 Route::patch('customers/{customer}', [CustomerController::class, 'update'])->name('customers.update');
+
+                /*
+                 * Email and SMS the website sends through the ERP: a password
+                 * reset link to the customer who asked, a contact-form message
+                 * to the shop's own address. Known kinds only, never free text.
+                 */
+                Route::post('messages', [MessageController::class, 'store'])->name('messages.store');
             });
         });
     });

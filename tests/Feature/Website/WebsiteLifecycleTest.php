@@ -2,14 +2,11 @@
 
 use App\Domain\Access\Enums\PlatformRole;
 use App\Domain\Billing\Enums\FeeType;
-use App\Domain\Billing\Models\FeeRule;
 use App\Domain\Package\Enums\UserPackageStatus;
 use App\Domain\Wallet\Data\PostingContext;
 use App\Domain\Wallet\Enums\LedgerTransactionType;
 use App\Domain\Wallet\WalletService;
 use App\Domain\Website\Actions\SweepWebsiteLifecycle;
-use App\Domain\Website\Enums\WebsiteChargeStatus;
-use App\Domain\Website\Enums\WebsiteChargeType;
 use App\Domain\Website\Enums\WebsiteServiceStatus;
 use App\Domain\Website\Enums\WebsiteStatus;
 use App\Domain\Website\Models\Website;
@@ -23,6 +20,8 @@ use App\Support\Money\Money;
 use App\Support\StatusHistory\StatusChange;
 use Database\Seeders\RolesAndPermissionsSeeder;
 use Illuminate\Support\Facades\Notification;
+use Illuminate\Support\Facades\Route;
+use Inertia\Testing\AssertableInertia as Assert;
 use LogicException;
 
 /**
@@ -169,78 +168,86 @@ describe('the lifecycle sweep', function () {
     });
 });
 
-describe('renewing a term', function () {
-    it('charges for the next term and extends from the current expiry', function () {
-        $account = websiteTestAccount();
-        $wallet = websiteTestWallet($account, '10000.00');
+describe('a term renewed outside Banij', function () {
+    beforeEach(function () {
+        $this->seed(RolesAndPermissionsSeeder::class);
+        $this->staff = testPlatformStaff(PlatformRole::SuperAdmin);
+        $this->account = websiteTestAccount();
+        $this->website = Website::factory()->forAccount($this->account)->active()->create();
 
-        $website = Website::factory()->forAccount($account)->create([
-            'status' => WebsiteStatus::DomainRenewalPending,
-        ]);
-
-        $domain = WebsiteDomain::factory()->expiringIn(20)->create(['website_id' => $website->id]);
-        $expiry = $domain->expires_at;
-
-        $this->actingAs($account->owner)
-            ->post(route('websites.domains.renew', [$website->public_id, $domain->id]))
-            ->assertRedirect(route('websites.show', $website->public_id));
-
-        expect($wallet->refresh()->total->toDecimal())->toBe('8500.00')
-            ->and($domain->refresh()->expires_at?->toDateString())
-            ->toBe($expiry?->addMonths(12)->toDateString())
-            ->and($domain->reminder_stage)->toBeNull()
-            // Paying for the renewal is what makes the shop live again.
-            ->and($website->refresh()->status)->toBe(WebsiteStatus::Active);
-
-        $charge = WebsiteCharge::query()->where('website_id', $website->id)->firstOrFail();
-
-        expect($charge->type)->toBe(WebsiteChargeType::Domain)
-            ->and($charge->status)->toBe(WebsiteChargeStatus::Paid);
+        $this->record = fn (WebsiteDomain|WebsiteHosting $service, string $expires) => $this->actingAs($this->staff)
+            ->put(route($service instanceof WebsiteDomain ? 'admin.websites.domains.update' : 'admin.websites.hostings.update', [$this->website->public_id, $service->id]), [
+                ...($service instanceof WebsiteDomain
+                    ? ['domain' => $service->domain, 'registrar' => 'BTCL', 'make_primary' => 0]
+                    : ['plan' => $service->plan, 'provider' => 'Host']),
+                'expires_at' => $expires,
+                'auto_renew' => 0,
+            ])
+            ->assertSessionHasNoErrors();
     });
 
-    it('renews a domain priced at zero without asking the wallet for anything', function () {
-        FeeRule::query()->where('fee_type', FeeType::WebsiteDomain->value)->update(['amount' => '0.00']);
+    it('opens a shop again once staff record the new date, and charges nothing', function (string $kind, WebsiteStatus $pending) {
+        $service = $kind === 'domain'
+            ? WebsiteDomain::factory()->expiringIn(-1)->create(['website_id' => $this->website->id])
+            : WebsiteHosting::factory()->expiringIn(-1)->create(['website_id' => $this->website->id]);
 
-        $account = websiteTestAccount();
-        $wallet = websiteTestWallet($account, '5100.00');
+        app(SweepWebsiteLifecycle::class)->handle();
 
-        $website = Website::factory()->forAccount($account)->create([
-            'status' => WebsiteStatus::DomainRenewalPending,
-        ]);
+        expect($this->website->refresh()->status)->toBe(WebsiteStatus::TemporarilyDisabled)
+            ->and($service->refresh()->status)->toBe(WebsiteServiceStatus::Expired);
 
-        $domain = WebsiteDomain::factory()->expiringIn(20)->create(['website_id' => $website->id]);
-        $expiry = $domain->expires_at;
+        ($this->record)($service, now()->addYear()->toIso8601String());
 
-        $this->actingAs($account->owner)
-            ->post(route('websites.domains.renew', [$website->public_id, $domain->id]))
-            ->assertSessionHasNoErrors()
-            ->assertRedirect(route('websites.show', $website->public_id));
+        expect($this->website->refresh()->status)->toBe(WebsiteStatus::Active)
+            ->and($service->refresh()->status)->toBe(WebsiteServiceStatus::Active)
+            ->and($service->reminder_stage)->toBeNull()
+            ->and(WebsiteCharge::query()->where('website_id', $this->website->id)->count())->toBe(0);
 
-        expect($wallet->refresh()->total->toDecimal())->toBe('5100.00')
-            ->and($domain->refresh()->expires_at?->toDateString())->toBe($expiry?->addMonths(12)->toDateString())
-            ->and($website->refresh()->status)->toBe(WebsiteStatus::Active)
-            ->and(WebsiteCharge::query()->where('website_id', $website->id)->sole()->status)->toBe(WebsiteChargeStatus::Waived);
+        // Falling due is cleared the same way, once the date is far enough ahead.
+        $service->forceFill(['expires_at' => now()->addDays(10)])->save();
+        app(SweepWebsiteLifecycle::class)->handle();
+        expect($this->website->refresh()->status)->toBe($pending);
+
+        ($this->record)($service, now()->addDays(20)->toIso8601String());
+        expect($this->website->refresh()->status)->toBe($pending);
+
+        ($this->record)($service, now()->addYear()->toIso8601String());
+        expect($this->website->refresh()->status)->toBe(WebsiteStatus::Active);
+    })->with([
+        'domain' => ['domain', WebsiteStatus::DomainRenewalPending],
+        'hosting' => ['hosting', WebsiteStatus::HostingRenewalPending],
+    ]);
+
+    it('keeps a shop closed for another reason, or whose other term has run out', function () {
+        $domain = WebsiteDomain::factory()->expiringIn(-1)->create(['website_id' => $this->website->id]);
+        $hosting = WebsiteHosting::factory()->expiringIn(-1)->create(['website_id' => $this->website->id]);
+
+        app(SweepWebsiteLifecycle::class)->handle();
+        expect($this->website->refresh()->status)->toBe(WebsiteStatus::TemporarilyDisabled);
+
+        // One of the two renewed: still nothing to serve the shop from.
+        ($this->record)($domain, now()->addYear()->toIso8601String());
+        expect($this->website->refresh()->status)->toBe(WebsiteStatus::TemporarilyDisabled);
+
+        ($this->record)($hosting, now()->addYear()->toIso8601String());
+        expect($this->website->refresh()->status)->toBe(WebsiteStatus::Active);
+
+        $this->website->forceFill(['status' => WebsiteStatus::Suspended])->save();
+        ($this->record)($hosting, now()->addYears(2)->toIso8601String());
+        expect($this->website->refresh()->status)->toBe(WebsiteStatus::Suspended);
     });
 
-    it('raises one charge for a term, however many times a renewal is attempted', function () {
-        $account = websiteTestAccount();
-        websiteTestWallet($account, '10.00');
+    it('tells the partner only how long is left, with no way to renew here', function () {
+        WebsiteDomain::factory()->expiringIn(40)->create(['website_id' => $this->website->id]);
 
-        $website = Website::factory()->forAccount($account)->create([
-            'status' => WebsiteStatus::HostingRenewalPending,
-        ]);
+        $this->actingAs($this->account->owner)
+            ->get(route('websites.show', $this->website->public_id))
+            ->assertInertia(fn (Assert $page) => $page
+                ->where('time_left.domain.days_remaining', fn (int $days) => in_array($days, [39, 40], true))
+                ->where('time_left.hosting', null));
 
-        $hosting = WebsiteHosting::factory()->expiringIn(10)->create(['website_id' => $website->id]);
-
-        foreach (range(1, 2) as $ignored) {
-            $this->actingAs($account->owner)
-                ->from(route('websites.show', $website->public_id))
-                ->post(route('websites.hostings.renew', [$website->public_id, $hosting->id]))
-                ->assertSessionHasErrors('wallet');
-        }
-
-        expect(WebsiteCharge::query()->where('website_id', $website->id)->count())->toBe(1)
-            ->and($website->refresh()->status)->toBe(WebsiteStatus::HostingRenewalPending);
+        expect(Route::has('websites.domains.renew'))->toBeFalse()
+            ->and(Route::has('websites.hostings.renew'))->toBeFalse();
     });
 });
 

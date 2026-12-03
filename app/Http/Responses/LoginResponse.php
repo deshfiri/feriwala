@@ -15,7 +15,7 @@ class LoginResponse implements LoginResponseContract
 
     public function toResponse($request): Response
     {
-        // Not a fixed path. `/dashboard` is business ERP, and a Feriwala staff
+        // Not a fixed path. `/dashboard` is business ERP, and a Banij staff
         // member has no business — sending them there put them through the
         // §5.4 gate and into a 403 at the front door (D23).
         return $request->wantsJson()

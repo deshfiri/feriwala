@@ -2,13 +2,14 @@
 
 namespace App\Http\Resources\Mobile\Websites;
 
+use App\Domain\Website\Queries\WebsiteOverview;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\JsonResource;
 
 /**
  * One website the account's package entitles it to: set up, or still waiting.
  *
- * Built from {@see \App\Domain\Website\Queries\WebsiteOverview::allocationCard()}.
+ * Built from {@see WebsiteOverview::allocationCard()}.
  * The package period and the provider's own record are kept apart: `package_based`
  * says the dates are the package's, not yet a registration.
  *
@@ -33,6 +34,8 @@ class WebsiteAllocationResource extends JsonResource
             'name' => $card['name'],
             /** @var array{id: string, host: string, url: string}|null */
             'website' => $card['website'],
+            /** How long the domain and hosting still run. @var array{domain: array{expires_at: string|null, days_remaining: int|null}|null, hosting: array{expires_at: string|null, days_remaining: int|null}|null} */
+            'time_left' => $card['time_left'],
             'domain_name' => $card['domain_name'],
             'partner_name' => $card['partner_name'],
             'package_name' => $card['package_name'],

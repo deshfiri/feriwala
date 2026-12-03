@@ -19,7 +19,7 @@ use Illuminate\Http\Request;
 use Symfony\Component\HttpFoundation\Response;
 
 /**
- * Opening a Feriwala account from the app (Â§5.1, Â§5.2).
+ * Opening a Banij account from the app (Â§5.1, Â§5.2).
  *
  * Registration only opens the account; it does not activate it. The same
  * {@see CreateNewUser} action the web registration runs does the work, and the

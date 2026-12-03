@@ -1,10 +1,10 @@
-# Feriwala ERP Beta Completion Instructions
+# Banij ERP Beta Completion Instructions
 
 Use this document as the authoritative execution checklist for the current beta-critical implementation session.
 
 ## 1. Session authority and repository rules
 
-- [ ] Work only in the existing Feriwala repository and on the current local `main` branch.
+- [ ] Work only in the existing Banij repository and on the current local `main` branch.
 - [ ] Confirm `git branch --show-current`, `git status --short`, and the latest commit before editing.
 - [ ] This Claude session is the only feature-code writer.
 - [ ] Other sessions may run development ports/services only. They must not edit, stage, commit, format, migrate, or test feature code.
@@ -24,7 +24,7 @@ Use this document as the authoritative execution checklist for the current beta-
 
 ## 2. Money rule
 
-- [ ] Feriwala uses exact flat-Taka decimal money.
+- [ ] Banij uses exact flat-Taka decimal money.
 - [ ] `100` means BDT 100.00 and `100.50` means BDT 100.50.
 - [ ] Store monetary values as the established `NUMERIC(19,2)` representation with currency.
 - [ ] Use the existing `Money` and exact bcmath paths.
@@ -38,7 +38,7 @@ The existing PostgreSQL cluster on port `5432` may still be completing crash rec
 - [x] Confirm port `5433` is unused.
 - [x] Create a separate PostgreSQL 18 development cluster on `127.0.0.1:5433` with a distinct name. (`~/feriwala-dev-fresh`, unprivileged `initdb`+`pg_ctl` — no root/`pg_createcluster` available in this shell.)
 - [x] Do not stop, delete, reset, or modify the recovering cluster or its data directory. (Left untouched throughout; not queried again after the switch.)
-- [x] Create only the required local Feriwala development role and database in the new cluster. (`feriwala` role + `feriwala` database, `trust` auth, local-only.)
+- [x] Create only the required local Banij development role and database in the new cluster. (`feriwala` role + `feriwala` database, `trust` auth, local-only.)
 - [x] Update only the untracked local `.env` to use the new port. (Backed up as `.env.backup-before-port-5433` first.)
 - [x] Before any destructive migration, print and verify:
     - [x] `DB_HOST=127.0.0.1`

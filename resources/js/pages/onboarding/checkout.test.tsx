@@ -59,7 +59,6 @@ const page = (
             tax: [],
             tax_included: money('0.00'),
         }}
-        coupon={null}
         deadline={{
             hours: 24,
             expires_at: null,
@@ -73,14 +72,14 @@ const page = (
 /**
  * The checkout never sends the browser to the gateway itself (§26.4, D12).
  *
- * The payment is started by posting to Feriwala, which answers an Inertia
+ * The payment is started by posting to Banij, which answers an Inertia
  * request with `X-Inertia-Location` so the client leaves the application with a
  * full page visit. A form that posted to the gateway — or a link that fetched
  * it — would be a cross-origin request the gateway refuses, which is the CORS
  * failure this page must never produce again.
  */
 describe('the activation checkout', function () {
-    it('submits the payment to Feriwala, not to the gateway', () => {
+    it('submits the payment to Banij, not to the gateway', () => {
         const { container } = render(page);
 
         const form = screen.getByTestId('form-/checkout');

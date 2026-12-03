@@ -35,7 +35,7 @@ use LogicException;
  *
  * The gateway sends the person back to return addresses that name the order, and
  * notifies the same IPN endpoint every checkout uses. A website order's customer
- * comes back to Feriwala first — Feriwala is merchant of record and owns the
+ * comes back to Banij first — Banij is merchant of record and owns the
  * gateway (D12) — and is sent on to their storefront from there.
  */
 class InitiateOrderPayment
@@ -97,14 +97,14 @@ class InitiateOrderPayment
              * Banij's receivable was frozen when the order was placed, or this
              * payment would never have been Partner-owned. If it is somehow not
              * there, the gateway is not contacted at all — and the payment is not
-             * moved to Feriwala's gateway either: it stays what it was made.
+             * moved to Banij's gateway either: it stays what it was made.
              */
             if (! OrderPlatformReceivable::query()->where('order_id', $order->id)->exists()) {
                 throw OrderRefused::partnerGatewayNotReady();
             }
         } elseif (! in_array($gateway, $this->gateways->availableFor($payment->amount->currency), true)) {
             // A Partner payment keeps the version it was made with; whether
-            // Feriwala's own gateway is on says nothing about it.
+            // Banij's own gateway is on says nothing about it.
             throw OrderRefused::paymentMethodUnavailable();
         }
 
