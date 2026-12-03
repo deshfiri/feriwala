@@ -404,18 +404,18 @@ GET  /products   ?q= &sort= &price_min= &price_max= &category= &brand= &attribut
 GET  /products/facets                same filters, no cursor
 ```
 
-| Parameter                    | Meaning                                                                                             |
-| ---------------------------- | --------------------------------------------------------------------------------------------------- |
-| `q`                          | up to 100 characters; matches name, BPC or an active variation's BPC, case-insensitively, literally |
-| `sort`                       | `featured`, `newest`, `price_asc`, `price_desc`, `name`, `best_selling`; omitted means id order     |
-| `price_min` / `price_max`    | flat Taka (`"2500"` or `"2500.00"`), on the price a customer is charged now, promotion included     |
+| Parameter                    | Meaning                                                                                                 |
+| ---------------------------- | ------------------------------------------------------------------------------------------------------- |
+| `q`                          | up to 100 characters; matches name, BPC or an active variation's BPC, case-insensitively, literally     |
+| `sort`                       | `featured`, `newest`, `price_asc`, `price_desc`, `name`, `best_selling`; omitted means id order         |
+| `price_min` / `price_max`    | flat Taka (`"2500"` or `"2500.00"`), on the price a customer is charged now, promotion included         |
 | `category`                   | a Banij category and its subcategories (slug or id); a slug from an older shop-made category also works |
-| `brand`                      | brand slug or id                                                                                    |
-| `attributes[<slug>]=<value>` | up to five; a product matches when an active variation carries each value                           |
-| `in_stock`                   | `true`/`false` — the same figure the product's own availability shows                               |
-| `featured`                   | `true`/`false` — the website's featured flag                                                        |
-| `flash_deal`                 | `true`/`false` — a promotion in force now that has an end time                                      |
-| `status`                     | `published` only; it is the only status this surface ever shows                                     |
+| `brand`                      | brand slug or id                                                                                        |
+| `attributes[<slug>]=<value>` | up to five; a product matches when an active variation carries each value                               |
+| `in_stock`                   | `true`/`false` — the same figure the product's own availability shows                                   |
+| `featured`                   | `true`/`false` — the website's featured flag                                                            |
+| `flash_deal`                 | `true`/`false` — a promotion in force now that has an end time                                          |
+| `status`                     | `published` only; it is the only status this surface ever shows                                         |
 
 Every sort ends on a stable tie-breaker, so cursor pages never repeat or skip a product. An unknown
 sort or status, a malformed amount, or `price_min` above `price_max` is `422 validation_failed`.

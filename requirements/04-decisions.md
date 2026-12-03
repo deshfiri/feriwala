@@ -1320,13 +1320,13 @@ A Partner **cannot** say who is responsible, send an amount, change a status, or
 
 ### Charge responsibility
 
-| Charge                           | When it is made                                                | Partner bears                                                | Banij bears                              |
-| -------------------------------- | -------------------------------------------------------------- | ------------------------------------------------------------ | ---------------------------------------- |
-| **Original delivery**            | History. Never charged again.                                  | —                                                            | —                                        |
-| **Return charge**                | At settlement, after inspection approved                       | Half the original delivery charge, debited from the wallet   | Recorded in Banij accounting only        |
-| **Exchange delivery**            | At settlement of an exchange                                   | One new delivery (the delivery-charge service's figure)      | Recorded in Banij accounting only        |
-| **Damage loss**                  | When a damage is finalized                                     | Up to snapshotted suggested selling price × damaged quantity | Recorded in Banij accounting only        |
-| **Damaged-item delivery**        | When the Partner asks for the item to be sent to them          | Always the Partner's: it is requested by them                | Never                                    |
+| Charge                    | When it is made                                       | Partner bears                                                | Banij bears                       |
+| ------------------------- | ----------------------------------------------------- | ------------------------------------------------------------ | --------------------------------- |
+| **Original delivery**     | History. Never charged again.                         | —                                                            | —                                 |
+| **Return charge**         | At settlement, after inspection approved              | Half the original delivery charge, debited from the wallet   | Recorded in Banij accounting only |
+| **Exchange delivery**     | At settlement of an exchange                          | One new delivery (the delivery-charge service's figure)      | Recorded in Banij accounting only |
+| **Damage loss**           | When a damage is finalized                            | Up to snapshotted suggested selling price × damaged quantity | Recorded in Banij accounting only |
+| **Damaged-item delivery** | When the Partner asks for the item to be sent to them | Always the Partner's: it is requested by them                | Never                             |
 
 A case **begins as the Partner's** responsibility. It can never begin as Banij's: only staff, with a
 reason, can say Banij is responsible, and every change writes a responsibility-history row that is
@@ -1512,13 +1512,13 @@ collection and refund. Banij remains the platform, catalogue, order, stock, cour
 provider, and recovers its **platform receivable** from the Partner's Banij Wallet. The Store Order
 continues only once that receivable is collected in full.
 
-| | Model A | Model B |
-| --- | --- | --- |
-| Receives customer payment | Banij | Partner |
-| Verifies the payment | Banij (its gateway) | Banij, server-side, with the Partner's frozen credentials version |
-| Refunds the customer | Banij | Partner, through the Partner's gateway; Banij records it only after provider verification |
-| Chargeback / dispute risk | Banij | Partner |
-| Provider (gateway) fees | Existing behaviour | Borne by the Partner; outside Banij's ledger |
+|                           | Model A             | Model B                                                                                   |
+| ------------------------- | ------------------- | ----------------------------------------------------------------------------------------- |
+| Receives customer payment | Banij               | Partner                                                                                   |
+| Verifies the payment      | Banij (its gateway) | Banij, server-side, with the Partner's frozen credentials version                         |
+| Refunds the customer      | Banij               | Partner, through the Partner's gateway; Banij records it only after provider verification |
+| Chargeback / dispute risk | Banij               | Partner                                                                                   |
+| Provider (gateway) fees   | Existing behaviour  | Borne by the Partner; outside Banij's ledger                                              |
 
 Banij never records that it received or refunded the customer's gross payment in Model B. The
 standard refund process, which asks a gateway to refund through Banij's own credentials, refuses a
@@ -1785,13 +1785,13 @@ idempotency key. The order page shows every revision and names the effective one
 
 ### State rules
 
-| Order state | Allowed |
-| --- | --- |
-| Before dispatch: no non-cancelled shipment, no live courier booking, delivery `not_shipped`, not terminal | Full revision: customer, addresses, lines, prices, delivery, COD fee |
-| Courier booked or assigned, not picked up | Changes that do not reach the parcel (internal note). Anything the courier holds — name, phone, address, COD amount, contents — is **refused** while a booking is live, with instructions. Steadfast has **no cancel or update API** (requirements/06-steadfast-courier.md): staff cancel the parcel in the Steadfast merchant panel, record the attempt as not booked through the existing route, then revise and book again. A manual-courier shipment is cancelled first through its existing workflow. Banij never says Steadfast was updated. |
-| Picked up, in transit, out for delivery | No order column changes. A contact-note correction may be recorded and is labelled as **not** sent to the courier. Corrections go through recall/return and Replace order. |
-| Delivered or completed | Refused. Money corrections are refunds or charges; goods corrections are the D35 Return, Exchange and Damage workflows. The original invoice stands. |
-| Cancelled, expired, returned, refunded | Refused. Replace order where appropriate. |
+| Order state                                                                                               | Allowed                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                            |
+| --------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Before dispatch: no non-cancelled shipment, no live courier booking, delivery `not_shipped`, not terminal | Full revision: customer, addresses, lines, prices, delivery, COD fee                                                                                                                                                                                                                                                                                                                                                                                                                                                                               |
+| Courier booked or assigned, not picked up                                                                 | Changes that do not reach the parcel (internal note). Anything the courier holds — name, phone, address, COD amount, contents — is **refused** while a booking is live, with instructions. Steadfast has **no cancel or update API** (requirements/06-steadfast-courier.md): staff cancel the parcel in the Steadfast merchant panel, record the attempt as not booked through the existing route, then revise and book again. A manual-courier shipment is cancelled first through its existing workflow. Banij never says Steadfast was updated. |
+| Picked up, in transit, out for delivery                                                                   | No order column changes. A contact-note correction may be recorded and is labelled as **not** sent to the courier. Corrections go through recall/return and Replace order.                                                                                                                                                                                                                                                                                                                                                                         |
+| Delivered or completed                                                                                    | Refused. Money corrections are refunds or charges; goods corrections are the D35 Return, Exchange and Damage workflows. The original invoice stands.                                                                                                                                                                                                                                                                                                                                                                                               |
+| Cancelled, expired, returned, refunded                                                                    | Refused. Replace order where appropriate.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          |
 
 ### Server-authoritative recalculation
 
@@ -1871,25 +1871,25 @@ adjustments; courier and Replace order; admin UI, translations, notifications an
   Fulfilment. One save is one applied revision with a reason (`AmendOrder`). There is no status
   control. The inline pencil edits stay as they are.
 - **Priced on the server** (`PriceWebsiteOrder::requote`):
-  - Kept lines stay at their frozen price unless staff set another. Added lines take the
-    website's selling price today.
-  - The order discount is shared across lines exactly, and tax is worked out per line.
-  - The delivery charge is the order's own figure unless staff override it.
-  - The preview runs the real amendment inside a transaction that always rolls back.
+    - Kept lines stay at their frozen price unless staff set another. Added lines take the
+      website's selling price today.
+    - The order discount is shared across lines exactly, and tax is worked out per line.
+    - The delivery charge is the order's own figure unless staff override it.
+    - The preview runs the real amendment inside a transaction that always rolls back.
 - **A changed line is superseded, never edited.**
-  - What the old line held is released through `StockReservations`. Central units a confirmed
-    order had committed, not yet dispatched, go back from processing to available through
-    `StockLedger`, once, under a key.
-  - The new line's stock is held the way placement holds it: the Partner's own units first
-    (FIFO lots), central stock for a Non-Conditional Partner.
-  - The Product Base Price per unit frozen at placement is carried to the replacement line.
+    - What the old line held is released through `StockReservations`. Central units a confirmed
+      order had committed, not yet dispatched, go back from processing to available through
+      `StockLedger`, once, under a key.
+    - The new line's stock is held the way placement holds it: the Partner's own units first
+      (FIFO lots), central stock for a Non-Conditional Partner.
+    - The Product Base Price per unit frozen at placement is carried to the replacement line.
 - **Money follows the new total.**
-  - An unpaid (Draft) payment is re-recorded at the new total, component by component. COD is
-    held to the shop's COD limit.
-  - A settled payment that is now too much gets a refund request for exactly the difference.
-  - A settled payment never grows here; a separate order is placed for extra items.
-  - An online payment that is in progress is refused.
-  - A Partner-gateway order's amounts never change here (D36).
+    - An unpaid (Draft) payment is re-recorded at the new total, component by component. COD is
+      held to the shop's COD limit.
+    - A settled payment that is now too much gets a refund request for exactly the difference.
+    - A settled payment never grows here; a separate order is placed for extra items.
+    - An online payment that is in progress is refused.
+    - A Partner-gateway order's amounts never change here (D36).
 - **A price, discount or delivery change** needs `order.revise_financials`, a confirmed password
   (entered in the editor) and two-factor. Line changes need `order.revise_items`.
 - **The Storefront profit is brought up to date after the commit.** Unreleased profit is
@@ -1972,10 +1972,10 @@ for them, and Conditional/Partner-stock lines had no settlement at all.
 ### The rule
 
 - **Both kinds of Partner earn Storefront profit.**
-  - **Non-Conditional, Banij central stock:** net selling amount − the platform/suggested price
-    frozen on the line at placement (`platform_retained_amount`, D34).
-  - **Partner-owned stock (Conditional, or a Non-Conditional Partner's own units):** net selling
-    amount − the exact acquisition cost of the units sold, **first in, first out**.
+    - **Non-Conditional, Banij central stock:** net selling amount − the platform/suggested price
+      frozen on the line at placement (`platform_retained_amount`, D34).
+    - **Partner-owned stock (Conditional, or a Non-Conditional Partner's own units):** net selling
+      amount − the exact acquisition cost of the units sold, **first in, first out**.
 - **Net** means after the line's discount (an order discount is already shared across lines,
   exactly, when the order is priced) and **excluding tax**; delivery, delivery tax, gateway and
   courier charges are never part of it. A purchase discount reduces acquisition cost the same way.
@@ -2021,11 +2021,11 @@ Partner's `available` units.
 - **The formula.** "Product Base Price" is the per-unit amount frozen at placement: the platform
   price for Banij central stock (`platform_retained_amount`), the FIFO acquisition cost for
   Partner stock.
-  - Banij receivable = Σ delivered units' Product Base Price + the order's frozen delivery charge.
-  - Partner profit = net product selling (after discount, excluding tax) − Σ Product Base Price.
-  - Delivery belongs to Banij and is never subtracted from the Partner a second time.
-  - Example: ৳1,500 selling, ৳1,000 base, ৳100 delivery → Banij ৳1,100, Partner ৳500. With free
-    delivery, Partner ৳500. Two units with ৳100 delivery → Banij ৳2,100, Partner ৳1,000.
+    - Banij receivable = Σ delivered units' Product Base Price + the order's frozen delivery charge.
+    - Partner profit = net product selling (after discount, excluding tax) − Σ Product Base Price.
+    - Delivery belongs to Banij and is never subtracted from the Partner a second time.
+    - Example: ৳1,500 selling, ৳1,000 base, ৳100 delivery → Banij ৳1,100, Partner ৳500. With free
+      delivery, Partner ৳500. Two units with ৳100 delivery → Banij ৳2,100, Partner ৳1,000.
 - **Release** is 24 hours after the **later** of the Delivered time and the collection time.
   Collection confirmed after delivery restarts the 24 hours from the confirmation.
 - **The full breakdown is stored** with each profit (customer total, discount, product tax,
@@ -2040,17 +2040,17 @@ Partner's `available` units.
   settlement is proof of collection, at the latest of those times. Delivered alone never is.
 - **`php artisan storefront-profit:reconcile`** (also `storefront:reconcile-history`) replaces the
   audit-only path for historical orders:
-  - Dry run by default. `--apply`, `--order`, `--partner`/`--account`, `--website`, `--from`,
-    `--to`, `--provider=steadfast`, `--resume`, `--details`, `--no-courier-api`, `--limit`.
-  - Per order, in order: account type, courier, delivery, collection, cost, settlement, release
-    when due, label, classification.
-  - One locked transaction per order. A failure is recorded and the run continues. Runs keep a
-    checkpoint. Every effect is keyed, so a second `--apply` changes nothing.
-  - It never books a courier. It reads a parcel's state only through the read-only invoice and
-    status lookups, and moves it only through the legal transitions.
-  - Labels are issued only from complete data and marked as reconstructed.
-  - Each run writes a JSON/CSV report with no customer data.
-  - Exits non-zero only on a technical failure.
+    - Dry run by default. `--apply`, `--order`, `--partner`/`--account`, `--website`, `--from`,
+      `--to`, `--provider=steadfast`, `--resume`, `--details`, `--no-courier-api`, `--limit`.
+    - Per order, in order: account type, courier, delivery, collection, cost, settlement, release
+      when due, label, classification.
+    - One locked transaction per order. A failure is recorded and the run continues. Runs keep a
+      checkpoint. Every effect is keyed, so a second `--apply` changes nothing.
+    - It never books a courier. It reads a parcel's state only through the read-only invoice and
+      status lookups, and moves it only through the legal transitions.
+    - Labels are issued only from complete data and marked as reconstructed.
+    - Each run writes a JSON/CSV report with no customer data.
+    - Exits non-zero only on a technical failure.
 - **Account-type repair.** The `orders.account_type` lock admits one change: Conditional →
   Non-Conditional on a website order, only inside the reconciliation's transaction
   (`feriwala.account_type_reconciliation`). It is proven from the receivable's frozen
@@ -2071,12 +2071,12 @@ Partner's `available` units.
   Partner ৳380; Banij keeps the ৳700.
 - **Partner base cost is the product's wholesale price**, meaning what a business account pays per
   unit. It is never Banij's base cost and never the suggested selling price.
-  - Banij central stock: the wholesale price frozen on the line at placement (`product_cost`).
-  - The Partner's own stock: what they paid for those units at wholesale, from the FIFO cost lots,
-    or the one purchase price before the sale.
-  - Nothing frozen (older orders): the product's wholesale price for that quantity as the
-    catalogue holds it now.
-  - So the base cost is always known, and `cost_unproven` no longer sends a profit to review.
+    - Banij central stock: the wholesale price frozen on the line at placement (`product_cost`).
+    - The Partner's own stock: what they paid for those units at wholesale, from the FIFO cost lots,
+      or the one purchase price before the sale.
+    - Nothing frozen (older orders): the product's wholesale price for that quantity as the
+      catalogue holds it now.
+    - So the base cost is always known, and `cost_unproven` no longer sends a profit to review.
 - **Already-credited orders** are worked out again by `storefront:reconcile-history --apply`.
   When a profit is now worth more, the difference is credited as withdrawable `SalesCredit`
   under `partner-storefront-profit-top-up:{order}:{n}` and recorded append-only in
@@ -2110,22 +2110,22 @@ above. The wholesale base cost and the top-up mechanism from that amendment stan
   command `storefront-profit:repair-distributions`, which is a dry run unless `--apply` is given.
   Neither the general reconciliation nor any live order event moves formula money. Those flows
   still take back units that came back and cancelled orders, as before.
-  - The command works from each order's frozen figures and the profit's settlement record, never
-    from today's catalogue, delivery rates or Store settings:
-    correction = correct lifetime profit − net profit already distributed.
-  - **Over-credited:** one compensating Withdrawable debit, as much as the Wallet can carry without
-    going below zero. The rest is recorded owed, with cause `formula_restatement`, and the existing
-    owed-reversal sweep recovers it.
-  - **Under-credited:** one Withdrawable credit, at once, with no new 24-hour hold. It is given
-    only for a released profit whose delivery and collection are proven.
-  - **Unprovable:** reported `unresolved`, with the missing fact. Examples: a base cost that only
-    today's catalogue could give, figures that do not add up to the frozen customer total, or an
-    excess sitting in an older per-line settlement.
-  - **Waits:** an order with an open return, damage or refund is skipped until that closes.
-  - **Once only:** money moves under `storefront-profit-formula-restatement:{order}:2026-11-29`,
-    once per order per formula version. Each run is recorded in `storefront_profit_repair_runs`
-    and in append-only `storefront_profit_repair_items`, and an interrupted run resumes with
-    `--resume`.
+    - The command works from each order's frozen figures and the profit's settlement record, never
+      from today's catalogue, delivery rates or Store settings:
+      correction = correct lifetime profit − net profit already distributed.
+    - **Over-credited:** one compensating Withdrawable debit, as much as the Wallet can carry without
+      going below zero. The rest is recorded owed, with cause `formula_restatement`, and the existing
+      owed-reversal sweep recovers it.
+    - **Under-credited:** one Withdrawable credit, at once, with no new 24-hour hold. It is given
+      only for a released profit whose delivery and collection are proven.
+    - **Unprovable:** reported `unresolved`, with the missing fact. Examples: a base cost that only
+      today's catalogue could give, figures that do not add up to the frozen customer total, or an
+      excess sitting in an older per-line settlement.
+    - **Waits:** an order with an open return, damage or refund is skipped until that closes.
+    - **Once only:** money moves under `storefront-profit-formula-restatement:{order}:2026-11-29`,
+      once per order per formula version. Each run is recorded in `storefront_profit_repair_runs`
+      and in append-only `storefront_profit_repair_items`, and an interrupted run resumes with
+      `--resume`.
 - A fee the customer pays Banij on top, the cash-on-delivery fee, is Banij-owned. It is in the
   final selling price, is deducted from the Partner and is part of Banij receivable.
 
@@ -2144,15 +2144,15 @@ above. The wholesale base cost and the top-up mechanism from that amendment stan
 - **Superseded the same day (wholesale-snapshot-v2).** ORD-261125-74K2ZD4X showed that
   `product_cost` can hold a stored figure that was never the calculated price: it held ৳350, the
   base cost, against a calculated ৳480. That made Partner ৳300 where it should be ৳170.
-  - The price is now worked out from the pricing method at placement and frozen per unit in the
-    dedicated column `order_items.calculated_wholesale_unit_price`.
-  - The wholesale total for settlement is that unit price × the delivered and kept quantity.
+    - The price is now worked out from the pricing method at placement and frozen per unit in the
+      dedicated column `order_items.calculated_wholesale_unit_price`.
+    - The wholesale total for settlement is that unit price × the delivered and kept quantity.
 - **Older lines** without that column are settled only on a reviewed backfill. That is one
   append-only `order_item_wholesale_backfills` row per line, recorded with
   `storefront-profit:repair-distributions --backfill-wholesale=REF:UNIT --reason --reference`.
-  - Otherwise the line is unproven (`missing_wholesale_snapshot`) and goes to review. It is never
-    priced from `product_cost`, the base cost, or today's catalogue.
-  - A Partner's own stock still uses its FIFO purchase lots.
+    - Otherwise the line is unproven (`missing_wholesale_snapshot`) and goes to review. It is never
+      priced from `product_cost`, the base cost, or today's catalogue.
+    - A Partner's own stock still uses its FIFO purchase lots.
 - **Every pending profit is worked out again before release.** The repair command rebuilds
   pending profits with no Wallet movement. It debits a released excess once, under
   `storefront-profit-formula-restatement:{order}:wholesale-snapshot-v2`.
@@ -2182,11 +2182,11 @@ above. The wholesale base cost and the top-up mechanism from that amendment stan
   paid online (or on the Partner's own gateway). The delivery charge the customer pays still
   covers delivery: it is taken out of the final selling price once, as before.
 
-  ```
-  ৳1,000 selling + ৳80 delivery = ৳1,080 paid by the customer
-  − ৳600 product cost − ৳80 delivery − ৳10.80 COD charge (1% of ৳1,080) = ৳389.20 profit
-  prepaid: ৳1,080 − ৳600 − ৳80 = ৳400.00 profit, no COD charge
-  ```
+    ```
+    ৳1,000 selling + ৳80 delivery = ৳1,080 paid by the customer
+    − ৳600 product cost − ৳80 delivery − ৳10.80 COD charge (1% of ৳1,080) = ৳389.20 profit
+    prepaid: ৳1,080 − ৳600 − ৳80 = ৳400.00 profit, no COD charge
+    ```
 
 - **Banij's side.** Banij's receivable gains the COD charge: cost + delivery + Banij fees + COD
   charge. Final selling price = Partner profit + Banij receivable + tax, always.
@@ -2204,11 +2204,10 @@ above. The wholesale base cost and the top-up mechanism from that amendment stan
   lists every settlement with the order, delivery time, payment method, selling price, product
   cost, delivery charge, COD charge, profit, due time and paid time.
 
-
 ## D41 — Centralized payment hub for partner storefronts (2026-12-02) — **extends D12, keeps D36 and D40**
 
 - **What.** Every partner storefront's online payment is taken by Banij (merchant of record, D12)
-  through one **default gateway** (EPS or SSLCOMMERZ). The customer chooses *Online payment*, never
+  through one **default gateway** (EPS or SSLCOMMERZ). The customer chooses _Online payment_, never
   a provider. The storefront sends them to Banij's `/pay/{token}`, which redirects straight to the
   gateway's hosted checkout — no Banij page in between — and the gateway returns them through
   Banij's existing return routes to the shop they came from.
@@ -2235,7 +2234,7 @@ above. The wholesale base cost and the top-up mechanism from that amendment stan
   answers `payment_url`, `payment_id`, `payment_status`, `expires_in` beside `redirect_url`.
 - **Money unchanged (D40).** Payment confirmation credits no partner profit; delivery + 24 hours
   does, once. The 1% COD charge is never applied to an online order. Gateway fees are recorded on
-  the payment and not deducted from partners (Banij absorbs them — *pending business approval*).
+  the payment and not deducted from partners (Banij absorbs them — _pending business approval_).
 - **Open.** Merchant approval for multi-website collection (not covered by either provider's public
   documentation); EPS sandbox confirmation and its IPN; refund-after-payout adjustment policy.
   Details: `docs/api/payment-hub.md`.
@@ -2299,7 +2298,7 @@ above. The wholesale base cost and the top-up mechanism from that amendment stan
   closed only because that term ran out.
 - **The About text is written in the same editor as the policies.** It is cleaned and kept as HTML.
   Storefronts and apps from before get the words alone; `branding.about_html` is added for new ones.
-- **Settings show what is saved.** A form opens on *Edit* and closes when it is saved.
+- **Settings show what is saved.** A form opens on _Edit_ and closes when it is saved.
 - **The home slider has one picture a slide, 1280 × 400**; the storefront fits it to a phone.
 
 ## D46 — Addresses are District → Area; three delivery zones; weight charge (2026-12-03) — **amends D37**

@@ -1,6 +1,6 @@
 # Banij payment hub for partner storefronts (D41)
 
-Every partner storefront's online payment is taken by Banij — the merchant of record (D12) — through **one** gateway, the hub's default. Customers choose *Online payment*, never a provider. COD is unchanged.
+Every partner storefront's online payment is taken by Banij — the merchant of record (D12) — through **one** gateway, the hub's default. Customers choose _Online payment_, never a provider. COD is unchanged.
 
 ```
 Storefront checkout ──POST /orders (payment.method=online)──▶ Banij API
@@ -15,14 +15,14 @@ Storefront order page ──GET /orders/{id} (signed)──▶ shows "paid" only
 
 ## Switches
 
-| Switch | Where | Default | Effect |
-|---|---|---|---|
-| `PAYMENT_HUB_AVAILABLE` | `.env` (`payment.storefront_hub.available`) | `false` | The deployment's feature flag. Set to `true` only after the gateway merchant has approved centralized collection for several partner websites. |
-| Hub enabled | Admin → Settings → Payments → *Partner storefront payments* | off | New storefront online payments go through `/pay/{token}` and the default gateway. Needs a default that can take payments. |
-| Default gateway | same card | none | EPS or SSLCOMMERZ (`payment.storefront_hub.gateways`). Must be switched on and credentialled. Exactly one (a single setting written under a lock). |
-| Online payment per website | Website → Settings → *Online payment* (partner or staff) | on | Off: the storefront offers COD only. |
+| Switch                     | Where                                                       | Default | Effect                                                                                                                                             |
+| -------------------------- | ----------------------------------------------------------- | ------- | -------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `PAYMENT_HUB_AVAILABLE`    | `.env` (`payment.storefront_hub.available`)                 | `false` | The deployment's feature flag. Set to `true` only after the gateway merchant has approved centralized collection for several partner websites.     |
+| Hub enabled                | Admin → Settings → Payments → _Partner storefront payments_ | off     | New storefront online payments go through `/pay/{token}` and the default gateway. Needs a default that can take payments.                          |
+| Default gateway            | same card                                                   | none    | EPS or SSLCOMMERZ (`payment.storefront_hub.gateways`). Must be switched on and credentialled. Exactly one (a single setting written under a lock). |
+| Online payment per website | Website → Settings → _Online payment_ (partner or staff)    | on      | Off: the storefront offers COD only.                                                                                                               |
 
-With the hub **off**, storefront online payment works exactly as before this change (gateway fixed at placement, session opened at once, `redirect_url` is the gateway's own address). Switching the hub off stops only *new* hub attempts: verification, IPN, returns, refunds and reconciliation of existing payments always run on the payment's own gateway.
+With the hub **off**, storefront online payment works exactly as before this change (gateway fixed at placement, session opened at once, `redirect_url` is the gateway's own address). Switching the hub off stops only _new_ hub attempts: verification, IPN, returns, refunds and reconciliation of existing payments always run on the payment's own gateway.
 
 Other settings: `PAYMENT_LINK_TTL` (seconds a link lives, default 900, never past the payment's own window), `payment.storefront_hub.session_reuse_seconds` (600: opening the same link again reuses the hosted checkout it opened), `payment.gateways.{name}.checkout_hosts` (the only hosts the hub redirects to).
 
@@ -39,14 +39,14 @@ Other settings: `PAYMENT_LINK_TTL` (seconds a link lives, default 900, never pas
 
 32 random bytes, base64url; only the SHA-256 is stored (`payment_link_tokens`), bound to the payment, order and website, with an expiry. Answers are `Cache-Control: no-store`, `Referrer-Policy: no-referrer`, `X-Robots-Tag: noindex`; the route is rate limited. Outcomes:
 
-| Situation | Answer |
-|---|---|
-| Valid, payment waiting | 303 to the gateway's hosted checkout (host checked against `checkout_hosts`) |
-| Opened again within the reuse window | 303 to the same checkout (no new session) |
-| Paid, or being confirmed by the gateway | 303 to the storefront, `payment=return` |
-| Expired link | 303 to the storefront, `payment=expired` |
-| Gateway refused / unreachable / unknown host / order no longer payable | 303 to the storefront, `payment=fail` (the order page offers *Pay now*) |
-| Unknown token | 404 plain text |
+| Situation                                                              | Answer                                                                       |
+| ---------------------------------------------------------------------- | ---------------------------------------------------------------------------- |
+| Valid, payment waiting                                                 | 303 to the gateway's hosted checkout (host checked against `checkout_hosts`) |
+| Opened again within the reuse window                                   | 303 to the same checkout (no new session)                                    |
+| Paid, or being confirmed by the gateway                                | 303 to the storefront, `payment=return`                                      |
+| Expired link                                                           | 303 to the storefront, `payment=expired`                                     |
+| Gateway refused / unreachable / unknown host / order no longer payable | 303 to the storefront, `payment=fail` (the order page offers _Pay now_)      |
+| Unknown token                                                          | 404 plain text                                                               |
 
 The storefront address is the one the shop sent with the order (`payment.return_url`, if it still belongs to the website) or its home page — never an address from the request.
 
@@ -62,13 +62,29 @@ The storefront address is the one the shop sent with the order (`payment.return_
 New events, through the existing signed, retried, dead-lettered outbox (same headers, HMAC of `timestamp.body`, delivery id): `payment.pending`, `payment.confirmed`, `payment.failed`, `payment.cancelled`, `payment.expired`, `payment.refunded`, `payment.partially_refunded`.
 
 ```json
-{"event":"payment.confirmed","occurred_at":"…","website_id":"…","data":{
-  "order_id":"01…","payment_id":"01…","payment_method":"online","payment_status":"paid",
-  "gateway":"sslcommerz","amount":"1600.00","currency":"BDT",
-  "order":{"id":"01…","reference":"…","storefront_order_reference":"…","status":"paid"}}}
+{
+    "event": "payment.confirmed",
+    "occurred_at": "…",
+    "website_id": "…",
+    "data": {
+        "order_id": "01…",
+        "payment_id": "01…",
+        "payment_method": "online",
+        "payment_status": "paid",
+        "gateway": "sslcommerz",
+        "amount": "1600.00",
+        "currency": "BDT",
+        "order": {
+            "id": "01…",
+            "reference": "…",
+            "storefront_order_reference": "…",
+            "status": "paid"
+        }
+    }
+}
 ```
 
-`data.order` keeps storefronts that only understand order events in step. A webhook is a hint: the storefront re-reads the order before showing *paid*. Older storefronts ignore unknown events (contract §8).
+`data.order` keeps storefronts that only understand order events in step. A webhook is a hint: the storefront re-reads the order before showing _paid_. Older storefronts ignore unknown events (contract §8).
 
 ## Gateway callback URLs (register with the provider)
 
@@ -80,7 +96,7 @@ All on the Banij domain (`APP_URL`):
 
 ## Money and settlement (unchanged rules)
 
-Online payment changes only how the customer pays. Payment confirmation records the customer's money; it credits no partner profit. Delivery starts the existing profit settlement: *Awaiting Payment* for 24 hours, then *Paid* by the existing job, with the existing ledger references preventing duplicate credits. The 1% COD charge applies to COD orders only; an online order has none. Gateway fees are recorded on the payment (`gateway_fee`) and are **not** deducted from partners (proposed policy: Banij absorbs them — pending business approval). Unpaid online orders never enter fulfilment; courier bookings of online orders carry zero cash to collect. Refunds, chargebacks and reconciliation use the existing billing module (`ProcessRefund`, `ReconcileGatewayPayments`, `ReconciliationRequired`).
+Online payment changes only how the customer pays. Payment confirmation records the customer's money; it credits no partner profit. Delivery starts the existing profit settlement: _Awaiting Payment_ for 24 hours, then _Paid_ by the existing job, with the existing ledger references preventing duplicate credits. The 1% COD charge applies to COD orders only; an online order has none. Gateway fees are recorded on the payment (`gateway_fee`) and are **not** deducted from partners (proposed policy: Banij absorbs them — pending business approval). Unpaid online orders never enter fulfilment; courier bookings of online orders carry zero cash to collect. Refunds, chargebacks and reconciliation use the existing billing module (`ProcessRefund`, `ReconcileGatewayPayments`, `ReconciliationRequired`).
 
 ## Rollout
 
