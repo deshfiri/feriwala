@@ -85,7 +85,9 @@ export default function ErpAddressesIndex({
                                 <p className="text-muted-foreground text-xs">
                                     {[
                                         address.detailed_address,
-                                        address.location_snapshot.upazila?.[
+                                        (address.location_snapshot.area ??
+                                            address.location_snapshot
+                                                .upazila)?.[
                                             locale === 'bn' ? 'bn' : 'en'
                                         ],
                                         address.location_snapshot.district?.[
