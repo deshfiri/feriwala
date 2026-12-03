@@ -9,6 +9,7 @@ import {
 } from 'lucide-react';
 import { useState } from 'react';
 import PaymentGatewayController from '@/actions/App/Http/Controllers/Admin/PaymentGatewayController';
+import StorefrontPaymentHubController from '@/actions/App/Http/Controllers/Admin/StorefrontPaymentHubController';
 import InputError from '@/components/input-error';
 import MoneyAmount from '@/components/money-amount';
 import Notice from '@/components/notice';
@@ -17,6 +18,8 @@ import PageHeader from '@/components/page-header';
 import SectionCard from '@/components/section-card';
 import StatCard, { StatCardGrid } from '@/components/stat-card';
 import StatusPill from '@/components/status-pill';
+import StorefrontPaymentHubCard from '@/components/storefront-payment-hub-card';
+import type { StorefrontPaymentHub } from '@/components/storefront-payment-hub-card';
 import ToggleSwitch from '@/components/toggle-switch';
 import { Button } from '@/components/ui/button';
 import { useConfirm } from '@/hooks/use-confirm';
@@ -32,6 +35,8 @@ import { index as paymentsIndex } from '@/routes/admin/payments';
 import { settings } from '@/routes/admin';
 
 export type GatewaySwitchRow = {
+    /** Currencies the gateway takes. */
+    currencies?: string[];
     name: string;
     label: string;
     is_implemented: boolean;
@@ -58,6 +63,8 @@ type Props = {
     gateways: GatewaySwitchRow[];
     summary: PaymentSwitchSummary;
     can: { manage: boolean };
+    /** The partner storefront payment hub (D41). */
+    storefront_hub?: StorefrontPaymentHub;
 };
 
 /**
@@ -94,9 +101,18 @@ function ReceivedAmounts({
  * shown disabled with the reason beside it, rather than offered and then
  * refused. A gateway already on can always be switched off.
  */
-export default function PaymentSwitches({ gateways, summary, can }: Props) {
+export default function PaymentSwitches({
+    gateways,
+    summary,
+    can,
+    storefront_hub: storefrontHub,
+}: Props) {
     const { t } = useTranslation();
     const confirm = useConfirm();
+    // Rates only matter to a gateway that cannot take Taka.
+    const needsRates = gateways.some(
+        (gateway) => gateway.currencies && !gateway.currencies.includes('BDT'),
+    );
     const [pending, setPending] = useState<string | null>(null);
     const [failure, setFailure] = useState<{
         gateway: string;
@@ -204,15 +220,17 @@ export default function PaymentSwitches({ gateways, summary, can }: Props) {
                                     {t('gateways.switches.payment_log')}
                                 </Link>
                             </Button>
-                            <Button asChild variant="outline">
-                                <Link href={exchangeRates()} prefetch>
-                                    <ArrowLeftRight
-                                        aria-hidden="true"
-                                        className="size-4"
-                                    />
-                                    {t('gateways.rates.nav')}
-                                </Link>
-                            </Button>
+                            {needsRates && (
+                                <Button asChild variant="outline">
+                                    <Link href={exchangeRates()} prefetch>
+                                        <ArrowLeftRight
+                                            aria-hidden="true"
+                                            className="size-4"
+                                        />
+                                        {t('gateways.rates.nav')}
+                                    </Link>
+                                </Button>
+                            )}
                             <Button asChild variant="outline">
                                 <Link href={gatewaysIndex()} prefetch>
                                     <KeyRound
@@ -271,6 +289,14 @@ export default function PaymentSwitches({ gateways, summary, can }: Props) {
                         tone="brand"
                     />
                 </StatCardGrid>
+
+                {storefrontHub && (
+                    <StorefrontPaymentHubCard
+                        hub={storefrontHub}
+                        canManage={can.manage}
+                        form={StorefrontPaymentHubController.update.form()}
+                    />
+                )}
 
                 <SectionCard
                     title={t('gateways.switches.list_title')}

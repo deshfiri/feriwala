@@ -17,11 +17,12 @@ use Illuminate\Http\Client\Request as ClientRequest;
 use Illuminate\Session\Middleware\StartSession;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Route;
+use Tests\Support\Gateways\TestPayGateway;
 
 /*
  * Coming back from a gateway without trusting the browser (§26.4, §36).
  *
- * SSLCommerz and aamarPay return the payer with a form POST from their own site,
+ * A gateway returns the payer with a form POST from its own site,
  * which carries neither the `SameSite=Lax` session cookie nor a CSRF token. Those
  * exact POST addresses are received outside the web middleware — no session, no
  * cookie written, no CSRF check — and send the browser on to the signed-in page
@@ -302,12 +303,14 @@ describe('a gateway posting the payer back (SSLCommerz, signed)', function () {
     });
 });
 
-describe('a provider that does not sign its returns (aamarPay)', function () {
+describe('a provider that does not sign its returns', function () {
     beforeEach(function () {
+        TestPayGateway::register();
+
         $settings = app(SettingsRepository::class);
-        $settings->define('payment.amarpay.mode', 'payment', SettingType::String, 'sandbox');
-        $settings->define('payment.amarpay.sandbox.store_id', 'payment', SettingType::String, 'store', isEncrypted: true);
-        $settings->define('payment.amarpay.sandbox.signature_key', 'payment', SettingType::String, 'key', isEncrypted: true);
+        $settings->define('payment.testpay.mode', 'payment', SettingType::String, 'sandbox');
+        $settings->define('payment.testpay.sandbox.store_id', 'payment', SettingType::String, 'store', isEncrypted: true);
+        $settings->define('payment.testpay.sandbox.signature_key', 'payment', SettingType::String, 'key', isEncrypted: true);
 
         $this->payment = Payment::create([
             'business_account_id' => $this->account->id,
@@ -315,7 +318,7 @@ describe('a provider that does not sign its returns (aamarPay)', function () {
             'status' => PaymentStatus::Initiated,
             'amount' => Money::fromDecimal('6000.00', Currency::BDT),
             'currency_code' => 'BDT',
-            'gateway' => 'amarpay',
+            'gateway' => 'testpay',
         ]);
 
         $this->search['mer_txnid'] = $this->payment->reference;

@@ -33,7 +33,7 @@ return new class extends Migration
             $table->string('gateway', 40)->nullable();
             $table->string('gateway_reference')->nullable();
 
-            // The amount actually charged, and what Feriwala keeps of it. Held
+            // The amount actually charged, and what Banij keeps of it. Held
             // as minor units with an explicit currency (D4).
             $table->bigInteger('amount_minor');
             $table->bigInteger('revenue_minor')->default(0);

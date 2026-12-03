@@ -8,7 +8,7 @@ use Illuminate\Support\Facades\Schema;
 /**
  * Which Suppliers actually have which Product: a staff-made record that a
  * Supplier holds a Product, kept so the real sources of an item are known —
- * the Suppliers Feriwala would buy it from.
+ * the Suppliers Banij would buy it from.
  *
  * It says nothing about price. Rates, overrides, stock and approval stay with
  * the Supplier listing system and its offers, exactly as before; this is only

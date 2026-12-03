@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="en">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Fraud protection module</title>
+    <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+    <script src="../assets/docs.js"></script>
+</head>
+<body>
+<main id="doc">
+    <h1>Fraud protection module</h1>
+    <p class="lead">Checks every storefront order for fraud, holds risky ones, and shows a customer's history on any order. Decision: D47.</p>
+
+    <h2>Where it lives</h2>
+    <table>
+        <thead><tr><th>Path</th><th>Role</th></tr></thead>
+        <tbody>
+            <tr><td><code>app/Domain/Risk/Actions/ProtectWebsiteOrder.php</code></td><td>The one way in, called by <code>PlaceWebsiteOrder</code>: refuse before writing (<code>GuardWebsiteOrder</code>), score after (<code>AssessOrderRisk</code>).</td></tr>
+            <tr><td><code>app/Domain/Risk/RiskSettings.php</code>, <code>Enums/RiskRule.php</code></td><td>The switches and every rule with its defaults, kept as one setting, <code>fraud.protection</code>.</td></tr>
+            <tr><td><code>app/Domain/Risk/OrderHolds.php</code>, <code>Actions/HoldOrderForReview.php</code>, <code>Actions/ReviewHeldOrder.php</code></td><td>Hold, approve, cancel. A held order is <code>on_hold</code> with its assessment <code>held</code>, which tells it from money and stock holds.</td></tr>
+            <tr><td><code>app/Domain/Risk/Queries/CustomerHistory.php</code></td><td>What the "Check customer history" drawer shows, for staff or for one partner.</td></tr>
+            <tr><td><code>app/Domain/Risk/Courier/</code></td><td>Steadfast, Pathao and BD Courier (RedX, Carrybee and others). Addresses are in <code>config/fraud.php</code>.</td></tr>
+            <tr><td><code>app/Http/Controllers/Admin/FraudProtectionController.php</code></td><td>Orders → Fraud protection.</td></tr>
+            <tr><td><code>app/Http/Controllers/{Admin,Erp}/CustomerHistoryController.php</code></td><td>The drawer's JSON.</td></tr>
+            <tr><td><code>resources/js/components/customer-history/</code>, <code>resources/js/pages/admin/fraud-protection/</code></td><td>The screens.</td></tr>
+            <tr><td><code>tests/Feature/Risk/</code></td><td>Tests.</td></tr>
+        </tbody>
+    </table>
+
+    <h2>Data model</h2>
+    <table>
+        <thead><tr><th>Table</th><th>What it keeps</th></tr></thead>
+        <tbody>
+            <tr><td><code>order_risk_assessments</code></td><td>One per order: score, signs, hold, hashes of number, IP and device. No readable number, IP or device.</td></tr>
+            <tr><td><code>risk_list_entries</code></td><td>Blacklist and whitelist. No account means every shop. The value is a hash; the label is encrypted.</td></tr>
+            <tr><td><code>courier_customer_checks</code></td><td>The last answer of each courier service for a number's hash, at most 30 days.</td></tr>
+        </tbody>
+    </table>
+
+    <h2>Permissions</h2>
+    <p><code>fraud_protection.view</code>, <code>.edit</code> (lists, holds), <code>.manage_settings</code>, <code>.manage_integrations</code> (courier details). Never given to a business account. The history drawer needs <code>order.view</code> for staff, <code>order:view</code> for a partner.</p>
+
+    <h2>Operations</h2>
+    <p>Daily <code>fraud-protection-forget</code> removes IP, device and old courier answers. <code>CheckOrderWithCourier</code> runs on the default queue when "Check each new cash-on-delivery order with Steadfast" is on. Hashes use the application key: after changing <code>APP_KEY</code>, old lists no longer match.</p>
+</main>
+</body>
+</html>

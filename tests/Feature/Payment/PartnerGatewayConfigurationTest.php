@@ -42,7 +42,7 @@ use Illuminate\Support\Facades\DB;
 beforeEach(function () {
     $this->seed(RolesAndPermissionsSeeder::class);
 
-    // Feriwala's own SSLCommerz credentials, so a Partner's can be told apart.
+    // Banij's own SSLCommerz credentials, so a Partner's can be told apart.
     $settings = app(SettingsRepository::class);
     $settings->define('payment.sslcommerz.mode', 'payment', SettingType::String, 'sandbox');
     $settings->define('payment.sslcommerz.sandbox.store_id', 'payment', SettingType::String, 'platform-store', isEncrypted: true);
@@ -106,12 +106,12 @@ describe('what Admin allows', function () {
     it('refuses a provider that is not on the list', function () {
         partnerGatewayAllow($this->admin, ['sslcommerz']);
 
-        expect(fn () => app(SavePartnerGateway::class)->handle($this->owner, $this->website, 'stripe', 'sandbox', []))
+        expect(fn () => app(SavePartnerGateway::class)->handle($this->owner, $this->website, 'eps', 'sandbox', []))
             ->toThrow(PartnerGatewayRefused::class, 'not a gateway Partners may use');
     });
 
     it('only lets a provider with server-side verification be offered', function () {
-        // Nagad declares no capabilities, so it cannot take a payment safely.
+        // A removed gateway cannot be offered.
         expect(fn () => partnerGatewayAllow($this->admin, ['nagad']))
             ->toThrow(PartnerGatewayRefused::class);
     });
@@ -310,7 +310,7 @@ describe('a payment stays with the credentials it began with', function () {
             ->and(app(PartnerGatewayResolver::class)->activeVersionFor($this->website))->toBeNull();
     });
 
-    it('never gives a Partner driver Feriwala\'s credentials, nor the reverse', function () {
+    it('never gives a Partner driver Banij\'s credentials, nor the reverse', function () {
         $version = partnerGatewaySave($this->owner, $this->website);
         $partnerDriver = app(PartnerGatewayResolver::class)->driverForPayment(partnerGatewayPayment($this->website, $version));
         $platformDriver = app(PaymentGatewayManager::class)->driver('sslcommerz');
@@ -397,7 +397,7 @@ describe('a payment stays with the credentials it began with', function () {
     });
 });
 
-describe('refunds of money Feriwala never held', function () {
+describe('refunds of money Banij never held', function () {
     beforeEach(function () {
         partnerGatewayAllow($this->admin);
         $this->version = partnerGatewaySave($this->owner, $this->website);
@@ -405,7 +405,7 @@ describe('refunds of money Feriwala never held', function () {
         $this->manager = testPlatformStaff(PlatformRole::PaymentManager);
     });
 
-    it('refuses to send a refund of a Partner-owned payment through Feriwala\'s gateway', function () {
+    it('refuses to send a refund of a Partner-owned payment through Banij\'s gateway', function () {
         $refund = RefundRequest::factory()->status(RefundStatus::Approved)->create([
             'payment_id' => $this->partnerPayment->id,
             'business_account_id' => $this->account->id,

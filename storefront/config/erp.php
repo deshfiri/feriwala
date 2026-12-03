@@ -2,7 +2,7 @@
 
 /*
 |--------------------------------------------------------------------------
-| The Feriwala ERP connection
+| The Banij ERP connection
 |--------------------------------------------------------------------------
 |
 | Three lines connect this store, shown once by the ERP's admin dashboard

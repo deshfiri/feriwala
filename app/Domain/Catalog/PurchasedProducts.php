@@ -34,7 +34,7 @@ class PurchasedProducts
 
     /**
      * Whether the account may put this product on a website: a Non-Conditional
-     * account sells straight from the catalogue and Feriwala recovers the
+     * account sells straight from the catalogue and Banij recovers the
      * product cost from the order's collected proceeds; a Conditional account
      * must have bought it first.
      */

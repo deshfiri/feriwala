@@ -165,7 +165,7 @@ describe('what the navigation is told', function () {
 describe('who the gate must never touch', function () {
     it('lets platform staff into administration without a package', function () {
         /*
-         * D23. A Feriwala staff member has no business account, and a gate that
+         * D23. A Banij staff member has no business account, and a gate that
          * asked them for a package would lock them out of their own back office.
          */
         $admin = testPlatformStaff(PlatformRole::KycManager);

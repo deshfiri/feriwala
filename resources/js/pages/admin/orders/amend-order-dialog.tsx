@@ -30,6 +30,7 @@ import { useConfirm } from '@/hooks/use-confirm';
 import { useTranslation } from '@/hooks/use-translation';
 import type { Money } from '@/lib/money';
 import type { OrderRevisionPanel } from '@/pages/admin/orders/editable-order-details';
+import ReasonTextarea from '@/components/forms/reason-textarea';
 
 type Fields = Record<string, string | null>;
 
@@ -90,6 +91,8 @@ type Preview =
               net_selling: Money;
               product_base_price: Money | null;
               delivery_charge: Money;
+              /** 1% of the customer's payment, on cash on delivery only. */
+              cod_charge?: Money;
               partner_profit: Money | null;
               banij_receivable: Money | null;
               unproven: boolean;
@@ -1061,6 +1064,23 @@ export default function AmendOrderDialog({
                                                         />
                                                     </Fact>
                                                     {preview.profit
+                                                        .cod_charge && (
+                                                        <Fact
+                                                            label={t(
+                                                                'orders.amend.profit.cod_charge',
+                                                            )}
+                                                            inline
+                                                        >
+                                                            <MoneyAmount
+                                                                amount={
+                                                                    preview
+                                                                        .profit
+                                                                        .cod_charge
+                                                                }
+                                                            />
+                                                        </Fact>
+                                                    )}
+                                                    {preview.profit
                                                         .partner_profit && (
                                                         <Fact
                                                             label={t(
@@ -1122,13 +1142,11 @@ export default function AmendOrderDialog({
                                     <Label htmlFor="amend-reason">
                                         {t('orders.amend.reason')}
                                     </Label>
-                                    <Input
+                                    <ReasonTextarea
+                                        context="order_amend"
                                         id="amend-reason"
                                         value={form.data.reason}
                                         maxLength={1000}
-                                        placeholder={t(
-                                            'orders.revision.reason_placeholder',
-                                        )}
                                         disabled={form.processing}
                                         onChange={(event) =>
                                             form.setData(

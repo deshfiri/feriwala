@@ -26,12 +26,12 @@ Full request and response shapes are in the generated docs: `{APP_URL}/docs/mobi
 
 `GET /websites`
 
-| Key | Meaning |
-| --- | --- |
-| `data` | The account's websites |
+| Key           | Meaning                                                         |
+| ------------- | --------------------------------------------------------------- |
+| `data`        | The account's websites                                          |
 | `allocations` | The website slots the package includes, set up or still waiting |
-| `entitlement` | `allowed`, `limit`, `used`, `remaining`, `expired` |
-| `can.create` | Whether this person may request a website |
+| `entitlement` | `allowed`, `limit`, `used`, `remaining`, `expired`              |
+| `can.create`  | Whether this person may request a website                       |
 
 ## Step 2. Request a website
 
@@ -39,12 +39,13 @@ Full request and response shapes are in the generated docs: `{APP_URL}/docs/mobi
    website will raise, and `storefront_domain`.
 2. `POST /websites` with:
 
-   ```json
-   { "name": "Nasrin Fashion", "subdomain": "nasrin" }
-   ```
+    ```json
+    { "name": "Nasrin Fashion", "subdomain": "nasrin" }
+    ```
 
-   `subdomain` is either a plain label hosted on `storefront_domain` (`nasrin`) or the partner's own
-   domain.
+    `subdomain` is either a plain label hosted on `storefront_domain` (`nasrin`) or the partner's own
+    domain.
+
 3. The response is `201` with the website, in status `setup_pending` and with its charges due.
 
 `403` means this person does not run the business. `422` means the package allows no more websites,
@@ -68,11 +69,8 @@ connect the storefront, so the app only shows the status:
 Other statuses: `low_wallet_balance`, `grace_period`, `temporarily_disabled`, `package_expired`,
 `domain_renewal_pending`, `hosting_renewal_pending`, `suspended`, `maintenance`, `closed`.
 
-Renewals are also paid from the wallet, with no body. Use the opaque `id` from `data.domains` or
-`data.hostings`:
-
-- `POST /websites/{website}/domains/{domain}/renewal`
-- `POST /websites/{website}/hostings/{hosting}/renewal`
+Domains and hosting are not renewed in the app: show the days left (`time_left`) and "Contact Banij to
+renew your domain and hosting before they expire."
 
 ## Step 4. Set up the storefront
 
@@ -83,16 +81,16 @@ Renewals are also paid from the wallet, with no body. Use the opaque `id` from `
 
 ```json
 {
-  "name": "Nasrin Fashion",
-  "tagline": "optional",
-  "about": "optional",
-  "theme": "classic",
-  "primary_color": "#1f2937",
-  "secondary_color": "#f97316",
-  "contact_email": "optional",
-  "contact_phone": "optional",
-  "contact_address": "optional",
-  "banner_link_url": "optional"
+    "name": "Nasrin Fashion",
+    "tagline": "optional",
+    "about": "optional, plain words",
+    "theme": "classic",
+    "primary_color": "#1f2937",
+    "secondary_color": "#f97316",
+    "contact_email": "optional",
+    "contact_phone": "optional",
+    "contact_address": "optional",
+    "banner_link_url": "optional"
 }
 ```
 
@@ -101,10 +99,10 @@ Renewals are also paid from the wallet, with no body. Use the opaque `id` from `
 
 **Logo and banner**
 
-| Method | Path | Body |
-| --- | --- | --- |
-| POST | `/websites/{website}/settings/logo` (or `/banner`) | `multipart/form-data`, field `image`: JPEG, PNG or WebP, 2 MB at most |
-| DELETE | `/websites/{website}/settings/logo` (or `/banner`) | none |
+| Method | Path                                               | Body                                                                  |
+| ------ | -------------------------------------------------- | --------------------------------------------------------------------- |
+| POST   | `/websites/{website}/settings/logo` (or `/banner`) | `multipart/form-data`, field `image`: JPEG, PNG or WebP, 2 MB at most |
+| DELETE | `/websites/{website}/settings/logo` (or `/banner`) | none                                                                  |
 
 **COD SMS verification at checkout:** `PUT /websites/{website}/settings/sms-verification` with
 `{ "enabled": true }`. If `sms_verification.locked` is true, the platform overrides the shop's
@@ -114,15 +112,13 @@ choice; show `effective`.
 `{ "enabled": true, "message": "optional" }`. Send `{ "enabled": false }` to go back to active.
 `422` means the current status does not allow the move.
 
-## Step 5. Categories (optional)
+## Step 5. Categories (read only)
 
-| Method | Path | Body |
-| --- | --- | --- |
-| GET | `/websites/{website}/categories` | none |
-| POST | `/websites/{website}/categories` | `{ "name": "Sarees" }` |
-| PATCH | `/websites/{website}/categories/{category}` | `{ "name": "...", "is_active": false }` (either key) |
-| POST | `/websites/{website}/categories/order` | `{ "order": ["<id>", "<id>", ...] }`: every category, in display order |
-| DELETE | `/websites/{website}/categories/{category}` | none. The products in it only lose their category. |
+Banij manages the categories. A product's category shows on the shop by itself.
+
+| Method | Path                             | Body |
+| ------ | -------------------------------- | ---- |
+| GET    | `/websites/{website}/categories` | none |
 
 ## Step 6. Choose what the website sells
 
@@ -137,29 +133,30 @@ There are two paths.
 4. Set the price and details with `PATCH /websites/{website}/products/{selection}`. Send only the
    keys you change:
 
-   ```json
-   {
-     "price": "1250.00",
-     "promotional_price": "1100.00",
-     "promotion_starts_at": "2026-12-01T00:00:00+06:00",
-     "promotion_ends_at": "2026-12-10T23:59:59+06:00",
-     "promo_title": "optional",
-     "marketing_description": "optional",
-     "website_category_id": "<category id or null>",
-     "display_order": 1,
-     "is_featured": true
-   }
-   ```
+    ```json
+    {
+        "price": "1250.00",
+        "promotional_price": "1100.00",
+        "promotion_starts_at": "2026-12-01T00:00:00+06:00",
+        "promotion_ends_at": "2026-12-10T23:59:59+06:00",
+        "promo_title": "optional",
+        "marketing_description": "optional",
+        "website_category_id": "<category id or null>",
+        "display_order": 1,
+        "is_featured": true
+    }
+    ```
 
-   Each row's `terms` gives the price range the administrator set and `terms.locked_fields`, the
-   fields the partner may not change. Disable locked fields in the form. The server returns `422`
-   when:
+    Each row's `terms` gives the price range the administrator set and `terms.locked_fields`, the
+    fields the partner may not change. Disable locked fields in the form. The server returns `422`
+    when:
 
-   - the price is outside the range;
-   - a locked field is sent;
-   - `promotional_price` is not lower than `price`;
-   - promotion dates are sent without a `promotional_price`, or the end is not after the start.
-     Both dates are optional.
+    - the price is outside the range;
+    - a locked field is sent;
+    - `promotional_price` is not lower than `price`;
+    - promotion dates are sent without a `promotional_price`, or the end is not after the start.
+      Both dates are optional.
+
 5. Put it on sale with `PUT /websites/{website}/products/{selection}/publication` and
    `{ "published": true }`. Send `false` to take it off sale.
 6. Stop selling it with `DELETE /websites/{website}/products/{selection}`. The catalogue product is
@@ -185,22 +182,22 @@ reached, or KYC is needed.
 
 Customers order on the storefront. The app lets the owner see and manage those orders.
 
-| Method | Path | Purpose |
-| --- | --- | --- |
-| GET | `/websites/{website}/orders?search=&status=&page=` | Newest first, 20 per page. `statuses` lists the filter values. |
-| GET | `/websites/{website}/orders/{order}` | Full order: customer, lines, totals, payment, parcels and tracking, `history`, `returnable`, `returns`, `can` |
-| POST | `/websites/{website}/orders/{order}/cancellation` | Cancel an **unpaid** order only (show when `can.cancel`). A paid order is refunded, not cancelled. |
-| POST | `/websites/{website}/orders/{order}/returns` | Ask for a return for the customer (show when `can.request_return`) |
-| POST | `/websites/{website}/orders/{order}/returns/{return}/cancellation` | Withdraw a return before goods come back (show when that return's `can_cancel`) |
+| Method | Path                                                               | Purpose                                                                                                       |
+| ------ | ------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------- |
+| GET    | `/websites/{website}/orders?search=&status=&page=`                 | Newest first, 20 per page. `statuses` lists the filter values.                                                |
+| GET    | `/websites/{website}/orders/{order}`                               | Full order: customer, lines, totals, payment, parcels and tracking, `history`, `returnable`, `returns`, `can` |
+| POST   | `/websites/{website}/orders/{order}/cancellation`                  | Cancel an **unpaid** order only (show when `can.cancel`). A paid order is refunded, not cancelled.            |
+| POST   | `/websites/{website}/orders/{order}/returns`                       | Ask for a return for the customer (show when `can.request_return`)                                            |
+| POST   | `/websites/{website}/orders/{order}/returns/{return}/cancellation` | Withdraw a return before goods come back (show when that return's `can_cancel`)                               |
 
 **Return request body:**
 
 ```json
 {
-  "reason": "damaged",
-  "lines": { "SKU-001": 1, "SKU-002": 0 },
-  "note": "optional",
-  "idempotency_key": "a-new-uuid-per-return"
+    "reason": "damaged",
+    "lines": { "SKU-001": 1, "SKU-002": 0 },
+    "note": "optional",
+    "idempotency_key": "a-new-uuid-per-return"
 }
 ```
 
@@ -212,11 +209,11 @@ Customers order on the storefront. The app lets the owner see and manage those o
 
 ## Step 8. Storefront connection (read-only, plus two actions)
 
-| Method | Path | Purpose |
-| --- | --- | --- |
-| GET | `/websites/{website}/integration` | API credentials (key id and a hint only; a secret is never returned), recent calls, webhook, deliveries, failed deliveries |
-| POST | `/websites/{website}/deliveries/{delivery}/retry` | Resend a failed webhook. `{delivery}` is its `event_id`. |
-| POST | `/websites/{website}/sync` | Push the catalogue and stock to the storefront now. Once a minute; a second press inside the minute returns `422`. |
+| Method | Path                                              | Purpose                                                                                                                    |
+| ------ | ------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------- |
+| GET    | `/websites/{website}/integration`                 | API credentials (key id and a hint only; a secret is never returned), recent calls, webhook, deliveries, failed deliveries |
+| POST   | `/websites/{website}/deliveries/{delivery}/retry` | Resend a failed webhook. `{delivery}` is its `event_id`.                                                                   |
+| POST   | `/websites/{website}/sync`                        | Push the catalogue and stock to the storefront now. Once a minute; a second press inside the minute returns `422`.         |
 
 Platform staff issue credentials and set up webhooks. The app cannot create or rotate them.
 

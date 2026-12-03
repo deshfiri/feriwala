@@ -1,8 +1,12 @@
 // @vitest-environment jsdom
 
 import { render, screen } from '@testing-library/react';
-import { describe, expect, it, vi } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { openCards } from '@/test/open-cards';
 import type { WebsiteDetail } from '@/types/website';
+
+/** The part of the page that is open, as the address names it. */
+let section = '';
 
 vi.mock('@inertiajs/react', async () => {
     const { createElement } = await import('react');
@@ -38,7 +42,10 @@ vi.mock('@inertiajs/react', async () => {
                 children({ errors: {}, processing: false }) as never,
             ),
         useForm: () => ({ post: vi.fn(), processing: false, errors: {} }),
-        usePage: () => ({ props: { translations: {} } }),
+        usePage: () => ({
+            props: { translations: {} },
+            url: `/websites/01WEBSITE?section=${section}`,
+        }),
     };
 });
 
@@ -119,11 +126,15 @@ const limits = {
     accepted: ['image/jpeg', 'image/png', 'image/webp'],
 };
 
+beforeEach(() => {
+    section = '';
+});
+
 describe('website settings', () => {
-    it('opens with what the shop already says about itself', () => {
-        render(
+    it('shows one part at a time, and sends the rest back unchanged', () => {
+        const page = () => (
             <WebsiteSettings
-                website={website()}
+                website={website({ about: '<p>Since 1990.</p>' })}
                 themes={themes}
                 image_limits={limits}
                 sms_verification={{
@@ -131,15 +142,61 @@ describe('website settings', () => {
                     locked: false,
                     effective: true,
                 }}
-            />,
+            />
         );
+        const value = (name: string) =>
+            [...document.querySelectorAll<HTMLInputElement>(`[name="${name}"]`)]
+                .filter((field) => field.type !== 'radio' || field.checked)
+                .map((field) => field.value);
 
-        expect(screen.getByDisplayValue('Nasrin Fashion')).toBeInTheDocument();
-        expect(screen.getByDisplayValue('Everyday cotton')).toBeInTheDocument();
+        // Every card that saves the one form carries all of its fields, once.
+        for (const part of ['design', 'home', 'details']) {
+            section = part;
+            const { unmount } = render(page());
+
+            expect(value('name')).toEqual([]);
+            openCards();
+
+            const forms = [...document.querySelectorAll('form')].filter(
+                (form) => form.querySelector('[name="name"]'),
+            );
+            expect(forms).toHaveLength(part === 'details' ? 3 : 1);
+
+            for (const form of forms) {
+                const inForm = (name: string) =>
+                    [
+                        ...form.querySelectorAll<HTMLInputElement>(
+                            `[name="${name}"]`,
+                        ),
+                    ]
+                        .filter(
+                            (field) => field.type !== 'radio' || field.checked,
+                        )
+                        .map((field) => field.value);
+
+                expect(inForm('name')).toEqual(['Nasrin Fashion']);
+                expect(inForm('tagline')).toEqual(['Everyday cotton']);
+                expect(inForm('about')).toEqual(['<p>Since 1990.</p>']);
+                expect(inForm('theme')).toEqual(['classic']);
+                expect(inForm('primary_color')).toEqual(['#111111']);
+                expect(inForm('secondary_color')).toEqual(['#f97316']);
+                expect(inForm('contact_email')).toEqual([
+                    'hello@nasrin.example',
+                ]);
+                expect(inForm('contact_phone')).toEqual(['']);
+                expect(inForm('contact_address')).toEqual(['']);
+                expect(inForm('banner_link_url')).toEqual(['']);
+            }
+
+            unmount();
+        }
+
+        section = 'social';
+        render(page());
+        expect(value('name')).toEqual([]);
         expect(
-            screen.getByDisplayValue('hello@nasrin.example'),
-        ).toBeInTheDocument();
-        expect(screen.getByDisplayValue('#111111')).toBeInTheDocument();
+            screen.getAllByRole('link', { current: 'page' })[0],
+        ).toHaveTextContent('website.menu.social');
     });
 
     it('offers to remove an image only once there is one', () => {
@@ -156,6 +213,7 @@ describe('website settings', () => {
             />,
         );
 
+        openCards();
         expect(
             screen.queryByRole('button', { name: 'website.settings.remove' }),
         ).not.toBeInTheDocument();
@@ -177,12 +235,13 @@ describe('website settings', () => {
             />,
         );
 
+        openCards();
         expect(
             screen.getAllByRole('button', { name: 'website.settings.remove' }),
         ).toHaveLength(1);
     });
 
-    it('says products come from the catalogue, and offers no way to create one', () => {
+    it('takes a favicon, and offers no way to create a product', () => {
         render(
             <WebsiteSettings
                 website={website()}
@@ -196,13 +255,202 @@ describe('website settings', () => {
             />,
         );
 
+        openCards();
         expect(
-            screen.getByText('website.settings.products_body'),
-        ).toBeInTheDocument();
+            document.querySelector('input[name="image"][id="website-favicon"]'),
+        ).not.toBeNull();
 
         // §16.3: no product is authored from website management (P5-14).
         expect(
             screen.queryByRole('button', { name: /product/i }),
         ).not.toBeInTheDocument();
+    });
+
+    it('holds the social links the storefront shows', () => {
+        section = 'social';
+
+        render(
+            <WebsiteSettings
+                website={website({
+                    social_links: { facebook: 'https://facebook.com/nasrin' },
+                })}
+                themes={themes}
+                social_networks={['facebook', 'whatsapp']}
+                image_limits={limits}
+                sms_verification={{
+                    enabled: true,
+                    locked: false,
+                    effective: true,
+                }}
+            />,
+        );
+
+        expect(
+            document.querySelector('textarea[name="privacy_policy"]'),
+        ).toBeNull();
+        expect(
+            screen.getByText('https://facebook.com/nasrin'),
+        ).toBeInTheDocument();
+        openCards();
+        expect(
+            screen.getByDisplayValue('https://facebook.com/nasrin'),
+        ).toBeInTheDocument();
+        expect(
+            document.querySelector('input[name="social_links[whatsapp]"]'),
+        ).not.toBeNull();
+    });
+    it("lists the slider's pictures in order, to move, hide, change or remove, and adds one more", () => {
+        section = 'home';
+
+        const slide = (id: string, extra: Record<string, unknown> = {}) => ({
+            id,
+            image_url: `https://cdn.example/${id}.jpg`,
+            title: null,
+            link_url: null,
+            is_active: true,
+            ...extra,
+        });
+
+        render(
+            <WebsiteSettings
+                website={website({
+                    slides: [
+                        slide('01SA', {
+                            title: 'Eid sale',
+                            link_url: '/category/eid',
+                        }),
+                        slide('01SB', { is_active: false }),
+                        slide('01SC'),
+                    ],
+                })}
+                themes={themes}
+                image_limits={limits}
+                slide_limit={10}
+                sms_verification={{
+                    enabled: true,
+                    locked: false,
+                    effective: true,
+                }}
+            />,
+        );
+
+        const list = screen.getByRole('list', { name: 'website.slides.list' });
+        const items = list.querySelectorAll(':scope > li');
+        expect(items).toHaveLength(3);
+        expect(items[0].textContent).toContain('Eid sale');
+        expect(items[0].textContent).toContain('/category/eid');
+        expect(items[1].textContent).toContain('website.slides.hidden');
+
+        const ups = screen.getAllByRole('button', {
+            name: 'website.slides.move_up',
+        });
+        const downs = screen.getAllByRole('button', {
+            name: 'website.slides.move_down',
+        });
+        expect(ups[0]).toBeDisabled();
+        expect(ups[1]).toBeEnabled();
+        expect(downs[2]).toBeDisabled();
+
+        // Moving the second slide up posts every slide, in the new order.
+        const order = Array.from(
+            ups[1]
+                .closest('form')!
+                .querySelectorAll<HTMLInputElement>('input[name="slides[]"]'),
+        ).map((input) => input.value);
+        expect(order).toEqual(['01SB', '01SA', '01SC']);
+
+        // A hidden slide offers to be shown again.
+        expect(
+            screen
+                .getByRole('button', { name: 'website.slides.show' })
+                .closest('form')!
+                .querySelector<HTMLInputElement>('input[name="is_active"]')!
+                .value,
+        ).toBe('1');
+        expect(
+            screen.getAllByRole('button', { name: 'website.slides.hide' }),
+        ).toHaveLength(2);
+
+        expect(
+            screen.getByText('website.slides.add_title'),
+        ).toBeInTheDocument();
+        expect(
+            document.querySelector(
+                'input[id="slide-new-image"][name="image"][required]',
+            ),
+        ).not.toBeNull();
+        // One picture a slide: the storefront scales it to a phone.
+        expect(
+            document.querySelector(
+                'input[id="slide-new-mobile"][name="mobile_image"]',
+            ),
+        ).toBeNull();
+    });
+
+    it('says the slider is full instead of offering another', () => {
+        section = 'home';
+
+        render(
+            <WebsiteSettings
+                website={website({
+                    slides: [
+                        {
+                            id: '01SA',
+                            image_url: 'https://cdn.example/a.jpg',
+                            title: null,
+                            link_url: null,
+                            is_active: true,
+                        },
+                    ],
+                })}
+                themes={themes}
+                image_limits={limits}
+                slide_limit={1}
+                sms_verification={{
+                    enabled: true,
+                    locked: false,
+                    effective: true,
+                }}
+            />,
+        );
+
+        expect(screen.getByText('website.slides.full')).toBeInTheDocument();
+        expect(
+            document.querySelector('input[id="slide-new-image"]'),
+        ).toBeNull();
+    });
+
+    it('lets the shop switch online payment off, and says when Banij cannot take it anyway', () => {
+        section = 'checkout';
+
+        render(
+            <WebsiteSettings
+                website={website()}
+                themes={themes}
+                image_limits={limits}
+                online_payment={{ enabled: true, available: false }}
+                sms_verification={{
+                    enabled: true,
+                    locked: false,
+                    effective: true,
+                }}
+            />,
+        );
+
+        expect(
+            document.querySelector('[data-test="online-payment-unavailable"]'),
+        ).not.toBeNull();
+        openCards();
+
+        const box = document.querySelector<HTMLInputElement>(
+            'input[type="checkbox"][name="enabled"]',
+        );
+        expect(
+            screen.getByText('payment_hub.website.title'),
+        ).toBeInTheDocument();
+        expect(box?.checked).toBe(true);
+        expect(box?.closest('form')?.getAttribute('action')).toContain(
+            '/settings/online-payment',
+        );
     });
 });

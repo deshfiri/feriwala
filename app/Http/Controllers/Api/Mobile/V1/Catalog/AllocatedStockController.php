@@ -14,7 +14,7 @@ use Illuminate\Support\Facades\DB;
  * The central stock set aside for this business account (§19, P3-30).
  *
  * Self-scoped by the membership, not by a parameter (§31.3): there is no
- * identifier to change. Read-only — only Feriwala sets stock aside or gives it back.
+ * identifier to change. Read-only — only Banij sets stock aside or gives it back.
  */
 class AllocatedStockController extends MobileController
 {

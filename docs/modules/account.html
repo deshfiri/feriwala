@@ -10,10 +10,10 @@
 <body>
 <main id="doc">
     <h1>Account module</h1>
-    <p class="lead">The business account is the commercial workspace: it owns KYC, the package, payments, the wallet, orders and websites, and its status decides whether the business may trade. This module also owns the activation funnel, staff inside an account, staff-created accounts, closure and erasure. It is separate from the login identity (<code>users.identity_status</code>) and from Feriwala's own platform staff.</p>
+    <p class="lead">The business account is the commercial workspace: it owns KYC, the package, payments, the wallet, orders and websites, and its status decides whether the business may trade. This module also owns the activation funnel, staff inside an account, staff-created accounts, closure and erasure. It is separate from the login identity (<code>users.identity_status</code>) and from Banij's own platform staff.</p>
 
     <h2>Purpose</h2>
-    <p>Feriwala has <strong>a single account structure</strong> (§5, §44, D1). There is no customer account, no partner account and no conversion between them: a "partner" is simply a business account that trades through wholesale, dropshipping or both. Everything that looks like a type is either a <code>BusinessAccount</code> status, a package entitlement, an <code>AccountRole</code>, or the wholesale <code>AccountType</code> flag.</p>
+    <p>Banij has <strong>a single account structure</strong> (§5, §44, D1). There is no customer account, no partner account and no conversion between them: a "partner" is simply a business account that trades through wholesale, dropshipping or both. Everything that looks like a type is either a <code>BusinessAccount</code> status, a package entitlement, an <code>AccountRole</code>, or the wholesale <code>AccountType</code> flag.</p>
     <p>The module implements:</p>
     <ul>
         <li><strong>§5.1 – §5.4</strong> registration, verification, activation funnel and the pre-activation allow-list (<code>EnsureBusinessAccountIsActivated</code>).</li>

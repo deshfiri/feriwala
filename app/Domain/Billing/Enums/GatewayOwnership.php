@@ -10,7 +10,7 @@ namespace App\Domain\Billing\Enums;
  */
 enum GatewayOwnership: string
 {
-    /** Feriwala's own gateway: Feriwala is merchant of record (Model A, D12). */
+    /** Banij's own gateway: Banij is merchant of record (Model A, D12). */
     case Platform = 'platform';
 
     /** The Partner's own gateway: the Partner is the payment recipient (Model B, D36). */

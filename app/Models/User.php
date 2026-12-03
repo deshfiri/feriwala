@@ -39,7 +39,7 @@ use Spatie\Permission\Traits\HasRoles;
  * A person, not a business. Whether they may sign in at all is
  * {@see UserStatus}; whether their business may trade is
  * {@see AccountStatus} on their
- * {@see BusinessAccount}. Keeping the two apart is what lets a Feriwala staff
+ * {@see BusinessAccount}. Keeping the two apart is what lets a Banij staff
  * member administer the platform without commercial KYC and an activation fee,
  * and lets an invited staff member work in someone else's account without
  * onboarding of their own.
@@ -158,7 +158,7 @@ class User extends Authenticatable implements MustVerifyEmail, PasskeyUser
     /**
      * The business account this person works in, if any (D1, D23).
      *
-     * Null for Feriwala platform staff, who administer the system without
+     * Null for Banij platform staff, who administer the system without
      * trading on it. Everything commercial — KYC, packages, payments, wallet,
      * orders — hangs off this rather than off the person.
      *

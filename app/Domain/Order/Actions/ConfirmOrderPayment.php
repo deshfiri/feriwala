@@ -16,6 +16,7 @@ use App\Domain\Order\Enums\OrderStatus;
 use App\Domain\Order\Enums\OrderStatusChangeSource;
 use App\Domain\Order\Exceptions\OrderStockUnconfirmable;
 use App\Domain\Order\Models\Order;
+use App\Domain\Risk\OrderHolds;
 use App\Domain\Supplier\Actions\HoldSupplierPayable;
 use App\Domain\Supplier\Actions\QualifySupplierPayablePayment;
 use App\Domain\Wholesale\Actions\CloseOrderedCart;
@@ -68,6 +69,7 @@ class ConfirmOrderPayment
         protected LogManager $log,
         protected StockEnforcement $enforcement,
         protected SynchronizeOnlineCollectionWithPayment $onlineCollection,
+        protected OrderHolds $holds,
     ) {}
 
     public function handle(Payment $payment): ?Order
@@ -117,7 +119,7 @@ class ConfirmOrderPayment
 
     /**
      * A customer paid on the owner's shop: tell them there is an order to look
-     * at — paid and on its way, or held for Feriwala to resolve.
+     * at — paid and on its way, or held for Banij to resolve.
      *
      * Never allowed to fail the confirmation that has already happened.
      */
@@ -217,6 +219,11 @@ class ConfirmOrderPayment
         $this->supplierPayment->handle($locked, $settled->completed_at);
 
         $this->recordOnlineCollection($locked, $settled);
+
+        // Paid, and still worth a person's look where staff asked for that (D47).
+        if ($this->holds->wants($locked)) {
+            $this->holds->hold($locked, OrderStatus::Paid);
+        }
 
         $order->setRawAttributes($locked->getAttributes(), sync: true);
     }

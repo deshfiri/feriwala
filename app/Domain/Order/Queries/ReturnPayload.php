@@ -13,7 +13,7 @@ use App\Domain\Order\Models\OrderReturnStatusChange;
  *
  * Where it stands, what is coming back and how much of it was agreed and
  * received, where the money is, and the timeline in the words the customer is
- * given. **Nothing of how Feriwala keeps its stock**: no warehouse, no
+ * given. **Nothing of how Banij keeps its stock**: no warehouse, no
  * disposition, no staff note, no refund request's internals (D12).
  */
 class ReturnPayload

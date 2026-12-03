@@ -12,7 +12,7 @@ class UpdateSupplierProfileRequest extends FormRequest
     public function rules(): array
     {
         return [
-            /** The person Feriwala deals with. */
+            /** The person Banij deals with. */
             'contact_person_name' => ['required', 'string', 'max:255'],
             /** Registered business address, free text. */
             'business_address' => ['required', 'string', 'max:1000'],

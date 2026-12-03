@@ -2,6 +2,9 @@
 
 namespace App\Concerns;
 
+use Illuminate\Http\RedirectResponse;
+use Illuminate\Http\Request;
+
 /**
  * Lets one website controller answer on two sets of routes: the partner's own
  * (`websites.*`) and the platform's (`admin.websites.*`).
@@ -28,6 +31,21 @@ trait ScopesWebsiteRoutes
     protected function named(string $route): string
     {
         return $this->routePrefix().$route;
+    }
+
+    /**
+     * Back to a page shown in parts, at the part the form was on: its
+     * `?section=`, as the address the form was sent from names it.
+     */
+    protected function toSection(Request $request, string $route, string $website): RedirectResponse
+    {
+        parse_str((string) parse_url((string) $request->headers->get('referer'), PHP_URL_QUERY), $query);
+        $section = $query['section'] ?? null;
+
+        return to_route($this->named($route), [
+            'website' => $website,
+            ...(is_string($section) && preg_match('/^[a-z]{1,20}$/', $section) === 1 ? ['section' => $section] : []),
+        ]);
     }
 
     /**

@@ -10,10 +10,10 @@
 <body>
 <main id="doc">
     <h1>Supplier module</h1>
-    <p class="lead">Suppliers are businesses that supply goods to Feriwala. They are a wholly separate account domain from partners: their own model, login guard, KYC, portal, wallet and mobile API. A supplier proposes products, an administrator approves them as priced offers, orders are allocated to offers, and Feriwala pays the supplier through a payable, a wallet and withdrawals. This is the second-largest module (<code>app/Domain/Supplier</code>).</p>
+    <p class="lead">Suppliers are businesses that supply goods to Banij. They are a wholly separate account domain from partners: their own model, login guard, KYC, portal, wallet and mobile API. A supplier proposes products, an administrator approves them as priced offers, orders are allocated to offers, and Banij pays the supplier through a payable, a wallet and withdrawals. This is the second-largest module (<code>app/Domain/Supplier</code>).</p>
 
     <h2>Purpose</h2>
-    <p>Feriwala is merchant of record. Only Feriwala's central catalogue is ever sold to partners (&sect;12); a supplier never writes to <code>products</code>. A supplier instead submits a <em>listing request</em> (a proposal), staff approve it and connect or create the central product, and the approval creates a <em>supplier offer</em> carrying two rates: the confidential <strong>Supplier Rate</strong> (what Feriwala pays the supplier) and the <strong>Platform Rate</strong> (what Feriwala charges). Orders for supplier-sourced products reserve the offer's stock, create a <em>payable</em> (a claim, not money), and when the order is delivered and paid the payable becomes eligible and staff settle it into the supplier's wallet. The supplier then requests a withdrawal.</p>
+    <p>Banij is merchant of record. Only Banij's central catalogue is ever sold to partners (&sect;12); a supplier never writes to <code>products</code>. A supplier instead submits a <em>listing request</em> (a proposal), staff approve it and connect or create the central product, and the approval creates a <em>supplier offer</em> carrying two rates: the confidential <strong>Supplier Rate</strong> (what Banij pays the supplier) and the <strong>Platform Rate</strong> (what Banij charges). Orders for supplier-sourced products reserve the offer's stock, create a <em>payable</em> (a claim, not money), and when the order is delivered and paid the payable becomes eligible and staff settle it into the supplier's wallet. The supplier then requests a withdrawal.</p>
     <p>Users: suppliers (portal at <code>/supplier</code> and the mobile API at <code>/api/mobile/v1/supplier</code>), staff (admin screens, permission-gated), and the system (order, delivery and return hooks, one scheduled sweep).</p>
     <p>Authority: <strong>D25 &mdash; Separate Supplier Account domain</strong> (in <code>requirements/04-decisions.md</code>; it supersedes the single-account statements of &sect;5 and &sect;45 as applied to suppliers only), D26 (flat Taka), D30 (KYC batches, shared with partners), D12 (dropshipping money flow). The code comments also cite internal task labels (<code>P13-1</code> &hellip; <code>P13-28</code>) and batch names (&ldquo;Supplier Bulk Product Listing&rdquo;, &ldquo;Advanced Order Management&rdquo;, &ldquo;beta-critical batch&rdquo;).</p>
 
@@ -64,7 +64,7 @@
         <dt>Supplier Rate / Supplier Base Price</dt>
         <dd>What is payable to the supplier per unit. <code>supplier_offers.supplier_rate</code>. Confidential.</dd>
         <dt>Platform Rate</dt>
-        <dd>What Feriwala charges. Must not be below the base price (assignment refuses it). Written into the product or variant's <code>wholesale_price</code> when an offer is made preferred.</dd>
+        <dd>What Banij charges. Must not be below the base price (assignment refuses it). Written into the product or variant's <code>wholesale_price</code> when an offer is made preferred.</dd>
         <dt>Preferred offer</dt>
         <dd>The one offer per (product, variation) that orders use. Chosen by an administrator, never automatic and never &ldquo;cheapest&rdquo;.</dd>
         <dt>Supply mode (<code>SupplyMode</code>)</dt>
@@ -72,7 +72,7 @@
         <dt>Supplier-sourced</dt>
         <dd>A variation with <em>any</em> supplier offer (any status). From then on its stock is only from suppliers, never partly central.</dd>
         <dt>Payable</dt>
-        <dd>What Feriwala owes a supplier for one allocated order line. A claim; it credits no wallet until settled.</dd>
+        <dd>What Banij owes a supplier for one allocated order line. A claim; it credits no wallet until settled.</dd>
         <dt>Settlement</dt>
         <dd>Crediting a payable's net amount into the supplier wallet (<code>SettleSupplierPayable</code>).</dd>
         <dt>Recovery</dt>

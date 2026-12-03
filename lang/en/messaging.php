@@ -1,0 +1,91 @@
+<?php
+
+return [
+    'title' => 'Messaging',
+
+    'mail' => [
+        'title' => 'Email (SMTP)',
+        'description' => 'The mail server every email from Banij goes out through: account emails, website customer notifications, contact-form messages. Until it is switched on, mail is sent as the server configuration says.',
+        'enabled' => 'Send email through this SMTP server',
+        'host' => 'SMTP host',
+        'port' => 'Port',
+        'encryption' => 'Encryption',
+        'encryption_tls' => 'TLS (STARTTLS)',
+        'encryption_ssl' => 'SSL',
+        'encryption_none' => 'None',
+        'username' => 'Username',
+        'password' => 'Password',
+        'password_saved' => 'A password is saved. Leave empty to keep it.',
+        'from_address' => 'From address',
+        'from_name' => 'From name',
+        'save' => 'Save email settings',
+        'saved' => 'Email settings saved.',
+        'test_to' => 'Send a test email to',
+        'test' => 'Send test email',
+        'test_sent' => 'A test email was sent to :email.',
+        'test_failed' => 'The test email could not be sent: :error',
+        'test_subject' => 'Banij test email',
+        'test_body' => 'This is a test email from Banij. If you are reading it, the SMTP settings work.',
+    ],
+
+    'price' => [
+        'title' => 'Website SMS price',
+        'description' => 'What one SMS costs a partner when their website texts its customers, per SMS part (160 characters in English, 70 in Bangla). Charged after the SMS is sent; when the partner\'s wallet is empty the SMS still goes, and the charge is taken from the next money that arrives. Email is free. ৳0 charges nothing.',
+        'label' => 'Price per SMS (৳)',
+        'save' => 'Save price',
+        'saved' => 'Website SMS price saved.',
+    ],
+
+    'website' => [
+        'title' => 'Customer notifications',
+        'description' => 'Tell your customers where their order stands. Email is free.',
+        'email' => 'Email notifications (free)',
+        'sms' => 'SMS notifications (:price per SMS)',
+        'sms_terms' => 'Each SMS costs :price and is charged to your Banij wallet after it is sent. If your wallet has no money, your SMS still go out: the charges are taken together from the next money that comes in — a top-up, a profit or a sale.',
+        'events_label' => 'Send for',
+        'save' => 'Save notification settings',
+        'saved' => 'Notification settings saved.',
+        'owed' => 'SMS charges owed: :count SMS, :amount — taken from the next money in your wallet.',
+        'charged_month' => 'SMS this month: :count, :amount',
+        'events' => [
+            'order_confirmed' => 'Order confirmed',
+            'payment_received' => 'Payment received',
+            'order_dispatched' => 'Order dispatched',
+            'order_delivered' => 'Order delivered',
+            'order_cancelled' => 'Order cancelled',
+        ],
+        'ledger' => [
+            'charge' => '{1} SMS notifications: 1 SMS|[2,*] SMS notifications: :count SMS',
+        ],
+        'customer' => 'Customer',
+        'greeting' => 'Hello :name,',
+        'view_order' => 'Track your order',
+        'signature' => 'Thank you, :shop',
+        'order_confirmed' => [
+            'subject' => 'Your order :order is confirmed',
+            'body' => 'Thank you for shopping with :shop. Your order :order is confirmed and we are getting it ready.',
+            'sms' => ':shop: your order :order is confirmed. Thank you!',
+        ],
+        'payment_received' => [
+            'subject' => 'Payment received for order :order',
+            'body' => 'We have received your payment for order :order. We are getting it ready.',
+            'sms' => ':shop: payment received for order :order. Thank you!',
+        ],
+        'order_dispatched' => [
+            'subject' => 'Your order :order is on its way',
+            'body' => 'Good news: your order :order has been handed to the courier and is on its way to you.',
+            'sms' => ':shop: your order :order is on its way.',
+        ],
+        'order_delivered' => [
+            'subject' => 'Your order :order was delivered',
+            'body' => 'Your order :order has been delivered. We hope you enjoy it.',
+            'sms' => ':shop: your order :order was delivered. Thank you!',
+        ],
+        'order_cancelled' => [
+            'subject' => 'Your order :order was cancelled',
+            'body' => 'Your order :order has been cancelled. If you paid for it, your refund is on its way.',
+            'sms' => ':shop: your order :order was cancelled.',
+        ],
+    ],
+
+];

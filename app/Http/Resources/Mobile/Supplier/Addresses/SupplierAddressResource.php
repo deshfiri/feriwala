@@ -42,6 +42,8 @@ class SupplierAddressResource extends JsonResource
                 'district' => $this->option($this->district),
                 'upazila' => $this->option($this->upazila),
                 'union' => $this->option($this->union),
+                /** The area of the address list; its `id` is what `area_id` takes. Null on an older address. */
+                'area' => $this->area?->toOption(),
             ],
         ];
     }

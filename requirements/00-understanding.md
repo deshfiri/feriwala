@@ -1,12 +1,12 @@
 # 00 — Understanding
 
-## 1. What Feriwala is
+## 1. What Banij is
 
-Feriwala is a **centralized ERP for wholesale + dropshipping**, not a shop. Three surfaces:
+Banij is a **centralized ERP for wholesale + dropshipping**, not a shop. Three surfaces:
 
 ```
 ┌────────────────────────┐   ┌──────────────────────────────┐   ┌─────────────────────────┐
-│  PUBLIC FERIWALA SITE  │   │   AUTHENTICATED ERP PANEL    │   │  DEDICATED PARTNER SITES │
+│  PUBLIC BANIJ SITE  │   │   AUTHENTICATED ERP PANEL    │   │  DEDICATED PARTNER SITES │
 │  (marketing only)      │   │   (all real work happens)    │   │  (public storefronts)    │
 │                        │   │                              │   │                          │
 │ • CMS landing page     │   │ • Central product catalog    │   │ • Product listing        │
@@ -18,7 +18,7 @@ Feriwala is a **centralized ERP for wholesale + dropshipping**, not a shop. Thre
 └────────────────────────┘   └──────────────────────────────┘   └─────────────────────────┘
 ```
 
-**The single hardest constraint to remember:** the public Feriwala website must _never_ show
+**The single hardest constraint to remember:** the public Banij website must _never_ show
 products, prices, a cart, or a checkout. Wholesale browsing and buying happen only behind login.
 Products only appear publicly on a _partner's own_ dedicated website — which is a separate
 storefront fed by the ERP over API/webhooks.
@@ -154,7 +154,7 @@ Fresh **Laravel React starter kit**, essentially untouched beyond the app name. 
 | Pages               | ❌ welcome, dashboard, teams, auth, settings only                                      | 13 files total                               |
 
 So: the auth layer, the tooling, and the design-system primitives are real assets. **Everything
-that makes Feriwala _Feriwala_ is unwritten.** That is roughly 30 modules across 46 spec sections.
+that makes Banij _Banij_ is unwritten.** That is roughly 30 modules across 46 spec sections.
 
 ## 10. Gap summary — what has to be built
 

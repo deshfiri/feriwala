@@ -9,6 +9,7 @@ use App\Domain\Order\Enums\StoreOrderAction;
 use App\Domain\Order\Enums\StoreOrderStep;
 use App\Domain\Order\Exceptions\StoreOrderRefused;
 use App\Domain\Order\Models\Order;
+use App\Domain\Risk\OrderHolds;
 use App\Http\Controllers\Controller;
 use App\Models\User;
 use Illuminate\Http\RedirectResponse;
@@ -116,7 +117,9 @@ class StoreOrderController extends Controller
     public static function cancellable(Order $order): bool
     {
         return ! StoreOrderStep::hasDispatched($order->status)
-            && ! in_array($order->status->value, ['cancelled', 'refund_pending', 'refunded', 'on_hold', 'courier_assigned'], true);
+            && (! in_array($order->status->value, ['cancelled', 'refund_pending', 'refunded', 'on_hold', 'courier_assigned'], true)
+                // Held for a person to review (D47): cancelling is one of the answers.
+                || app(OrderHolds::class)->isHeld($order));
     }
 
     protected function order(string $publicId): Order

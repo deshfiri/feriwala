@@ -39,6 +39,7 @@ function summary(
     overrides: Partial<WebsiteOwnerSummary> = {},
 ): WebsiteOwnerSummary {
     return {
+        time_left: { domain: null, hosting: null },
         domain_record: null,
         hosting_record: null,
         id: '01WEBSITE',
@@ -68,6 +69,11 @@ function allocationCard(
         provider: null,
     };
 
+    const left = {
+        expires_at: '2027-10-10T09:30:00+06:00',
+        days_remaining: 365,
+    };
+
     return {
         id: '01ALLOCATION',
         slot: 1,
@@ -75,6 +81,7 @@ function allocationCard(
         website: null,
         domain_name: null,
         partner_name: 'Karim Traders',
+        time_left: { domain: left, hosting: left },
         package_name: 'Growth',
         status: 'pending_setup',
         status_label: 'Pending setup',
@@ -111,9 +118,6 @@ describe('the websites a package allocates', () => {
         expect(
             within(card).getByText('website.allocation.not_set_up'),
         ).toBeInTheDocument();
-        expect(
-            within(card).getAllByText('website.allocation.package_based'),
-        ).toHaveLength(2);
         expect(
             within(card).getAllByText('website.allocation.days_left'),
         ).toHaveLength(2);
@@ -174,18 +178,10 @@ describe('the websites a package allocates', () => {
         expect(
             screen.queryByText('website.index.other_websites'),
         ).not.toBeInTheDocument();
-        // Hosting is still package-based; the registered domain is not.
+        // Days left only: nothing to manage or renew.
         expect(
-            screen.getAllByText('website.allocation.package_based'),
-        ).toHaveLength(1);
-        // The registrar's own record is shown as its own block, beside — not
-        // instead of — the package period.
-        expect(
-            document.querySelectorAll('[data-test="provider-record"]'),
-        ).toHaveLength(1);
-        expect(
-            screen.getAllByText('website.allocation.package_period'),
-        ).toHaveLength(2);
+            screen.queryByText('website.allocation.package_based'),
+        ).not.toBeInTheDocument();
     });
 
     it('says when a term has ended', () => {
@@ -196,13 +192,12 @@ describe('the websites a package allocates', () => {
                         status: 'expired',
                         status_label: 'Expired',
                         status_tone: 'danger',
-                        hosting: {
-                            included: true,
-                            starts_at: '2025-10-01T09:30:00+06:00',
-                            expires_at: '2026-10-01T09:30:00+06:00',
-                            days_remaining: -9,
-                            package_based: true,
-                            provider: null,
+                        time_left: {
+                            domain: null,
+                            hosting: {
+                                expires_at: '2026-10-01T09:30:00+06:00',
+                                days_remaining: -9,
+                            },
                         },
                     }),
                 ]}
@@ -452,131 +447,38 @@ describe('the account’s websites', () => {
     });
 });
 
-describe('the domain and hosting staff recorded', () => {
-    const entitlement = {
-        allowed: true,
-        expired: false,
-        limit: 1,
-        used: 1,
-        remaining: 0,
-    };
-    const day = (value: string) =>
-        new Date(value).toLocaleDateString('en', {
-            day: 'numeric',
-            month: 'long',
-            year: 'numeric',
-        });
-
-    it('shows what was recorded, with when it started and when it runs out', () => {
-        websitesPage.props = {
-            locale: { current: 'en', direction: 'ltr', available: [] },
-            translations: {
-                website: {
-                    index: {
-                        domain_line:
-                            'Domain :domain · registered :registered · expires :expires',
-                        hosting_line:
-                            'Hosting :plan · started :started · expires :expires',
-                    },
-                },
-            },
-        };
-
-        try {
-            render(
-                <Websites
-                    allocations={[]}
-                    websites={[
-                        summary({
-                            host: 'karim.com',
-                            domain_record: {
-                                domain: 'karim.com',
-                                status: 'active',
-                                status_label: 'Active',
-                                registered_at: '2026-10-12T10:00:00+06:00',
-                                expires_at: '2027-10-12T10:00:00+06:00',
-                                days_remaining: 365,
-                            },
-                            hosting_record: {
-                                plan: 'Standard',
-                                status: 'active',
-                                status_label: 'Active',
-                                started_at: '2026-10-12T10:00:00+06:00',
-                                expires_at: '2027-04-12T10:00:00+06:00',
-                                days_remaining: 182,
-                            },
-                        }),
-                    ]}
-                    entitlement={entitlement}
-                    can={{ create: true }}
-                />,
-            );
-
-            expect(
-                screen.getByText(
-                    `Domain karim.com · registered ${day('2026-10-12T10:00:00+06:00')} · expires ${day('2027-10-12T10:00:00+06:00')}`,
-                ),
-            ).toBeInTheDocument();
-            expect(
-                screen.getByText(
-                    `Hosting Standard · started ${day('2026-10-12T10:00:00+06:00')} · expires ${day('2027-04-12T10:00:00+06:00')}`,
-                ),
-            ).toBeInTheDocument();
-        } finally {
-            websitesPage.props = { translations: {} };
-        }
-    });
-
-    it('says a request has neither yet, rather than leaving a blank', () => {
+describe('a website without a package', () => {
+    it('shows the days its domain and hosting have left', () => {
         render(
             <Websites
                 allocations={[]}
                 websites={[
                     summary({
-                        status: 'setup_pending',
-                        status_label: 'Setup pending',
-                    }),
-                ]}
-                entitlement={entitlement}
-                can={{ create: true }}
-            />,
-        );
-
-        expect(
-            screen.getByText('website.index.domain_pending'),
-        ).toBeInTheDocument();
-        expect(
-            screen.getByText('website.index.hosting_pending'),
-        ).toBeInTheDocument();
-    });
-
-    it('names the hosting plan on a package website card', () => {
-        const card = allocationCard();
-
-        render(
-            <Websites
-                allocations={[
-                    allocationCard({
-                        hosting: {
-                            ...card.hosting,
-                            package_based: false,
-                            provider: {
-                                plan: 'Standard',
-                                started_at: '2026-10-12T10:00:00+06:00',
+                        time_left: {
+                            domain: {
                                 expires_at: '2027-10-12T10:00:00+06:00',
+                                days_remaining: 365,
                             },
+                            hosting: null,
                         },
                     }),
                 ]}
-                websites={[]}
-                entitlement={entitlement}
+                entitlement={{
+                    allowed: true,
+                    expired: false,
+                    limit: 1,
+                    used: 1,
+                    remaining: 0,
+                }}
                 can={{ create: true }}
             />,
         );
 
-        expect(screen.getByText('Standard')).toBeInTheDocument();
         expect(
-            screen.getByText('website.allocation.provider_plan'),
+            screen.getByText('website.allocation.days_left'),
+        ).toBeInTheDocument();
+        expect(
+            screen.getByText('website.allocation.no_date'),
         ).toBeInTheDocument();
     });
 });

@@ -198,7 +198,7 @@ export default function ForceDeleteDialog({ row, open, onOpenChange }: Props) {
                 >
                     {(field) => (
                         <ReasonTextarea
-                            context="product"
+                            context="product_delete"
                             {...field}
                             value={reason}
                             onChange={(event) => setReason(event.target.value)}

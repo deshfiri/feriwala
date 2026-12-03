@@ -148,7 +148,7 @@ describe('wallet deposit', function () {
 
     it('is not counted as revenue', function () {
         // It stays the partner's money. Counting it as revenue would overstate
-        // earnings and understate what Feriwala owes.
+        // earnings and understate what Banij owes.
         $quote = quoteFor([], walletDeposit: Money::fromDecimal('10000.00'));
 
         expect($quote->revenue()->toDecimal())->toBe('6000.00')

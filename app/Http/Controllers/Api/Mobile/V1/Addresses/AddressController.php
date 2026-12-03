@@ -80,6 +80,7 @@ class AddressController extends MobileController
             districtId: $input['district_id'],
             upazilaId: $input['upazila_id'],
             unionId: $input['union_id'],
+            areaId: $input['area_id'],
             detailedAddress: $input['detailed_address'],
             landmark: $input['landmark'],
             postcode: $input['postcode'],
@@ -114,6 +115,7 @@ class AddressController extends MobileController
             districtId: $input['district_id'],
             upazilaId: $input['upazila_id'],
             unionId: $input['union_id'],
+            areaId: $input['area_id'],
             detailedAddress: $input['detailed_address'],
             landmark: $input['landmark'],
             postcode: $input['postcode'],
@@ -168,6 +170,6 @@ class AddressController extends MobileController
 
     protected function loaded(SharedAddress $address): SharedAddress
     {
-        return $address->refresh()->load(['division', 'district', 'upazila', 'union']);
+        return $address->refresh()->load(['division', 'district', 'upazila', 'union', 'area']);
     }
 }

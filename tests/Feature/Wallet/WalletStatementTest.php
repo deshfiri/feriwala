@@ -185,7 +185,7 @@ describe('what a member may never see', function () {
         $response = $this->actingAs($this->owner)->get(route('wallet.show'));
 
         $response->assertOk();
-        expect($response->getContent())->not->toContain('social media');
+        expect($response->getContent())->not->toContain('complained loudly');
     });
 
     it('cannot open another account\'s movement', function () {
@@ -304,7 +304,7 @@ describe('the export (§33.7)', function () {
             ->get(route('wallet.download'))
             ->streamedContent();
 
-        expect($csv)->not->toContain('social media')
+        expect($csv)->not->toContain('complained loudly')
             ->and($csv)->not->toContain('Internal note');
     });
 });

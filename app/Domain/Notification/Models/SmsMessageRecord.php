@@ -5,6 +5,7 @@ namespace App\Domain\Notification\Models;
 use App\Concerns\HasPublicId;
 use App\Domain\Account\Models\BusinessAccount;
 use App\Domain\Notification\Enums\SmsStatus;
+use App\Domain\Notification\Website\RecordSmsCharge;
 use App\Integrations\Sms\Data\SmsMessage;
 use App\Models\User;
 use App\Support\Localization\Locale;
@@ -39,6 +40,12 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
  * @property CarbonImmutable|null $sent_at
  * @property CarbonImmutable|null $failed_at
  * @property string $dedupe_key
+ * @property int|null $website_id the website this SMS was sent for, whose owner pays for it (D42)
+ * @property string|null $charge_amount what the owner paid, as a decimal
+ * @property string|null $charge_currency_code
+ * @property string|null $charge_status null (not charged), pending (owed) or collected (D42)
+ * @property int|null $wallet_transaction_id the one debit that took this charge, with others
+ * @property CarbonImmutable|null $charged_at
  * @property CarbonImmutable|null $created_at
  * @property-read User|null $user
  */
@@ -49,6 +56,19 @@ class SmsMessageRecord extends Model
     protected $table = 'sms_messages';
 
     protected $guarded = [];
+
+    /**
+     * A website SMS is charged to its owner once it has been sent — never
+     * before, and never for one that failed (D42).
+     */
+    protected static function booted(): void
+    {
+        static::updated(function (SmsMessageRecord $sms): void {
+            if ($sms->wasChanged('status') && $sms->status === SmsStatus::Sent && $sms->website_id !== null) {
+                app(RecordSmsCharge::class)->handle($sms);
+            }
+        });
+    }
 
     /**
      * @return array<string, string>
@@ -64,6 +84,7 @@ class SmsMessageRecord extends Model
             'failed_at' => 'immutable_datetime',
             'created_at' => 'immutable_datetime',
             'updated_at' => 'immutable_datetime',
+            'charged_at' => 'immutable_datetime',
         ];
     }
 

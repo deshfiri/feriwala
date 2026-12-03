@@ -1,11 +1,11 @@
-import { Form, router } from '@inertiajs/react';
+import EditCard, { EditForm, useCloseCard } from '@/components/edit-card';
+import { router } from '@inertiajs/react';
 import { Check, LayoutGrid, RotateCcw, Save } from 'lucide-react';
 import { useState } from 'react';
 import type { CSSProperties } from 'react';
 import BrandingController from '@/actions/App/Http/Controllers/Admin/BrandingController';
 import FormField from '@/components/forms/form-field';
 import Notice from '@/components/notice';
-import SectionCard from '@/components/section-card';
 import StatusPill from '@/components/status-pill';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -38,7 +38,46 @@ export type AccentState = {
  */
 export default function AccentColorPicker({ accent }: { accent: AccentState }) {
     const { t } = useTranslation();
+
+    return (
+        <EditCard
+            title={t('branding.accent.title')}
+            description={t('branding.accent.description')}
+            summary={[
+                {
+                    value: (
+                        <span className="inline-flex items-center gap-2 uppercase">
+                            <span
+                                aria-hidden="true"
+                                className="size-5 rounded border"
+                                style={{ background: accent.color }}
+                            />
+                            {accent.color}
+                        </span>
+                    ),
+                },
+            ]}
+            badge={
+                <StatusPill
+                    tone={accent.is_custom ? 'info' : 'neutral'}
+                    label={t(
+                        accent.is_custom
+                            ? 'branding.accent.state_custom'
+                            : 'branding.state_default',
+                    )}
+                />
+            }
+        >
+            <AccentForm accent={accent} />
+        </EditCard>
+    );
+}
+
+/** Mounted only while the card is open, so it starts from what is saved. */
+function AccentForm({ accent }: { accent: AccentState }) {
+    const { t } = useTranslation();
     const confirm = useConfirm();
+    const close = useCloseCard();
     const [color, setColor] = useState(accent.color);
 
     const isValid = HEX_COLOR_PATTERN.test(color);
@@ -57,151 +96,135 @@ export default function AccentColorPicker({ accent }: { accent: AccentState }) {
 
         router.delete(BrandingController.destroyAccent.url(), {
             preserveScroll: true,
-            onSuccess: () => setColor(accent.default),
+            onSuccess: close,
         });
     };
 
     return (
-        <SectionCard
-            title={t('branding.accent.title')}
-            description={t('branding.accent.description')}
-            actions={
-                <StatusPill
-                    tone={accent.is_custom ? 'info' : 'neutral'}
-                    label={t(
-                        accent.is_custom
-                            ? 'branding.accent.state_custom'
-                            : 'branding.state_default',
-                    )}
-                />
-            }
+        <EditForm
+            {...BrandingController.updateAccent.form()}
+            options={{ preserveScroll: true }}
+            className="space-y-6"
         >
-            <Form
-                {...BrandingController.updateAccent.form()}
-                options={{ preserveScroll: true }}
-                className="space-y-6"
-            >
-                {({ errors, processing }) => (
-                    <>
-                        <fieldset className="space-y-3">
-                            <legend className="text-sm font-medium">
-                                {t('branding.accent.presets')}
-                            </legend>
-                            <div className="flex flex-wrap gap-2.5">
-                                {ACCENT_PRESETS.map((preset) => {
-                                    const isSelected =
-                                        previewColor === preset.hex;
+            {({ errors, processing }) => (
+                <>
+                    <fieldset className="space-y-3">
+                        <legend className="text-sm font-medium">
+                            {t('branding.accent.presets')}
+                        </legend>
+                        <div className="flex flex-wrap gap-2.5">
+                            {ACCENT_PRESETS.map((preset) => {
+                                const isSelected = previewColor === preset.hex;
 
-                                    return (
-                                        <button
-                                            key={preset.hex}
-                                            type="button"
-                                            onClick={() => setColor(preset.hex)}
-                                            aria-pressed={isSelected}
-                                            aria-label={t(
-                                                `branding.accent.names.${preset.name}`,
-                                            )}
-                                            title={t(
-                                                `branding.accent.names.${preset.name}`,
-                                            )}
-                                            style={
-                                                accentPreviewStyle(
-                                                    preset.hex,
-                                                ) as CSSProperties
-                                            }
-                                            className={cn(
-                                                'flex size-10 items-center justify-center rounded-full border-2 border-transparent bg-(--brand-base) text-(--brand-on) transition-transform hover:scale-105',
-                                                isSelected &&
-                                                    'ring-foreground ring-offset-card ring-2 ring-offset-2',
-                                            )}
-                                        >
-                                            {isSelected && (
-                                                <Check
-                                                    aria-hidden="true"
-                                                    className="size-4"
-                                                />
-                                            )}
-                                        </button>
-                                    );
-                                })}
-                            </div>
-                        </fieldset>
-
-                        <div className="flex flex-col gap-3 sm:flex-row sm:items-start">
-                            <div className="grid gap-2">
-                                <span className="text-sm font-medium">
-                                    {t('branding.accent.custom')}
-                                </span>
-                                <input
-                                    type="color"
-                                    value={previewColor}
-                                    onChange={(event) =>
-                                        setColor(event.target.value)
-                                    }
-                                    aria-label={t('branding.accent.custom')}
-                                    className="border-input bg-card h-(--control-height) w-16 cursor-pointer rounded-lg border p-1"
-                                />
-                            </div>
-
-                            <FormField
-                                label={t('branding.accent.hex')}
-                                hint={t('branding.accent.hex_hint')}
-                                error={errors.accent_color}
-                                className="flex-1 sm:max-w-56"
-                            >
-                                {(field) => (
-                                    <Input
-                                        {...field}
-                                        name="accent_color"
-                                        value={color}
-                                        onChange={(event) =>
-                                            setColor(event.target.value.trim())
+                                return (
+                                    <button
+                                        key={preset.hex}
+                                        type="button"
+                                        onClick={() => setColor(preset.hex)}
+                                        aria-pressed={isSelected}
+                                        aria-label={t(
+                                            `branding.accent.names.${preset.name}`,
+                                        )}
+                                        title={t(
+                                            `branding.accent.names.${preset.name}`,
+                                        )}
+                                        style={
+                                            accentPreviewStyle(
+                                                preset.hex,
+                                            ) as CSSProperties
                                         }
-                                        maxLength={7}
-                                        spellCheck={false}
-                                        autoComplete="off"
-                                        className="font-mono uppercase"
-                                        required
-                                    />
-                                )}
-                            </FormField>
+                                        className={cn(
+                                            'flex size-10 items-center justify-center rounded-full border-2 border-transparent bg-(--brand-base) text-(--brand-on) transition-transform hover:scale-105',
+                                            isSelected &&
+                                                'ring-foreground ring-offset-card ring-2 ring-offset-2',
+                                        )}
+                                    >
+                                        {isSelected && (
+                                            <Check
+                                                aria-hidden="true"
+                                                className="size-4"
+                                            />
+                                        )}
+                                    </button>
+                                );
+                            })}
+                        </div>
+                    </fieldset>
+
+                    <div className="flex flex-col gap-3 sm:flex-row sm:items-start">
+                        <div className="grid gap-2">
+                            <span className="text-sm font-medium">
+                                {t('branding.accent.custom')}
+                            </span>
+                            <input
+                                type="color"
+                                value={previewColor}
+                                onChange={(event) =>
+                                    setColor(event.target.value)
+                                }
+                                aria-label={t('branding.accent.custom')}
+                                className="border-input bg-card h-(--control-height) w-16 cursor-pointer rounded-lg border p-1"
+                            />
                         </div>
 
-                        <AccentPreview color={previewColor} />
-
-                        {!isReadableAccent(previewColor) && (
-                            <Notice tone="warning" inset>
-                                {t('branding.accent.low_contrast')}
-                            </Notice>
-                        )}
-
-                        <div className="flex flex-wrap items-center gap-2">
-                            <Button
-                                type="submit"
-                                disabled={processing || !isValid || isUnchanged}
-                            >
-                                <Save className="size-4" aria-hidden="true" />
-                                {t('branding.accent.save')}
-                            </Button>
-
-                            {accent.is_custom && (
-                                <Button
-                                    type="button"
-                                    variant="outline"
-                                    onClick={restore}
-                                >
-                                    <RotateCcw
-                                        className="size-4"
-                                        aria-hidden="true"
-                                    />
-                                    {t('branding.accent.restore')}
-                                </Button>
+                        <FormField
+                            label={t('branding.accent.hex')}
+                            hint={t('branding.accent.hex_hint')}
+                            error={errors.accent_color}
+                            className="flex-1 sm:max-w-56"
+                        >
+                            {(field) => (
+                                <Input
+                                    {...field}
+                                    name="accent_color"
+                                    value={color}
+                                    onChange={(event) =>
+                                        setColor(event.target.value.trim())
+                                    }
+                                    maxLength={7}
+                                    spellCheck={false}
+                                    autoComplete="off"
+                                    className="font-mono uppercase"
+                                    required
+                                />
                             )}
-                        </div>
-                    </>
-                )}
-            </Form>
-        </SectionCard>
+                        </FormField>
+                    </div>
+
+                    <AccentPreview color={previewColor} />
+
+                    {!isReadableAccent(previewColor) && (
+                        <Notice tone="warning" inset>
+                            {t('branding.accent.low_contrast')}
+                        </Notice>
+                    )}
+
+                    <div className="flex flex-wrap items-center gap-2">
+                        <Button
+                            type="submit"
+                            disabled={processing || !isValid || isUnchanged}
+                        >
+                            <Save className="size-4" aria-hidden="true" />
+                            {t('branding.accent.save')}
+                        </Button>
+
+                        {accent.is_custom && (
+                            <Button
+                                type="button"
+                                variant="outline"
+                                onClick={restore}
+                            >
+                                <RotateCcw
+                                    className="size-4"
+                                    aria-hidden="true"
+                                />
+                                {t('branding.accent.restore')}
+                            </Button>
+                        )}
+                    </div>
+                </>
+            )}
+        </EditForm>
     );
 }
 

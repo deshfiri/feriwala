@@ -13,6 +13,7 @@
 return [
     'delivery_area' => [
         'inside_dhaka' => 'Inside Dhaka',
+        'sub_dhaka' => 'Sub-Dhaka',
         'outside_dhaka' => 'Outside Dhaka',
     ],
     'account' => [

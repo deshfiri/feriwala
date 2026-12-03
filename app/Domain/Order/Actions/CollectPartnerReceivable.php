@@ -16,6 +16,7 @@ use App\Domain\Order\Exceptions\ReceivableStockUnavailable;
 use App\Domain\Order\Models\Order;
 use App\Domain\Order\Models\OrderHoldReservation;
 use App\Domain\Order\Models\OrderReceivableCollection;
+use App\Domain\Risk\OrderHolds;
 use App\Domain\Wallet\Data\PostingContext;
 use App\Domain\Wallet\Enums\LedgerTransactionType;
 use App\Domain\Wallet\Exceptions\WalletOperationRefused;
@@ -75,6 +76,7 @@ class CollectPartnerReceivable
         protected SecureReceivableStock $stock,
         protected RecordAuditLog $audit,
         protected LogManager $log,
+        protected OrderHolds $risk,
     ) {}
 
     /**
@@ -241,6 +243,11 @@ class CollectPartnerReceivable
             StatusChange::bySystem('Banij\'s share of the order was collected from the Partner\'s Wallet.', 'orders.notes.paid'),
             OrderStatusChangeSource::PaymentGateway,
         );
+
+        // Paid, and still worth a person's look where staff asked for that (D47).
+        if ($this->risk->wants($order)) {
+            $this->risk->hold($order, OrderStatus::Paid);
+        }
 
         $collection->transitionTo(ReceivableCollectionStatus::Collected);
         $collection->forceFill([

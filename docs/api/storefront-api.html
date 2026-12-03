@@ -14,25 +14,26 @@
 
     <p>Authoritative sources: <code>requirements/05-storefront-api-contract.md</code> (the frozen contract), <code>docs/api/storefront.md</code> (the text that becomes the OpenAPI description), and the code named below. Live OpenAPI generated from the routes is served at <code>/docs/storefront</code> (Swagger UI) and <code>/docs/storefront.json</code> (raw document). Access to those pages is gated: public only when <code>scramble.public</code> is set, otherwise Super Admin and System Administrator (<code>ApiServiceProvider</code>, gate <code>viewApiDocs</code>; the <code>RestrictedDocsAccess</code> middleware also applies).</p>
 
-    <div class="callout callout-rule"><p><strong>Rule.</strong> The storefront never computes a price and never holds a gateway credential. Feriwala is merchant of record (D12; Partner gateways under D36 change no field of this contract). There is no wallet, ledger, KYC, commission or user endpoint, scope or parameter: the surface does not exist. No route names a website; the credential does.</p></div>
+    <div class="callout callout-rule"><p><strong>Rule.</strong> The storefront never computes a price and never holds a gateway credential. Banij is merchant of record (D12; Partner gateways under D36 change no field of this contract). There is no wallet, ledger, KYC, commission or user endpoint, scope or parameter: the surface does not exist. No route names a website; the credential does.</p></div>
 
     <h2>Base URL and versioning</h2>
     <p><code>https://&lt;erp-host&gt;/api/storefront/v1</code>. Route names are prefixed <code>storefront.v1.</code>. Breaking changes (removing or renaming a field, narrowing a type, adding a required request field, changing an error code's meaning) need <code>v2</code> and approval; the storefront boundary is architecture-locked (<a href="../guide/decisions.html">Decisions</a>).</p>
 
     <h2>Authentication and signing</h2>
     <p>There are no bearer tokens. Each request is signed with the website's credential (a <code>WebsiteCredential</code>, issued by staff when the store is connected; see <a href="../modules/website.html">Website</a>). Implemented in <code>App\Domain\Website\Api\RequestSignature</code> and verified by <code>App\Http\Middleware\Storefront\AuthenticateStorefrontRequest</code>.</p>
-    <pre><code>Authorization: Feriwala-HMAC-SHA256 Credential=&lt;key_id&gt;, Signature=&lt;hex&gt;
-X-Feriwala-Timestamp: &lt;unix seconds&gt;
-X-Feriwala-Nonce: &lt;uuid v4&gt;
+    <pre><code>Authorization: Banij-HMAC-SHA256 Credential=&lt;key_id&gt;, Signature=&lt;hex&gt;
+X-Banij-Timestamp: &lt;unix seconds&gt;
+X-Banij-Nonce: &lt;uuid v4&gt;
 
 canonical_request =
     METHOD                       \n
     path + sorted query string   \n
-    X-Feriwala-Timestamp         \n
-    X-Feriwala-Nonce             \n
+    X-Banij-Timestamp         \n
+    X-Banij-Nonce             \n
     hex sha256 of the raw body   (empty string hashed when there is none)
 
 signature = hex(HMAC-SHA256(secret, canonical_request))</code></pre>
+    <p>The earlier names (<code>Feriwala-HMAC-SHA256</code>, <code>X-Feriwala-*</code>) are still accepted from stores not updated yet, and webhooks carry both names. The signed content does not depend on the names.</p>
     <ul>
         <li><code>key_id</code> is <code>wsk_</code> plus 26 uppercase alphanumerics (the "store id"). The header must match <code>Credential=(wsk_[0-9A-Z]{26}), Signature=([0-9a-fA-F]{64})</code> exactly.</li>
         <li>"Sorted query string": the raw query split on <code>&amp;</code>, pairs sorted byte-wise, rejoined with a leading <code>?</code>, exactly as encoded on the wire. Never decode and re-encode (that is where <code>%20</code> and <code>+</code> implementations disagree). The path is <code>getPathInfo()</code>, so a storefront whose ERP URL has a path prefix must sign the full path.</li>
@@ -58,7 +59,7 @@ signature = hex(HMAC-SHA256(secret, canonical_request))</code></pre>
     <p>A call outside the credential's scopes is <code>403 insufficient_scope</code> with <code>details.required_scope</code>. Tenancy: every query is scoped to the credential's website before any caller filter; a resource of another website is <code>404 not_found</code>, so the API cannot be used to probe other partners.</p>
 
     <h2>Host binding</h2>
-    <p>Optional header <code>X-Feriwala-Storefront-Host: shop.example.com</code>. When present, <code>VerifyStorefrontHost</code> resolves the host itself through <code>ResolveWebsiteHost</code> (the website's subdomain, or a verified and active custom domain on a website that is not closed) and answers <code>403 host_mismatch</code> unless it belongs to the credential's website. It can only narrow a request, never select a website. The storefront app sends it when <code>ERP_STOREFRONT_HOST</code> is set.</p>
+    <p>Optional header <code>X-Banij-Storefront-Host: shop.example.com</code>. When present, <code>VerifyStorefrontHost</code> resolves the host itself through <code>ResolveWebsiteHost</code> (the website's subdomain, or a verified and active custom domain on a website that is not closed) and answers <code>403 host_mismatch</code> unless it belongs to the credential's website. It can only narrow a request, never select a website. The storefront app sends it when <code>ERP_STOREFRONT_HOST</code> is set.</p>
 
     <h2>Rate limits</h2>
     <p><code>LimitStorefrontRate</code>, counted per credential <em>and</em> per website (a second credential does not double the allowance), per minute, three classes from <code>website.api.rate_limits</code>:</p>
@@ -73,7 +74,7 @@ signature = hex(HMAC-SHA256(secret, canonical_request))</code></pre>
     <p>Responses carry <code>X-RateLimit-Limit</code>, <code>X-RateLimit-Remaining</code>, <code>X-RateLimit-Reset</code> (whichever budget has less left). Over the limit: <code>429 rate_limited</code> with <code>Retry-After</code> and <code>details.retry_after</code>. The limiter store must be shared (Redis in production). <code>/health</code> is not limited.</p>
 
     <h2>Idempotency</h2>
-    <p>Every write route (everything under <code>storefront.idempotent</code>) needs <code>Idempotency-Key</code>, at most 64 characters (else <code>400 idempotency_key_required</code>). The key is scoped to the website. First use runs the request and stores the answer; the same key with the same method, path and body replays the stored response byte for byte with <code>Idempotent-Replay: true</code>; the same key with a different request is <code>409 idempotency_key_reused</code>; a concurrent duplicate waits on a lock and replays (or <code>409 request_in_progress</code> if it times out). <code>5xx</code>, <code>401</code>, <code>403</code> and <code>429</code> answers are not stored. The fingerprint is an HMAC keyed with <code>app.key</code>. Records are in <code>storefront_requests</code>, pruned daily at 03:40 well after the contract's 24-hour replay window. <code>storefront_order_reference</code> is a second duplicate guard (<code>409 duplicate_storefront_order</code>). <code>POST /checkout/quote</code> is advisory, writes nothing and takes no key.</p>
+    <p>Every write route (everything under <code>storefront.idempotent</code>) needs <code>Idempotency-Key</code>, at most 64 characters (else <code>400 idempotency_key_required</code>). The key is scoped to the website. First use runs the request and stores the answer; the same key with the same method, path and body replays the stored response byte for byte with <code>Idempotent-Replay: true</code>; the same key with a different request is <code>409 idempotency_key_reused</code>; a concurrent duplicate waits on a lock and replays (or <code>409 request_in_progress</code> if it times out). <code>5xx</code>, <code>401</code>, <code>403</code> and <code>429</code> answers are not stored. The fingerprint is an HMAC keyed with <code>app.key</code>. Records are in <code>storefront_requests</code>, pruned daily at 03:40 well after the contract's 24-hour replay window. <code>storefront_order_reference</code> is a second duplicate guard (<code>409 duplicate_storefront_order</code>). <code>POST /checkout/quote</code> is advisory, writes nothing and takes no key; it accepts a partner's <code>coupon_code</code> (D44), answered by <code>WebsiteCouponDiscount</code>.</p>
 
     <h2>Endpoints</h2>
     <p>From <code>routes/api.php</code>. Order of middleware: <code>storefront.log</code>, <code>storefront.auth</code>, <code>storefront.host</code>, then <code>storefront.rate:{class}</code>, <code>storefront.scope:{scope}</code> and, for writes, <code>storefront.idempotent</code>.</p>
@@ -91,10 +92,11 @@ signature = hex(HMAC-SHA256(secret, canonical_request))</code></pre>
         <tr><td>GET <code>/orders</code>, <code>/orders/{order}</code></td><td><code>orders.index|show</code></td><td><code>orders:read</code></td><td>read</td><td><code>OrderController</code></td></tr>
         <tr><td>POST <code>/orders</code></td><td><code>orders.store</code></td><td><code>orders:write</code></td><td>write, idempotent</td><td><code>OrderController@store</code></td></tr>
         <tr><td>POST <code>/orders/{order}/payment-session</code></td><td><code>orders.payment-session</code></td><td><code>orders:write</code></td><td>write, idempotent</td><td><code>@paymentSession</code></td></tr>
-        <tr><td>POST <code>/orders/{order}/cancellation</code></td><td><code>orders.cancel</code></td><td><code>orders:write</code></td><td>write, idempotent</td><td><code>@cancel</code></td></tr>
+        <tr><td>POST <code>/orders/{order}/cancellation</code></td><td><code>orders.cancel</code></td><td><code>orders:write</code></td><td>write, idempotent</td><td><code>@cancel</code>: the customer cancelling any time before dispatch; an unpaid order is cancelled, a paid one goes to <code>refund_pending</code>; a dispatched one answers <code>409 order_not_cancellable</code></td></tr>
         <tr><td>POST <code>/orders/{order}/confirmation/code</code>, <code>/confirmation</code></td><td><code>orders.confirmation.code|store</code></td><td><code>orders:write</code></td><td>write, idempotent</td><td><code>@confirmationCode</code>, <code>@confirm</code></td></tr>
         <tr><td>POST <code>/orders/{order}/return-requests</code></td><td><code>orders.return-requests.store</code></td><td><code>returns:write</code></td><td>write, idempotent</td><td><code>ReturnController@store</code></td></tr>
         <tr><td>POST <code>/customers</code>, PATCH <code>/customers/{customer}</code></td><td><code>customers.store|update</code></td><td><code>customers:write</code></td><td>write, idempotent</td><td><code>CustomerController</code></td></tr>
+        <tr><td>POST <code>/messages</code></td><td><code>messages.store</code></td><td><code>customers:write</code></td><td>write, idempotent</td><td><code>MessageController</code>: a password-reset link to the customer who asked (email, or SMS under the <code>storefront_password_reset</code> switch; the link must be on the website's own address), or a contact-form message kept in Banij for the shop to read and emailed to the website's <code>contact_email</code> (when set) with the customer as reply-to. Known kinds only; 5 per recipient an hour, 30 contact messages a website an hour; <code>202</code> means queued</td></tr>
         </tbody>
     </table>
     <p>Contract §6.3 also names <code>POST /orders/{id}/refund-requests</code> (a refund without goods); it is not routed and the contract says it is not served in this release. Route placement matters: <code>products/facets</code> is declared before <code>products/{product}</code>.</p>
@@ -133,16 +135,16 @@ signature = hex(HMAC-SHA256(secret, canonical_request))</code></pre>
     <p>Price comparisons are exact decimals at two places. Money in requests goes through the strict parser (<code>DecimalAmount</code>); excess precision is rejected, not rounded.</p>
 
     <h2>Webhooks to the storefront</h2>
-    <p>The ERP POSTs to the website's one endpoint (<code>website_webhook_endpoints.url</code>; the storefront app expects <code>/webhooks/feriwala</code>). Payload: <code>{"event","occurred_at","website_id" (public id),"data"}</code>. Headers:</p>
+    <p>The ERP POSTs to the website's one endpoint (<code>website_webhook_endpoints.url</code>; the storefront app expects <code>/webhooks/banij-api</code>). Payload: <code>{"event","occurred_at","website_id" (public id),"data"}</code>. Headers:</p>
     <pre><code>Content-Type: application/json
-X-Feriwala-Event: product.updated
-X-Feriwala-Delivery: &lt;ULID, stable across retries&gt;
-X-Feriwala-Timestamp: &lt;unix seconds&gt;
-X-Feriwala-Signature: sha256=&lt;hex&gt;
+X-Banij-Event: product.updated
+X-Banij-Delivery: &lt;ULID, stable across retries&gt;
+X-Banij-Timestamp: &lt;unix seconds&gt;
+X-Banij-Signature: sha256=&lt;hex&gt;
 
 signature = "sha256=" + hex(HMAC-SHA256(webhook_secret, timestamp + "." + raw_body))</code></pre>
     <ul>
-        <li>Verify in constant time over the <em>raw</em> body, reject a timestamp older (or newer) than 300 s, accept a rotated secret while its window is open, and deduplicate on <code>X-Feriwala-Delivery</code>. The reference implementation is <code>WebhookSignature::verify()</code>.</li>
+        <li>Verify in constant time over the <em>raw</em> body, reject a timestamp older (or newer) than 300 s, accept a rotated secret while its window is open, and deduplicate on <code>X-Banij-Delivery</code>. The reference implementation is <code>WebhookSignature::verify()</code>.</li>
         <li>Delivery is asynchronous (queue <code>webhooks</code>), at least once, unordered. Answer 2xx within 10 s and process later. Retries on any non-2xx or timeout: after attempts at +10 s, 30 s, 2 min, 10 min, 30 min, 2 h, 6 h, 12 h; then the delivery is <code>failed</code> (dead letter) for a person to retry with the same delivery id. A redirect is never followed and counts as a failure. Endpoint addresses must be https on port 443 and resolve only to public addresses, checked when saved and before every attempt.</li>
         <li>Events (<code>WebhookEvent</code>): <code>product.published</code>, <code>product.updated</code>, <code>product.unpublished</code>, <code>product.price_changed</code>, <code>inventory.updated</code>, <code>inventory.out_of_stock</code>, <code>category.updated</code>, <code>order.status_changed</code>, <code>order.cancelled</code>, <code>cod.confirmation_required</code>, <code>cod.confirmed</code>, <code>cod.expired</code>, <code>shipment.updated</code>, <code>return.status_changed</code>, <code>refund.completed</code>, <code>website.suspended</code>, <code>website.restored</code>, <code>website.updated</code> (carries only the website and time; re-read <code>GET /site</code>). Low wallet balance and grace period are not suspension and send no <code>website.suspended</code>.</li>
         <li>A webhook is a hint, not the source of truth: re-read the API for anything that matters. Full mechanics: <a href="../modules/website.html">Website</a>.</li>

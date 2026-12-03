@@ -8,6 +8,7 @@ use App\Domain\Order\Models\Order;
 use App\Domain\Order\Models\PartnerStorefrontProfit;
 use App\Support\Money\Currency;
 use App\Support\Money\Money;
+use Illuminate\Pagination\LengthAwarePaginator;
 
 /**
  * A Storefront profit as the Partner and staff read it: where it stands, how
@@ -18,28 +19,89 @@ class StorefrontProfitSummary
     /**
      * One order's profit, or null when it has none yet.
      *
-     * @return array{status: string, status_label: string, status_tone: string, reason: string|null, profit: array<string, mixed>|null, credited: array<string, mixed>, reversed: array<string, mixed>, release_at: string|null, released_at: string|null, reported_only: bool}|null
+     * @return array<string, mixed>|null the shape {@see present()} gives
      */
     public function forOrder(Order $order): ?array
     {
         $profit = PartnerStorefrontProfit::query()->where('order_id', $order->id)->first();
 
-        if ($profit === null) {
-            return null;
-        }
+        return $profit === null ? null : $this->present($profit, $order);
+    }
+
+    /**
+     * One profit with its calculation, as the Partner reads it: the order, when
+     * it was delivered, how it was paid, the product selling price, the product
+     * cost, the delivery charge, the cash-on-delivery charge, the profit, when
+     * it is credited and when it was. The figures are the server's own, frozen
+     * with the profit; nothing here works anything out.
+     *
+     * Partners read two settlement states by name: **Awaiting Payment** (the
+     * 24-hour hold after delivery) and **Paid** (credited to their Banij
+     * account); any other state keeps its own label and reason.
+     *
+     * @return array<string, mixed>
+     */
+    public function present(PartnerStorefrontProfit $profit, ?Order $order = null): array
+    {
+        $order ??= $profit->order;
+        $breakdown = is_array($profit->breakdown) ? $profit->breakdown : [];
+        $currency = $profit->currency_code;
+        $money = static fn (mixed $decimal): ?array => is_string($decimal) || is_numeric($decimal)
+            ? Money::fromDecimal((string) $decimal, Currency::from($currency))->jsonSerialize()
+            : null;
+
+        $settlement = match ($profit->status) {
+            StorefrontProfitStatus::Holding => 'awaiting_payment',
+            StorefrontProfitStatus::Released => 'paid',
+            default => null,
+        };
 
         return [
+            'id' => $profit->public_id,
+            'order' => ['id' => $order->public_id, 'reference' => $order->reference],
             'status' => $profit->status->value,
-            'status_label' => $profit->status->label(),
+            'status_label' => $settlement !== null ? (string) __('storefront_profit.partner.settlement.'.$settlement) : $profit->status->label(),
             'status_tone' => $profit->status->tone(),
+            'settlement' => $settlement,
+            'description' => $settlement !== null ? (string) __('storefront_profit.partner.settlement.'.$settlement.'_help') : null,
             'reason' => $profit->status_reason === null ? null : $this->reason($profit->status_reason),
             'profit' => $profit->profit_amount?->jsonSerialize(),
             'credited' => $profit->netCredited()->jsonSerialize(),
             'reversed' => $profit->reversed_amount->jsonSerialize(),
+            'delivered_at' => $profit->delivered_at?->toIso8601String(),
             'release_at' => $profit->release_at?->toIso8601String(),
             'released_at' => $profit->released_at?->toIso8601String(),
             'reported_only' => $profit->status === StorefrontProfitStatus::ReportedOnly,
+            'payment_method' => $breakdown['payment_method'] ?? ($order->isCashOnDelivery() ? 'cod' : 'online'),
+            'breakdown' => [
+                'selling' => $money($breakdown['net_product_selling'] ?? null),
+                'delivery' => $money($breakdown['delivery_charge'] ?? null),
+                'customer_collection' => $money($breakdown['customer_collection'] ?? null),
+                'cost' => $money($breakdown['calculated_wholesale_price_total'] ?? null),
+                'cod_charge' => $money($breakdown['cod_charge'] ?? '0'),
+                'cod_charge_percent' => (string) ($breakdown['cod_charge_percent'] ?? '0'),
+                'formula_version' => $profit->formula_version,
+            ],
         ];
+    }
+
+    /**
+     * The Partner's own settlements, newest first: delivered orders only.
+     *
+     * @return LengthAwarePaginator<int, array<string, mixed>>
+     */
+    public function listFor(BusinessAccount $account, int $perPage = 20): LengthAwarePaginator
+    {
+        $page = PartnerStorefrontProfit::query()
+            ->with('order')
+            ->where('business_account_id', $account->id)
+            ->whereNotNull('delivered_at')
+            ->orderByDesc('delivered_at')
+            ->orderByDesc('id')
+            ->paginate($perPage, pageName: 'profits_page')
+            ->withQueryString();
+
+        return $page->through(fn (PartnerStorefrontProfit $profit) => $this->present($profit, $profit->order));
     }
 
     /**

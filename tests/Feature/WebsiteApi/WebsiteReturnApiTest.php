@@ -155,7 +155,7 @@ it('takes a return request and moves nothing', function () {
     expect(OrderReturn::query()->sole()->source)->toBe(OrderStatusChangeSource::Storefront)
         ->and($this->stock->refresh()->buckets())->toBe($before);
 
-    // Nothing of how Feriwala keeps its stock reaches the shop.
+    // Nothing of how Banij keeps its stock reaches the shop.
     expect($response->getContent())->not->toContain('warehouse')
         ->and($response->getContent())->not->toContain('disposition');
 });

@@ -111,11 +111,11 @@ describe('a verified Partner payment', function () {
 
         Event::assertDispatchedTimes(PartnerGatewayPaymentVerified::class, 1);
         Event::assertDispatched(PartnerGatewayPaymentVerified::class, fn ($event) => $event->paymentId === $payment->id && $event->orderId === $order->id);
-        // Nobody is told the money "landed": Feriwala did not receive it.
+        // Nobody is told the money "landed": Banij did not receive it.
         Notification::assertNothingSent();
     });
 
-    it('is checked with the Partner\'s own credentials, never Feriwala\'s', function () {
+    it('is checked with the Partner\'s own credentials, never Banij\'s', function () {
         [, $payment, $valId] = partnerVerifyPaidAtProvider();
 
         partnerVerifyNotify($payment, $valId)->assertOk();
@@ -192,10 +192,10 @@ describe('what is checked before a payment is believed', function () {
             ->and(partnerVerifySettlements($order))->toBe(0);
     });
 
-    it('refuses a provider settlement a Feriwala-gateway payment already holds', function () {
+    it('refuses a provider settlement a Banij-gateway payment already holds', function () {
         [$orderA, $paymentA] = partnerVerifyPaidAtProvider();
 
-        // The Storefront switches back; a second order takes Feriwala's own gateway.
+        // The Storefront switches back; a second order takes Banij's own gateway.
         app(UsePlatformGateway::class)->handle($this->owner, $this->website);
         $orderB = partnerCheckoutPlace();
         app(InitiateOrderPayment::class)->handle($orderB);
@@ -248,7 +248,7 @@ describe('the provider\'s notification', function () {
         expect($payment->refresh()->status)->not->toBe(PaymentStatus::Paid);
     });
 
-    it('is not accepted on Feriwala\'s own address for a Partner payment, even when signed there', function () {
+    it('is not accepted on Banij\'s own address for a Partner payment, even when signed there', function () {
         [, $payment, $valId] = partnerVerifyPaidAtProvider();
 
         partnerVerifyNotify($payment, $valId, 'platform-pass', route('webhooks.payment', 'sslcommerz'))->assertOk();
@@ -299,7 +299,7 @@ describe('the customer\'s browser coming back', function () {
             ->and(partnerVerifyValidationRequests())->toBe(0);
     });
 
-    it('settles nothing when the forger signs it with Feriwala\'s own password', function () {
+    it('settles nothing when the forger signs it with Banij\'s own password', function () {
         [$order, $payment, $valId] = partnerVerifyPaidAtProvider();
 
         $this->post(
@@ -384,7 +384,7 @@ describe('reconciliation', function () {
     });
 });
 
-describe('Feriwala\'s own gateway is unchanged', function () {
+describe('Banij\'s own gateway is unchanged', function () {
     it('still confirms the order and credits nothing until delivery', function () {
         app(UsePlatformGateway::class)->handle($this->owner, $this->website);
         $order = partnerCheckoutPlace();

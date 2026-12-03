@@ -81,14 +81,17 @@ it('shows the storage item under its own integrations section to a System Admini
         ->assertOk()
         ->assertInertia(fn (Assert $page) => $page
             ->component('admin/settings/index')
-            ->has('sections', 2)
-            ->where('sections.0.key', 'communication')
+            ->has('sections', 3)
+            ->where('sections.0.key', 'platform')
             ->has('sections.0.items', 1)
-            ->where('sections.0.items.0.key', 'branding')
-            ->where('sections.1.key', 'integrations')
+            ->where('sections.0.items.0.key', 'activity_log_retention')
+            ->where('sections.1.key', 'communication')
             ->has('sections.1.items', 1)
-            ->where('sections.1.items.0.key', 'storage')
-            ->where('sections.1.items.0.href', route('admin.storage-settings.index')),
+            ->where('sections.1.items.0.key', 'branding')
+            ->where('sections.2.key', 'integrations')
+            ->has('sections.2.items', 1)
+            ->where('sections.2.items.0.key', 'storage')
+            ->where('sections.2.items.0.href', route('admin.storage-settings.index')),
         );
 });
 
@@ -139,14 +142,16 @@ it('shows every section and every item to a Super Admin', function () {
             ->component('admin/settings/index')
             ->has('sections', 4)
             ->has('sections.0.items', 5)
-            ->has('sections.1.items', 6)
+            ->has('sections.1.items', 9)
+            ->where('sections.1.items.1.key', 'storefront_policies')
             ->has('sections.2.items', 2)
             ->where('sections.3.key', 'integrations')
-            ->has('sections.3.items', 2)
-            ->where('sections.3.items.0.key', 'storage')
-            ->where('sections.3.items.0.href', route('admin.storage-settings.index'))
-            ->where('sections.3.items.1.key', 'steadfast')
-            ->where('sections.3.items.1.href', route('admin.courier.steadfast.index')),
+            ->has('sections.3.items', 3)
+            ->where('sections.3.items.0.key', 'marketing_tracking')
+            ->where('sections.3.items.1.key', 'storage')
+            ->where('sections.3.items.1.href', route('admin.storage-settings.index'))
+            ->where('sections.3.items.2.key', 'steadfast')
+            ->where('sections.3.items.2.href', route('admin.courier.steadfast.index')),
         );
 });
 

@@ -6,7 +6,7 @@ use App\Integrations\Store\Contracts\HostResolver;
 use App\Integrations\Store\Exceptions\StorePlatformException;
 
 /**
- * Keeps calls to partner-supplied addresses off Feriwala's own network (D29).
+ * Keeps calls to partner-supplied addresses off Banij's own network (D29).
  *
  * A store address is typed in by a partner, so it could name `localhost`, a
  * cloud metadata service or a database on the private network. Before any call

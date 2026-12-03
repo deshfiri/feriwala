@@ -6,7 +6,7 @@ use Illuminate\Support\Facades\DB;
 /**
  * A store notification can be deferred (D29).
  *
- * A webhook that names an order Feriwala has not seen, but carries too little
+ * A webhook that names an order Banij has not seen, but carries too little
  * to create it safely — no store id, an amount or the items missing — is kept
  * as `deferred` while the pull API brings the order in whole. Additive: the
  * existing states keep their meaning.

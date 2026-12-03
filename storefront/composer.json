@@ -2,7 +2,7 @@
     "$schema": "https://getcomposer.org/schema.json",
     "name": "feriwala/storefront",
     "type": "project",
-    "description": "Customer-facing shop for one Feriwala partner website.",
+    "description": "Customer-facing shop for one Banij partner website.",
     "keywords": [
         "laravel",
         "framework"

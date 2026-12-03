@@ -231,7 +231,7 @@ it('lets an order manager cancel an unpaid order with a reason, kept for staff a
         ->and($audit->reason)->toBe('Buyer asked us to cancel by phone.')
         ->and((bool) $audit->is_sensitive)->toBeTrue();
 
-    // The buyer reads that Feriwala cancelled it, never the staff note.
+    // The buyer reads that Banij cancelled it, never the staff note.
     $page = $this->actingAs($this->karim->owner)->get(route('wholesale.orders.show', $order->public_id));
 
     $page->assertInertia(fn (Assert $page) => $page->where('order.status', 'cancelled'));

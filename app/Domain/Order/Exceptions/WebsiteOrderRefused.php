@@ -105,7 +105,7 @@ class WebsiteOrderRefused extends RuntimeException
 
     public static function paymentUnverified(): self
     {
-        return new self(422, 'payment_unverified', 'A payment cannot be claimed by the storefront. Feriwala opens the payment and confirms it with the gateway.');
+        return new self(422, 'payment_unverified', 'A payment cannot be claimed by the storefront. Banij opens the payment and confirms it with the gateway.');
     }
 
     public static function paymentMethodUnavailable(string $method): self
@@ -162,9 +162,20 @@ class WebsiteOrderRefused extends RuntimeException
         return new self(429, 'confirmation_code_limit_reached', 'No more codes can be sent for this order.');
     }
 
-    public static function couponNotApplicable(string $code): self
+    /**
+     * The coupon cannot be used on this order (D44). `reason` is one of:
+     * unknown, inactive, not_started, expired, used_up, customer_limit,
+     * minimum_order (with the `minimum`), no_matching_items, too_large.
+     *
+     * @param  array<string, mixed>  $details
+     */
+    public static function couponRefused(string $code, string $reason, array $details = []): self
     {
-        return new self(422, 'coupon_not_applicable', 'Coupons are not available on this website.', ['coupon_code' => $code]);
+        return new self(422, 'coupon_not_applicable', 'That coupon cannot be used on this order.', [
+            'coupon_code' => mb_substr($code, 0, 64),
+            'reason' => $reason,
+            ...$details,
+        ]);
     }
 
     public static function invalidMobileNumber(): self
@@ -182,6 +193,27 @@ class WebsiteOrderRefused extends RuntimeException
         return new self(409, 'duplicate_storefront_order', 'An order with this storefront reference already exists.', [
             'order' => ['id' => $order->public_id, 'reference' => $order->reference],
         ]);
+    }
+
+    /**
+     * Fraud protection (D47). The answer is the same whoever is blocked and
+     * whatever blocked them, and never names an order the customer already has.
+     */
+    public static function customerBlocked(): self
+    {
+        return new self(422, 'order_not_accepted', 'This order cannot be taken online. Please contact the shop.');
+    }
+
+    /** The same customer ordered the same things here moments ago. */
+    public static function repeatedOrder(): self
+    {
+        return new self(409, 'repeated_order', 'This customer placed the same order a few minutes ago.');
+    }
+
+    /** Not 429: a storefront retries a 429 by itself, and this answer will not change. */
+    public static function tooManyOrders(): self
+    {
+        return new self(422, 'too_many_orders', 'Too many orders in a short time. Please try again later or contact the shop.');
     }
 
     public static function keyReused(): self

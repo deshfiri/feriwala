@@ -23,6 +23,7 @@ import { Label } from '@/components/ui/label';
 import { Spinner } from '@/components/ui/spinner';
 import { useConfirm } from '@/hooks/use-confirm';
 import { useTranslation } from '@/hooks/use-translation';
+import ReasonTextarea from '@/components/forms/reason-textarea';
 
 export type CredentialScopeOption = { value: string; label: string };
 
@@ -223,7 +224,8 @@ export default function StorefrontCredentials({
                                                         'website.integration.revoke_reason',
                                                     )}
                                                 </Label>
-                                                <Input
+                                                <ReasonTextarea
+                                                    context="credential_revoke"
                                                     id={`revoke-${credential.id}`}
                                                     name="reason"
                                                     minLength={5}

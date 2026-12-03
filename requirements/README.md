@@ -1,6 +1,6 @@
-# Feriwala ERP — Planning Workspace
+# Banij ERP — Planning Workspace
 
-This folder holds my working plan for building **Feriwala ERP** from the specification in
+This folder holds my working plan for building **Banij ERP** from the specification in
 [requirements.txt](../requirements.txt). Nothing here changes the spec — it is my reading of it,
 plus the sequencing I intend to follow.
 

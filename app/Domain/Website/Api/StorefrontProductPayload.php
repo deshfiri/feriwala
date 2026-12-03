@@ -19,12 +19,11 @@ use Carbon\CarbonImmutable;
  * **The price is the website's own selling price** — the promotion where there
  * is one, with the regular price as `compare_at_price`. The wholesale price, the
  * base cost and the margin are **never** here, in this payload or any other on
- * this surface (D12): the storefront cannot see what Feriwala paid and cannot
+ * this surface (D12): the storefront cannot see what Banij paid and cannot
  * work out what the partner earns.
  *
- * Categories are the shop's own placement where it has one, and the
- * catalogue's category otherwise, so a storefront always has somewhere to put a
- * product.
+ * The category is the product's own in Banij's catalogue, so a storefront
+ * always has somewhere to put a product (D45).
  *
  * A product without variations is sent as one variant carrying the product's
  * own SKU, so a storefront handles every product the same way.
@@ -80,17 +79,11 @@ class StorefrontProductPayload
                 'slug' => $product->brand->slug,
             ],
             'categories' => [
-                $selection->websiteCategory !== null
-                    ? [
-                        'id' => $selection->websiteCategory->public_id,
-                        'slug' => $selection->websiteCategory->slug,
-                        'name' => $selection->websiteCategory->name,
-                    ]
-                    : [
-                        'id' => $product->category->public_id,
-                        'slug' => $product->category->slug,
-                        'name' => $product->category->name,
-                    ],
+                [
+                    'id' => $product->category->public_id,
+                    'slug' => $product->category->slug,
+                    'name' => $product->category->name,
+                ],
             ],
             // Position 1 is the listing image; the rest are the gallery. Each
             // URL comes from the disk the file was actually written to, so a

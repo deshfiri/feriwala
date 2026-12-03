@@ -15,7 +15,7 @@ use Illuminate\Contracts\Config\Repository;
  * **Two questions, deliberately separate.** "May something new be scoped to
  * this?" is {@see selectable()}; "does this code mean anything?" is
  * {@see resolves()}. A retired market answers no to the first and yes to the
- * second, which is what lets Feriwala stop selling somewhere without turning
+ * second, which is what lets Banij stop selling somewhere without turning
  * every address already stored there into unreadable data.
  *
  * Codes are normalised to upper case on the way in, because a code arrives from

@@ -34,8 +34,8 @@ class ApiServiceProvider extends ServiceProvider
      * @var array<string, string>
      */
     public const DOCUMENTS = [
-        'mobile' => 'Feriwala Mobile API',
-        'storefront' => 'Feriwala Storefront API',
+        'mobile' => 'Banij Mobile API',
+        'storefront' => 'Banij Storefront API',
     ];
 
     public function boot(): void

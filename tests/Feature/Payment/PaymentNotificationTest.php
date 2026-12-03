@@ -17,6 +17,7 @@ use App\Support\Money\Money;
 use Illuminate\Log\LogManager;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Queue;
+use Tests\Support\Gateways\TestPayGateway;
 
 /*
  * Unified callback and webhook handling (P2-30, §26.4).
@@ -39,11 +40,11 @@ function notificationSettings(): void
     $settings->define('payment.sslcommerz.sandbox.store_id', 'payment', SettingType::String, 'store', isEncrypted: true);
     $settings->define('payment.sslcommerz.sandbox.store_password', 'payment', SettingType::String, 'pass', isEncrypted: true);
 
-    // shurjoPay, whose notifications are unsigned by its own design.
-    $settings->define('payment.surjopay.mode', 'payment', SettingType::String, 'sandbox');
-    $settings->define('payment.surjopay.sandbox.username', 'payment', SettingType::String, 'sp_user', isEncrypted: true);
-    $settings->define('payment.surjopay.sandbox.password', 'payment', SettingType::String, 'sp_pass', isEncrypted: true);
-    $settings->define('payment.surjopay.sandbox.prefix', 'payment', SettingType::String, 'FRW', isEncrypted: true);
+    // One whose notifications are unsigned.
+    TestPayGateway::register();
+    $settings->define('payment.testpay.mode', 'payment', SettingType::String, 'sandbox');
+    $settings->define('payment.testpay.sandbox.store_id', 'payment', SettingType::String, 'store', isEncrypted: true);
+    $settings->define('payment.testpay.sandbox.signature_key', 'payment', SettingType::String, 'key', isEncrypted: true);
 }
 
 /**
@@ -201,19 +202,19 @@ describe('a notification is never evidence', function () {
 
     it('accepts an unsigned one from a provider that does not sign, and still verifies', function () {
         /*
-         * shurjoPay's IPN carries an order id and nothing else, and its own
-         * guidance is to verify through the API on receiving one. Refusing it
-         * would throw away a settlement path the provider designed.
+         * Some providers send only an id and expect the merchant to verify
+         * through the API. Refusing it would throw away a settlement path the
+         * provider designed.
          *
          * What makes that safe is that the notification is not evidence either
-         * way — it says which payment to look at, and the job asks shurjoPay
-         * what actually happened.
+         * way — it says which payment to look at, and the job asks the
+         * gateway what actually happened.
          */
         Queue::fake();
 
-        $payment = notificationPayment('surjopay', 'sp-order-1');
+        $payment = notificationPayment('testpay', 'tp-order-1');
 
-        $this->post(route('webhooks.payment', 'surjopay'), ['order_id' => 'sp-order-1'])
+        $this->post(route('webhooks.payment', 'testpay'), ['mer_txnid' => $payment->reference])
             ->assertOk();
 
         Queue::assertPushed(
@@ -222,9 +223,7 @@ describe('a notification is never evidence', function () {
         );
     });
 
-    it('refuses a notification for a provider that cannot verify at all', function () {
-        // EPS and Nagad declare nothing, so nothing they might send means
-        // anything.
+    it('refuses a notification for a gateway Banij has removed', function () {
         Queue::fake();
 
         $this->postJson(route('webhooks.payment', 'nagad'), ['payment_ref_id' => 'anything'])
@@ -251,8 +250,7 @@ describe('finding which payment a notification is about', function () {
     });
 
     it('finds a payment by the provider transaction when our reference is absent', function () {
-        // bKash's callback carries a payment id and nothing else; Stripe's
-        // carries a session id.
+        // Some callbacks carry only the provider's own id.
         $payment = notificationPayment('sslcommerz', 'val-known');
 
         $found = app(ResolveNotifiedPayment::class)->handle('sslcommerz', GatewayResult::pending(
@@ -271,7 +269,7 @@ describe('finding which payment a notification is about', function () {
          */
         $payment = notificationPayment('sslcommerz');
 
-        $found = app(ResolveNotifiedPayment::class)->handle('surjopay', GatewayResult::pending(
+        $found = app(ResolveNotifiedPayment::class)->handle('testpay', GatewayResult::pending(
             reference: $payment->reference,
             gatewayReference: 'val-1',
         ));

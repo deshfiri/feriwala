@@ -16,7 +16,7 @@ use LogicException;
 /**
  * An order a partner's external store took, as the store reported it (D29).
  *
- * A mirror, not a Feriwala order: no payment, stock, fulfilment, earning or
+ * A mirror, not a Banij order: no payment, stock, fulfilment, earning or
  * ledger entry hangs off it, and its status is the store's own word. Only a
  * sync from the store changes it, and the database refuses to delete it.
  *

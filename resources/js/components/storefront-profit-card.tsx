@@ -5,18 +5,119 @@ import { useTranslation } from '@/hooks/use-translation';
 import type { Money } from '@/lib/money';
 import type { StatusTone } from '@/lib/status';
 
+export type StorefrontProfitBreakdown = {
+    selling: Money | null;
+    delivery: Money | null;
+    customer_collection: Money | null;
+    cost: Money | null;
+    cod_charge: Money | null;
+    cod_charge_percent: string;
+    formula_version: number;
+};
+
 export type StorefrontProfitSummary = {
+    id?: string;
+    order?: { id: string; reference: string };
     status: string;
     status_label: string;
     status_tone: string;
+    /** `awaiting_payment` (the 24-hour hold) or `paid`; null in any other state. */
+    settlement?: 'awaiting_payment' | 'paid' | null;
+    description?: string | null;
     reason: string | null;
     profit: Money | null;
     credited: Money;
     reversed: Money;
+    delivered_at?: string | null;
     release_at: string | null;
     released_at: string | null;
     reported_only: boolean;
+    payment_method?: 'cod' | 'online';
+    breakdown?: StorefrontProfitBreakdown;
 };
+
+/**
+ * The calculation, line by line, as the server froze it: selling price,
+ * delivery charge, total customer payment, then what comes off it — product
+ * cost, delivery charge and, on a cash-on-delivery order, the COD charge.
+ */
+export function StorefrontProfitBreakdownList({
+    profit,
+}: {
+    profit: StorefrontProfitSummary;
+}) {
+    const { t } = useTranslation();
+    const b = profit.breakdown;
+
+    if (!b) {
+        return null;
+    }
+
+    const cod = profit.payment_method === 'cod';
+    const row = (
+        label: string,
+        amount: Money | null,
+        direction: 'neutral' | 'debit' = 'neutral',
+        strong = false,
+    ) =>
+        amount && (
+            <div
+                className={`flex justify-between gap-4 ${strong ? 'border-t pt-2 font-semibold' : ''}`}
+            >
+                <dt className={strong ? '' : 'text-muted-foreground'}>
+                    {label}
+                </dt>
+                <dd>
+                    {direction === 'debit' ? '−' : ''}
+                    <MoneyAmount amount={amount} />
+                </dd>
+            </div>
+        );
+
+    return (
+        <dl className="space-y-1.5" data-test="profit-breakdown">
+            {row(t('storefront_profit.partner.fields.selling'), b.selling)}
+            {row(t('storefront_profit.partner.fields.delivery'), b.delivery)}
+            {row(
+                t('storefront_profit.partner.fields.customer_collection'),
+                b.customer_collection,
+            )}
+            {row(t('storefront_profit.partner.fields.cost'), b.cost, 'debit')}
+            {row(
+                t('storefront_profit.partner.fields.delivery'),
+                b.delivery,
+                'debit',
+            )}
+            {cod && b.cod_charge ? (
+                row(
+                    b.customer_collection
+                        ? t('storefront_profit.partner.fields.cod_charge_of', {
+                              percent: b.cod_charge_percent,
+                              amount: b.customer_collection.formatted,
+                          })
+                        : t('storefront_profit.partner.fields.cod_charge'),
+                    b.cod_charge,
+                    'debit',
+                )
+            ) : (
+                <div className="flex justify-between gap-4">
+                    <dt className="text-muted-foreground">
+                        {t('storefront_profit.partner.fields.cod_charge')}
+                    </dt>
+                    <dd className="text-muted-foreground">
+                        {t('storefront_profit.partner.not_applicable')}
+                    </dd>
+                </div>
+            )}
+            {row(
+                t('storefront_profit.partner.fields.profit'),
+                profit.profit,
+                'neutral',
+                true,
+            )}
+        </dl>
+    );
+}
 
 export type PendingStorefrontProfit = {
     amount: Money;
@@ -58,9 +159,35 @@ export function StorefrontProfitCard({
                     )}
                 </div>
 
+                {profit.description && (
+                    <p className="text-muted-foreground">
+                        {profit.description}
+                    </p>
+                )}
+
                 {profit.reason && (
                     <p className="text-muted-foreground">{profit.reason}</p>
                 )}
+
+                {profit.payment_method && (
+                    <p>
+                        {t('storefront_profit.partner.fields.payment_method')}:{' '}
+                        {t(
+                            `storefront_profit.partner.payment_methods.${profit.payment_method}`,
+                        )}
+                        {profit.delivered_at && (
+                            <>
+                                {' · '}
+                                {t(
+                                    'storefront_profit.partner.fields.delivered_at',
+                                )}
+                                : {when(profit.delivered_at)}
+                            </>
+                        )}
+                    </p>
+                )}
+
+                <StorefrontProfitBreakdownList profit={profit} />
 
                 {profit.reported_only && (
                     <p className="text-muted-foreground">

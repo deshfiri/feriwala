@@ -8,6 +8,7 @@ import { Input } from '@/components/ui/input';
 import { Spinner } from '@/components/ui/spinner';
 import { useTranslation } from '@/hooks/use-translation';
 import type { OrderAmendPanel } from '@/pages/admin/orders/amend-order-dialog';
+import ReasonTextarea from '@/components/forms/reason-textarea';
 
 type Fields = Record<string, string | null>;
 
@@ -322,12 +323,12 @@ function InlineField({
                             <X className="size-4" aria-hidden="true" />
                         </Button>
                     </div>
-                    <Input
+                    <ReasonTextarea
+                        context="order_revision"
                         value={form.data.reason}
                         onChange={(event) =>
                             form.setData('reason', event.target.value)
                         }
-                        placeholder={t('orders.revision.reason_placeholder')}
                         aria-label={t('orders.revision.reason')}
                         disabled={form.processing}
                         maxLength={1000}

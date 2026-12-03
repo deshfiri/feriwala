@@ -10,6 +10,7 @@ use App\Domain\Order\Enums\ReturnStatus;
 use App\Domain\Order\Models\Order;
 use App\Domain\Order\Models\OrderItem;
 use App\Domain\Order\Models\OrderReturnItem;
+use App\Domain\Order\Models\PartnerStorefrontProfit;
 use App\Domain\Order\Models\PartnerStorefrontProfitLine;
 use App\Domain\Tax\Enums\TaxMode;
 use App\Support\Money\Currency;
@@ -17,10 +18,18 @@ use App\Support\Money\Money;
 use Illuminate\Support\Facades\DB;
 
 /**
- * What a Partner earns on a Storefront order (D40, amended 2026-11-29):
+ * What a Partner earns on a Storefront order (D40, amended 2026-11-29 and
+ * 2026-12-03):
  *
- *     Partner profit   = final selling price − calculated wholesale price − delivery charge − tax − Banij fees
- *     Banij receivable = calculated wholesale price + delivery charge + Banij fees
+ *     Partner profit   = final selling price − calculated wholesale price − delivery charge − tax − Banij fees − COD charge
+ *     Banij receivable = calculated wholesale price + delivery charge + Banij fees + COD charge
+ *
+ * The **COD charge** (formula version 2) is 1% of the customer collection — the
+ * product selling price plus the delivery charge — on a cash-on-delivery order
+ * only, never on one paid online. It is the Partner's cost of the collection,
+ * kept by Banij. A profit credited under version 1 is always worked out under
+ * version 1 again ({@see versionFor()}), so the charge is never taken back from
+ * a profit that was not credited under it.
  *
  * The **final selling price** is what the customer pays and already includes
  * the delivery charge, so the delivery charge is in it once and taken off the
@@ -47,10 +56,27 @@ use Illuminate\Support\Facades\DB;
  */
 class StorefrontProfitCalculator
 {
+    /** The formula a profit not yet credited is worked out under. */
+    public const CURRENT_FORMULA = 2;
+
+    /** The cash-on-delivery charge, in percent of the customer collection (from formula 2). */
+    public const COD_CHARGE_PERCENT = '1';
+
     public function __construct(
         protected PartnerStockCostLots $lots,
         protected WholesalePriceResolver $wholesalePrices,
     ) {}
+
+    /**
+     * The formula an order's profit is worked out under: the one it was credited
+     * under once credited, the current one until then.
+     */
+    public function versionFor(Order $order): int
+    {
+        $profit = PartnerStorefrontProfit::query()->where('order_id', $order->id)->first(['status', 'formula_version']);
+
+        return $profit !== null && ! $profit->status->isUnsettled() ? (int) $profit->formula_version : self::CURRENT_FORMULA;
+    }
 
     /**
      * The order's figures for the kept units:
@@ -63,17 +89,23 @@ class StorefrontProfitCalculator
      *     charge, and is owned by neither the Partner nor Banij's receivable;
      *     the fees are Banij's own (the cash-on-delivery fee);
      *   - `cost` — the Partner base cost;
-     *   - `profit` = selling − delivery − cost − tax − fees;
-     *   - `banij_receivable` = cost + delivery + fees.
+     *   - `collection` — the customer collection the COD charge is taken on:
+     *     the goods plus the delivery charge;
+     *   - `cod_charge` — 1% of the collection on a cash-on-delivery order under
+     *     formula 2, rounded to the paisa; zero otherwise;
+     *   - `profit` = selling − delivery − cost − tax − fees − cod_charge;
+     *   - `banij_receivable` = cost + delivery + fees + cod_charge.
      *
      * So selling = profit + banij_receivable + tax, always. Null cost, profit and
      * receivable only when a line's product no longer exists at all.
      *
      * @param  list<array{item: OrderItem, basis: string, quantity: int, returned: int, selling: Money, cost: Money|null, profit: Money|null, unproven: string|null}>  $lines
-     * @return array{selling: Money, goods: Money, delivery: Money, tax: Money, fees: Money, cost: Money|null, profit: Money|null, banij_receivable: Money|null}
+     * @param  int|null  $formula  null: the version this order's profit is worked out under
+     * @return array{selling: Money, goods: Money, delivery: Money, tax: Money, fees: Money, collection: Money, cod_charge: Money, cost: Money|null, profit: Money|null, banij_receivable: Money|null, formula: int, payment_method: string}
      */
-    public function totals(Order $order, array $lines): array
+    public function totals(Order $order, array $lines, ?int $formula = null): array
     {
+        $formula ??= $this->versionFor($order);
         $currency = Currency::from($order->currency_code);
         $goods = Money::zero($currency);
         $tax = Money::zero($currency);
@@ -117,15 +149,28 @@ class StorefrontProfitCalculator
 
         $selling = $goods->plus($delivery)->plus($tax)->plus($fees);
 
+        // The customer collection: the product selling price plus the delivery
+        // charge. 1% of it on a cash-on-delivery order (formula 2) — never on an
+        // order paid online, and nothing when nothing was kept.
+        $collection = $goods->plus($delivery);
+        $cod = $order->isCashOnDelivery();
+        $codCharge = $formula >= 2 && $cod && $kept > 0
+            ? $collection->percentage(self::COD_CHARGE_PERCENT)
+            : Money::zero($currency);
+
         return [
             'selling' => $selling,
             'goods' => $goods,
             'delivery' => $delivery,
             'tax' => $tax,
             'fees' => $fees,
+            'collection' => $collection,
+            'cod_charge' => $codCharge,
             'cost' => $proven ? $cost : null,
-            'profit' => $proven ? $selling->minus($delivery)->minus($cost)->minus($tax)->minus($fees) : null,
-            'banij_receivable' => $proven ? $cost->plus($delivery)->plus($fees) : null,
+            'profit' => $proven ? $selling->minus($delivery)->minus($cost)->minus($tax)->minus($fees)->minus($codCharge) : null,
+            'banij_receivable' => $proven ? $cost->plus($delivery)->plus($fees)->plus($codCharge) : null,
+            'formula' => $formula,
+            'payment_method' => $cod ? 'cod' : 'online',
         ];
     }
 

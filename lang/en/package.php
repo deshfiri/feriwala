@@ -79,7 +79,7 @@ return [
         'features' => 'Entitlements',
         'features_help' => 'Leave a limit blank for unlimited. Zero means none at all.',
         'charges' => 'Service charges',
-        'charges_help' => 'Website setup, maintenance, domain and hosting (§16.2).',
+        'charges_help' => 'Website setup, maintenance, domain and hosting.',
         'add_charge' => 'Add a charge',
         'remove_charge' => 'Remove',
         'charge_type' => 'Charge',

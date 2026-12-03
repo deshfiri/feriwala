@@ -15,9 +15,7 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Spinner } from '@/components/ui/spinner';
 import { useTranslation } from '@/hooks/use-translation';
-
-const controlClass =
-    'border-input bg-background focus-visible:ring-ring w-full rounded-lg border px-3 py-2 text-sm focus-visible:ring-2 focus-visible:outline-none';
+import ReasonTextarea from '@/components/forms/reason-textarea';
 
 /**
  * Clearing the activity log (D26): everything, or one person's entries.
@@ -127,14 +125,14 @@ export default function PurgeLogsDialog({
                                 <Label htmlFor="purge-reason">
                                     {t('audit.purge.reason')}
                                 </Label>
-                                <textarea
+                                <ReasonTextarea
+                                    context="log_purge"
                                     id="purge-reason"
                                     name="reason"
                                     rows={3}
                                     minLength={10}
                                     maxLength={1000}
                                     required
-                                    className={controlClass}
                                 />
                                 <p className="text-muted-foreground text-xs">
                                     {t('audit.purge.reason_help')}

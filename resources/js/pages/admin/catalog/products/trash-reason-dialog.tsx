@@ -90,7 +90,7 @@ export default function TrashReasonDialog({
                 >
                     {(field) => (
                         <ReasonTextarea
-                            context="product"
+                            context="product_trash"
                             {...field}
                             value={reason}
                             onChange={(event) => setReason(event.target.value)}

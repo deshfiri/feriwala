@@ -334,7 +334,7 @@ export default function PermissionsIndex({ permissions, modules, can }: Props) {
                                         {t('access.permissions.reason')}
                                     </Label>
                                     <ReasonTextarea
-                                        context="access"
+                                        context="permission_change"
                                         id="permission-reason"
                                         name="reason"
                                         rows={2}
@@ -413,7 +413,7 @@ export default function PermissionsIndex({ permissions, modules, can }: Props) {
                                             {t('access.permissions.reason')}
                                         </Label>
                                         <ReasonTextarea
-                                            context="access"
+                                            context="permission_change"
                                             id="permission-edit-reason"
                                             name="reason"
                                             rows={2}
@@ -450,6 +450,7 @@ export default function PermissionsIndex({ permissions, modules, can }: Props) {
 
             {archiving && (
                 <ReasonDialog
+                    context="permission_change"
                     open={archiving !== null}
                     onClose={() => setArchiving(null)}
                     title={t('access.permissions.archive_title')}

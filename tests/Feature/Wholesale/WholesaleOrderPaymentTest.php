@@ -76,6 +76,7 @@ use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Str;
 use Illuminate\Testing\TestResponse;
 use Inertia\Testing\AssertableInertia as Assert;
+use Tests\Support\Gateways\TestPayGateway;
 
 /*
  * Paying for an ERP wholesale order (P4-9, P4-10, P4-11, P4-14, §14, §19.1, §26.4).
@@ -1021,11 +1022,13 @@ it('is swept by the scheduler every minute', function () {
 
 describe('changing the payment method (urgent: a failed gateway must not trap the order)', function () {
     beforeEach(function () {
+        TestPayGateway::register();
+
         $settings = app(SettingsRepository::class);
-        $settings->define('payment.amarpay.enabled', 'payment', SettingType::Boolean, true);
-        $settings->define('payment.amarpay.mode', 'payment', SettingType::String, 'sandbox');
-        $settings->define('payment.amarpay.sandbox.store_id', 'payment', SettingType::String, 'amarpaytest', isEncrypted: true);
-        $settings->define('payment.amarpay.sandbox.signature_key', 'payment', SettingType::String, 'sig', isEncrypted: true);
+        $settings->define('payment.testpay.enabled', 'payment', SettingType::Boolean, true);
+        $settings->define('payment.testpay.mode', 'payment', SettingType::String, 'sandbox');
+        $settings->define('payment.testpay.sandbox.store_id', 'payment', SettingType::String, 'testpay', isEncrypted: true);
+        $settings->define('payment.testpay.sandbox.signature_key', 'payment', SettingType::String, 'sig', isEncrypted: true);
 
         // The first gateway has nothing paid to report.
         $this->validation['status'] = 'FAILED';
@@ -1037,18 +1040,18 @@ describe('changing the payment method (urgent: a failed gateway must not trap th
         $this->get(route('wholesale.orders.show', $order->public_id))
             ->assertInertia(fn (Assert $page) => $page
                 ->where('can.pay', true)
-                ->where('payment_methods', fn ($methods) => collect($methods)->pluck('name')->sort()->values()->all() === ['amarpay', 'sslcommerz', 'wallet']));
+                ->where('payment_methods', fn ($methods) => collect($methods)->pluck('name')->sort()->values()->all() === ['sslcommerz', 'testpay', 'wallet']));
     });
 
     it('moves the same payment to the chosen gateway, keeping its amount and reference', function () {
         $order = wholesaleOrderPlaced();
         $before = $order->payment;
 
-        $this->post(route('wholesale.orders.payment.store', $order->public_id), ['payment_method' => 'amarpay']);
+        $this->post(route('wholesale.orders.payment.store', $order->public_id), ['payment_method' => 'testpay']);
 
         $after = $order->refresh()->payment;
 
-        expect($after->gateway)->toBe('amarpay')
+        expect($after->gateway)->toBe('testpay')
             ->and($after->id)->toBe($before->id)
             ->and($after->reference)->toBe($before->reference)
             ->and($after->amount->toDecimal())->toBe($before->amount->toDecimal())
@@ -1070,7 +1073,7 @@ describe('changing the payment method (urgent: a failed gateway must not trap th
         $order = wholesaleOrderPlaced();
         $order->payment?->transitionTo(PaymentStatus::Pending)->save();
 
-        $this->post(route('wholesale.orders.payment.store', $order->public_id), ['payment_method' => 'amarpay'])
+        $this->post(route('wholesale.orders.payment.store', $order->public_id), ['payment_method' => 'testpay'])
             ->assertSessionHasErrors(['order' => __('orders.refused.payment_in_flight')]);
 
         expect($order->refresh()->payment->gateway)->toBe('sslcommerz');
@@ -1083,7 +1086,7 @@ describe('changing the payment method (urgent: a failed gateway must not trap th
         $this->validation['APIConnect'] = 'DONE';
         $this->validation['element'] = [['status' => 'VALID', 'val_id' => 'val-1', 'currency_amount' => '20000.00', 'currency_type' => 'BDT', 'tran_id' => $order->payment?->reference]];
 
-        $this->post(route('wholesale.orders.payment.store', $order->public_id), ['payment_method' => 'amarpay'])
+        $this->post(route('wholesale.orders.payment.store', $order->public_id), ['payment_method' => 'testpay'])
             ->assertSessionHasErrors('payment_method');
 
         expect($order->refresh()->payment->gateway)->toBe('sslcommerz')
@@ -1094,7 +1097,7 @@ describe('changing the payment method (urgent: a failed gateway must not trap th
         $order = wholesaleOrderPlaced();
 
         $this->actingAs($this->rahim->owner)
-            ->post(route('wholesale.orders.payment.store', $order->public_id), ['payment_method' => 'amarpay'])
+            ->post(route('wholesale.orders.payment.store', $order->public_id), ['payment_method' => 'testpay'])
             ->assertNotFound();
 
         expect($order->refresh()->payment->gateway)->toBe('sslcommerz');

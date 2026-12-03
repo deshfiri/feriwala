@@ -23,7 +23,7 @@ use Symfony\Component\HttpFoundation\StreamedResponse;
  *
  * Read-only, and the reader needs `order:view` in their own account. Every
  * query starts from that account; an order of another business is not found.
- * An external order is the store's own record: no Feriwala action changes it.
+ * An external order is the store's own record: no Banij action changes it.
  */
 class OrderController extends Controller
 {

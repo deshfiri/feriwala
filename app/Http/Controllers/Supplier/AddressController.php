@@ -11,9 +11,8 @@ use App\Domain\Address\Enums\SupplierAddressType;
 use App\Domain\Address\Models\SharedAddress;
 use App\Domain\Address\Policies\SharedAddressPolicy;
 use App\Domain\Address\Queries\SharedAddressesForOwner;
-use App\Domain\Location\Enums\BdLocationType;
+use App\Domain\Location\AddressPlaceInput;
 use App\Domain\Location\Models\BdLocation;
-use App\Domain\Location\Rules\ValidBdLocationHierarchy;
 use App\Domain\Supplier\Models\Supplier;
 use App\Http\Controllers\Controller;
 use Illuminate\Http\RedirectResponse;
@@ -38,6 +37,7 @@ class AddressController extends Controller
         protected SaveSharedAddress $save,
         protected SetDefaultSharedAddress $setDefault,
         protected ArchiveSharedAddress $archive,
+        protected AddressPlaceInput $places,
     ) {}
 
     public function index(Request $request): Response
@@ -70,6 +70,7 @@ class AddressController extends Controller
             districtId: $validated['district_id'],
             upazilaId: $validated['upazila_id'],
             unionId: $validated['union_id'],
+            areaId: $validated['area_id'],
             detailedAddress: $validated['detailed_address'],
             landmark: $validated['landmark'],
             postcode: $validated['postcode'],
@@ -97,6 +98,7 @@ class AddressController extends Controller
             districtId: $validated['district_id'],
             upazilaId: $validated['upazila_id'],
             unionId: $validated['union_id'],
+            areaId: $validated['area_id'],
             detailedAddress: $validated['detailed_address'],
             landmark: $validated['landmark'],
             postcode: $validated['postcode'],
@@ -147,10 +149,7 @@ class AddressController extends Controller
             'type' => ['required', Rule::in(AddressOwnerType::Supplier->allowedAddressTypes())],
             'contact_name' => ['required', 'string', 'max:150'],
             'contact_mobile' => ['required', 'string', 'regex:/^\+[1-9][0-9]{7,14}$/'],
-            'division_id' => ['required', 'integer', new ValidBdLocationHierarchy(BdLocationType::Division)],
-            'district_id' => ['required', 'integer', new ValidBdLocationHierarchy(BdLocationType::District)],
-            'upazila_id' => ['required', 'integer', new ValidBdLocationHierarchy(BdLocationType::Upazila)],
-            'union_id' => ['nullable', 'integer', new ValidBdLocationHierarchy(BdLocationType::Union)],
+            ...AddressPlaceInput::rules(),
             'detailed_address' => ['required', 'string', 'max:500'],
             'landmark' => ['nullable', 'string', 'max:150'],
             'postcode' => ['nullable', 'string', 'max:16'],
@@ -159,7 +158,7 @@ class AddressController extends Controller
 
         return [
             ...$validated,
-            'union_id' => $validated['union_id'] ?? null,
+            ...$this->places->resolve($validated),
             'landmark' => $validated['landmark'] ?? null,
             'postcode' => $validated['postcode'] ?? null,
             'is_default' => (bool) ($validated['is_default'] ?? false),
@@ -198,6 +197,7 @@ class AddressController extends Controller
                 'district' => $this->locationOption($address->district),
                 'upazila' => $this->locationOption($address->upazila),
                 'union' => $this->locationOption($address->union),
+                'area' => $address->area?->toOption(),
             ],
         ];
     }

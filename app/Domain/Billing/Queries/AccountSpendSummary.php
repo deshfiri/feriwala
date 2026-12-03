@@ -12,7 +12,7 @@ use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
 
 /**
- * What an account has actually paid Feriwala, and when (§26, §33.3).
+ * What an account has actually paid Banij, and when (§26, §33.3).
  *
  * Self-scoped by construction (§31.3): the account arrives as a model resolved
  * from the signed-in person's own membership, so there is no identifier in the

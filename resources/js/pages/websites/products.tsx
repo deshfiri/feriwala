@@ -5,10 +5,10 @@ import ConfirmButton from '@/components/confirm/confirm-button';
 import DataTable from '@/components/data-table/data-table';
 import InputError from '@/components/input-error';
 import MoneyAmount from '@/components/money-amount';
-import PageContainer from '@/components/page-container';
 import PageHeader from '@/components/page-header';
 import EmptyState from '@/components/states/empty-state';
 import StatusPill from '@/components/status-pill';
+import WebsiteWorkspace from '@/components/website-workspace';
 import { Button } from '@/components/ui/button';
 import { Spinner } from '@/components/ui/spinner';
 import WebsiteProductPicker from '@/components/website-product-picker';
@@ -18,14 +18,9 @@ import { useTableQuery } from '@/hooks/use-table-query';
 import { useTranslation } from '@/hooks/use-translation';
 import AdminWebsiteProductController from '@/actions/App/Http/Controllers/Admin/WebsiteProductController';
 import WebsiteProductController from '@/actions/App/Http/Controllers/Erp/WebsiteProductController';
-import {
-    index as adminWebsitesIndex,
-    show as adminWebsiteShow,
-} from '@/routes/admin/websites';
-import { index as adminWebsiteCategories } from '@/routes/admin/websites/categories';
+import { index as adminWebsitesIndex } from '@/routes/admin/websites';
 import { index as dropshippingCatalogue } from '@/routes/catalog';
-import { index as websiteCategories } from '@/routes/websites/categories';
-import { index as websitesIndex, show as websiteShow } from '@/routes/websites';
+import { index as websitesIndex } from '@/routes/websites';
 import type { Column, Paginator } from '@/types';
 import type { WebsiteSelection, WebsiteSummary } from '@/types/website';
 
@@ -46,12 +41,6 @@ type Props = {
         status: string | null;
         category: string | null;
     };
-    categories: {
-        id: string;
-        name: string;
-        is_active: boolean;
-        products_count: number;
-    }[];
     statuses: { value: string; label: string }[];
     publishing: {
         limit: number | null;
@@ -78,7 +67,7 @@ const syncTones: Record<string, 'success' | 'warning' | 'danger'> = {
 /**
  * What one storefront sells (§15, §15.1, P5-2–P5-7).
  *
- * Products are **chosen** from the Feriwala catalogue, never written here
+ * Products are **chosen** from the Banij catalogue, never written here
  * (§12, §16.3). Each row shows what the shop charges, where the storefront's
  * copy stands, and — from the server — the bounds the partner may price
  * within; every figure is checked again when it is saved.
@@ -90,7 +79,6 @@ export default function WebsiteProducts({
     website,
     selections,
     filters,
-    categories,
     statuses,
     publishing,
 }: Props) {
@@ -176,7 +164,7 @@ export default function WebsiteProducts({
     // The same actions in the table and in the phone's card layout: without
     // them in the card, a phone could neither publish nor edit.
     const rowActions = (row: WebsiteSelection) => (
-        <div className="flex flex-wrap items-center gap-2">
+        <div className="flex items-center gap-1">
             <Form
                 {...api.updatePublication.form({
                     website: website.id,
@@ -251,14 +239,16 @@ export default function WebsiteProducts({
             header: t('website.products.columns.status'),
             cell: (row) => (
                 <div className="space-y-1">
-                    <StatusPill
-                        tone={tones[row.status] ?? 'neutral'}
-                        label={row.status_label}
-                    />
-                    <StatusPill
-                        tone={syncTones[row.sync_status] ?? 'neutral'}
-                        label={row.sync_label}
-                    />
+                    <div className="flex flex-wrap gap-1">
+                        <StatusPill
+                            tone={tones[row.status] ?? 'neutral'}
+                            label={row.status_label}
+                        />
+                        <StatusPill
+                            tone={syncTones[row.sync_status] ?? 'neutral'}
+                            label={row.sync_label}
+                        />
+                    </div>
                     {row.last_synced_at && (
                         <div className="text-muted-foreground text-xs">
                             {new Date(row.last_synced_at).toLocaleString(
@@ -281,10 +271,7 @@ export default function WebsiteProducts({
             priority: 'secondary',
             cell: (row) => (
                 <div className="text-muted-foreground space-y-1 text-xs">
-                    <div>
-                        {row.category?.name ??
-                            t('website.products.uncategorised')}
-                    </div>
+                    <div>{row.category?.name}</div>
                     <div>
                         {t('website.products.order', {
                             order: String(row.display_order),
@@ -309,44 +296,24 @@ export default function WebsiteProducts({
         <>
             <Head title={t('website.products.title')} />
 
-            <PageContainer>
+            <WebsiteWorkspace
+                website={website}
+                scope={scope}
+                current="products"
+            >
                 <PageHeader
                     title={t('website.products.title')}
-                    description={`${website.name} · ${allowance}`}
+                    description={allowance}
                     actions={
-                        <div className="flex flex-wrap gap-2">
-                            <Button size="sm" variant="outline" asChild>
-                                <Link
-                                    href={
-                                        admin
-                                            ? adminWebsiteCategories(website.id)
-                                            : websiteCategories(website.id)
-                                    }
-                                >
-                                    {t('website.products.categories')}
+                        // The partner's own catalogue pages are theirs; staff
+                        // add products with the search below.
+                        admin ? undefined : (
+                            <Button size="sm" asChild>
+                                <Link href={dropshippingCatalogue()}>
+                                    {t('website.products.choose')}
                                 </Link>
                             </Button>
-                            {/* The partner's own catalogue pages are theirs;
-                                staff add products with the search below. */}
-                            {!admin && (
-                                <Button size="sm" asChild>
-                                    <Link href={dropshippingCatalogue()}>
-                                        {t('website.products.choose')}
-                                    </Link>
-                                </Button>
-                            )}
-                            <Button size="sm" variant="ghost" asChild>
-                                <Link
-                                    href={
-                                        admin
-                                            ? adminWebsiteShow(website.id)
-                                            : websiteShow(website.id)
-                                    }
-                                >
-                                    {website.name}
-                                </Link>
-                            </Button>
-                        </div>
+                        )
                     }
                 />
 
@@ -428,11 +395,10 @@ export default function WebsiteProducts({
                         scope={scope}
                         websiteId={website.id}
                         row={editingRow}
-                        categories={categories}
                         onClose={() => setEditing(null)}
                     />
                 )}
-            </PageContainer>
+            </WebsiteWorkspace>
         </>
     );
 }

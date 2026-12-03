@@ -26,6 +26,7 @@ import type { Money } from '@/lib/money';
 import { index } from '@/routes/admin/supplier-withdrawals';
 import { confirm as confirmPassword } from '@/routes/password';
 import ReasonTextarea from '@/components/forms/reason-textarea';
+import type { ReasonContext } from '@/lib/reasons';
 
 type Withdrawal = {
     id: string;
@@ -337,6 +338,7 @@ export default function AdminSupplierWithdrawalShow({
                 <ReasonDialog
                     title={t('supplier.admin.withdrawals.reject')}
                     label={t('supplier.admin.withdrawals.reject_reason')}
+                    context="withdrawal_reject"
                     action={SupplierWithdrawalController.reject.form(
                         withdrawal.id,
                     )}
@@ -348,6 +350,7 @@ export default function AdminSupplierWithdrawalShow({
                 <ReasonDialog
                     title={t('supplier.admin.withdrawals.mark_failed')}
                     label={t('supplier.admin.withdrawals.failed_reason')}
+                    context="withdrawal_failed"
                     action={SupplierWithdrawalController.markFailed.form(
                         withdrawal.id,
                     )}
@@ -412,9 +415,12 @@ function ReasonDialog({
     label,
     action,
     onClose,
+    context,
 }: {
     title: string;
     label: string;
+    /** Which ready-made reasons fit this action (reject, or mark failed). */
+    context: ReasonContext;
     action: ReturnType<typeof SupplierWithdrawalController.reject.form>;
     onClose: () => void;
 }) {
@@ -439,7 +445,7 @@ function ReasonDialog({
                             <div className="grid gap-2">
                                 <Label htmlFor="reason">{label}</Label>
                                 <ReasonTextarea
-                                    context="supplier"
+                                    context={context}
                                     id="reason"
                                     name="reason"
                                     rows={3}

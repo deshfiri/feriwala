@@ -1,4 +1,5 @@
-import { Form, Head, router } from '@inertiajs/react';
+import EditCard, { EditForm } from '@/components/edit-card';
+import { Head, router } from '@inertiajs/react';
 import { RotateCcw, Upload } from 'lucide-react';
 import BrandingController from '@/actions/App/Http/Controllers/Admin/BrandingController';
 import AccentColorPicker, {
@@ -13,7 +14,6 @@ import ButtonColorPicker, {
 import FormField from '@/components/forms/form-field';
 import PageContainer from '@/components/page-container';
 import PageHeader from '@/components/page-header';
-import SectionCard from '@/components/section-card';
 import StatusPill from '@/components/status-pill';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -69,6 +69,32 @@ export default function AdminBranding({
         });
     };
 
+    /** The picture on a light and on a dark page. */
+    const preview = (asset: (typeof assets)[number]) => (
+        <div className="grid gap-3 sm:grid-cols-2">
+            {(['light', 'dark'] as const).map((ground) => (
+                <div
+                    key={ground}
+                    className={
+                        ground === 'light'
+                            ? 'flex h-24 items-center justify-center rounded-lg border bg-white p-4'
+                            : 'flex h-24 items-center justify-center rounded-lg border bg-neutral-900 p-4'
+                    }
+                >
+                    <img
+                        src={asset.url}
+                        alt={t(`branding.${asset.asset}.preview`)}
+                        className={
+                            asset.asset === 'logo'
+                                ? 'max-h-14 max-w-full object-contain'
+                                : 'size-12 object-contain'
+                        }
+                    />
+                </div>
+            ))}
+        </div>
+    );
+
     return (
         <>
             <Head title={t('branding.title')} />
@@ -88,11 +114,18 @@ export default function AdminBranding({
                 <BackgroundColorPicker background={background} />
 
                 {assets.map((asset) => (
-                    <SectionCard
+                    <EditCard
+                        summary={[
+                            {
+                                label: t(`branding.${asset.asset}.preview`),
+                                wide: true,
+                                value: preview(asset),
+                            },
+                        ]}
                         key={asset.asset}
                         title={t(`branding.${asset.asset}.title`)}
                         description={t(`branding.${asset.asset}.description`)}
-                        actions={
+                        badge={
                             <StatusPill
                                 tone={asset.is_custom ? 'info' : 'neutral'}
                                 label={t(
@@ -104,32 +137,7 @@ export default function AdminBranding({
                         }
                     >
                         <div className="space-y-5">
-                            <div className="grid gap-3 sm:grid-cols-2">
-                                {(['light', 'dark'] as const).map((ground) => (
-                                    <div
-                                        key={ground}
-                                        className={
-                                            ground === 'light'
-                                                ? 'flex h-24 items-center justify-center rounded-lg border bg-white p-4'
-                                                : 'flex h-24 items-center justify-center rounded-lg border bg-neutral-900 p-4'
-                                        }
-                                    >
-                                        <img
-                                            src={asset.url}
-                                            alt={t(
-                                                `branding.${asset.asset}.preview`,
-                                            )}
-                                            className={
-                                                asset.asset === 'logo'
-                                                    ? 'max-h-14 max-w-full object-contain'
-                                                    : 'size-12 object-contain'
-                                            }
-                                        />
-                                    </div>
-                                ))}
-                            </div>
-
-                            <Form
+                            <EditForm
                                 {...BrandingController.update.form({
                                     asset: asset.asset,
                                 })}
@@ -175,7 +183,7 @@ export default function AdminBranding({
                                         </Button>
                                     </>
                                 )}
-                            </Form>
+                            </EditForm>
 
                             {asset.is_custom && (
                                 <Button
@@ -190,7 +198,7 @@ export default function AdminBranding({
                                 </Button>
                             )}
                         </div>
-                    </SectionCard>
+                    </EditCard>
                 ))}
             </PageContainer>
         </>

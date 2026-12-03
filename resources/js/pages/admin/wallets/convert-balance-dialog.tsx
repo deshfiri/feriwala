@@ -99,7 +99,7 @@ export default function ConvertBalanceDialog({
                                 </Label>
 
                                 <ReasonTextarea
-                                    context="wallet"
+                                    context="wallet_convert"
                                     id="convert-reason"
                                     name="reason"
                                     rows={3}

@@ -10,7 +10,7 @@ use Illuminate\Support\Facades\Schema;
  *
  * **A read-only mirror, not a second order system.** An external store is the
  * partner's own shop on its own platform, with its own checkout, products and
- * fulfilment. Feriwala is not the merchant of record for what it sells (D29
+ * fulfilment. Banij is not the merchant of record for what it sells (D29
  * beside D12), so none of this touches `orders`, `order_items`, payments, the
  * wallet, the ledger, stock or earnings: an external order is written down as
  * the store reported it, and the store stays the source of truth.
@@ -24,7 +24,7 @@ use Illuminate\Support\Facades\Schema;
  *     across stores on a matching name or number.
  *   - `external_orders` / `external_order_items` — the order as reported, keyed
  *     by the store's own identifiers so a sync repeated any number of times
- *     cannot write it twice. Lines are snapshots with no link to Feriwala's
+ *     cannot write it twice. Lines are snapshots with no link to Banij's
  *     catalogue; amounts are flat Taka (D26) and add up by constraint.
  *   - `external_order_events` — what the store told us happened to an order,
  *     and when: the state it arrived in, every change after. Append-only, and
@@ -140,7 +140,7 @@ return new class extends Migration
             $table->string('external_id', 64);
             $table->string('order_number', 64);
 
-            // As the store reported them. Not Feriwala's order statuses, and
+            // As the store reported them. Not Banij's order statuses, and
             // never moved by anything here but the store itself.
             $table->string('source_status', 40);
             $table->string('payment_status', 40)->nullable();
@@ -208,7 +208,7 @@ return new class extends Migration
             $table->string('external_event_id', 100)->nullable();
 
             // When it happened at the store, as far as the store said; and when
-            // Feriwala learned of it. Never the same thing assumed.
+            // Banij learned of it. Never the same thing assumed.
             $table->timestamp('occurred_at')->nullable();
             $table->timestamp('recorded_at');
 

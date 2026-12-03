@@ -72,6 +72,9 @@ function smsProviderTestRegisterFakeGateway(): void
  */
 
 beforeEach(function () {
+    // A provider that is listed but not built: Banij ships none, so the test declares one.
+    config()->set('sms.providers.twilio', ['driver' => null, 'enabled' => false]);
+
     $this->seed(RolesAndPermissionsSeeder::class);
     $this->manager = testPlatformStaff(PlatformRole::SmsManager);
 });
@@ -92,12 +95,12 @@ describe('resolving a provider', function () {
         expect(app(SmsProviderManager::class)->active())->toBe('twilio');
     });
 
-    it('lists every provider §30.1 names, built or not', function () {
+    it('lists every configured provider, built or not', function () {
         // "Why is Twilio not an option" is answered by a row saying it is not
         // built, never by an absence.
         $catalogue = app(SmsProviderManager::class)->catalogue();
 
-        expect($catalogue)->toHaveCount(6);
+        expect($catalogue)->toHaveCount(3);
 
         $twilio = collect($catalogue)->firstWhere('name', 'twilio');
 
@@ -201,7 +204,7 @@ describe('the settings screen', function () {
                 ->where('settings.enabled', true)
                 ->where('settings.provider', 'log')
                 ->where('settings.can_send', true)
-                ->has('providers', 6)
+                ->has('providers', 3)
                 ->where('can.manage', true),
             );
     });
@@ -259,7 +262,7 @@ describe('provider credentials', function () {
 
         app(ConfigureSmsCredentials::class)->handle($this->manager, 'fakesms', [
             'api_key' => 'a-real-key',
-            'sender_id' => 'FERIWALA',
+            'sender_id' => 'BANIJ',
         ]);
 
         $stored = Setting::query()->where('key', 'sms.fakesms.api_key')->value('value');
@@ -277,7 +280,7 @@ describe('provider credentials', function () {
 
         app(ConfigureSmsCredentials::class)->handle($this->manager, 'fakesms', [
             'api_key' => 'a-real-key',
-            'sender_id' => 'FERIWALA',
+            'sender_id' => 'BANIJ',
         ]);
 
         app(ConfigureSmsCredentials::class)->handle($this->manager, 'fakesms', [
@@ -294,7 +297,7 @@ describe('provider credentials', function () {
 
         app(ConfigureSmsCredentials::class)->handle($this->manager, 'fakesms', [
             'api_key' => 'a-real-key',
-            'sender_id' => 'FERIWALA',
+            'sender_id' => 'BANIJ',
         ]);
 
         $entry = AuditLog::query()->where('action', 'sms.provider_configured')->firstOrFail();
@@ -314,7 +317,7 @@ describe('provider credentials', function () {
         $this->actingAs($this->manager)
             ->put(route('admin.sms.credentials.update'), [
                 'provider' => 'fakesms',
-                'credentials' => ['api_key' => 'a-real-key', 'sender_id' => 'FERIWALA'],
+                'credentials' => ['api_key' => 'a-real-key', 'sender_id' => 'BANIJ'],
             ])
             ->assertRedirect();
 

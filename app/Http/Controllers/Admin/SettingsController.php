@@ -115,6 +115,13 @@ class SettingsController extends Controller
                         'permission' => PermissionCatalogue::name(PermissionModule::Website, PermissionAction::ManageSettings),
                     ],
                     [
+                        'key' => 'storefront_policies',
+                        'title' => __('nav.storefront_policies'),
+                        'description' => __('settings.hub.items.storefront_policies'),
+                        'route' => 'admin.storefront-policies.index',
+                        'permission' => PermissionCatalogue::name(PermissionModule::Website, PermissionAction::ManageSettings),
+                    ],
+                    [
                         'key' => 'referral_settings',
                         'title' => __('nav.referral_settings'),
                         'description' => __('settings.hub.items.referral_settings'),
@@ -191,6 +198,13 @@ class SettingsController extends Controller
                 'key' => 'integrations',
                 'label' => __('settings.hub.sections.integrations'),
                 'items' => [
+                    [
+                        'key' => 'marketing_tracking',
+                        'title' => __('nav.marketing_tracking'),
+                        'description' => __('settings.hub.items.marketing_tracking'),
+                        'route' => 'admin.marketing-tracking.index',
+                        'permission' => PermissionCatalogue::name(PermissionModule::Website, PermissionAction::ManageIntegrations),
+                    ],
                     [
                         'key' => 'storage',
                         'title' => __('nav.storage_settings'),

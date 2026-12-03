@@ -22,7 +22,7 @@ use Illuminate\Database\UniqueConstraintViolationException;
 /**
  * A partner chooses a central product for one of their storefronts (§15, P5-2).
  *
- * **Selection, not authorship.** The product already exists in Feriwala's
+ * **Selection, not authorship.** The product already exists in Banij's
  * catalogue; this records that one shop sells it. Whether the account may see
  * the product at all is {@see ProductEligibility}'s answer on the dropshipping
  * channel, asked again here rather than trusted from the screen that offered
@@ -83,7 +83,7 @@ class SelectProductForWebsite
                 'sync_status' => WebsiteSyncStatus::Pending,
                 'currency_code' => $website->currency_code,
 
-                // What Feriwala suggests, where it suggests anything. The
+                // What Banij suggests, where it suggests anything. The
                 // partner may change it within the bounds; nothing is on sale
                 // until they publish it.
                 'price' => $terms->suggested,

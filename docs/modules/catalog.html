@@ -10,10 +10,10 @@
 <body>
 <main id="doc">
     <h1>Catalog module</h1>
-    <p class="lead">The central product catalogue: products, variations, categories, brands, media, quantity price tiers, who may see each product, and the lifecycle that decides whether a partner can sell it. Feriwala staff author it; partners (business accounts) only read it through eligibility-scoped queries. This page is for developers touching <code>app/Domain/Catalog</code>.</p>
+    <p class="lead">The central product catalogue: products, variations, categories, brands, media, quantity price tiers, who may see each product, and the lifecycle that decides whether a partner can sell it. Banij staff author it; partners (business accounts) only read it through eligibility-scoped queries. This page is for developers touching <code>app/Domain/Catalog</code>.</p>
 
     <h2>Purpose</h2>
-    <p>One central catalogue is shared by every wholesale buyer and every dropshipping/storefront partner. A product row is Feriwala's own record: its base cost, wholesale price, quantity tiers, lifecycle status, per-channel switches and eligibility rules live here, and stock lives in <a href="inventory.html">Inventory</a>, never on the product (a copy would be a second answer to "how many are there").</p>
+    <p>One central catalogue is shared by every wholesale buyer and every dropshipping/storefront partner. A product row is Banij's own record: its base cost, wholesale price, quantity tiers, lifecycle status, per-channel switches and eligibility rules live here, and stock lives in <a href="inventory.html">Inventory</a>, never on the product (a copy would be a second answer to "how many are there").</p>
     <ul>
         <li><strong>Admin / catalogue staff</strong> create and edit products, variations, categories, brands, attributes, media, pricing, eligibility and publishing (spec §11, §12).</li>
         <li><strong>Business accounts</strong> (wholesale buyers and dropshipping partners) browse and buy from it, read-only, on the web (<code>catalog.*</code> routes) and on the mobile API (<code>mobile.v1.catalog.*</code>). They never see <code>base_cost</code>.</li>

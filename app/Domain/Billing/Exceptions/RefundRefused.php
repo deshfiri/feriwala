@@ -49,19 +49,24 @@ class RefundRefused extends RuntimeException
     /**
      * The customer paid the Partner's own gateway (D36, Model B).
      *
-     * Feriwala never held that money, so it cannot refund it: not through its own
+     * Banij never held that money, so it cannot refund it: not through its own
      * gateway credentials, and not out of a wallet. The Partner refunds the
      * customer through the Partner's gateway, and the refund is recorded
      * separately once the provider confirms it.
      */
     public static function partnerOwnedPayment(): self
     {
-        return new self('The customer paid the Partner\'s own gateway, so Feriwala did not receive this money and cannot refund it. The Partner refunds the customer through their gateway.');
+        return new self('The customer paid the Partner\'s own gateway, so Banij did not receive this money and cannot refund it. The Partner refunds the customer through their gateway.');
     }
 
     public static function noGateway(): self
     {
         return new self('This payment never reached a gateway, so there is nothing to refund through.');
+    }
+
+    public static function gatewayRemoved(string $gateway): self
+    {
+        return new self("This payment was taken through [{$gateway}], which Banij no longer uses, so it cannot be refunded here. Refund it in the provider's own panel.");
     }
 
     public static function exceedsRemaining(Money $requested, Money $remaining): self

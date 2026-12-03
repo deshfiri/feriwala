@@ -2,6 +2,7 @@
 
 namespace App\Http\Requests\Mobile\Supplier\Registration;
 
+use App\Domain\Supplier\Actions\RegisterSupplier;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Support\Str;
 use Illuminate\Validation\Rules\Password;
@@ -9,7 +10,7 @@ use Illuminate\Validation\Rules\Password;
 /**
  * Registering a Supplier from the app.
  *
- * Mirrors the shape {@see \App\Domain\Supplier\Actions\RegisterSupplier} checks,
+ * Mirrors the shape {@see RegisterSupplier} checks,
  * which stays the authority: it normalises the mobile number and validates
  * uniqueness again before anything is written.
  */
@@ -30,7 +31,7 @@ class RegisterSupplierRequest extends FormRequest
         return [
             /** The trading name of the supplying business. */
             'business_name' => ['required', 'string', 'max:255'],
-            /** The person Feriwala deals with. */
+            /** The person Banij deals with. */
             'contact_person_name' => ['required', 'string', 'max:255'],
             /** Registered business address, free text. */
             'business_address' => ['required', 'string', 'max:1000'],

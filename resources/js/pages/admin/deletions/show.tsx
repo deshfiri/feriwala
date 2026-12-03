@@ -14,6 +14,7 @@ import { Spinner } from '@/components/ui/spinner';
 import { useTranslation } from '@/hooks/use-translation';
 import { approve, index, reject } from '@/routes/admin/deletions';
 import type { DeletionQueueRow, ErasureImpact } from '@/types';
+import ReasonTextarea from '@/components/forms/reason-textarea';
 
 type Request = DeletionQueueRow & {
     reason: string;
@@ -171,13 +172,13 @@ export default function AdminDeletionsShow({
                                             <Label htmlFor="erase-reason">
                                                 {t('deletion.admin.reason')}
                                             </Label>
-                                            <textarea
+                                            <ReasonTextarea
+                                                context="data_erasure"
                                                 id="erase-reason"
                                                 name="reason"
                                                 rows={2}
                                                 required
                                                 maxLength={1000}
-                                                className="border-input bg-background focus-visible:ring-ring rounded-md border px-3 py-2 text-sm focus-visible:ring-2 focus-visible:outline-hidden"
                                             />
                                             <InputError
                                                 message={errors.reason}

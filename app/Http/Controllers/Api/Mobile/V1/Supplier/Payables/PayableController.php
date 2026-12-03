@@ -13,7 +13,7 @@ use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\AnonymousResourceCollection;
 
 /**
- * What Feriwala owes the Supplier, per allocated order line (D25, P13-22).
+ * What Banij owes the Supplier, per allocated order line (D25, P13-22).
  * Read-only.
  *
  * Scoped by `supplier_id` in the query, so another Supplier's payable is a

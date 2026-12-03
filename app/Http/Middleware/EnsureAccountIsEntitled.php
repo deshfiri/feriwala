@@ -25,7 +25,7 @@ use Symfony\Component\HttpFoundation\Response;
  * everyone already paying for it.
  *
  * **Business features only.** Administration is identity plus permission and
- * never comes through here (D23) — a Feriwala staff member has no package, and
+ * never comes through here (D23) — a Banij staff member has no package, and
  * a gate that asked them for one would lock them out of their own back office.
  * Nor does the §5.4 funnel: onboarding, verification, package selection,
  * checkout, profile and subscription are how an account *gets* entitled, and

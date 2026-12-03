@@ -4,7 +4,6 @@ use App\Domain\Access\Enums\PlatformRole;
 use App\Domain\Billing\Actions\ConfigureGateway;
 use App\Integrations\Payment\Data\GatewayCapability;
 use App\Integrations\Payment\PaymentGatewayManager;
-use App\Support\Money\Currency;
 use Database\Seeders\RolesAndPermissionsSeeder;
 
 /*
@@ -14,9 +13,7 @@ use Database\Seeders\RolesAndPermissionsSeeder;
  * is a deliberate act with a failing test attached rather than a config line
  * somebody edited while looking at something else.
  *
- * Stripe and PayPal are the headline: implemented against the driver contract,
- * shipped disabled, and unable to be switched on until merchant accounts exist
- * to credential them.
+ * SSLCommerz and EPS are the only gateways (D43).
  */
 
 it('ships every gateway but SSLCommerz switched off', function () {
@@ -37,29 +34,11 @@ it('ships every gateway but SSLCommerz switched off', function () {
     expect($shipped)->toBe([
         'sslcommerz' => true,
         'eps' => false,
-        'surjopay' => false,
-        'amarpay' => false,
-        'bkash' => false,
-        'nagad' => false,
-        'stripe' => false,
-        'paypal' => false,
     ]);
 });
 
-it('has a driver behind all eight', function () {
-    // Every provider §26 names can at least hold its credentials. Two of them
-    // can do nothing else, and say so.
-    expect(app(PaymentGatewayManager::class)->implemented())->toHaveCount(8);
-});
-
-it('leaves Nagad able to do nothing at all', function () {
-    /*
-     * Its protocol could not be confirmed against official documentation —
-     * Nagad issues its integration guide to merchants rather than publishing
-     * it, and an RSA signing scheme is not something to reconstruct from the
-     * outside. That is a decision, not an unfinished job.
-     */
-    expect(app(PaymentGatewayManager::class)->driver('nagad')->capabilities())->toBe([]);
+it('has a driver behind both', function () {
+    expect(app(PaymentGatewayManager::class)->implemented())->toBe(['sslcommerz', 'eps']);
 });
 
 it('gives EPS exactly the capabilities confirmed against its official SDKs, and nothing else', function () {
@@ -75,51 +54,12 @@ it('gives EPS exactly the capabilities confirmed against its official SDKs, and 
     ]);
 });
 
-it('makes Stripe and PayPal fully capable and completely unavailable', function () {
-    /*
-     * The point of P2-38. The drivers are real — signatures, refunds, status
-     * lookups, all built against published APIs — so the day a merchant account
-     * is opened is a configuration day rather than a development one. Until
-     * then there is nothing to credential them with.
-     */
-    $manager = app(PaymentGatewayManager::class);
-
-    foreach (['stripe', 'paypal'] as $name) {
-        $driver = $manager->driver($name);
-
-        expect($driver->capabilities())->toContain(
-            GatewayCapability::Initiate,
-            GatewayCapability::Verify,
-            GatewayCapability::WebhookSignature,
-            GatewayCapability::RefundFull,
-            GatewayCapability::RefundPartial,
-        )
-            ->and($driver->isConfigured())->toBeFalse()
-            ->and($manager->isEnabled($name))->toBeFalse()
-            ->and($manager->isAvailable($name))->toBeFalse();
-    }
-});
-
-it('will not let either be switched on without credentials', function () {
+it('will not let EPS be switched on without credentials', function () {
     $this->seed(RolesAndPermissionsSeeder::class);
     $manager = testPlatformStaff(PlatformRole::PaymentManager);
 
-    foreach (['stripe', 'paypal'] as $name) {
-        expect(fn () => app(ConfigureGateway::class)->setEnabled($manager, $name, true))
-            ->toThrow(RuntimeException::class);
-    }
-});
-
-it('offers neither of them for a taka amount (D4)', function () {
-    /*
-     * Even fully credentialled they would not appear for a BDT charge: the base
-     * ledger is in taka, version 1 performs no exchange-rate accounting, and
-     * neither driver declares a currency it would have to convert.
-     */
-    $offered = app(PaymentGatewayManager::class)->availableFor(Currency::BDT);
-
-    expect($offered)->not->toContain('stripe')
-        ->and($offered)->not->toContain('paypal');
+    expect(fn () => app(ConfigureGateway::class)->setEnabled($manager, 'eps', true))
+        ->toThrow(RuntimeException::class);
 });
 
 it('commits no credential for any of them', function () {
@@ -133,8 +73,9 @@ it('commits no credential for any of them', function () {
     foreach ($config as $name => $gateway) {
         // What a gateway may say about itself here: which driver serves it,
         // whether it is switched on, what it is called, and — for a developer
-        // with no route to the sandbox — where a local stub stands in.
-        expect(array_keys($gateway))->each->toBeIn(['driver', 'enabled', 'label', 'sandbox_host']);
+        // with no route to the sandbox — where a local stub stands in; and the
+        // public hosts its hosted checkout is served from (D41).
+        expect(array_keys($gateway))->each->toBeIn(['driver', 'enabled', 'label', 'sandbox_host', 'checkout_hosts']);
 
         foreach ($gateway as $key => $value) {
             expect($key)->not->toMatch('/secret|password|token|credential|store_id|api_key/i', $name.'.'.$key.' looks like a credential.')

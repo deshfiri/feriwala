@@ -39,7 +39,7 @@ use LogicException;
  * **Three ways the money is collected, three different facts** (D36):
  *
  *   - cash on delivery, confirmed by staff ({@see markCodCollected()});
- *   - a verified payment to Feriwala's gateway ({@see markPaymentCollected()}) —
+ *   - a verified payment to Banij's gateway ({@see markPaymentCollected()}) —
  *     the line's share of what the gateway confirmed, never dressed up as COD;
  *   - a verified payment to the Partner's own gateway, recorded the same way but
  *     for reporting only: the Partner already holds that money, so it never earns

@@ -1,5 +1,6 @@
 import { Link } from '@inertiajs/react';
 import { Store } from 'lucide-react';
+import CustomerHistoryButton from '@/components/customer-history/customer-history-button';
 import DataTable from '@/components/data-table/data-table';
 import MoneyAmount from '@/components/money-amount';
 import EmptyState from '@/components/states/empty-state';
@@ -8,6 +9,8 @@ import { useTableQuery } from '@/hooks/use-table-query';
 import { useTranslation } from '@/hooks/use-translation';
 import type { Money } from '@/lib/money';
 import type { StatusTone } from '@/lib/status';
+import { show as showStaffHistory } from '@/routes/admin/orders/customer-history';
+import { show as showCustomerHistory } from '@/routes/orders/customer-history';
 import type { Column, Paginator } from '@/types';
 
 export type StoreOrderRow = {
@@ -136,6 +139,17 @@ export default function StoreOrderList({
         </div>
     );
 
+    const history = (row: StoreOrderRow) => (
+        <CustomerHistoryButton
+            url={
+                forStaff
+                    ? showStaffHistory.url(row.id)
+                    : showCustomerHistory.url(['website', row.id])
+            }
+            compact
+        />
+    );
+
     const columns: Column<StoreOrderRow>[] = [
         {
             key: 'reference',
@@ -194,6 +208,13 @@ export default function StoreOrderList({
                     {new Date(row.placed_at).toLocaleString(locale)}
                 </span>
             ),
+        },
+        {
+            key: 'actions',
+            header: '',
+            alwaysVisible: true,
+            align: 'end',
+            cell: history,
         },
     ];
 
@@ -270,6 +291,7 @@ export default function StoreOrderList({
                         <MoneyAmount amount={row.total} />
                     </div>
                     {badges(row)}
+                    {history(row)}
                 </div>
             )}
             emptyState={

@@ -8,7 +8,7 @@ use Illuminate\Support\Facades\Schema;
 /**
  * Warehouses and the stock each one holds (§19, P3-22).
  *
- * Central stock is Feriwala's and lives here, per warehouse and per stockable
+ * Central stock is Banij's and lives here, per warehouse and per stockable
  * unit: a product that has no variations is stocked as itself, a product with
  * variations is stocked per variation, because a warehouse holds "12 of M,
  * Navy", never "12 of the panjabi".

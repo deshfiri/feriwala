@@ -46,7 +46,7 @@ class QuoteGatewayCharge
         $currency = $payment->amount->currency;
 
         // A Partner is paid exactly what the customer was charged: never an
-        // exchange-rate conversion Feriwala would have to quote and own (D36).
+        // exchange-rate conversion Banij would have to quote and own (D36).
         // Whether the provider takes this currency was settled before the payment
         // existed; it is checked again against the credentials it froze.
         if ($payment->isPartnerOwned()) {

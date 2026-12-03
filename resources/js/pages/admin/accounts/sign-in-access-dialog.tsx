@@ -96,7 +96,11 @@ export default function SignInAccessDialog({
                                 </Label>
 
                                 <ReasonTextarea
-                                    context="account"
+                                    context={
+                                        locking
+                                            ? 'sign_in_lock'
+                                            : 'sign_in_unlock'
+                                    }
                                     id="reason"
                                     name="reason"
                                     rows={3}

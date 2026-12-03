@@ -1,19 +1,30 @@
 import { Head, Link } from '@inertiajs/react';
-import { CalendarClock, Globe, Plus } from 'lucide-react';
+import {
+    Globe,
+    PackageSearch,
+    Palette,
+    Plus,
+    Settings2,
+    ShoppingBag,
+    TicketPercent,
+} from 'lucide-react';
 import DetailList, { DetailItem } from '@/components/detail-list';
 import PageContainer from '@/components/page-container';
 import PageHeader from '@/components/page-header';
 import SectionCard from '@/components/section-card';
 import EmptyState from '@/components/states/empty-state';
+import WebsiteDaysLeft from '@/components/website-days-left';
 import StatusPill from '@/components/status-pill';
 import { Button } from '@/components/ui/button';
 import { useTranslation } from '@/hooks/use-translation';
 import { websiteHealthTone, websiteStatusTone } from '@/lib/website';
-import { cn } from '@/lib/utils';
 import { create, index, show } from '@/routes/websites';
+import { index as coupons } from '@/routes/websites/coupons';
+import { index as orders } from '@/routes/websites/orders';
+import { index as products } from '@/routes/websites/products';
+import { edit as settings } from '@/routes/websites/settings';
 import type {
     WebsiteAllocationCard,
-    WebsiteAllocationTerm,
     WebsiteEntitlement,
     WebsiteOwnerSummary,
 } from '@/types/website';
@@ -52,17 +63,6 @@ export default function Websites({
 
     // Counts in the reader's own digits, as the dates are.
     const count = (value: number) => value.toLocaleString(locale);
-
-    const date = (value: string | null, fallback = '—') =>
-        value
-            ? new Date(value).toLocaleDateString(locale, {
-                  day: 'numeric',
-                  month: 'long',
-                  year: 'numeric',
-              })
-            : fallback;
-    const expiry = (value: string | null) =>
-        date(value, t('website.allocation.no_expiry'));
 
     const allowance =
         entitlement.limit === null
@@ -174,7 +174,6 @@ export default function Websites({
                                 <AllocationCard
                                     key={card.id}
                                     card={card}
-                                    locale={locale}
                                     maySetUp={mayRequest}
                                 />
                             ))}
@@ -211,60 +210,10 @@ export default function Websites({
                                         <div className="text-muted-foreground truncate font-mono text-xs">
                                             {website.host}
                                         </div>
-                                        {/* What staff recorded, or that they have not yet. */}
-                                        <div
-                                            className="text-muted-foreground tabular text-xs"
-                                            data-test="domain-record"
-                                        >
-                                            {website.domain_record
-                                                ? t(
-                                                      'website.index.domain_line',
-                                                      {
-                                                          domain: website
-                                                              .domain_record
-                                                              .domain,
-                                                          registered: date(
-                                                              website
-                                                                  .domain_record
-                                                                  .registered_at,
-                                                          ),
-                                                          expires: expiry(
-                                                              website
-                                                                  .domain_record
-                                                                  .expires_at,
-                                                          ),
-                                                      },
-                                                  )
-                                                : t(
-                                                      'website.index.domain_pending',
-                                                  )}
-                                        </div>
-                                        <div
-                                            className="text-muted-foreground tabular text-xs"
-                                            data-test="hosting-record"
-                                        >
-                                            {website.hosting_record
-                                                ? t(
-                                                      'website.index.hosting_line',
-                                                      {
-                                                          plan: website
-                                                              .hosting_record
-                                                              .plan,
-                                                          started: date(
-                                                              website
-                                                                  .hosting_record
-                                                                  .started_at,
-                                                          ),
-                                                          expires: expiry(
-                                                              website
-                                                                  .hosting_record
-                                                                  .expires_at,
-                                                          ),
-                                                      },
-                                                  )
-                                                : t(
-                                                      'website.index.hosting_pending',
-                                                  )}
+                                        <div className="pt-1">
+                                            <WebsiteDaysLeft
+                                                left={website.time_left}
+                                            />
                                         </div>
                                         {website.outstanding_charges > 0 && (
                                             <div className="text-warning-foreground text-xs font-medium">
@@ -295,6 +244,11 @@ export default function Websites({
                                                 `website.health.${website.connection_health}`,
                                             )}
                                         />
+                                        <Button size="sm" asChild>
+                                            <Link href={show(website.id)}>
+                                                {t('website.allocation.open')}
+                                            </Link>
+                                        </Button>
                                         <span className="text-muted-foreground text-xs">
                                             {t('website.show.last_synced')}:{' '}
                                             {website.last_synced_at
@@ -322,11 +276,9 @@ export default function Websites({
  */
 function AllocationCard({
     card,
-    locale,
     maySetUp,
 }: {
     card: WebsiteAllocationCard;
-    locale: string;
     maySetUp: boolean;
 }) {
     const { t } = useTranslation();
@@ -369,38 +321,44 @@ function AllocationCard({
                         </span>
                     )}
                 </DetailItem>
-                <DetailItem label={t('website.allocation.domain_name')}>
-                    {card.domain_name ?? (
-                        <span className="text-muted-foreground font-normal">
-                            {t('website.allocation.not_registered')}
-                        </span>
-                    )}
-                </DetailItem>
-                <DetailItem label={t('website.allocation.partner_name')}>
-                    {card.partner_name}
-                </DetailItem>
+                {card.domain_name !== card.website?.host && (
+                    <DetailItem label={t('website.allocation.domain_name')}>
+                        {card.domain_name ?? (
+                            <span className="text-muted-foreground font-normal">
+                                {t('website.allocation.not_registered')}
+                            </span>
+                        )}
+                    </DetailItem>
+                )}
             </DetailList>
 
-            <div className="grid gap-3 sm:grid-cols-2">
-                <TermPanel
-                    title={t('website.allocation.domain')}
-                    term={card.domain}
-                    locale={locale}
-                />
-                <TermPanel
-                    title={t('website.allocation.hosting')}
-                    term={card.hosting}
-                    locale={locale}
-                />
-            </div>
+            <WebsiteDaysLeft left={card.time_left} />
 
             <footer className="mt-auto flex flex-wrap gap-2">
                 {card.website ? (
-                    <Button asChild size="sm" variant="outline">
-                        <Link href={show(card.website.id)}>
-                            {t('website.allocation.open')}
-                        </Link>
-                    </Button>
+                    <>
+                        <Button asChild className="w-full sm:w-auto">
+                            <Link href={show(card.website.id)}>
+                                <Settings2 aria-hidden="true" />
+                                {t('website.allocation.open')}
+                            </Link>
+                        </Button>
+                        {shortcuts(card.website.id).map(
+                            ({ place, icon: Icon, href }) => (
+                                <Button
+                                    key={place}
+                                    asChild
+                                    variant="outline"
+                                    className="flex-1 sm:flex-none"
+                                >
+                                    <Link href={href}>
+                                        <Icon aria-hidden="true" />
+                                        {t(`website.menu.${place}`)}
+                                    </Link>
+                                </Button>
+                            ),
+                        )}
+                    </>
                 ) : (
                     // An expired term is renewed, not set up.
                     maySetUp &&
@@ -417,161 +375,18 @@ function AllocationCard({
     );
 }
 
-/**
- * The domain or the hosting side of a website's term.
- */
-function TermPanel({
-    title,
-    term,
-    locale,
-}: {
-    title: string;
-    term: WebsiteAllocationTerm;
-    locale: string;
-}) {
-    const { t } = useTranslation();
-
-    const date = (value: string) =>
-        new Date(value).toLocaleDateString(locale, {
-            day: 'numeric',
-            month: 'long',
-            year: 'numeric',
-        });
-
-    const remaining = (() => {
-        if (term.days_remaining === null) {
-            return t('website.allocation.no_expiry');
-        }
-
-        if (term.days_remaining > 0) {
-            return t('website.allocation.days_left', {
-                days: term.days_remaining.toLocaleString(locale),
-            });
-        }
-
-        if (term.days_remaining === 0) {
-            return t('website.allocation.expires_today');
-        }
-
-        return t('website.allocation.expired_days_ago', {
-            days: Math.abs(term.days_remaining).toLocaleString(locale),
-        });
-    })();
-
-    const lapsed = term.days_remaining !== null && term.days_remaining < 0;
-
-    return (
-        <div className="bg-surface-subtle space-y-2 rounded-lg border p-3">
-            <div className="flex items-center justify-between gap-2">
-                <span className="text-sm font-semibold">{title}</span>
-                <span
-                    className={cn(
-                        'tabular text-xs font-medium',
-                        lapsed ? 'text-danger' : 'text-muted-foreground',
-                    )}
-                >
-                    {remaining}
-                </span>
-            </div>
-
-            {!term.included && (
-                <p className="text-muted-foreground text-xs">
-                    {t('website.allocation.not_included')}
-                </p>
-            )}
-
-            <p className="text-muted-foreground text-2xs font-semibold tracking-wide uppercase">
-                {t('website.allocation.package_period')}
-            </p>
-
-            <dl className="grid grid-cols-2 gap-2 text-xs">
-                <div>
-                    <dt className="text-muted-foreground">
-                        {t('website.allocation.purchased')}
-                    </dt>
-                    <dd className="tabular font-medium">
-                        {date(term.starts_at)}
-                    </dd>
-                </div>
-                <div>
-                    <dt className="text-muted-foreground">
-                        {t('website.allocation.expires')}
-                    </dt>
-                    <dd className="tabular font-medium">
-                        {term.expires_at
-                            ? date(term.expires_at)
-                            : t('website.allocation.no_expiry')}
-                    </dd>
-                </div>
-            </dl>
-
-            {/*
-             * The provider's own record, when there is one — shown as its own
-             * line and never in place of the package's period above.
-             */}
-            {term.provider && (
-                <div
-                    className="space-y-1 border-t pt-2"
-                    data-test="provider-record"
-                >
-                    <p className="text-muted-foreground text-2xs font-semibold tracking-wide uppercase">
-                        {t('website.allocation.provider_record')}
-                    </p>
-                    <dl className="grid grid-cols-2 gap-2 text-xs">
-                        {term.provider.plan && (
-                            <div className="col-span-2">
-                                <dt className="text-muted-foreground">
-                                    {t('website.allocation.provider_plan')}
-                                </dt>
-                                <dd className="font-medium">
-                                    {term.provider.plan}
-                                </dd>
-                            </div>
-                        )}
-                        <div>
-                            <dt className="text-muted-foreground">
-                                {t('website.allocation.provider_started')}
-                            </dt>
-                            <dd className="tabular font-medium">
-                                {term.provider.started_at
-                                    ? date(term.provider.started_at)
-                                    : '—'}
-                            </dd>
-                        </div>
-                        <div>
-                            <dt className="text-muted-foreground">
-                                {t('website.allocation.provider_expires')}
-                            </dt>
-                            <dd className="tabular font-medium">
-                                {term.provider.expires_at
-                                    ? date(term.provider.expires_at)
-                                    : t('website.allocation.no_expiry')}
-                            </dd>
-                        </div>
-                    </dl>
-                </div>
-            )}
-
-            {term.package_based && (
-                <p
-                    className="text-muted-foreground flex items-start gap-1.5 text-xs"
-                    title={t('website.allocation.package_based_hint')}
-                >
-                    <CalendarClock
-                        aria-hidden="true"
-                        className="mt-0.5 size-3.5 shrink-0"
-                    />
-                    <span>
-                        <span className="text-foreground font-medium">
-                            {t('website.allocation.package_based')}
-                        </span>
-                        {' · '}
-                        {t('website.allocation.package_based_hint')}
-                    </span>
-                </p>
-            )}
-        </div>
-    );
+/** The pages a shopkeeper opens most, straight from the card. */
+function shortcuts(id: string) {
+    return [
+        { place: 'orders', icon: ShoppingBag, href: orders.url(id) },
+        { place: 'products', icon: PackageSearch, href: products.url(id) },
+        { place: 'coupons', icon: TicketPercent, href: coupons.url(id) },
+        {
+            place: 'design',
+            icon: Palette,
+            href: settings.url(id, { query: { section: 'design' } }),
+        },
+    ];
 }
 
 Websites.layout = {

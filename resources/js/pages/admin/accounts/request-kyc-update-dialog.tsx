@@ -185,7 +185,7 @@ export default function RequestKycUpdateDialog({
                                     {t('account.kyc_update.reason')}
                                 </Label>
                                 <ReasonTextarea
-                                    context="account"
+                                    context="kyc_update_request"
                                     id="reason"
                                     name="reason"
                                     rows={2}

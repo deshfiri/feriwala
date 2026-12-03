@@ -10,21 +10,21 @@
 <body>
 <main id="doc">
     <h1>External store module</h1>
-    <p class="lead">A read-only mirror of orders from stores a partner runs on another platform. Feriwala pulls the orders (scheduled sync) and accepts signed webhooks, records them exactly as the store reported them, and shows them beside the partner's Feriwala orders. It changes nothing at the store and moves no money.</p>
+    <p class="lead">A read-only mirror of orders from stores a partner runs on another platform. Banij pulls the orders (scheduled sync) and accepts signed webhooks, records them exactly as the store reported them, and shows them beside the partner's Banij orders. It changes nothing at the store and moves no money.</p>
 
     <div class="callout callout-warn"><p><strong>Read this first.</strong> The brief for this module mentions WooCommerce, but <code>StorePlatform</code> has exactly one case, <code>dfcommerce</code> (DFCOMMERCE). Another platform is added with its driver, not before. Also, D30 retired the partner's self-service connection: today a partner can only <em>view</em> stores that were connected earlier (<code>stores.index</code>, <code>stores.show</code>). The connect, update, rotate and disconnect Actions, the jobs, the webhook endpoint and the scheduler all still exist and are tested, but no route currently calls the connect, test, update, rotate or disconnect Actions (I grepped <code>app/</code>; only the Actions' own classes, <code>SyncExternalStore</code> and tests reference them).</p></div>
 
     <h2>Purpose</h2>
-    <p>Partners may run their own shop on a platform other than Feriwala's storefront and want its orders next to their Feriwala orders in the Owner Panel (D29). Four decisions settle the design:</p>
+    <p>Partners may run their own shop on a platform other than Banij's storefront and want its orders next to their Banij orders in the Owner Panel (D29). Four decisions settle the design:</p>
     <ol>
-        <li><strong>A separate, read-only mirror.</strong> External orders live in their own tables (<code>external_orders</code>, <code>external_order_items</code>, <code>external_order_events</code>, <code>external_customers</code>), never in <code>orders</code>, which is bound to Feriwala's catalogue, status machine, stock, payment and earnings workflows.</li>
-        <li><strong>The store is the source of truth.</strong> Feriwala records what the store reports and changes nothing there. Feriwala's own status vocabulary is never applied to these orders.</li>
-        <li><strong>Partner-merchant, no Feriwala money path.</strong> The partner collects payment and fulfils. Amounts are stored for display; no payment, wallet, ledger, commission, settlement, refund or fulfilment row is ever written.</li>
+        <li><strong>A separate, read-only mirror.</strong> External orders live in their own tables (<code>external_orders</code>, <code>external_order_items</code>, <code>external_order_events</code>, <code>external_customers</code>), never in <code>orders</code>, which is bound to Banij's catalogue, status machine, stock, payment and earnings workflows.</li>
+        <li><strong>The store is the source of truth.</strong> Banij records what the store reports and changes nothing there. Banij's own status vocabulary is never applied to these orders.</li>
+        <li><strong>Partner-merchant, no Banij money path.</strong> The partner collects payment and fulfils. Amounts are stored for display; no payment, wallet, ledger, commission, settlement, refund or fulfilment row is ever written.</li>
         <li><strong>A package feature with a per-package limit.</strong> <code>PackageFeature::ExternalStoreAccess</code> (<code>external_store_access</code>) and <code>PackageFeature::ExternalStoreLimit</code> (<code>external_store_limit</code>), off and zero by default.</li>
     </ol>
-    <p>Who uses it: the <strong>partner</strong> (account holder with <code>AccountPermission::ManageStores</code>, value <code>store:manage</code>) views stores; the <strong>system</strong> syncs and receives webhooks; <strong>platform staff</strong> have no ability here by design, since they have no reason to hold a partner's store keys. Decisions: D29, amended by D30 (self-service connection retired). D11 still holds: an external store is never given ERP credentials; Feriwala calls it. D12 still holds for every Feriwala order source.</p>
+    <p>Who uses it: the <strong>partner</strong> (account holder with <code>AccountPermission::ManageStores</code>, value <code>store:manage</code>) views stores; the <strong>system</strong> syncs and receives webhooks; <strong>platform staff</strong> have no ability here by design, since they have no reason to hold a partner's store keys. Decisions: D29, amended by D30 (self-service connection retired). D11 still holds: an external store is never given ERP credentials; Banij calls it. D12 still holds for every Banij order source.</p>
 
-    <div class="callout callout-rule"><p><strong>Rule.</strong> No Feriwala money path for an external order. It never creates a payment, wallet or ledger row, never touches stock, and is never deleted (a database trigger refuses it). Its history is append-only and an older copy never overwrites a newer one.</p></div>
+    <div class="callout callout-rule"><p><strong>Rule.</strong> No Banij money path for an external order. It never creates a payment, wallet or ledger row, never touches stock, and is never deleted (a database trigger refuses it). Its history is append-only and an older copy never overwrites a newer one.</p></div>
 
     <h2>Where it lives</h2>
     <table>
@@ -54,7 +54,7 @@
         <dt>Platform / driver</dt>
         <dd><code>StorePlatform</code> names the platform; its <code>StorePlatformDriver</code> knows how to verify credentials, fetch orders and read webhooks.</dd>
         <dt>Mirror</dt>
-        <dd>The set of <code>external_*</code> tables: a copy of what the store said, not a Feriwala order.</dd>
+        <dd>The set of <code>external_*</code> tables: a copy of what the store said, not a Banij order.</dd>
         <dt>Sync</dt>
         <dd>A pull of orders in two passes, each with its own cursor: new orders (by increasing id) and changed orders (by <code>updated_since</code>).</dd>
         <dt>Deferred notification</dt>
@@ -71,7 +71,7 @@
         <tr><td><code>ExternalStoreStatusChange</code> (<code>external_store_status_history</code>)</td><td>Append-only status history with <code>source</code> (<code>ExternalStoreStatusChangeSource</code>); triggers refuse update and delete; a CHECK requires an actual change.</td></tr>
         <tr><td><code>ExternalCustomer</code> (<code>external_customers</code>)</td><td>Known <em>within one store only</em>: unique <code>(external_store_id, identity_key)</code>. Two stores' customers who share a name or phone are two records. <code>name</code>, <code>phone</code>, <code>email</code>, <code>first_order_at</code>, <code>last_order_at</code>.</td></tr>
         <tr><td><code>ExternalOrder</code> (<code>external_orders</code>)</td><td><code>public_id</code>, <code>business_account_id</code>, <code>external_store_id</code>, <code>platform</code>, <code>external_id</code> and <code>order_number</code> (each unique per store), <code>source_status</code> and <code>payment_status</code> (the store's own words, as text), <code>payment_method</code>, snapshots <code>customer</code>, <code>shipping_address</code>, <code>billing_address</code>, <code>currency_code</code>, Money columns <code>subtotal</code>, <code>discount</code>, <code>shipping_total</code>, <code>tax</code>, <code>total</code>, <code>paid_total</code>, <code>coupon_code</code>, <code>note</code>, <code>cancel_reason</code>, <code>placed_at</code>, <code>source_updated_at</code>, <code>last_synced_at</code>. Triggers force the order to match its store's account and platform and its customer's store, and refuse deletion.</td></tr>
-        <tr><td><code>ExternalOrderItem</code> (<code>external_order_items</code>)</td><td>The store's snapshot of a line: <code>line_number</code> (unique per order), <code>external_product_id</code>, <code>sku</code>, <code>name</code>, <code>variant_label</code>, <code>quantity</code> (CHECK positive), <code>unit_price</code>, <code>line_total</code>. Points at the store's product, never a Feriwala one. Not rewritten after import.</td></tr>
+        <tr><td><code>ExternalOrderItem</code> (<code>external_order_items</code>)</td><td>The store's snapshot of a line: <code>line_number</code> (unique per order), <code>external_product_id</code>, <code>sku</code>, <code>name</code>, <code>variant_label</code>, <code>quantity</code> (CHECK positive), <code>unit_price</code>, <code>line_total</code>. Points at the store's product, never a Banij one. Not rewritten after import.</td></tr>
         <tr><td><code>ExternalOrderEvent</code> (<code>external_order_events</code>)</td><td>Append-only history of what the store said: <code>type</code> (<code>imported</code>, <code>status_changed</code>, <code>payment_status_changed</code>, <code>payment_received</code>), <code>source</code> (<code>external_store</code>, <code>system</code>), <code>previous_value</code>, <code>new_value</code>, <code>description</code>, <code>external_event_id</code>, <code>occurred_at</code>, <code>recorded_at</code>. <code>imported</code> carries the state the order was in when first seen, not a made-up history.</td></tr>
         <tr><td><code>ExternalStoreWebhookEvent</code> (<code>external_store_webhook_events</code>)</td><td>Unique <code>(external_store_id, event_id)</code>. <code>event</code> (first 64 characters), <code>state</code> (<code>ExternalWebhookState</code>), <code>payload</code>, <code>attempts</code>, <code>duplicate_count</code>, <code>error</code>, <code>received_at</code>, <code>processed_at</code>, <code>last_duplicate_at</code>.</td></tr>
         </tbody>
@@ -151,7 +151,7 @@
     <p><code>ApplyExternalStoreWebhook</code> then reads the notification through the driver: an <em>order</em> event goes through <code>RecordExternalOrder</code> (the same idempotent path a sync uses, so a webhook and a sync can never write an order twice); a <em>payment</em> confirmation is recorded as a <code>payment_received</code> event and updates <code>paid_total</code> and <code>payment_status</code> to <code>paid</code> (the store's own account of its payment); anything else is ignored. After success the stored payload is cleared because it held customer details. A deferred event is never applied late: once the order exists it is closed as processed.</p>
 
     <h3>Unified orders</h3>
-    <p>"All orders" for a partner lists website, external and wholesale orders in one place (<code>orders.index</code>), and an external row opens <code>orders.external.show</code>, which renders the mirror with <code>ExternalOrderStatusDisplay::label()</code> (the store's word, translated where Feriwala recognises it, otherwise shown as written) and an <code>OrderTimeline</code> built from the order's events. External customers appear in the customer directory (<code>CustomerDirectory</code>). Nothing maps the store's status onto Feriwala's order statuses.</p>
+    <p>"All orders" for a partner lists website, external and wholesale orders in one place (<code>orders.index</code>), and an external row opens <code>orders.external.show</code>, which renders the mirror with <code>ExternalOrderStatusDisplay::label()</code> (the store's word, translated where Banij recognises it, otherwise shown as written) and an <code>OrderTimeline</code> built from the order's events. External customers appear in the customer directory (<code>CustomerDirectory</code>). Nothing maps the store's status onto Banij's order statuses.</p>
 
     <h2>Entry points</h2>
     <table>
@@ -199,7 +199,7 @@
         <li><strong>Disconnect keeps orders.</strong> Credentials and the webhook secret are forgotten, so a notification signed with the old secret is refused from then on; reconnecting starts again from <code>pending</code> and resumes from where the cursors left off.</li>
         <li><code>RotateExternalStoreWebhookSecret</code> has no grace window (unlike the Website module): the old secret stops working immediately.</li>
         <li>Entitlement lapse does not delete anything: syncing simply stops until the package includes stores again, and the scheduled round skips such accounts.</li>
-        <li>Unlike a partner <em>website</em> (<a href="website.html">Website</a>), an external store holds no Feriwala credential and has no storefront API surface.</li>
+        <li>Unlike a partner <em>website</em> (<a href="website.html">Website</a>), an external store holds no Banij credential and has no storefront API surface.</li>
     </ul>
 
     <h2>How to&hellip;</h2>
@@ -237,7 +237,7 @@ vendor/bin/pest --group=external-store</code></pre>
     <h2>Related modules</h2>
     <ul>
         <li><a href="../integrations/overview.html">Integrations</a>: the store driver layer and the outbound guard.</li>
-        <li><a href="website.html">Website</a>: Feriwala-hosted storefronts, the opposite arrangement.</li>
+        <li><a href="website.html">Website</a>: Banij-hosted storefronts, the opposite arrangement.</li>
         <li><a href="order.html">Order</a>, <a href="package.html">Package</a>, <a href="account.html">Account</a>, <a href="audit.html">Audit</a>.</li>
     </ul>
 </main>

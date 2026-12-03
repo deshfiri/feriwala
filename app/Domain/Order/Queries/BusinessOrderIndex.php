@@ -21,9 +21,9 @@ use stdClass;
  *
  * A read across three kinds that stay what they are:
  *
- *   - **website** — orders its Feriwala-hosted websites took (Feriwala is the
+ *   - **website** — orders its Banij-hosted websites took (Banij is the
  *     merchant of record, D12);
- *   - **wholesale** — what the business bought from Feriwala;
+ *   - **wholesale** — what the business bought from Banij;
  *   - **external** — the mirror of orders its own stores took elsewhere (D29).
  *
  * Nothing is merged or converted: each row keeps its kind, its own status

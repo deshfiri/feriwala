@@ -8,7 +8,7 @@ return [
 
     'mobile' => [
         'title' => 'Mobile number verification',
-        'description' => 'Required by default (§5.1). Switching this off removes the step entirely — nobody is left waiting on a code they cannot receive.',
+        'description' => 'Required by default. Switching this off removes the step entirely — nobody is left waiting on a code they cannot receive.',
         'enabled' => 'Require mobile number verification',
         'off_notice' => 'Mobile verification is switched off. New registrations skip this step and move straight to the next one.',
     ],

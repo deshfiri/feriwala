@@ -140,7 +140,7 @@ it('generates a webhook secret for the website\'s own address, whatever its DNS 
     $this->actingAs(testPlatformStaff(PlatformRole::SuperAdmin))
         ->postJson(route('admin.websites.webhook.rotate', $this->website->public_id))
         ->assertOk()
-        ->assertJsonPath('url', 'https://bivaluxebd.com/webhooks/feriwala');
+        ->assertJsonPath('url', 'https://bivaluxebd.com/webhooks/banij-api');
 });
 
 it('still asks an administrator for an https address', function () {
@@ -165,4 +165,16 @@ it('still accepts a public HTTPS address on the standard port', function () {
     $result = app(ManageWebhookEndpoint::class)->configure($this->website, $this->account->owner, 'https://shop.example.com:443/feriwala/webhooks');
 
     expect($result['endpoint']->url)->toBe('https://shop.example.com:443/feriwala/webhooks');
+});
+
+it('leaves every endpoint already registered exactly where it is, so live storefronts keep receiving', function () {
+    webhookRefusalNoDns();
+
+    // A storefront connected before the move, still answering only the old address.
+    $live = app(ManageWebhookEndpoint::class)->configure($this->website, $this->account->owner, 'https://dascart.com/webhooks/feriwala', acceptUnresolved: true)['endpoint'];
+
+    $this->artisan('migrate')->assertSuccessful();
+
+    expect($live->refresh()->url)->toBe('https://dascart.com/webhooks/feriwala')
+        ->and(ConnectStore::WEBHOOK_PATH)->toBe('/webhooks/banij-api');
 });

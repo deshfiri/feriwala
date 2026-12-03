@@ -78,7 +78,7 @@ return [
         'nationality' => 'Nationality',
         'date_of_birth' => 'Date of birth',
         'address' => 'Residential address',
-        'detailed_address' => 'House, road and area',
+        'detailed_address' => 'House and road',
         'postcode' => 'Postcode',
         'line_1' => 'Address line 1',
         'line_2' => 'Address line 2 (optional)',

@@ -2,7 +2,6 @@
 
 return [
     'store_orders' => 'স্টোর অর্ডার',
-    'delivery_charges' => 'ডেলিভারি চার্জ',
     'cases' => 'ফেরত, বদল ও ক্ষতি',
     'returns_exchanges' => 'ফেরত ও বদল',
     'my_damages' => 'আমার ক্ষতিগ্রস্ত পণ্য',
@@ -63,6 +62,8 @@ return [
     'returns' => 'ফেরত',
     'partner_websites' => 'পার্টনার ওয়েবসাইট',
     'website_pricing' => 'ওয়েবসাইট মূল্য',
+    'storefront_policies' => 'স্টোরফ্রন্ট নীতিমালা',
+    'marketing_tracking' => 'মার্কেটিং ও ট্র্যাকিং',
     'referral_settings' => 'পার্টনার নেটওয়ার্ক সেটিংস',
     'referral_commissions' => 'পার্টনার নেটওয়ার্ক কমিশন',
     'referral_chains' => 'পার্টনার নেটওয়ার্ক চেইন',
@@ -80,7 +81,7 @@ return [
     'roles' => 'ভূমিকা ও অনুমতি',
     'platform_staff' => 'প্ল্যাটফর্ম স্টাফ',
     'activity_log' => 'কার্যকলাপের লগ',
-    'sms' => 'এসএমএস',
+    'sms' => 'এসএমএস ও ইমেইল',
     'steadfast' => 'স্টেডফাস্ট কুরিয়ার',
     'branding' => 'ব্র্যান্ডিং',
     'storage_settings' => 'স্টোরেজ (R2)',
@@ -107,6 +108,7 @@ return [
     'supplier_withdrawals' => 'সাপ্লায়ার উত্তোলন',
     'shipments' => 'শিপমেন্ট',
     'delivery_settings' => 'ডেলিভারি সেটিংস',
+    'fraud_protection' => 'প্রতারণা সুরক্ষা',
     'sourcing_groups' => 'সোর্সিং গ্রুপ',
     'add_account' => 'পার্টনার যোগ করুন',
     'add_supplier' => 'সরবরাহকারী যোগ করুন',

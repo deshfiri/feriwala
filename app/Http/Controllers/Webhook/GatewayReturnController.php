@@ -10,6 +10,7 @@ use App\Domain\Billing\PartnerGatewayResolver;
 use App\Domain\Billing\Queries\ResolveNotifiedPayment;
 use App\Domain\Order\Enums\OrderSource;
 use App\Domain\Order\Models\Order;
+use App\Domain\Order\WebsiteOrderLanding;
 use App\Domain\Website\WebsiteAddresses;
 use App\Http\Controllers\Controller;
 use App\Integrations\Payment\Data\GatewayCapability;
@@ -22,7 +23,7 @@ use Throwable;
 /**
  * A gateway posting the payer's browser back to us (§26.4, §36).
  *
- * SSLCommerz and aamarPay return the person by a form POST from their own site.
+ * SSLCommerz returns the person by a form POST from its own site.
  * That request carries no session cookie (the cookie is `SameSite=Lax`) and no
  * CSRF token, so it cannot reach the signed-in return pages. It lands here
  * instead — **outside the web middleware entirely**: no session is started, no
@@ -103,7 +104,7 @@ class GatewayReturnController extends Controller
     /**
      * A website's customer coming back from the gateway (contract §6.1, D12).
      *
-     * Feriwala owns the gateway, so the customer returns here — and is sent on
+     * Banij owns the gateway, so the customer returns here — and is sent on
      * to the storefront they came from, to the address that shop asked for when
      * it submitted the order, or its home page. **Only ever to that shop**: the
      * address was checked when the order was taken and is checked again here,
@@ -150,29 +151,7 @@ class GatewayReturnController extends Controller
      */
     protected function storefrontLanding(?Order $order, string $event): string
     {
-        $website = $order?->website;
-
-        if ($website === null) {
-            return url('/');
-        }
-
-        $landing = $order->storefront_return_url;
-
-        if ($landing === null || ! $this->addresses->allows($website, $landing)) {
-            $landing = $this->addresses->home($website);
-        }
-
-        // A closed website has nowhere to send its customer but here.
-        if ($landing === null) {
-            return url('/');
-        }
-
-        $separator = str_contains($landing, '?') ? '&' : '?';
-
-        return $landing.$separator.http_build_query([
-            'order' => $order->public_id,
-            'payment' => $event,
-        ]);
+        return app(WebsiteOrderLanding::class)->for($order, $event);
     }
 
     /**

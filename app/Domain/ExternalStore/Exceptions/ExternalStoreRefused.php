@@ -33,7 +33,7 @@ class ExternalStoreRefused extends RuntimeException
     }
 
     /**
-     * Connected to a live Feriwala account already — this one or another.
+     * Connected to a live Banij account already — this one or another.
      * Which one is not said.
      */
     public static function alreadyConnected(): self

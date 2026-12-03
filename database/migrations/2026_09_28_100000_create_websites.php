@@ -20,7 +20,7 @@ use Illuminate\Support\Facades\Schema;
  * screen renders: a fee rule that changes next month must not rewrite what a
  * partner was told their website would cost (§9).
  *
- * The address is split in two on purpose. `subdomain` is the one Feriwala
+ * The address is split in two on purpose. `subdomain` is the one Banij
  * always provides and can therefore guarantee is unique; `domain` is the
  * partner's own, may be absent for a long time, and is provisioned by hand
  * (D9). Both are lowercase by constraint, so two rows cannot differ by case
@@ -82,7 +82,7 @@ return new class extends Migration
 
             /*
              * Payment and shipping configuration (§16.2). Payment is a set of
-             * switches over Feriwala's own gateways and never a credential: the
+             * switches over Banij's own gateways and never a credential: the
              * platform is merchant of record and a partner holds no gateway
              * account of its own (D12).
              */

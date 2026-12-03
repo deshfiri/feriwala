@@ -10,15 +10,20 @@ use App\Domain\Notification\Actions\SendTestSms;
 use App\Domain\Notification\Actions\ToggleSmsEvent;
 use App\Domain\Notification\Enums\SmsEvent;
 use App\Domain\Notification\Enums\SmsStatus;
+use App\Domain\Notification\MailSettings;
 use App\Domain\Notification\Models\SmsMessageRecord;
 use App\Domain\Notification\Policies\SmsSettingsPolicy;
 use App\Domain\Notification\SmsEventSwitch;
+use App\Domain\Notification\Website\SmsPricing;
 use App\Domain\Website\Actions\ConfigureCheckoutVerificationPolicy;
 use App\Domain\Website\CheckoutVerification;
 use App\Http\Controllers\Controller;
 use App\Integrations\Sms\Exceptions\SmsProviderUnavailable;
 use App\Integrations\Sms\SmsProviderManager;
 use App\Models\User;
+use App\Support\Money\Currency;
+use App\Support\Money\DecimalAmount;
+use App\Support\Money\Rules\DecimalAmountRule;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
@@ -30,9 +35,7 @@ use InvalidArgumentException;
 /**
  * SMS: whether it is on, and who carries it (§30).
  *
- * Every provider §30.1 names is listed, including the ones with no driver yet —
- * "why is Twilio not an option" is answered by seeing it marked as not built,
- * not by its absence.
+ * Every configured provider is listed, with whether it is built and ready.
  *
  * No provider credential is ever sent to the browser: the screen reports
  * whether a credential is present and the *names* of the ones that are not;
@@ -105,8 +108,89 @@ class SmsController extends Controller
              */
             'events' => $this->eventRows(),
 
+            // What one website SMS costs its owner, and Banij's SMTP server (D42).
+            'website_sms_price' => app(SmsPricing::class)->perSms()->jsonSerialize(),
+            'mail' => app(MailSettings::class)->summary(),
+
             'can' => ['manage' => SmsSettingsPolicy::canManage($actor)],
         ]);
+    }
+
+    /**
+     * What one website SMS (per part) costs its owner (D42). ৳0 charges nothing.
+     */
+    public function updateWebsitePrice(Request $request, SmsPricing $pricing): RedirectResponse
+    {
+        $actor = $this->actor($request);
+
+        abort_unless(SmsSettingsPolicy::canManage($actor), 403);
+
+        $validated = $request->validate([
+            'price' => ['required', new DecimalAmountRule(Currency::BDT)],
+        ]);
+
+        $pricing->set($actor, DecimalAmount::parse((string) $validated['price'], Currency::BDT));
+
+        Inertia::flash('toast', ['type' => 'success', 'message' => __('messaging.price.saved')]);
+
+        return back();
+    }
+
+    /**
+     * Banij's SMTP server for every email (D42). The password is write-only:
+     * an empty field keeps the one saved.
+     */
+    public function updateMail(Request $request, MailSettings $mail): RedirectResponse
+    {
+        $actor = $this->actor($request);
+
+        abort_unless(SmsSettingsPolicy::canManage($actor), 403);
+
+        $validated = $request->validate([
+            'enabled' => ['required', 'boolean'],
+            'host' => ['required_if_accepted:enabled', 'nullable', 'string', 'max:255', 'regex:/^[A-Za-z0-9.-]+$/'],
+            'port' => ['required_if_accepted:enabled', 'nullable', 'integer', 'between:1,65535'],
+            'encryption' => ['required', Rule::in(MailSettings::ENCRYPTIONS)],
+            'username' => ['nullable', 'string', 'max:255'],
+            'password' => ['nullable', 'string', 'max:255'],
+            'from_address' => ['required_if_accepted:enabled', 'nullable', 'email', 'max:255'],
+            'from_name' => ['nullable', 'string', 'max:120'],
+        ]);
+
+        $mail->save($actor, [
+            'enabled' => (bool) $validated['enabled'],
+            'host' => (string) ($validated['host'] ?? ''),
+            'port' => (int) ($validated['port'] ?? 587),
+            'encryption' => (string) $validated['encryption'],
+            'username' => $validated['username'] ?? null,
+            'password' => $validated['password'] ?? null,
+            'from_address' => (string) ($validated['from_address'] ?? ''),
+            'from_name' => $validated['from_name'] ?? null,
+        ]);
+
+        Inertia::flash('toast', ['type' => 'success', 'message' => __('messaging.mail.saved')]);
+
+        return back();
+    }
+
+    /** One test email through the saved SMTP settings. */
+    public function testMail(Request $request, MailSettings $mail): RedirectResponse
+    {
+        $actor = $this->actor($request);
+
+        abort_unless(SmsSettingsPolicy::canManage($actor), 403);
+
+        $validated = $request->validate(['test_email' => ['required', 'email', 'max:255']]);
+
+        $error = $mail->sendTest((string) $validated['test_email']);
+
+        if ($error !== null) {
+            throw ValidationException::withMessages(['mail' => __('messaging.mail.test_failed', ['error' => $error])]);
+        }
+
+        Inertia::flash('toast', ['type' => 'success', 'message' => __('messaging.mail.test_sent', ['email' => $validated['test_email']])]);
+
+        return back();
     }
 
     /**

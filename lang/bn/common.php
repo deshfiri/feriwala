@@ -14,7 +14,16 @@ return [
         'description' => 'এই কাজটি সহজে ফেরানো নাও যেতে পারে। এগিয়ে যেতে নিশ্চিত হলে তবেই নিশ্চিত করুন।',
     ],
 
+    /* How a closed settings card reads what is saved. */
+    'saved' => [
+        'on' => 'চালু',
+        'off' => 'বন্ধ',
+        'not_set' => 'সেট করা নেই',
+        'set' => 'সংরক্ষিত',
+    ],
+
     'actions' => [
+        'add' => 'যোগ করুন',
         'save' => 'সংরক্ষণ করুন',
         'cancel' => 'বাতিল',
         'confirm' => 'নিশ্চিত করুন',

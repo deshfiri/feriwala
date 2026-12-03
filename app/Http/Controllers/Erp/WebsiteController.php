@@ -3,11 +3,11 @@
 namespace App\Http\Controllers\Erp;
 
 use App\Concerns\ResolvesBusinessAccount;
+use App\Concerns\ScopesWebsiteRoutes;
 use App\Domain\Account\Models\BusinessAccount;
 use App\Domain\Wallet\DepositGuard;
 use App\Domain\Website\Actions\AllocatePackageWebsite;
 use App\Domain\Website\Actions\MoveWebsiteStatus;
-use App\Domain\Website\Actions\RenewWebsiteService;
 use App\Domain\Website\Actions\RequestWebsite;
 use App\Domain\Website\Actions\SettleWebsiteCharge;
 use App\Domain\Website\Enums\WebsiteStatus;
@@ -16,8 +16,6 @@ use App\Domain\Website\Exceptions\WebsiteRefused;
 use App\Domain\Website\LocalAddress;
 use App\Domain\Website\Models\Website;
 use App\Domain\Website\Models\WebsiteCharge;
-use App\Domain\Website\Models\WebsiteDomain;
-use App\Domain\Website\Models\WebsiteHosting;
 use App\Domain\Website\Queries\WebsiteOverview;
 use App\Domain\Website\RequestedAddress;
 use App\Http\Controllers\Controller;
@@ -48,7 +46,7 @@ use Inertia\Response;
  */
 class WebsiteController extends Controller
 {
-    use ResolvesBusinessAccount;
+    use ResolvesBusinessAccount, ScopesWebsiteRoutes;
 
     public function __construct(
         protected WebsiteOverview $overview,
@@ -131,7 +129,7 @@ class WebsiteController extends Controller
             }
 
             if (RequestedAddress::isPlainLabel($address)) {
-                // A plain label is the one Feriwala hosts: it must be free.
+                // A plain label is the one Banij hosts: it must be free.
                 $validated = validator(
                     ['name' => $request->input('name'), 'subdomain' => $address],
                     [
@@ -182,6 +180,8 @@ class WebsiteController extends Controller
 
         return Inertia::render('websites/show', [
             'website' => $this->overview->detail($record),
+            'figures' => $person->can('manage', $record) ? $this->overview->figures($record) : null,
+            'time_left' => $this->overview->timeLeft($record, $this->overview->allocationOf($record)),
             'wallet' => $this->walletFigures($record->businessAccount),
             'can' => [
                 'pay' => $person->can('pay', $record),
@@ -215,65 +215,7 @@ class WebsiteController extends Controller
 
         Inertia::flash('toast', ['type' => 'success', 'message' => __('website.flash.charge_paid')]);
 
-        return to_route('websites.show', $record->public_id);
-    }
-
-    /**
-     * Buy another term of the domain (§41, P5-11).
-     */
-    public function renewDomain(
-        Request $request,
-        string $website,
-        int $domain,
-        RenewWebsiteService $renew,
-    ): RedirectResponse {
-        $record = $this->websiteFor($request, $website);
-
-        Gate::authorize('pay', $record);
-
-        /** @var WebsiteDomain|null $registration */
-        $registration = WebsiteDomain::query()->where('website_id', $record->id)->find($domain);
-
-        abort_if($registration === null, 404);
-
-        $this->attempt(fn () => $renew->renewDomain(
-            $registration,
-            $this->person($request),
-            (int) config('website.term_months', 12),
-        ));
-
-        Inertia::flash('toast', ['type' => 'success', 'message' => __('website.flash.renewed')]);
-
-        return to_route('websites.show', $record->public_id);
-    }
-
-    /**
-     * Buy another term of hosting (§41, P5-11).
-     */
-    public function renewHosting(
-        Request $request,
-        string $website,
-        int $hosting,
-        RenewWebsiteService $renew,
-    ): RedirectResponse {
-        $record = $this->websiteFor($request, $website);
-
-        Gate::authorize('pay', $record);
-
-        /** @var WebsiteHosting|null $term */
-        $term = WebsiteHosting::query()->where('website_id', $record->id)->find($hosting);
-
-        abort_if($term === null, 404);
-
-        $this->attempt(fn () => $renew->renewHosting(
-            $term,
-            $this->person($request),
-            (int) config('website.term_months', 12),
-        ));
-
-        Inertia::flash('toast', ['type' => 'success', 'message' => __('website.flash.renewed')]);
-
-        return to_route('websites.show', $record->public_id);
+        return $this->toSection($request, 'websites.show', $record->public_id);
     }
 
     /**
@@ -319,7 +261,7 @@ class WebsiteController extends Controller
             'message' => $enabled ? __('website.flash.maintenance_on') : __('website.flash.maintenance_off'),
         ]);
 
-        return to_route('websites.show', $record->public_id);
+        return $this->toSection($request, 'websites.show', $record->public_id);
     }
 
     /**

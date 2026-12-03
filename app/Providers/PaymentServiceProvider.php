@@ -49,5 +49,12 @@ class PaymentServiceProvider extends ServiceProvider
             return Limit::perMinute((int) config('payment.return_rate_limit', 30))
                 ->by('return|'.$request->ip());
         });
+
+        // A customer opening a payment hub link (D41): a few opens a minute is
+        // a real person; more is somebody trying tokens.
+        RateLimiter::for('payment-links', function (Request $request) {
+            return Limit::perMinute((int) config('payment.storefront_hub.link_rate_limit', 20))
+                ->by('pay-link|'.$request->ip());
+        });
     }
 }

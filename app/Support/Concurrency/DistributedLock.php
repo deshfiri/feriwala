@@ -13,7 +13,7 @@ use RuntimeException;
 /**
  * Named locks shared across every application server (requirements.txt §38, §40).
  *
- * Feriwala runs stateless app servers behind a load balancer, so a PHP-level or
+ * Banij runs stateless app servers behind a load balancer, so a PHP-level or
  * per-process guard proves nothing — two requests racing to debit the same wallet
  * may be on different machines entirely. These locks live in Redis, on a database
  * kept separate from the cache so that clearing the cache cannot drop a lock that
@@ -108,7 +108,7 @@ class DistributedLock
         if (! $store instanceof LockProvider) {
             throw new RuntimeException(sprintf(
                 'The configured cache store [%s] cannot provide locks. '
-                .'Feriwala requires a lock-capable store (Redis) for financial and stock operations.',
+                .'Banij requires a lock-capable store (Redis) for financial and stock operations.',
                 $store::class,
             ));
         }

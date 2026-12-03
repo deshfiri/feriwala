@@ -36,6 +36,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
  * @property Money|null $selling_amount
  * @property Money|null $cost_amount
  * @property Money|null $profit_amount
+ * @property int $formula_version the profit formula it was worked out under (see StorefrontProfitCalculator)
  * @property Money $released_amount
  * @property Money $topped_up_amount top-ups paid after the first credit, summed
  * @property Money $reversed_amount

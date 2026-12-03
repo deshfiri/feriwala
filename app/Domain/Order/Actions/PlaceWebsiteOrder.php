@@ -19,6 +19,7 @@ use App\Domain\Inventory\Queries\PartnerStockAvailability;
 use App\Domain\Inventory\Queries\PartnerStockSingleWarehouse;
 use App\Domain\Inventory\ReservationWindows;
 use App\Domain\Inventory\StockReservations;
+use App\Domain\Order\Data\WebsiteCouponClaim;
 use App\Domain\Order\Data\WebsiteOrderLine;
 use App\Domain\Order\Data\WebsiteOrderPaymentQuote;
 use App\Domain\Order\Data\WebsiteOrderQuote;
@@ -32,6 +33,7 @@ use App\Domain\Order\Models\OrderItem;
 use App\Domain\Order\Queries\PriceWebsiteOrder;
 use App\Domain\Order\WebsiteCheckoutRules;
 use App\Domain\Package\Entitlements;
+use App\Domain\Risk\Actions\ProtectWebsiteOrder;
 use App\Domain\Website\Actions\RecordWebsiteCustomer;
 use App\Domain\Website\CheckoutVerification;
 use App\Domain\Website\Models\Website;
@@ -55,7 +57,7 @@ use Throwable;
  *
  * **Nothing the storefront sends is trusted but what it bought.** The ERP prices
  * the order itself and refuses a claim that differs by a single poisha; a
- * payment the storefront calls paid is refused outright, because Feriwala is
+ * payment the storefront calls paid is refused outright, because Banij is
  * merchant of record and opens the payment itself (D12).
  *
  * Under a lock on the storefront's own reference, in one transaction:
@@ -102,6 +104,7 @@ class PlaceWebsiteOrder
         protected RecordPaymentLog $paymentLogs,
         protected PartnerStockSingleWarehouse $singleWarehouse,
         protected PartnerLotWarehouseScope $lotScope,
+        protected ProtectWebsiteOrder $protection,
     ) {}
 
     /**
@@ -114,8 +117,9 @@ class PlaceWebsiteOrder
         /*
          * The checkout rules every storefront path shares — the advisory quote
          * asks the same ones (P2): the website takes orders (an outstanding KYC
-         * re-verification answers exactly as a paused shop does, §7.4), what
-         * it may say about payment (D12), and no coupons.
+         * re-verification answers exactly as a paused shop does, §7.4), and
+         * what it may say about payment (D12). A coupon is checked when the
+         * order is priced (D44).
          */
         $this->rules->assertAcceptingOrders($website);
         $this->rules->assertPaymentRequest(
@@ -124,7 +128,6 @@ class PlaceWebsiteOrder
             $submission->claimedPaymentStatus,
             $submission->returnUrl,
         );
-        $this->rules->assertNoCoupon($submission->couponCode);
 
         try {
             return $this->lock->run(
@@ -178,24 +181,9 @@ class PlaceWebsiteOrder
         }
 
         try {
-            // Priced again inside the transaction that writes the order: the
-            // products, the quantity, the delivery address's district and the
-            // delivery rate in force (D37) are the ones the order is written
-            // with, and a claim that no longer matches them is refused with the
-            // fresh figures, never placed at a different amount.
-            $order = $this->database->transaction(function () use ($website, $submission, $key) {
-                $quote = $this->authoritativeQuote($website, $submission);
-
-                return $this->write($website, $submission, $quote, $key);
-            });
-
-            // The customer is asked to confirm only once the order is real —
-            // and only where the shop (or the platform) asks for a code at all.
-            if ($submission->isCashOnDelivery() && ! $this->verification->requiredFor($website)) {
-                $order = $this->codConfirmation->withoutCode($order)->refresh()->load(['items', 'payment']);
-            } else {
-                $this->askForConfirmation($order, $submission);
-            }
+            // Fraud protection's word before anything is written (D47). A retry
+            // of an order already taken was answered above and is never refused.
+            return $this->protection->around($website, $submission, fn () => [$this->take($website, $submission, $key), true]);
         } catch (UniqueConstraintViolationException $exception) {
             // A racing submission of the same order won. Its order is the answer.
             $existing = $this->existingFor($website, $submission->reference);
@@ -208,8 +196,38 @@ class PlaceWebsiteOrder
                 ? [$existing, false]
                 : throw WebsiteOrderRefused::duplicate($existing);
         }
+    }
 
-        return [$order, true];
+    /**
+     * Write the order, look at how risky it is, and ask its customer to confirm it.
+     *
+     * @throws WebsiteOrderRefused
+     */
+    protected function take(Website $website, WebsiteOrderSubmission $submission, string $key): Order
+    {
+        // Priced again inside the transaction that writes the order: the
+        // products, the quantity, the delivery address's district and the
+        // delivery rate in force (D37) are the ones the order is written
+        // with, and a claim that no longer matches them is refused with the
+        // fresh figures, never placed at a different amount.
+        $order = $this->database->transaction(function () use ($website, $submission, $key) {
+            $quote = $this->authoritativeQuote($website, $submission);
+
+            return $this->write($website, $submission, $quote, $key);
+        });
+
+        // Looked at before it can be confirmed, so a risky one waits for a person.
+        $this->protection->assess($order, $submission);
+
+        // The customer is asked to confirm only once the order is real —
+        // and only where the shop (or the platform) asks for a code at all.
+        if ($submission->isCashOnDelivery() && ! $this->verification->requiredFor($website)) {
+            $order = $this->codConfirmation->withoutCode($order)->refresh()->load(['items', 'payment']);
+        } else {
+            $this->askForConfirmation($order, $submission);
+        }
+
+        return $order;
     }
 
     /**
@@ -224,7 +242,14 @@ class PlaceWebsiteOrder
      */
     protected function authoritativeQuote(Website $website, WebsiteOrderSubmission $submission): WebsiteOrderQuote
     {
-        $quote = $this->pricing->quote($website, $submission->items, null, $submission->sellerDiscount, $submission->deliveryLocation);
+        $quote = $this->pricing->quote(
+            $website,
+            $submission->items,
+            null,
+            $submission->sellerDiscount,
+            $submission->deliveryLocation,
+            WebsiteCouponClaim::from($submission->couponCode, $submission->paymentMethod, $submission->customer->mobile, lock: true),
+        );
 
         if (! $quote->isDeliveryPriced()) {
             throw WebsiteOrderRefused::fromDeliveryCharge(DeliveryChargeRefused::addressUnresolved());
@@ -264,6 +289,9 @@ class PlaceWebsiteOrder
         $order = $this->createOrder($website, $customer, $submission, $quote, $payment, $key);
 
         $payment->payable()->associate($order);
+
+        // The order is the use: cancelling it gives the use back (D44).
+        $quote->coupon?->uses()->create(['order_id' => $order->id, 'website_customer_id' => $customer->id]);
 
         $nonConditional = $account->isNonConditional();
 
@@ -305,7 +333,7 @@ class PlaceWebsiteOrder
             ])->save();
 
             if ($choice->fallbackReason !== null) {
-                // Why a Storefront that has its own gateway used Feriwala's. A
+                // Why a Storefront that has its own gateway used Banij's. A
                 // name from a fixed list and the provider's name: nothing else.
                 $this->paymentLogs->handle(
                     gateway: $choice->gateway,
@@ -373,12 +401,14 @@ class PlaceWebsiteOrder
             'currency_code' => $quote->currency->value,
             'subtotal' => $quote->subtotal,
             'discount' => $quote->discount,
+            'coupon_code' => $quote->coupon?->code,
             'delivery' => $quote->delivery,
             // How the delivery charge was arrived at, frozen (D37): a later
             // change to a rate never reaches an order already placed.
             'delivery_area' => $quote->deliveryCharge?->area->value,
             'delivery_district_id' => $quote->deliveryCharge?->district->id,
             'delivery_fee_rule_id' => $quote->deliveryCharge?->rule->id,
+            'delivery_breakdown' => $quote->deliveryCharge?->breakdown(),
             'delivery_tax' => $quote->deliveryTax->tax,
             'delivery_tax_mode' => $quote->deliveryTax->mode->value,
             'tax' => $quote->tax->addedTotal(),
@@ -514,7 +544,7 @@ class PlaceWebsiteOrder
                     );
                 } catch (InventoryRefused $refused) {
                     // A Non-Conditional account sells what it never bought: the
-                    // line is filled from central stock, and Feriwala recovers
+                    // line is filled from central stock, and Banij recovers
                     // its cost from the sale's proceeds.
                     if (! $website->businessAccount->isNonConditional()) {
                         throw $refused;
@@ -555,7 +585,7 @@ class PlaceWebsiteOrder
      * the rate in force, the website selection it came from, and the stock held.
      *
      * A Non-Conditional account's line filled from central stock also snapshots
-     * what Feriwala is owed for it: the wholesale price that account would have
+     * what Banij is owed for it: the wholesale price that account would have
      * paid, at this quantity.
      *
      * @param  array<int, StockReservation>  $reservations

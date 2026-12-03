@@ -39,6 +39,8 @@ class AddressResource extends JsonResource
                 'district' => $this->locationOption($this->district),
                 'upazila' => $this->locationOption($this->upazila),
                 'union' => $this->locationOption($this->union),
+                /** The area of the address list; its `id` is what `area_id` takes. Null on an older address. */
+                'area' => $this->area?->toOption(),
             ],
         ];
     }

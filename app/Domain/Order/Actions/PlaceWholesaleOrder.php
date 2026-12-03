@@ -393,7 +393,7 @@ class PlaceWholesaleOrder
                 );
             } catch (SupplierAllocationRefused|InventoryRefused) {
                 // Never named to the buyer: which Supplier, or why its offer
-                // could not serve, is Feriwala's own business (D25).
+                // could not serve, is Banij's own business (D25).
                 if ($this->enforcement->enforced()) {
                     throw OrderRefused::stockUnavailable();
                 }

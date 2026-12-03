@@ -30,9 +30,13 @@ use Illuminate\Database\DatabaseManager;
  *   2. a credential with exactly the storefront scopes is issued — the store id
  *      is its key id, the token its secret;
  *   3. for a real, public address, the webhook endpoint is registered at
- *      `https://<address>/webhooks/feriwala` and its signing secret is returned
+ *      `https://<address>/webhooks/banij-api` and its signing secret is returned
  *      with the rest. Best effort: a storefront that is not reachable yet is
  *      simply connected without it and refreshes its catalogue by cache expiry.
+ *      Stores connected before keep the address they were registered at
+ *      (`/webhook/banij-api`, or `/webhooks/feriwala` before that): it is never
+ *      rewritten, and every storefront answers all three, so a live shop is
+ *      never cut off.
  *
  * Nothing here is new authority: it is the existing credential, domain and
  * webhook actions, called together. One store connection per website; to change
@@ -41,7 +45,7 @@ use Illuminate\Database\DatabaseManager;
 class ConnectStore
 {
     /** The path the storefront receives the ERP's webhooks on. */
-    public const WEBHOOK_PATH = '/webhooks/feriwala';
+    public const WEBHOOK_PATH = '/webhooks/banij-api';
 
     public function __construct(
         protected ManageWebsiteCredentials $credentials,

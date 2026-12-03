@@ -86,11 +86,11 @@ class AuthenticateStorefrontRequest
 
         $now = CarbonImmutable::now();
 
-        if (! $this->timestampIsFresh((string) $request->header(RequestSignature::HEADER_TIMESTAMP, ''), $now)) {
+        if (! $this->timestampIsFresh(RequestSignature::timestampOf($request), $now)) {
             return $this->refuse($request, 'stale_timestamp');
         }
 
-        $nonce = (string) $request->header(RequestSignature::HEADER_NONCE, '');
+        $nonce = RequestSignature::nonceOf($request);
 
         if (preg_match('/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i', $nonce) !== 1) {
             return $this->refuse($request, 'malformed_nonce');

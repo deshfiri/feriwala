@@ -10,7 +10,6 @@ use App\Domain\Order\Models\Order;
 use App\Domain\Package\Enums\PackageFeature;
 use App\Domain\Website\Enums\WebsiteTheme;
 use App\Domain\Website\Models\Website;
-use App\Domain\Website\Models\WebsiteCategory;
 use App\Domain\Website\Models\WebsiteCustomer;
 use App\Domain\Website\Models\WebsiteProduct;
 use App\Models\User;
@@ -196,28 +195,6 @@ describe('products', function () {
     });
 });
 
-describe('categories', function () {
-    it('adds, renames and removes a category on the partner\'s behalf', function () {
-        $this->actingAs($this->admin)
-            ->post(route('admin.websites.categories.store', $this->website->public_id), ['name' => 'Summer'])
-            ->assertSessionHasNoErrors();
-
-        $category = WebsiteCategory::query()->where('website_id', $this->website->id)->firstOrFail();
-
-        $this->actingAs($this->admin)
-            ->patch(route('admin.websites.categories.update', [$this->website->public_id, $category->public_id]), ['name' => 'Winter'])
-            ->assertSessionHasNoErrors();
-
-        expect($category->refresh()->name)->toBe('Winter');
-
-        $this->actingAs($this->admin)
-            ->delete(route('admin.websites.categories.destroy', [$this->website->public_id, $category->public_id]))
-            ->assertSessionHasNoErrors();
-
-        expect(WebsiteCategory::query()->where('website_id', $this->website->id)->count())->toBe(0);
-    });
-});
-
 describe('orders', function () {
     it('opens the platform order list filtered to this one website', function () {
         $other = Website::factory()->forAccount(websiteTestAccount())->active()->create();
@@ -259,7 +236,6 @@ describe('who gets in', function () {
 
         $this->actingAs($owner)->get(route('admin.websites.settings.edit', $id))->assertForbidden();
         $this->actingAs($owner)->get(route('admin.websites.products.index', $id))->assertForbidden();
-        $this->actingAs($owner)->get(route('admin.websites.categories.index', $id))->assertForbidden();
         $this->actingAs($owner)->put(route('admin.websites.settings.update', $id), ['name' => 'Hijacked'])->assertForbidden();
 
         expect($this->website->refresh()->name)->not->toBe('Hijacked');
@@ -272,12 +248,6 @@ describe('who gets in', function () {
 
         $this->actingAs($viewer)->get(route('admin.websites.settings.edit', $id))->assertForbidden();
         $this->actingAs($viewer)->get(route('admin.websites.products.index', $id))->assertForbidden();
-        $this->actingAs($viewer)->get(route('admin.websites.categories.index', $id))->assertForbidden();
-        $this->actingAs($viewer)
-            ->post(route('admin.websites.categories.store', $id), ['name' => 'Summer'])
-            ->assertForbidden();
-
-        expect(WebsiteCategory::query()->count())->toBe(0);
     });
 
     it('answers 404 for a website that does not exist rather than confirming anything', function () {

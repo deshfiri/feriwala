@@ -19,7 +19,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
  * A domain registered for a website, and when it runs out (§16.2, §41, P5-11).
  *
  * Registered by hand (D9), so a row sits in `Pending` from the moment the
- * partner pays until somebody at Feriwala has actually registered it.
+ * partner pays until somebody at Banij has actually registered it.
  *
  * Whether the shared storefront may answer on it is a second, separate state
  * (D30 §3): `routing_status`, moved only through transitionTo(). A domain

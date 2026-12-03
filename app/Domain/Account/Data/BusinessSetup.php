@@ -12,7 +12,7 @@ namespace App\Domain\Account\Data;
 final readonly class BusinessSetup
 {
     /**
-     * @param  array{division_id: int, district_id: int, upazila_id: int, union_id: int|null, detailed_address: string, postcode: string|null}|null  $address
+     * @param  array{division_id: int, district_id: int, upazila_id: int|null, union_id: int|null, area_id?: int|null, detailed_address: string, postcode: string|null}|null  $address
      */
     public function __construct(
         public string $businessName,
