@@ -1732,6 +1732,9 @@ Route::middleware(['auth', 'noindex', 'two-factor'])
          * §21) — three independent axes beside the order's own status, each
          * its own guarded transition map.
          */
+        // One named step at a time, for every order that is not a storefront order (D48).
+        Route::post('orders/{order}/steps/{action}', [OrderController::class, 'advanceStep'])
+            ->name('orders.steps.advance');
         Route::post('orders/{order}/fulfilment-status/advance', [OrderController::class, 'advanceFulfilmentStatus'])
             ->name('orders.fulfilment-status.advance');
         Route::post('orders/{order}/delivery-status/advance', [OrderController::class, 'advanceDeliveryStatus'])

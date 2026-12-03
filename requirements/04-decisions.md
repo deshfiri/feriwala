@@ -2356,3 +2356,16 @@ above. The wholesale base cost and the top-up mechanism from that amendment stan
   one plain sentence with no number, shop or order. Fraud permissions are never given to a business.
 - **Old and new work together.** A storefront from before this sends no visitor details and shows its
   general message when an order is refused. A new storefront on an older Banij sends details that are ignored.
+
+## D48 — One step list for every order (2026-12-03)
+
+**Instructed by the Project Owner on 2026-12-03.**
+
+- Wholesale and every other order that is not a storefront order is moved the way a storefront order
+  is (D34): Pending → Confirmed → Processing → Packing → Packed → Dispatched → Out for delivery →
+  Delivered, one named button for the next step.
+- Each step walks the order's fulfilment or delivery track through the same moves staff made before,
+  one by one, in one transaction, so every rule and consequence stays (dispatch waits for packed goods;
+  Delivered settles supplier payables, the delivery success fee and the reseller's delivered half).
+- A hold, a cancellation, a failed delivery or a return is not a step. Those stay under "Hold, cancel or
+  report a problem", which opens the former track form.

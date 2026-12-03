@@ -126,6 +126,8 @@ return [
         'start_packing' => 'প্যাকিং শুরু করুন',
         'mark_packed' => 'প্যাক সম্পন্ন',
         'dispatch' => 'অর্ডার পাঠান',
+        'out_for_delivery' => 'ডেলিভারির জন্য পাঠান',
+        'mark_delivered' => 'ডেলিভারি সম্পন্ন',
     ],
     'refused' => [
         'not_store_order' => 'এটি স্টোর অর্ডার নয়।',
@@ -150,4 +152,6 @@ return [
         ...array_map(fn ($c) => $c->value, OrderCourierStatus::cases()),
         ...array_map(fn ($c) => $c->value, OrderDeliveryStatus::cases()),
     ])->unique()->mapWithKeys(fn ($value) => [$value => Str::headline($value)])->all(),
+
+    'other_changes' => 'আটকানো, বাতিল বা সমস্যা জানানো',
 ];

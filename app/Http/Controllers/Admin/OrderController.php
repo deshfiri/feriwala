@@ -15,6 +15,7 @@ use App\Domain\Courier\Queries\StoreOrderCourierPanel;
 use App\Domain\Order\Actions\AdvanceOrderCourierStatus;
 use App\Domain\Order\Actions\AdvanceOrderDeliveryStatus;
 use App\Domain\Order\Actions\AdvanceOrderFulfilmentStatus;
+use App\Domain\Order\Actions\AdvanceOrderStep;
 use App\Domain\Order\Actions\AllocateOrderLineSource;
 use App\Domain\Order\Actions\CancelUnpaidOrderByStaff;
 use App\Domain\Order\Actions\EvaluateOrderProceedsEligibility;
@@ -30,8 +31,10 @@ use App\Domain\Order\Enums\OrderFulfillmentStatus;
 use App\Domain\Order\Enums\OrderPaymentState;
 use App\Domain\Order\Enums\OrderSource;
 use App\Domain\Order\Enums\OrderStatus;
+use App\Domain\Order\Enums\OrderStepAction;
 use App\Domain\Order\Exceptions\AllocationRefused;
 use App\Domain\Order\Exceptions\OrderRefused;
+use App\Domain\Order\Exceptions\StoreOrderRefused;
 use App\Domain\Order\Models\Order;
 use App\Domain\Order\Models\OrderCourierStatusChange;
 use App\Domain\Order\Models\OrderDeliveryStatusChange;
@@ -45,6 +48,7 @@ use App\Domain\Order\Queries\AllocationSourceCandidates;
 use App\Domain\Order\Queries\CodConfirmationState;
 use App\Domain\Order\Queries\OrderCustomerDetails;
 use App\Domain\Order\Queries\OrderRevisionEligibility;
+use App\Domain\Order\Queries\OrderSteps;
 use App\Domain\Order\Queries\SearchAllocationSources;
 use App\Domain\Order\Queries\StorefrontProfitSummary;
 use App\Domain\Order\Queries\StoreOrderTimeline;
@@ -442,6 +446,8 @@ class OrderController extends Controller
             'exchange_origin' => $this->caseLinks->exchangeOriginForStaff($actor, $record),
             // A storefront order's steps (D34) on this same page: no second page to open.
             'store_order' => $record->source === OrderSource::Website ? $this->storeOrderSteps($record, $actor) : null,
+            // Every other order goes the same way, one named step at a time (D48).
+            'order_steps' => $record->source === OrderSource::Website ? null : $this->orderSteps($record, $actor),
             // Correcting the order through revisions, and every revision so far (D38).
             'revision' => $this->revisionPanel($record, $actor),
         ]);
@@ -630,6 +636,49 @@ class OrderController extends Controller
         }
 
         return $changes;
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    protected function orderSteps(Order $record, User $actor): array
+    {
+        $timeline = app(OrderSteps::class)->for($record);
+
+        return [
+            'timeline' => $timeline,
+            'courier' => null,
+            'urls' => [
+                'advance' => route('admin.orders.steps.advance', [$record->public_id, '__action__']),
+                'cancel' => '',
+            ],
+            'can' => [
+                'advance' => Gate::forUser($actor)->allows('transition', $record) && $timeline['next_action'] !== null,
+                'cancel' => false,
+            ],
+        ];
+    }
+
+    /** Take an order one named step on (D48). */
+    public function advanceStep(Request $request, string $order, string $action, AdvanceOrderStep $advance): RedirectResponse
+    {
+        $actor = $this->actor($request);
+        $record = $this->order($order);
+
+        Gate::forUser($actor)->authorize('transition', $record);
+
+        $named = OrderStepAction::tryFrom($action) ?? abort(404);
+        $validated = $request->validate(['note' => ['nullable', 'string', 'max:500']]);
+
+        try {
+            $advance->handle($record, $named, $actor, $validated['note'] ?? null);
+        } catch (StoreOrderRefused $refused) {
+            throw ValidationException::withMessages(['action' => $refused->getMessage()]);
+        }
+
+        Inertia::flash('toast', ['type' => 'success', 'message' => $named->label()]);
+
+        return back();
     }
 
     /**
