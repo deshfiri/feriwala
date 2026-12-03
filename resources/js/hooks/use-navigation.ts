@@ -96,6 +96,7 @@ import { index as supplierApplications } from '@/routes/admin/suppliers';
 import { index as supplierWallets } from '@/routes/admin/supplier-wallets';
 import { index as supplierWithdrawals } from '@/routes/admin/supplier-withdrawals';
 import { index as accountWallets } from '@/routes/admin/wallets';
+import { index as storeUpdates } from '@/routes/admin/store-updates';
 import { index as adminWebsites } from '@/routes/admin/websites';
 import { index as websitePricing } from '@/routes/admin/website-pricing';
 import { index as productsIndex, mine as myProducts } from '@/routes/catalog';
@@ -593,6 +594,10 @@ export function useNavigation(): {
                                   {
                                       title: t('nav.partner_websites'),
                                       href: adminWebsites(),
+                                  },
+                                  {
+                                      title: t('nav.store_updates'),
+                                      href: storeUpdates(),
                                   },
                               ],
                           },

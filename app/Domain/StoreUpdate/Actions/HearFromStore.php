@@ -1,0 +1,165 @@
+<?php
+
+namespace App\Domain\StoreUpdate\Actions;
+
+use App\Domain\StoreUpdate\Enums\StoreUpdateStatus;
+use App\Domain\StoreUpdate\Jobs\AskStoreToUpdate;
+use App\Domain\StoreUpdate\Models\StoreInstallation;
+use App\Domain\StoreUpdate\Models\StoreRelease;
+use App\Domain\StoreUpdate\Models\StoreUpdate;
+use App\Domain\Website\Models\Website;
+use Carbon\CarbonImmutable;
+
+/**
+ * What a store says about itself, and what it is told (D49).
+ */
+class HearFromStore
+{
+    /** The version a store runs. Written when it changes, else at most hourly. */
+    public function runs(Website $website, string $version, ?string $php = null): void
+    {
+        if (! StoreRelease::isVersion($version)) {
+            return;
+        }
+
+        /** @var StoreInstallation|null $known */
+        $known = StoreInstallation::query()->where('website_id', $website->id)->first();
+
+        if ($known !== null && $known->version === $version && ($php === null || $known->php === $php) && $known->seen_at->isAfter(now()->subHour())) {
+            return;
+        }
+
+        StoreInstallation::query()->updateOrCreate(
+            ['website_id' => $website->id],
+            ['version' => $version, 'seen_at' => now(), ...($php === null ? [] : ['php' => mb_substr($php, 0, 20)])],
+        );
+    }
+
+    /** What this store is meant to do now, if anything. */
+    public function current(Website $website): ?StoreUpdate
+    {
+        /** @var StoreUpdate|null $update */
+        $update = StoreUpdate::query()
+            ->with('rollout.release')
+            ->where('website_id', $website->id)
+            ->whereIn('status', [StoreUpdateStatus::Asked, StoreUpdateStatus::Working])
+            ->latest('id')
+            ->first();
+
+        if ($update === null || ! $update->rollout->status->isOpen()) {
+            return null;
+        }
+
+        // A version taken back is not handed out, to anybody who has not begun.
+        if ($update->wants === StoreUpdate::INSTALL && $update->rollout->release->status !== StoreRelease::READY) {
+            return null;
+        }
+
+        return $update;
+    }
+
+    /**
+     * @return array<string, mixed>|null
+     */
+    public function instruction(Website $website, string $version): ?array
+    {
+        $update = $this->current($website);
+
+        if ($update === null) {
+            return null;
+        }
+
+        if ($update->from_version === null && StoreRelease::isVersion($version)) {
+            $update->from_version = $version;
+        }
+
+        $update->forceFill(['heard_at' => CarbonImmutable::now()])->save();
+
+        if ($update->wants === StoreUpdate::ROLLBACK) {
+            return ['action' => 'rollback', 'version' => $update->from_version];
+        }
+
+        $release = $update->rollout->release;
+        /** @var StoreRelease|null $installed */
+        $installed = StoreRelease::isVersion($version)
+            ? StoreRelease::query()->where('version', $version)->where('status', '!=', StoreRelease::RECEIVING)->first()
+            : null;
+
+        return [
+            'action' => 'install',
+            'version' => $release->version,
+            'attempt' => $update->id.'-'.$update->attempt,
+            'manifest' => base64_encode($release->manifest),
+            'signature' => $release->signature,
+            'baseline' => $installed === null ? null : ['manifest' => base64_encode($installed->manifest), 'signature' => $installed->signature],
+        ];
+    }
+
+    /**
+     * @param  array{version: string, php?: string|null, target?: string|null, attempt?: string|null, state: string, step?: string|null, reason?: string|null, detail?: string|null}  $report
+     */
+    public function report(Website $website, array $report): void
+    {
+        $this->runs($website, $report['version'], $report['php'] ?? null);
+
+        $update = $this->current($website);
+        $status = StoreUpdateStatus::tryFrom($report['state']);
+
+        if ($update === null || $status === null) {
+            return;
+        }
+
+        $update->forceFill(['heard_at' => CarbonImmutable::now()])->save();
+        $reason = $report['reason'] ?? null;
+        $detail = $report['detail'] ?? null;
+
+        if ($update->wants === StoreUpdate::ROLLBACK) {
+            if ($status === StoreUpdateStatus::Working) {
+                $update->forceFill(['status' => $status, 'step' => $report['step'] ?? null])->save();
+                $this->callBack($update, [5, 12]);
+            }
+
+            if (in_array($status, [StoreUpdateStatus::RolledBack, StoreUpdateStatus::Manual, StoreUpdateStatus::Failed], true)
+                && ($status !== StoreUpdateStatus::RolledBack || $report['version'] === $update->from_version)) {
+                $update->finish($status, $reason, $detail);
+            }
+
+            return;
+        }
+
+        // About another version, or an earlier try: not this one's answer.
+        if (($report['target'] ?? null) !== $update->rollout->release->version || ($report['attempt'] ?? null) !== $update->id.'-'.$update->attempt) {
+            return;
+        }
+
+        if ($status === StoreUpdateStatus::Working) {
+            $update->forceFill(['status' => $status, 'step' => $report['step'] ?? null])->save();
+
+            // It stopped for lack of time, not of work: carry straight on. About to
+            // put the version in place, its visitors are waiting: call it back
+            // more than once, in case it is slow.
+            $this->callBack($update, ($report['step'] ?? null) === 'swap' ? [4, 9, 18] : [4]);
+
+            return;
+        }
+
+        // Only a store that really runs the version has it.
+        if ($status === StoreUpdateStatus::Updated && $report['version'] !== $update->rollout->release->version) {
+            return;
+        }
+
+        if ($status->isFinished()) {
+            $update->finish($status, $reason, $detail);
+        }
+    }
+
+    /**
+     * @param  list<int>  $seconds
+     */
+    protected function callBack(StoreUpdate $update, array $seconds): void
+    {
+        foreach ($seconds as $after) {
+            AskStoreToUpdate::dispatch($update->id)->delay(now()->addSeconds($after));
+        }
+    }
+}

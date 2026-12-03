@@ -72,6 +72,7 @@ return [
     'orders' => 'Orders',
     'returns' => 'Returns',
     'partner_websites' => 'Partner websites',
+    'store_updates' => 'Store updates',
     'website_pricing' => 'Website pricing',
     'storefront_policies' => 'Storefront policies',
     'marketing_tracking' => 'Marketing & tracking',

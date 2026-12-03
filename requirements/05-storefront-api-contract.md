@@ -1046,3 +1046,10 @@ Recorded so they are not rediscovered mid-build. Each becomes a task in its phas
 | Authoritative recalculation service shared by ERP and storefront checkout       | P4 / P5 |
 | Webhook secret rotation with previous-secret grace window                       | P5      |
 | Delivery record table + dead-letter state + manual retry UI                     | P5      |
+
+## Store updates (additive, D49)
+
+A storefront may send `X-Banij-Storefront-Version` with any call. `GET /updates?version=&php=` answers
+`{"data": null}` or what to do (`install` with the signed manifest, or `rollback`); `GET /updates/{version}/chunks/{n}`
+a piece as base64; `POST /updates/report` takes how it went. All are open to every credential, in the `other` rate
+class. Banij calls the storefront's `POST /banij/update`, signed like the storefront's own calls (§3.2) with its token.
