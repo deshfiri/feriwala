@@ -80,6 +80,7 @@ use App\Http\Controllers\Admin\StorefrontPaymentHubController;
 use App\Http\Controllers\Admin\StorefrontPoliciesController;
 use App\Http\Controllers\Admin\StorefrontProfitController;
 use App\Http\Controllers\Admin\StoreOrderController as AdminStoreOrderController;
+use App\Http\Controllers\Admin\StoreUpdateController;
 use App\Http\Controllers\Admin\SupplierAllocationController;
 use App\Http\Controllers\Admin\SupplierController;
 use App\Http\Controllers\Admin\SupplierListingController;
@@ -1999,6 +2000,16 @@ Route::middleware(['auth', 'noindex', 'two-factor'])
          * was provisioned by hand (D9) is `website.edit`. A partner holds
          * neither — they run their own storefront on their own pages.
          */
+        // New storefront versions and which stores have them (D49).
+        Route::get('store-updates', [StoreUpdateController::class, 'index'])->name('store-updates.index');
+        Route::middleware('throttle:20,1')->group(function () {
+            Route::post('store-updates/releases/{release}/test', [StoreUpdateController::class, 'test'])->name('store-updates.test');
+            Route::post('store-updates/releases/{release}/withdrawal', [StoreUpdateController::class, 'withdraw'])->name('store-updates.withdraw');
+            Route::post('store-updates/rollouts/{rollout}/send', [StoreUpdateController::class, 'send'])->name('store-updates.send');
+            Route::post('store-updates/rollouts/{rollout}/change', [StoreUpdateController::class, 'change'])->name('store-updates.change');
+            Route::post('store-updates/stores/{update}', [StoreUpdateController::class, 'store'])->whereNumber('update')->name('store-updates.store');
+        });
+
         Route::get('websites', [AdminWebsiteController::class, 'index'])
             ->name('websites.index');
         // Staff stand a website up for a partner, and end one — a closed website
