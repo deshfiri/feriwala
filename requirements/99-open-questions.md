@@ -16,11 +16,11 @@ prefix on every authenticated route. But §5 is emphatic: one account, one panel
 Meanwhile §8.1 gives packages a **"Staff limit"**, which implies an account owner can have staff
 users under them.
 
-| Option                                   | Effect                                                                                                                                                                                 |
-| ---------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Option                                   | Effect                                                                                                                                                                              |
+| ---------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | **A — Repurpose as staff (recommended)** | Rename Team → Account/Organization. The owner is the Banij account; staff are members with roles. Package "staff limit" caps membership. Keeps the invitation flow we already have. |
-| **B — Remove entirely**                  | Simplest model, cleanest URLs. But then package staff limits need building from scratch later anyway.                                                                                  |
-| **C — Leave as-is**                      | Not viable. `{current_team}` in every ERP URL contradicts the single-panel requirement and leaks internal structure into URLs.                                                         |
+| **B — Remove entirely**                  | Simplest model, cleanest URLs. But then package staff limits need building from scratch later anyway.                                                                               |
+| **C — Leave as-is**                      | Not viable. `{current_team}` in every ERP URL contradicts the single-panel requirement and leaks internal structure into URLs.                                                      |
 
 **My recommendation: A.** It satisfies the staff-limit requirement, reuses working code, and — done
 right — is invisible to a solo user. I would drop the `{current_team}` URL prefix regardless and
