@@ -225,6 +225,8 @@ type Props = {
     exchange_origin?: ExchangeOrigin | null;
     /** A storefront order's steps (D34), shown on this page; null for every other order. */
     store_order?: StoreOrderSteps | null;
+    /** Every other order's named steps (D48); null for a storefront order. */
+    order_steps?: StoreOrderSteps | null;
     /** Correcting the order through revisions, and its revision history (D38). */
     revision?: OrderRevisionPanel | null;
 };
@@ -245,6 +247,7 @@ export default function AdminOrder({
     can,
     exchange_origin,
     store_order = null,
+    order_steps = null,
     revision = null,
 }: Props) {
     const { t, locale } = useTranslation();
@@ -353,12 +356,27 @@ export default function AdminOrder({
                         {store_order ? (
                             <StoreOrderStepsPanel steps={store_order} />
                         ) : (
-                            <OrderStatusUpdate
-                                orderId={order.id}
-                                lifecycle={order.lifecycle}
-                                shipments={order.shipments}
-                                canManageShipments={can.manage_shipments}
-                            />
+                            order_steps && (
+                                <>
+                                    <StoreOrderStepsPanel steps={order_steps} />
+                                    {/* What is not the next step: a hold, a cancellation, a failed delivery, a return. */}
+                                    <details className="group">
+                                        <summary className="text-primary cursor-pointer text-sm font-medium">
+                                            {t('store_orders.other_changes')}
+                                        </summary>
+                                        <div className="mt-3">
+                                            <OrderStatusUpdate
+                                                orderId={order.id}
+                                                lifecycle={order.lifecycle}
+                                                shipments={order.shipments}
+                                                canManageShipments={
+                                                    can.manage_shipments
+                                                }
+                                            />
+                                        </div>
+                                    </details>
+                                </>
+                            )
                         )}
 
                         {can.manage_shipments && (

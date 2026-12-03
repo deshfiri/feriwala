@@ -127,6 +127,8 @@ return [
         'start_packing' => 'Start Packing',
         'mark_packed' => 'Mark Packed',
         'dispatch' => 'Dispatch Order',
+        'out_for_delivery' => 'Out for Delivery',
+        'mark_delivered' => 'Mark Delivered',
     ],
     'refused' => [
         'not_store_order' => 'This is not a Store Order.',
@@ -151,4 +153,6 @@ return [
         ...array_map(fn ($c) => $c->value, OrderCourierStatus::cases()),
         ...array_map(fn ($c) => $c->value, OrderDeliveryStatus::cases()),
     ])->unique()->mapWithKeys(fn ($value) => [$value => Str::headline($value)])->all(),
+
+    'other_changes' => 'Hold, cancel or report a problem',
 ];
