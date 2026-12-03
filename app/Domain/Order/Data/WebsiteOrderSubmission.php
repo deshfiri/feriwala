@@ -5,6 +5,7 @@ namespace App\Domain\Order\Data;
 use App\Domain\Inventory\Enums\ReservationKind;
 use App\Domain\Location\Models\AddressArea;
 use App\Domain\Location\Models\BdLocation;
+use App\Domain\Risk\Data\ClientSignals;
 use App\Domain\Website\Data\WebsiteCustomerDetails;
 use App\Support\Money\Money;
 
@@ -47,6 +48,10 @@ readonly class WebsiteOrderSubmission
          * (D37, D46); without one the order is refused.
          */
         public BdLocation|AddressArea|null $deliveryLocation = null,
+        /** Where the order came from, as the storefront saw it (D47); never required. */
+        public ?ClientSignals $client = null,
+        /** Taken by the Partner for their customer, not by the customer on the storefront. */
+        public bool $isManual = false,
     ) {}
 
     public function isCashOnDelivery(): bool

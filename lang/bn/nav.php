@@ -108,6 +108,7 @@ return [
     'supplier_withdrawals' => 'সাপ্লায়ার উত্তোলন',
     'shipments' => 'শিপমেন্ট',
     'delivery_settings' => 'ডেলিভারি সেটিংস',
+    'fraud_protection' => 'প্রতারণা সুরক্ষা',
     'sourcing_groups' => 'সোর্সিং গ্রুপ',
     'add_account' => 'পার্টনার যোগ করুন',
     'add_supplier' => 'সরবরাহকারী যোগ করুন',

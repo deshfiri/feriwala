@@ -8,6 +8,7 @@ import AdminStorefrontProfitPanel, {
 import InputError from '@/components/input-error';
 import ExchangeOriginNotice from '@/components/cases/exchange-origin';
 import MoneyAmount from '@/components/money-amount';
+import CustomerHistoryButton from '@/components/customer-history/customer-history-button';
 import OrderCustomerCard from '@/components/order-customer-card';
 import type { OrderCustomerDetails } from '@/components/order-customer-card';
 import type { ExchangeOrigin } from '@/types/cases';
@@ -46,6 +47,7 @@ import ShipmentsPanel, {
     type OrderShipment,
 } from '@/pages/admin/orders/shipments-panel';
 import { index } from '@/routes/admin/orders';
+import { show as showCustomerHistory } from '@/routes/admin/orders/customer-history';
 import ReasonTextarea from '@/components/forms/reason-textarea';
 import type { OrderRevisionPanel } from '@/pages/admin/orders/editable-order-details';
 import RevisionHistory from '@/pages/admin/orders/revision-history';
@@ -293,6 +295,11 @@ export default function AdminOrder({
                                 tone={order.status_tone}
                                 label={t(`orders.statuses.${order.status}`)}
                             />
+                            {order.source === 'website' && (
+                                <CustomerHistoryButton
+                                    url={showCustomerHistory.url(order.id)}
+                                />
+                            )}
                             {mayAmend && revision?.amend && (
                                 <AmendOrderDialog
                                     orderId={order.id}

@@ -14,6 +14,8 @@ use App\Domain\Order\Enums\StorefrontCancellationReason;
 use App\Domain\Order\Exceptions\StoreOrderRefused;
 use App\Domain\Order\Models\Order;
 use App\Domain\Order\Models\OrderHoldReservation;
+use App\Domain\Risk\Enums\RiskHoldState;
+use App\Domain\Risk\OrderHolds;
 use App\Models\User;
 use App\Support\StatusHistory\StatusChange;
 use Carbon\CarbonImmutable;
@@ -55,6 +57,7 @@ class CancelStoreOrder
         protected StockReservations $reservations,
         protected DatabaseManager $database,
         protected SettleStorefrontProfit $storefrontProfit,
+        protected OrderHolds $holds,
     ) {}
 
     /**
@@ -93,7 +96,11 @@ class CancelStoreOrder
 
             $pending = in_array($locked->status, self::PENDING, true);
 
-            if (! $pending && ! in_array($locked->status, self::BEFORE_DISPATCH, true)) {
+            // Waiting for fraud protection's review: not worked on yet (D47). An
+            // order held over money or stock is not cancelled here.
+            $held = $this->holds->isHeld($locked);
+
+            if (! $pending && ! $held && ! in_array($locked->status, self::BEFORE_DISPATCH, true)) {
                 throw StoreOrderRefused::cannotCancelNow();
             }
 
@@ -125,6 +132,10 @@ class CancelStoreOrder
                 ),
                 $source,
             );
+
+            if ($held) {
+                $this->holds->close($locked, RiskHoldState::Rejected, $actor, $reason);
+            }
 
             return [$locked, true];
         });

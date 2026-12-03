@@ -290,6 +290,13 @@ class PermissionCatalogue
                 Action::View, Action::Edit, Action::ManageSettings,
             ],
 
+            // Fraud protection (D47): `edit` reviews held orders and keeps the
+            // blacklist and whitelist; `manage_settings` switches the checks;
+            // `manage_integrations` holds the courier services' details.
+            Module::FraudProtection->value => [
+                Action::View, Action::Edit, Action::ManageSettings, Action::ManageIntegrations,
+            ],
+
             // Product Sourcing Groups: which catalogue products fulfil the
             // same order. `create`/`edit` shape groups and their mappings;
             // `archive` switches a group off. Nothing is deletable -- mapping

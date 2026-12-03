@@ -1,5 +1,6 @@
 import { Head, Link } from '@inertiajs/react';
 import { ClipboardList } from 'lucide-react';
+import CustomerHistoryButton from '@/components/customer-history/customer-history-button';
 import DataTable from '@/components/data-table/data-table';
 import MoneyAmount from '@/components/money-amount';
 import PageContainer from '@/components/page-container';
@@ -11,6 +12,7 @@ import { useTranslation } from '@/hooks/use-translation';
 import type { Money } from '@/lib/money';
 import type { StatusTone } from '@/lib/status';
 import { index, show } from '@/routes/admin/orders';
+import { show as showCustomerHistory } from '@/routes/admin/orders/customer-history';
 import type { Column, Paginator } from '@/types';
 
 type OrderRow = {
@@ -95,6 +97,15 @@ export default function AdminOrders({
         </div>
     );
 
+    // A storefront order has a customer to look up; a wholesale order has a business.
+    const history = (row: OrderRow) =>
+        row.source === 'website' && (
+            <CustomerHistoryButton
+                url={showCustomerHistory.url(row.id)}
+                compact
+            />
+        );
+
     const columns: Column<OrderRow>[] = [
         {
             key: 'reference',
@@ -162,6 +173,13 @@ export default function AdminOrders({
                     {new Date(row.placed_at).toLocaleString(locale)}
                 </span>
             ),
+        },
+        {
+            key: 'actions',
+            header: '',
+            alwaysVisible: true,
+            align: 'end',
+            cell: history,
         },
     ];
 
@@ -298,7 +316,10 @@ export default function AdminOrders({
                                 </div>
                                 <MoneyAmount amount={row.total} />
                             </div>
-                            {status(row)}
+                            <div className="flex flex-wrap items-end justify-between gap-2">
+                                {status(row)}
+                                {history(row)}
+                            </div>
                         </div>
                     )}
                     emptyState={

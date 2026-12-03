@@ -129,6 +129,29 @@ class SteadfastClient
         return new SteadfastStatusLookup(found: true, status: $body['delivery_status']);
     }
 
+    /**
+     * Steadfast's own score for a customer, by their number (D47). A read.
+     *
+     * `GET /fraud_check/score/{phone}` answers the phone with `delivery_ratio`
+     * (null until a parcel has finished), `volume_band` and `total_reports`.
+     * The number is not logged: the path is, with the number left out.
+     *
+     * @return array<string, mixed>
+     *
+     * @throws SteadfastException
+     */
+    public function customerScore(string $mobile): array
+    {
+        $response = $this->send('GET', '/fraud_check/score/'.rawurlencode($mobile), logAs: '/fraud_check/score/…');
+        $body = $response->json();
+
+        if (! is_array($body) || ! array_key_exists('delivery_ratio', $body)) {
+            throw new SteadfastException(SteadfastFailureKind::Unexpected, $response->status());
+        }
+
+        return $body;
+    }
+
     protected function isIdentifier(mixed $value): bool
     {
         return (is_int($value) && $value > 0) || (is_string($value) && preg_match('/^[A-Za-z0-9_-]{1,64}$/', $value) === 1);
@@ -138,10 +161,11 @@ class SteadfastClient
      * One call, with the failure kinds told apart.
      *
      * @param  string|null  $body  a JSON request body, or null for a plain GET
+     * @param  string|null  $logAs  the path as logged, where the path itself names a customer
      *
      * @throws SteadfastException
      */
-    protected function send(string $method, string $path, ?string $body = null): Response
+    protected function send(string $method, string $path, ?string $body = null, ?string $logAs = null): Response
     {
         $baseUrl = $this->credentials->baseUrl();
         $apiKey = $this->credentials->apiKey();
@@ -166,12 +190,12 @@ class SteadfastClient
             $response = ($body === null ? $request : $request->withBody($body, 'application/json'))
                 ->send($method, $baseUrl.$path);
         } catch (ConnectionException $exception) {
-            $this->logCall($method, $path, null);
+            $this->logCall($method, $logAs ?? $path, null);
 
             throw new SteadfastException($this->classify($exception));
         }
 
-        $this->logCall($method, $path, $response->status());
+        $this->logCall($method, $logAs ?? $path, $response->status());
 
         return match (true) {
             in_array($response->status(), [401, 403], true) => throw new SteadfastException(SteadfastFailureKind::Authentication, $response->status()),

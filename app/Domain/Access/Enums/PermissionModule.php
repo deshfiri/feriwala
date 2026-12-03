@@ -81,6 +81,9 @@ enum PermissionModule: string
     case Exchange = 'exchange';
     case Damage = 'damage';
 
+    /** Risky orders, the blacklist and whitelist, and what stops an order (D47). Platform staff only. */
+    case FraudProtection = 'fraud_protection';
+
     public function label(): string
     {
         return match ($this) {
@@ -126,6 +129,7 @@ enum PermissionModule: string
             self::ReturnCase => 'Returns',
             self::Exchange => 'Exchanges',
             self::Damage => 'Damages',
+            self::FraudProtection => 'Fraud protection',
         };
     }
 }

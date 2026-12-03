@@ -38,6 +38,7 @@ use App\Domain\Package\Models\Package;
 use App\Domain\Package\Policies\PackagePolicy;
 use App\Domain\Payout\Models\PayoutMethod;
 use App\Domain\Payout\Policies\PayoutMethodPolicy;
+use App\Domain\Risk\Policies\FraudProtectionPolicy;
 use App\Domain\Sourcing\Models\ProductSourcingGroup;
 use App\Domain\Sourcing\Policies\ProductSourcingGroupPolicy;
 use App\Domain\Supplier\Models\Supplier;
@@ -245,6 +246,11 @@ class AuthorizationServiceProvider extends ServiceProvider
              *     every Partner's returns.
              */
             if (ReturnCasePolicy::isCaseAdministrationAbility($ability) && CatalogPolicy::isBusinessIdentity($user)) {
+                return false;
+            }
+
+            // 1b-iii. Fraud protection sees customers across every shop (D47).
+            if (FraudProtectionPolicy::isFraudAbility($ability) && CatalogPolicy::isBusinessIdentity($user)) {
                 return false;
             }
 

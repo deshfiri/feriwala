@@ -70,6 +70,7 @@ import { index as kycQueue } from '@/routes/admin/kyc';
 import { index as deletionRequests } from '@/routes/admin/deletions';
 import { index as kycBatches } from '@/routes/admin/kyc/batch-builder';
 import { index as kycRequirements } from '@/routes/admin/kyc/document-types';
+import { index as fraudProtection } from '@/routes/admin/fraud-protection';
 import { index as adminOrders } from '@/routes/admin/orders';
 import { index as adminStorefrontProfits } from '@/routes/admin/storefront-profits';
 import { index as packageCatalogue } from '@/routes/admin/packages';
@@ -554,6 +555,16 @@ export function useNavigation(): {
                                                     'storefront_profit.admin_title',
                                                 ),
                                                 href: adminStorefrontProfits(),
+                                            },
+                                        ]
+                                      : []),
+                                  ...(permissions['fraud_protection.view']
+                                      ? [
+                                            {
+                                                title: t(
+                                                    'nav.fraud_protection',
+                                                ),
+                                                href: fraudProtection(),
                                             },
                                         ]
                                       : []),

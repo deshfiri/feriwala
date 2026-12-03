@@ -1,5 +1,6 @@
 import { Form, Head } from '@inertiajs/react';
 import { useState } from 'react';
+import CustomerHistoryButton from '@/components/customer-history/customer-history-button';
 import InputError from '@/components/input-error';
 import MoneyAmount from '@/components/money-amount';
 import OrderTimeline from '@/components/order-timeline';
@@ -10,6 +11,7 @@ import WebsiteWorkspace from '@/components/website-workspace';
 import { Button } from '@/components/ui/button';
 import { Spinner } from '@/components/ui/spinner';
 import { useTranslation } from '@/hooks/use-translation';
+import { show as showCustomerHistory } from '@/routes/orders/customer-history';
 import WebsiteOrderController from '@/actions/App/Http/Controllers/Erp/WebsiteOrderController';
 import { orderPaymentTone } from '@/lib/website-order';
 import { index as websitesIndex } from '@/routes/websites';
@@ -172,7 +174,14 @@ export default function WebsiteOrder({
                     </SectionCard>
                 )}
 
-                <SectionCard title={t('website.orders.customer')}>
+                <SectionCard
+                    title={t('website.orders.customer')}
+                    actions={
+                        <CustomerHistoryButton
+                            url={showCustomerHistory.url(['website', order.id])}
+                        />
+                    }
+                >
                     <dl className="grid gap-3 text-sm sm:grid-cols-2">
                         <div>
                             <dt className="text-muted-foreground text-xs">

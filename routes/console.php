@@ -16,6 +16,7 @@ use App\Domain\Order\Actions\ReleaseDueStorefrontProfits;
 use App\Domain\Order\Actions\RetryCodConfirmationCodes;
 use App\Domain\Package\Actions\SweepSubscriptionLifecycle;
 use App\Domain\Referral\Actions\ReleaseDueReferralCommissions;
+use App\Domain\Risk\Actions\ForgetOldRiskData;
 use App\Domain\Supplier\Actions\ExpireOverdueFulfilmentCommitments;
 use App\Domain\Wallet\Actions\SweepWalletBalances;
 use App\Domain\Wallet\Actions\VerifyLedgerIntegrity;
@@ -517,3 +518,14 @@ Schedule::command('model:prune', ['--model' => [PaymentLinkToken::class]])
     ->daily()
     ->name('payment-hub:prune-links')
     ->withoutOverlapping();
+
+/*
+ * Fraud protection (D47): where old orders came from is forgotten after the
+ * retention period, and couriers' answers within thirty days.
+ */
+Schedule::call(fn () => app(ForgetOldRiskData::class)->handle())
+    ->name('fraud-protection-forget')
+    ->dailyAt('03:55')
+    ->onOneServer()
+    ->withoutOverlapping()
+    ->description('Forget fraud protection data past its retention (D47)');

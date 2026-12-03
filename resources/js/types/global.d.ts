@@ -28,6 +28,8 @@ declare module '@inertiajs/core' {
              * set. Hiding a link is a convenience; the route's policy refuses.
              */
             permissions: Record<string, boolean>;
+            /** False where staff switched customer history off for Partners (D47). */
+            customerHistory: boolean;
             /**
              * The most recent notifications for the header bell, capped
              * server-side. Empty for a guest, and never invented (D20).
