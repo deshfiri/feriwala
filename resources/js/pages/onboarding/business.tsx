@@ -305,6 +305,11 @@ export default function OnboardingBusiness({
                                         areasUrl={areasUrl}
                                         onChange={setPlace}
                                         error={errors.area_id}
+                                        postcode={business.address?.postcode}
+                                        onPostcodeChange={(postcode) =>
+                                            form.setData('postcode', postcode)
+                                        }
+                                        postcodeError={errors.postcode}
                                     />
                                     <FormField
                                         label={t(
@@ -323,24 +328,6 @@ export default function OnboardingBusiness({
                                                 onChange={(event) =>
                                                     form.setData(
                                                         'detailed_address',
-                                                        event.target.value,
-                                                    )
-                                                }
-                                            />
-                                        )}
-                                    </FormField>
-                                    <FormField
-                                        label={t('onboarding.details.postcode')}
-                                        error={errors.postcode}
-                                    >
-                                        {(props) => (
-                                            <Input
-                                                {...props}
-                                                name="postcode"
-                                                value={form.data.postcode}
-                                                onChange={(event) =>
-                                                    form.setData(
-                                                        'postcode',
                                                         event.target.value,
                                                     )
                                                 }

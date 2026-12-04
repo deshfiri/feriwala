@@ -12,6 +12,9 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
  * An address held against an account (§5.2).
  *
  * @property AddressType $type
+ * @property string|null $area_id the area it names (`area:26:savar`); division, postcode and country come from it
+ * @property string|null $division
+ * @property string|null $country_code
  */
 class UserAddress extends Model
 {
@@ -66,6 +69,12 @@ class UserAddress extends Model
             'district' => $this->district,
             'postcode' => $this->postcode,
             'country' => $this->country,
+            // Only for an address chosen by its area, so older snapshots stay as they were.
+            ...array_filter([
+                'area_id' => $this->area_id,
+                'division' => $this->division,
+                'country_code' => $this->country_code,
+            ], fn (?string $value) => $value !== null),
         ];
     }
 }

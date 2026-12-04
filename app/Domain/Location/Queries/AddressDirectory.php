@@ -20,7 +20,7 @@ class AddressDirectory
     /**
      * The districts that are on, by name.
      *
-     * @return list<array{id: string, name: array{en: string, bn: string}, zone: string, aliases: list<string>}>
+     * @return list<array{id: string, name: array{en: string, bn: string}, zone: string, aliases: list<string>, division: string|null}>
      */
     public function districts(): array
     {
@@ -35,6 +35,7 @@ class AddressDirectory
                 'name' => $district->names(),
                 'zone' => $district->zone->value,
                 'aliases' => $district->aliases,
+                'division' => $district->division_en,
             ])
             ->all());
     }
@@ -43,7 +44,7 @@ class AddressDirectory
      * The areas of a district that are on, by name; null when the id names no
      * active district.
      *
-     * @return list<array{id: string, name: array{en: string, bn: string}, zone: string, aliases: list<string>, replaces: string|null}>|null
+     * @return list<array{id: string, name: array{en: string, bn: string}, zone: string, aliases: list<string>, replaces: string|null, postal_code: string|null, postal_codes: list<string>}>|null
      */
     public function areas(string $districtId): ?array
     {
@@ -58,6 +59,9 @@ class AddressDirectory
                 // The older list's id for the same place, so an address saved
                 // with it can be shown as this area.
                 'replaces' => $area->upazila === null ? null : DeliveryAreas::publicId($area->upazila),
+                // The postcode it suggests first, then the others it may have.
+                'postal_code' => $area->postal_code,
+                'postal_codes' => $area->postcodes(),
             ])
             ->all());
     }
@@ -76,11 +80,22 @@ class AddressDirectory
             ->first();
     }
 
-    /** The active area an id names. */
+    /**
+     * The active area an id names. The id of a place merged into another (it
+     * was listed twice) names the area it joined, so an address saved with it
+     * still works.
+     */
     public function find(string $areaKey): ?AddressArea
     {
         if (strlen($areaKey) > 80) {
             return null;
+        }
+
+        $into = AddressArea::query()->where('area_key', $areaKey)->whereNotNull('merged_into_id')
+            ->with('mergedInto:id,area_key')->first(['id', 'merged_into_id']);
+
+        if ($into?->mergedInto !== null) {
+            $areaKey = $into->mergedInto->area_key;
         }
 
         return AddressArea::query()
