@@ -53,14 +53,20 @@ class DeliveryLocationSnapshot
      */
     public function forArea(AddressArea $area, string $line1, ?string $postcode): array
     {
+        // Division, postcode and country come from the area; a postcode the
+        // person corrected (four digits) is kept.
+        $place = app(AreaAddress::class)->of($area, $postcode);
+
         return [
             'line1' => trim($line1),
             'line2' => null,
-            'city' => $area->name_en,
-            'district' => $area->addressDistrict->name_en ?? $area->district->name_en,
-            'postcode' => $postcode !== null && trim($postcode) !== '' ? trim($postcode) : null,
+            'city' => $place['area'],
+            'district' => $place['district'],
+            'postcode' => $place['postcode'],
             'country' => 'BD',
-            'area_id' => $area->area_key,
+            'area_id' => $place['area_id'],
+            'division' => $place['division'],
+            'country_code' => $place['country_code'],
         ];
     }
 

@@ -30,12 +30,16 @@ const AREAS: Record<string, unknown[]> = {
             name: name('Amin Bazar'),
             aliases: [],
             replaces: null,
+            postal_code: '1348',
+            postal_codes: ['1348'],
         },
         {
             id: 'area:26:savar',
             name: name('Savar'),
             aliases: ['Sabhar'],
             replaces: 'upazila:26:200',
+            postal_code: '1340',
+            postal_codes: ['1340', '1344'],
         },
     ],
     'district:50:13': [
@@ -180,6 +184,48 @@ describe('choosing an address by district, then area', () => {
         await screen.findByDisplayValue('Dhaka');
         await vi.waitFor(() => expect(onChange).toHaveBeenLastCalledWith(''));
         expect(posted()).toBe('');
+    });
+
+    it("fills in the area's postcode, and lets it be changed without a field to fill", async () => {
+        const onPostcodeChange = vi.fn();
+        const { view } = open({ onPostcodeChange, postcodeName: 'postcode' });
+        const sent = () =>
+            view.container.querySelector<HTMLInputElement>(
+                'input[name="postcode"]',
+            )?.value;
+
+        // No postcode to fill in until an area is chosen.
+        expect(screen.queryByTestId('postcode-line')).toBeNull();
+
+        await userEvent.click(screen.getByLabelText('address.fields.district'));
+        await userEvent.click(
+            await screen.findByRole('option', { name: 'Dhaka' }),
+        );
+        await userEvent.click(screen.getByLabelText('address.fields.area'));
+        await userEvent.click(
+            await screen.findByRole('option', { name: 'Savar' }),
+        );
+
+        expect(sent()).toBe('1340');
+        expect(onPostcodeChange).toHaveBeenLastCalledWith('1340');
+        expect(screen.queryByLabelText('address.fields.postcode')).toBeNull();
+
+        // The rare address with another postcode: "Change" opens a small box.
+        await userEvent.click(screen.getByText('address.postcode.change'));
+        const box = screen.getByLabelText('address.fields.postcode');
+        await userEvent.clear(box);
+        await userEvent.type(box, '13a44');
+
+        expect(sent()).toBe('1344');
+        expect(onPostcodeChange).toHaveBeenLastCalledWith('1344');
+
+        // Another area: that area's own postcode again.
+        await userEvent.click(screen.getByLabelText('address.fields.area'));
+        await userEvent.click(
+            await screen.findByRole('option', { name: 'Amin Bazar' }),
+        );
+
+        expect(sent()).toBe('1348');
     });
 
     it('shows what the server refused', () => {

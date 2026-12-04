@@ -5,6 +5,7 @@ namespace App\Domain\Courier\Queries;
 use App\Domain\Courier\Exceptions\CourierBookingRefused;
 use App\Domain\Location\Models\AddressArea;
 use App\Domain\Location\Models\BdLocation;
+use App\Domain\Location\Queries\AreaAddress;
 use App\Domain\Location\Queries\DeliveryAreas;
 use App\Domain\Order\Models\Order;
 use App\Integrations\Courier\Booking\ParcelOrder;
@@ -30,7 +31,8 @@ class ParcelOrderBuilder
     public function handle(Order $order): ParcelOrder
     {
         $base = $this->steadfast->handle($order);
-        $address = $order->shipping_address ?? [];
+        // An order saved before postcodes came with the area gets its area's.
+        $address = app(AreaAddress::class)->complete($order->shipping_address ?? []);
         [$area, $district] = $this->chosenPlace($address['area_id'] ?? null);
 
         $items = $order->items()->get(['product_name', 'variant_label', 'quantity']);

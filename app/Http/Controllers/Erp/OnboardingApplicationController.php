@@ -192,7 +192,7 @@ class OnboardingApplicationController extends Controller
             'has_address' => ['required', 'boolean'],
             ...AddressPlaceInput::rules(['exclude_unless:has_address,true']),
             'detailed_address' => ['exclude_unless:has_address,true', 'required', 'string', 'max:500'],
-            'postcode' => ['exclude_unless:has_address,true', 'nullable', 'string', 'max:20'],
+            'postcode' => ['exclude_unless:has_address,true', 'nullable', 'string', 'regex:/^\d{4}$/'],
         ]);
 
         $mobile = null;

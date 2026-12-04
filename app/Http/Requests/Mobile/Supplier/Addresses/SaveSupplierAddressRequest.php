@@ -31,7 +31,7 @@ class SaveSupplierAddressRequest extends FormRequest
             /** A nearby landmark. */
             'landmark' => ['nullable', 'string', 'max:150'],
             /** Postcode. */
-            'postcode' => ['nullable', 'string', 'max:16'],
+            'postcode' => ['nullable', 'string', 'regex:/^\d{4}$/'],
             /** Make this the default address of its type. */
             'is_default' => ['sometimes', 'boolean'],
         ];

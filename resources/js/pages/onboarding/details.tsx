@@ -268,17 +268,17 @@ export default function OnboardingDetails({
                                         areasUrl={areasUrl}
                                         onChange={setPlace}
                                         error={errors.area_id}
+                                        postcode={details.bd_address?.postcode}
+                                        onPostcodeChange={(postcode) =>
+                                            form.setData('postcode', postcode)
+                                        }
+                                        postcodeError={errors.postcode}
                                     />
                                     {text(
                                         'detailed_address',
                                         t(
                                             'onboarding.details.detailed_address',
                                         ),
-                                    )}
-                                    {text(
-                                        'postcode',
-                                        t('onboarding.details.postcode'),
-                                        false,
                                     )}
                                 </>
                             ) : (
