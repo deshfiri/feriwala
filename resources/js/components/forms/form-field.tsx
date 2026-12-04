@@ -1,7 +1,7 @@
-import { AlertCircle } from 'lucide-react';
 import { useId, type ReactNode } from 'react';
 import { Label } from '@/components/ui/label';
 import { cn } from '@/lib/utils';
+import { useErrorToast } from '@/hooks/use-error-toast';
 
 type FieldRenderProps = {
     id: string;
@@ -43,6 +43,7 @@ export default function FormField({
     className?: string;
 }) {
     const id = useId();
+    useErrorToast(error);
     const descriptionId = description ? `${id}-description` : undefined;
     const errorId = error ? `${id}-error` : undefined;
     const hintId = hint ? `${id}-hint` : undefined;
@@ -83,18 +84,9 @@ export default function FormField({
                 </p>
             )}
 
+            {/* Shown as a notification; kept here for screen readers. */}
             {error && (
-                <p
-                    id={errorId}
-                    // Announced when validation returns without stealing focus
-                    // from wherever the user currently is.
-                    role="alert"
-                    className="text-danger flex items-center gap-1.5 text-xs font-medium"
-                >
-                    <AlertCircle
-                        className="size-3.5 shrink-0"
-                        aria-hidden="true"
-                    />
+                <p id={errorId} className="sr-only">
                     {error}
                 </p>
             )}

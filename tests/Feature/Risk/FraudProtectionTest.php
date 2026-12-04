@@ -4,6 +4,7 @@ use App\Domain\Access\Enums\PlatformRole;
 use App\Domain\Account\VerificationCodes;
 use App\Domain\Audit\Models\AuditLog;
 use App\Domain\Billing\Enums\FeeType;
+use App\Domain\Courier\CourierAccounts;
 use App\Domain\Inventory\Enums\StockReservationStatus;
 use App\Domain\Location\Queries\DeliveryAreas;
 use App\Domain\Order\Actions\CancelStoreOrder;
@@ -156,6 +157,9 @@ function fraudTestPut(Order $order, array $columns): void
     DB::statement('ALTER TABLE orders DISABLE TRIGGER USER');
     DB::table('orders')->where('id', $order->id)->update($columns);
     DB::statement('ALTER TABLE orders ENABLE TRIGGER USER');
+
+    // Written past the model, so the stage it shows (D50) is worked out again here.
+    Order::query()->findOrFail($order->id)->refreshStage();
 }
 
 /** Another Partner's shop, with its own product and API key. */
@@ -174,8 +178,9 @@ function fraudTestCourier(string $provider, array $secrets = []): void
     $settings = app(SettingsRepository::class);
     $settings->define(CourierHistorySettings::key($provider, 'enabled'), 'fraud', SettingType::Boolean, true);
 
+    // Keys are the ones parcels are booked with (Settings → Couriers).
     foreach ($secrets as $field => $value) {
-        $settings->define(CourierHistorySettings::key($provider, $field), 'fraud', SettingType::String, $value, isEncrypted: true);
+        $settings->define(CourierAccounts::key($provider, $field), 'courier', SettingType::String, $value, isEncrypted: true);
     }
 }
 
@@ -652,17 +657,11 @@ describe('courier records', function () {
         fraudTestSteadfastKeys();
         fraudTestCourier('steadfast');
         fraudTestCourier('pathao', ['client_id' => 'id', 'client_secret' => 'secret', 'username' => 'me@example.test', 'password' => 'pathao-pass']);
-        fraudTestCourier('bdcourier', ['api_key' => 'bd-key']);
 
         Http::fake([
             '*/fraud_check/score/01712345678' => Http::response(['phone' => '01712345678', 'delivery_ratio' => 80, 'cancellation_ratio' => 20, 'volume_band' => 'medium', 'total_reports' => 1, 'fraud_categories' => []]),
             'api-hermes.pathao.com/*' => Http::response(['access_token' => 'pathao-token', 'expires_in' => 3600]),
             'merchant.pathao.com/*' => Http::response(['data' => ['customer' => ['total_delivery' => 10, 'successful_delivery' => 4], 'customer_rating' => 'risky_customer']]),
-            'api.bdcourier.com/*' => Http::response(['status' => 'success', 'data' => [
-                'redx' => ['total_parcel' => 5, 'success_parcel' => 5, 'cancelled_parcel' => 0],
-                'carrybee' => ['total_parcel' => 5, 'success_parcel' => 3, 'cancelled_parcel' => 2],
-                'summary' => ['total_parcel' => 10, 'success_parcel' => 8],
-            ]]),
         ]);
 
         $this->actingAs($this->staff)->getJson(route('admin.orders.customer-history.show', $this->order->public_id))
@@ -675,15 +674,15 @@ describe('courier records', function () {
             ->assertOk()
             ->assertJsonPath('problems', [])
             ->assertJsonPath('couriers.can_check', false)
-            ->assertJsonPath('couriers.summary', ['total' => 20, 'delivered' => 12, 'returned' => 8, 'success_rate' => 60, 'reports' => 1]);
+            ->assertJsonPath('couriers.summary', ['total' => 10, 'delivered' => 4, 'returned' => 6, 'success_rate' => 40, 'reports' => 1]);
 
         $records = collect($response->json('couriers.records'))->keyBy('courier');
-        expect($records->keys()->sort()->values()->all())->toBe(['carrybee', 'pathao', 'redx', 'steadfast'])
+        expect($records->keys()->sort()->values()->all())->toBe(['pathao', 'steadfast'])
             ->and($records['steadfast'])->toMatchArray(['total' => null, 'success_rate' => 80, 'reports' => 1])
             ->and($records['pathao'])->toMatchArray(['total' => 10, 'delivered' => 4, 'returned' => 6]);
 
         // What they were sent: our own keys, the number, nothing else about anybody.
-        Http::assertSent(fn (ClientRequest $request) => str_contains($request->url(), 'bdcourier') && $request->data() === ['phone' => '01712345678'] && $request->hasHeader('Authorization', 'Bearer bd-key'));
+        Http::assertSent(fn (ClientRequest $request) => str_contains($request->url(), 'merchant.pathao.com') && $request->data() === ['phone' => '01712345678'] && $request->hasHeader('Authorization', 'Bearer pathao-token'));
 
         $sent = count(Http::recorded());
         $this->postJson($this->check)->assertOk();
@@ -706,10 +705,11 @@ describe('courier records', function () {
 
     it('says which courier failed, shows the others, and does not remember the failure', function () {
         fraudTestCourier('pathao', ['client_id' => 'id', 'client_secret' => 'secret', 'username' => 'me@example.test', 'password' => 'pathao-pass']);
-        fraudTestCourier('bdcourier', ['api_key' => 'bd-key']);
+        fraudTestSteadfastKeys();
+        fraudTestCourier('steadfast');
         Http::fake([
             'api-hermes.pathao.com/*' => Http::response(['message' => 'The user credentials were incorrect. pathao-pass'], 400),
-            'api.bdcourier.com/*' => Http::response(['status' => 'success', 'data' => ['redx' => ['total_parcel' => 1, 'success_parcel' => 1]]]),
+            '*/fraud_check/score/*' => Http::response(['delivery_ratio' => 90, 'volume_band' => 'low', 'total_reports' => 0]),
         ]);
 
         $response = $this->actingAs($this->staff)->postJson($this->check)->assertOk()
@@ -718,7 +718,7 @@ describe('courier records', function () {
 
         expect($response->json('couriers.records'))->toHaveCount(1)
             ->and($response->getContent())->not->toContain('pathao-pass')
-            ->and(CourierCustomerCheck::query()->pluck('provider')->all())->toBe(['bdcourier']);
+            ->and(CourierCustomerCheck::query()->pluck('provider')->all())->toBe(['steadfast']);
     });
 
     it('signs in to Pathao again when its token ends early', function () {
@@ -737,9 +737,12 @@ describe('courier records', function () {
     });
 
     it('holds a confirmed order when the couriers\' answer makes it risky', function () {
-        fraudTestCourier('bdcourier', ['api_key' => 'bd-key']);
+        fraudTestCourier('pathao', ['client_id' => 'id', 'client_secret' => 'secret', 'username' => 'me@example.test', 'password' => 'pathao-pass']);
         app(ConfigureFraudProtection::class)->handle($this->staff, [], ['courier_success' => ['enabled' => true, 'limit' => 50, 'points' => 60]]);
-        Http::fake(['api.bdcourier.com/*' => Http::response(['status' => 'success', 'data' => ['redx' => ['total_parcel' => 10, 'success_parcel' => 2]]])]);
+        Http::fake([
+            'api-hermes.pathao.com/*' => Http::response(['access_token' => 'pathao-token', 'expires_in' => 3600]),
+            'merchant.pathao.com/*' => Http::response(['data' => ['customer' => ['total_delivery' => 10, 'successful_delivery' => 2]]]),
+        ]);
 
         $this->actingAs($this->staff)->postJson($this->check)->assertOk()->assertJsonPath('hold.state', 'held');
         expect($this->order->refresh()->status)->toBe(OrderStatus::OnHold);
@@ -759,8 +762,9 @@ describe('courier records', function () {
     });
 
     it('limits how often a partner may ask, and asks nothing where staff switched it off', function () {
-        fraudTestCourier('bdcourier', ['api_key' => 'bd-key']);
-        Http::fake(['api.bdcourier.com/*' => Http::response([], 500)]);
+        fraudTestSteadfastKeys();
+        fraudTestCourier('steadfast');
+        Http::fake(['*/fraud_check/score/*' => Http::response([], 500)]);
         $url = route('orders.customer-history.check', ['website', $this->order->public_id]);
         $this->actingAs($this->account->owner);
 
@@ -821,19 +825,21 @@ describe('the admin page', function () {
             ->assertSessionHasErrors('rules.mobile_rate.limit');
     });
 
-    it('saves a courier\'s details without ever showing them again', function () {
-        $url = route('admin.fraud-protection.couriers.update', 'bdcourier');
+    it('switches a courier check on only once that courier\'s keys are saved under Settings → Couriers', function () {
+        $url = route('admin.fraud-protection.couriers.update', 'pathao');
 
-        $this->actingAs($this->staff)->put($url, ['enabled' => '1'])->assertSessionHasErrors('enabled');
-        $this->put($url, ['enabled' => '1', 'api_key' => 'super-secret-key'])->assertSessionHasNoErrors();
-        $this->put($url, ['enabled' => '1', 'api_key' => ''])->assertSessionHasNoErrors();
+        $this->actingAs($this->staff)->put($url, ['enabled' => '1'])->assertSessionHasErrors(['enabled' => __('fraud.courier.pathao_keys_missing')]);
 
-        expect(app(CourierHistorySettings::class)->secret('bdcourier', 'api_key'))->toBe('super-secret-key')
-            ->and(DB::table('settings')->where('key', 'fraud.courier.bdcourier.api_key')->value('value'))->not->toContain('super-secret-key')
-            ->and($this->get(route('admin.fraud-protection.index', ['tab' => 'couriers']))->getContent())->not->toContain('super-secret-key')
-            ->and(json_encode(AuditLog::query()->where('action', 'fraud_protection.courier_configured')->get()))->not->toContain('super-secret-key');
+        fraudTestCourier('pathao', ['client_id' => 'id', 'client_secret' => 'super-secret-key', 'username' => 'me@example.test', 'password' => 'pathao-pass']);
+        app(SettingsRepository::class)->set(CourierHistorySettings::key('pathao', 'enabled'), false);
+
+        $this->put($url, ['enabled' => '1'])->assertSessionHasNoErrors();
+        expect(app(CourierHistorySettings::class)->enabled('pathao'))->toBeTrue()
+            ->and($this->get(route('admin.fraud-protection.index', ['tab' => 'couriers']))->getContent())->not->toContain('super-secret-key');
 
         $this->put(route('admin.fraud-protection.couriers.update', 'steadfast'), ['enabled' => '1'])->assertSessionHasErrors('enabled');
+        // BD Courier is gone.
+        $this->put(route('admin.fraud-protection.couriers.update', 'bdcourier'), ['enabled' => '1'])->assertNotFound();
     });
 
     it('adds to and removes from the lists, and finds an entry by its whole number', function () {
@@ -871,7 +877,7 @@ describe('the admin page', function () {
 it('forgets where old orders came from and what couriers said', function () {
     fraudTestOn(['retention_days' => 30]);
     $order = fraudTestOrder(['client' => ['ip' => '103.4.145.20', 'device_id' => str_repeat('z', 20)]]);
-    CourierCustomerCheck::query()->create(['mobile_hash' => app(RiskFingerprint::class)->of(RiskListKind::Mobile, '+8801712345678'), 'provider' => 'bdcourier', 'records' => [], 'checked_at' => now()]);
+    CourierCustomerCheck::query()->create(['mobile_hash' => app(RiskFingerprint::class)->of(RiskListKind::Mobile, '+8801712345678'), 'provider' => 'pathao', 'records' => [], 'checked_at' => now()]);
 
     $this->travel(31)->days();
     app(ForgetOldRiskData::class)->handle();

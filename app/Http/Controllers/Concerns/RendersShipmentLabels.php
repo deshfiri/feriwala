@@ -25,8 +25,9 @@ trait RendersShipmentLabels
     /**
      * @param  iterable<ShipmentLabel>  $labels
      * @param  array<int, string>  $missing  shipment references left out of a batch
+     * @param  string|null  $invoicesUrl  the same orders' invoices, offered in the print panel
      */
-    protected function renderLabels(Request $request, iterable $labels, string $title, array $missing = []): Response
+    protected function renderLabels(Request $request, iterable $labels, string $title, array $missing = [], ?string $invoicesUrl = null): Response
     {
         $size = $this->labelSize($request);
         $document = app(ShipmentLabelDocument::class);
@@ -44,6 +45,7 @@ trait RendersShipmentLabels
                 'missing' => $missing,
                 'title' => $title.'-'.$size->value,
                 'autoprint' => $request->boolean('autoprint'),
+                'invoicesUrl' => $invoicesUrl,
             ])
             // Never indexed: PreventSearchIndexing sets X-Robots-Tag on every response.
             ->header('Cache-Control', 'no-store, private')

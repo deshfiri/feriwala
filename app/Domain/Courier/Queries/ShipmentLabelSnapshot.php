@@ -27,7 +27,8 @@ use App\Support\Money\Money;
  * sender and return address are the Banij warehouse the parcel left from.
  *
  * **Two blocks, never mixed.** The Storefront's name, logo and phone tell the
- * customer who they bought from. The return address is *always* the fulfilling
+ * customer who they bought from — or, for a wholesale order no Storefront
+ * sold, Banij's own. The return address is *always* the fulfilling
  * Banij warehouse: no Storefront contact address, Partner address or account
  * address is read here at all.
  *
@@ -58,15 +59,16 @@ class ShipmentLabelSnapshot
 
         $order = $shipment->order;
 
-        if ($order->source !== OrderSource::Website) {
-            throw ShipmentLabelRefused::because('not_storefront_order');
-        }
-
         $website = $order->website;
 
-        if (! $website instanceof Website) {
+        // A storefront order is its shop's; every other order is Banij's own.
+        if ($order->source === OrderSource::Website && ! $website instanceof Website) {
             throw ShipmentLabelRefused::because('storefront_missing');
         }
+
+        $brand = $order->source === OrderSource::Website
+            ? $this->storeBrand($website)
+            : $this->banijBrand();
 
         if ($shipment->status === OrderCourierStatus::Cancelled) {
             throw ShipmentLabelRefused::because('shipment_cancelled');
@@ -81,7 +83,7 @@ class ShipmentLabelSnapshot
         return [
             'shipment_id' => $shipment->id,
             'order_id' => $order->id,
-            'website_id' => $website->id,
+            'website_id' => $brand['website_id'],
             'warehouse_id' => $warehouse->id,
 
             'courier_provider_code' => $shipment->courierProvider->code->value,
@@ -90,10 +92,10 @@ class ShipmentLabelSnapshot
             'tracking_code' => $this->clean($shipment->tracking_number),
             'barcode_value' => $barcode,
 
-            'store_name' => trim($website->name),
-            'store_phone' => $this->clean($website->contact_phone),
-            'store_accent_color' => preg_match('/^#[0-9a-fA-F]{6}$/', (string) $website->primary_color) === 1 ? $website->primary_color : null,
-            ...($this->logos->freeze($website) ?? ['store_logo_disk' => null, 'store_logo_path' => null, 'store_logo_mime' => null]),
+            'store_name' => $brand['name'],
+            'store_phone' => $brand['phone'],
+            'store_accent_color' => $brand['accent'],
+            ...($brand['logo'] ?? ['store_logo_disk' => null, 'store_logo_path' => null, 'store_logo_mime' => null]),
 
             'recipient_name' => $recipientName,
             'recipient_phone' => $recipientPhone,
@@ -117,6 +119,41 @@ class ShipmentLabelSnapshot
             'warehouse_contact_name' => trim((string) $warehouse->courier_contact_name),
             'warehouse_phone' => trim((string) $warehouse->courier_phone),
             'warehouse_return_address' => $warehouse->courierReturnAddress(),
+        ];
+    }
+
+    /**
+     * The Partner's shop the customer bought from.
+     *
+     * @return array{website_id: int|null, name: string, phone: string|null, accent: string|null, logo: array{store_logo_disk: string, store_logo_path: string, store_logo_mime: string}|null}
+     */
+    protected function storeBrand(Website $website): array
+    {
+        return [
+            'website_id' => $website->id,
+            'name' => trim($website->name),
+            'phone' => $this->clean($website->contact_phone),
+            'accent' => preg_match('/^#[0-9a-fA-F]{6}$/', (string) $website->primary_color) === 1 ? $website->primary_color : null,
+            'logo' => $this->logos->freeze($website),
+        ];
+    }
+
+    /**
+     * Banij itself, for an order no Storefront sold: its name, its public
+     * phone from `config/company.php`, and its logo from Admin → Branding.
+     *
+     * @return array{website_id: int|null, name: string, phone: string|null, accent: string|null, logo: array{store_logo_disk: string, store_logo_path: string, store_logo_mime: string}|null}
+     */
+    protected function banijBrand(): array
+    {
+        $phone = config('company.phone');
+
+        return [
+            'website_id' => null,
+            'name' => mb_substr(trim((string) config('app.name')), 0, 160),
+            'phone' => is_string($phone) ? $this->clean(mb_substr($phone, 0, 32)) : null,
+            'accent' => null,
+            'logo' => $this->logos->freezeBanij(),
         ];
     }
 

@@ -18,7 +18,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
  *
  * @property int $id
  * @property string $public_id
- * @property int $order_receivable_collection_id
+ * @property int|null $order_receivable_collection_id null when the order was reinstated, not collected
  * @property int $order_item_id
  * @property int $stock_reservation_id
  * @property string $purpose
@@ -36,6 +36,9 @@ class OrderHoldReservation extends Model
 
     /** Stock set aside again because the first reservation lapsed before collection. */
     public const RECOVERY = 'recovery';
+
+    /** Stock set aside again for an order whose cancellation was taken back. */
+    public const REINSTATED = 'reinstated';
 
     protected $guarded = [];
 

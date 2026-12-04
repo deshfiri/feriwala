@@ -57,6 +57,8 @@ class AnnounceWebsiteOrderStatus
                 'storefront_order_reference' => $order->storefront_order_reference,
                 'status' => $change->new_status->value,
                 'previous_status' => $change->previous_status?->value,
+                // Additive (D50): the one status a tracking page shows.
+                'stage' => $order->stage->value,
                 'updated_at' => $change->changed_at->toIso8601String(),
             ],
         ];

@@ -11,6 +11,7 @@ use App\Domain\Order\Enums\OrderCourierStatus;
 use App\Domain\Order\Enums\OrderDeliveryStatus;
 use App\Domain\Order\Enums\OrderFulfillmentStatus;
 use App\Domain\Order\Enums\OrderSource;
+use App\Domain\Order\Enums\OrderStatus;
 use App\Domain\Order\Models\Order;
 use App\Support\Money\Currency;
 use App\Support\Money\Money;
@@ -18,9 +19,11 @@ use Database\Seeders\RolesAndPermissionsSeeder;
 use Inertia\Testing\AssertableInertia as Assert;
 
 /*
- * Delivery and the courier start only once fulfilment has packed the goods
- * (Ready for dispatch, or Fulfilled). Hold and cancel are always allowed, a track
- * already under way is never blocked, and a Store Order has its own workflow.
+ * D50: a courier is booked once the order is Confirmed — "Move to Processing"
+ * books it, and the label is issued with the booking — and the parcel is
+ * handed over only once the goods are packed (Ready for dispatch, or Fulfilled; Dispatched for a Store Order).
+ * Hold and cancel are always allowed, and a track already under way is never
+ * blocked.
  */
 
 beforeEach(function () {
@@ -53,35 +56,71 @@ describe('the rule', function () {
         'fulfilled' => [OrderFulfillmentStatus::Fulfilled, true],
     ]);
 
-    it('does not govern a Store Order, which has its own named workflow', function () {
+    it('lets a booking start once the order is Confirmed, and no earlier', function (OrderFulfillmentStatus $status, bool $mayBook) {
+        $order = (new Order)->forceFill(['source' => OrderSource::ErpWholesale, 'fulfillment_status' => $status]);
+
+        expect(app(DispatchGate::class)->mayBook($order))->toBe($mayBook);
+    })->with([
+        'pending review' => [OrderFulfillmentStatus::PendingReview, false],
+        'on hold' => [OrderFulfillmentStatus::OnHold, false],
+        'confirmed, allocation pending' => [OrderFulfillmentStatus::SourceAllocationPending, true],
+        'processing' => [OrderFulfillmentStatus::Processing, true],
+        'picking' => [OrderFulfillmentStatus::Picking, true],
+        'packing' => [OrderFulfillmentStatus::Packing, true],
+        'ready for dispatch' => [OrderFulfillmentStatus::ReadyForDispatch, true],
+    ]);
+
+    it('governs a Store Order by its own steps: booked once Confirmed, handed over once Dispatched', function (OrderStatus $status, bool $mayBook, bool $open) {
         $order = (new Order)->forceFill([
             'source' => OrderSource::Website,
+            'status' => $status,
             'fulfillment_status' => OrderFulfillmentStatus::PendingReview,
             'delivery_status' => OrderDeliveryStatus::NotShipped,
             'courier_status' => OrderCourierStatus::Unassigned,
         ]);
 
-        expect(app(DispatchGate::class)->isOpen($order))->toBeTrue()
-            ->and(app(DispatchGate::class)->blocksDelivery($order, OrderDeliveryStatus::CourierAssigned))->toBeFalse()
-            ->and(app(DispatchGate::class)->blocksCourier($order, OrderCourierStatus::Assigned))->toBeFalse();
-    });
+        expect(app(DispatchGate::class)->mayBook($order))->toBe($mayBook)
+            ->and(app(DispatchGate::class)->isOpen($order))->toBe($open)
+            ->and(app(DispatchGate::class)->blocksCourier($order, OrderCourierStatus::Assigned))->toBe(! $mayBook);
+    })->with([
+        'pending' => [OrderStatus::PendingConfirmation, false, false],
+        'confirmed' => [OrderStatus::Confirmed, true, false],
+        'processing' => [OrderStatus::Processing, true, false],
+        'packed' => [OrderStatus::ReadyForPickup, true, false],
+        'dispatched' => [OrderStatus::Shipped, true, true],
+    ]);
 });
 
 describe('delivery', function () {
-    it('cannot start before the goods are packed, and nothing changes', function (OrderFulfillmentStatus $status) {
+    it('cannot book a courier before the order is Confirmed, and nothing changes', function (OrderFulfillmentStatus $status) {
         $order = dispatchGateOrder($status);
 
         expect(fn () => app(AdvanceOrderDeliveryStatus::class)->handle($order, OrderDeliveryStatus::CourierAssigned, $this->staff))
-            ->toThrow(InvalidArgumentException::class, 'Delivery and the courier can start only once fulfilment is Ready for dispatch');
+            ->toThrow(InvalidArgumentException::class, __('orders.admin.refused.confirm_first'));
 
         expect($order->refresh()->delivery_status)->toBe(OrderDeliveryStatus::NotShipped)
             ->and($order->deliveryStatusHistory()->count())->toBe(0);
     })->with([
         OrderFulfillmentStatus::PendingReview,
+        OrderFulfillmentStatus::OnHold,
+    ]);
+
+    it('books the courier once Confirmed, but ships nothing until the goods are packed', function (OrderFulfillmentStatus $status) {
+        $order = dispatchGateOrder($status);
+
+        app(AdvanceOrderDeliveryStatus::class)->handle($order, OrderDeliveryStatus::CourierAssigned, $this->staff);
+
+        expect($order->refresh()->delivery_status)->toBe(OrderDeliveryStatus::CourierAssigned);
+
+        expect(fn () => app(AdvanceOrderDeliveryStatus::class)->handle($order->refresh(), OrderDeliveryStatus::Shipped, $this->staff))
+            ->toThrow(InvalidArgumentException::class, 'Ready for dispatch');
+
+        expect($order->refresh()->delivery_status)->toBe(OrderDeliveryStatus::CourierAssigned);
+    })->with([
+        OrderFulfillmentStatus::SourceAllocationPending,
         OrderFulfillmentStatus::Processing,
         OrderFulfillmentStatus::Packing,
         OrderFulfillmentStatus::PartiallyFulfilled,
-        OrderFulfillmentStatus::OnHold,
     ]);
 
     it('starts once fulfilment is ready for dispatch or fulfilled', function (OrderFulfillmentStatus $status) {
@@ -124,13 +163,25 @@ describe('delivery', function () {
 });
 
 describe('the courier', function () {
-    it('cannot be assigned before the goods are packed', function () {
-        $order = dispatchGateOrder(OrderFulfillmentStatus::Picking);
+    it('cannot be assigned before the order is Confirmed', function () {
+        $order = dispatchGateOrder(OrderFulfillmentStatus::PendingReview);
 
         expect(fn () => app(AdvanceOrderCourierStatus::class)->handle($order, OrderCourierStatus::Assigned, $this->staff))
-            ->toThrow(InvalidArgumentException::class, 'Ready for dispatch');
+            ->toThrow(InvalidArgumentException::class, __('orders.admin.refused.confirm_first'));
 
         expect($order->refresh()->courier_status)->toBe(OrderCourierStatus::Unassigned);
+    });
+
+    it('is booked and asked to collect once Confirmed, but picks nothing up until the goods are packed', function () {
+        $order = dispatchGateOrder(OrderFulfillmentStatus::Picking);
+
+        app(AdvanceOrderCourierStatus::class)->handle($order, OrderCourierStatus::Assigned, $this->staff);
+        app(AdvanceOrderCourierStatus::class)->handle($order->refresh(), OrderCourierStatus::PickupRequested, $this->staff);
+
+        expect(fn () => app(AdvanceOrderCourierStatus::class)->handle($order->refresh(), OrderCourierStatus::PickedUp, $this->staff))
+            ->toThrow(InvalidArgumentException::class, 'Ready for dispatch');
+
+        expect($order->refresh()->courier_status)->toBe(OrderCourierStatus::PickupRequested);
     });
 
     it('is assigned once fulfilment is ready for dispatch', function () {
@@ -156,8 +207,8 @@ describe('creating a shipment', function () {
         return [['weight' => '1.500', 'length' => '20.00', 'width' => '15.00', 'height' => '10.00']];
     }
 
-    it('is refused before the goods are packed, and leaves no shipment behind', function () {
-        $order = dispatchGateOrder(OrderFulfillmentStatus::Packing);
+    it('is refused before the order is Confirmed, and leaves no shipment behind', function () {
+        $order = dispatchGateOrder(OrderFulfillmentStatus::PendingReview);
 
         expect(fn () => app(CreateShipmentFromAllocations::class)->handle(
             $order,
@@ -165,14 +216,14 @@ describe('creating a shipment', function () {
             Money::fromDecimal('80.00', Currency::BDT),
             dispatchGatePackages(),
             $this->staff,
-        ))->toThrow(InvalidArgumentException::class, 'Ready for dispatch');
+        ))->toThrow(InvalidArgumentException::class, __('orders.admin.refused.confirm_first'));
 
         expect(Shipment::query()->count())->toBe(0)
             ->and($order->refresh()->courier_status)->toBe(OrderCourierStatus::Unassigned);
     });
 
-    it('goes ahead once the goods are packed', function () {
-        $order = dispatchGateOrder(OrderFulfillmentStatus::ReadyForDispatch);
+    it('goes ahead while the goods are being packed, so the label is on before they are', function () {
+        $order = dispatchGateOrder(OrderFulfillmentStatus::Packing);
 
         app(CreateShipmentFromAllocations::class)->handle(
             $order,
@@ -188,17 +239,27 @@ describe('creating a shipment', function () {
 });
 
 describe('the admin screen and endpoints', function () {
-    it('holds the later tracks back, says why, and offers only hold and cancel', function () {
-        $order = dispatchGateOrder(OrderFulfillmentStatus::Packing);
+    it('holds the later tracks back before the order is Confirmed, says why, and offers only hold and cancel', function () {
+        $order = dispatchGateOrder(OrderFulfillmentStatus::PendingReview);
 
         $this->actingAs($this->staff)
             ->get(route('admin.orders.show', $order->public_id))
             ->assertInertia(fn (Assert $page) => $page
                 ->where('order.lifecycle.fulfillment.locked_reason', null)
-                ->where('order.lifecycle.delivery.locked_reason', fn ($reason) => str_contains($reason, 'Ready for dispatch'))
+                ->where('order.lifecycle.delivery.locked_reason', __('orders.admin.refused.confirm_first'))
                 ->where('order.lifecycle.delivery.available_actions', ['on_hold', 'cancelled'])
-                ->where('order.lifecycle.courier.locked_reason', fn ($reason) => str_contains($reason, 'Packing'))
+                ->where('order.lifecycle.courier.locked_reason', __('orders.admin.refused.confirm_first'))
                 ->where('order.lifecycle.courier.available_actions', ['cancelled']));
+    });
+
+    it('offers the booking while the goods are being packed', function () {
+        $order = dispatchGateOrder(OrderFulfillmentStatus::Packing);
+
+        $this->actingAs($this->staff)
+            ->get(route('admin.orders.show', $order->public_id))
+            ->assertInertia(fn (Assert $page) => $page
+                ->where('order.lifecycle.delivery.available_actions', ['courier_assigned', 'on_hold', 'cancelled'])
+                ->where('order.lifecycle.courier.available_actions', ['assigned', 'cancelled']));
     });
 
     it('opens them, with nothing said, once the goods are packed', function () {
@@ -214,14 +275,11 @@ describe('the admin screen and endpoints', function () {
     });
 
     it('refuses a request that skips ahead, with the reason beside the status', function (string $route, string $status) {
-        $order = dispatchGateOrder(OrderFulfillmentStatus::Processing);
+        $order = dispatchGateOrder(OrderFulfillmentStatus::PendingReview);
 
         $this->actingAs($this->staff)
             ->post(route($route, $order->public_id), ['status' => $status])
-            ->assertSessionHasErrors(['status' => __('orders.admin.refused.fulfilment_first', [
-                'status' => OrderFulfillmentStatus::Processing->label(),
-                'needed' => OrderFulfillmentStatus::ReadyForDispatch->label(),
-            ])]);
+            ->assertSessionHasErrors(['status' => __('orders.admin.refused.confirm_first')]);
 
         expect($order->refresh()->delivery_status)->toBe(OrderDeliveryStatus::NotShipped)
             ->and($order->courier_status)->toBe(OrderCourierStatus::Unassigned);

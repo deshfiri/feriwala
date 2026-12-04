@@ -4,6 +4,7 @@ namespace App\Domain\Courier\Queries;
 
 use App\Domain\Courier\Data\ShipmentWarehouseResolution;
 use App\Domain\Inventory\Models\StockReservation;
+use App\Domain\Inventory\Models\Warehouse;
 use App\Domain\Order\Enums\AllocationSourceType;
 use App\Domain\Order\Enums\AllocationStatus;
 use App\Domain\Order\Models\Order;
@@ -12,22 +13,22 @@ use App\Domain\Order\Models\OrderItemAllocation;
 use Illuminate\Support\Facades\DB;
 
 /**
- * Which Banij warehouse an order's parcel leaves from, read only from what
- * says so with authority. **Never a guess.**
+ * Which Banij warehouse an order's parcel leaves from.
  *
  * For each line, in this order:
  *
  *  1. Its active allocations, when staff assigned it a source. Every one must
- *     be a warehouse allocation; a Supplier source names no Banij warehouse.
+ *     be a warehouse allocation; a line staff sent to a Supplier names no
+ *     Banij warehouse, and is never moved to one here.
  *  2. Otherwise its stock reservation: for central stock, the stock item's
  *     warehouse or that of the allocation it drew from; for a Partner's own
  *     units (D34), the warehouses of the cost lots the hold took them from --
  *     frozen when the order reserved, never worked out again here.
+ *  3. Otherwise Banij's default warehouse (Inventory → Warehouses): every
+ *     product Banij sells is kept there unless a record says otherwise.
  *
- * A line held any other way -- Supplier stock, or Partner units from a lot whose
- * warehouse is unproven -- leaves the resolution undetermined, and courier
- * booking and the label are refused rather than given a return address nobody
- * can vouch for. No default warehouse, no Storefront address, no fallback.
+ * With no default warehouse set up, such a line leaves the resolution
+ * undetermined, and booking and the label are refused with what to do.
  */
 class ResolveShipmentWarehouse
 {
@@ -43,6 +44,7 @@ class ResolveShipmentWarehouse
 
         $quantities = [];
         $undetermined = false;
+        $default = $this->defaultWarehouse();
 
         foreach ($order->items as $item) {
             $lineAllocations = $allocations->get($item->id);
@@ -65,7 +67,12 @@ class ResolveShipmentWarehouse
             $reserved = $this->reservedWarehouses($item);
 
             if ($reserved === null) {
-                $undetermined = true;
+                // Kept where Banij keeps everything by default.
+                if ($default === null) {
+                    $undetermined = true;
+                } else {
+                    $quantities[$default] = ($quantities[$default] ?? 0) + $item->quantity;
+                }
 
                 continue;
             }
@@ -79,7 +86,18 @@ class ResolveShipmentWarehouse
             $undetermined = true;
         }
 
-        return new ShipmentWarehouseResolution($quantities, $undetermined);
+        return new ShipmentWarehouseResolution($quantities, $undetermined, noWarehouse: $default === null);
+    }
+
+    /**
+     * Banij's default warehouse: the one marked default, else the first active
+     * one; null when none is set up.
+     */
+    protected function defaultWarehouse(): ?int
+    {
+        $id = Warehouse::query()->active()->inPriorityOrder()->value('id');
+
+        return $id === null ? null : (int) $id;
     }
 
     /**

@@ -48,6 +48,8 @@ class OrderController extends Controller
         return Inertia::render('orders/index', [
             'orders' => $this->orders->paginate($account, $filters, self::PER_PAGE),
             'filters' => $filters,
+            // Store orders and wholesale orders, each its own section of the list.
+            'section_counts' => $this->orders->sectionCounts($account, $filters),
             'options' => [
                 ...$this->orders->options($account),
                 'sources' => array_map(fn (string $source) => [
@@ -184,7 +186,7 @@ class OrderController extends Controller
     }
 
     /**
-     * @return array{search: string|null, source: string|null, store: string|null, status: string|null, payment: string|null, from: string|null, to: string|null, sort: string, direction: string}
+     * @return array{search: string|null, source: string|null, store: string|null, status: string|null, payment: string|null, from: string|null, to: string|null, sort: string, direction: string, section: string|null}
      */
     protected function filters(Request $request): array
     {
@@ -206,6 +208,7 @@ class OrderController extends Controller
             'to' => $date('to'),
             'sort' => array_key_exists($sort, BusinessOrderIndex::SORTS) ? $sort : 'placed_at',
             'direction' => $request->string('direction')->toString() === 'asc' ? 'asc' : 'desc',
+            'section' => array_key_exists($request->string('section')->toString(), BusinessOrderIndex::SECTIONS) ? $request->string('section')->toString() : null,
         ];
     }
 

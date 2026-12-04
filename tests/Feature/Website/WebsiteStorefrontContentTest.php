@@ -163,3 +163,19 @@ it('reads a policy saved as plain text, before the editor, as paragraphs', funct
     expect(app(StorefrontPolicies::class)->all()['terms_of_service']['en'])
         ->toBe('<p>Line one</p><p>&lt;b&gt;Line&lt;/b&gt; two</p>');
 });
+
+it('keeps the lines and the bold of a policy typed in the editor', function () {
+    Http::fake();
+
+    $this->actingAs(testPlatformStaff(PlatformRole::SuperAdmin))
+        ->put(route('admin.storefront-policies.update'), [
+            // What Chrome sends: the first line bare, each next line a div, bold as a style.
+            'terms_of_service' => ['en' => 'First line<div>Second <span style="font-weight: 700;">bold</span> line</div><div><br></div><div>Third line</div>', 'bn' => ''],
+        ])
+        ->assertRedirect()
+        ->assertSessionHasNoErrors();
+
+    storefrontCall($this->credential, $this->secret, 'site')
+        ->assertOk()
+        ->assertJsonPath('data.pages.terms_of_service.en', '<p>First line</p><p>Second <strong>bold</strong> line</p><p>Third line</p>');
+});

@@ -30,11 +30,12 @@ it('shows only the Money section, and only the items payment.view unlocks, to a 
             ->component('admin/settings/index')
             ->has('sections', 1)
             ->where('sections.0.key', 'money')
-            ->has('sections.0.items', 3)
+            ->has('sections.0.items', 2)
             ->where('sections.0.items.0.key', 'billing_rules')
             ->where('sections.0.items.0.href', route('admin.billing.index'))
-            ->where('sections.0.items.1.key', 'payment_gateways')
-            ->where('sections.0.items.2.key', 'payments'),
+            // Gateways and their keys are one card: Payments.
+            ->where('sections.0.items.1.key', 'payments')
+            ->where('sections.0.items.1.href', route('admin.gateways.switches')),
         );
 });
 
@@ -141,7 +142,7 @@ it('shows every section and every item to a Super Admin', function () {
         ->assertInertia(fn (Assert $page) => $page
             ->component('admin/settings/index')
             ->has('sections', 4)
-            ->has('sections.0.items', 5)
+            ->has('sections.0.items', 6)
             ->has('sections.1.items', 9)
             ->where('sections.1.items.1.key', 'storefront_policies')
             ->has('sections.2.items', 2)
@@ -150,12 +151,12 @@ it('shows every section and every item to a Super Admin', function () {
             ->where('sections.3.items.0.key', 'marketing_tracking')
             ->where('sections.3.items.1.key', 'storage')
             ->where('sections.3.items.1.href', route('admin.storage-settings.index'))
-            ->where('sections.3.items.2.key', 'steadfast')
-            ->where('sections.3.items.2.href', route('admin.courier.steadfast.index')),
+            ->where('sections.3.items.2.key', 'couriers')
+            ->where('sections.3.items.2.href', route('admin.courier.index')),
         );
 });
 
-it('shows only the Steadfast item, under integrations, to a Courier Manager', function () {
+it('shows only the Couriers item, under integrations, to a Courier Manager', function () {
     $staff = testPlatformStaff(PlatformRole::CourierManager);
 
     $this->actingAs($staff)
@@ -163,20 +164,18 @@ it('shows only the Steadfast item, under integrations, to a Courier Manager', fu
         ->assertOk()
         ->assertInertia(fn (Assert $page) => $page
             ->component('admin/settings/index')
-            ->has('sections', 1)
-            ->where('sections.0.key', 'integrations')
-            ->has('sections.0.items', 1)
-            ->where('sections.0.items.0.key', 'steadfast')
-            ->where('sections.0.items.0.href', route('admin.courier.steadfast.index')),
+            // Under integrations, Couriers alone (other sections may hold its other cards).
+            ->where('sections', fn ($sections) => collect(collect($sections)->firstWhere('key', 'integrations')['items'])
+                ->pluck('href')->all() === [route('admin.courier.index')]),
         );
 });
 
-it('does not show the Steadfast item to someone without courier.manage_integrations', function () {
+it('does not show the Couriers item to someone without courier.manage_integrations', function () {
     $staff = testPlatformStaff(PlatformRole::SmsManager);
 
     $response = $this->actingAs($staff)->get(route('admin.settings'))->assertOk();
 
     $keys = collect($response->viewData('page')['props']['sections'])->flatMap(fn ($section) => collect($section['items'])->pluck('key'));
 
-    expect($keys->contains('steadfast'))->toBeFalse();
+    expect($keys->contains('couriers'))->toBeFalse();
 });

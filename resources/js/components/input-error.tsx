@@ -1,33 +1,21 @@
-import { AlertCircle } from 'lucide-react';
 import type { HTMLAttributes } from 'react';
-import { cn } from '@/lib/utils';
+import { useErrorToast } from '@/hooks/use-error-toast';
 
 /**
- * A validation message under its own field.
- *
- * Set exactly as `FormField` sets its error — same size, same colour token, same
- * mark — so a form that mixes the two does not show two kinds of error. The mark
- * is what keeps the message distinguishable from help text for a reader who
- * cannot tell the red from the grey (§33.9).
+ * An error for a field or an action, shown as a notification rather than as
+ * text in the page (Banij's rule: errors appear in one place). The message
+ * stays in the page for screen readers only, and the field it belongs to
+ * keeps its red border (`aria-invalid`).
  */
 export default function InputError({
     message,
-    className = '',
     ...props
 }: HTMLAttributes<HTMLParagraphElement> & { message?: string }) {
+    useErrorToast(message);
+
     return message ? (
-        <p
-            {...props}
-            className={cn(
-                'text-danger flex items-start gap-1.5 text-xs font-medium',
-                className,
-            )}
-        >
-            <AlertCircle
-                aria-hidden="true"
-                className="mt-px size-3.5 shrink-0"
-            />
-            <span>{message}</span>
+        <p {...props} className="sr-only" role="status">
+            {message}
         </p>
     ) : null;
 }

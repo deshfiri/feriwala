@@ -17,12 +17,11 @@ use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Validation\ValidationException;
 use Inertia\Inertia;
-use Inertia\Response;
 use InvalidArgumentException;
 
 /**
- * Steadfast's keys, its on/off switch, the callback details to enter in its
- * merchant panel, and Test connection.
+ * Steadfast's keys, its on/off switch, the callback token to enter in its
+ * merchant panel, and Test connection. Shown on Settings → Couriers.
  *
  * No saved credential is ever sent to the browser: the screen is told whether
  * each is present and what is still missing. The one exception is a freshly
@@ -34,32 +33,44 @@ class SteadfastSettingsController extends Controller
         protected SettingsRepository $settings,
     ) {}
 
-    public function index(Request $request): Response
+    /**
+     * Steadfast now sits on Settings → Couriers with the others. The old link
+     * still works and lands there.
+     */
+    public function index(Request $request): RedirectResponse
     {
         $this->authorizeManage($request);
 
+        return redirect()->route('admin.courier.index');
+    }
+
+    /**
+     * What Settings → Couriers shows for Steadfast. Never a saved key: only
+     * whether each is saved.
+     *
+     * @return array<string, mixed>
+     */
+    public static function details(SettingsRepository $settings): array
+    {
         /** @var SteadfastCredentials $credentials */
         $credentials = app(SteadfastCredentials::class);
 
-        return Inertia::render('admin/courier/steadfast', [
-            'settings' => [
-                'enabled' => (bool) CourierProvider::query()
-                    ->where('code', CourierProviderCode::Steadfast->value)
-                    ->value('is_enabled'),
-                'configured' => $credentials->areConfigured(),
-                'missing' => $credentials->missing(),
-                'has_api_key' => $credentials->apiKey() !== null,
-                'has_secret_key' => $credentials->secretKey() !== null,
-                'has_webhook_token' => $credentials->webhookToken() !== null,
-                'base_url' => $credentials->baseUrl(),
-                'default_base_url' => config('courier.steadfast.default_base_url'),
-                'last_test_at' => $this->settings->get(SteadfastCredentials::LAST_TEST_AT),
-                'last_test_ok' => (bool) $this->settings->get(SteadfastCredentials::LAST_TEST_OK, false),
-            ],
+        return [
+            'enabled' => (bool) CourierProvider::query()
+                ->where('code', CourierProviderCode::Steadfast->value)
+                ->value('is_enabled'),
+            'configured' => $credentials->areConfigured(),
+            'missing' => $credentials->missing(),
+            'has_api_key' => $credentials->apiKey() !== null,
+            'has_secret_key' => $credentials->secretKey() !== null,
+            'has_webhook_token' => $credentials->webhookToken() !== null,
+            'base_url' => $credentials->baseUrl(),
+            'default_base_url' => config('courier.steadfast.default_base_url'),
+            'last_test_at' => $settings->get(SteadfastCredentials::LAST_TEST_AT),
+            'last_test_ok' => (bool) $settings->get(SteadfastCredentials::LAST_TEST_OK, false),
             // What staff type into Steadfast's merchant panel (Callback Url, Auth Token).
             'callback_url' => url('webhooks/courier/steadfast'),
-            'can' => ['manage' => true],
-        ]);
+        ];
     }
 
     public function update(Request $request, ConfigureSteadfast $configure): RedirectResponse

@@ -1,6 +1,10 @@
 import { Form, Head } from '@inertiajs/react';
+import { useState } from 'react';
 import ManagedAccountController from '@/actions/App/Http/Controllers/Admin/ManagedAccountController';
+import CountryPicker from '@/components/forms/country-picker';
 import FormField from '@/components/forms/form-field';
+import PhoneField from '@/components/forms/phone-field';
+import type { DiallingCode } from '@/components/forms/phone-field';
 import SubmitButton from '@/components/forms/submit-button';
 import PageContainer from '@/components/page-container';
 import PageHeader from '@/components/page-header';
@@ -18,11 +22,16 @@ import ReasonTextarea from '@/components/forms/reason-textarea';
 export default function CreateAccount({
     countries,
     default_country,
+    dialling_codes,
 }: {
     countries: SelectOption[];
     default_country: string;
+    dialling_codes: DiallingCode[];
 }) {
     const { t } = useTranslation();
+    const [country, setCountry] = useState(default_country);
+    const [mobileCountry, setMobileCountry] = useState(default_country);
+    const [mobile, setMobile] = useState('');
 
     return (
         <>
@@ -90,13 +99,28 @@ export default function CreateAccount({
                                     required
                                 >
                                     {(field) => (
-                                        <Input
-                                            {...field}
-                                            type="tel"
-                                            name="mobile"
-                                            autoComplete="off"
-                                            required
-                                        />
+                                        <>
+                                            <input
+                                                type="hidden"
+                                                name="mobile_country"
+                                                value={mobileCountry}
+                                            />
+                                            <PhoneField
+                                                {...field}
+                                                name="mobile"
+                                                required
+                                                codes={dialling_codes}
+                                                country={mobileCountry}
+                                                number={mobile}
+                                                onCountryChange={
+                                                    setMobileCountry
+                                                }
+                                                onNumberChange={setMobile}
+                                                hideMessage={
+                                                    errors.mobile !== undefined
+                                                }
+                                            />
+                                        </>
                                     )}
                                 </FormField>
                                 <FormField
@@ -104,21 +128,19 @@ export default function CreateAccount({
                                     error={errors.country}
                                 >
                                     {(field) => (
-                                        <select
+                                        <CountryPicker
                                             {...field}
                                             name="country"
-                                            defaultValue={default_country}
-                                            className="border-input bg-background h-9 w-full rounded-md border px-2 text-sm"
-                                        >
-                                            {countries.map((option) => (
-                                                <option
-                                                    key={option.value}
-                                                    value={option.value}
-                                                >
-                                                    {option.label}
-                                                </option>
-                                            ))}
-                                        </select>
+                                            label={t(
+                                                'managed_accounts.fields.country',
+                                            )}
+                                            value={country}
+                                            options={countries}
+                                            onChange={(value) => {
+                                                setCountry(value);
+                                                setMobileCountry(value);
+                                            }}
+                                        />
                                     )}
                                 </FormField>
                                 <FormField

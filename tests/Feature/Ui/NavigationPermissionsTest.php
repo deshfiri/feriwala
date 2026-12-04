@@ -194,7 +194,7 @@ it('hides the links from somebody who holds neither, and still refuses the route
         ->and($permissions['sms.view'])->toBeFalse()
         ->and($permissions['package.view'])->toBeTrue();
 
-    foreach (['admin.gateways.index', 'admin.payments.index', 'admin.sms.index'] as $route) {
+    foreach (['admin.gateways.switches', 'admin.payments.index', 'admin.sms.index'] as $route) {
         test()->actingAs($packageManager)->get(route($route))->assertForbidden();
     }
 });
@@ -204,10 +204,10 @@ it('gives every P1.F screen real content rather than a blank page', function () 
     $admin = testPlatformStaff(PlatformRole::SuperAdmin);
 
     $this->actingAs($admin)
-        ->get(route('admin.gateways.index'))
+        ->get(route('admin.gateways.switches'))
         ->assertOk()
         ->assertInertia(fn (Assert $page) => $page
-            ->component('admin/gateways')
+            ->component('admin/payment-switches')
             // SSLCommerz and EPS (D43).
             ->has('gateways', 2)
             ->where('can.manage', true),

@@ -70,7 +70,6 @@ export type CourierService = {
     code: string;
     enabled: boolean;
     configured: boolean;
-    fields: { name: string; saved: boolean }[];
 };
 
 export type WebsiteRow = {

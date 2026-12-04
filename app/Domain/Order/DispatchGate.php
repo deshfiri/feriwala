@@ -2,37 +2,85 @@
 
 namespace App\Domain\Order;
 
+use App\Domain\Courier\Models\Shipment;
 use App\Domain\Order\Enums\OrderCourierStatus;
 use App\Domain\Order\Enums\OrderDeliveryStatus;
 use App\Domain\Order\Enums\OrderFulfillmentStatus;
 use App\Domain\Order\Enums\OrderSource;
+use App\Domain\Order\Enums\StoreOrderStep;
 use App\Domain\Order\Models\Order;
 
 /**
- * Delivery and courier start only once the goods are packed.
+ * When a courier may be booked, and when goods may be handed over (D50).
  *
  * Fulfilment, delivery and the courier are separate state machines, but they
- * are not independent: nothing can be handed to a courier that has not been
- * prepared. So **starting** either track — the first move out of "not shipped"
- * or "no courier", or assigning a courier again — needs fulfilment to be Ready
- * for dispatch (or Fulfilled, which follows the handover).
+ * are not independent:
+ *
+ * - **Booking** — a courier assigned, a pickup requested, the label issued —
+ *   happens once the order is Confirmed: "Move to Processing" books the
+ *   courier, and the label is issued with the booking.
+ * - **Processing needs a label.** Nothing moves into Processing, Packed or out
+ *   of the warehouse until its parcel is booked and labelled ({@see hasLabel()}).
+ * - **Handover** — the parcel shipped, picked up, on its way — needs the goods
+ *   packed: Ready for dispatch (or Fulfilled) for an order of Banij's own, and
+ *   Dispatched for a Storefront order, which moves through its own steps.
  *
  * What it does not do: hold or cancel are always allowed, and a track already
  * under way is never blocked, so putting fulfilment on hold later cannot strand
- * a parcel that is already travelling. A Store Order moves through its own named
- * workflow and is not governed here.
+ * a parcel that is already travelling.
  *
- * One rule in one place: the manual status endpoints, shipment creation and the
- * screen's list of offered moves all ask this.
+ * One rule in one place: the manual status endpoints, shipment creation, the
+ * courier bookings, the step buttons and the screens' offered moves all ask this.
  */
 class DispatchGate
 {
+    /** The courier moves that book a parcel rather than hand it over. */
+    public const BOOKING_COURIER = [OrderCourierStatus::Assigned, OrderCourierStatus::PickupRequested];
+
     /**
-     * Whether this order's fulfilment lets delivery and courier begin.
+     * Whether goods may be handed over: they are packed.
      */
     public function isOpen(Order $order): bool
     {
-        return ! $this->appliesTo($order) || $order->fulfillment_status->isReadyForDispatch();
+        return $order->source === OrderSource::Website
+            ? StoreOrderStep::hasDispatched($order->status)
+            : $order->fulfillment_status->isReadyForDispatch();
+    }
+
+    /**
+     * Whether a courier may be booked and a label issued: the order is
+     * Confirmed, or further on (D50, as clarified by the Project Owner).
+     */
+    public function mayBook(Order $order): bool
+    {
+        if ($this->isOpen($order)) {
+            return true;
+        }
+
+        if ($order->source === OrderSource::Website) {
+            return in_array(StoreOrderStep::for($order->status), [StoreOrderStep::Confirmed, StoreOrderStep::Processing, StoreOrderStep::Packing, StoreOrderStep::Packed], true);
+        }
+
+        return in_array($order->fulfillment_status, [
+            OrderFulfillmentStatus::SourceAllocationPending, OrderFulfillmentStatus::SupplierConfirmationPending,
+            OrderFulfillmentStatus::Processing, OrderFulfillmentStatus::Picking, OrderFulfillmentStatus::Packing,
+            OrderFulfillmentStatus::PartiallyFulfilled,
+        ], true);
+    }
+
+    /**
+     * Whether the order's parcel has a label: its latest parcel still going
+     * has a current label version. What "Packed" waits for.
+     */
+    public function hasLabel(Order $order): bool
+    {
+        $parcel = Shipment::query()
+            ->where('order_id', $order->id)
+            ->where('status', '!=', OrderCourierStatus::Cancelled->value)
+            ->latest('id')
+            ->first();
+
+        return $parcel !== null && $parcel->currentLabel()->exists();
     }
 
     public function blocksDelivery(Order $order, OrderDeliveryStatus $to): bool
@@ -46,8 +94,13 @@ class DispatchGate
             return false;
         }
 
-        return $order->delivery_status === OrderDeliveryStatus::NotShipped
-            || $to === OrderDeliveryStatus::CourierAssigned;
+        // Booked once Confirmed: the courier is assigned, nothing has left.
+        if ($to === OrderDeliveryStatus::CourierAssigned) {
+            return ! $this->mayBook($order);
+        }
+
+        // Anything else from not shipped, or the handover itself, waits for packed goods.
+        return in_array($order->delivery_status, [OrderDeliveryStatus::NotShipped, OrderDeliveryStatus::CourierAssigned], true);
     }
 
     public function blocksCourier(Order $order, OrderCourierStatus $to): bool
@@ -60,8 +113,13 @@ class DispatchGate
             return false;
         }
 
-        return $order->courier_status === OrderCourierStatus::Unassigned
-            || $to === OrderCourierStatus::Assigned;
+        if (in_array($to, self::BOOKING_COURIER, true)) {
+            return ! $this->mayBook($order);
+        }
+
+        // Booking (assigned, pickup asked for) is as far as an unpacked order goes;
+        // a parcel already on its way is never stopped.
+        return in_array($order->courier_status, [OrderCourierStatus::Unassigned, OrderCourierStatus::Assigned, OrderCourierStatus::PickupRequested], true);
     }
 
     /**
@@ -69,14 +127,17 @@ class DispatchGate
      */
     public function refusal(Order $order): string
     {
+        if (! $this->mayBook($order)) {
+            return __('orders.admin.refused.confirm_first');
+        }
+
+        if ($order->source === OrderSource::Website) {
+            return __('store_orders.refused.not_yet_dispatched');
+        }
+
         return __('orders.admin.refused.fulfilment_first', [
             'status' => $order->fulfillment_status->label(),
             'needed' => OrderFulfillmentStatus::ReadyForDispatch->label(),
         ]);
-    }
-
-    protected function appliesTo(Order $order): bool
-    {
-        return $order->source !== OrderSource::Website;
     }
 }

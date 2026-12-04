@@ -105,9 +105,11 @@ enum OrderStatus: string implements TransitionableState
             self::Completed => [self::ReturnRequested],
 
             // A hold resumes where the order can sensibly continue, or ends it.
+            // A manual hold goes back to exactly the step it stopped (D50).
             self::OnHold => [
-                self::New, self::PendingConfirmation, self::Confirmed, self::PaymentPending,
+                self::New, self::PendingConfirmation, self::CustomerVerificationPending, self::Confirmed, self::PaymentPending,
                 self::Paid, self::Processing, self::StockReserved, self::ReadyForFulfillment,
+                self::Picking, self::Packing, self::ReadyForPickup, self::CourierAssigned,
                 self::RefundPending, self::Cancelled,
             ],
 
@@ -119,7 +121,14 @@ enum OrderStatus: string implements TransitionableState
             self::RefundPending => [self::PartiallyRefunded, self::Refunded],
             self::PartiallyRefunded => [self::Refunded],
 
-            self::Cancelled, self::Refunded => [],
+            // Staff may take back the cancellation of an order nobody paid for:
+            // it goes back to the step it was cancelled at, never past dispatch.
+            self::Cancelled => [
+                self::New, self::PendingConfirmation, self::CustomerVerificationPending, self::Confirmed,
+                self::PaymentPending, self::Processing, self::StockReserved, self::ReadyForFulfillment,
+                self::Picking, self::Packing, self::ReadyForPickup, self::CourierAssigned, self::OnHold,
+            ],
+            self::Refunded => [],
         };
     }
 

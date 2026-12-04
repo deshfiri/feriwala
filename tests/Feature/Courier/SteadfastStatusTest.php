@@ -12,6 +12,7 @@ use App\Domain\Courier\Events\SteadfastStatusNeedsReview;
 use App\Domain\Courier\Models\Shipment;
 use App\Domain\Order\Enums\OrderCourierStatus;
 use App\Domain\Order\Enums\OrderDeliveryStatus;
+use App\Domain\Order\Enums\OrderStage;
 use App\Domain\Settings\SettingsRepository;
 use App\Integrations\Courier\Steadfast\SteadfastStatus;
 use App\Support\Money\Currency;
@@ -90,7 +91,8 @@ describe('the status vocabulary', function () {
         'cancelled_approval_pending' => ['cancelled_approval_pending', null, false, false, false],
         'unknown_approval_pending' => ['unknown_approval_pending', null, false, true, false],
         'delivered' => ['delivered', OrderCourierStatus::Delivered, true, false, true],
-        'partial_delivered' => ['partial_delivered', null, true, true, false],
+        // Recorded as partly delivered, and still a person's to finish (D50).
+        'partial_delivered' => ['partial_delivered', OrderCourierStatus::PartiallyDelivered, true, true, false],
         'cancelled' => ['cancelled', OrderCourierStatus::Cancelled, true, false, false],
         'unknown' => ['unknown', null, false, true, false],
     ]);
@@ -213,18 +215,32 @@ describe('applying a status', function () {
             ->and(steadfastStatusHistoryCount($shipment))->toBe($history);
     });
 
-    it('does not treat partial delivery as delivery', function (string $raw) {
+    it('records a partial delivery as partly delivered, never as delivery, and flags it for a person', function () {
         $shipment = steadfastFixtureShipment();
 
-        app(ApplySteadfastStatus::class)->handle($shipment, $raw, ShipmentStatusChangeSource::Webhook);
+        app(ApplySteadfastStatus::class)->handle($shipment, 'partial_delivered', ShipmentStatusChangeSource::Webhook);
+
+        $shipment->refresh();
+
+        expect($shipment->status)->toBe(OrderCourierStatus::PartiallyDelivered)
+            ->and($shipment->needs_review)->toBeTrue()
+            ->and($shipment->order->refresh()->delivery_status)->toBe(OrderDeliveryStatus::PartiallyDelivered)
+            ->and($shipment->order->stage)->toBe(OrderStage::PartiallyDelivered)
+            // Nothing is settled as delivered.
+            ->and(DB::table('order_proceeds_settlements')->count())->toBe(0);
+    });
+
+    it('waits for Steadfast to approve a partial delivery before recording it', function () {
+        $shipment = steadfastFixtureShipment();
+
+        app(ApplySteadfastStatus::class)->handle($shipment, 'partial_delivered_approval_pending', ShipmentStatusChangeSource::Webhook);
 
         $shipment->refresh();
 
         expect($shipment->status)->toBe(OrderCourierStatus::Assigned)
             ->and($shipment->needs_review)->toBeTrue()
-            ->and($shipment->order->refresh()->delivery_status)->toBe(OrderDeliveryStatus::CourierAssigned)
-            ->and(DB::table('order_proceeds_settlements')->count())->toBe(0);
-    })->with(['partial_delivered', 'partial_delivered_approval_pending']);
+            ->and($shipment->order->refresh()->delivery_status)->toBe(OrderDeliveryStatus::CourierAssigned);
+    });
 
     it('waits for Steadfast to finish before acting on an approval step', function (string $raw) {
         $shipment = steadfastFixtureShipment();

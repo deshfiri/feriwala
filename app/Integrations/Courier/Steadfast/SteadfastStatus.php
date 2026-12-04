@@ -26,7 +26,7 @@ use App\Domain\Order\Enums\OrderCourierStatus;
  *  cancelled_approval_pending           -               no              no      no
  *  unknown_approval_pending             -               no              YES     no
  *  delivered                            Delivered       yes             no      only via the existing delivery actions
- *  partial_delivered                    -               yes             YES     no  (no design for partial quantities)
+ *  partial_delivered                    PartiallyDel.   yes             YES     no  (the rest comes back as a return case, D50)
  *  cancelled                            Cancelled       yes             no      no
  *  unknown                              -               no              YES     no
  *
@@ -65,6 +65,8 @@ enum SteadfastStatus: string
     {
         return match ($this) {
             self::Delivered => OrderCourierStatus::Delivered,
+            // Recorded as partly delivered; still flagged for a person, who opens the return (D50).
+            self::PartialDelivered => OrderCourierStatus::PartiallyDelivered,
             self::Cancelled => OrderCourierStatus::Cancelled,
             default => null,
         };

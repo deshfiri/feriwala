@@ -121,6 +121,10 @@ afterEach(function () {
         'stock_movements' => 'stock_movements_no_delete',
         'partner_stock_movements' => 'partner_stock_movements_no_delete',
         'audit_logs' => 'audit_logs_no_delete',
+        // The booked, labelled parcel a step now waits for (D50).
+        'shipment_labels' => 'shipment_labels_no_delete',
+        'shipment_status_history' => 'shipment_status_history_no_delete',
+        'shipments' => 'shipments_never_deleted',
     ];
 
     foreach ($guards as $table => $trigger) {
@@ -134,6 +138,10 @@ afterEach(function () {
 
     DB::table('webhook_logs')->whereIn('webhook_delivery_id', $deliveries)->delete();
     DB::table('webhook_deliveries')->whereIn('id', $deliveries)->delete();
+    $shipments = DB::table('shipments')->whereIn('order_id', $orders)->pluck('id');
+    DB::table('shipment_labels')->whereIn('shipment_id', $shipments)->delete();
+    DB::table('shipment_status_history')->whereIn('shipment_id', $shipments)->delete();
+    DB::table('shipments')->whereIn('id', $shipments)->delete();
     DB::table('orders')->whereIn('id', $orders)->delete();
     DB::table('stock_movements')->where('id', '>', $this->movementsFrom)->delete();
     DB::table('partner_stock_movements')->where('id', '>', $this->partnerMovementsFrom)->delete();
@@ -358,6 +366,9 @@ function codRacePackedOrder(): Order
     app(ConfirmCodOrder::class)->handle($order, $code);
 
     $staff = User::query()->findOrFail(test()->account->owner_id);
+
+    // Processing waits for the booked, labelled parcel (D50).
+    testLabelledParcel($order);
 
     foreach ([StoreOrderAction::StartProcessing, StoreOrderAction::StartPacking, StoreOrderAction::MarkPacked] as $action) {
         app(AdvanceStoreOrder::class)->handle($order->refresh(), $action, $staff);

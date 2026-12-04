@@ -33,7 +33,19 @@ use Illuminate\Support\Str;
  */
 function steadfastFixtureWarehouseLine(Order $order, ?Warehouse $warehouse = null, int $quantity = 2): Order
 {
-    $warehouse ??= Warehouse::create(['code' => 'SF-'.Str::upper(Str::random(5)), 'name' => 'Banij Tejgaon Hub', 'is_active' => true]);
+    // Ready for courier labels: a booked parcel's label is issued at once.
+    $warehouse ??= Warehouse::create([
+        'code' => 'SF-'.Str::upper(Str::random(5)),
+        'name' => 'Banij Tejgaon Hub',
+        'is_active' => true,
+        'courier_contact_name' => 'Karim Dispatch',
+        'courier_phone' => '01800000001',
+        'return_address_line' => '12 Tejgaon Industrial Area',
+        'return_area' => 'Tejgaon',
+        'return_district' => 'Dhaka',
+        'return_postcode' => '1208',
+        'usable_for_courier_labels' => true,
+    ]);
     $product = websiteTestProduct();
     $unit = Money::fromDecimal('625.00', Currency::BDT);
 

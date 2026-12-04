@@ -158,12 +158,18 @@ describe('the checkout', function () {
 });
 
 describe('the settings screen', function () {
-    it('lists every gateway and what each still needs', function () {
+    it('lists every gateway and what each still needs, on the one Payments page', function () {
+        // The old address lands on Settings → Payments.
         $this->actingAs($this->manager)
             ->get(route('admin.gateways.index'))
+            ->assertRedirect(route('admin.gateways.switches'));
+
+        $this->actingAs($this->manager)
+            ->get(route('admin.gateways.switches'))
             ->assertOk()
             ->assertInertia(fn (Assert $page) => $page
-                ->component('admin/gateways')
+                ->component('admin/payment-switches')
+                ->where('modes', ['sandbox', 'live'])
                 ->has('gateways', 2)
                 ->where('gateways.0.name', 'sslcommerz')
                 ->where('gateways.0.is_configured', false)
@@ -180,7 +186,7 @@ describe('the settings screen', function () {
         gatewayTestCredentials();
         app(SettingsRepository::class)->set('payment.sslcommerz.sandbox.store_password', 'super-secret-value');
 
-        $response = $this->actingAs($this->manager)->get(route('admin.gateways.index'));
+        $response = $this->actingAs($this->manager)->get(route('admin.gateways.switches'));
 
         $response->assertOk()
             ->assertDontSee('super-secret-value', escape: false)
@@ -327,9 +333,11 @@ describe('the payments switch list', function () {
         $this->actingAs($this->manager)
             ->get(route('admin.settings'))
             ->assertOk()
+            // Found by its key: other cards come and go around it.
             ->assertInertia(fn (Assert $page) => $page
-                ->where('sections.0.items.2.key', 'payments')
-                ->where('sections.0.items.2.href', route('admin.gateways.switches')),
+                ->where('sections', fn ($sections) => collect($sections)
+                    ->flatMap(fn ($section) => $section['items'])
+                    ->firstWhere('key', 'payments')['href'] === route('admin.gateways.switches')),
             );
     });
 

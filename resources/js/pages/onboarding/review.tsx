@@ -1,6 +1,8 @@
 import { Head, Link, useForm } from '@inertiajs/react';
 import type { FormEvent, ReactNode } from 'react';
 import OnboardingApplicationController from '@/actions/App/Http/Controllers/Erp/OnboardingApplicationController';
+import CountryText from '@/components/country-text';
+import PhoneText from '@/components/phone-text';
 import ConfirmButton from '@/components/confirm/confirm-button';
 import DetailList, { DetailItem } from '@/components/detail-list';
 import Notice from '@/components/notice';
@@ -131,14 +133,20 @@ export default function OnboardingReview({
                         </DetailItem>
                         <DetailItem label={t('onboarding.review.mobile')}>
                             <span className="font-mono">
-                                {application.personal.mobile}
+                                <PhoneText
+                                    number={application.personal.mobile}
+                                />
                             </span>
                         </DetailItem>
                         <DetailItem label={t('onboarding.review.country')}>
-                            {application.personal.country}
+                            <CountryText
+                                country={application.personal.country}
+                            />
                         </DetailItem>
                         <DetailItem label={t('onboarding.review.nationality')}>
-                            {application.personal.nationality}
+                            <CountryText
+                                country={application.personal.nationality}
+                            />
                         </DetailItem>
                         <DetailItem
                             label={t('onboarding.review.date_of_birth')}
@@ -168,7 +176,9 @@ export default function OnboardingReview({
                         </DetailItem>
                         <DetailItem label={t('onboarding.review.mobile')}>
                             <span className="font-mono">
-                                {application.business.mobile}
+                                <PhoneText
+                                    number={application.business.mobile}
+                                />
                             </span>{' '}
                             {application.business.mobile_is_personal && (
                                 <span className="text-muted-foreground text-xs">

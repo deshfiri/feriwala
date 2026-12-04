@@ -20,6 +20,7 @@ use App\Domain\Order\Actions\ConfirmCodOrder;
 use App\Domain\Order\Actions\PlaceOrderOnBehalf;
 use App\Domain\Order\Actions\SendCodConfirmationCode;
 use App\Domain\Order\Enums\OrderSource;
+use App\Domain\Order\Enums\OrderStage;
 use App\Domain\Order\Enums\OrderStatus;
 use App\Domain\Order\Enums\StoreOrderStep;
 use App\Domain\Order\Exceptions\ConfirmationCodesExhausted;
@@ -90,7 +91,8 @@ class StoreOrderController extends Controller
         return Inertia::render('store-orders/index', [
             'orders' => $orders,
             'filters' => $request->only(['storefront', 'step', 'payment', 'from', 'to', 'search']),
-            'steps' => array_map(fn (StoreOrderStep $step) => ['value' => $step->value, 'label' => $step->label()], StoreOrderStep::cases()),
+            // The stages (D50): the same words every list and the tracking page use.
+            'steps' => array_map(fn (OrderStage $stage) => ['value' => $stage->value, 'label' => $stage->label()], [...OrderStage::steps(), ...OrderStage::exceptions()]),
             'storefronts' => Website::query()->where('business_account_id', $account->id)->orderBy('name')->get(['public_id', 'name'])
                 ->map(fn (Website $website) => ['value' => $website->public_id, 'label' => $website->name])
                 ->all(),

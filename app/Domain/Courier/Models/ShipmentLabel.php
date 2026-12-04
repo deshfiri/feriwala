@@ -33,7 +33,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
  * @property string $public_id
  * @property int $shipment_id
  * @property int $order_id
- * @property int $website_id
+ * @property int|null $website_id null on a wholesale order's label, which is Banij's own
  * @property int $warehouse_id
  * @property int $version
  * @property string $courier_provider_code
@@ -149,6 +149,15 @@ class ShipmentLabel extends Model
     public function website(): BelongsTo
     {
         return $this->belongsTo(Website::class);
+    }
+
+    /**
+     * Whether the label is Banij's own rather than a Partner's shop's: a
+     * wholesale order's parcel, which no Storefront sold.
+     */
+    public function isBanijBranded(): bool
+    {
+        return $this->website_id === null;
     }
 
     /**
