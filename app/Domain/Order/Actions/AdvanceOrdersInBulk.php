@@ -11,6 +11,7 @@ use App\Domain\Courier\Exceptions\CourierBookingRefused;
 use App\Domain\Courier\Exceptions\CourierProviderUnavailable;
 use App\Domain\Courier\Models\Shipment;
 use App\Domain\Order\DispatchGate;
+use App\Domain\Order\Enums\OrderCourierStatus;
 use App\Domain\Order\Enums\OrderSource;
 use App\Domain\Order\Enums\OrderStepAction;
 use App\Domain\Order\Exceptions\StoreOrderRefused;
@@ -128,6 +129,87 @@ class AdvanceOrdersInBulk
         ));
 
         return $result;
+    }
+
+    /**
+     * The steps an order has after "Move to Processing": an order whose next
+     * step is one of these is in Processing or Packed.
+     */
+    public const PAST_PROCESSING = [OrderStepAction::StartPacking, OrderStepAction::MarkPacked, OrderStepAction::Dispatch];
+
+    /**
+     * Books each order with the default courier, for orders that reached
+     * Processing or Packed before moving into Processing booked the courier,
+     * and so have no parcel, no label, and cannot be packed or sent. The label
+     * comes with the booking.
+     *
+     * Only those orders: a Confirmed order is booked by "Move to Processing",
+     * and one already booked is counted as unchanged (its label, if missing,
+     * is made when the labels are printed). Nothing moves a step.
+     *
+     * @param  list<string>  $publicIds
+     * @return array{changed: int, unchanged: int, refused: list<array{id: string, reference: string, reason: string}>}
+     */
+    public function book(User $actor, array $publicIds): array
+    {
+        $publicIds = array_values(array_unique($publicIds));
+        $orders = Order::query()->with('shipments')->whereIn('public_id', $publicIds)->get()->keyBy('public_id');
+        $result = ['changed' => 0, 'unchanged' => 0, 'refused' => []];
+
+        foreach ($publicIds as $id) {
+            $order = $orders->get($id);
+
+            if (! $order instanceof Order) {
+                $result['refused'][] = ['id' => $id, 'reference' => $id, 'reason' => $this->say('orders.admin.bulk.not_found')];
+
+                continue;
+            }
+
+            if ($this->gate->hasLabel($order) || $this->isBooked($order)) {
+                $result['unchanged']++;
+
+                continue;
+            }
+
+            if (! in_array(TakeOrderStep::nextFor($order), self::PAST_PROCESSING, true)) {
+                $result['refused'][] = ['id' => $id, 'reference' => $order->reference, 'reason' => $this->say('orders.admin.bulk.book_not_now')];
+
+                continue;
+            }
+
+            $refused = $this->bookFirst($order, $actor);
+
+            if ($refused === null) {
+                $result['changed']++;
+            } else {
+                $result['refused'][] = ['id' => $id, 'reference' => $order->reference, 'reason' => $refused];
+            }
+        }
+
+        $this->audit->handle(new AuditEntry(
+            action: 'order.bulk_book',
+            actorId: $actor->id,
+            after: [
+                'orders' => count($publicIds),
+                'booked' => $result['changed'],
+                'unchanged' => $result['unchanged'],
+                'refused' => array_map(fn (array $refusal) => $refusal['reference'], $result['refused']),
+            ],
+            module: PermissionModule::Order->value,
+        ));
+
+        return $result;
+    }
+
+    /** Its latest parcel, unless cancelled, has the courier's tracking or consignment code. */
+    protected function isBooked(Order $order): bool
+    {
+        $parcel = $order->shipments
+            ->reject(fn (Shipment $shipment) => $shipment->status === OrderCourierStatus::Cancelled)
+            ->sortByDesc('id')
+            ->first();
+
+        return $parcel !== null && (trim((string) $parcel->tracking_number) !== '' || trim((string) $parcel->external_id) !== '');
     }
 
     /**

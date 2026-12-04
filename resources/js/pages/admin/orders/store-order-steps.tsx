@@ -1,5 +1,5 @@
 import { Link, router, useForm } from '@inertiajs/react';
-import { FileText, Lock, PackageOpen, Printer } from 'lucide-react';
+import { FileText, Lock, PackageOpen, Printer, Truck } from 'lucide-react';
 import { useState } from 'react';
 import CourierLogo from '@/components/courier/courier-logo';
 import InputError from '@/components/input-error';
@@ -109,6 +109,14 @@ export default function StoreOrderStepsPanel({
               { step: target.label },
           )
         : (next?.label ?? '');
+    // An order that reached Processing or Packed before moving into
+    // Processing booked the courier: it is booked here, staying where it is.
+    const needsBooking = waitsForLabel && courier !== null && !booked;
+    const cannotBookNow =
+        needsBooking &&
+        (!courier.enabled ||
+            courier.warehouse_problem != null ||
+            !courier.can.book);
     const busy = form.processing || booking;
     const disabled = busy || cannotBook || waitsForLabel;
 
@@ -168,6 +176,44 @@ export default function StoreOrderStepsPanel({
         );
     };
 
+    const bookNow = async () => {
+        if (!courier || busy || cannotBookNow) {
+            return;
+        }
+
+        const name = courier.courier?.name ?? '';
+        const yes = await confirm({
+            title: t('store_orders.book_now_confirm.title', { courier: name }),
+            description: t('store_orders.book_now_confirm.description', {
+                courier: name,
+            }),
+            confirmLabel: t('store_orders.book_now_confirm.confirm', {
+                courier: name,
+            }),
+        });
+
+        if (!yes) {
+            return;
+        }
+
+        setBookingError(null);
+        router.post(
+            courier.urls.book,
+            {},
+            {
+                preserveScroll: true,
+                onStart: () => setBooking(true),
+                onFinish: () => setBooking(false),
+                onError: (errors) =>
+                    setBookingError(
+                        (errors as Record<string, string>).courier ??
+                            (errors as Record<string, string>).steadfast ??
+                            null,
+                    ),
+            },
+        );
+    };
+
     return (
         <>
             <SectionCard title={t('store_orders.timeline')}>
@@ -187,47 +233,92 @@ export default function StoreOrderStepsPanel({
 
                 {steps.can.advance && next && (
                     <div className="border-border mt-4 space-y-3 border-t pt-4">
-                        {mustBook && courier && (
-                            <BookingNote courier={courier} />
+                        {(mustBook || needsBooking) && courier && (
+                            <BookingNote
+                                courier={courier}
+                                lead={
+                                    needsBooking
+                                        ? t('store_orders.books_now_with')
+                                        : undefined
+                                }
+                            />
                         )}
 
-                        <div className="space-y-1.5">
-                            <Button
-                                type="button"
-                                onClick={() => void move()}
-                                disabled={disabled}
-                                data-test="next-action"
-                            >
-                                {busy && <Spinner />}
-                                {!busy && (cannotBook || waitsForLabel) && (
-                                    <Lock
-                                        className="size-4"
-                                        aria-hidden="true"
-                                    />
-                                )}
-                                {!busy && mustBook && !cannotBook && (
-                                    <PackageOpen
-                                        className="size-4"
-                                        aria-hidden="true"
-                                    />
-                                )}
-                                {buttonLabel}
-                            </Button>
-                            {waitsForLabel && (
+                        {needsBooking && courier ? (
+                            <div className="space-y-1.5">
+                                <Button
+                                    type="button"
+                                    onClick={() => void bookNow()}
+                                    disabled={busy || cannotBookNow}
+                                    data-test="book-now"
+                                >
+                                    {busy ? (
+                                        <Spinner />
+                                    ) : cannotBookNow ? (
+                                        <Lock
+                                            className="size-4"
+                                            aria-hidden="true"
+                                        />
+                                    ) : (
+                                        <Truck
+                                            className="size-4"
+                                            aria-hidden="true"
+                                        />
+                                    )}
+                                    {t('store_orders.book_now', {
+                                        courier: courier.courier?.name ?? '',
+                                    })}
+                                </Button>
                                 <p className="text-muted-foreground text-xs">
-                                    {t('store_orders.waits_for_label', {
+                                    {t('store_orders.book_now_hint', {
                                         step: target?.label ?? next.label,
                                     })}
                                 </p>
-                            )}
-                            <InputError message={bookingError ?? undefined} />
-                            <InputError
-                                message={
-                                    (form.errors as Record<string, string>)
-                                        .action
-                                }
-                            />
-                        </div>
+                                <InputError
+                                    message={bookingError ?? undefined}
+                                />
+                            </div>
+                        ) : (
+                            <div className="space-y-1.5">
+                                <Button
+                                    type="button"
+                                    onClick={() => void move()}
+                                    disabled={disabled}
+                                    data-test="next-action"
+                                >
+                                    {busy && <Spinner />}
+                                    {!busy && (cannotBook || waitsForLabel) && (
+                                        <Lock
+                                            className="size-4"
+                                            aria-hidden="true"
+                                        />
+                                    )}
+                                    {!busy && mustBook && !cannotBook && (
+                                        <PackageOpen
+                                            className="size-4"
+                                            aria-hidden="true"
+                                        />
+                                    )}
+                                    {buttonLabel}
+                                </Button>
+                                {waitsForLabel && (
+                                    <p className="text-muted-foreground text-xs">
+                                        {t('store_orders.waits_for_label', {
+                                            step: target?.label ?? next.label,
+                                        })}
+                                    </p>
+                                )}
+                                <InputError
+                                    message={bookingError ?? undefined}
+                                />
+                                <InputError
+                                    message={
+                                        (form.errors as Record<string, string>)
+                                            .action
+                                    }
+                                />
+                            </div>
+                        )}
                     </div>
                 )}
             </SectionCard>
@@ -243,7 +334,13 @@ export default function StoreOrderStepsPanel({
  * Who the parcel will be booked with on the way into Processing, or what is
  * in the way of booking it.
  */
-function BookingNote({ courier }: { courier: StaffCourierData }) {
+function BookingNote({
+    courier,
+    lead,
+}: {
+    courier: StaffCourierData;
+    lead?: string;
+}) {
     const { t } = useTranslation();
 
     if (courier.warehouse_problem) {
@@ -270,7 +367,7 @@ function BookingNote({ courier }: { courier: StaffCourierData }) {
 
     return (
         <div className="text-muted-foreground flex flex-wrap items-center gap-2 text-sm">
-            <span>{t('store_orders.books_with')}</span>
+            <span>{lead ?? t('store_orders.books_with')}</span>
             {courier.courier && (
                 <CourierLogo
                     name={courier.courier.name}

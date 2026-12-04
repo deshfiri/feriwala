@@ -1,6 +1,12 @@
 // @vitest-environment jsdom
 
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import {
+    act,
+    fireEvent,
+    render,
+    screen,
+    waitFor,
+} from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 const page = {
@@ -614,6 +620,43 @@ describe('the admin order list', () => {
         expect(
             document.querySelector('[data-test="bulk-step-none"]'),
         ).toBeNull();
+    });
+
+    it('books ticked orders left in Processing unbooked, only for staff who may book', async () => {
+        const base = props();
+        const { unmount } = render(<AdminOrders {...base} />);
+
+        fireEvent.click(
+            screen.getAllByRole('checkbox', { name: /select row/i })[0],
+        );
+
+        // May not book parcels: no button.
+        expect(document.querySelector('[data-test="bulk-book"]')).toBeNull();
+        unmount();
+
+        render(
+            <AdminOrders
+                {...base}
+                can_bulk={{ ...base.can_bulk, book: true }}
+            />,
+        );
+        fireEvent.click(
+            screen.getAllByRole('checkbox', { name: /select row/i })[0],
+        );
+
+        const book = document.querySelector(
+            '[data-test="bulk-book"]',
+        ) as HTMLElement;
+        expect(book.textContent).toContain('orders.admin.bulk.book_count');
+
+        await act(async () => {
+            fireEvent.click(book);
+        });
+
+        const call = post.mock.calls.find(([url]) =>
+            String(url).includes('/orders/bulk/booking'),
+        );
+        expect(call?.[1]).toEqual({ orders: [ORDER_ID] });
     });
 
     it('offers the bulk actions once orders are ticked, and asks before updating them', () => {
