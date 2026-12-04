@@ -308,6 +308,47 @@ describe('the next step, named after where the order goes', () => {
         expect(nextButton().disabled).toBe(true);
     });
 
+    it('books an order left in Processing unbooked, without moving it', async () => {
+        render(<StoreOrderStepsPanel steps={steps('mark_packed', 'Packed')} />);
+
+        // No "Move to Packed" to press: booking comes first.
+        expect(document.querySelector('[data-test="next-action"]')).toBeNull();
+        const book = document.querySelector<HTMLButtonElement>(
+            '[data-test="book-now"]',
+        );
+        expect(book?.disabled).toBe(false);
+
+        await act(async () => {
+            fireEvent.click(book as HTMLButtonElement);
+        });
+
+        expect(booked).toHaveBeenCalledWith('/book');
+        expect(advanced).not.toHaveBeenCalled();
+    });
+
+    it('offers the same booking to a Packed order with no parcel', () => {
+        render(<StoreOrderStepsPanel steps={steps('dispatch', 'Shipped')} />);
+
+        expect(document.querySelector('[data-test="book-now"]')).not.toBeNull();
+    });
+
+    it('cannot book an unbooked order while no courier is set up', () => {
+        render(
+            <StoreOrderStepsPanel
+                steps={steps(
+                    'mark_packed',
+                    'Packed',
+                    courier({ enabled: false }),
+                )}
+            />,
+        );
+
+        expect(
+            document.querySelector<HTMLButtonElement>('[data-test="book-now"]')
+                ?.disabled,
+        ).toBe(true);
+    });
+
     it('moves an order with no courier booking (wholesale) by its step alone', async () => {
         render(
             <StoreOrderStepsPanel

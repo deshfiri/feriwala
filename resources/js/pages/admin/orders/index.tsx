@@ -116,7 +116,7 @@ type Props = {
     districts: Option[];
     printing_options: string[];
     /** Which bulk actions this person is offered; each order is still checked. */
-    can_bulk: { step: boolean; labels: boolean };
+    can_bulk: { step: boolean; labels: boolean; book?: boolean };
 };
 
 /** The filters kept behind "More filters", which say how many are on. */
@@ -815,6 +815,7 @@ export default function AdminOrders({
                             ids={[...ids].map(String)}
                             canStep={can_bulk.step}
                             canLabels={can_bulk.labels}
+                            canBook={can_bulk.book ?? false}
                             bookedIds={bookedIds}
                             nextSteps={nextSteps}
                             onClear={() => setSelected(new Set())}
@@ -1032,7 +1033,9 @@ function BulkResultPanel({
                     title={t(
                         result.kind === 'labels'
                             ? 'orders.admin.bulk.labels_refused_title'
-                            : 'orders.admin.bulk.result_title',
+                            : result.kind === 'booking'
+                              ? 'orders.admin.bulk.book_refused_title'
+                              : 'orders.admin.bulk.result_title',
                     )}
                     errors={result.refused.map((refusal) =>
                         refusal.reference
@@ -1040,6 +1043,15 @@ function BulkResultPanel({
                             : refusal.reason,
                     )}
                 />
+            )}
+            {result.kind === 'booking' && (
+                <p className="text-sm" role="status">
+                    {t('orders.admin.bulk.book_counts', {
+                        booked: String(result.changed),
+                        unchanged: String(result.unchanged),
+                        failed: String(result.refused.length),
+                    })}
+                </p>
             )}
             {result.kind === 'steps' && (
                 <p className="text-sm" role="status">
