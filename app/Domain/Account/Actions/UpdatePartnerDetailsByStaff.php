@@ -8,6 +8,7 @@ use App\Domain\Audit\Actions\RecordAuditLog;
 use App\Domain\Audit\Data\AuditEntry;
 use App\Models\User;
 use App\Support\Localization\Countries;
+use App\Support\Localization\InternationalMobile;
 use Illuminate\Database\DatabaseManager;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
@@ -37,10 +38,11 @@ class UpdatePartnerDetailsByStaff
         protected DatabaseManager $database,
         protected RecordAuditLog $audit,
         protected Countries $countries,
+        protected InternationalMobile $mobiles,
     ) {}
 
     /**
-     * @param  array<string, mixed>  $input  business_name, name, email, mobile, reason; optionally date_of_birth, gender, country, nationality
+     * @param  array<string, mixed>  $input  business_name, name, email, mobile, reason; optionally mobile_country, date_of_birth, gender, country, nationality
      *
      * @throws ValidationException
      */
@@ -54,12 +56,23 @@ class UpdatePartnerDetailsByStaff
             'name' => ['required', 'string', 'max:255'],
             'email' => ['required', 'string', 'email', 'max:255', Rule::unique(User::class, 'email')->ignore($owner->id)],
             'mobile' => ['required', 'string', 'max:20', Rule::unique(User::class, 'mobile')->ignore($owner->id)],
+            'mobile_country' => ['nullable', 'string', 'size:2', Rule::in(array_keys($this->mobiles->codes()))],
             'date_of_birth' => ['nullable', 'date', 'before:today', 'after:1900-01-01'],
             'gender' => ['nullable', Rule::in(Gender::values())],
             'country' => ['required', Rule::in($this->countries->codes())],
             'nationality' => ['nullable', 'string', 'max:64'],
             'reason' => ['required', 'string', 'max:1000'],
         ])->validate();
+
+        // A number left as it is stays as it is, however it was once written.
+        if ($data['mobile'] !== $owner->mobile) {
+            $data['mobile'] = $this->mobiles->read($data['mobile'], $data['mobile_country'] ?? null, $data['country'])
+                ?? throw ValidationException::withMessages(['mobile' => __('onboarding.refused.mobile_invalid')]);
+
+            if (User::query()->where('mobile', $data['mobile'])->whereKeyNot($owner->id)->exists()) {
+                throw ValidationException::withMessages(['mobile' => __('validation.unique', ['attribute' => 'mobile'])]);
+            }
+        }
 
         if (trim($data['reason']) === '') {
             throw new InvalidArgumentException('A reason is required and is recorded against this change.');

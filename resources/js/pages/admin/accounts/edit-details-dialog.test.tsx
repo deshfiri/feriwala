@@ -32,6 +32,14 @@ const details = {
         { value: 'BD', label: 'Bangladesh' },
         { value: 'IN', label: 'India' },
     ],
+    dialling_codes: [
+        {
+            value: 'BD',
+            label: 'Bangladesh (+880)',
+            name: 'Bangladesh',
+            code: '880',
+        },
+    ],
     genders: [
         { value: 'male', label: 'Male' },
         { value: 'female', label: 'Female' },
@@ -55,10 +63,14 @@ describe('the edit partner details dialog', () => {
         expect(field('business_name')).toHaveValue('Rahim Traders');
         expect(field('email')).toHaveValue('rahim@example.com');
         expect(field('email')).toBeRequired();
-        expect(field('mobile')).toHaveValue('+8801712345678');
+        expect(field('mobile')).toHaveValue('1712-345678');
         expect(field('date_of_birth')).toHaveValue('1990-05-17');
         expect(field('gender')).toHaveValue('male');
-        expect(field('country')).toHaveValue('BD');
+        expect(screen.getByText('+880')).toBeInTheDocument();
+        expect(
+            document.querySelector('input[name=mobile_country]'),
+        ).toHaveValue('BD');
+        expect(document.querySelector('input[name=country]')).toHaveValue('BD');
         expect(field('nationality')).toHaveValue('Bangladeshi');
     });
 });

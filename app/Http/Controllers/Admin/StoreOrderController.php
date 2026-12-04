@@ -46,7 +46,7 @@ class StoreOrderController extends Controller
         Gate::forUser($actor)->authorize('viewAny', Order::class);
 
         return redirect()->route('admin.orders.index', array_filter([
-            'source' => OrderSource::Website->value,
+            'section' => 'store',
             'search' => $request->string('search')->toString() ?: null,
             'website' => $request->string('storefront')->toString() ?: null,
         ]));

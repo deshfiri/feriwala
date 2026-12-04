@@ -84,6 +84,7 @@ return [
     'activity_log' => 'কার্যকলাপের লগ',
     'sms' => 'এসএমএস ও ইমেইল',
     'steadfast' => 'স্টেডফাস্ট কুরিয়ার',
+    'couriers' => 'কুরিয়ার',
     'branding' => 'ব্র্যান্ডিং',
     'storage_settings' => 'স্টোরেজ (R2)',
     'account_verification_settings' => 'অ্যাকাউন্ট ভেরিফিকেশন',

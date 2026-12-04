@@ -141,6 +141,8 @@ class RequestOrderReturn
                 throw new AuthorizationException('This account may not open a case on a Partner\'s behalf.');
             }
 
+            // Staff who open a case after checking may name either party (spec §6);
+            // only a Partner or their customer is held to the Partner.
             return [$initiator, $onBehalfOf, $responsible];
         }
 

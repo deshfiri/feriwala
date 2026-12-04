@@ -260,10 +260,10 @@ describe('the frozen snapshot', function () {
     });
 
     it('freezes what is in the parcel by name, variation and quantity, never its price', function () {
-        $this->order->items()->first()->forceFill(['variant_label' => 'Size L'])->save();
-        $line = $this->order->items()->first();
+        $order = shipmentLabelOrder();
+        $line = shipmentLabelLine($order, $this->warehouse, variant: 'Size L');
 
-        shipmentLabelManual($this->order);
+        shipmentLabelManual($order);
         $label = ShipmentLabel::query()->sole();
 
         expect($label->items)->toBe([['name' => $line->product_name, 'variant' => 'Size L', 'sku' => $line->sku, 'quantity' => 2]])
@@ -324,17 +324,31 @@ describe('refusals', function () {
 
         expect($shipment->refresh()->warehouse_id)->toBeNull()
             ->and($shipment->label_blocker)->toBe('multiple_warehouses')
-            ->and(__('shipping_label.refused.multiple_warehouses'))->toBe('This order requires fulfilment from multiple warehouses and cannot use a single parcel.');
+            // Says what to do, not only what is wrong.
+            ->and(__('shipping_label.refused.multiple_warehouses'))->toContain('more than one warehouse');
     });
 
-    it('refuses, never guesses, when the goods are a Partner\'s own unallocated stock', function () {
+    it('labels goods with no source from Banij\'s default warehouse', function () {
         $order = shipmentLabelOrder();
         $line = shipmentLabelLine($order, $this->warehouse);
         DB::table('order_item_allocations')->where('order_item_id', $line->id)->update(['status' => 'released', 'released_at' => now()]);
 
         $shipment = shipmentLabelManual($order);
 
-        expect($shipment->refresh()->label_blocker)->toBe('warehouse_undetermined');
+        expect($shipment->refresh()->label_blocker)->toBeNull()
+            ->and($shipment->warehouse_id)->toBe($this->warehouse->id);
+    });
+
+    it('still refuses when Banij has no warehouse set up at all', function () {
+        $order = shipmentLabelOrder();
+        $line = shipmentLabelLine($order, $this->warehouse);
+        DB::table('order_item_allocations')->where('order_item_id', $line->id)->update(['status' => 'released', 'released_at' => now()]);
+        DB::table('warehouses')->update(['is_active' => false]);
+
+        $shipment = shipmentLabelManual($order);
+
+        // Says what is missing: a warehouse, not a source.
+        expect($shipment->refresh()->label_blocker)->toBe('no_warehouse');
     });
 
     it('waits, without flagging staff, while the courier\'s references are missing', function () {

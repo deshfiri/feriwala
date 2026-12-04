@@ -1,6 +1,8 @@
 import { Form, Head, Link } from '@inertiajs/react';
 import { AlertTriangle, ArrowLeft, Check, X } from 'lucide-react';
 import { useState } from 'react';
+import CountryText from '@/components/country-text';
+import PhoneText from '@/components/phone-text';
 import ConfirmButton from '@/components/confirm/confirm-button';
 import FormField from '@/components/forms/form-field';
 import SubmitButton from '@/components/forms/submit-button';
@@ -117,14 +119,26 @@ export default function AdminActivationsShow({
                                     ['Business', account.name],
                                     ['Owner', account.owner],
                                     ['Email', account.email],
-                                    ['Mobile', account.mobile],
-                                    ['Country', account.country],
+                                    [
+                                        'Mobile',
+                                        <PhoneText
+                                            key="mobile"
+                                            number={account.mobile}
+                                        />,
+                                    ],
+                                    [
+                                        'Country',
+                                        <CountryText
+                                            key="country"
+                                            country={account.country}
+                                        />,
+                                    ],
                                     [
                                         t('activation.detail.registered_at'),
                                         formatDateTime(account.registered_at),
                                     ],
                                 ].map(([label, value]) => (
-                                    <div key={label}>
+                                    <div key={String(label)}>
                                         <dt className="text-muted-foreground text-xs">
                                             {label}
                                         </dt>

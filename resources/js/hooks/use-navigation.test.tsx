@@ -190,7 +190,7 @@ describe('wholesale order navigation', () => {
             },
         });
 
-        expect(titles).toContain('nav.orders');
+        expect(titles).toContain('nav.wholesale_orders');
     });
 
     it('keeps the orders door while there are orders to follow, after wholesale is no longer included', () => {
@@ -203,7 +203,7 @@ describe('wholesale order navigation', () => {
             },
         });
 
-        expect(titles).toContain('nav.orders');
+        expect(titles).toContain('nav.wholesale_orders');
         expect(titles).not.toContain('nav.wholesale_cart');
     });
 
@@ -216,13 +216,13 @@ describe('wholesale order navigation', () => {
                 hasWholesaleOrders: false,
             },
         });
-        expect(titles).not.toContain('nav.orders');
+        expect(titles).not.toContain('nav.wholesale_orders');
 
         act(() => root.unmount());
         root = createRoot(document.createElement('div'));
 
         renderFor({ permissions: {}, account: null });
-        expect(titles).not.toContain('nav.orders');
+        expect(titles).not.toContain('nav.wholesale_orders');
     });
 });
 
@@ -252,6 +252,9 @@ describe('order review navigation', () => {
         renderFor({ permissions: { 'order.view': true }, account: null });
 
         expect(titles).toContain('nav.orders');
+        // Store and wholesale orders each have their own section of the list.
+        expect(titles).toContain('nav.store_orders');
+        expect(titles).toContain('nav.wholesale_orders');
     });
 
     it('gives a partner their own orders and not the review, nor staff without the permission', () => {
@@ -265,7 +268,7 @@ describe('order review navigation', () => {
                 hasWholesaleOrders: true,
             },
         });
-        expect(titles).toContain('nav.orders');
+        expect(titles).toContain('nav.wholesale_orders');
         expect(titles).not.toContain('nav.returns');
 
         act(() => root.unmount());

@@ -28,6 +28,8 @@ enum OrderDeliveryStatus: string implements TransitionableState
     case InTransit = 'in_transit';
     case OutForDelivery = 'out_for_delivery';
     case Delivered = 'delivered';
+    // The customer kept part of the order; the rest comes back as a return case (D50).
+    case PartiallyDelivered = 'partially_delivered';
     case FailedDelivery = 'failed_delivery';
     case ReturnRequested = 'return_requested';
     case Returned = 'returned';
@@ -48,8 +50,9 @@ enum OrderDeliveryStatus: string implements TransitionableState
             // only where it ends up -- mirrors OrderStatus's own rule for the
             // same leg.
             self::Shipped => [self::InTransit, self::OutForDelivery, self::FailedDelivery],
-            self::InTransit => [self::OutForDelivery, self::FailedDelivery],
-            self::OutForDelivery => [self::Delivered, self::FailedDelivery],
+            self::InTransit => [self::OutForDelivery, self::PartiallyDelivered, self::FailedDelivery],
+            self::OutForDelivery => [self::Delivered, self::PartiallyDelivered, self::FailedDelivery],
+            self::PartiallyDelivered => [self::ReturnRequested],
 
             self::Delivered => [self::ReturnRequested],
 
@@ -81,7 +84,7 @@ enum OrderDeliveryStatus: string implements TransitionableState
     {
         return match ($this) {
             self::Delivered => 'success',
-            self::OnHold, self::FailedDelivery, self::ReturnRequested => 'warning',
+            self::OnHold, self::FailedDelivery, self::PartiallyDelivered, self::ReturnRequested => 'warning',
             self::Cancelled => 'danger',
             self::NotShipped, self::Returned, self::Refunded => 'neutral',
             default => 'info',

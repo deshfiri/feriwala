@@ -11,8 +11,11 @@ import { useTranslation } from '@/hooks/use-translation';
 import type { Money } from '@/lib/money';
 import type { StatusTone } from '@/lib/status';
 import ReasonTextarea from '@/components/forms/reason-textarea';
+import CourierLogo from '@/components/courier/courier-logo';
 
 export type StaffCourierData = {
+    /** The default courier a new booking goes to (Settings → Couriers). */
+    courier?: { code: string; name: string; logo?: string | null };
     enabled: boolean;
     /** Why the parcel cannot be booked yet: its stock does not resolve to exactly one Banij warehouse. */
     warehouse_problem?: string | null;
@@ -27,6 +30,10 @@ export type StaffCourierData = {
     } | null;
     shipment: {
         id: string;
+        /** The courier this parcel was booked with. */
+        courier_code?: string;
+        courier_name?: string;
+        courier_logo?: string | null;
         consignment_id: string | null;
         tracking_number: string | null;
         raw_status: string | null;
@@ -51,6 +58,7 @@ export type StaffCourierData = {
 
 export type PartnerCourierData = {
     name: string;
+    logo?: string | null;
     tracking_number: string | null;
     status: string;
     status_label: string;
@@ -89,9 +97,9 @@ function Row({
 }
 
 /**
- * Steadfast booking, for staff, on a Store Order: book, the state of the
- * booking, Steadfast's own status beside Banij's, and what to do about a booking
- * whose outcome is not known.
+ * Courier booking, for staff, on a Store Order: book with the default courier,
+ * the state of the booking, the courier's own status beside Banij's, and what
+ * to do about a booking whose outcome is not known.
  *
  * Credentials, webhook details and raw responses are never here: the page is
  * told only fixed, translated messages.
@@ -104,13 +112,20 @@ export function StaffCourierPanel({ courier }: { courier: StaffCourierData }) {
     const notBooked = useForm({ reason: '' });
     const sync = useForm({});
     const { booking, shipment } = courier;
+    // The parcel's own courier once booked; until then, the default one.
+    const name =
+        shipment?.courier_name ?? courier.courier?.name ?? 'Steadfast Courier';
+    const isSteadfast =
+        (shipment?.courier_code ?? courier.courier?.code ?? 'steadfast') ===
+        'steadfast';
+    const c = { courier: name };
 
     const submitBook = (event: FormEvent) => {
         event.preventDefault();
 
         void confirm({
-            description: t('steadfast.panel.book_confirm'),
-            confirmLabel: t('steadfast.panel.book'),
+            description: t('steadfast.panel.book_confirm', c),
+            confirmLabel: t('steadfast.panel.book', c),
         }).then((yes) => {
             if (yes) {
                 book.post(courier.urls.book, { preserveScroll: true });
@@ -127,14 +142,17 @@ export function StaffCourierPanel({ courier }: { courier: StaffCourierData }) {
     };
 
     return (
-        <SectionCard title={t('steadfast.panel.title')}>
+        <SectionCard title={t('steadfast.panel.title', c)}>
             <div className="space-y-4">
                 {!courier.enabled && !shipment && (
                     <p className="text-muted-foreground text-sm">
                         {t(
-                            courier.switched_on
-                                ? 'steadfast.panel.not_loaded'
-                                : 'steadfast.panel.disabled',
+                            !courier.switched_on
+                                ? 'steadfast.panel.disabled'
+                                : isSteadfast
+                                  ? 'steadfast.panel.not_loaded'
+                                  : 'steadfast.panel.not_ready',
+                            c,
                         )}
                     </p>
                 )}
@@ -143,7 +161,7 @@ export function StaffCourierPanel({ courier }: { courier: StaffCourierData }) {
                     <div className="space-y-1">
                         <div className="flex flex-wrap items-center gap-2">
                             <span className="text-muted-foreground text-sm">
-                                {t('steadfast.panel.booking')}
+                                {t('steadfast.panel.booking', c)}
                             </span>
                             {/* Labelled, never colour alone (§33.9). */}
                             <StatusPill
@@ -156,7 +174,7 @@ export function StaffCourierPanel({ courier }: { courier: StaffCourierData }) {
                         )}
                         {booking.status === 'uncertain' && (
                             <p className="text-muted-foreground text-sm">
-                                {t('steadfast.panel.uncertain_help')}
+                                {t('steadfast.panel.uncertain_help', c)}
                             </p>
                         )}
                     </div>
@@ -164,49 +182,58 @@ export function StaffCourierPanel({ courier }: { courier: StaffCourierData }) {
 
                 {!booking && !shipment && courier.enabled && (
                     <p className="text-muted-foreground text-sm">
-                        {t('steadfast.panel.not_booked')}
+                        {t('steadfast.panel.not_booked', c)}
                     </p>
                 )}
 
                 {shipment && (
                     <dl className="space-y-1.5">
-                        <Row label={t('steadfast.panel.consignment')}>
+                        <Row label={t('steadfast.panel.courier', c)}>
+                            <CourierLogo
+                                name={name}
+                                logo={
+                                    shipment.courier_logo ??
+                                    courier.courier?.logo
+                                }
+                            />
+                        </Row>
+                        <Row label={t('steadfast.panel.consignment', c)}>
                             {shipment.consignment_id ?? '—'}
                         </Row>
-                        <Row label={t('steadfast.panel.tracking')}>
+                        <Row label={t('steadfast.panel.tracking', c)}>
                             {shipment.tracking_number ?? '—'}
                         </Row>
-                        <Row label={t('steadfast.panel.steadfast_status')}>
+                        <Row label={t('steadfast.panel.steadfast_status', c)}>
                             {shipment.raw_status === null
                                 ? '—'
                                 : (shipment.raw_status_label ??
-                                  `${t('steadfast.panel.unrecognised')}: ${shipment.raw_status}`)}
+                                  `${t('steadfast.panel.unrecognised', c)}: ${shipment.raw_status}`)}
                         </Row>
-                        <Row label={t('steadfast.panel.banij_status')}>
+                        <Row label={t('steadfast.panel.banij_status', c)}>
                             <StatusPill
                                 tone={shipment.status_tone}
                                 label={shipment.status_label}
                             />
                         </Row>
-                        <Row label={t('steadfast.panel.charge')}>
+                        <Row label={t('steadfast.panel.charge', c)}>
                             {shipment.charge ? (
                                 <MoneyAmount amount={shipment.charge} />
                             ) : (
-                                t('steadfast.panel.charge_unknown')
+                                t('steadfast.panel.charge_unknown', c)
                             )}
                         </Row>
-                        <Row label={t('steadfast.panel.last_checked')}>
+                        <Row label={t('steadfast.panel.last_checked', c)}>
                             {when(shipment.last_checked_at) ??
-                                t('steadfast.panel.never_checked')}
+                                t('steadfast.panel.never_checked', c)}
                         </Row>
                     </dl>
                 )}
 
                 {shipment?.needs_review && (
                     <p role="alert" className="text-danger text-sm font-medium">
-                        {t('steadfast.panel.review')}
+                        {t('steadfast.panel.review', c)}
                         {shipment.consignment_id === null &&
-                            ` ${t('steadfast.panel.review_unrecognised_tracking')}`}
+                            ` ${t('steadfast.panel.review_unrecognised_tracking', c)}`}
                     </p>
                 )}
 
@@ -226,7 +253,7 @@ export function StaffCourierPanel({ courier }: { courier: StaffCourierData }) {
                     {courier.can.book && (
                         <form onSubmit={submitBook}>
                             <Button type="submit" disabled={book.processing}>
-                                {t('steadfast.panel.book')}
+                                {t('steadfast.panel.book', c)}
                             </Button>
                         </form>
                     )}
@@ -245,7 +272,7 @@ export function StaffCourierPanel({ courier }: { courier: StaffCourierData }) {
                                 )
                             }
                         >
-                            {t('steadfast.panel.reconcile')}
+                            {t('steadfast.panel.reconcile', c)}
                         </ConfirmButton>
                     )}
 
@@ -260,13 +287,16 @@ export function StaffCourierPanel({ courier }: { courier: StaffCourierData }) {
                                 })
                             }
                         >
-                            {t('steadfast.panel.check_now')}
+                            {t('steadfast.panel.check_now', c)}
                         </Button>
                     )}
                 </div>
 
                 <InputError
-                    message={(book.errors as Record<string, string>).steadfast}
+                    message={
+                        (book.errors as Record<string, string>).courier ??
+                        (book.errors as Record<string, string>).steadfast
+                    }
                 />
 
                 {courier.can.mark_not_booked && (
@@ -278,7 +308,7 @@ export function StaffCourierPanel({ courier }: { courier: StaffCourierData }) {
                             htmlFor="steadfast-not-booked-reason"
                             className="text-sm font-medium"
                         >
-                            {t('steadfast.panel.not_booked_action')}
+                            {t('steadfast.panel.not_booked_action', c)}
                         </label>
                         <ReasonTextarea
                             context="courier_not_booked"
@@ -287,7 +317,10 @@ export function StaffCourierPanel({ courier }: { courier: StaffCourierData }) {
                             onChange={(event) =>
                                 notBooked.setData('reason', event.target.value)
                             }
-                            aria-label={t('steadfast.panel.not_booked_reason')}
+                            aria-label={t(
+                                'steadfast.panel.not_booked_reason',
+                                c,
+                            )}
                             maxLength={500}
                             required
                         />
@@ -298,13 +331,18 @@ export function StaffCourierPanel({ courier }: { courier: StaffCourierData }) {
                             variant="outline"
                             disabled={notBooked.processing}
                         >
-                            {t('steadfast.panel.not_booked_submit')}
+                            {t('steadfast.panel.not_booked_submit', c)}
                         </ConfirmButton>
                     </form>
                 )}
 
                 <p className="text-muted-foreground text-xs">
-                    {t('steadfast.panel.cancel_note')}
+                    {t(
+                        isSteadfast
+                            ? 'steadfast.panel.cancel_note'
+                            : 'steadfast.panel.cancel_note_manual',
+                        c,
+                    )}
                 </p>
             </div>
         </SectionCard>
@@ -328,7 +366,7 @@ export function PartnerCourierCard({
             <div className="space-y-3">
                 <dl className="space-y-1.5">
                     <Row label={t('steadfast.partner.name')}>
-                        {courier.name}
+                        <CourierLogo name={courier.name} logo={courier.logo} />
                     </Row>
                     <Row label={t('steadfast.partner.tracking')}>
                         {courier.tracking_number ?? '—'}

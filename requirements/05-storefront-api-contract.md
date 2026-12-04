@@ -474,6 +474,16 @@ GET  /orders/{id}
 Scoped to the calling website. Returns order status, fulfillment status, courier status, tracking
 number, and the customer-facing timeline — the data an order-tracking page needs, and nothing more.
 
+**Additive (D50):** every order also carries `stage` and `stage_label` — the one status a tracking
+page shows: `pending`, `confirmed`, `processing`, `packed`, `shipped`, `out_for_delivery`, `delivered`,
+or one of the exceptions `on_hold`, `cancelled`, `delivery_failed`, `partially_delivered`, `returned`,
+`exchange_requested`, `exchanged`. An order read also carries `tracking`: `steps` (the seven steps,
+each `{key, label, state}` with `state` one of `done`, `current`, `upcoming`) and `exception`
+(`{key, label, tone}` or null) — what a tracking page draws. `order.status_changed` carries `stage`
+beside `status`. Nothing
+existing changed: `status` and the three tracks keep every value they had. A storefront that does not
+read `stage` is unaffected; one that does should still tolerate a stage it does not know (§9).
+
 ### 5.4 Website configuration (additive, D30)
 
 ```

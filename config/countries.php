@@ -7,13 +7,10 @@
 |
 | ISO 3166-1 alpha-2 code => English name.
 |
-| A curated list rather than all 249 codes. Every entry here is a country a
-| Banij account can be scoped to — for KYC requirements (§7.2), addresses
-| (§5.2) and, later, courier and tax rules. A picker showing 249 options is a
-| picker nobody finds "Bangladesh" in, and most of them would be wrong answers.
-|
-| Ordered with Bangladesh first because it is the home market and the default
-| for every registration; the rest are alphabetical.
+| Every country, from the one list in `config/dialling_codes.php`: a partner may
+| live anywhere, and what a person can choose at registration a KYC rule (§7.2)
+| or an address (§5.2) must be able to name. Pickers are searchable and put
+| Bangladesh, the home market and the default, first.
 |
 |--------------------------------------------------------------------------
 | Codes are permanent
@@ -21,10 +18,11 @@
 |
 | A code that has ever been stored must stay resolvable. Addresses, KYC scope
 | rules, courier zones and historical records all persist the code, so deleting
-| a line here does not remove a market — it turns every row that names it into
+| one does not remove a market — it turns every row that names it into
 | data nothing can read, silently and without an error anywhere.
 |
-| To stop selling into a market, move its code to `retired` below. It then:
+| To stop selling into a market, take it out of `supported` and name it in
+| `retired` below. It then:
 |
 |   - disappears from every picker, so nothing new can be scoped to it;
 |   - stays resolvable, so an existing address still renders its name and an
@@ -41,48 +39,10 @@ return [
     /*
      * Selectable now.
      */
-    'supported' => [
-        'BD' => 'Bangladesh',
-
-        // South Asia
-        'BT' => 'Bhutan',
-        'IN' => 'India',
-        'LK' => 'Sri Lanka',
-        'MV' => 'Maldives',
-        'NP' => 'Nepal',
-        'PK' => 'Pakistan',
-
-        // The Gulf — where much of the diaspora trade sits
-        'AE' => 'United Arab Emirates',
-        'BH' => 'Bahrain',
-        'KW' => 'Kuwait',
-        'OM' => 'Oman',
-        'QA' => 'Qatar',
-        'SA' => 'Saudi Arabia',
-
-        // South-East and East Asia — sourcing and logistics
-        'CN' => 'China',
-        'HK' => 'Hong Kong',
-        'ID' => 'Indonesia',
-        'JP' => 'Japan',
-        'KR' => 'South Korea',
-        'MY' => 'Malaysia',
-        'PH' => 'Philippines',
-        'SG' => 'Singapore',
-        'TH' => 'Thailand',
-        'VN' => 'Vietnam',
-
-        // Major export destinations
-        'AU' => 'Australia',
-        'CA' => 'Canada',
-        'DE' => 'Germany',
-        'FR' => 'France',
-        'GB' => 'United Kingdom',
-        'IT' => 'Italy',
-        'NL' => 'Netherlands',
-        'ES' => 'Spain',
-        'US' => 'United States',
-    ],
+    'supported' => array_map(
+        fn (array $country): string => $country[1],
+        require __DIR__.'/dialling_codes.php',
+    ),
 
     /*
      * No longer offered, still readable.

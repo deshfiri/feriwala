@@ -3,6 +3,7 @@
 namespace App\Support\Localization;
 
 use Illuminate\Contracts\Config\Repository;
+use Illuminate\Support\Str;
 
 /**
  * A mobile number from any country, chosen as a country plus the national
@@ -10,19 +11,14 @@ use Illuminate\Contracts\Config\Repository;
  *
  * The country picks the calling code (`config/dialling_codes.php`); the number
  * may be typed nationally (`01712 345678`), with its code (`8801712345678`) or
- * in full (`+8801712345678`). A single national trunk `0` is dropped, as almost
- * every country writes it but none dials it from abroad. A Bangladeshi number
- * is still held to the operator ranges; elsewhere, to E.164's length. What
- * cannot be resolved is refused rather than guessed.
+ * in full (`+8801712345678`). It must be a mobile number of that country
+ * ({@see PhoneRules}). What cannot be resolved is refused rather than guessed.
  */
 class InternationalMobile
 {
-    protected const BANGLADESH = '/^\+8801[3-9][0-9]{8}$/';
-
-    protected const E164 = '/^\+[1-9][0-9]{6,14}$/';
-
     public function __construct(
         protected Repository $config,
+        protected PhoneRules $rules,
     ) {}
 
     /**
@@ -44,19 +40,19 @@ class InternationalMobile
     /**
      * Picker options, Bangladesh first and the rest by name.
      *
-     * @return array<int, array{value: string, label: string, code: string}>
+     * @return array<int, array{value: string, label: string, name: string, code: string}>
      */
     public function options(): array
     {
         $codes = $this->codes();
         $first = $codes['BD'] ?? null;
         unset($codes['BD']);
-        uasort($codes, fn (array $a, array $b) => strcmp($a[1], $b[1]));
+        uasort($codes, fn (array $a, array $b) => strcmp(Str::ascii($a[1]), Str::ascii($b[1])));
 
         $ordered = $first === null ? $codes : ['BD' => $first] + $codes;
 
         return array_map(
-            fn (string $iso, array $entry) => ['value' => $iso, 'label' => $entry[1].' (+'.$entry[0].')', 'code' => $entry[0]],
+            fn (string $iso, array $entry) => ['value' => $iso, 'label' => $entry[1].' (+'.$entry[0].')', 'name' => $entry[1], 'code' => $entry[0]],
             array_keys($ordered),
             array_values($ordered),
         );
@@ -67,42 +63,24 @@ class InternationalMobile
      */
     public function normalise(string $country, string $number): ?string
     {
-        $entry = $this->codes()[strtoupper($country)] ?? null;
-        $digits = preg_replace('/[\s\-.()]/u', '', trim($number)) ?? '';
+        return $this->knows($country) ? $this->rules->resolve($country, $number) : null;
+    }
 
-        if ($entry === null || $digits === '') {
-            return null;
-        }
+    /**
+     * The E.164 number from a form that may not say which country it is of: a
+     * number written in full says so itself, any other is the fallback's.
+     */
+    public function read(string $number, ?string $country, string $fallback): ?string
+    {
+        $country ??= $this->split((string) preg_replace('/[^+0-9]/', '', $number), $fallback)['country'] ?? $fallback;
 
-        [$code] = $entry;
-
-        if (str_starts_with($digits, '00')) {
-            $digits = '+'.substr($digits, 2);
-        }
-
-        if (! str_starts_with($digits, '+')) {
-            if (str_starts_with($digits, $code) && strlen($digits) > strlen($code) + 6) {
-                $digits = '+'.$digits;
-            } else {
-                $digits = '+'.$code.(str_starts_with($digits, '0') ? substr($digits, 1) : $digits);
-            }
-        }
-
-        if (preg_match(self::E164, $digits) !== 1 || ! str_starts_with($digits, '+'.$code)) {
-            return null;
-        }
-
-        if (strtoupper($country) === 'BD' && preg_match(self::BANGLADESH, $digits) !== 1) {
-            return null;
-        }
-
-        return $digits;
+        return $this->normalise($country, $number);
     }
 
     /**
      * The country a stored E.164 number most likely belongs to, for filling a
-     * picker back in: the longest calling code that prefixes it, preferring the
-     * given country when it shares that code.
+     * picker back in: the longest calling code that prefixes it, then whoever of
+     * those sharing the code has such a number, the given country first.
      *
      * @return array{country: string, national: string}|null
      */
@@ -127,6 +105,12 @@ class InternationalMobile
             }
         }
 
-        return $best === null ? null : ['country' => $best[0], 'national' => substr($e164, strlen($best[1]) + 1)];
+        if ($best === null) {
+            return null;
+        }
+
+        $national = substr($e164, strlen($best[1]) + 1);
+
+        return ['country' => $this->rules->owner($best[0], $national) ?? $best[0], 'national' => $national];
     }
 }

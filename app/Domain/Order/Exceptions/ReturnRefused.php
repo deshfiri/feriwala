@@ -30,6 +30,21 @@ class ReturnRefused extends RuntimeException
     /**
      * The order has not been delivered, so there is nothing to send back yet.
      */
+    /** The new delivery for an exchange cannot be priced: its zone has no delivery charge set (D46). */
+    public static function exchangeDeliveryNotConfigured(): self
+    {
+        return new self(422, 'exchange_delivery_not_configured', "The delivery charge for this order's area has not been set up, so the exchange cannot be priced yet.");
+    }
+
+    /**
+     * An exchange is approved, and its goods counted in, whole: its replacement is a
+     * frozen order of exactly what was asked for, and cannot be shipped in part.
+     */
+    public static function exchangeMustBeWhole(): self
+    {
+        return new self(422, 'exchange_must_be_whole', 'An exchange is approved for every item asked for, or refused. Refuse it and ask again for fewer.');
+    }
+
     public static function notDelivered(): self
     {
         return new self(409, 'order_not_returnable', 'This order cannot be returned in its current state.');

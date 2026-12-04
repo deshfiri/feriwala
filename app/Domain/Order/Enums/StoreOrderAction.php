@@ -33,7 +33,8 @@ enum StoreOrderAction: string
             self::Confirm => [OrderStatus::New, OrderStatus::PendingConfirmation, OrderStatus::CustomerVerificationPending],
             self::StartProcessing => [OrderStatus::Confirmed, OrderStatus::Paid],
             self::StartPacking => [OrderStatus::Processing, OrderStatus::StockReserved, OrderStatus::ReadyForFulfillment, OrderStatus::Picking],
-            self::MarkPacked => [OrderStatus::Packing],
+            // Packing is part of Processing (D50): "Mark packed" follows straight on.
+            self::MarkPacked => [OrderStatus::Processing, OrderStatus::StockReserved, OrderStatus::ReadyForFulfillment, OrderStatus::Picking, OrderStatus::Packing],
             self::Dispatch => [OrderStatus::ReadyForPickup, OrderStatus::CourierAssigned],
         };
     }
@@ -55,6 +56,11 @@ enum StoreOrderAction: string
     public static function nextFor(OrderStatus $status): ?self
     {
         foreach (self::cases() as $action) {
+            // Still accepted from an older screen, never offered: packing is part of Processing (D50).
+            if ($action === self::StartPacking) {
+                continue;
+            }
+
             if (in_array($status, $action->allowedFrom(), true)) {
                 return $action;
             }

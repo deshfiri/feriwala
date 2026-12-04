@@ -20,8 +20,10 @@ use App\Domain\Order\Enums\OrderDeliveryStatus;
 use App\Domain\Order\Enums\OrderFulfillmentStatus;
 use App\Domain\Order\Enums\OrderNotificationStatus;
 use App\Domain\Order\Enums\OrderSource;
+use App\Domain\Order\Enums\OrderStage;
 use App\Domain\Order\Enums\OrderStatus;
 use App\Domain\Order\Enums\OrderStatusChangeSource;
+use App\Domain\Order\Enums\ReturnStatus;
 use App\Domain\Order\Enums\WholesalePaymentModel;
 use App\Domain\Risk\Models\OrderRiskAssessment;
 use App\Domain\Website\Models\Website;
@@ -91,6 +93,7 @@ use LogicException;
  * @property string|null $coupon_code
  * @property OrderFulfillmentStatus $fulfillment_status
  * @property OrderCourierStatus $courier_status
+ * @property OrderStage $stage the one status everybody sees, worked out from the tracks above (D50)
  * @property OrderDeliveryStatus $delivery_status
  * @property string|null $customer_note
  * @property IntendedResaleChannel|null $intended_resale_channel
@@ -103,6 +106,7 @@ use LogicException;
  * @property string|null $cancellation_reason
  * @property CarbonImmutable|null $held_at
  * @property string|null $hold_reason
+ * @property array{track: string, value: string}|null $hold_resume where a manual hold stopped the order (D50)
  * @property CarbonImmutable $created_at
  * @property CarbonImmutable $updated_at
  * @property-read BusinessAccount $businessAccount
@@ -139,6 +143,7 @@ class Order extends Model
             'wholesale_payment_model' => WholesalePaymentModel::class,
             'fulfillment_status' => OrderFulfillmentStatus::class,
             'courier_status' => OrderCourierStatus::class,
+            'stage' => OrderStage::class,
             'delivery_status' => OrderDeliveryStatus::class,
             'intended_resale_channel' => IntendedResaleChannel::class,
             'customer' => 'array',
@@ -158,6 +163,8 @@ class Order extends Model
             'paid_at' => 'immutable_datetime',
             'cancelled_at' => 'immutable_datetime',
             'held_at' => 'immutable_datetime',
+            // Where a manual hold stopped the order, so releasing it goes back there (D50).
+            'hold_resume' => 'array',
             'created_at' => 'immutable_datetime',
             'updated_at' => 'immutable_datetime',
         ];
@@ -172,9 +179,79 @@ class Order extends Model
         return OrderFactory::new();
     }
 
+    /** The tracks the stage is worked out from (D50). */
+    public const STAGE_TRACKS = ['status', 'fulfillment_status', 'delivery_status', 'courier_status'];
+
     protected static function booted(): void
     {
         static::deleting(fn () => throw new LogicException('An order is a record of a sale and is never deleted.'));
+
+        // Whichever track moves, the stage moves with it, in the same write.
+        static::saving(function (Order $order): void {
+            if (! $order->exists || $order->isDirty(self::STAGE_TRACKS)) {
+                $order->stage = $order->workOutStage();
+            }
+        });
+
+        // A replacement reaching the customer completes the exchange on the order it replaces.
+        static::saved(function (Order $order): void {
+            if ($order->source !== OrderSource::Exchange || ! $order->wasChanged('stage')) {
+                return;
+            }
+
+            $case = OrderReturn::query()->where('exchange_order_id', $order->id)->first(['id', 'order_id']);
+
+            if ($case !== null) {
+                static::query()->find($case->order_id)?->refreshStage();
+            }
+        });
+    }
+
+    /**
+     * What this order's tracks and its return or exchange case add up to (D50).
+     */
+    public function workOutStage(): OrderStage
+    {
+        $case = $this->exists ? $this->standingCase() : null;
+
+        // An exchange is complete only once its replacement has reached the customer.
+        $replacementDelivered = $case?->exchange_order_id !== null
+            && static::query()->toBase()->where('id', $case->exchange_order_id)->value('stage') === OrderStage::Delivered->value;
+
+        return OrderStage::of($this, $case?->case_type, $case?->status, $replacementDelivered);
+    }
+
+    /**
+     * Write the stage again from the order's tracks and cases: called when a
+     * return or exchange case moves, which the order's own save does not see.
+     * Touches nothing but the stage.
+     */
+    public function refreshStage(): OrderStage
+    {
+        $stage = $this->workOutStage();
+
+        if ($this->getRawOriginal('stage') !== $stage->value) {
+            static::query()->whereKey($this->id)->update(['stage' => $stage->value]);
+            $this->stage = $stage;
+            $this->syncOriginalAttribute('stage');
+        }
+
+        return $stage;
+    }
+
+    /**
+     * The case that speaks for the order: one still open, else the latest
+     * that went through — never one refused or withdrawn.
+     */
+    protected function standingCase(): ?OrderReturn
+    {
+        $cases = OrderReturn::query()
+            ->where('order_id', $this->id)
+            ->orderByDesc('id')
+            ->get(['id', 'case_type', 'status', 'exchange_order_id']);
+
+        return $cases->first(fn (OrderReturn $case) => ! $case->status->isTerminal())
+            ?? $cases->first(fn (OrderReturn $case) => in_array($case->status, [ReturnStatus::Completed, ReturnStatus::Refunded], true));
     }
 
     public function referencePrefix(): ReferencePrefix
@@ -299,6 +376,27 @@ class Order extends Model
     public function shipments(): HasMany
     {
         return $this->hasMany(Shipment::class)->orderBy('id');
+    }
+
+    /**
+     * Every printing of this order's invoice and shipping label, newest first.
+     *
+     * @return HasMany<OrderPrint, $this>
+     */
+    public function prints(): HasMany
+    {
+        return $this->hasMany(OrderPrint::class)->orderByDesc('printed_at')->orderByDesc('id');
+    }
+
+    /**
+     * Staff notes on this order, newest first (P6-7). Never shown outside the
+     * platform's own staff.
+     *
+     * @return HasMany<OrderNote, $this>
+     */
+    public function notes(): HasMany
+    {
+        return $this->hasMany(OrderNote::class)->orderByDesc('created_at')->orderByDesc('id');
     }
 
     /**

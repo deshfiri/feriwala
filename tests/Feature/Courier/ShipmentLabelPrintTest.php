@@ -10,6 +10,7 @@ use App\Domain\Courier\Actions\ReissueShipmentLabel;
 use App\Domain\Courier\Enums\CourierProviderCode;
 use App\Domain\Courier\Models\Shipment;
 use App\Domain\Courier\Models\ShipmentLabel;
+use App\Domain\Order\Enums\OrderSource;
 use App\Domain\Website\Actions\ManageWebsiteBranding;
 use App\Support\Barcode\Code128;
 use App\Support\Barcode\QrCode;
@@ -79,17 +80,22 @@ describe('layout', function () {
             ->assertSee('data-size="3x4"', false);
     });
 
-    it('puts "Powered by Banij", the courier and the print time in the footer of both sizes', function (string $size) {
+    it('heads the label with the courier\'s logo, and ends it "Managed by" with the Banij logo and the print time, at both sizes', function (string $size) {
         $this->travelTo(now()->setTimezone(config('app.timezone'))->setDate(2026, 11, 4)->setTime(10, 45));
         $shipment = shipmentLabelBook($this->order);
 
         $html = shipmentLabelPrint($shipment, $size)->assertOk()->getContent();
         preg_match('/<footer class="footer" data-field="footer">(.*?)<\/footer>/s', $html, $footer);
 
-        expect($footer[1])->toContain('data-field="powered-by">Powered by Banij</span>')
-            ->and($footer[1])->toContain('Steadfast')
+        preg_match('/<div class="head__courier" data-field="courier">(.*?)<\/div>/s', $html, $courier);
+
+        expect($footer[1])->toContain('data-field="managed-by">Managed by <img class="footer__logo mono-img" src="data:image/png;base64,')
+            ->and($footer[1])->toContain('alt="'.config('app.name').'"')
             ->and($footer[1])->toContain('Printed 04/11/26 10:45am')
-            ->and(strrpos($html, 'Powered by Banij'))->toBeGreaterThan(strrpos($html, 'data-field="return"'));
+            // The courier is its logo at the top, not a name in the footer.
+            ->and($courier[1])->toMatch('/src="data:image\/(png|svg\+xml);base64,/')
+            ->and($courier[1])->toContain('alt="Steadfast')
+            ->and(strrpos($html, 'data-field="managed-by"'))->toBeGreaterThan(strrpos($html, 'data-field="payment"'));
     })->with(['3x3', '3x4']);
 
     it('is black on white only: no accent colour, tint or shadow from the Storefront', function () {
@@ -159,20 +165,35 @@ describe('content', function () {
             ->assertSee('Rahim Uddin')
             ->assertSee('01712345678')
             ->assertSee('House 12, Road 5, Block C, Mirpur 10')
-            ->assertSee('data-field="area">Dhaka 1216</dd>', false)
+            ->assertSee('data-field="area">Dhaka 1216</div>', false)
             ->assertSeeInOrder(['CASH ON DELIVERY', '৳1,250.00'])
-            ->assertSee('data-field="invoice">'.$this->order->reference.'</dd>', false)
+            ->assertSee('data-field="invoice">'.$this->order->reference.'</b>', false)
             ->assertSee($this->order->storefront_order_reference)
             ->assertSee('data-field="consignment">1424107</dd>', false)
             ->assertSee('data-field="tracking">15BAEB8A</dd>', false)
-            ->assertSee('data-field="delivery">Home Delivery</dd>', false)
-            ->assertSee($line->product_name.' × 2')
+            // Products by code only: never a title.
+            ->assertSee('<span class="items__code">'.$line->sku.' ×2</span>', false)
+            ->assertDontSee($line->product_name)
             ->assertSee('2 units')
             ->assertSee('Call before delivery')
-            ->assertSee('Fulfilled by Banij')
-            ->assertSee('Banij Tejgaon Hub')
-            ->assertSee('12 Tejgaon Industrial Area')
-            ->assertSee('01800000001');
+            // No return address on the label.
+            ->assertDontSee('data-field="return"', false)
+            ->assertDontSee('12 Tejgaon Industrial Area');
+    });
+
+    it('puts the courier\'s logo, tracking and consignment ids on the order\'s invoice', function () {
+        shipmentLabelBook($this->order);
+
+        $html = (string) $this->actingAs(testPlatformStaff(PlatformRole::OrderManager))
+            ->get(route('admin.orders.invoices.print', ['orders' => [$this->order->public_id]]))
+            ->assertOk()
+            ->getContent();
+
+        preg_match('/<div class="sinv-card" data-field="courier">(.*?)<\/div>\s*<\/div>\s*<table/s', $html, $courier);
+
+        expect($courier[1])->toMatch('/<img class="sinv-courier" src="data:image\/(png|svg\+xml);base64,/')
+            ->and($courier[1])->toContain('15BAEB8A')
+            ->and($courier[1])->toContain('1424107');
     });
 
     it('names the upazila, district and division under Area, each once', function () {
@@ -186,15 +207,15 @@ describe('content', function () {
         shipmentLabelLine($sameAsDistrict, $this->warehouse);
 
         shipmentLabelPrint(shipmentLabelManual($order))->assertOk()
-            ->assertSee('data-field="address">Dewan Bari Road, Lichubagan</dd>', false)
-            ->assertSee('data-field="area">Ulipur, Kurigram, Rangpur</dd>', false);
+            ->assertSee('data-field="address">Dewan Bari Road, Lichubagan</div>', false)
+            ->assertSee('data-field="area">Ulipur, Kurigram, Rangpur</div>', false);
         shipmentLabelPrint(shipmentLabelManual($sameAsDistrict, tracking: 'MAN-0002'))->assertOk()
-            ->assertSee('data-field="area">Rangpur Sadar, Rangpur</dd>', false);
+            ->assertSee('data-field="area">Rangpur Sadar, Rangpur</div>', false);
     });
 
     it('shows the recorded weight, and no weight row at all when none was recorded', function () {
         shipmentLabelPrint(shipmentLabelManual($this->order))->assertOk()
-            ->assertSee('data-field="weight">1 KG</dd>', false);
+            ->assertSee('data-field="weight">· 1 KG</span>', false);
 
         $unweighed = shipmentLabelOrder($this->site);
         shipmentLabelLine($unweighed, $this->warehouse);
@@ -205,46 +226,49 @@ describe('content', function () {
 
         shipmentLabelPrint($shipment)->assertOk()
             ->assertDontSee('data-field="weight"', false)
-            ->assertDontSee('KG');
+            ->assertDontSee('KG</span>', false);
     });
 
-    it('lists up to three items on 3 × 4 and condenses the rest; 3 × 3 shows the first and a count', function () {
+    it('lists up to three product codes on 3 × 4, joined with "+", and counts the rest; 3 × 3 shows the first', function () {
         foreach (range(1, 3) as $extra) {
             shipmentLabelLine($this->order, $this->warehouse, quantity: 1);
         }
+        $codes = $this->order->items()->orderBy('line_number')->pluck('sku');
         $names = $this->order->items()->orderBy('line_number')->pluck('product_name');
         $shipment = shipmentLabelManual($this->order);
 
         $detailed = shipmentLabelPrint($shipment, '3x4')->assertOk()->getContent();
         preg_match('/<span class="items__full">(.*?)<\/span>\s*<span class="items__summary">/s', $detailed, $full);
 
-        expect($full[1])->toContain($names[0].' × 2')
-            ->and($full[1])->toContain($names[1].' × 1')
-            ->and($full[1])->toContain($names[2].' × 1')
-            ->and($full[1])->not->toContain($names[3])
-            ->and($full[1])->toContain('+ 1 more item')
+        expect($full[1])->toContain($codes[0].' ×2')
+            ->and($full[1])->toContain('<span class="items__plus"> + </span><span class="items__code">'.$codes[1].'</span>')
+            ->and($full[1])->toContain($codes[2])
+            ->and($full[1])->not->toContain($codes[3])
+            ->and($full[1])->toContain('+1 more')
+            ->and($detailed)->not->toContain($names[0])
             ->and($detailed)->toContain('5 units');
 
         $compact = shipmentLabelPrint($shipment, '3x3')->assertOk()->getContent();
         preg_match('/<span class="items__full">(.*?)<\/span>\s*<span class="items__summary">/s', $compact, $condensed);
 
-        expect($condensed[1])->toContain($names[0].' × 2')
-            ->and($condensed[1])->not->toContain($names[1])
-            ->and($condensed[1])->toContain('+ 3 more items');
+        expect($condensed[1])->toContain($codes[0].' ×2')
+            ->and($condensed[1])->not->toContain($codes[1])
+            ->and($condensed[1])->toContain('+3 more');
     });
 
-    it('draws a QR code of the courier\'s identifier in whole 203 DPI dots', function (string $size) {
+    it('draws a QR code of the order id in whole 203 DPI dots', function (string $size) {
         $shipment = shipmentLabelBook($this->order);
         $html = shipmentLabelPrint($shipment, $size)->assertOk()->getContent();
 
-        preg_match('/data-field="qr" data-value="([^"]+)"[^>]*><svg[^>]* width="([\d.]+)in" height="([\d.]+)in" viewBox="0 0 (\d+) (\d+)"[^>]*>.*?<path d="([^"]+)"/s', $html, $qr);
+        preg_match('/data-field="qr" data-value="([^"]+)"[^>]*>\s*<svg[^>]* width="([\d.]+)in" height="([\d.]+)in" viewBox="0 0 (\d+) (\d+)"[^>]*>.*?<path d="([^"]+)"/s', $html, $qr);
         [, $value, $width, $height, $modules] = $qr;
         $dots = (float) $width * Code128::PRINTER_DPI / (int) $modules;
-        $dark = collect(QrCode::matrix('15BAEB8A'))->flatten()->filter()->count();
+        $reference = $this->order->reference;
+        $dark = collect(QrCode::matrix($reference))->flatten()->filter()->count();
 
-        expect($value)->toBe('15BAEB8A')
+        expect($value)->toBe($reference)
             ->and($width)->toBe($height)
-            ->and((int) $modules)->toBe(count(QrCode::matrix('15BAEB8A')) + 2 * QrCode::QUIET_ZONE)
+            ->and((int) $modules)->toBe(count(QrCode::matrix($reference)) + 2 * QrCode::QUIET_ZONE)
             ->and(abs($dots - round($dots)))->toBeLessThan(0.01)
             ->and((int) round($dots))->toBeGreaterThanOrEqual(QrCode::MIN_MODULE_DOTS)
             // One square per dark module of the symbol the encoder produced.
@@ -289,21 +313,22 @@ describe('content', function () {
             ->assertDontSee('PAID / PREPAID');
     });
 
-    it('encodes the courier\'s tracking code, and says it in text beneath', function () {
+    it('encodes the courier\'s consignment id, and says it in text beneath', function () {
         $shipment = shipmentLabelBook($this->order);
         $html = shipmentLabelPrint($shipment)->assertOk()->getContent();
 
-        expect($html)->toContain('data-value="15BAEB8A"')
-            ->and($html)->toContain('<div class="barcode__value">15BAEB8A</div>');
+        expect($html)->toContain('data-field="barcode" data-value="1424107"')
+            ->and($html)->toContain('<div class="barcode__value">1424107</div>');
 
         // The bars drawn are exactly Code 128's for that value: every bar's
         // x-offset and width, in order, from the start symbol to the stop.
-        preg_match('/<path d="([^"]+)"/', $html, $path);
+        // The barcode's own bars, not the print panel's icon.
+        preg_match('/data-field="barcode"[^>]*>\s*<svg[^>]*>.*?<path d="([^"]+)"/s', $html, $path);
         preg_match_all('/M(\d+) 0h(\d+)/', $path[1], $bars, PREG_SET_ORDER);
 
         $expected = [];
         $x = Code128::QUIET_ZONE;
-        foreach (Code128::widths('15BAEB8A') as $index => $width) {
+        foreach (Code128::widths('1424107') as $index => $width) {
             if ($index % 2 === 0) {
                 $expected[] = [$x, $width];
             }
@@ -321,6 +346,31 @@ describe('content', function () {
 
         expect(ShipmentLabel::query()->sole()->barcode_value)->toBe('1424107');
         shipmentLabelPrint($shipment)->assertOk()->assertSee('data-value="1424107"', false);
+    });
+
+    it('gives a courier\'s consignment id and a different tracking code a box each', function () {
+        $html = shipmentLabelPrint(shipmentLabelBook($this->order))->assertOk()->getContent();
+
+        expect($html)->toContain('data-field="consignment">1424107</dd>')
+            ->and($html)->toContain('data-field="tracking">15BAEB8A</dd>')
+            ->and($html)->not->toContain('class="ids__boxes ids__boxes--one"');
+    });
+
+    it('says one number once when it is both (as Pathao and Carrybee give)', function () {
+        $html = shipmentLabelPrint(shipmentLabelBook($this->order, '1424999', '1424999'))->assertOk()->getContent();
+
+        expect($html)->toContain('Consignment / Tracking ID')
+            ->and(substr_count($html, 'data-field="consignment">1424999</dd>'))->toBe(1)
+            ->and($html)->not->toContain('data-field="tracking"')
+            ->and($html)->toContain('class="ids__boxes ids__boxes--one"');
+    });
+
+    it('shows only the tracking id, and draws it, when that is all the courier gives (as RedX)', function () {
+        $html = shipmentLabelPrint(shipmentLabelManual($this->order, tracking: 'MAN-0009'))->assertOk()->getContent();
+
+        expect($html)->toContain('data-field="tracking">MAN-0009</dd>')
+            ->and($html)->toContain('data-field="barcode" data-value="MAN-0009"')
+            ->and($html)->toContain('class="ids__boxes ids__boxes--one"');
     });
 
     it('renders a Bangla name and address intact, with the Bangla face available', function () {
@@ -354,16 +404,45 @@ describe('branding', function () {
 
         $html = shipmentLabelPrint($shipment)->assertOk()->getContent();
 
-        expect($html)->toContain('class="head__logo" src="data:image/png;base64,')
+        expect($html)->toContain('class="head__logo mono-img" src="data:image/png;base64,')
             ->and($html)->toContain('alt="Rupkotha Fashion"')
             ->and($html)->toContain('data-field="store-name">Rupkotha Fashion</div>');
     });
 
-    it('shows the Store name clearly, and no image at all, when there is no logo', function () {
+    it('brands a wholesale order\'s label as Banij\'s own: Banij\'s name and logo, no "Powered by"', function () {
+        config(['company.phone' => '09600000000']);
+        $order = shipmentLabelOrder($this->site, [
+            'source' => OrderSource::ManualEntry,
+            'website_id' => null,
+            'website_customer_id' => null,
+            'storefront_order_reference' => null,
+        ]);
+        shipmentLabelLine($order, $this->warehouse);
+        // Written straight to the table: this is about the label, not the dispatch gate.
+        $shipment = shipmentLabelExtraParcel($order, $this->warehouse, 'MAN-WHOLESALE-1', '1250.00');
+        app(IssueShipmentLabel::class)->handle($shipment, $this->staff);
+
+        $label = $shipment->refresh()->currentLabel;
+
+        expect($label)->not->toBeNull()
+            ->and($label->website_id)->toBeNull()
+            ->and($label->isBanijBranded())->toBeTrue()
+            ->and($label->store_name)->toBe(config('app.name'))
+            ->and($label->store_phone)->toBe('09600000000')
+            ->and($label->store_logo_path)->not->toBeNull();
+
+        shipmentLabelPrint($shipment)->assertOk()
+            ->assertSee('data-field="store-name">'.config('app.name').'</div>', false)
+            ->assertSee('<img class="head__logo mono-img" src="data:image/png;base64,', false)
+            ->assertDontSee('Rupkotha Fashion')
+            ->assertDontSee('data-field="managed-by"', false);
+    });
+
+    it('shows the Store name clearly, and no logo image, when there is no logo', function () {
         $shipment = shipmentLabelManual($this->order);
 
         shipmentLabelPrint($shipment)->assertOk()
-            ->assertDontSee('<img', false)
+            ->assertDontSee('class="head__logo', false)
             ->assertSee('data-field="store-name">Rupkotha Fashion</div>', false);
     });
 
@@ -416,14 +495,11 @@ describe('versions', function () {
         app(ReissueShipmentLabel::class)->handle($shipment, $this->staff, 'Gate moved');
 
         shipmentLabelPrint($shipment)->assertOk()
-            ->assertSee('Corrected v2')
-            ->assertSee('Banij Tejgaon Hub (North gate)');
+            ->assertSee('Corrected v2');
 
         $this->actingAs($this->staff)
             ->get(route('admin.shipments.label.show', [$shipment->public_id, 'size' => '3x4', 'version' => 1]))
             ->assertOk()
-            ->assertSee('Banij Tejgaon Hub,', false)
-            ->assertDontSee('North gate')
             ->assertDontSee('Corrected v');
     });
 });
@@ -437,9 +513,7 @@ describe('several parcels', function () {
 
         shipmentLabelPrint($second)->assertOk()
             ->assertSee('Parcel 2 of 2')
-            ->assertSee('Banij Chattogram Hub')
-            ->assertSee('7 Agrabad C/A')
-            ->assertDontSee('Banij Tejgaon Hub');
+            ->assertSee('data-field="tracking">MAN-0002</dd>', false);
     });
 });
 

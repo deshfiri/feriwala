@@ -9,6 +9,8 @@ import { Spinner } from '@/components/ui/spinner';
 import { useTranslation } from '@/hooks/use-translation';
 import type { OrderAmendPanel } from '@/pages/admin/orders/amend-order-dialog';
 import ReasonTextarea from '@/components/forms/reason-textarea';
+import type { AddressPlace } from '@/components/address-book/area-picker';
+import type { DiallingCode } from '@/components/forms/phone-field';
 
 type Fields = Record<string, string | null>;
 
@@ -30,6 +32,13 @@ export type OrderRevisionPanel = {
         billing_address: Fields | null;
         customer_note: string | null;
     };
+    /** Where each address is, for the District → Area picker. */
+    places?: {
+        shipping_address: AddressPlace | null;
+        billing_address: AddressPlace | null;
+    };
+    /** For a mobile number's country and calling code. */
+    dialling_codes?: DiallingCode[];
     history: OrderRevisionEntry[];
 };
 

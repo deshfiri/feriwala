@@ -55,7 +55,10 @@ class ChangeReturnResponsibility
      */
     public function handle(User $actor, OrderReturn $return, ReturnParty $to, string $reason): OrderReturn
     {
-        if (! $actor->can(PermissionCatalogue::name(PermissionModule::ReturnCase, PermissionAction::Review))) {
+        // An exchange is reviewed with `exchange.review`, a return with `return.review` (D35).
+        $module = $return->isExchange() ? PermissionModule::Exchange : PermissionModule::ReturnCase;
+
+        if (! $actor->can(PermissionCatalogue::name($module, PermissionAction::Review))) {
             throw new AuthorizationException('This account may not decide who is responsible.');
         }
 
@@ -66,8 +69,9 @@ class ChangeReturnResponsibility
         }
 
         $previous = null;
+        $moved = false;
 
-        $changed = $this->database->transaction(function () use ($actor, $return, $to, $reason, &$previous) {
+        $changed = $this->database->transaction(function () use ($actor, $return, $to, $reason, &$previous, &$moved) {
             /** @var OrderReturn $locked */
             $locked = OrderReturn::query()->lockForUpdate()->findOrFail($return->id);
 
@@ -81,6 +85,7 @@ class ChangeReturnResponsibility
             }
 
             $previous = $locked->responsible_party;
+            $moved = true;
 
             $locked->responsibilityChanges()->create([
                 'previous_party' => $previous,
@@ -123,7 +128,8 @@ class ChangeReturnResponsibility
 
         $return->setRawAttributes($changed->getAttributes(), sync: true);
 
-        if ($previous !== null || $changed->responsible_party === $to) {
+        // Only a change that happened is audited and announced: asking again changes nothing.
+        if ($moved) {
             $this->audit->handle(new AuditEntry(
                 action: 'order_return.responsibility_changed',
                 actorId: $actor->id,

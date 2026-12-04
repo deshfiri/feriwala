@@ -1,5 +1,6 @@
 import { Head, Link } from '@inertiajs/react';
 import { Users } from 'lucide-react';
+import PhoneText from '@/components/phone-text';
 import DataTable from '@/components/data-table/data-table';
 import NativeSelect from '@/components/forms/native-select';
 import PageContainer from '@/components/page-container';
@@ -53,7 +54,9 @@ export default function CustomersIndex({ customers, filters, stores }: Props) {
             header: t('orders.customers.columns.contact'),
             cell: (row) => (
                 <div className="text-sm">
-                    <div>{row.phone ?? '—'}</div>
+                    <div>
+                        <PhoneText number={row.phone} />
+                    </div>
                     {row.email && (
                         <div className="text-muted-foreground text-xs">
                             {row.email}
@@ -186,7 +189,7 @@ export default function CustomersIndex({ customers, filters, stores }: Props) {
                                 {row.name ?? t('orders.customers.unnamed')}
                             </Link>
                             <div className="text-muted-foreground text-xs">
-                                {row.phone ?? '—'} · {row.store}
+                                <PhoneText number={row.phone} /> · {row.store}
                             </div>
                             <div className="text-muted-foreground text-xs">
                                 {t('orders.customers.columns.orders')}:{' '}

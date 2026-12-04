@@ -1,4 +1,5 @@
 import { Head, Link } from '@inertiajs/react';
+import PhoneText from '@/components/phone-text';
 import DetailList, { DetailItem } from '@/components/detail-list';
 import MoneyAmount from '@/components/money-amount';
 import PageContainer from '@/components/page-container';
@@ -68,7 +69,7 @@ export default function CustomerShow({ customer }: Props) {
                             <DetailItem
                                 label={t('orders.external.fields.phone')}
                             >
-                                {customer.phone ?? '—'}
+                                <PhoneText number={customer.phone} />
                             </DetailItem>
                             <DetailItem
                                 label={t('orders.external.fields.email')}

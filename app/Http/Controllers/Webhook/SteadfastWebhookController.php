@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Webhook;
 
 use App\Domain\Courier\Actions\ReceiveSteadfastWebhook;
+use App\Domain\Courier\CourierAccounts;
 use App\Domain\Courier\Enums\CourierProviderCode;
 use App\Http\Controllers\Controller;
 use App\Integrations\Courier\CourierManager;
@@ -27,11 +28,14 @@ class SteadfastWebhookController extends Controller
     /** Bytes. A status push is a few hundred. */
     public const MAX_BODY = 16384;
 
-    public function __invoke(Request $request, CourierManager $couriers, ReceiveSteadfastWebhook $receive): JsonResponse
+    public function __invoke(Request $request, CourierManager $couriers, ReceiveSteadfastWebhook $receive, CourierAccounts $accounts): JsonResponse
     {
         if (! $couriers->driver(CourierProviderCode::Steadfast)->verifyWebhookSignature($request)) {
             return response()->json(['error' => 'Unauthorized'], 401);
         }
+
+        // Proof for Settings → Couriers that the link works.
+        $accounts->markWebhookSeen(CourierProviderCode::Steadfast);
 
         $body = $request->getContent();
 

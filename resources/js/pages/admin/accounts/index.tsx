@@ -1,5 +1,6 @@
 import { Head, Link } from '@inertiajs/react';
 import { Building2 } from 'lucide-react';
+import PhoneText from '@/components/phone-text';
 import CopyableText from '@/components/copyable-text';
 import DataTable from '@/components/data-table/data-table';
 import PageContainer from '@/components/page-container';
@@ -155,7 +156,7 @@ export default function AdminAccountsIndex({
                             : t('accounts.unverified')}
                     </div>
                     <div className="text-muted-foreground truncate">
-                        {row.mobile ?? '—'}
+                        <PhoneText number={row.mobile} />
                         {' · '}
                         {row.mobile_verified
                             ? t('accounts.verified')

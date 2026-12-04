@@ -27,10 +27,10 @@ export type TableSort = {
  * How important a column is when space runs out.
  *
  * `primary` columns survive on the narrowest screen; `secondary` ones are the
- * first to go. Marking every column primary defeats the purpose — choose the
+ * first to go, and `tertiary` ones show only on a wide screen. Marking every column primary defeats the purpose — choose the
  * two or three that let someone decide what to do with the row.
  */
-export type ColumnPriority = 'primary' | 'secondary';
+export type ColumnPriority = 'primary' | 'secondary' | 'tertiary';
 
 export type Column<T> = {
     /** Stable key, also used as the sort parameter sent to the server. */

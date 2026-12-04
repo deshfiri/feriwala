@@ -82,17 +82,23 @@ describe('configuration', function () {
     it('never sends a saved key to the browser', function () {
         steadfastTestConfigure();
 
-        $response = $this->actingAs($this->manager)->get(route('admin.courier.steadfast.index'))->assertOk();
+        $response = $this->actingAs($this->manager)->get(route('admin.courier.index'))->assertOk();
         $page = $response->getContent();
 
         expect($page)->not->toContain(STEADFAST_TEST_KEY)
             ->and($page)->not->toContain(STEADFAST_TEST_SECRET);
 
         $response->assertInertia(fn ($inertia) => $inertia
-            ->where('settings.has_api_key', true)
-            ->where('settings.has_secret_key', true)
-            ->where('settings.missing', [])
-            ->where('callback_url', url('webhooks/courier/steadfast')));
+            ->component('admin/courier/index')
+            ->where('steadfast.has_api_key', true)
+            ->where('steadfast.has_secret_key', true)
+            ->where('steadfast.missing', [])
+            ->where('steadfast.callback_url', url('webhooks/courier/steadfast')));
+    });
+
+    it('sends the old Steadfast link to Settings → Couriers', function () {
+        $this->actingAs($this->manager)->get(route('admin.courier.steadfast.index'))
+            ->assertRedirect(route('admin.courier.index'));
     });
 
     it('is only for those who manage courier integrations', function () {
@@ -175,7 +181,7 @@ describe('the webhook token endpoint', function () {
 
         expect($token)->toBe(app(SteadfastCredentials::class)->webhookToken());
 
-        $page = $this->actingAs($this->manager)->get(route('admin.courier.steadfast.index'))->assertOk()->getContent();
+        $page = $this->actingAs($this->manager)->get(route('admin.courier.index'))->assertOk()->getContent();
 
         expect($page)->not->toContain($token);
         $response->assertSessionMissing('token');

@@ -15,6 +15,7 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { useTableQuery } from '@/hooks/use-table-query';
 import { useTranslation } from '@/hooks/use-translation';
+import { cn } from '@/lib/utils';
 import { exportMethod as ordersExport, index } from '@/routes/orders';
 import { show as showCustomerHistory } from '@/routes/orders/customer-history';
 import type { Column, Paginator } from '@/types';
@@ -32,11 +33,25 @@ type Filters = {
     to: string | null;
     sort: string;
     direction: string;
+    /** Store orders or wholesale orders; null shows both. */
+    section: Section | null;
+};
+
+type Section = 'store' | 'wholesale';
+
+const SECTIONS: (Section | null)[] = [null, 'store', 'wholesale'];
+
+/** The kinds each section holds, as the server groups them. */
+const SECTION_SOURCES: Record<Section, string[]> = {
+    store: ['website', 'external'],
+    wholesale: ['wholesale'],
 };
 
 type Props = {
     orders: Paginator<BusinessOrderRow>;
     filters: Filters;
+    /** How many orders each section would show under the other filters. */
+    section_counts: { all: number; store: number; wholesale: number };
     options: {
         sources: Option[];
         stores: Option[];
@@ -58,13 +73,23 @@ type Props = {
 export default function OrdersIndex({
     orders,
     filters,
+    section_counts,
     options,
     creatable_storefronts,
     create_urls,
 }: Props) {
     const { t, locale } = useTranslation();
     const [creating, setCreating] = useState(false);
-    const { setFilter } = useTableQuery({ only: ['orders', 'filters'] });
+    const { setFilter, setFilters } = useTableQuery({
+        only: ['orders', 'filters', 'section_counts'],
+    });
+    const sectionSources = filters.section
+        ? options.sources.filter((source) =>
+              SECTION_SOURCES[filters.section as Section].includes(
+                  source.value,
+              ),
+          )
+        : options.sources;
 
     const when = (value: string) => new Date(value).toLocaleString(locale);
     const filtered = [
@@ -255,8 +280,20 @@ export default function OrdersIndex({
 
             <PageContainer>
                 <PageHeader
-                    title={t('orders.unified.title')}
-                    description={t('orders.unified.description')}
+                    title={
+                        filters.section
+                            ? t(
+                                  `orders.unified.list_sections.${filters.section}`,
+                              )
+                            : t('orders.unified.title')
+                    }
+                    description={
+                        filters.section
+                            ? t(
+                                  `orders.unified.list_sections.${filters.section}_description`,
+                              )
+                            : t('orders.unified.description')
+                    }
                     actions={
                         <div className="flex flex-wrap gap-2">
                             <Button
@@ -281,6 +318,49 @@ export default function OrdersIndex({
                     }
                 />
 
+                <div
+                    role="tablist"
+                    aria-label={t('orders.unified.list_sections.label')}
+                    className="bg-muted inline-flex w-fit flex-wrap gap-1 rounded-lg p-1"
+                >
+                    {SECTIONS.map((section) => {
+                        const key = section ?? 'all';
+                        const selected = (filters.section ?? null) === section;
+
+                        return (
+                            <button
+                                key={key}
+                                type="button"
+                                role="tab"
+                                aria-selected={selected}
+                                data-test={`order-section-${key}`}
+                                onClick={() =>
+                                    // A section's sources are its own: leaving it leaves the source.
+                                    setFilters({
+                                        section: section ?? undefined,
+                                        source: undefined,
+                                        store:
+                                            section === 'wholesale'
+                                                ? undefined
+                                                : (filters.store ?? undefined),
+                                    })
+                                }
+                                className={cn(
+                                    'focus-visible:ring-ring flex items-center gap-2 rounded-md px-3 py-1.5 text-sm whitespace-nowrap focus-visible:ring-2 focus-visible:outline-none',
+                                    selected
+                                        ? 'bg-background text-foreground font-medium shadow-sm'
+                                        : 'text-muted-foreground hover:text-foreground',
+                                )}
+                            >
+                                {t(`orders.unified.list_sections.${key}`)}
+                                <span className="bg-muted-foreground/10 rounded-full px-1.5 text-xs tabular-nums">
+                                    {section_counts[key].toLocaleString(locale)}
+                                </span>
+                            </button>
+                        );
+                    })}
+                </div>
+
                 <NewStoreOrderDialog
                     open={creating}
                     onOpenChange={setCreating}
@@ -294,16 +374,18 @@ export default function OrdersIndex({
                     rowKey={(row) => `${row.kind}-${row.id}`}
                     caption={t('orders.unified.title')}
                     searchPlaceholder={t('orders.unified.search')}
-                    onlyReload={['orders', 'filters']}
+                    onlyReload={['orders', 'filters', 'section_counts']}
                     filters={
                         <div className="flex flex-wrap items-center gap-2">
-                            {select(
-                                'source',
-                                t('orders.unified.columns.source'),
-                                t('orders.unified.all_sources'),
-                                options.sources,
-                            )}
+                            {sectionSources.length > 1 &&
+                                select(
+                                    'source',
+                                    t('orders.unified.columns.source'),
+                                    t('orders.unified.all_sources'),
+                                    sectionSources,
+                                )}
                             {options.stores.length > 0 &&
+                                filters.section !== 'wholesale' &&
                                 select(
                                     'store',
                                     t('orders.unified.columns.store'),

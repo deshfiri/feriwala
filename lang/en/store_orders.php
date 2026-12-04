@@ -6,6 +6,21 @@ use App\Domain\Order\Enums\OrderFulfillmentStatus;
 use Illuminate\Support\Str;
 
 return [
+    'book_and_move_to' => 'Move to :step',
+    'move_to' => 'Move to :step',
+    'book_and_move' => [
+        'title' => 'Book :courier?',
+        'description' => 'The parcel is booked with :courier and its label is made, then the order moves to :step.',
+        'confirm' => 'Book :courier',
+    ],
+    'books_with' => 'Moving on books the parcel with',
+    'no_courier' => 'No courier is set up to book with yet.',
+    'courier_settings' => 'Set one up in Settings → Couriers',
+    'waits_for_label' => ':step unlocks once the parcel\'s label is made.',
+    'print_label' => 'Print label',
+    'print_invoice' => 'Print invoice',
+    'label_making' => 'The label is being made. Refresh in a moment.',
+    'pack_then_move' => 'Print the label and the invoice, pack the parcel, then move it on.',
 
     'title' => 'Store Orders',
     'partner_description' => 'Orders placed on your storefronts. You can follow every step; confirming, packing and dispatching are done by Banij.',
@@ -135,11 +150,13 @@ return [
         'wrong_step' => '\':action\' is not the next step: the order is at \':current\'.',
         'reason_required' => 'A reason is required to cancel an order.',
         'cannot_cancel_now' => 'This order cannot be cancelled now. Once dispatched it follows the return process.',
-        'not_yet_dispatched' => 'Courier and delivery updates start only after the order is dispatched.',
+        'not_yet_dispatched' => 'Pack and ship the order first: the courier can be booked while it is processing, but the parcel is handed over only once it is shipped.',
+        'label_first' => 'Book the courier and generate the shipping label first: an order moves to Processing only once its parcel is booked and labelled.',
         'stock_not_held' => 'The stock held for :sku is no longer reserved, so this order cannot be dispatched.',
         'use_actions' => 'A Store Order moves only through its workflow actions.',
     ],
     'notes' => [
+        'reinstated' => 'Your order is going ahead after all.',
         'confirm' => 'Your order has been confirmed.',
         'start_processing' => 'Your order is being processed.',
         'start_packing' => 'Your order is being packed.',

@@ -1,5 +1,5 @@
 import { Form, Head, Link } from '@inertiajs/react';
-import { AlertTriangle, ArrowLeft, Pencil } from 'lucide-react';
+import { AlertTriangle, ArrowLeft } from 'lucide-react';
 import { useState } from 'react';
 import OrderController from '@/actions/App/Http/Controllers/Admin/OrderController';
 import AdminStorefrontProfitPanel, {
@@ -52,6 +52,8 @@ import ReasonTextarea from '@/components/forms/reason-textarea';
 import type { OrderRevisionPanel } from '@/pages/admin/orders/editable-order-details';
 import RevisionHistory from '@/pages/admin/orders/revision-history';
 import AmendOrderDialog from '@/pages/admin/orders/amend-order-dialog';
+import OrderCasesPanel from '@/pages/admin/orders/order-cases-panel';
+import type { AdminOrderCase } from '@/pages/admin/orders/order-cases-panel';
 
 export type SupplierPayableSummary = {
     id: string;
@@ -74,6 +76,9 @@ export type AdminOrderDetail = {
     source: string;
     status: string;
     status_tone: StatusTone;
+    /** The one status everybody sees (D50); the detailed status sits beside it. */
+    stage: string;
+    stage_tone: StatusTone;
     account_type: 'conditional' | 'non_conditional';
     /** A Storefront order's Partner profit, and whether staff may confirm its COD; null for any other order. */
     storefront_profit?: AdminStorefrontProfit | null;
@@ -223,6 +228,10 @@ type Props = {
         record_cod_collection: boolean;
     };
     exchange_origin?: ExchangeOrigin | null;
+    /** The returns and exchanges on this order (D35). */
+    cases?: AdminOrderCase[];
+    /** Where staff open a new return or exchange on this order; null when they may not. */
+    open_case_url?: string | null;
     /** A storefront order's steps (D34), shown on this page; null for every other order. */
     store_order?: StoreOrderSteps | null;
     /** Every other order's named steps (D48); null for a storefront order. */
@@ -246,6 +255,8 @@ export default function AdminOrder({
     order,
     can,
     exchange_origin,
+    cases = [],
+    open_case_url = null,
     store_order = null,
     order_steps = null,
     revision = null,
@@ -253,6 +264,10 @@ export default function AdminOrder({
     const { t, locale } = useTranslation();
     const [cancelling, setCancelling] = useState(false);
     const [amending, setAmending] = useState(false);
+    // The parcel still going, and its label: what the progress checklist prints.
+    const parcelLabel =
+        order.shipments.find((shipment) => shipment.status !== 'cancelled')
+            ?.label ?? null;
     const mayRevise =
         revision !== null &&
         (revision.can.edit_customer || revision.can.edit_address);
@@ -295,9 +310,15 @@ export default function AdminOrder({
                     actions={
                         <div className="flex flex-wrap items-center gap-2">
                             <StatusPill
-                                tone={order.status_tone}
-                                label={t(`orders.statuses.${order.status}`)}
+                                tone={order.stage_tone}
+                                label={t(`orders.stages.${order.stage}`)}
                             />
+                            <span
+                                className="text-muted-foreground text-xs"
+                                data-test="order-detail-status"
+                            >
+                                {t(`orders.statuses.${order.status}`)}
+                            </span>
                             {order.source === 'website' && (
                                 <CustomerHistoryButton
                                     url={showCustomerHistory.url(order.id)}
@@ -325,6 +346,8 @@ export default function AdminOrder({
                 />
 
                 <ExchangeOriginNotice origin={exchange_origin} />
+
+                <OrderCasesPanel cases={cases} openUrl={open_case_url} />
 
                 {mayRevise && revision?.blocker_message && (
                     <Notice
@@ -354,11 +377,19 @@ export default function AdminOrder({
 
                         {/* A storefront order moves by its named steps; every other order by its tracks. */}
                         {store_order ? (
-                            <StoreOrderStepsPanel steps={store_order} />
+                            <StoreOrderStepsPanel
+                                steps={store_order}
+                                label={parcelLabel}
+                                orderId={order.id}
+                            />
                         ) : (
                             order_steps && (
                                 <>
-                                    <StoreOrderStepsPanel steps={order_steps} />
+                                    <StoreOrderStepsPanel
+                                        steps={order_steps}
+                                        label={parcelLabel}
+                                        orderId={order.id}
+                                    />
                                     {/* What is not the next step: a hold, a cancellation, a failed delivery, a return. */}
                                     <details className="group">
                                         <summary className="text-primary cursor-pointer text-sm font-medium">
@@ -625,26 +656,8 @@ export default function AdminOrder({
 
                     <div className="space-y-6">
                         {/* Read here; changed only in the Order Details editor (D38). */}
-                        <OrderCustomerCard
-                            customer={order.customer_details}
-                            actions={
-                                mayAmend && mayRevise && revision?.amend ? (
-                                    <Button
-                                        type="button"
-                                        variant="ghost"
-                                        size="sm"
-                                        onClick={() => setAmending(true)}
-                                        data-test="edit-customer"
-                                    >
-                                        <Pencil
-                                            className="size-4"
-                                            aria-hidden="true"
-                                        />
-                                        {t('orders.customer_card.edit')}
-                                    </Button>
-                                ) : undefined
-                            }
-                        />
+                        {/* One way into the order editor: "Edit order" at the top of the page. */}
+                        <OrderCustomerCard customer={order.customer_details} />
 
                         {order.storefront_profit && (
                             <AdminStorefrontProfitPanel

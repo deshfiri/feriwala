@@ -1,4 +1,6 @@
 import { Form } from '@inertiajs/react';
+import CountryText from '@/components/country-text';
+import PhoneText from '@/components/phone-text';
 import ConfirmButton from '@/components/confirm/confirm-button';
 import DetailList, { DetailItem } from '@/components/detail-list';
 import FormField from '@/components/forms/form-field';
@@ -216,7 +218,9 @@ export default function ApplicationReview({
                             </DetailItem>
                             <DetailItem label={t('onboarding.review.mobile')}>
                                 <span className="font-mono">
-                                    {application.personal.mobile ?? '—'}
+                                    <PhoneText
+                                        number={application.personal.mobile}
+                                    />
                                 </span>{' '}
                                 <span className="text-muted-foreground text-xs">
                                     {application.personal.mobile_verified
@@ -230,12 +234,16 @@ export default function ApplicationReview({
                                 {application.personal.email ?? dash}
                             </DetailItem>
                             <DetailItem label={t('onboarding.review.country')}>
-                                {application.personal.country ?? dash}
+                                <CountryText
+                                    country={application.personal.country}
+                                />
                             </DetailItem>
                             <DetailItem
                                 label={t('onboarding.review.nationality')}
                             >
-                                {application.personal.nationality ?? dash}
+                                <CountryText
+                                    country={application.personal.nationality}
+                                />
                             </DetailItem>
                             <DetailItem
                                 label={t('onboarding.review.date_of_birth')}
@@ -245,7 +253,9 @@ export default function ApplicationReview({
                             <DetailItem
                                 label={t('kyc.submission.issuing_country')}
                             >
-                                {application.kyc_issuing_country ?? dash}
+                                <CountryText
+                                    country={application.kyc_issuing_country}
+                                />
                             </DetailItem>
                             <DetailItem label={t('onboarding.review.address')}>
                                 {lines(application.personal.address)}
@@ -330,7 +340,9 @@ export default function ApplicationReview({
                             </DetailItem>
                             <DetailItem label={t('onboarding.review.mobile')}>
                                 <span className="font-mono">
-                                    {application.business.mobile ?? '—'}
+                                    <PhoneText
+                                        number={application.business.mobile}
+                                    />
                                 </span>{' '}
                                 {application.business.mobile_is_personal && (
                                     <span className="text-muted-foreground text-xs">

@@ -1,4 +1,8 @@
 import { Form, Head, setLayoutProps } from '@inertiajs/react';
+import { useState } from 'react';
+import CountryPicker from '@/components/forms/country-picker';
+import PhoneField from '@/components/forms/phone-field';
+import type { DiallingCode } from '@/components/forms/phone-field';
 import InputError from '@/components/input-error';
 import PasswordInput from '@/components/password-input';
 import StaffInvitationAlert from '@/components/staff-invitation-alert';
@@ -21,7 +25,7 @@ type Props = {
     countries: Option[];
     defaultCountry: string;
     genders: Option[];
-    diallingCodes: (Option & { code: string })[];
+    diallingCodes: DiallingCode[];
     referralCode?: string | null;
 };
 
@@ -47,10 +51,24 @@ export default function Register({
     referralCode,
 }: Props) {
     const { t } = useTranslation();
+    const [country, setCountry] = useState(defaultCountry);
+    const [mobileCountry, setMobileCountry] = useState(defaultCountry);
+    const [mobile, setMobile] = useState('');
+
+    // The country of residence chooses the calling code; the calling code never
+    // changes the country: people keep a number from another country.
+    const chooseCountry = (value: string) => {
+        setCountry(value);
+
+        if (diallingCodes.some((code) => code.value === value)) {
+            setMobileCountry(value);
+        }
+    };
 
     setLayoutProps({
         title: t('auth.register.layout_title'),
         description: t('auth.register.layout_description'),
+        wide: true,
     });
 
     return (
@@ -85,55 +103,48 @@ export default function Register({
                             </>
                         )}
 
-                        <div className="grid gap-5">
-                            <div className="grid gap-2">
-                                <Label htmlFor="name">
-                                    {t('auth.register.name')}
-                                </Label>
-                                <Input
-                                    id="name"
-                                    type="text"
-                                    required
-                                    autoFocus
-                                    autoComplete="name"
-                                    name="name"
-                                    placeholder={t(
-                                        'auth.register.name_placeholder',
-                                    )}
-                                />
-                                <InputError message={errors.name} />
-                            </div>
+                        {/* Who they are on the left, the password and what they
+                            agree to on the right; one column on a phone.
+                            `items-start`, or an error in one section stretches
+                            the fields of the other. */}
+                        <div className="grid items-start gap-x-10 gap-y-5 md:grid-cols-2">
+                            <div className="grid gap-5">
+                                <div className="grid gap-2">
+                                    <Label htmlFor="name">
+                                        {t('auth.register.name')}
+                                    </Label>
+                                    <Input
+                                        id="name"
+                                        type="text"
+                                        required
+                                        autoFocus
+                                        autoComplete="name"
+                                        name="name"
+                                        placeholder={t(
+                                            'auth.register.name_placeholder',
+                                        )}
+                                    />
+                                    <InputError message={errors.name} />
+                                </div>
 
-                            <div className="grid gap-2">
-                                <Label htmlFor="country">
-                                    {t('auth.register.country')}
-                                </Label>
-                                {/* From the supported registry, never free
+                                <div className="grid gap-2">
+                                    <Label htmlFor="country">
+                                        {t('auth.register.country')}
+                                    </Label>
+                                    {/* From the supported registry, never free
                                     text — a country nobody can resolve is a
                                     scope rule that matches nobody. */}
-                                <select
-                                    id="country"
-                                    name="country"
-                                    required
-                                    defaultValue={defaultCountry}
-                                    className="border-input bg-background focus-visible:ring-ring h-9 rounded-md border px-3 text-sm focus-visible:ring-2 focus-visible:outline-hidden"
-                                >
-                                    {countries.map((country) => (
-                                        <option
-                                            key={country.value}
-                                            value={country.value}
-                                        >
-                                            {country.label}
-                                        </option>
-                                    ))}
-                                </select>
-                                <InputError message={errors.country} />
-                            </div>
+                                    <CountryPicker
+                                        id="country"
+                                        name="country"
+                                        label={t('auth.register.country')}
+                                        value={country}
+                                        options={countries}
+                                        onChange={chooseCountry}
+                                    />
+                                    <InputError message={errors.country} />
+                                </div>
 
-                            {/* `items-start`, or a column with a helper line
-                                under it stretches its neighbour and the two
-                                inputs stop lining up. */}
-                            <div className="grid gap-5">
                                 <div className="grid gap-2">
                                     <Label htmlFor="email">
                                         {t('auth.register.email')}
@@ -155,34 +166,21 @@ export default function Register({
                                     </Label>
                                     {/* Any country (D39): the code, then the
                                         number without it. */}
-                                    <div className="grid grid-cols-[minmax(0,9rem)_minmax(0,1fr)] gap-2">
-                                        <select
-                                            name="mobile_country"
-                                            aria-label={t(
-                                                'onboarding.mobile.country',
-                                            )}
-                                            defaultValue={defaultCountry}
-                                            className="border-input bg-background focus-visible:ring-ring h-9 min-w-0 rounded-md border px-2 text-sm focus-visible:ring-2 focus-visible:outline-hidden"
-                                        >
-                                            {diallingCodes.map((code) => (
-                                                <option
-                                                    key={code.value}
-                                                    value={code.value}
-                                                >
-                                                    {code.label}
-                                                </option>
-                                            ))}
-                                        </select>
-                                        <Input
-                                            id="mobile"
-                                            type="tel"
-                                            required
-                                            autoComplete="tel-national"
-                                            inputMode="tel"
-                                            name="mobile"
-                                            placeholder="1XXXXXXXXX"
-                                        />
-                                    </div>
+                                    <input
+                                        type="hidden"
+                                        name="mobile_country"
+                                        value={mobileCountry}
+                                    />
+                                    <PhoneField
+                                        id="mobile"
+                                        name="mobile"
+                                        required
+                                        codes={diallingCodes}
+                                        country={mobileCountry}
+                                        number={mobile}
+                                        onCountryChange={setMobileCountry}
+                                        onNumberChange={setMobile}
+                                    />
                                     {/* §5.2 makes this the second identity
                                         factor, and OTP verification depends on
                                         reaching it. */}
@@ -193,9 +191,6 @@ export default function Register({
                                 </div>
                             </div>
 
-                            {/* `items-start`, or a column with a helper line
-                                under it stretches its neighbour and the two
-                                inputs stop lining up. */}
                             <div className="grid gap-5">
                                 <div className="grid gap-2">
                                     <Label htmlFor="password">
@@ -234,63 +229,69 @@ export default function Register({
                                         message={errors.password_confirmation}
                                     />
                                 </div>
-                            </div>
 
-                            <div className="grid gap-2">
-                                <Label htmlFor="referral_code">
-                                    {t('auth.register.referral_code')}
-                                </Label>
-                                <Input
-                                    id="referral_code"
-                                    type="text"
-                                    name="referral_code"
-                                    defaultValue={referralCode ?? ''}
-                                    placeholder={t(
-                                        'auth.register.referral_placeholder',
-                                    )}
-                                />
-                                {/* A wrong code never blocks registration
+                                <div className="grid gap-2">
+                                    <Label htmlFor="referral_code">
+                                        {t('auth.register.referral_code')}
+                                    </Label>
+                                    <Input
+                                        id="referral_code"
+                                        type="text"
+                                        name="referral_code"
+                                        defaultValue={referralCode ?? ''}
+                                        placeholder={t(
+                                            'auth.register.referral_placeholder',
+                                        )}
+                                    />
+                                    {/* A wrong code never blocks registration
                                     (§25.1) — it simply credits nobody. */}
-                                <InputError message={errors.referral_code} />
-                            </div>
-
-                            <div className="grid gap-3">
-                                <div className="flex items-start gap-3">
-                                    <Checkbox
-                                        id="terms_accepted"
-                                        name="terms_accepted"
-                                        value="1"
-                                        required
+                                    <InputError
+                                        message={errors.referral_code}
                                     />
-                                    <Label
-                                        htmlFor="terms_accepted"
-                                        className="text-sm font-normal"
-                                    >
-                                        {t('auth.register.terms')}
-                                    </Label>
                                 </div>
-                                <InputError message={errors.terms_accepted} />
 
-                                <div className="flex items-start gap-3">
-                                    <Checkbox
-                                        id="privacy_accepted"
-                                        name="privacy_accepted"
-                                        value="1"
-                                        required
+                                <div className="grid gap-3">
+                                    <div className="flex items-start gap-3">
+                                        <Checkbox
+                                            id="terms_accepted"
+                                            name="terms_accepted"
+                                            value="1"
+                                            required
+                                        />
+                                        <Label
+                                            htmlFor="terms_accepted"
+                                            className="text-sm font-normal"
+                                        >
+                                            {t('auth.register.terms')}
+                                        </Label>
+                                    </div>
+                                    <InputError
+                                        message={errors.terms_accepted}
                                     />
-                                    <Label
-                                        htmlFor="privacy_accepted"
-                                        className="text-sm font-normal"
-                                    >
-                                        {t('auth.register.privacy')}
-                                    </Label>
+
+                                    <div className="flex items-start gap-3">
+                                        <Checkbox
+                                            id="privacy_accepted"
+                                            name="privacy_accepted"
+                                            value="1"
+                                            required
+                                        />
+                                        <Label
+                                            htmlFor="privacy_accepted"
+                                            className="text-sm font-normal"
+                                        >
+                                            {t('auth.register.privacy')}
+                                        </Label>
+                                    </div>
+                                    <InputError
+                                        message={errors.privacy_accepted}
+                                    />
                                 </div>
-                                <InputError message={errors.privacy_accepted} />
                             </div>
 
                             <Button
                                 type="submit"
-                                className="mt-2 w-full"
+                                className="mt-2 w-full md:col-span-2 md:mx-auto md:max-w-sm"
                                 data-test="register-user-button"
                             >
                                 {processing && <Spinner />}

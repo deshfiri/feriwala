@@ -4,8 +4,8 @@ import OnboardingApplicationController from '@/actions/App/Http/Controllers/Erp/
 import AreaPicker, {
     type AddressPlace,
 } from '@/components/address-book/area-picker';
+import CountryPicker from '@/components/forms/country-picker';
 import FormField from '@/components/forms/form-field';
-import NativeSelect from '@/components/forms/native-select';
 import SubmitButton from '@/components/forms/submit-button';
 import Notice from '@/components/notice';
 import MobileField, {
@@ -87,6 +87,18 @@ export default function OnboardingDetails({
     });
     const errors = form.errors as Record<string, string>;
     const inBangladesh = form.data.country === 'BD';
+
+    // Chooses the calling code too, unless a number is already given.
+    const chooseCountry = (country: string) =>
+        form.setData({
+            ...form.data,
+            country,
+            mobile_country:
+                form.data.mobile_number === '' &&
+                dialling_codes.some((code) => code.value === country)
+                    ? country
+                    : form.data.mobile_country,
+        });
 
     const setPlace = (area: string) => form.setData('area_id', area);
 
@@ -185,26 +197,16 @@ export default function OnboardingDetails({
                                     required
                                 >
                                     {(props) => (
-                                        <NativeSelect
+                                        <CountryPicker
                                             {...props}
                                             name="country"
+                                            label={t(
+                                                'onboarding.details.country',
+                                            )}
                                             value={form.data.country}
-                                            onChange={(event) =>
-                                                form.setData(
-                                                    'country',
-                                                    event.target.value,
-                                                )
-                                            }
-                                        >
-                                            {countries.map((option) => (
-                                                <option
-                                                    key={option.value}
-                                                    value={option.value}
-                                                >
-                                                    {option.label}
-                                                </option>
-                                            ))}
-                                        </NativeSelect>
+                                            options={countries}
+                                            onChange={chooseCountry}
+                                        />
                                     )}
                                 </FormField>
 
@@ -214,26 +216,21 @@ export default function OnboardingDetails({
                                     required
                                 >
                                     {(props) => (
-                                        <NativeSelect
+                                        <CountryPicker
                                             {...props}
                                             name="nationality"
+                                            label={t(
+                                                'onboarding.details.nationality',
+                                            )}
                                             value={form.data.nationality}
-                                            onChange={(event) =>
+                                            options={nationalities}
+                                            onChange={(value) =>
                                                 form.setData(
                                                     'nationality',
-                                                    event.target.value,
+                                                    value,
                                                 )
                                             }
-                                        >
-                                            {nationalities.map((option) => (
-                                                <option
-                                                    key={option.value}
-                                                    value={option.value}
-                                                >
-                                                    {option.label}
-                                                </option>
-                                            ))}
-                                        </NativeSelect>
+                                        />
                                     )}
                                 </FormField>
                             </div>

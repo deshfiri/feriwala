@@ -2,12 +2,14 @@
 
 namespace App\Domain\Courier\Queries;
 
+use App\Domain\Courier\CourierAccounts;
 use App\Domain\Courier\Enums\CourierBookingStatus;
 use App\Domain\Courier\Enums\CourierProviderCode;
 use App\Domain\Courier\Models\CourierBookingAttempt;
+use App\Domain\Courier\Models\CourierProvider;
 use App\Domain\Courier\Models\Shipment;
+use App\Domain\Order\DispatchGate;
 use App\Domain\Order\Enums\OrderSource;
-use App\Domain\Order\Enums\StoreOrderStep;
 use App\Domain\Order\Models\Order;
 use App\Integrations\Courier\CourierManager;
 use App\Integrations\Courier\Steadfast\SteadfastFailureKind;
@@ -35,6 +37,7 @@ class StoreOrderCourierPanel
     public function __construct(
         protected CourierManager $couriers,
         protected ResolveShipmentWarehouse $warehouses,
+        protected CourierAccounts $accounts,
     ) {}
 
     /**
@@ -50,16 +53,22 @@ class StoreOrderCourierPanel
         $attempt = CourierBookingAttempt::query()->where('order_id', $order->id)->orderByDesc('id')->first();
 
         $manage = Gate::forUser($actor)->allows('manageShipments', Shipment::class);
+        // The parcel goes to the default courier (Settings → Couriers).
+        $default = $this->accounts->defaultCourier();
+        $ready = $default === CourierProviderCode::Steadfast
+            ? $this->couriers->isAvailable(CourierProviderCode::Steadfast)
+            : $this->accounts->isReady($default);
+        $attemptCourier = $attempt === null ? null : CourierProvider::query()->whereKey($attempt->courier_provider_id)->value('code');
         $live = $attempt !== null && $attempt->status->isLive();
         // Held for staff until its stock resolves to exactly one Banij warehouse.
         $warehouseRefusal = $shipment === null ? $this->warehouses->handle($order)->refusal() : null;
 
         return [
             'warehouse_problem' => $warehouseRefusal === null ? null : __("courier.booking.refused.{$warehouseRefusal}"),
-            'enabled' => $this->couriers->isAvailable(CourierProviderCode::Steadfast),
-            // Switched on in Settings, whether or not this server has loaded the
-            // driver: the two differ only when the cached configuration is stale.
-            'switched_on' => $this->couriers->isEnabled(CourierProviderCode::Steadfast),
+            'courier' => ['code' => $default->value, 'name' => $default->label(), 'logo' => $default->logoPath()],
+            'enabled' => $ready,
+            // Switched on in Settings, whether or not its keys are all saved.
+            'switched_on' => $this->couriers->isEnabled($default),
             'booking' => $attempt === null ? null : [
                 'id' => $attempt->public_id,
                 'status' => $attempt->status->value,
@@ -70,16 +79,19 @@ class StoreOrderCourierPanel
             'shipment' => $shipment === null ? null : $this->staffShipment($shipment, $manage),
             'can' => [
                 'book' => $manage
-                    && $this->couriers->isAvailable(CourierProviderCode::Steadfast)
+                    && $ready
                     && ! $live
                     && $shipment === null
                     && $warehouseRefusal === null
-                    && StoreOrderStep::hasDispatched($order->status),
-                'reconcile' => $manage && $attempt?->status === CourierBookingStatus::Uncertain,
+                    // Booked while Processing, so the label is on before it is packed (D50).
+                    && app(DispatchGate::class)->mayBook($order),
+                // Only Steadfast can be asked whether an unsure booking happened.
+                'reconcile' => $manage && $attempt?->status === CourierBookingStatus::Uncertain
+                    && ($attemptCourier instanceof CourierProviderCode ? $attemptCourier : CourierProviderCode::tryFrom((string) $attemptCourier)) === CourierProviderCode::Steadfast,
                 'mark_not_booked' => $manage && $attempt?->status === CourierBookingStatus::Uncertain,
             ],
             'urls' => [
-                'book' => route('admin.orders.steadfast-booking.store', $order->public_id),
+                'book' => route('admin.orders.courier-booking.store', $order->public_id),
                 'reconcile' => $attempt === null ? null : route('admin.courier.booking-attempts.reconcile', $attempt->public_id),
                 'not_booked' => $attempt === null ? null : route('admin.courier.booking-attempts.not-booked', $attempt->public_id),
             ],
@@ -104,6 +116,7 @@ class StoreOrderCourierPanel
 
         return [
             'name' => $shipment->courierProvider->name,
+            'logo' => $shipment->courierProvider->code->logoPath(),
             'tracking_number' => $shipment->tracking_number,
             'status' => $shipment->status->value,
             'status_label' => $shipment->status->label(),
@@ -121,7 +134,7 @@ class StoreOrderCourierPanel
         /** @var Shipment|null $shipment */
         $shipment = Shipment::query()
             ->where('order_id', $order->id)
-            ->whereHas('courierProvider', fn ($query) => $query->where('code', CourierProviderCode::Steadfast->value))
+            ->whereHas('courierProvider', fn ($query) => $query->whereIn('code', array_map(fn (CourierProviderCode $code) => $code->value, CourierAccounts::bookable())))
             ->orderByDesc('id')
             ->first();
 
@@ -133,11 +146,16 @@ class StoreOrderCourierPanel
      */
     protected function staffShipment(Shipment $shipment, bool $manage): array
     {
+        $shipment->loadMissing('courierProvider');
+        $isSteadfast = $shipment->courierProvider->code === CourierProviderCode::Steadfast;
         $raw = $shipment->provider_status;
-        $known = SteadfastStatus::fromRaw($raw);
+        $known = $isSteadfast ? SteadfastStatus::fromRaw($raw) : null;
 
         return [
             'id' => $shipment->public_id,
+            'courier_code' => $shipment->courierProvider->code->value,
+            'courier_name' => $shipment->courierProvider->name,
+            'courier_logo' => $shipment->courierProvider->code->logoPath(),
             'consignment_id' => $shipment->external_id,
             'tracking_number' => $shipment->tracking_number,
             'raw_status' => $raw,
@@ -150,7 +168,9 @@ class StoreOrderCourierPanel
             'last_checked_at' => $shipment->provider_synced_at?->toIso8601String(),
             'sync_error' => $shipment->provider_sync_error === null ? null : $this->syncError($shipment->provider_sync_error),
             'needs_review' => (bool) $shipment->needs_review,
+            // Only Steadfast can be asked for a parcel's status today.
             'can_sync' => $manage
+                && $isSteadfast
                 && ! $shipment->status->isTerminal()
                 && ($known === null || ! $known->isProviderFinal()),
             'sync_url' => route('admin.shipments.steadfast-sync', $shipment->public_id),

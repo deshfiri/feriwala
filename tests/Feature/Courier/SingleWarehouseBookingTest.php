@@ -5,6 +5,7 @@ use App\Domain\Courier\Actions\BookSteadfastShipment;
 use App\Domain\Courier\Exceptions\CourierBookingRefused;
 use App\Domain\Courier\Models\CourierBookingAttempt;
 use App\Domain\Courier\Models\Shipment;
+use App\Domain\Courier\Queries\ResolveShipmentWarehouse;
 use App\Domain\Courier\Queries\StoreOrderCourierPanel;
 use App\Domain\Inventory\Models\Warehouse;
 use App\Domain\Order\Models\OrderItemAllocation;
@@ -21,7 +22,11 @@ use Illuminate\Support\Str;
 
 require_once __DIR__.'/SteadfastFixtures.php';
 
-const SINGLE_WAREHOUSE_MULTIPLE = 'This order requires fulfilment from multiple warehouses and cannot use a single parcel.';
+/** What staff are told when the goods come from more than one warehouse. */
+function singleWarehouseMultiple(): string
+{
+    return __('courier.booking.refused.multiple_warehouses');
+}
 
 beforeEach(function () {
     $this->seed(RolesAndPermissionsSeeder::class);
@@ -53,21 +58,33 @@ it('never calls the courier for an order spread over two warehouses', function (
     Http::fake();
 
     expect(fn () => app(BookSteadfastShipment::class)->handle($this->order, $this->staff))
-        ->toThrow(CourierBookingRefused::class, SINGLE_WAREHOUSE_MULTIPLE);
+        ->toThrow(CourierBookingRefused::class, singleWarehouseMultiple());
 
     Http::assertNothingSent();
     expect(CourierBookingAttempt::query()->count())->toBe(0)
         ->and(Shipment::query()->count())->toBe(0);
 });
 
-it('never calls the courier when no warehouse can be proven', function () {
+it('ships a line with no source from Banij\'s default warehouse', function () {
     // The line's allocation released: nothing names where its units are.
     OrderItemAllocation::query()->where('order_id', $this->order->id)
         ->update(['status' => 'released', 'released_at' => now()]);
+
+    $resolution = app(ResolveShipmentWarehouse::class)->handle($this->order->refresh());
+    $default = Warehouse::query()->active()->inPriorityOrder()->value('id');
+
+    expect($resolution->refusal())->toBeNull()
+        ->and($resolution->single())->toBe($default);
+});
+
+it('never calls the courier when no warehouse is set up at all', function () {
+    OrderItemAllocation::query()->where('order_id', $this->order->id)
+        ->update(['status' => 'released', 'released_at' => now()]);
+    Warehouse::query()->update(['is_active' => false]);
     Http::fake();
 
     expect(fn () => app(BookSteadfastShipment::class)->handle($this->order->refresh(), $this->staff))
-        ->toThrow(CourierBookingRefused::class, 'Fulfilment warehouse could not be determined');
+        ->toThrow(CourierBookingRefused::class, __('courier.booking.refused.no_warehouse'));
 
     Http::assertNothingSent();
     expect(CourierBookingAttempt::query()->count())->toBe(0);
@@ -80,11 +97,11 @@ it('refuses a manual shipment for an order spread over two warehouses, and holds
         ->post(route('admin.orders.shipments.store', $this->order->public_id), [
             'provider' => 'manual', 'delivery_charge' => '80.00', 'cod_amount' => '1250.00', 'packages' => [['weight' => '1.0']],
         ])
-        ->assertInvalid(['provider' => SINGLE_WAREHOUSE_MULTIPLE]);
+        ->assertInvalid(['provider' => singleWarehouseMultiple()]);
 
     expect(Shipment::query()->count())->toBe(0);
 
     $panel = app(StoreOrderCourierPanel::class)->forStaff($this->order, $this->staff);
-    expect($panel['warehouse_problem'])->toBe(SINGLE_WAREHOUSE_MULTIPLE)
+    expect($panel['warehouse_problem'])->toBe(singleWarehouseMultiple())
         ->and($panel['can']['book'])->toBeFalse();
 });

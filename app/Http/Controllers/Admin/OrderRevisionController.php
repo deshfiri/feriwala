@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Admin;
 
+use App\Domain\Location\Queries\AddressDirectory;
 use App\Domain\Order\Actions\AmendOrder;
 use App\Domain\Order\Actions\ReviseOrderDetails;
 use App\Domain\Order\Data\OrderAmendment;
@@ -10,6 +11,7 @@ use App\Domain\Order\Exceptions\OrderRevisionRefused;
 use App\Domain\Order\Models\Order;
 use App\Http\Controllers\Controller;
 use App\Models\User;
+use Closure;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -55,6 +57,13 @@ class OrderRevisionController extends Controller
             foreach (ReviseOrderDetails::ADDRESS_FIELDS as $field) {
                 $addressRules["{$address}.{$field}"] = $text;
             }
+
+            // Chosen District → Area, as at the shop's checkout: only an area that is on.
+            $addressRules["{$address}.".ReviseOrderDetails::AREA] = ['nullable', 'string', 'max:80', function (string $attribute, mixed $value, Closure $fail): void {
+                if (is_string($value) && $value !== '' && app(AddressDirectory::class)->find($value) === null) {
+                    $fail(__('orders.amend.area_unknown'));
+                }
+            }];
         }
 
         $validated = $request->validate([
@@ -158,6 +167,13 @@ class OrderRevisionController extends Controller
             foreach (ReviseOrderDetails::ADDRESS_FIELDS as $field) {
                 $addressRules["{$address}.{$field}"] = $text;
             }
+
+            // Chosen District → Area, as at the shop's checkout: only an area that is on.
+            $addressRules["{$address}.".ReviseOrderDetails::AREA] = ['nullable', 'string', 'max:80', function (string $attribute, mixed $value, Closure $fail): void {
+                if (is_string($value) && $value !== '' && app(AddressDirectory::class)->find($value) === null) {
+                    $fail(__('orders.amend.area_unknown'));
+                }
+            }];
         }
 
         $amount = ['nullable', 'string', 'max:20', 'regex:/^\d+(\.\d{1,2})?$/'];

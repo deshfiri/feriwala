@@ -8,6 +8,8 @@ import {
     ShieldCheck,
     Upload,
 } from 'lucide-react';
+import CountryText from '@/components/country-text';
+import PhoneText from '@/components/phone-text';
 import StaffKycUploadDialog from '@/components/kyc/staff-kyc-upload-dialog';
 import * as kycUpload from '@/routes/admin/accounts/kyc-upload';
 import { useState } from 'react';
@@ -402,10 +404,12 @@ export default function AdminAccountShow({
                                 {business.owner?.email ?? '—'}
                             </Detail>
                             <Detail label={t('account.detail.mobile')}>
-                                {business.owner?.mobile ?? '—'}
+                                <PhoneText number={business.owner?.mobile} />
                             </Detail>
                             <Detail label={t('account.detail.country')}>
-                                {business.owner?.country ?? '—'}
+                                <CountryText
+                                    country={business.owner?.country}
+                                />
                             </Detail>
                             <Detail label={t('account.detail.registered_at')}>
                                 {date(business.registered_at)}

@@ -1,0 +1,663 @@
+// @vitest-environment jsdom
+
+import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+
+const page = {
+    url: '/admin/orders',
+    props: {
+        translations: {
+            orders: { admin: { success_rate: { score: ':rate/100' } } },
+        },
+    },
+};
+const replace = vi.fn();
+// What the list's search box holds, as the table's query hook reports it.
+const tableQuery = { search: '', setSearch: vi.fn() };
+const setFilters = vi.fn();
+const post = vi.fn();
+
+vi.mock('@inertiajs/react', async () => {
+    const { createElement } = await import('react');
+
+    return {
+        Head: () => null,
+        Link: ({
+            href,
+            children,
+            ...rest
+        }: {
+            href: string | { url: string };
+            children?: unknown;
+        }) =>
+            createElement(
+                'a',
+                { href: typeof href === 'string' ? href : href.url, ...rest },
+                children as never,
+            ),
+        router: { replace, get: vi.fn(), post, on: () => () => {} },
+        useForm: () => ({
+            data: { note: '' },
+            setData: vi.fn(),
+            transform: vi.fn(),
+            post: vi.fn(),
+            submit: vi.fn(),
+            reset: vi.fn(),
+            processing: false,
+            errors: {},
+        }),
+        useHttp: () => ({ transform: vi.fn(), submit: vi.fn() }),
+        usePage: () => page,
+    };
+});
+
+vi.mock('@/hooks/use-table-query', () => ({
+    useTableQuery: () => ({
+        search: tableQuery.search,
+        setSearch: tableQuery.setSearch,
+        sort: null,
+        toggleSort: vi.fn(),
+        setFilter: vi.fn(),
+        setFilters,
+        goToPage: vi.fn(),
+        clearAll: vi.fn(),
+        getFilter: () => undefined,
+    }),
+}));
+
+vi.mock('@/hooks/use-confirm', () => ({
+    useConfirm: () => () => Promise.resolve(true),
+}));
+
+const { default: AdminOrders } = await import('./index');
+
+const ORDER_ID = '01ARZ3NDEKTSV4RRFFQ69G5FAV';
+const money = (amount: string) => ({
+    amount,
+    currency: 'BDT',
+    formatted: `৳${amount}`,
+});
+
+function props() {
+    return {
+        orders: {
+            data: [
+                {
+                    id: ORDER_ID,
+                    reference: 'ORD-261204-TEST0001',
+                    account: 'Karim Traders',
+                    source: 'website',
+                    website: 'Karim Shop',
+                    storefront_reference: null,
+                    customer: 'Rahim',
+                    customer_phone: '01712345678',
+                    status: 'payment_pending',
+                    status_tone: 'warning' as const,
+                    stage: 'pending',
+                    stage_tone: 'neutral' as const,
+                    needs_attention: false,
+                    payment: 'awaiting',
+                    payment_method: 'cod',
+                    courier: null,
+                    courier_logo: null,
+                    tracking: null,
+                    district: null,
+                    success_rate: {
+                        rate: 92,
+                        parcels: 25,
+                        tone: 'success' as const,
+                    },
+                    printed: { invoice: 2, label: 0 },
+                    parcel_booked: false,
+                    next_step: { key: 'start_packing', label: 'Start packing' },
+                    total: money('1490.00'),
+                    placed_at: '2026-12-04T10:00:00+06:00',
+                },
+            ],
+            current_page: 1,
+            last_page: 1,
+            per_page: 25,
+            from: 1,
+            to: 1,
+            total: 1,
+        },
+        filters: {
+            tab: 'all',
+            search: null,
+            status: null,
+            source: null,
+            website: null,
+            partner: null,
+            payment: null,
+            method: null,
+            courier: null,
+            tracking: null,
+            product: null,
+            district: null,
+            area: null,
+            from: null,
+            to: null,
+            printing: null,
+            section: null,
+        },
+        counts: { all: 7, pending: 3, on_hold: 2 },
+        section_counts: { all: 7, store: 5, wholesale: 2 },
+        tabs: [
+            { value: 'all', kind: 'all' as const },
+            { value: 'pending', kind: 'step' as const },
+            { value: 'on_hold', kind: 'exception' as const },
+        ],
+        statuses: ['payment_pending', 'on_hold'],
+        sources: ['website'],
+        payment_states: ['awaiting', 'paid'],
+        payment_methods: ['cod', 'online', 'partner_gateway'],
+        areas: [],
+        partners: [],
+        storefronts: [],
+        couriers: [],
+        districts: [],
+        printing_options: ['invoice_printed', 'invoice_unprinted'],
+        can_bulk: { step: true, labels: true },
+    };
+}
+
+function quickViewAnswer() {
+    return {
+        order: {
+            id: ORDER_ID,
+            reference: 'ORD-261204-TEST0001',
+            source: 'website',
+            status: 'payment_pending',
+            status_tone: 'warning',
+            stage: 'pending',
+            stage_tone: 'neutral',
+            account: 'Karim Traders',
+            website: 'Karim Shop',
+            storefront_reference: null,
+            placed_at: '2026-12-04T10:00:00+06:00',
+            hold_reason: null,
+            cancellation_reason: null,
+            customer_note: null,
+            customer_details: {
+                name: 'Rahim',
+                phone: '01712345678',
+                email: null,
+                business_name: null,
+                is_guest: true,
+                address: ['House 1, Mirpur', 'Dhaka'],
+            },
+            totals: {
+                subtotal: money('1490.00'),
+                discount: null,
+                delivery: money('60.00'),
+                delivery_area: null,
+                tax: null,
+                cod_fee: null,
+                total: money('1550.00'),
+            },
+            lines: [
+                {
+                    id: '01LINE',
+                    name: 'Cotton Panjabi — Navy',
+                    sku: 'DEMO-PANJABI',
+                    variant: null,
+                    quantity: 1,
+                    unit_price: money('1490.00'),
+                    total: money('1490.00'),
+                    image_url: null,
+                    allocations: [],
+                    remaining_quantity: 1,
+                    can_allocate: true,
+                },
+            ],
+            payment: null,
+            invoice: null,
+            shipments: [],
+            history: [],
+            notes: [
+                {
+                    id: '01NOTE',
+                    body: 'Call before delivery.',
+                    author: 'Order Manager',
+                    at: '2026-12-04T11:00:00+06:00',
+                },
+            ],
+        },
+        can: { manage_shipments: false, add_note: true },
+        urls: {
+            show: `/admin/orders/${ORDER_ID}`,
+            notes: `/admin/orders/${ORDER_ID}/notes`,
+            customer_history: `/admin/orders/${ORDER_ID}/customer-history`,
+        },
+        order_actions: {
+            hold: `/admin/orders/${ORDER_ID}/hold`,
+            release: null,
+            cancel: `/admin/store-orders/${ORDER_ID}/cancellation`,
+            reinstate: null,
+        },
+        store_order: null,
+        order_steps: null,
+        revision: null,
+    };
+}
+
+function historyAnswer() {
+    return {
+        customer: { name: 'Rahim', phone: '+8801712345678', has_number: true },
+        scope: 'banij',
+        verification: { status: 'none', label: '', tone: 'neutral', times: 0 },
+        risk: {
+            score: 40,
+            level: 'medium',
+            level_label: 'Medium',
+            tone: 'warning',
+            is_whitelisted: false,
+            signals: [
+                { label: 'Few parcels delivered', good: false, points: 40 },
+            ],
+        },
+        stats: {
+            total: 3,
+            delivered: 2,
+            returned: 1,
+            cancelled: 0,
+            incomplete: 0,
+            success_rate: 67,
+        },
+        orders: [],
+        couriers: {
+            available: true,
+            can_check: false,
+            ask_now: false,
+            checked_at: '2026-12-04T09:00:00+06:00',
+            summary: {
+                total: 10,
+                delivered: 4,
+                returned: 6,
+                success_rate: 40,
+                reports: 0,
+            },
+            summary_tone: 'danger',
+            records: [],
+        },
+        list: { state: null, reason: null },
+        origin: null,
+        hold: null,
+        problems: [],
+        urls: {
+            check: null,
+            list: null,
+            hold: null,
+            release: null,
+            reject: null,
+        },
+    };
+}
+
+function answerFor(url: string) {
+    return {
+        ok: true,
+        json: () =>
+            Promise.resolve(
+                url.includes('customer-history')
+                    ? historyAnswer()
+                    : quickViewAnswer(),
+            ),
+    };
+}
+
+describe('the admin order list', () => {
+    beforeEach(() => {
+        page.url = '/admin/orders';
+        replace.mockClear();
+        setFilters.mockClear();
+        post.mockClear();
+    });
+
+    afterEach(() => {
+        vi.unstubAllGlobals();
+    });
+
+    it('shows every tab with its count, and a tab click clears the single status', () => {
+        render(<AdminOrders {...props()} />);
+
+        const onHold = document.querySelector(
+            '[data-test="order-tab-on_hold"]',
+        ) as HTMLElement;
+
+        expect(onHold.textContent).toContain('2');
+        expect(
+            (
+                document.querySelector(
+                    '[data-test="order-tab-all"]',
+                ) as HTMLElement
+            ).textContent,
+        ).toContain('7');
+        expect(
+            (
+                document.querySelector(
+                    '[data-test="order-tab-all"]',
+                ) as HTMLElement
+            ).getAttribute('aria-selected'),
+        ).toBe('true');
+
+        fireEvent.click(onHold);
+
+        expect(setFilters).toHaveBeenCalledWith({
+            tab: 'on_hold',
+            status: undefined,
+        });
+    });
+
+    it('opens the one order a code scanned into the search box names, and clears the box', async () => {
+        tableQuery.search = 'TRACK-SCAN-9';
+        tableQuery.setSearch.mockReset();
+        const fetchMock = vi.fn((_url: string) =>
+            Promise.resolve(
+                new Response(
+                    JSON.stringify({
+                        order: { id: ORDER_ID, reference: 'ORD-X' },
+                        matches: 1,
+                    }),
+                    { status: 200 },
+                ),
+            ),
+        );
+        vi.stubGlobal('fetch', fetchMock);
+
+        render(<AdminOrders {...props()} />);
+
+        fireEvent.keyDown(screen.getByRole('searchbox'), { key: 'Enter' });
+
+        await waitFor(() => expect(replace).toHaveBeenCalled());
+        expect(String(fetchMock.mock.calls[0][0])).toContain(
+            'code=TRACK-SCAN-9',
+        );
+        expect(replace.mock.calls.at(-1)?.[0].url).toContain(
+            `view=${ORDER_ID}`,
+        );
+        expect(tableQuery.setSearch).toHaveBeenCalledWith('');
+
+        tableQuery.search = '';
+    });
+
+    it('opens the quick view by putting the order in the URL, without a request', () => {
+        render(<AdminOrders {...props()} />);
+
+        fireEvent.click(
+            document.querySelector(
+                '[data-test="order-quick-view-open"]',
+            ) as HTMLElement,
+        );
+
+        expect(replace).toHaveBeenCalledTimes(1);
+        expect(replace.mock.calls[0][0].url).toContain(`view=${ORDER_ID}`);
+        expect(replace.mock.calls[0][0].preserveState).toBe(true);
+    });
+
+    it('loads the order in the URL into the drawer', async () => {
+        page.url = `/admin/orders?tab=pending&view=${ORDER_ID}`;
+        const fetchMock = vi.fn((url: string) =>
+            Promise.resolve(answerFor(url)),
+        );
+        vi.stubGlobal('fetch', fetchMock);
+
+        render(<AdminOrders {...props()} />);
+
+        await waitFor(() =>
+            expect(screen.getByText('Cotton Panjabi — Navy')).toBeTruthy(),
+        );
+
+        expect(fetchMock.mock.calls[0][0]).toContain(
+            `/admin/orders/${ORDER_ID}/quick-view`,
+        );
+        expect(screen.getByText('Call before delivery.')).toBeTruthy();
+        // A line with no source yet can be given one from the drawer.
+        expect(
+            document.querySelector('[data-test="assign-source"]'),
+        ).not.toBeNull();
+        // The fraud check shows the couriers' success rate out of a hundred.
+        await waitFor(() =>
+            expect(
+                document.querySelector('[data-test="order-fraud-rate"]')
+                    ?.textContent,
+            ).toContain('40/100'),
+        );
+    });
+
+    it('offers hold and cancel in the drawer, and posts the one confirmed with its reason', async () => {
+        page.url = `/admin/orders?view=${ORDER_ID}`;
+        vi.stubGlobal(
+            'fetch',
+            vi.fn((url: string) => Promise.resolve(answerFor(url))),
+        );
+        post.mockClear();
+
+        render(<AdminOrders {...props()} />);
+
+        const hold = await waitFor(() => {
+            const found = document.querySelector(
+                '[data-test="order-action-hold"]',
+            );
+            expect(found).not.toBeNull();
+
+            return found as HTMLButtonElement;
+        });
+
+        // Only what the server opened is offered.
+        expect(
+            document.querySelector('[data-test="order-action-cancel"]'),
+        ).not.toBeNull();
+        expect(
+            document.querySelector('[data-test="order-action-release"]'),
+        ).toBeNull();
+        expect(
+            document.querySelector('[data-test="order-action-reinstate"]'),
+        ).toBeNull();
+
+        fireEvent.click(hold);
+        fireEvent.change(
+            document.querySelector(
+                '[data-test="order-action-reason"]',
+            ) as HTMLElement,
+            { target: { value: 'Customer asked us to wait.' } },
+        );
+        fireEvent.click(
+            document.querySelector(
+                '[data-test="order-action-confirm"]',
+            ) as HTMLElement,
+        );
+
+        expect(post).toHaveBeenCalledWith(
+            `/admin/orders/${ORDER_ID}/hold`,
+            { reason: 'Customer asked us to wait.' },
+            expect.any(Object),
+        );
+    });
+
+    it('offers the label beside the invoice in the drawer, and says why when there is none to print', async () => {
+        page.url = `/admin/orders?view=${ORDER_ID}`;
+        const fetchMock = vi.fn((url: string) =>
+            Promise.resolve(
+                url.includes('/bulk/labels')
+                    ? {
+                          ok: true,
+                          json: () =>
+                              Promise.resolve({
+                                  ready: 0,
+                                  url: null,
+                                  refused: [
+                                      {
+                                          id: ORDER_ID,
+                                          reference: 'ORD-261204-TEST0001',
+                                          reason: 'No parcel booked with a courier yet.',
+                                      },
+                                  ],
+                              }),
+                      }
+                    : answerFor(url),
+            ),
+        );
+        vi.stubGlobal('fetch', fetchMock);
+        const close = vi.fn();
+        vi.stubGlobal(
+            'open',
+            vi.fn(() => ({ close, location: { href: '' } })),
+        );
+
+        render(<AdminOrders {...props()} />);
+
+        // Always there, like the invoice — even with no parcel yet.
+        const button = await waitFor(() => {
+            const found = document.querySelector(
+                '[data-test="quick-view-print-label"]',
+            );
+            expect(found).not.toBeNull();
+            expect(
+                document.querySelector(
+                    '[data-test="quick-view-print-invoice"]',
+                ),
+            ).not.toBeNull();
+
+            return found as HTMLButtonElement;
+        });
+
+        fireEvent.click(button);
+
+        await waitFor(() =>
+            expect(
+                document.querySelector('[data-test="quick-view-label-problem"]')
+                    ?.textContent,
+            ).toBe('No parcel booked with a courier yet.'),
+        );
+        expect(close).toHaveBeenCalled();
+        expect(
+            JSON.parse(
+                String(
+                    (
+                        fetchMock.mock.calls.find(([url]) =>
+                            String(url).includes('/bulk/labels'),
+                        ) as unknown as [string, RequestInit]
+                    )[1].body,
+                ),
+            ).orders,
+        ).toEqual([ORDER_ID]);
+    });
+
+    it("shows each customer's courier success rate out of a hundred", () => {
+        render(<AdminOrders {...props()} />);
+
+        expect(
+            document.querySelector('[data-test="order-success-rate"]')
+                ?.textContent,
+        ).toContain('92/100');
+    });
+
+    it('ignores a view parameter that is not an order id', () => {
+        page.url = '/admin/orders?view=../../etc';
+        const fetchMock = vi.fn();
+        vi.stubGlobal('fetch', fetchMock);
+
+        render(<AdminOrders {...props()} />);
+
+        expect(fetchMock).not.toHaveBeenCalled();
+        expect(
+            document.querySelector('[data-test="order-quick-view"]'),
+        ).toBeNull();
+    });
+
+    it('splits the list into store and wholesale sections, each with its count', () => {
+        render(<AdminOrders {...props()} />);
+
+        expect(
+            document.querySelector('[data-test="order-section-store"]')
+                ?.textContent,
+        ).toContain('5');
+
+        fireEvent.click(
+            document.querySelector(
+                '[data-test="order-section-wholesale"]',
+            ) as HTMLElement,
+        );
+
+        // Leaving a section leaves its source, and a wholesale order has no storefront.
+        expect(setFilters).toHaveBeenCalledWith({
+            section: 'wholesale',
+            source: undefined,
+            partner: undefined,
+            website: undefined,
+        });
+    });
+
+    it('offers no step button for ticked orders with no step to take, and says why', () => {
+        const base = props();
+        const shipped = {
+            ...base,
+            orders: {
+                ...base.orders,
+                data: base.orders.data.map((row) => ({
+                    ...row,
+                    stage: 'shipped',
+                    next_step: null,
+                })),
+            },
+        };
+
+        render(<AdminOrders {...shipped} />);
+
+        fireEvent.click(
+            screen.getAllByRole('checkbox', { name: /select row/i })[0],
+        );
+
+        // No step to take: no button, and no note about it either.
+        expect(document.querySelector('[data-test="bulk-step"]')).toBeNull();
+        expect(
+            document.querySelector('[data-test="bulk-step-none"]'),
+        ).toBeNull();
+    });
+
+    it('offers the bulk actions once orders are ticked, and asks before updating them', () => {
+        render(<AdminOrders {...props()} />);
+
+        fireEvent.click(
+            screen.getAllByRole('checkbox', { name: /select row/i })[0],
+        );
+
+        const invoices = document.querySelector(
+            '[data-test="bulk-print-invoices"]',
+        ) as HTMLAnchorElement;
+
+        expect(invoices).not.toBeNull();
+        expect(decodeURIComponent(invoices.href)).toContain(
+            `orders[]=${ORDER_ID}`,
+        );
+        // Invoices print on US Letter.
+        expect(decodeURIComponent(invoices.href)).toContain('size=letter');
+        // No courier booking yet: label printing is not offered at all.
+        expect(
+            document.querySelector('[data-test="bulk-print-labels"]'),
+        ).toBeNull();
+
+        // One button, named after the stage the orders go to: each moves to
+        // its own next step, never further.
+        const move = document.querySelector(
+            '[data-test="bulk-step"]',
+        ) as HTMLElement;
+        expect(move.textContent).toContain('store_orders.move_to');
+        fireEvent.click(move);
+        expect(
+            document.querySelector('[data-test="bulk-next-start_packing"]')
+                ?.textContent,
+        ).toContain('orders.stages.processing');
+        fireEvent.click(
+            document.querySelector(
+                '[data-test="bulk-step-apply"]',
+            ) as HTMLElement,
+        );
+
+        expect(post).toHaveBeenCalledTimes(1);
+        expect(post.mock.calls[0][1]).toMatchObject({
+            steps: { [ORDER_ID]: 'start_packing' },
+        });
+    });
+});

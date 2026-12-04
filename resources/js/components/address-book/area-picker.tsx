@@ -64,6 +64,7 @@ export default function AreaPicker({
     districtsUrl,
     areasUrl,
     onChange,
+    onPick,
     idPrefix = 'address',
 }: {
     initial?: AddressPlace | null;
@@ -72,6 +73,11 @@ export default function AreaPicker({
     areasUrl: (district: string) => string;
     /** Told the area's id, or an empty string while none is chosen. */
     onChange?: (area: string) => void;
+    /**
+     * Told only when the person picks: a district (an empty string, as its
+     * area is still to choose) or an area. Never for what was saved.
+     */
+    onPick?: (area: string) => void;
     idPrefix?: string;
 }) {
     const { t, locale } = useTranslation();
@@ -168,6 +174,7 @@ export default function AreaPicker({
                             setDistrict(option.id);
                             setAreas(null);
                             setArea('');
+                            onPick?.('');
                         }
                     }}
                 />
@@ -193,7 +200,10 @@ export default function AreaPicker({
                         label: named(one.name),
                         words: [one.name.en, one.name.bn, ...one.aliases],
                     }))}
-                    onSelect={(option) => setArea(option.id)}
+                    onSelect={(option) => {
+                        setArea(option.id);
+                        onPick?.(option.id);
+                    }}
                 />
                 <input type="hidden" name="area_id" value={area} />
                 <InputError message={error} />

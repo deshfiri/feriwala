@@ -7,6 +7,7 @@ use App\Domain\Access\Enums\PermissionModule;
 use App\Domain\Access\PermissionCatalogue;
 use App\Domain\Audit\Actions\RecordAuditLog;
 use App\Domain\Audit\Data\AuditEntry;
+use App\Domain\Location\Queries\AddressDirectory;
 use App\Domain\Order\Data\OrderDetailsRevision;
 use App\Domain\Order\Data\RevisableOrderState;
 use App\Domain\Order\Enums\OrderRevisionSection;
@@ -49,12 +50,31 @@ class ReviseOrderDetails
     /** Customer fields a revision may correct, whichever shape the order keeps them in. */
     public const CUSTOMER_FIELDS = ['name', 'contact_name', 'mobile', 'phone', 'email', 'business_name'];
 
-    /** Address fields a revision may correct. The area id and the country are not among them. */
+    /**
+     * Address fields a revision may correct as text. The country is not among
+     * them; the delivery area is chosen from the list ({@see self::AREA}).
+     */
     public const ADDRESS_FIELDS = [
         'contact_name', 'contact_mobile', 'name', 'mobile', 'phone',
         'line1', 'line2', 'line_1', 'line_2', 'detailed_address', 'landmark',
         'area', 'union', 'upazila', 'city', 'district', 'division', 'postcode',
     ];
+
+    /**
+     * The delivery area, chosen District → Area as at the shop's checkout. It
+     * also sets the address's district and area names (`district`, `city`),
+     * the way the checkout does, and is what a courier booking reads.
+     */
+    public const AREA = 'area_id';
+
+    /**
+     * The shop's address format: fields an address may be given even when it
+     * was saved without them, so every order can be edited the same way.
+     */
+    public const SHOP_ADDRESS_FIELDS = ['name', 'mobile', 'line1', 'city', 'district'];
+
+    /** Customer fields that may be added when the order was saved without them. */
+    public const SHOP_CUSTOMER_FIELDS = ['email'];
 
     public const MINIMUM_REASON = 10;
 
@@ -63,6 +83,7 @@ class ReviseOrderDetails
         protected DistributedLock $lock,
         protected OrderRevisionEligibility $eligibility,
         protected RecordAuditLog $audit,
+        protected AddressDirectory $directory,
     ) {}
 
     /**
@@ -212,10 +233,25 @@ class ReviseOrderDetails
             return null;
         }
 
+        $isAddress = $allowed === self::ADDRESS_FIELDS;
+        $addable = $isAddress ? self::SHOP_ADDRESS_FIELDS : ($allowed === self::CUSTOMER_FIELDS ? self::SHOP_CUSTOMER_FIELDS : []);
+
         foreach ($requested as $field => $value) {
-            if (in_array($field, $allowed, true) && array_key_exists($field, $current)) {
+            if (in_array($field, $allowed, true) && (array_key_exists($field, $current) || in_array($field, $addable, true))) {
                 $current[$field] = $this->clean($value);
             }
+        }
+
+        // A chosen area wins over district and area names typed beside it.
+        $areaKey = $isAddress ? ($requested[self::AREA] ?? null) : null;
+        $area = is_string($areaKey) && $areaKey !== '' && $areaKey !== ($current[self::AREA] ?? null)
+            ? $this->directory->find($areaKey)
+            : null;
+
+        if ($area !== null) {
+            $current[self::AREA] = $area->area_key;
+            $current['city'] = $area->name_en;
+            $current['district'] = $area->district->name_en ?? ($current['district'] ?? null);
         }
 
         return $current;

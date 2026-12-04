@@ -212,13 +212,20 @@ class RefundOrderReturn
             throw ReturnRefused::refundExceedsPayment();
         }
 
-        if ($locked->isCashOnDelivery() || $payment === null || ! $this->settled($payment)) {
+        // Paid through the Partner's own gateway (D36): the Partner was paid, not Banij,
+        // so Banij has no refund to open; the Partner gives the money back and a person
+        // records it — and the case settles rather than stopping at an error.
+        $partnerOwned = $payment !== null && $payment->isPartnerOwned();
+
+        if ($locked->isCashOnDelivery() || $payment === null || $partnerOwned || ! $this->settled($payment)) {
             // Kept as a translation key, so staff read why in their own language.
             $locked->forceFill([
                 'refund_state' => ReturnRefundState::ManualReview,
-                'refund_note' => $locked->isCashOnDelivery()
-                    ? 'returns.refund_notes.cash_on_delivery'
-                    : 'returns.refund_notes.never_settled',
+                'refund_note' => match (true) {
+                    $locked->isCashOnDelivery() => 'returns.refund_notes.cash_on_delivery',
+                    $partnerOwned => 'returns.refund_notes.partner_owned',
+                    default => 'returns.refund_notes.never_settled',
+                },
             ])->save();
         } elseif ($total->isZero()) {
             // Nothing was paid for these goods, so nothing goes back.

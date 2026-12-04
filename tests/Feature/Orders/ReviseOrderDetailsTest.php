@@ -2,6 +2,7 @@
 
 use App\Domain\Access\Enums\PlatformRole;
 use App\Domain\Audit\Models\AuditLog;
+use App\Domain\Location\Models\AddressArea;
 use App\Domain\Order\Enums\OrderCourierStatus;
 use App\Domain\Order\Enums\OrderStatus;
 use App\Domain\Order\Models\Order;
@@ -224,4 +225,55 @@ it('refuses to edit a cancelled order', function () {
         ->assertSessionHasErrors(['revision' => __('orders.revision.refused.closed')]);
 
     expect($order->refresh()->revision_number)->toBe(0);
+});
+
+describe('the address in the shop\'s format', function () {
+    beforeEach(function () {
+        $this->geo = deliveryTestDhakaGeography();
+        AddressArea::query()->create(['area_key' => 'area:26:savar', 'district_id' => $this->geo['dhaka']->id, 'name_en' => 'Savar', 'zone' => 'sub_dhaka']);
+    });
+
+    it('sets the area chosen District → Area, with its names, as the checkout does', function () {
+        $order = Order::factory()->create(['shipping_address' => ['name' => 'Jamal Hossain', 'mobile' => '+8801913000003', 'line1' => 'Zindabazar', 'district' => 'Sylhet']]);
+
+        $this->actingAs(reviseDetailsSuperAdmin())
+            ->post(route('admin.orders.revisions.details', $order->public_id), reviseDetailsPayload($order, [
+                'customer' => $order->customer,
+                'shipping_address' => ['area_id' => 'area:26:savar', 'district' => 'typed over', 'mobile' => '+8801712345678'],
+            ]))
+            ->assertSessionHasNoErrors();
+
+        expect($order->refresh()->shipping_address)->toMatchArray([
+            'area_id' => 'area:26:savar',
+            'city' => 'Savar',
+            'district' => $this->geo['dhaka']->name_en,
+            // Not saved before, and part of the checkout's format: added.
+            'mobile' => '+8801712345678',
+            'line1' => 'Zindabazar',
+        ]);
+    });
+
+    it('refuses an area that is not on the list', function () {
+        $order = Order::factory()->create();
+
+        $this->actingAs(reviseDetailsSuperAdmin())
+            ->post(route('admin.orders.revisions.details', $order->public_id), reviseDetailsPayload($order, [
+                'shipping_address' => ['area_id' => 'area:26:nowhere'],
+            ]))
+            ->assertSessionHasErrors('shipping_address.area_id');
+
+        expect($order->refresh()->revision_number)->toBe(0);
+    });
+
+    it('opens the editor on the saved district and area, with the calling codes', function () {
+        $order = Order::factory()->create(['shipping_address' => ['name' => 'Jamal', 'line1' => 'Road 1', 'area_id' => 'area:26:savar']]);
+
+        $this->actingAs(reviseDetailsSuperAdmin())
+            ->get(route('admin.orders.show', $order->public_id))
+            ->assertOk()
+            ->assertInertia(fn (Assert $page) => $page
+                ->where('revision.places.shipping_address.area.id', 'area:26:savar')
+                ->where('revision.places.shipping_address.district.source_id', $this->geo['dhaka']->source_id)
+                ->where('revision.dialling_codes.0.value', 'BD'));
+    });
 });

@@ -133,7 +133,7 @@ function shipmentLabelOrder(?Website $site = null, array $overrides = []): Order
  * One order line held in `$warehouse` by an active warehouse allocation --
  * the authoritative record of where it ships from.
  */
-function shipmentLabelLine(Order $order, Warehouse $warehouse, int $quantity = 2): OrderItem
+function shipmentLabelLine(Order $order, Warehouse $warehouse, int $quantity = 2, ?string $variant = null): OrderItem
 {
     $product = websiteTestProduct();
 
@@ -143,11 +143,14 @@ function shipmentLabelLine(Order $order, Warehouse $warehouse, int $quantity = 2
         'product_id' => $product->id,
         'sku' => $product->sku,
         'product_name' => $product->name,
+        // A line is a snapshot: its variation is set when it is written, never after.
+        'variant_label' => $variant,
         'quantity' => $quantity,
         'currency_code' => 'BDT',
         'unit_price' => Money::fromDecimal('625.00', Currency::BDT),
-        'line_subtotal' => Money::fromDecimal('1250.00', Currency::BDT),
-        'line_total' => Money::fromDecimal('1250.00', Currency::BDT),
+        // Priced for the quantity asked: the database checks the line adds up.
+        'line_subtotal' => Money::fromDecimal(bcmul('625.00', (string) $quantity, 2), Currency::BDT),
+        'line_total' => Money::fromDecimal(bcmul('625.00', (string) $quantity, 2), Currency::BDT),
         'created_at' => now(),
     ]);
 
