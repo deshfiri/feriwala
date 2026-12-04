@@ -156,6 +156,7 @@ class CustomerHistory
         $ready = $allowed ? array_keys($this->couriers->ready()) : [];
         /** @var Collection<string, CourierCustomerCheck> $known */
         $known = $allowed ? $this->couriers->remembered($mobile) : collect();
+        $summary = $known->isEmpty() ? null : $this->couriers->summaryOf($known);
 
         return [
             'available' => $ready !== [],
@@ -163,7 +164,9 @@ class CustomerHistory
             // Asked by itself only while the order still has to be decided on.
             'ask_now' => $ready !== [] && $this->stillOpen($order) && $this->couriers->needsAsking($mobile),
             'checked_at' => $known->max('checked_at')?->toIso8601String(),
-            'summary' => $known->isEmpty() ? null : $this->couriers->summaryOf($known),
+            'summary' => $summary,
+            // How the rate reads against the shop's own limit (RiskRule::CourierSuccess).
+            'summary_tone' => CustomerSuccessRates::tone($summary['success_rate'] ?? null, $summary['total'] ?? null, $this->settings->rule(RiskRule::CourierSuccess)['limit']),
             'records' => array_map(fn (CourierRecord $record) => [
                 ...$record->toArray(),
                 'label' => self::courierName($record->courier),

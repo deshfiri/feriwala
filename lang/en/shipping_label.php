@@ -1,6 +1,16 @@
 <?php
 
 return [
+    'consignment_tracking_id' => 'Consignment / Tracking ID',
+    'order_id' => 'Order ID',
+    'code_line' => ':code ×:quantity',
+    'more_items' => '+:count more',
+    'managed_by' => 'Managed by',
+    'ship_to' => 'Ship to',
+    'products' => 'Products',
+    'tracking_id' => 'Tracking ID',
+    'consignment_id' => 'Consignment ID',
+    'order' => 'Order',
 
     // On the printed label.
     'parcel_of' => 'Parcel :number of :count',
@@ -34,6 +44,7 @@ return [
     'corrected_version' => 'Corrected v:version',
     'printed' => 'Printed :date',
     'powered_by' => 'Powered by Banij',
+    'powered_by_prefix' => 'Powered by',
     'aria' => 'Shipping label for order :reference',
     'batch_missing' => '{1} :count shipment has no printable label and was left out: :references|[2,*] :count shipments have no printable label and were left out: :references',
 
@@ -51,8 +62,9 @@ return [
         'waiting_for_courier' => 'Label waiting for courier information.',
         'barcode_unencodable' => 'The courier reference cannot be printed as a barcode. Check it against the courier\'s panel.',
         'recipient_incomplete' => 'The order is missing the recipient\'s name, phone or address. Staff must review it before a label can be printed.',
-        'warehouse_undetermined' => 'Fulfilment warehouse could not be determined',
-        'multiple_warehouses' => 'This order requires fulfilment from multiple warehouses and cannot use a single parcel.',
+        'no_warehouse' => 'Banij has no warehouse set up yet. Add your Banij warehouse in Inventory → Warehouses, with its courier contact and return address, then print again.',
+        'warehouse_undetermined' => 'No Banij warehouse is set for this order\'s items yet. Open the order, use "Assign source" on each item under Items, then print again.',
+        'multiple_warehouses' => 'This order\'s items come from more than one warehouse. Under Items, use "Change" so they all come from one, then print again.',
         'warehouse_not_ready' => 'The fulfilling warehouse has no approved courier contact and complete return address yet.',
         'cod_unknown' => 'This is a cash-on-delivery order but the shipment has no COD amount.',
         'no_current_label' => 'This shipment has no label to correct yet.',

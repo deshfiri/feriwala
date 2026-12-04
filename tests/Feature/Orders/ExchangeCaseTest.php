@@ -2,8 +2,13 @@
 
 use App\Domain\Access\Enums\PlatformRole;
 use App\Domain\Account\VerificationCodes;
+use App\Domain\Audit\Models\AuditLog;
+use App\Domain\Billing\Enums\DeliveryArea;
 use App\Domain\Billing\Enums\FeeType;
+use App\Domain\Billing\Enums\GatewayOwnership;
+use App\Domain\Billing\Enums\PaymentStatus;
 use App\Domain\Billing\Models\DeliveryChargeRule;
+use App\Domain\Billing\Models\FeeRule;
 use App\Domain\Inventory\Enums\PartnerStockMovementType;
 use App\Domain\Inventory\Enums\StockBucket;
 use App\Domain\Inventory\Models\Warehouse;
@@ -17,6 +22,7 @@ use App\Domain\Order\Actions\MarkPartnerStockSold;
 use App\Domain\Order\Actions\PlaceWebsiteOrder;
 use App\Domain\Order\Actions\ReceiveReturnParcel;
 use App\Domain\Order\Actions\RecordExchangeCollection;
+use App\Domain\Order\Actions\RefundOrderReturn;
 use App\Domain\Order\Actions\RequestOrderReturn;
 use App\Domain\Order\Actions\SendCodConfirmationCode;
 use App\Domain\Order\Actions\StartReturnInspection;
@@ -25,6 +31,7 @@ use App\Domain\Order\Data\ReturnedLine;
 use App\Domain\Order\Data\ReturnSubmission;
 use App\Domain\Order\Data\WebsiteOrderSubmission;
 use App\Domain\Order\Enums\OrderSource;
+use App\Domain\Order\Enums\OrderStage;
 use App\Domain\Order\Enums\OrderStatus;
 use App\Domain\Order\Enums\OrderStatusChangeSource;
 use App\Domain\Order\Enums\ReturnCaseType;
@@ -59,6 +66,7 @@ use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Database\QueryException;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
+use Inertia\Testing\AssertableInertia as Assert;
 
 /**
  * Exchanges (D35): one return case for the old goods, one replacement order for
@@ -723,3 +731,169 @@ describe('who sees an exchange', function () {
             ->and($case->responsible_party)->toBe(ReturnParty::Banij);
     });
 });
+
+/*
+ * The Return, Exchange & Damage workflow spec (v0.1) checked against D35:
+ * the gaps and bugs it turned up, each fixed here.
+ */
+describe('the workflow spec, checked', function () {
+    it('lets staff holding only exchange.review approve an exchange, and not a return', function () {
+        $reviewer = caseTestStaffWith(['exchange.view', 'exchange.review']);
+        $case = exAsk(exDeliveredOrder());
+
+        app(DecideOrderReturn::class)->approve($reviewer, $case, [], 'The goods are as described.');
+
+        expect($case->refresh()->status)->toBe(ReturnStatus::WaitingForParcel);
+    });
+
+    it('approves an exchange whole or not at all: its replacement is a frozen order of what was asked for', function () {
+        $case = exAsk(exDeliveredOrder(), 2);
+        $line = $case->items()->sole();
+
+        expect(fn () => app(DecideOrderReturn::class)->approve($this->manager, $case, [$line->public_id => 1], 'Only one fits.'))
+            ->toThrow(ReturnRefused::class);
+
+        expect($case->refresh()->status)->toBe(ReturnStatus::Requested);
+    });
+
+    it('writes no audit entry for a responsibility that did not change', function () {
+        $case = exAsk(exDeliveredOrder());
+        exAdvance($case, ReturnStatus::WaitingForParcel);
+        $before = AuditLog::query()->where('action', 'order_return.responsibility_changed')->count();
+
+        app(ChangeReturnResponsibility::class)->handle($this->manager, $case->refresh(), ReturnParty::Partner, 'It stays with the Partner.');
+
+        expect(AuditLog::query()->where('action', 'order_return.responsibility_changed')->count())->toBe($before);
+    });
+
+    it('prices the exchange delivery by the zone the order went to, not the older rules', function () {
+        $order = exDeliveredOrder();
+        exSpecZone($order, DeliveryArea::InsideDhaka);
+        FeeRule::create(['fee_type' => DeliveryArea::InsideDhaka->feeType()->value, 'currency_code' => 'BDT', 'amount' => Money::fromDecimal('120.00'), 'effective_from' => now()->subDay()]);
+
+        $case = exAsk($order->refresh());
+
+        expect($case->exchange_delivery_charge->toDecimal())->toBe('120.00');
+    });
+
+    it('refuses an exchange whose zone has no delivery charge, rather than charging nothing', function () {
+        $order = exDeliveredOrder();
+        exSpecZone($order, DeliveryArea::SubDhaka);
+
+        expect(fn () => exAsk($order->refresh()))->toThrow(ReturnRefused::class, 'area has not been set up');
+    });
+
+    it('sends the refund of a return paid through the Partner\'s own gateway to a person, instead of failing settlement', function () {
+        $order = exDeliveredOrder();
+
+        [$case] = app(RequestOrderReturn::class)->handle($order, new ReturnSubmission(
+            reason: ReturnReason::NotAsDescribed,
+            lines: [['sku' => $order->items()->sole()->sku, 'quantity' => 1]],
+            caseType: ReturnCaseType::Return,
+        ), OrderStatusChangeSource::Account);
+        exAdvance($case, ReturnStatus::InspectionApproved);
+
+        // Paid online, through the Partner's own gateway (D36): Banij was never paid.
+        $case = $case->refresh()->load(['items.orderItem', 'order.payment']);
+        $case->order->payment->forceFill([
+            'gateway' => 'sslcommerz',
+            'gateway_ownership' => GatewayOwnership::Partner,
+            'status' => PaymentStatus::Paid,
+        ]);
+        $started = false;
+
+        app(RefundOrderReturn::class)->openFor($this->finance, $case, $started);
+
+        expect($case->refresh()->refund_state)->toBe(ReturnRefundState::ManualReview)
+            ->and($case->refund_note)->toBe('returns.refund_notes.partner_owned')
+            ->and($case->refund_request_id)->toBeNull();
+    });
+
+    it('shows the original Exchange requested until its replacement is delivered, then Exchanged', function () {
+        websiteTestWallet($this->account, '500.00');
+        $order = exDeliveredOrder();
+        $case = exAsk($order);
+
+        expect($order->refresh()->stage)->toBe(OrderStage::ExchangeRequested);
+
+        exAdvance($case, ReturnStatus::InspectionApproved);
+        app(StartReturnSettlement::class)->handle($this->finance, $case->refresh());
+
+        // The case is settled, but the replacement has not reached the customer.
+        expect($case->refresh()->status)->toBe(ReturnStatus::Completed)
+            ->and($order->refresh()->stage)->toBe(OrderStage::ExchangeRequested);
+
+        $replacement = $case->exchangeOrder->refresh();
+
+        foreach ([OrderStatus::Processing, OrderStatus::Packing, OrderStatus::ReadyForPickup, OrderStatus::Shipped, OrderStatus::Delivered] as $status) {
+            if ($replacement->refresh()->canTransitionTo($status)) {
+                $replacement->moveTo($status, new StatusChange(reason: 'Moved by the test.'), OrderStatusChangeSource::System);
+            }
+        }
+
+        expect($replacement->refresh()->stage)->toBe(OrderStage::Delivered)
+            ->and($order->refresh()->stage)->toBe(OrderStage::Exchanged);
+    });
+
+    it('lists the order\'s cases on the admin order page, and lets staff open one there as Banij\'s', function () {
+        $order = exDeliveredOrder();
+        $existing = exAsk($order);
+
+        $this->actingAs($this->manager)
+            ->get(route('admin.orders.show', $order->public_id))
+            ->assertInertia(fn (Assert $page) => $page
+                ->where('cases.0.reference', $existing->reference)
+                ->where('cases.0.exchange_number', $existing->exchange_number)
+                ->where('cases.0.exchange_order.reference', $existing->refresh()->exchangeOrder->reference)
+                ->where('cases.0.url', route('admin.cases.returns.show', $existing->public_id))
+                ->where('open_case_url', route('admin.orders.cases.create', $order->public_id)));
+
+        $this->actingAs($this->manager)
+            ->get(route('admin.orders.cases.create', $order->public_id))
+            ->assertOk()
+            ->assertInertia(fn (Assert $page) => $page
+                ->component('cases/create')
+                ->where('urls.store', route('admin.orders.cases.store', $order->public_id))
+                ->has('staff.parties', 2));
+
+        $this->actingAs($this->manager)
+            ->post(route('admin.orders.cases.store', $order->public_id), [
+                'type' => 'return',
+                'reason' => ReturnReason::NotAsDescribed->value,
+                'lines' => [$order->items()->sole()->sku => 1],
+                'on_behalf_of' => 'banij',
+                'responsible' => 'banij',
+                'confirmed' => '1',
+                'idempotency_key' => 'staff-open-1',
+            ])
+            ->assertSessionHasNoErrors()
+            ->assertRedirect();
+
+        $opened = OrderReturn::query()->where('order_id', $order->id)->where('case_type', 'return')->sole();
+
+        expect($opened->initiated_by_type)->toBe(ReturnInitiator::Staff)
+            ->and($opened->responsible_party)->toBe(ReturnParty::Banij);
+    });
+
+    it('refuses a Partner key too long to store, instead of failing the insert', function () {
+        $order = exDeliveredOrder();
+
+        $this->actingAs($this->account->owner)
+            ->post(route('cases.store', $order->public_id), [
+                'type' => 'return',
+                'reason' => ReturnReason::NotAsDescribed->value,
+                'lines' => [$order->items()->sole()->sku => 1],
+                'confirmed' => '1',
+                'idempotency_key' => str_repeat('k', 57),
+            ])
+            ->assertSessionHasErrors('idempotency_key');
+    });
+});
+
+/** Put an order in a delivery zone, past the snapshot's own lock. */
+function exSpecZone(Order $order, DeliveryArea $zone): void
+{
+    DB::statement('ALTER TABLE orders DISABLE TRIGGER USER');
+    DB::table('orders')->where('id', $order->id)->update(['delivery_area' => $zone->value]);
+    DB::statement('ALTER TABLE orders ENABLE TRIGGER USER');
+}

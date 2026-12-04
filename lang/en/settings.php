@@ -21,9 +21,11 @@ return [
         'items' => [
             'billing_rules' => 'Fee rules and tax on every invoice.',
             'payment_gateways' => 'Which gateways are enabled and where the money lands.',
-            'payments' => 'Switch each payment gateway on or off, and open the payment log.',
+            'payments' => 'Payment gateways in one place: their keys, on or off, the default, and the payment log.',
             'deposit_rules' => 'What accounts are required to deposit and keep.',
             'withdrawal_limits' => 'Minimum and maximum withdrawal amounts, and per-account overrides.',
+            'storefront_profits' => 'Partner profit on Storefront orders: held until delivery, then credited.',
+            'fraud_protection' => 'Courier success-rate checks, risk rules, blocked numbers and per-storefront protection.',
             'website_pricing' => 'What partners may charge for what they sell.',
             'marketing_tracking' => 'Every storefront\'s Google, Meta and TikTok tracking: health, queues and errors.',
             'storefront_policies' => 'Privacy, terms and delivery & return pages shown on every storefront.',
@@ -38,6 +40,7 @@ return [
             'branding' => 'The platform logo and browser icon.',
             'storage' => 'Where uploaded files are kept, and the Cloudflare R2 connection.',
             'steadfast' => 'Steadfast Courier keys, the on/off switch, and the callback details to enter in Steadfast.',
+            'couriers' => 'Keys for Steadfast, Pathao, RedX and Carrybee, and which courier gets your parcels.',
         ],
     ],
 ];

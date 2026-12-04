@@ -13,6 +13,7 @@ use App\Domain\Location\Models\AddressArea;
 use App\Domain\Location\Models\AddressDistrict;
 use App\Domain\Location\Models\BdLocation;
 use App\Support\Money\Currency;
+use App\Support\Money\Money;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\Log;
 
@@ -80,6 +81,24 @@ class OrderDeliveryCharges
             place: $place,
             rule: $rule,
         );
+    }
+
+    /**
+     * The charge for one delivery to a zone already known — the zone an order
+     * was placed to, for its exchange's new delivery (D35, D46). The same rule,
+     * the same refusal when it is not set: never charged as zero by accident.
+     *
+     * @throws DeliveryChargeRefused
+     */
+    public function forZone(DeliveryArea $zone, Currency $currency, ?CarbonImmutable $at = null, int $weightGrams = 0): Money
+    {
+        $rule = $this->rules->ruleFor($zone->feeType(), null, $at ?? CarbonImmutable::now());
+
+        if ($rule === null || $rule->amount->currency !== $currency) {
+            throw DeliveryChargeRefused::notConfigured();
+        }
+
+        return $rule->amount->plus($this->weights->charge($zone, $weightGrams, $currency)->amount);
     }
 
     /**

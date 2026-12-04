@@ -6,8 +6,9 @@ use App\Domain\Account\Models\BusinessAccount;
 use App\Domain\ExternalStore\ExternalOrderStatusDisplay;
 use App\Domain\Order\Enums\OrderDeliveryStatus;
 use App\Domain\Order\Enums\OrderFulfillmentStatus;
+use App\Domain\Order\Enums\OrderPaymentState;
 use App\Domain\Order\Enums\OrderSource;
-use App\Domain\Order\Enums\OrderStatus;
+use App\Domain\Order\Enums\OrderStage;
 use App\Support\Money\Currency;
 use App\Support\Money\Money;
 use Carbon\CarbonImmutable;
@@ -36,11 +37,19 @@ class BusinessOrderIndex
 {
     public const SOURCES = ['website', 'wholesale', 'external'];
 
+    /**
+     * The list's two sections, by the kinds each holds: orders customers placed
+     * on the business's stores, and the business's own wholesale orders.
+     *
+     * @var array<string, list<string>>
+     */
+    public const SECTIONS = ['store' => ['website', 'external'], 'wholesale' => ['wholesale']];
+
     /** Sortable columns, by the name the request uses. */
     public const SORTS = ['placed_at' => 'placed_at', 'total' => 'total', 'number' => 'number'];
 
     /**
-     * @param  array{search: string|null, source: string|null, store: string|null, status: string|null, payment: string|null, from: string|null, to: string|null, sort: string, direction: string}  $filters
+     * @param  array{search: string|null, source: string|null, store: string|null, status: string|null, payment: string|null, from: string|null, to: string|null, sort: string, direction: string, section?: string|null}  $filters
      * @return LengthAwarePaginator<int, array<string, mixed>>
      */
     public function paginate(BusinessAccount $account, array $filters, int $perPage = 25): LengthAwarePaginator
@@ -54,7 +63,7 @@ class BusinessOrderIndex
     /**
      * The same rows, unpaged, for an export — capped by the caller.
      *
-     * @param  array{search: string|null, source: string|null, store: string|null, status: string|null, payment: string|null, from: string|null, to: string|null, sort: string, direction: string}  $filters
+     * @param  array{search: string|null, source: string|null, store: string|null, status: string|null, payment: string|null, from: string|null, to: string|null, sort: string, direction: string, section?: string|null}  $filters
      * @return iterable<int, array<string, mixed>>
      */
     public function rows(BusinessAccount $account, array $filters, int $limit): iterable
@@ -62,6 +71,28 @@ class BusinessOrderIndex
         foreach ($this->filtered($account, $filters)->limit($limit)->cursor() as $row) {
             yield $this->row($row);
         }
+    }
+
+    /**
+     * How many orders each section would show under the other filters.
+     *
+     * @param  array{search: string|null, source: string|null, store: string|null, status: string|null, payment: string|null, from: string|null, to: string|null, sort: string, direction: string, section?: string|null}  $filters
+     * @return array{all: int, store: int, wholesale: int}
+     */
+    public function sectionCounts(BusinessAccount $account, array $filters): array
+    {
+        $byKind = $this->filtered($account, [...$filters, 'section' => null, 'source' => null])
+            ->reorder()
+            ->selectRaw('kind, count(*) as aggregate')
+            ->groupBy('kind')
+            ->pluck('aggregate', 'kind')
+            ->map(fn (mixed $count) => (int) $count);
+
+        return [
+            'all' => (int) $byKind->sum(),
+            'store' => (int) $byKind->only(self::SECTIONS['store'])->sum(),
+            'wholesale' => (int) $byKind->only(self::SECTIONS['wholesale'])->sum(),
+        ];
     }
 
     /**
@@ -84,11 +115,12 @@ class BusinessOrderIndex
             ->values()
             ->all();
 
+        // An order of Banij's by its stage (D50); an external store's by its own words.
         $statuses = (clone $union)
-            ->select('kind', 'status')
+            ->select('kind', 'stage_key')
             ->distinct()
             ->get()
-            ->mapWithKeys(fn (stdClass $row) => [(string) $row->status => $this->statusLabel((string) $row->kind, (string) $row->status)])
+            ->mapWithKeys(fn (stdClass $row) => [(string) $row->stage_key => $this->statusLabel((string) $row->kind, (string) $row->stage_key)])
             ->sort()
             ->map(fn (string $label, string $value) => ['value' => $value, 'label' => $label])
             ->values()
@@ -108,7 +140,7 @@ class BusinessOrderIndex
     }
 
     /**
-     * @param  array{search: string|null, source: string|null, store: string|null, status: string|null, payment: string|null, from: string|null, to: string|null, sort: string, direction: string}  $filters
+     * @param  array{search: string|null, source: string|null, store: string|null, status: string|null, payment: string|null, from: string|null, to: string|null, sort: string, direction: string, section?: string|null}  $filters
      */
     protected function filtered(BusinessAccount $account, array $filters): Builder
     {
@@ -118,9 +150,10 @@ class BusinessOrderIndex
 
         return DB::query()
             ->fromSub($this->union($account), 'business_orders')
+            ->when(isset(self::SECTIONS[$filters['section'] ?? '']), fn (Builder $query) => $query->whereIn('kind', self::SECTIONS[(string) $filters['section']]))
             ->when($filters['source'] !== null, fn (Builder $query) => $query->where('kind', $filters['source']))
             ->when($filters['store'] !== null, fn (Builder $query) => $query->where('store_key', $filters['store']))
-            ->when($filters['status'] !== null, fn (Builder $query) => $query->where('status', $filters['status']))
+            ->when($filters['status'] !== null, fn (Builder $query) => $query->where('stage_key', $filters['status']))
             ->when($filters['payment'] !== null, fn (Builder $query) => $query->where('payment_state', $filters['payment']))
             ->when($filters['from'] !== null, fn (Builder $query) => $query->whereDate('placed_at', '>=', $filters['from']))
             ->when($filters['to'] !== null, fn (Builder $query) => $query->whereDate('placed_at', '<=', $filters['to']))
@@ -144,25 +177,7 @@ class BusinessOrderIndex
          * the courier collected the cash at the door. The same rule as
          * OrderPaymentState::forOrder().
          */
-        $paymentState = <<<'SQL'
-            CASE
-                WHEN p.status IN ('draft', 'initiated', 'pending')
-                    AND p.gateway IS NULL
-                    AND o.source = 'website'
-                    AND (o.delivery_status = 'delivered' OR o.status IN ('delivered', 'completed'))
-                THEN 'paid'
-            ELSE CASE p.status
-                WHEN 'draft' THEN 'awaiting'
-                WHEN 'initiated' THEN 'awaiting'
-                WHEN 'pending' THEN 'confirming'
-                WHEN 'paid' THEN 'paid'
-                WHEN 'failed' THEN 'failed'
-                WHEN 'cancelled' THEN 'cancelled'
-                WHEN 'reconciliation_required' THEN 'reconciliation'
-                WHEN 'refunded' THEN 'refunded'
-                WHEN 'partially_refunded' THEN 'refunded'
-            END END
-        SQL;
+        $paymentState = OrderPaymentState::sql('o', 'p');
 
         $website = DB::table('orders as o')
             ->leftJoin('websites as w', 'w.id', '=', 'o.website_id')
@@ -175,7 +190,9 @@ class BusinessOrderIndex
             ->selectRaw("o.customer->>'name' as customer_name, o.customer->>'mobile' as customer_phone")
             ->addSelect(['o.total', 'o.currency_code'])
             ->selectRaw("{$paymentState} as payment_state")
-            ->addSelect(['o.status', 'o.fulfillment_status', 'o.delivery_status', 'o.placed_at']);
+            ->addSelect(['o.status', 'o.fulfillment_status', 'o.delivery_status', 'o.placed_at'])
+            // What the list shows and filters by: the order's stage (D50).
+            ->selectRaw('o.stage as stage_key');
 
         $wholesale = DB::table('orders as o')
             ->leftJoin('payments as p', 'p.id', '=', 'o.payment_id')
@@ -187,7 +204,9 @@ class BusinessOrderIndex
             ->selectRaw("o.customer->>'name' as customer_name, o.customer->>'mobile' as customer_phone")
             ->addSelect(['o.total', 'o.currency_code'])
             ->selectRaw("{$paymentState} as payment_state")
-            ->addSelect(['o.status', 'o.fulfillment_status', 'o.delivery_status', 'o.placed_at']);
+            ->addSelect(['o.status', 'o.fulfillment_status', 'o.delivery_status', 'o.placed_at'])
+            // What the list shows and filters by: the order's stage (D50).
+            ->selectRaw('o.stage as stage_key');
 
         $external = DB::table('external_orders as eo')
             ->join('external_stores as es', 'es.id', '=', 'eo.external_store_id')
@@ -200,7 +219,9 @@ class BusinessOrderIndex
             ->addSelect(['eo.total', 'eo.currency_code'])
             ->selectRaw('eo.payment_status as payment_state')
             ->selectRaw('eo.source_status as status, NULL as fulfillment_status, NULL as delivery_status')
-            ->addSelect('eo.placed_at');
+            ->addSelect('eo.placed_at')
+            // An external store's order keeps the store's own status words.
+            ->selectRaw('eo.source_status as stage_key');
 
         return $website->unionAll($wholesale)->unionAll($external);
     }
@@ -230,10 +251,12 @@ class BusinessOrderIndex
             'payment_label' => $row->payment_state === null ? null : $this->paymentLabel((string) $row->payment_state),
             'payment_tone' => $this->paymentTone($row->payment_state === null ? null : (string) $row->payment_state),
             'status' => $status,
-            'status_label' => $this->statusLabel($kind, $status),
+            // What the list says: the stage of an order of Banij's (D50), an external store's own status.
+            'stage' => $kind === 'external' ? null : (string) $row->stage_key,
+            'status_label' => $this->statusLabel($kind, (string) $row->stage_key),
             'status_tone' => $kind === 'external'
                 ? ExternalOrderStatusDisplay::tone($status)
-                : (OrderStatus::tryFrom($status)?->tone() ?? 'neutral'),
+                : (OrderStage::tryFrom((string) $row->stage_key)?->tone() ?? 'neutral'),
             'fulfillment' => $fulfilment === null ? null : ['label' => $fulfilment->label(), 'tone' => $fulfilment->tone()],
             'delivery' => $delivery === null ? null : ['label' => $delivery->label(), 'tone' => $delivery->tone()],
             'placed_at' => CarbonImmutable::parse((string) $row->placed_at)->toIso8601String(),
@@ -251,7 +274,7 @@ class BusinessOrderIndex
             return (string) ExternalOrderStatusDisplay::label($status);
         }
 
-        return OrderStatus::tryFrom($status)?->label() ?? $status;
+        return OrderStage::tryFrom($status)?->label() ?? $status;
     }
 
     protected function paymentLabel(string $state): string

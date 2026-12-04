@@ -740,7 +740,7 @@ describe('shipped state (P2-38, §26.4)', function () {
             ->not->toBe('a-real-hash-key')
             ->and(app(SettingsRepository::class)->get('payment.eps.live.hash_key'))->toBe('a-real-hash-key');
 
-        $page = $this->actingAs($manager)->get(route('admin.gateways.index'));
+        $page = $this->actingAs($manager)->get(route('admin.gateways.switches'));
 
         expect($page->getContent())->not->toContain('a-real-hash-key')->not->toContain('test-password');
     });

@@ -4,11 +4,14 @@ namespace App\Domain\Order\Actions;
 
 use App\Domain\Inventory\Enums\StockReservationStatus;
 use App\Domain\Inventory\StockReservations;
+use App\Domain\Order\DispatchGate;
 use App\Domain\Order\Enums\OrderSource;
+use App\Domain\Order\Enums\OrderStatus;
 use App\Domain\Order\Enums\OrderStatusChangeSource;
 use App\Domain\Order\Enums\StoreOrderAction;
 use App\Domain\Order\Exceptions\StoreOrderRefused;
 use App\Domain\Order\Models\Order;
+use App\Domain\Order\Queries\OrderLineReservation;
 use App\Models\User;
 use App\Support\StatusHistory\StatusChange;
 use Illuminate\Database\DatabaseManager;
@@ -33,6 +36,7 @@ class AdvanceStoreOrder
     public function __construct(
         protected StockReservations $reservations,
         protected DatabaseManager $database,
+        protected DispatchGate $gate,
     ) {}
 
     /**
@@ -59,8 +63,22 @@ class AdvanceStoreOrder
                 throw StoreOrderRefused::wrongStep($action->label(), $locked->status->value);
             }
 
+            // Nothing moves into Processing, is packed, or leaves without its booked, labelled parcel (D50).
+            if (in_array($action, [StoreOrderAction::StartProcessing, StoreOrderAction::MarkPacked, StoreOrderAction::Dispatch], true) && ! $this->gate->hasLabel($locked)) {
+                throw StoreOrderRefused::labelFirst();
+            }
+
             if ($action === StoreOrderAction::Dispatch) {
                 $this->consumeStock($locked);
+            }
+
+            // Packing is part of Processing (D50): the order passes through it, on the record.
+            if ($action === StoreOrderAction::MarkPacked && $locked->status !== OrderStatus::Packing) {
+                $locked->moveTo(
+                    OrderStatus::Packing,
+                    new StatusChange(actorId: $actor->id, reason: StoreOrderAction::StartPacking->label(), publicNote: 'store_orders.notes.start_packing'),
+                    OrderStatusChangeSource::Staff,
+                );
             }
 
             if ($action === StoreOrderAction::Confirm) {
@@ -91,7 +109,8 @@ class AdvanceStoreOrder
     protected function consumeStock(Order $order): void
     {
         foreach ($order->items()->with('stockReservation')->get() as $item) {
-            $reservation = $item->stockReservation;
+            // The line's own reservation, or the stock set aside again for it.
+            $reservation = OrderLineReservation::current($item);
 
             if ($reservation === null || ! $reservation->isPartnerSourced()) {
                 continue;
@@ -115,8 +134,10 @@ class AdvanceStoreOrder
     protected function keepStockHeld(Order $order): void
     {
         foreach ($order->items()->with('stockReservation')->get() as $item) {
-            if ($item->stockReservation?->isPartnerSourced() === true) {
-                $this->reservations->holdUntilDispatch($item->stockReservation);
+            $reservation = OrderLineReservation::current($item);
+
+            if ($reservation?->isPartnerSourced() === true && $reservation->status === StockReservationStatus::Active) {
+                $this->reservations->holdUntilDispatch($reservation);
             }
         }
     }

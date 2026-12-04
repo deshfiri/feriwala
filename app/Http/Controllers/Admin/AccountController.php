@@ -21,6 +21,7 @@ use App\Domain\Package\Models\Package;
 use App\Http\Controllers\Controller;
 use App\Models\User;
 use App\Support\Localization\Countries;
+use App\Support\Localization\InternationalMobile;
 use App\Support\StateMachine\Exceptions\IllegalStateTransition;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -305,6 +306,7 @@ class AccountController extends Controller
                 'name' => $account->owner->name,
                 'email' => $account->owner->email,
                 'mobile' => $account->owner->mobile,
+                'dialling_codes' => app(InternationalMobile::class)->options(),
                 // The stored date as the date input wants it (YYYY-MM-DD).
                 'date_of_birth' => $account->owner->getRawOriginal('date_of_birth'),
                 'gender' => $account->owner->gender,

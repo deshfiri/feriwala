@@ -15,11 +15,26 @@ import {
 import type { LucideIcon } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from '@/hooks/use-translation';
+import { cleanRichText, textToRichText } from '@/lib/rich-text';
 import { cn } from '@/lib/utils';
 
-/** How the text looks, in the editor and where it is shown again. */
-export const RICH_TEXT =
-    'prose prose-sm dark:prose-invert max-w-none text-sm [&_a]:underline [&_blockquote]:border-l-2 [&_blockquote]:pl-3 [&_h2]:text-base [&_h2]:font-semibold [&_h3]:font-semibold [&_ol]:list-decimal [&_ol]:pl-5 [&_ul]:list-disc [&_ul]:pl-5';
+/**
+ * How the text looks, in the editor and where it is shown again: each
+ * paragraph, heading, list and quote with its own space around it.
+ */
+export const RICH_TEXT = [
+    'max-w-none text-sm leading-relaxed',
+    '[&_p]:my-2.5 [&_div]:my-2.5',
+    '[&_h2]:mt-5 [&_h2]:mb-2 [&_h2]:text-lg [&_h2]:font-semibold',
+    '[&_h3]:mt-4 [&_h3]:mb-1.5 [&_h3]:text-base [&_h3]:font-semibold',
+    '[&_h4]:mt-3 [&_h4]:mb-1 [&_h4]:font-semibold',
+    '[&_b]:font-bold [&_strong]:font-bold [&_em]:italic [&_i]:italic [&_u]:underline',
+    '[&_ul]:my-2.5 [&_ul]:list-disc [&_ul]:pl-6 [&_ol]:my-2.5 [&_ol]:list-decimal [&_ol]:pl-6 [&_li]:my-1',
+    '[&_blockquote]:my-3 [&_blockquote]:border-l-4 [&_blockquote]:border-primary/40 [&_blockquote]:bg-muted/50 [&_blockquote]:py-2 [&_blockquote]:pl-3 [&_blockquote]:pr-2',
+    '[&_hr]:my-5 [&_hr]:border-border',
+    '[&_a]:text-primary [&_a]:underline',
+    '[&>:first-child]:mt-0 [&>:last-child]:mb-0',
+].join(' ');
 
 type Props = {
     id: string;
@@ -41,10 +56,12 @@ type Action = {
 /**
  * Rich text for staff-written pages (policies): headings, bold, italic,
  * underline, lists, quotes and links, on the browser's own editing — no
- * package. What it sends is HTML the server cleans again ({@see SafeHtml} on
- * the PHP side) before anything is kept, so this is a convenience, never the
- * safety. Pasting takes the words only, so formatting copied from a word
- * processor or a web page never comes along.
+ * package. Enter starts a new paragraph. Pasting from Word, Google Docs or a
+ * web page keeps paragraphs, headings, lists, bold, italic and underline, and
+ * drops everything else (fonts, colours, pictures). What it sends is tidied
+ * HTML ({@see cleanRichText}) that the server cleans again ({@see SafeHtml}
+ * on the PHP side) before anything is kept, so this is a convenience, never
+ * the safety.
  */
 export default function RichTextEditor({
     id,
@@ -60,6 +77,12 @@ export default function RichTextEditor({
     const [html, setHtml] = useState(defaultValue ?? '');
 
     useEffect(() => {
+        // Enter makes a paragraph, not the `div` Chrome makes by default.
+        // (Not every place it runs can edit text: a test page, say.)
+        if (typeof document.execCommand === 'function') {
+            document.execCommand('defaultParagraphSeparator', false, 'p');
+        }
+
         if (editor.current && editor.current.innerHTML === '') {
             editor.current.innerHTML = defaultValue ?? '';
         }
@@ -67,7 +90,8 @@ export default function RichTextEditor({
         // eslint-disable-next-line react-hooks/exhaustive-deps
     }, []);
 
-    const sync = () => setHtml(editor.current?.innerHTML ?? '');
+    // What is sent: the editor's HTML, tidied (lines as paragraphs, bold kept).
+    const sync = () => setHtml(cleanRichText(editor.current?.innerHTML ?? ''));
 
     const command = (name: string, value?: string) => {
         editor.current?.focus();
@@ -173,8 +197,17 @@ export default function RichTextEditor({
                 onBlur={sync}
                 onPaste={(event) => {
                     event.preventDefault();
-                    const text = event.clipboardData.getData('text/plain');
-                    document.execCommand('insertText', false, text);
+                    const copied = event.clipboardData.getData('text/html');
+                    const html =
+                        (copied ? cleanRichText(copied) : '') ||
+                        textToRichText(
+                            event.clipboardData.getData('text/plain'),
+                        );
+
+                    if (html !== '') {
+                        document.execCommand('insertHTML', false, html);
+                    }
+
                     sync();
                 }}
                 className={cn(RICH_TEXT, 'min-h-40 px-3 py-2 outline-none')}

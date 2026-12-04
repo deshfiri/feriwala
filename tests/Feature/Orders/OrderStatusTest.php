@@ -66,8 +66,25 @@ describe('the transition map', function () {
 
     it('gives a terminal status no moves, and every other status at least one', function () {
         foreach (OrderStatus::cases() as $status) {
+            // Cancelled ends an order, but staff may take back the cancellation of an
+            // unpaid one: its only moves go back to where it was cancelled, never forward.
+            if ($status === OrderStatus::Cancelled) {
+                continue;
+            }
+
             expect($status->transitionsTo() === [])->toBe($status->isTerminal(), $status->value);
         }
+    });
+
+    it('lets a cancellation be taken back only to a step before dispatch, never to paid or beyond', function () {
+        $back = OrderStatus::Cancelled->transitionsTo();
+
+        expect(OrderStatus::Cancelled->isTerminal())->toBeTrue()
+            ->and($back)->toContain(OrderStatus::Processing, OrderStatus::Packing, OrderStatus::ReadyForPickup)
+            ->and($back)->not->toContain(OrderStatus::Paid)
+            ->and($back)->not->toContain(OrderStatus::Shipped)
+            ->and($back)->not->toContain(OrderStatus::Delivered)
+            ->and($back)->not->toContain(OrderStatus::Refunded);
     });
 
     it('reaches every status from a new order', function () {

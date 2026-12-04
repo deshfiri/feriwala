@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Admin;
 
+use App\Domain\Billing\Actions\ChooseDefaultGateway;
 use App\Domain\Billing\Actions\ConfigureExchangeRates;
 use App\Domain\Billing\Actions\ConfigureGateway;
 use App\Domain\Billing\Actions\TestGatewayConnection;
@@ -44,25 +45,22 @@ class PaymentGatewayController extends Controller
         protected ConfigureGateway $configure,
     ) {}
 
-    public function index(Request $request, PaymentGatewayManager $gateways): Response
+    /**
+     * The gateways' keys now sit on Settings → Payments with everything else
+     * about them; the old address still works and lands there.
+     */
+    public function index(Request $request): RedirectResponse
     {
-        $actor = $this->actor($request);
+        abort_unless(BillingSettingsPolicy::canView($this->actor($request)), 403);
 
-        abort_unless(BillingSettingsPolicy::canView($actor), 403);
-
-        return Inertia::render('admin/gateways', [
-            'gateways' => $this->catalogue($gateways),
-            'modes' => ConfigureGateway::MODES,
-            'can' => ['manage' => BillingSettingsPolicy::canManageGateways($actor)],
-        ]);
+        return redirect()->route('admin.gateways.switches');
     }
 
     /**
      * Every gateway on one list, each with its own on/off switch.
      *
-     * The same catalogue as {@see index()}, without the credential forms: the
-     * screen somebody opens to decide which providers customers can pay with
-     * today. The switches post to {@see toggle()}, so the rules for switching
+     * Settings → Payments, the one page for gateways: their keys (edited in
+     * place, never shown), their switches, the default and what each took. The switches post to {@see toggle()}, so the rules for switching
      * a gateway on — credentials present, able to verify — are the server's,
      * not this page's.
      */
@@ -93,6 +91,10 @@ class PaymentGatewayController extends Controller
                 'payments' => $received['payments'],
                 'taking_payments' => count(array_filter($catalogue, fn (array $entry) => $entry['is_available'] === true)),
             ],
+            // The gateway every new payment goes through, or null: the payer chooses.
+            'default_gateway' => $gateways->chosenDefault(),
+            // Live and test, for each gateway's keys on this same page.
+            'modes' => ConfigureGateway::MODES,
             // The partner storefront payment hub (D41): its default and its switch.
             'storefront_hub' => $hub->summary(),
             'can' => ['manage' => BillingSettingsPolicy::canManageGateways($actor)],
@@ -256,6 +258,33 @@ class PaymentGatewayController extends Controller
             'type' => 'success',
             'message' => __($validated['enabled'] ? 'gateways.enabled' : 'gateways.disabled'),
         ]);
+
+        return back();
+    }
+
+    /**
+     * Chooses the gateway every new payment goes through, or none (empty), so
+     * the payer chooses between those switched on.
+     */
+    public function makeDefault(Request $request, PaymentGatewayManager $gateways, ChooseDefaultGateway $choose): RedirectResponse
+    {
+        $actor = $this->actor($request);
+
+        abort_unless(BillingSettingsPolicy::canManageGateways($actor), 403);
+
+        $validated = $request->validate([
+            'gateway' => ['nullable', 'string', Rule::in($gateways->implemented())],
+        ]);
+
+        $gateway = $validated['gateway'] ?? null;
+
+        try {
+            $choose->handle($actor, is_string($gateway) && $gateway !== '' ? $gateway : null);
+        } catch (InvalidArgumentException $refused) {
+            throw ValidationException::withMessages(['gateway' => $refused->getMessage()]);
+        }
+
+        Inertia::flash('toast', ['type' => 'success', 'message' => __('gateways.default.saved')]);
 
         return back();
     }

@@ -8,6 +8,8 @@ import {
     Lock,
 } from 'lucide-react';
 import { useState } from 'react';
+import CountryText from '@/components/country-text';
+import PhoneText from '@/components/phone-text';
 import ConfirmButton from '@/components/confirm/confirm-button';
 import FormField from '@/components/forms/form-field';
 import SubmitButton from '@/components/forms/submit-button';
@@ -133,15 +135,27 @@ export default function AdminKycShow({
                                 {[
                                     ['Name', applicant.name],
                                     ['Email', applicant.email],
-                                    ['Mobile', applicant.mobile],
-                                    ['Country', applicant.country],
+                                    [
+                                        'Mobile',
+                                        <PhoneText
+                                            key="mobile"
+                                            number={applicant.mobile}
+                                        />,
+                                    ],
+                                    [
+                                        'Country',
+                                        <CountryText
+                                            key="country"
+                                            country={applicant.country}
+                                        />,
+                                    ],
                                     ['Account status', applicant.status_label],
                                     [
                                         t('kyc.detail.submitted_at'),
                                         formatDateTime(submission.submitted_at),
                                     ],
                                 ].map(([label, value]) => (
-                                    <div key={label}>
+                                    <div key={String(label)}>
                                         <dt className="text-muted-foreground text-xs">
                                             {label}
                                         </dt>

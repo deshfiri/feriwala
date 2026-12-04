@@ -1,5 +1,6 @@
 import { Head, Link } from '@inertiajs/react';
 import { UserCheck } from 'lucide-react';
+import CountryText from '@/components/country-text';
 import DataTable from '@/components/data-table/data-table';
 import PageContainer from '@/components/page-container';
 import PageHeader from '@/components/page-header';
@@ -63,7 +64,7 @@ export default function AdminActivationsIndex({
             key: 'country',
             header: t('activation.columns.country'),
             priority: 'secondary',
-            cell: (row) => row.country ?? '—',
+            cell: (row) => <CountryText country={row.country} />,
         },
         {
             key: 'ready_since',

@@ -27,6 +27,12 @@ class DamageRefused extends RuntimeException
         parent::__construct($message);
     }
 
+    /** The delivery charge for that address's zone has not been set, so it cannot be priced (D46). */
+    public static function deliveryNotConfigured(): self
+    {
+        return new self(422, 'damage_delivery_not_configured', 'The delivery charge for that address has not been set up yet.');
+    }
+
     public static function notDelivered(): self
     {
         return new self(409, 'order_not_delivered', 'Damage can only be reported on an order that has been delivered.');

@@ -9,6 +9,8 @@ use App\Domain\Address\Models\SharedAddress;
 use App\Domain\Audit\Actions\RecordAuditLog;
 use App\Domain\Audit\Data\AuditEntry;
 use App\Domain\Billing\CalculateDeliveryCharge;
+use App\Domain\Billing\Exceptions\DeliveryChargeRefused;
+use App\Domain\Billing\OrderDeliveryCharges;
 use App\Domain\Damage\Actions\Concerns\GuardsDamageActions;
 use App\Domain\Damage\Enums\DamageDispatchStatus;
 use App\Domain\Damage\Enums\DamageStatus;
@@ -52,6 +54,7 @@ class RequestDamageDelivery
 
     public function __construct(
         protected CalculateDeliveryCharge $delivery,
+        protected OrderDeliveryCharges $zones,
         protected PostDamageCharge $charges,
         protected RecordAuditLog $audit,
         protected DatabaseManager $database,
@@ -88,16 +91,31 @@ class RequestDamageDelivery
                 // since been removed cannot be measured, and so cannot be priced.
                 $sent = $item->variant ?? $item->product ?? throw DamageRefused::notInThatState();
 
-                $calculation = $this->delivery->handle(
-                    [['logistics' => $sent->logistics(), 'quantity' => $quantity]],
-                    $currency,
-                );
+                // Priced by the zone of the address it goes to (D46), as every customer
+                // delivery is; an address saved before areas keeps the older rules.
+                if ($address->area !== null) {
+                    try {
+                        $resolution = $this->zones->forLocation($address->area, $currency);
+                    } catch (DeliveryChargeRefused) {
+                        throw DamageRefused::deliveryNotConfigured();
+                    }
+
+                    $amount = $resolution->amount;
+                    $workings = ['method' => 'zone', 'zone' => $resolution->area->value, 'base' => $resolution->base->toDecimal(), 'amount' => $amount->toDecimal()];
+                } else {
+                    $calculation = $this->delivery->handle(
+                        [['logistics' => $sent->logistics(), 'quantity' => $quantity]],
+                        $currency,
+                    );
+                    $amount = $calculation->finalCharge;
+                    $workings = $calculation->toArray();
+                }
 
                 // Paid now, or refused: never a debt for asking.
                 $this->charges->handle(
                     damage: $locked,
                     kind: ReturnChargeKind::DamageDelivery,
-                    amount: $calculation->finalCharge,
+                    amount: $amount,
                     bearer: ReturnParty::Partner,
                     reason: 'Delivery of the damaged item on '.$locked->reference.'.',
                     actor: $actor,
@@ -111,8 +129,8 @@ class RequestDamageDelivery
                     'shared_address_id' => $address->id,
                     'address_snapshot' => get_object_vars($address->toSnapshot()),
                     'currency_code' => $currency->value,
-                    'delivery_charge' => $calculation->finalCharge,
-                    'delivery_calculation' => $calculation->toArray(),
+                    'delivery_charge' => $amount,
+                    'delivery_calculation' => $workings,
                     'status' => DamageDispatchStatus::Requested,
                     'requested_by' => $actor->id,
                     'requested_at' => CarbonImmutable::now(),

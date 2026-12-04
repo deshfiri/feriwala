@@ -86,6 +86,23 @@ return [
         'cancelled' => 'Cancelled',
     ],
 
+    // The one status everybody sees for an order (D50).
+    'order_stage' => [
+        'pending' => 'Pending',
+        'confirmed' => 'Confirmed',
+        'processing' => 'Processing',
+        'packed' => 'Packed',
+        'shipped' => 'Shipped',
+        'out_for_delivery' => 'Out for delivery',
+        'delivered' => 'Delivered',
+        'on_hold' => 'On hold',
+        'cancelled' => 'Cancelled',
+        'delivery_failed' => 'Delivery failed',
+        'partially_delivered' => 'Partially delivered',
+        'returned' => 'Returned',
+        'exchange_requested' => 'Exchange requested',
+        'exchanged' => 'Exchanged',
+    ],
     'order_delivery' => [
         'not_shipped' => 'Not shipped',
         'courier_assigned' => 'Courier assigned',
@@ -99,6 +116,7 @@ return [
         'refunded' => 'Refunded',
         'on_hold' => 'On hold',
         'cancelled' => 'Cancelled',
+        'partially_delivered' => 'Partially delivered',
     ],
 
     'order_courier' => [
@@ -111,6 +129,8 @@ return [
         'failed_delivery' => 'Failed delivery',
         'returned_to_origin' => 'Returned to origin',
         'cancelled' => 'Cancelled',
+        'out_for_delivery' => 'Out for delivery',
+        'partially_delivered' => 'Partially delivered',
     ],
 
     'payment' => [

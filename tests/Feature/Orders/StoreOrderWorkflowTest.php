@@ -13,15 +13,21 @@ use App\Domain\Order\Actions\CancelStoreOrder;
 use App\Domain\Order\Actions\ConfirmCodOrder;
 use App\Domain\Order\Actions\ConfirmOrderPayment;
 use App\Domain\Order\Actions\DecideOrderReturn;
+use App\Domain\Order\Actions\HoldOrder;
 use App\Domain\Order\Actions\MarkPartnerStockSold;
 use App\Domain\Order\Actions\PlaceWebsiteOrder;
 use App\Domain\Order\Actions\ReceiveReturnedItems;
+use App\Domain\Order\Actions\ReleaseOrderHold;
 use App\Domain\Order\Actions\RequestOrderReturn;
+use App\Domain\Order\Actions\TakeOrderStep;
 use App\Domain\Order\Data\ReturnedLine;
 use App\Domain\Order\Data\ReturnSubmission;
 use App\Domain\Order\Data\WebsiteOrderSubmission;
+use App\Domain\Order\DispatchGate;
 use App\Domain\Order\Enums\OrderCourierStatus;
 use App\Domain\Order\Enums\OrderDeliveryStatus;
+use App\Domain\Order\Enums\OrderFulfillmentStatus;
+use App\Domain\Order\Enums\OrderStage;
 use App\Domain\Order\Enums\OrderStatus;
 use App\Domain\Order\Enums\OrderStatusChangeSource;
 use App\Domain\Order\Enums\ReturnDisposition;
@@ -29,6 +35,7 @@ use App\Domain\Order\Enums\ReturnReason;
 use App\Domain\Order\Enums\StoreOrderAction;
 use App\Domain\Order\Exceptions\StoreOrderRefused;
 use App\Domain\Order\Models\Order;
+use App\Domain\Order\Models\OrderHoldReservation;
 use App\Domain\Order\Models\OrderReturn;
 use App\Domain\Package\Enums\PackageFeature;
 use App\Domain\Settings\Enums\SettingType;
@@ -134,6 +141,11 @@ function storeOrderPlace(?Website $website = null, string $method = 'cod', ?Webs
 function storeOrderAdvance(Order $order, array $actions): Order
 {
     foreach ($actions as $action) {
+        // Processing waits for the booked, labelled parcel (D50): "Move to Processing" books it first.
+        if (in_array($action, [StoreOrderAction::StartProcessing, StoreOrderAction::MarkPacked], true) && ! app(DispatchGate::class)->hasLabel($order)) {
+            testLabelledParcel($order);
+        }
+
         app(AdvanceStoreOrder::class)->handle($order, $action, test()->staff);
     }
 
@@ -244,7 +256,8 @@ describe('the sequence', function () {
         'confirmed → packing' => [[], StoreOrderAction::StartPacking],
         'confirmed → packed' => [[], StoreOrderAction::MarkPacked],
         'confirmed → dispatch' => [[], StoreOrderAction::Dispatch],
-        'processing → packed' => [[StoreOrderAction::StartProcessing], StoreOrderAction::MarkPacked],
+        // Processing waits for the booked, labelled parcel (D50).
+        'confirmed → processing, no label yet' => [[], StoreOrderAction::StartProcessing],
         'processing → dispatch' => [[StoreOrderAction::StartProcessing], StoreOrderAction::Dispatch],
         'packing → dispatch' => [[StoreOrderAction::StartProcessing, StoreOrderAction::StartPacking], StoreOrderAction::Dispatch],
         'packed → processing (back)' => [[StoreOrderAction::StartProcessing, StoreOrderAction::StartPacking, StoreOrderAction::MarkPacked], StoreOrderAction::StartProcessing],
@@ -268,17 +281,156 @@ describe('the sequence', function () {
             ->toThrow(StoreOrderRefused::class);
     });
 
-    it('does not let the courier start before dispatch, and lets it after', function () {
-        $order = storeOrderAdvance(storeOrderPlace(codeNeeded: false), [StoreOrderAction::StartProcessing, StoreOrderAction::StartPacking, StoreOrderAction::MarkPacked]);
+    it('books the courier once the order is Confirmed, and hands the parcel over only after dispatch', function () {
+        // Not while the customer has yet to confirm.
+        $pending = storeOrderPlace(codeNeeded: true);
 
-        expect(fn () => app(AdvanceOrderCourierStatus::class)->handle($order, OrderCourierStatus::Assigned, $this->staff))
+        expect(fn () => app(AdvanceOrderCourierStatus::class)->handle($pending, OrderCourierStatus::Assigned, $this->staff))
             ->toThrow(InvalidArgumentException::class);
 
-        storeOrderAdvance($order, [StoreOrderAction::Dispatch]);
+        $order = storeOrderPlace(codeNeeded: false);
 
         app(AdvanceOrderCourierStatus::class)->handle($order->refresh(), OrderCourierStatus::Assigned, $this->staff);
+        app(AdvanceOrderCourierStatus::class)->handle($order->refresh(), OrderCourierStatus::PickupRequested, $this->staff);
 
-        expect($order->refresh()->courier_status)->toBe(OrderCourierStatus::Assigned);
+        expect($order->refresh()->courier_status)->toBe(OrderCourierStatus::PickupRequested)
+            // Booked is not shipped: the stage stays Confirmed.
+            ->and($order->stage)->toBe(OrderStage::Confirmed);
+
+        storeOrderAdvance($order, [StoreOrderAction::StartProcessing]);
+
+        // The handover waits for the goods to be packed and dispatched.
+        expect(fn () => app(AdvanceOrderCourierStatus::class)->handle($order->refresh(), OrderCourierStatus::PickedUp, $this->staff))
+            ->toThrow(InvalidArgumentException::class);
+
+        storeOrderAdvance($order, [StoreOrderAction::MarkPacked, StoreOrderAction::Dispatch]);
+
+        app(AdvanceOrderCourierStatus::class)->handle($order->refresh(), OrderCourierStatus::PickedUp, $this->staff);
+
+        expect($order->refresh()->courier_status)->toBe(OrderCourierStatus::PickedUp);
+    });
+});
+
+describe('hold and release', function () {
+    it('holds an order by hand at its step, keeps its stock, and releases it back to exactly that step', function () {
+        $order = storeOrderAdvance(storeOrderPlace(codeNeeded: false), [StoreOrderAction::StartProcessing]);
+
+        $this->actingAs($this->staff)
+            ->post(route('admin.orders.hold', $order->public_id), ['reason' => 'Customer asked us to wait a day.'])
+            ->assertSessionHasNoErrors();
+
+        expect($order->refresh()->status)->toBe(OrderStatus::OnHold)
+            ->and($order->stage)->toBe(OrderStage::OnHold)
+            ->and($order->hold_reason)->toBe('Customer asked us to wait a day.')
+            ->and($order->hold_resume)->toBe(['track' => 'status', 'value' => 'processing'])
+            ->and(storeOrderReservationStatus($order))->toBe(StockReservationStatus::Active)
+            // No step is offered while it waits.
+            ->and(TakeOrderStep::nextFor($order))->toBeNull();
+
+        $this->actingAs($this->staff)
+            ->post(route('admin.orders.hold.release', $order->public_id))
+            ->assertSessionHasNoErrors();
+
+        expect($order->refresh()->status)->toBe(OrderStatus::Processing)
+            ->and($order->stage)->toBe(OrderStage::Processing)
+            ->and($order->hold_reason)->toBeNull()
+            ->and($order->hold_resume)->toBeNull();
+    });
+
+    it('holds an order that is not a storefront order on its fulfilment track, and puts it back there', function () {
+        $order = Order::factory()->create(['business_account_id' => $this->account->id, 'fulfillment_status' => OrderFulfillmentStatus::Packing]);
+
+        app(HoldOrder::class)->handle($order, $this->staff, 'Waiting for the right box size.');
+
+        expect($order->refresh()->fulfillment_status)->toBe(OrderFulfillmentStatus::OnHold)
+            ->and($order->stage)->toBe(OrderStage::OnHold);
+
+        app(ReleaseOrderHold::class)->handle($order, $this->staff);
+
+        expect($order->refresh()->fulfillment_status)->toBe(OrderFulfillmentStatus::Packing)
+            ->and($order->stage)->toBe(OrderStage::Processing);
+    });
+
+    it('refuses to hold an order already with the courier, and fills in a reason left blank', function () {
+        $shipped = storeOrderAdvance(storeOrderPlace(codeNeeded: false), STORE_ORDER_FULL_RUN);
+
+        $this->actingAs($this->staff)
+            ->post(route('admin.orders.hold', $shipped->public_id), ['reason' => 'Too late.'])
+            ->assertSessionHasErrors(['reason' => __('orders.hold.cannot_hold')]);
+
+        // A reason is asked for but not demanded on staff screens: "No reason given." stands in.
+        $waiting = storeOrderPlace(codeNeeded: false);
+        $this->actingAs($this->staff)
+            ->post(route('admin.orders.hold', $waiting->public_id), ['reason' => ''])
+            ->assertSessionHasNoErrors();
+
+        expect($waiting->refresh()->stage)->toBe(OrderStage::OnHold)
+            ->and($waiting->hold_reason)->toBe(__('reasons.not_given'));
+
+        expect($shipped->refresh()->status)->toBe(OrderStatus::Shipped);
+    });
+});
+
+describe('taking a cancellation back', function () {
+    it('brings an unpaid cancelled order back to the step it was cancelled at, with its stock and payment open again', function () {
+        $order = storeOrderAdvance(storeOrderPlace(codeNeeded: false), [StoreOrderAction::StartProcessing]);
+        app(CancelStoreOrder::class)->handle($order, $this->staff, 'Customer changed their mind.');
+
+        expect($order->refresh()->status)->toBe(OrderStatus::Cancelled)
+            ->and(storeOrderBuckets())->toMatchArray(['available' => 20, 'reserved' => 0]);
+
+        $this->actingAs($this->staff)
+            ->post(route('admin.orders.reinstate', $order->public_id), ['reason' => 'Customer called back: they want it.'])
+            ->assertSessionHasNoErrors();
+
+        $order->refresh();
+
+        expect($order->status)->toBe(OrderStatus::Processing)
+            ->and($order->stage)->toBe(OrderStage::Processing)
+            ->and($order->cancelled_at)->toBeNull()
+            ->and($order->payment->refresh()->status)->toBe(PaymentStatus::Pending)
+            // Its stock is set aside again, under a new reference linked to the line.
+            ->and(storeOrderBuckets())->toMatchArray(['available' => 18, 'reserved' => 2])
+            ->and(OrderHoldReservation::query()->where('purpose', OrderHoldReservation::REINSTATED)->count())->toBe(1);
+
+        // And it goes on as before: packed and dispatched from the stock set aside again.
+        storeOrderAdvance($order, [StoreOrderAction::MarkPacked, StoreOrderAction::Dispatch]);
+
+        expect($order->refresh()->status)->toBe(OrderStatus::Shipped)
+            ->and(storeOrderBuckets())->toMatchArray(['available' => 18, 'reserved' => 0, 'processing' => 2]);
+    });
+
+    it('never takes back the cancellation of a paid order, which went to a refund', function () {
+        $order = storeOrderPlace(codeNeeded: false);
+        app(CancelStoreOrder::class)->handle($order, $this->staff, 'Cancelled.');
+        $order->payment->forceFill(['status' => PaymentStatus::Paid])->saveQuietly();
+
+        $this->actingAs($this->staff)
+            ->post(route('admin.orders.reinstate', $order->public_id), ['reason' => 'Try.'])
+            ->assertSessionHasErrors(['reason' => __('orders.reinstate.paid')]);
+
+        expect($order->refresh()->status)->toBe(OrderStatus::Cancelled);
+    });
+
+    it('offers hold, cancel and undo in the sidebar only when each is possible', function () {
+        $order = storeOrderAdvance(storeOrderPlace(codeNeeded: false), [StoreOrderAction::StartProcessing]);
+
+        $actions = fn () => $this->actingAs($this->staff)->getJson(route('admin.orders.quick-view', $order->public_id))->json('order_actions');
+
+        expect($actions())->toMatchArray([
+            'hold' => route('admin.orders.hold', $order->public_id),
+            'release' => null,
+            'cancel' => route('admin.store-orders.cancel', $order->public_id),
+            'reinstate' => null,
+        ]);
+
+        app(CancelStoreOrder::class)->handle($order, $this->staff, 'Cancelled.');
+
+        expect($actions())->toMatchArray([
+            'hold' => null,
+            'cancel' => null,
+            'reinstate' => route('admin.orders.reinstate', $order->public_id),
+        ]);
     });
 });
 
@@ -505,7 +657,7 @@ describe('who sees and who moves', function () {
         $staff = testPlatformStaff(PlatformRole::SuperAdmin);
 
         $this->actingAs($staff)->get(route('admin.store-orders.index', ['search' => 'SF-1', 'storefront' => $this->website->public_id]))
-            ->assertRedirect(route('admin.orders.index', ['source' => 'website', 'search' => 'SF-1', 'website' => $this->website->public_id]));
+            ->assertRedirect(route('admin.orders.index', ['section' => 'store', 'search' => 'SF-1', 'website' => $this->website->public_id]));
     });
 
     it('finds an order by its customer and names the customer on each row', function () {
@@ -544,10 +696,11 @@ describe('who sees and who moves', function () {
             ->assertInertia(fn ($page) => $expected($page, 'order.customer_details'));
     });
 
-    it('shows the Partner one status that follows the courier to the door, step by step', function () {
+    it('shows the Partner the order\'s stage, and the same seven stages in the timeline, step by step', function () {
         $order = storeOrderAdvance(storeOrderPlace(codeNeeded: false), STORE_ORDER_FULL_RUN);
         $owner = $this->account->owner;
 
+        // The status line and the timeline are the order's stage (D50): the same words everywhere.
         $seen = function (string $progress, string $current) use ($order, $owner) {
             $this->actingAs($owner)->get(route('store-orders.index'))
                 ->assertInertia(fn ($page) => $page->where('orders.data.0.progress.value', $progress));
@@ -555,31 +708,46 @@ describe('who sees and who moves', function () {
             $this->actingAs($owner)->get(route('store-orders.show', $order->public_id))
                 ->assertInertia(fn ($page) => $page
                     ->where('order.progress.value', $progress)
-                    ->where('order.progress.label', __('store_orders.progress.'.$progress))
+                    ->where('order.progress.label', OrderStage::from($progress)->label())
                     ->where('timeline.steps', fn ($steps) => collect($steps)->where('state', 'current')->pluck('key')->all() === [$current]));
         };
 
-        $seen('dispatched', 'dispatched');
+        $seen('shipped', 'shipped');
 
         app(AdvanceOrderCourierStatus::class)->handle($order->refresh(), OrderCourierStatus::Assigned, $this->staff);
-        $seen('courier_booked', 'courier_booked');
+        $seen('shipped', 'shipped');
 
         app(AdvanceOrderCourierStatus::class)->handle($order->refresh(), OrderCourierStatus::PickupRequested, $this->staff);
-        $seen('courier_booked', 'courier_booked');
+        $seen('shipped', 'shipped');
 
         app(AdvanceOrderCourierStatus::class)->handle($order->refresh(), OrderCourierStatus::PickedUp, $this->staff);
-        $seen('picked_up', 'picked_up');
+        $seen('shipped', 'shipped');
 
         foreach ([OrderDeliveryStatus::CourierAssigned, OrderDeliveryStatus::Shipped, OrderDeliveryStatus::InTransit] as $step) {
             app(AdvanceOrderDeliveryStatus::class)->handle($order->refresh(), $step, $this->staff);
         }
-        $seen('in_transit', 'in_transit');
+        $seen('shipped', 'shipped');
 
         app(AdvanceOrderDeliveryStatus::class)->handle($order->refresh(), OrderDeliveryStatus::OutForDelivery, $this->staff);
         $seen('out_for_delivery', 'out_for_delivery');
 
         app(AdvanceOrderDeliveryStatus::class)->handle($order->refresh(), OrderDeliveryStatus::Delivered, $this->staff);
         $seen('delivered', 'delivered');
+    });
+
+    it('shows the seven stages, and every step before the current one done even with no history row', function () {
+        // Arrived confirmed: it was never recorded as pending.
+        $order = storeOrderPlace(codeNeeded: false);
+        $staff = testPlatformStaff(PlatformRole::SuperAdmin);
+
+        $this->actingAs($staff)->get(route('admin.orders.show', $order->public_id))
+            ->assertInertia(fn ($page) => $page
+                ->where('store_order.timeline.steps', fn ($steps) => collect($steps)->pluck('key')->all() === ['pending', 'confirmed', 'processing', 'packed', 'shipped', 'out_for_delivery', 'delivered']
+                    && collect($steps)->pluck('state', 'key')->all() === [
+                        'pending' => 'done', 'confirmed' => 'current', 'processing' => 'upcoming', 'packed' => 'upcoming',
+                        'shipped' => 'upcoming', 'out_for_delivery' => 'upcoming', 'delivered' => 'upcoming',
+                    ]
+                    && collect($steps)->firstWhere('key', 'shipped')['label'] === 'Shipped'));
     });
 
     it('gives a wholesale order no store-order steps', function () {
@@ -596,11 +764,15 @@ describe('who sees and who moves', function () {
 
         $this->actingAs($staff)->post(route('admin.store-orders.advance', [$order->public_id, 'dispatch']))
             ->assertSessionHasErrors('action');
+        // "Move to Processing" waits for the booked, labelled parcel (D50).
+        $this->actingAs($staff)->post(route('admin.store-orders.advance', [$order->public_id, 'start_processing']))
+            ->assertSessionHasErrors();
+        testLabelledParcel($order);
         $this->actingAs($staff)->post(route('admin.store-orders.advance', [$order->public_id, 'start_processing']))
             ->assertSessionHasNoErrors();
         $this->actingAs($staff)->get(route('admin.orders.show', $order->public_id))
             ->assertInertia(fn ($page) => $page
-                ->where('store_order.timeline.next_action.label', 'Start Packing')
+                ->where('store_order.timeline.next_action.label', 'Mark Packed')
                 ->where('store_order.timeline.steps.2.state', 'current')
                 ->where('store_order.timeline.steps.3.state', 'upcoming'));
 

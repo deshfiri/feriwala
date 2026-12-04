@@ -9,6 +9,20 @@ return [
     'enabled' => 'Gateway switched on.',
     'disabled' => 'Gateway switched off.',
 
+    // The gateway every new payment goes through (Settings → Payments).
+    'default' => [
+        'title' => 'Default payment gateway',
+        'hint' => 'Every new payment is taken through this gateway: activations, renewals, wallet top-ups, wholesale orders and storefront checkouts. Only a gateway that is switched on with its keys saved can be chosen.',
+        'none' => 'No default: let the payer choose',
+        'none_hint' => 'The payer picks from every gateway that is switched on.',
+        'save' => 'Save default gateway',
+        'saved' => 'Default payment gateway saved.',
+        'badge' => 'Default',
+        'not_ready' => ':gateway cannot take payments yet: switch it on and save its keys first.',
+        'not_ready_now' => 'The default gateway cannot take payments right now, so the payer chooses from the gateways that are switched on until it can.',
+        'fallback_note' => 'If a payment is in a currency the default cannot take, the payer chooses from the others.',
+    ],
+
     'overview' => [
         'title' => 'All providers',
     ],
@@ -116,9 +130,10 @@ return [
 
     'switches' => [
         'title' => 'Payments',
-        'description' => 'Every payment gateway on one list. Switch a gateway on to offer it at checkout, or off to stop offering it.',
+        'description' => 'Your payment gateways in one place: their keys, which are on, and the one every payment goes through.',
         'list_title' => 'Payment gateways',
-        'list_description' => 'A gateway can only be switched on once its credentials are stored and it can confirm payments with its provider.',
+        'list_description' => 'Save a gateway\'s keys, test the connection, then switch it on.',
+        'keys' => 'Keys',
         'payment_log' => 'Payment log',
         'credentials' => 'Gateway credentials',
         'toggle' => 'Offer :gateway at checkout',

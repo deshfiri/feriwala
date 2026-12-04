@@ -102,7 +102,8 @@ class InitiateOrderPayment
             if (! OrderPlatformReceivable::query()->where('order_id', $order->id)->exists()) {
                 throw OrderRefused::partnerGatewayNotReady();
             }
-        } elseif (! in_array($gateway, $this->gateways->availableFor($payment->amount->currency), true)) {
+        } elseif (! in_array($gateway, $this->gateways->switchedOnFor($payment->amount->currency), true)) {
+            // An order placed before a default was chosen keeps its gateway.
             // A Partner payment keeps the version it was made with; whether
             // Banij's own gateway is on says nothing about it.
             throw OrderRefused::paymentMethodUnavailable();

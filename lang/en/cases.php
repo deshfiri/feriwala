@@ -303,6 +303,7 @@ return [
     ],
 
     'flash' => [
+        'opened_by_staff' => ':reference is open. Work it from here.',
         'approved' => 'Request approved.',
         'rejected' => 'Rejected.',
         'parcel_received' => 'Parcel marked as received.',
@@ -325,6 +326,9 @@ return [
     'errors' => [
         'wallet_cannot_cover' => 'The wallet cannot cover that yet.',
         'damage_delivery_balance_too_low' => 'Your wallet balance does not cover the delivery charge. Top up your wallet and try again.',
+        'exchange_must_be_whole' => 'An exchange is approved for every item asked for, or refused. Refuse it and ask again for fewer.',
+        'exchange_delivery_not_configured' => 'The delivery charge for this order\'s area has not been set up, so the exchange cannot be priced yet.',
+        'damage_delivery_not_configured' => 'The delivery charge for that address has not been set up yet. Choose another address or ask Banij.',
         'damage_delivery_already_requested' => 'Delivery of this item has already been requested.',
         'damage_not_partner_liable' => 'Only an item you bear the loss for can be sent to you.',
         'damage_no_damaged_units' => 'There are no damaged units held to send, or the item stays with the customer.',
@@ -393,6 +397,12 @@ return [
     ],
 
     'create' => [
+        'staff' => [
+            'title' => 'Who it is for',
+            'description' => 'Opened by staff after checking. Choose Banij when the mistake was ours (packing or fulfilment); the charges then fall on Banij.',
+            'on_behalf_of' => 'On behalf of',
+            'responsible' => 'Responsible',
+        ],
         'title' => 'Request a return or exchange',
         'description' => 'For order :order. Choose what you need and we will tell you what happens next.',
         'back_to_order' => 'Back to the order',

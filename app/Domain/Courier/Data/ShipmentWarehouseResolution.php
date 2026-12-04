@@ -14,10 +14,12 @@ final readonly class ShipmentWarehouseResolution
     /**
      * @param  array<int, int>  $quantities  units per warehouse id
      * @param  bool  $undetermined  some line is held somewhere no warehouse identifies
+     * @param  bool  $noWarehouse  Banij has no warehouse set up at all, so nothing could fall back to one
      */
     public function __construct(
         public array $quantities,
         public bool $undetermined,
+        public bool $noWarehouse = false,
     ) {}
 
     /**
@@ -40,6 +42,11 @@ final readonly class ShipmentWarehouseResolution
      */
     public function refusal(): ?string
     {
+        // Nothing to ship from: say so, rather than ask for a source.
+        if ($this->noWarehouse && $this->undetermined) {
+            return 'no_warehouse';
+        }
+
         if (count($this->quantities) > 1) {
             return 'multiple_warehouses';
         }

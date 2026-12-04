@@ -112,8 +112,8 @@ class RecordManualCourierStatusUpdate
                 // InTransit -> Delivered move (OrderDeliveryStatus has its
                 // own, coarser OutForDelivery step courier tracking has no
                 // equivalent for).
-                if ($deliveryTarget === OrderDeliveryStatus::Delivered
-                    && $order->delivery_status === OrderDeliveryStatus::InTransit) {
+                if (in_array($deliveryTarget, [OrderDeliveryStatus::Delivered, OrderDeliveryStatus::PartiallyDelivered], true)
+                    && in_array($order->delivery_status, [OrderDeliveryStatus::Shipped, OrderDeliveryStatus::InTransit], true)) {
                     $this->advanceDelivery->handle($order, OrderDeliveryStatus::OutForDelivery, $actor);
                     $order->refresh();
                 }
@@ -150,7 +150,9 @@ class RecordManualCourierStatusUpdate
         return match ($to) {
             OrderCourierStatus::PickedUp => OrderDeliveryStatus::Shipped,
             OrderCourierStatus::InTransit => OrderDeliveryStatus::InTransit,
+            OrderCourierStatus::OutForDelivery => OrderDeliveryStatus::OutForDelivery,
             OrderCourierStatus::Delivered => OrderDeliveryStatus::Delivered,
+            OrderCourierStatus::PartiallyDelivered => OrderDeliveryStatus::PartiallyDelivered,
             OrderCourierStatus::FailedDelivery => OrderDeliveryStatus::FailedDelivery,
             OrderCourierStatus::Cancelled => OrderDeliveryStatus::Cancelled,
             default => null,

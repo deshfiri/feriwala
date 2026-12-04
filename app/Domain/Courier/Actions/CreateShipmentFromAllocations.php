@@ -17,7 +17,6 @@ use App\Domain\Order\Actions\AdvanceOrderCourierStatus;
 use App\Domain\Order\Actions\AdvanceOrderDeliveryStatus;
 use App\Domain\Order\Enums\OrderCourierStatus;
 use App\Domain\Order\Enums\OrderDeliveryStatus;
-use App\Domain\Order\Enums\OrderSource;
 use App\Domain\Order\Models\Order;
 use App\Integrations\Courier\CourierManager;
 use App\Models\User;
@@ -128,12 +127,11 @@ class CreateShipmentFromAllocations
                 module: PermissionModule::Courier->value,
             ));
 
-            // After every enclosing transaction commits -- a Steadfast booking
+            // Every booked parcel, shop or wholesale, gets its label by itself:
+            // after every enclosing transaction commits -- a courier booking
             // records its consignment id on this shipment before then -- and
             // apart from it: a label that cannot be issued undoes nothing here.
-            if ($locked->source === OrderSource::Website) {
-                IssueShipmentLabelJob::dispatch($shipment->id)->afterCommit();
-            }
+            IssueShipmentLabelJob::afterBooking($shipment->id);
 
             return $shipment->refresh();
         });

@@ -23,8 +23,4 @@ return [
         'history_url' => 'https://merchant.pathao.com/api/v1/user/success',
     ],
 
-    'bdcourier' => [
-        'url' => 'https://api.bdcourier.com/courier-check',
-    ],
-
 ];

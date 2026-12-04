@@ -64,6 +64,50 @@ describe('the list', function () {
                 ->where('orders.data', fn ($rows) => collect($rows)->firstWhere('id', $wholesale->public_id)['kind'] === 'wholesale'));
     });
 
+    it('separates store orders from wholesale orders, each section with its count', function () {
+        $website = unifiedOrdersWebsiteOrder($this->account);
+        $external = externalStoreRecordOrder($this->store);
+        $wholesale = Order::factory()->create(['business_account_id' => $this->account->id]);
+
+        $this->actingAs($this->owner)
+            ->get(route('orders.index', ['section' => 'store']))
+            ->assertInertia(fn (Assert $page) => $page
+                ->where('filters.section', 'store')
+                ->where('section_counts', ['all' => 3, 'store' => 2, 'wholesale' => 1])
+                ->has('orders.data', 2)
+                ->where('orders.data', fn ($rows) => collect($rows)->pluck('id')->sort()->values()->all() === collect([$website->public_id, $external->public_id])->sort()->values()->all()));
+
+        $this->actingAs($this->owner)
+            ->get(route('orders.index', ['section' => 'wholesale']))
+            ->assertInertia(fn (Assert $page) => $page
+                ->has('orders.data', 1)
+                ->where('orders.data.0.id', $wholesale->public_id));
+
+        // An unknown section shows both.
+        $this->actingAs($this->owner)
+            ->get(route('orders.index', ['section' => 'everything']))
+            ->assertInertia(fn (Assert $page) => $page
+                ->where('filters.section', null)
+                ->has('orders.data', 3));
+    });
+
+    it('shows and filters an order of Banij\'s by its stage, the same words the admin list uses', function () {
+        $website = unifiedOrdersWebsiteOrder($this->account);
+        $wholesale = Order::factory()->create(['business_account_id' => $this->account->id]);
+
+        $this->actingAs($this->owner)
+            ->get(route('orders.index'))
+            ->assertInertia(fn (Assert $page) => $page
+                ->where('orders.data', fn ($rows) => collect($rows)->firstWhere('id', $website->public_id)['stage'] === $website->refresh()->stage->value
+                    && collect($rows)->firstWhere('id', $website->public_id)['status_label'] === $website->stage->label()));
+
+        $this->actingAs($this->owner)
+            ->get(route('orders.index', ['status' => $wholesale->refresh()->stage->value]))
+            ->assertInertia(fn (Assert $page) => $page
+                ->where('orders.data', fn ($rows) => collect($rows)->pluck('id')->contains($wholesale->public_id)
+                    && collect($rows)->every(fn ($row) => $row['stage'] === $wholesale->stage->value)));
+    });
+
     it('shows no other business\'s orders, of any kind', function () {
         $other = externalStoreAccount();
         unifiedOrdersWebsiteOrder($other);

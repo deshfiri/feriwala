@@ -74,6 +74,8 @@ export type BusinessOrderRow = {
     payment_label: string | null;
     payment_tone: StatusTone;
     status: string;
+    /** The order's stage (D50); null for an external store's order, which keeps its own status. */
+    stage: string | null;
     status_label: string;
     status_tone: StatusTone;
     fulfillment: { label: string; tone: StatusTone } | null;

@@ -252,19 +252,19 @@ return [
         ],
         'courier.staff.booking_failed' => [
             'title' => 'Courier booking failed',
-            'description' => 'Steadfast did not take a parcel. Open the order to see why and try again.',
+            'description' => 'The courier did not take a parcel. Open the order to see why and try again.',
         ],
         'courier.staff.booking_uncertain' => [
             'title' => 'Courier booking outcome unknown',
-            'description' => 'Steadfast did not give a clear answer. Check the booking before trying again.',
+            'description' => 'The courier did not give a clear answer. Check the booking before trying again.',
         ],
         'courier.staff.status_review' => [
             'title' => 'A parcel needs review',
-            'description' => 'Steadfast reported something that needs a person to look.',
+            'description' => 'The courier reported something that needs a person to look.',
         ],
         'courier.staff.status_unknown' => [
             'title' => 'Unrecognised courier status',
-            'description' => 'Steadfast sent a status Banij does not know. Nothing was changed.',
+            'description' => 'The courier sent a status Banij does not know. Nothing was changed.',
         ],
         'courier.staff.label_blocked' => [
             'title' => 'Shipping label needs review',
@@ -281,6 +281,14 @@ return [
         'courier.partner.in_transit' => [
             'title' => 'Parcel in transit',
             'description' => 'Your order is on its way.',
+        ],
+        'courier.partner.out_for_delivery' => [
+            'title' => 'Out for delivery',
+            'description' => 'The rider has your order and is delivering it today.',
+        ],
+        'courier.partner.partially_delivered' => [
+            'title' => 'Partly delivered',
+            'description' => 'The customer kept part of the order; the rest is coming back.',
         ],
         'courier.partner.delivered' => [
             'title' => 'Parcel delivered',

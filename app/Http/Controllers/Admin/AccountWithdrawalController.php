@@ -9,8 +9,10 @@ use App\Domain\Withdrawal\Enums\AccountWithdrawalStatus;
 use App\Domain\Withdrawal\Exceptions\AccountWithdrawalRefused;
 use App\Domain\Withdrawal\Models\AccountWithdrawal;
 use App\Domain\Withdrawal\Policies\AccountWithdrawalPolicy;
+use App\Domain\Withdrawal\Queries\WithdrawalPayoutDetails;
 use App\Http\Controllers\Controller;
 use App\Models\User;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Gate;
@@ -87,6 +89,26 @@ class AccountWithdrawalController extends Controller
             ],
             'password_confirmed' => time() - (int) $request->session()->get('auth.password_confirmed_at', 0) < (int) config('auth.password_timeout', 10800),
         ]);
+    }
+
+    /**
+     * The full account to transfer to, for staff paying this withdrawal. JSON,
+     * never cached or stored; each look is audited ({@see WithdrawalPayoutDetails}).
+     */
+    public function payoutDetails(Request $request, AccountWithdrawal $withdrawal, WithdrawalPayoutDetails $details): JsonResponse
+    {
+        Gate::authorize('releasePayment', $withdrawal);
+
+        /** @var User $user */
+        $user = $request->user();
+        $account = $details->handle($withdrawal, $user);
+
+        if ($account === null) {
+            return response()->json(['message' => __('withdrawal.admin.details_unavailable')], 409)
+                ->header('Cache-Control', 'no-store, private');
+        }
+
+        return response()->json(['account' => $account])->header('Cache-Control', 'no-store, private');
     }
 
     public function approve(Request $request, AccountWithdrawal $withdrawal, AdvanceAccountWithdrawalStatus $advance): RedirectResponse

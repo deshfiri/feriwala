@@ -1,4 +1,4 @@
-import { Head, Link, router } from '@inertiajs/react';
+import { Form, Head, Link, router } from '@inertiajs/react';
 import {
     ArrowLeftRight,
     Banknote,
@@ -10,6 +10,9 @@ import {
 import { useState } from 'react';
 import PaymentGatewayController from '@/actions/App/Http/Controllers/Admin/PaymentGatewayController';
 import StorefrontPaymentHubController from '@/actions/App/Http/Controllers/Admin/StorefrontPaymentHubController';
+import SubmitButton from '@/components/forms/submit-button';
+import GatewayName from '@/components/gateway-name';
+import GatewayKeysForm from '@/components/payment/gateway-keys-form';
 import InputError from '@/components/input-error';
 import MoneyAmount from '@/components/money-amount';
 import Notice from '@/components/notice';
@@ -26,11 +29,7 @@ import { useConfirm } from '@/hooks/use-confirm';
 import { useTranslation } from '@/hooks/use-translation';
 import type { Money } from '@/lib/money';
 import type { StatusTone } from '@/lib/status';
-import {
-    exchangeRates,
-    index as gatewaysIndex,
-    switches,
-} from '@/routes/admin/gateways';
+import { exchangeRates, switches } from '@/routes/admin/gateways';
 import { index as paymentsIndex } from '@/routes/admin/payments';
 import { settings } from '@/routes/admin';
 
@@ -46,6 +45,9 @@ export type GatewaySwitchRow = {
     is_available: boolean;
     is_sandbox: boolean | null;
     missing_configuration: string[];
+    /** The keys this gateway needs, by name; never their values. */
+    required_configuration?: string[];
+    can_test_connection?: boolean;
     /** Settled payments through this gateway, one figure per currency. */
     received: Money[];
     payments: number;
@@ -63,6 +65,10 @@ type Props = {
     gateways: GatewaySwitchRow[];
     summary: PaymentSwitchSummary;
     can: { manage: boolean };
+    /** Live and test, for each gateway's keys. */
+    modes?: string[];
+    /** The gateway every new payment goes through, or null: the payer chooses. */
+    default_gateway?: string | null;
     /** The partner storefront payment hub (D41). */
     storefront_hub?: StorefrontPaymentHub;
 };
@@ -105,6 +111,8 @@ export default function PaymentSwitches({
     gateways,
     summary,
     can,
+    default_gateway: defaultGateway = null,
+    modes = ['sandbox', 'live'],
     storefront_hub: storefrontHub,
 }: Props) {
     const { t } = useTranslation();
@@ -114,6 +122,8 @@ export default function PaymentSwitches({
         (gateway) => gateway.currencies && !gateway.currencies.includes('BDT'),
     );
     const [pending, setPending] = useState<string | null>(null);
+    // The gateway whose keys are open for editing, in its own row.
+    const [editing, setEditing] = useState<string | null>(null);
     const [failure, setFailure] = useState<{
         gateway: string;
         message: string;
@@ -231,15 +241,6 @@ export default function PaymentSwitches({
                                     </Link>
                                 </Button>
                             )}
-                            <Button asChild variant="outline">
-                                <Link href={gatewaysIndex()} prefetch>
-                                    <KeyRound
-                                        aria-hidden="true"
-                                        className="size-4"
-                                    />
-                                    {t('gateways.switches.credentials')}
-                                </Link>
-                            </Button>
                         </>
                     }
                 />
@@ -290,6 +291,12 @@ export default function PaymentSwitches({
                     />
                 </StatCardGrid>
 
+                <DefaultGatewayCard
+                    gateways={gateways}
+                    chosen={defaultGateway}
+                    canManage={can.manage}
+                />
+
                 {storefrontHub && (
                     <StorefrontPaymentHubCard
                         hub={storefrontHub}
@@ -308,57 +315,114 @@ export default function PaymentSwitches({
                             <li
                                 key={gateway.name}
                                 data-test={`gateway-row-${gateway.name}`}
-                                className="flex flex-wrap items-center gap-x-4 gap-y-2 px-6 py-4"
+                                className="px-6 py-4"
                             >
-                                <div className="min-w-0 flex-1 space-y-1">
-                                    <div className="flex flex-wrap items-center gap-2">
-                                        <p className="font-medium">
-                                            {gateway.label}
+                                <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+                                    <div className="min-w-0 flex-1 space-y-1">
+                                        <div className="flex flex-wrap items-center gap-2">
+                                            <GatewayName
+                                                name={gateway.name}
+                                                label={gateway.label.toUpperCase()}
+                                                className="h-6"
+                                            />
+                                            {/* Label carries the state, never colour alone (§33.9). */}
+                                            <StatusPill
+                                                tone={state(gateway).tone}
+                                                label={state(gateway).label}
+                                            />
+                                            {gateway.name ===
+                                                defaultGateway && (
+                                                <StatusPill
+                                                    tone="info"
+                                                    label={t(
+                                                        'gateways.default.badge',
+                                                    )}
+                                                />
+                                            )}
+                                        </div>
+                                        <p className="text-muted-foreground text-sm">
+                                            {reason(gateway)}
                                         </p>
-                                        {/* Label carries the state, never colour alone (§33.9). */}
-                                        <StatusPill
-                                            tone={state(gateway).tone}
-                                            label={state(gateway).label}
+                                        {failure?.gateway === gateway.name && (
+                                            <InputError
+                                                message={failure.message}
+                                            />
+                                        )}
+                                    </div>
+
+                                    <div
+                                        className="min-w-36 text-left sm:text-right"
+                                        data-test={`gateway-received-${gateway.name}`}
+                                    >
+                                        <p className="text-muted-foreground text-xs">
+                                            {t(
+                                                'gateways.switches.row.received',
+                                            )}
+                                        </p>
+                                        <ReceivedAmounts
+                                            amounts={gateway.received}
+                                        />
+                                        <p className="text-muted-foreground text-xs">
+                                            {t(
+                                                'gateways.switches.row.payments',
+                                                {
+                                                    count: gateway.payments,
+                                                },
+                                            )}
+                                            {gateway.last_paid_at &&
+                                                ` · ${t('gateways.switches.row.last_paid', { date: gateway.last_paid_at })}`}
+                                        </p>
+                                    </div>
+
+                                    {can.manage && gateway.is_implemented && (
+                                        <Button
+                                            type="button"
+                                            size="sm"
+                                            variant="outline"
+                                            aria-expanded={
+                                                editing === gateway.name
+                                            }
+                                            onClick={() =>
+                                                setEditing(
+                                                    editing === gateway.name
+                                                        ? null
+                                                        : gateway.name,
+                                                )
+                                            }
+                                            data-test={`gateway-keys-${gateway.name}`}
+                                        >
+                                            <KeyRound
+                                                aria-hidden="true"
+                                                className="size-4"
+                                            />
+                                            {editing === gateway.name
+                                                ? t('common.actions.cancel')
+                                                : t('gateways.switches.keys')}
+                                        </Button>
+                                    )}
+
+                                    <ToggleSwitch
+                                        checked={gateway.is_enabled}
+                                        onCheckedChange={(enabled) =>
+                                            void toggle(gateway, enabled)
+                                        }
+                                        label={t('gateways.switches.toggle', {
+                                            gateway: gateway.label,
+                                        })}
+                                        disabled={!isSwitchable(gateway)}
+                                        busy={pending === gateway.name}
+                                    />
+                                </div>
+
+                                {editing === gateway.name && (
+                                    <div className="bg-muted/30 mt-4 rounded-lg border p-4">
+                                        <GatewayKeysForm
+                                            gateway={gateway}
+                                            modes={modes}
+                                            onSaved={() => setEditing(null)}
                                         />
                                     </div>
-                                    <p className="text-muted-foreground text-sm">
-                                        {reason(gateway)}
-                                    </p>
-                                    {failure?.gateway === gateway.name && (
-                                        <InputError message={failure.message} />
-                                    )}
-                                </div>
-
-                                <div
-                                    className="min-w-36 text-left sm:text-right"
-                                    data-test={`gateway-received-${gateway.name}`}
-                                >
-                                    <p className="text-muted-foreground text-xs">
-                                        {t('gateways.switches.row.received')}
-                                    </p>
-                                    <ReceivedAmounts
-                                        amounts={gateway.received}
-                                    />
-                                    <p className="text-muted-foreground text-xs">
-                                        {t('gateways.switches.row.payments', {
-                                            count: gateway.payments,
-                                        })}
-                                        {gateway.last_paid_at &&
-                                            ` · ${t('gateways.switches.row.last_paid', { date: gateway.last_paid_at })}`}
-                                    </p>
-                                </div>
-
-                                <ToggleSwitch
-                                    checked={gateway.is_enabled}
-                                    onCheckedChange={(enabled) =>
-                                        void toggle(gateway, enabled)
-                                    }
-                                    label={t('gateways.switches.toggle', {
-                                        gateway: gateway.label,
-                                    })}
-                                    disabled={!isSwitchable(gateway)}
-                                    busy={pending === gateway.name}
-                                />
+                                )}
                             </li>
                         ))}
                     </ul>
@@ -374,3 +438,135 @@ PaymentSwitches.layout = {
         { title: 'nav.payments', href: switches() },
     ],
 };
+
+/**
+ * The gateway every new payment goes through, chosen like the default
+ * courier. "No default" leaves the payer to choose, as before. Only a
+ * gateway that can take payments now can be picked.
+ */
+function DefaultGatewayCard({
+    gateways,
+    chosen,
+    canManage,
+}: {
+    gateways: GatewaySwitchRow[];
+    chosen: string | null;
+    canManage: boolean;
+}) {
+    const { t } = useTranslation();
+    const chosenRow = gateways.find((gateway) => gateway.name === chosen);
+    const option =
+        'has-[:checked]:border-primary has-[:checked]:bg-primary/5 flex items-start gap-3 rounded-lg border p-3 text-sm';
+
+    return (
+        <SectionCard
+            title={t('gateways.default.title')}
+            description={t('gateways.default.hint')}
+        >
+            <Form
+                {...PaymentGatewayController.makeDefault.form()}
+                options={{ preserveScroll: true }}
+                className="space-y-4"
+            >
+                {({ errors, processing }) => (
+                    <>
+                        {chosenRow && !chosenRow.is_available && (
+                            <Notice tone="warning">
+                                {t('gateways.default.not_ready_now')}
+                            </Notice>
+                        )}
+
+                        <div
+                            role="radiogroup"
+                            aria-label={t('gateways.default.title')}
+                            className="grid gap-2 sm:grid-cols-2"
+                        >
+                            {gateways
+                                .filter((gateway) => gateway.is_implemented)
+                                .map((gateway) => (
+                                    <label
+                                        key={gateway.name}
+                                        className={`${option} ${
+                                            gateway.is_available && canManage
+                                                ? 'cursor-pointer'
+                                                : 'cursor-not-allowed opacity-60'
+                                        }`}
+                                    >
+                                        <input
+                                            type="radio"
+                                            name="gateway"
+                                            value={gateway.name}
+                                            defaultChecked={
+                                                gateway.name === chosen
+                                            }
+                                            disabled={
+                                                !canManage ||
+                                                (!gateway.is_available &&
+                                                    gateway.name !== chosen)
+                                            }
+                                            className="mt-0.5"
+                                        />
+                                        <span className="flex-1 space-y-1">
+                                            <span className="flex h-7 items-center">
+                                                <GatewayName
+                                                    name={gateway.name}
+                                                    label={gateway.label.toUpperCase()}
+                                                    className="h-7"
+                                                />
+                                            </span>
+                                            {!gateway.is_available && (
+                                                <span className="text-muted-foreground block text-xs">
+                                                    {t(
+                                                        gateway.is_configured
+                                                            ? 'gateways.state.disabled'
+                                                            : 'gateways.state.not_configured',
+                                                    )}
+                                                </span>
+                                            )}
+                                        </span>
+                                    </label>
+                                ))}
+
+                            <label
+                                className={`${option} sm:col-span-2 ${
+                                    canManage
+                                        ? 'cursor-pointer'
+                                        : 'cursor-not-allowed opacity-60'
+                                }`}
+                            >
+                                <input
+                                    type="radio"
+                                    name="gateway"
+                                    value=""
+                                    defaultChecked={chosen === null}
+                                    disabled={!canManage}
+                                    className="mt-0.5"
+                                />
+                                <span className="flex-1">
+                                    <span className="block font-medium">
+                                        {t('gateways.default.none')}
+                                    </span>
+                                    <span className="text-muted-foreground block text-xs">
+                                        {t('gateways.default.none_hint')}
+                                    </span>
+                                </span>
+                            </label>
+                        </div>
+
+                        <p className="text-muted-foreground text-xs">
+                            {t('gateways.default.fallback_note')}
+                        </p>
+
+                        <InputError message={errors.gateway} />
+
+                        {canManage && (
+                            <SubmitButton size="sm" processing={processing}>
+                                {t('gateways.default.save')}
+                            </SubmitButton>
+                        )}
+                    </>
+                )}
+            </Form>
+        </SectionCard>
+    );
+}

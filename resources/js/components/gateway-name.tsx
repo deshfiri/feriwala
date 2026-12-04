@@ -28,7 +28,7 @@ export default function GatewayName({
     const logo = GATEWAY_LOGOS[name];
 
     if (!logo || failed) {
-        return <span className="font-medium">{label}</span>;
+        return <span className="font-medium uppercase">{label}</span>;
     }
 
     return (

@@ -14,10 +14,10 @@ use App\Domain\Courier\Models\Shipment;
 use App\Domain\Courier\Queries\ResolveShipmentWarehouse;
 use App\Domain\Courier\Queries\SteadfastOrderRequestBuilder;
 use App\Domain\Notification\Actions\AnnounceCourierEvent;
+use App\Domain\Order\DispatchGate;
 use App\Domain\Order\Enums\OrderCourierStatus;
 use App\Domain\Order\Enums\OrderDeliveryStatus;
 use App\Domain\Order\Enums\OrderSource;
-use App\Domain\Order\Enums\StoreOrderStep;
 use App\Domain\Order\Models\Order;
 use App\Integrations\Courier\CourierManager;
 use App\Integrations\Courier\Steadfast\SteadfastClient;
@@ -111,40 +111,7 @@ class BookSteadfastShipment
             /** @var Order $locked */
             $locked = Order::query()->lockForUpdate()->findOrFail($order->id);
 
-            /** @var CourierBookingAttempt|null $live */
-            $live = CourierBookingAttempt::query()
-                ->where('order_id', $locked->id)
-                ->whereIn('status', [CourierBookingStatus::Pending->value, CourierBookingStatus::Booked->value, CourierBookingStatus::Uncertain->value])
-                ->first();
-
-            if ($live !== null) {
-                throw CourierBookingRefused::because(match ($live->status) {
-                    CourierBookingStatus::Uncertain => 'needs_reconciliation',
-                    CourierBookingStatus::Booked => 'already_booked',
-                    default => 'already_in_progress',
-                });
-            }
-
-            // A Store Order's courier and delivery start only once it is Dispatched
-            // (the shared shipment action enforces this too, but only *after* the
-            // call -- a parcel booked and then unrecordable is what this prevents).
-            // Booking never dispatches: Dispatch is the step that consumes stock.
-            if ($locked->source === OrderSource::Website && ! StoreOrderStep::hasDispatched($locked->status)) {
-                throw CourierBookingRefused::because('not_dispatched');
-            }
-
-            $hasShipment = Shipment::query()
-                ->where('order_id', $locked->id)
-                ->where('status', '!=', OrderCourierStatus::Cancelled->value)
-                ->exists();
-
-            // Checked before the call: a parcel booked with Steadfast that Banij
-            // then cannot record is the failure this whole sequence exists to avoid.
-            if ($hasShipment
-                || ! $locked->canTransitionTo(OrderCourierStatus::Assigned, 'courier_status')
-                || ! $locked->canTransitionTo(OrderDeliveryStatus::CourierAssigned, 'delivery_status')) {
-                throw CourierBookingRefused::because('order_not_ready');
-            }
+            $this->refuseUnlessBookable($locked);
 
             // One parcel leaves from one Banij warehouse. An order whose stock is
             // spread over several, or held where no warehouse is recorded, is
@@ -182,6 +149,50 @@ class BookSteadfastShipment
 
             return [$attempt, $request];
         });
+    }
+
+    /**
+     * The checks every courier booking makes on the locked order before any
+     * attempt exists or any call is made.
+     *
+     * @throws CourierBookingRefused
+     */
+    protected function refuseUnlessBookable(Order $locked): void
+    {
+        /** @var CourierBookingAttempt|null $live */
+        $live = CourierBookingAttempt::query()
+            ->where('order_id', $locked->id)
+            ->whereIn('status', [CourierBookingStatus::Pending->value, CourierBookingStatus::Booked->value, CourierBookingStatus::Uncertain->value])
+            ->first();
+
+        if ($live !== null) {
+            throw CourierBookingRefused::because(match ($live->status) {
+                CourierBookingStatus::Uncertain => 'needs_reconciliation',
+                CourierBookingStatus::Booked => 'already_booked',
+                default => 'already_in_progress',
+            });
+        }
+
+        // A courier is booked once the order is Processing (D50) — the shared
+        // shipment action enforces this too, but only *after* the call: a parcel
+        // booked and then unrecordable is what this prevents. Booking never
+        // dispatches: Dispatch is the step that consumes stock.
+        if ($locked->source === OrderSource::Website && ! app(DispatchGate::class)->mayBook($locked)) {
+            throw CourierBookingRefused::because('not_dispatched');
+        }
+
+        $hasShipment = Shipment::query()
+            ->where('order_id', $locked->id)
+            ->where('status', '!=', OrderCourierStatus::Cancelled->value)
+            ->exists();
+
+        // Checked before the call: a parcel booked with Steadfast that Banij
+        // then cannot record is the failure this whole sequence exists to avoid.
+        if ($hasShipment
+            || ! $locked->canTransitionTo(OrderCourierStatus::Assigned, 'courier_status')
+            || ! $locked->canTransitionTo(OrderDeliveryStatus::CourierAssigned, 'delivery_status')) {
+            throw CourierBookingRefused::because('order_not_ready');
+        }
     }
 
     protected function recordFailure(CourierBookingAttempt $attempt, User $actor, SteadfastException $exception): CourierBookingAttempt

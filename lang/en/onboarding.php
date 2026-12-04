@@ -63,6 +63,9 @@ return [
         'country' => 'Country code',
         'number' => 'Mobile number',
         'help' => 'Choose the country, then enter the number without the country code.',
+        'invalid' => 'Enter a valid :country mobile number, like :example.',
+        'search_country' => 'Search country or code',
+        'no_country' => 'No country found.',
     ],
 
     'details' => [

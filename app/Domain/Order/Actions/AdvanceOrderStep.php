@@ -2,6 +2,7 @@
 
 namespace App\Domain\Order\Actions;
 
+use App\Domain\Order\DispatchGate;
 use App\Domain\Order\Enums\OrderDeliveryStatus;
 use App\Domain\Order\Enums\OrderFulfillmentStatus;
 use App\Domain\Order\Enums\OrderSource;
@@ -32,6 +33,7 @@ class AdvanceOrderStep
         protected AdvanceOrderFulfilmentStatus $fulfilment,
         protected AdvanceOrderDeliveryStatus $delivery,
         protected DatabaseManager $database,
+        protected DispatchGate $gate,
     ) {}
 
     /**
@@ -50,12 +52,22 @@ class AdvanceOrderStep
             $locked = Order::query()->lockForUpdate()->findOrFail($order->id);
             $next = self::nextFor($locked);
 
+            // "Start packing" from an older screen is taken as the packing it now belongs to (D50).
+            if ($action === OrderStepAction::StartPacking && $next === OrderStepAction::MarkPacked) {
+                $action = OrderStepAction::MarkPacked;
+            }
+
             if ($next !== $action) {
                 if (self::reached($locked, $action)) {
                     return false;
                 }
 
                 throw StoreOrderRefused::wrongStep($action->label(), $locked->status->value);
+            }
+
+            // Nothing moves into Processing, is packed, or leaves without its booked, labelled parcel (D50).
+            if (in_array($action, [OrderStepAction::StartProcessing, OrderStepAction::MarkPacked, OrderStepAction::Dispatch], true) && ! $this->gate->hasLabel($locked)) {
+                throw StoreOrderRefused::labelFirst();
             }
 
             try {
@@ -90,7 +102,8 @@ class AdvanceOrderStep
         }
 
         foreach (OrderStepAction::cases() as $action) {
-            if (self::reached($order, $action)) {
+            // Packing is part of Processing (D50): "Mark packed" follows straight on.
+            if ($action === OrderStepAction::StartPacking || self::reached($order, $action)) {
                 continue;
             }
 

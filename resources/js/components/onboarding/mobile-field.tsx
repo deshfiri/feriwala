@@ -1,14 +1,14 @@
 import FormField from '@/components/forms/form-field';
-import NativeSelect from '@/components/forms/native-select';
-import { Input } from '@/components/ui/input';
+import PhoneField from '@/components/forms/phone-field';
+import type { DiallingCode } from '@/components/forms/phone-field';
 import { useTranslation } from '@/hooks/use-translation';
 
-export type DiallingCode = { value: string; label: string; code: string };
+export type { DiallingCode };
 
 /**
  * A mobile number from any country (D39): the country picks the calling code,
- * the number is typed without it. The server turns the two into E.164 and is
- * the only judge of whether they make a valid number.
+ * the number is typed without it. The server turns the two into E.164 and has
+ * the last word.
  */
 export default function MobileField({
     label,
@@ -34,7 +34,6 @@ export default function MobileField({
     namePrefix?: string;
 }) {
     const { t } = useTranslation();
-    const selected = countries.find((option) => option.value === country);
 
     return (
         <FormField
@@ -44,50 +43,17 @@ export default function MobileField({
             required
         >
             {(props) => (
-                <div className="grid grid-cols-[minmax(0,10rem)_minmax(0,1fr)] gap-2">
-                    <NativeSelect
-                        name={`${namePrefix}_country`}
-                        aria-label={t('onboarding.mobile.country')}
-                        value={country}
-                        disabled={disabled}
-                        onChange={(event) =>
-                            onCountryChange(event.target.value)
-                        }
-                    >
-                        {countries.map((option) => (
-                            <option key={option.value} value={option.value}>
-                                {option.label}
-                            </option>
-                        ))}
-                    </NativeSelect>
-                    <div className="relative">
-                        {selected && (
-                            <span className="text-muted-foreground pointer-events-none absolute top-1/2 left-3 -translate-y-1/2 text-sm tabular-nums">
-                                +{selected.code}
-                            </span>
-                        )}
-                        <Input
-                            {...props}
-                            name={`${namePrefix}_number`}
-                            type="tel"
-                            inputMode="tel"
-                            autoComplete="tel-national"
-                            value={number}
-                            disabled={disabled}
-                            onChange={(event) =>
-                                onNumberChange(event.target.value)
-                            }
-                            aria-label={t('onboarding.mobile.number')}
-                            style={
-                                selected
-                                    ? {
-                                          paddingLeft: `${selected.code.length + 2.2}ch`,
-                                      }
-                                    : undefined
-                            }
-                        />
-                    </div>
-                </div>
+                <PhoneField
+                    {...props}
+                    name={`${namePrefix}_number`}
+                    codes={countries}
+                    country={country}
+                    number={number}
+                    onCountryChange={onCountryChange}
+                    onNumberChange={onNumberChange}
+                    hideMessage={error !== undefined}
+                    disabled={disabled}
+                />
             )}
         </FormField>
     );

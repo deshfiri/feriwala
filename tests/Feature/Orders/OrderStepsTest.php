@@ -36,6 +36,11 @@ it('takes an order from Pending to Delivered with one button at a time', functio
             ->where('order_steps.can.advance', true));
 
     foreach (OrderStepAction::cases() as $action) {
+        // Processing waits for the booked, labelled parcel (D50): "Move to Processing" books it.
+        if ($action === OrderStepAction::StartProcessing) {
+            testLabelledParcel($this->order);
+        }
+
         orderStep($this, $action)->assertSessionHasNoErrors();
         expect(AdvanceOrderStep::reached($this->order->refresh(), $action))->toBeTrue();
     }
@@ -51,9 +56,25 @@ it('takes an order from Pending to Delivered with one button at a time', functio
     $this->get(route('admin.orders.show', $this->order->public_id))
         ->assertInertia(fn (Assert $page) => $page
             ->where('order_steps.timeline.next_action', null)
-            ->where('order_steps.timeline.steps.7.key', 'delivered')
-            ->where('order_steps.timeline.steps.7.state', 'current')
-            ->where('order_steps.timeline.steps.3.state', 'done'));
+            // Seven steps: no separate Packing step (D50).
+            ->where('order_steps.timeline.steps.6.key', 'delivered')
+            ->where('order_steps.timeline.steps.6.state', 'current')
+            ->where('order_steps.timeline.steps.3.state', 'done')
+            ->where('order_steps.timeline.steps', fn ($steps) => ! collect($steps)->pluck('key')->contains('packing'))
+            ->where('order_steps.timeline.booking', ['may_book' => true, 'has_label' => true]));
+});
+
+it('refuses to move the order to Processing until its parcel is booked and labelled', function () {
+    orderStep($this, OrderStepAction::Confirm)->assertSessionHasNoErrors();
+
+    orderStep($this, OrderStepAction::StartProcessing)->assertSessionHasErrors();
+    expect($this->order->refresh()->fulfillment_status)->toBe(OrderFulfillmentStatus::SourceAllocationPending);
+
+    testLabelledParcel($this->order);
+
+    orderStep($this, OrderStepAction::StartProcessing)->assertSessionHasNoErrors();
+    orderStep($this, OrderStepAction::MarkPacked)->assertSessionHasNoErrors();
+    expect($this->order->refresh()->fulfillment_status)->toBe(OrderFulfillmentStatus::ReadyForDispatch);
 });
 
 it('takes only the next step, and answers the same step twice without moving again', function () {

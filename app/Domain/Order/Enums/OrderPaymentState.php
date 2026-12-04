@@ -56,6 +56,40 @@ enum OrderPaymentState: string
         return $state;
     }
 
+    /**
+     * The same reading as {@see self::forOrder()}, as a SQL expression over an
+     * `orders` row aliased `$order` left-joined to its `payments` row aliased
+     * `$payment` — so a list can filter and count by it in the database.
+     *
+     * The aliases are the caller's own identifiers, never request input.
+     *
+     * @param  literal-string  $order
+     * @param  literal-string  $payment
+     * @return literal-string
+     */
+    public static function sql(string $order = 'o', string $payment = 'p'): string
+    {
+        return <<<SQL
+            CASE
+                WHEN {$payment}.status IN ('draft', 'initiated', 'pending')
+                    AND {$payment}.gateway IS NULL
+                    AND {$order}.source = 'website'
+                    AND ({$order}.delivery_status = 'delivered' OR {$order}.status IN ('delivered', 'completed'))
+                THEN 'paid'
+            ELSE CASE {$payment}.status
+                WHEN 'draft' THEN 'awaiting'
+                WHEN 'initiated' THEN 'awaiting'
+                WHEN 'pending' THEN 'confirming'
+                WHEN 'paid' THEN 'paid'
+                WHEN 'failed' THEN 'failed'
+                WHEN 'cancelled' THEN 'cancelled'
+                WHEN 'reconciliation_required' THEN 'reconciliation'
+                WHEN 'refunded' THEN 'refunded'
+                WHEN 'partially_refunded' THEN 'refunded'
+            END END
+        SQL;
+    }
+
     protected static function deliveredToCustomer(Order $order): bool
     {
         return $order->delivery_status === OrderDeliveryStatus::Delivered

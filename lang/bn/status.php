@@ -76,6 +76,23 @@ return [
         'cancelled' => 'বাতিল',
     ],
 
+    // The one status everybody sees for an order (D50).
+    'order_stage' => [
+        'pending' => 'অপেক্ষমাণ',
+        'confirmed' => 'নিশ্চিত',
+        'processing' => 'প্রক্রিয়াধীন',
+        'packed' => 'প্যাক করা হয়েছে',
+        'shipped' => 'পাঠানো হয়েছে',
+        'out_for_delivery' => 'ডেলিভারির পথে',
+        'delivered' => 'ডেলিভারি হয়েছে',
+        'on_hold' => 'স্থগিত',
+        'cancelled' => 'বাতিল',
+        'delivery_failed' => 'ডেলিভারি ব্যর্থ',
+        'partially_delivered' => 'আংশিক ডেলিভারি',
+        'returned' => 'ফেরত এসেছে',
+        'exchange_requested' => 'এক্সচেঞ্জের অনুরোধ',
+        'exchanged' => 'এক্সচেঞ্জ সম্পন্ন',
+    ],
     'order_delivery' => [
         'not_shipped' => 'পাঠানো হয়নি',
         'courier_assigned' => 'কুরিয়ার নির্ধারিত',
@@ -89,6 +106,7 @@ return [
         'refunded' => 'অর্থ ফেরত দেওয়া হয়েছে',
         'on_hold' => 'স্থগিত রাখা হয়েছে',
         'cancelled' => 'বাতিল',
+        'partially_delivered' => 'আংশিক ডেলিভারি',
     ],
 
     'order_courier' => [
@@ -101,6 +119,8 @@ return [
         'failed_delivery' => 'সরবরাহ ব্যর্থ',
         'returned_to_origin' => 'উৎসে ফেরত পাঠানো হয়েছে',
         'cancelled' => 'বাতিল',
+        'out_for_delivery' => 'ডেলিভারির পথে',
+        'partially_delivered' => 'আংশিক ডেলিভারি',
     ],
 
     'payment' => [

@@ -25,6 +25,7 @@ export default function SectionCard({
     title,
     description,
     actions,
+    leading,
     footer,
     tone = 'default',
     headingLevel: Heading = 'h2',
@@ -36,6 +37,8 @@ export default function SectionCard({
     description?: string;
     /** Controls belonging to this section, shown beside its title. */
     actions?: ReactNode;
+    /** Shown before the title: a logo or an icon. */
+    leading?: ReactNode;
     footer?: ReactNode;
     tone?: 'default' | 'destructive';
     headingLevel?: 'h2' | 'h3';
@@ -43,7 +46,7 @@ export default function SectionCard({
     className?: string;
     children: ReactNode;
 }) {
-    const hasHeader = Boolean(title || description || actions);
+    const hasHeader = Boolean(title || description || actions || leading);
 
     return (
         <Card
@@ -61,6 +64,11 @@ export default function SectionCard({
                             'border-b-danger/25 bg-danger-subtle/60',
                     )}
                 >
+                    {leading && (
+                        <div className="flex shrink-0 items-center self-center">
+                            {leading}
+                        </div>
+                    )}
                     <div className="min-w-0 flex-1 space-y-1">
                         {title && (
                             <Heading

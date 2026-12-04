@@ -7,6 +7,7 @@ import InputError from '@/components/input-error';
 import MoneyAmount from '@/components/money-amount';
 import PageContainer from '@/components/page-container';
 import PageHeader from '@/components/page-header';
+import PayoutAccountDetails from '@/components/withdrawal/payout-account-details';
 import SectionCard from '@/components/section-card';
 import StatusPill from '@/components/status-pill';
 import { Button } from '@/components/ui/button';
@@ -171,6 +172,16 @@ export default function AdminAccountWithdrawalShow({
                             </div>
                         </dl>
                     )}
+
+                    {can.release_payment &&
+                        (withdrawal.status === 'approved' ||
+                            withdrawal.status === 'processing') && (
+                            <PayoutAccountDetails
+                                url={AccountWithdrawalController.payoutDetails.url(
+                                    withdrawal.id,
+                                )}
+                            />
+                        )}
 
                     {withdrawal.external_reference && (
                         <p className="text-muted-foreground mt-2 text-xs">

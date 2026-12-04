@@ -148,6 +148,13 @@ export function useTableQuery({
         [visit],
     );
 
+    /** Several filters in one request — a tab that also clears a status, say. */
+    const setFilters = useCallback(
+        (values: Record<string, QueryValue>) =>
+            visit({ ...values, page: undefined }),
+        [visit],
+    );
+
     const goToPage = useCallback((page: number) => visit({ page }), [visit]);
 
     const clearAll = useCallback(() => {
@@ -169,6 +176,7 @@ export function useTableQuery({
         sort: currentSort,
         toggleSort,
         setFilter,
+        setFilters,
         goToPage,
         clearAll,
         getFilter: (key: string) => params.get(key) ?? undefined,
