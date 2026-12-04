@@ -5,8 +5,8 @@ namespace App\Domain\Risk\Courier;
 use App\Domain\Settings\SettingsRepository;
 
 /**
- * Which courier services are asked about customers, and the details Banij signs
- * in with (D47). The details are encrypted in settings and never shown again.
+ * Which courier services are asked about customers (D47). Their keys are the
+ * ones parcels are booked with, saved under Settings → Couriers.
  */
 class CourierHistorySettings
 {
@@ -14,14 +14,8 @@ class CourierHistorySettings
 
     public const PATHAO = 'pathao';
 
-    public const BDCOURIER = 'bdcourier';
-
-    /** What each service needs. Steadfast uses the keys parcels are booked with. */
-    public const SECRETS = [
-        self::STEADFAST => [],
-        self::PATHAO => ['client_id', 'client_secret', 'username', 'password'],
-        self::BDCOURIER => ['api_key'],
-    ];
+    /** The services that can be asked. Their keys live under Settings → Couriers. */
+    public const SERVICES = [self::STEADFAST, self::PATHAO];
 
     public const PREFIX = 'fraud.courier.';
 
@@ -37,25 +31,5 @@ class CourierHistorySettings
     public function enabled(string $provider): bool
     {
         return (bool) $this->settings->get(self::key($provider, 'enabled'), false);
-    }
-
-    public function secret(string $provider, string $field): ?string
-    {
-        $value = $this->settings->get(self::key($provider, $field));
-
-        return is_string($value) && $value !== '' ? $value : null;
-    }
-
-    /**
-     * The names of what is still missing, never values.
-     *
-     * @return list<string>
-     */
-    public function missing(string $provider): array
-    {
-        return array_values(array_filter(
-            self::SECRETS[$provider] ?? [],
-            fn (string $field) => $this->secret($provider, $field) === null,
-        ));
     }
 }

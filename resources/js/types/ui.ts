@@ -29,4 +29,6 @@ export type AuthLayoutProps = {
     name?: string;
     title?: string;
     description?: string;
+    /** Room for a form in two columns. */
+    wide?: boolean;
 };

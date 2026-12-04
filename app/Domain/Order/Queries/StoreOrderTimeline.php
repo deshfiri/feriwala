@@ -2,6 +2,7 @@
 
 namespace App\Domain\Order\Queries;
 
+use App\Domain\Order\DispatchGate;
 use App\Domain\Order\Enums\OrderCourierStatus;
 use App\Domain\Order\Enums\OrderDeliveryStatus;
 use App\Domain\Order\Enums\OrderStatus;
@@ -20,10 +21,15 @@ use App\Domain\Order\Models\Order;
  */
 class StoreOrderTimeline
 {
+    public function __construct(
+        protected DispatchGate $gate,
+    ) {}
+
     /**
      * @return array{
      *     steps: list<array{key: string, label: string, state: string, at: string|null, by: string|null}>,
      *     next_action: array{key: string, label: string}|null,
+     *     booking: array{may_book: bool, has_label: bool},
      *     exception: string|null,
      *     cancelled: bool,
      *     payment: string|null
@@ -57,49 +63,23 @@ class StoreOrderTimeline
         }
 
         $courier = $this->courierSteps($order);
-        $current = StoreOrderStep::for($order->status);
-
-        if (isset($reached['delivered']) && $current === StoreOrderStep::Dispatched) {
-            $current = StoreOrderStep::Delivered;
-        }
-
-        // While dispatched, the latest courier update is where the order is now:
-        // each one takes over from the last as it arrives.
-        $courierCurrent = null;
-
-        if ($current === StoreOrderStep::Dispatched) {
-            foreach ($courier as $key => [, $mark]) {
-                if ($mark !== null) {
-                    $courierCurrent = $key;
-                }
-            }
-        }
         $cancelled = in_array($order->status, [OrderStatus::Cancelled, OrderStatus::RefundPending, OrderStatus::Refunded, OrderStatus::PartiallyRefunded], true)
             && $order->cancelled_at !== null;
 
-        $steps = [];
-        $order_of_steps = [
-            StoreOrderStep::Pending, StoreOrderStep::Confirmed, StoreOrderStep::Processing,
-            StoreOrderStep::Packing, StoreOrderStep::Packed, StoreOrderStep::Dispatched,
+        // The seven stages everybody sees (D50), dated from history where it has a row.
+        $by = fn (?array $mark): ?array => $mark === null ? null : [
+            'at' => $mark['at'],
+            'by' => $mark['by'] ?? (string) __('store_orders.by.'.($mark['source'] === 'staff' ? 'staff' : 'system')),
         ];
-
-        foreach ($order_of_steps as $step) {
-            $isCurrent = $current === $step && ! $cancelled && ! ($step === StoreOrderStep::Dispatched && $courierCurrent !== null);
-            $steps[] = $this->step($step->value, $step->label(), $reached[$step->value] ?? null, $isCurrent);
-        }
-
-        // Courier steps appear only once the order has been dispatched.
-        if (isset($reached['dispatched'])) {
-            foreach ($courier as $key => [$label, $mark]) {
-                $steps[] = $this->step($key, $label, $mark, $key === $courierCurrent && ! $cancelled);
-            }
-        }
-
-        $steps[] = $this->step('delivered', StoreOrderStep::Delivered->label(), $reached['delivered'] ?? null, $current === StoreOrderStep::Delivered && ! $cancelled);
-
-        if (isset($reached['completed'])) {
-            $steps[] = $this->step('completed', StoreOrderStep::Completed->label(), $reached['completed'], $current === StoreOrderStep::Completed);
-        }
+        $steps = StageSteps::for($order, [
+            'pending' => $by($reached['pending'] ?? null) ?? ['at' => $order->placed_at->toIso8601String(), 'by' => null],
+            'confirmed' => $by($reached['confirmed'] ?? null),
+            'processing' => $by($reached['processing'] ?? null),
+            'packed' => $by($reached['packed'] ?? null),
+            'shipped' => $by($reached['dispatched'] ?? null),
+            'out_for_delivery' => $by($courier['out_for_delivery'][1] ?? null),
+            'delivered' => $by($reached['delivered'] ?? $reached['completed'] ?? null),
+        ]);
 
         // The first step not yet reached after the last reached one is the one
         // in progress, when nothing marks itself current.
@@ -108,6 +88,8 @@ class StoreOrderTimeline
         return [
             'steps' => $steps,
             'next_action' => $next === null ? null : ['key' => $next->value, 'label' => $next->label()],
+            // What the Processing checklist reads (D50): may the courier be booked yet, and is the label on.
+            'booking' => ['may_book' => $this->gate->mayBook($order), 'has_label' => $this->gate->hasLabel($order)],
             'exception' => $this->exception($order),
             'cancelled' => $cancelled,
             'payment' => $order->payment?->status->value,
@@ -120,21 +102,6 @@ class StoreOrderTimeline
     protected function mark(string $at, ?string $by, string $source): array
     {
         return ['at' => $at, 'by' => $by, 'source' => $source];
-    }
-
-    /**
-     * @param  array{at: string, by: string|null, source: string}|null  $mark
-     * @return array{key: string, label: string, state: string, at: string|null, by: string|null}
-     */
-    protected function step(string $key, string $label, ?array $mark, bool $current): array
-    {
-        return [
-            'key' => $key,
-            'label' => $label,
-            'state' => $current ? 'current' : ($mark !== null ? 'done' : 'upcoming'),
-            'at' => $mark['at'] ?? null,
-            'by' => $mark === null ? null : ($mark['by'] ?? (string) __('store_orders.by.'.($mark['source'] === 'staff' ? 'staff' : 'system'))),
-        ];
     }
 
     /**

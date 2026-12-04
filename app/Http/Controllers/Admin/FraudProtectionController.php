@@ -154,15 +154,14 @@ class FraudProtectionController extends Controller
     {
         $actor = $this->allowed($request, FraudProtectionPolicy::canManageCouriers(...));
 
-        abort_unless(isset(CourierHistorySettings::SECRETS[$provider]), 404);
+        abort_unless(in_array($provider, CourierHistorySettings::SERVICES, true), 404);
 
         $validated = $request->validate([
             'enabled' => ['required', 'boolean'],
-            ...array_fill_keys(CourierHistorySettings::SECRETS[$provider], ['nullable', 'string', 'max:1000']),
         ]);
 
         try {
-            $configure->handle($actor, $provider, (bool) $validated['enabled'], $validated);
+            $configure->handle($actor, $provider, (bool) $validated['enabled']);
         } catch (InvalidArgumentException $refused) {
             throw ValidationException::withMessages(['enabled' => $refused->getMessage()]);
         }
@@ -363,10 +362,6 @@ class FraudProtectionController extends Controller
                 'code' => $code,
                 'enabled' => $this->courierSettings->enabled($code),
                 'configured' => $provider->isConfigured(),
-                'fields' => array_map(fn (string $field) => [
-                    'name' => $field,
-                    'saved' => $this->courierSettings->secret($code, $field) !== null,
-                ], CourierHistorySettings::SECRETS[$code]),
             ];
         }
 

@@ -11,6 +11,7 @@ use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Foundation\Bus\Dispatchable;
 use Illuminate\Queue\InteractsWithQueue;
 use Illuminate\Queue\SerializesModels;
+use Illuminate\Support\Facades\DB;
 use Throwable;
 
 /**
@@ -36,6 +37,17 @@ class IssueShipmentLabelJob implements ShouldBeUnique, ShouldQueue
     public int $uniqueFor = 300;
 
     public function __construct(public readonly int $shipmentId) {}
+
+    /**
+     * Issue the label as soon as the booking is saved -- right then, not
+     * whenever a queue worker gets to it -- so staff never have to issue it
+     * themselves. Still after commit and still apart from the booking: every
+     * failure is caught in {@see handle()}.
+     */
+    public static function afterBooking(int $shipmentId): void
+    {
+        DB::afterCommit(fn () => self::dispatchSync($shipmentId));
+    }
 
     public function uniqueId(): string
     {

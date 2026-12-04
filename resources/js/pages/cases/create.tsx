@@ -40,6 +40,14 @@ type Props = {
         mime_types: string[];
     };
     can_request: boolean;
+    /**
+     * Where this form estimates and submits. Absent on a Partner's own order,
+     * which uses its own routes; staff opening a case on a Partner's behalf
+     * post to the admin routes instead (D35, spec §6).
+     */
+    urls?: { estimate: string; store: string };
+    /** Staff only: who the case is opened on behalf of, and who is responsible. */
+    staff?: { parties: { value: string; label: string }[] };
 };
 
 const controlClass =
@@ -65,6 +73,8 @@ export default function CreateCase({
     drafts,
     evidence_limits,
     can_request,
+    urls,
+    staff,
 }: Props) {
     const { t, locale } = useTranslation();
     const [type, setType] = useState<'return' | 'exchange'>('return');
@@ -101,23 +111,29 @@ export default function CreateCase({
             setEstimateError(null);
 
             try {
-                const response = await fetch(estimateRoute(order.id).url, {
-                    method: 'POST',
-                    signal: controller.signal,
-                    headers: {
-                        'Content-Type': 'application/json',
-                        Accept: 'application/json',
-                        'X-XSRF-TOKEN': xsrfToken(),
+                const response = await fetch(
+                    urls?.estimate ?? estimateRoute(order.id).url,
+                    {
+                        method: 'POST',
+                        signal: controller.signal,
+                        headers: {
+                            'Content-Type': 'application/json',
+                            Accept: 'application/json',
+                            'X-XSRF-TOKEN': xsrfToken(),
+                        },
+                        body: JSON.stringify({
+                            type,
+                            lines: JSON.parse(chosenKey) as Record<
+                                string,
+                                string
+                            >,
+                            replacements: JSON.parse(swapsKey) as Record<
+                                string,
+                                string
+                            >,
+                        }),
                     },
-                    body: JSON.stringify({
-                        type,
-                        lines: JSON.parse(chosenKey) as Record<string, string>,
-                        replacements: JSON.parse(swapsKey) as Record<
-                            string,
-                            string
-                        >,
-                    }),
-                });
+                );
 
                 if (response.ok) {
                     setEstimate((await response.json()) as EstimatePreview);
@@ -200,7 +216,9 @@ export default function CreateCase({
 
                 <div className="grid gap-4 lg:grid-cols-[2fr_1fr]">
                     <Form
-                        {...storeRoute.form(order.id)}
+                        {...(urls
+                            ? { action: urls.store, method: 'post' as const }
+                            : storeRoute.form(order.id))}
                         options={{ preserveScroll: true }}
                         className="space-y-4"
                     >
@@ -437,6 +455,84 @@ export default function CreateCase({
                                     </div>
                                 </SectionCard>
 
+                                {staff && (
+                                    <SectionCard
+                                        title={t('cases.create.staff.title')}
+                                        description={t(
+                                            'cases.create.staff.description',
+                                        )}
+                                    >
+                                        <div className="grid gap-4 sm:grid-cols-2">
+                                            <FormField
+                                                label={t(
+                                                    'cases.create.staff.on_behalf_of',
+                                                )}
+                                                error={errors.on_behalf_of}
+                                            >
+                                                {(field) => (
+                                                    <select
+                                                        {...field}
+                                                        name="on_behalf_of"
+                                                        defaultValue="partner"
+                                                        className={controlClass}
+                                                        data-test="case-on-behalf-of"
+                                                    >
+                                                        {staff.parties.map(
+                                                            (party) => (
+                                                                <option
+                                                                    key={
+                                                                        party.value
+                                                                    }
+                                                                    value={
+                                                                        party.value
+                                                                    }
+                                                                >
+                                                                    {
+                                                                        party.label
+                                                                    }
+                                                                </option>
+                                                            ),
+                                                        )}
+                                                    </select>
+                                                )}
+                                            </FormField>
+                                            <FormField
+                                                label={t(
+                                                    'cases.create.staff.responsible',
+                                                )}
+                                                error={errors.responsible}
+                                            >
+                                                {(field) => (
+                                                    <select
+                                                        {...field}
+                                                        name="responsible"
+                                                        defaultValue="partner"
+                                                        className={controlClass}
+                                                        data-test="case-responsible"
+                                                    >
+                                                        {staff.parties.map(
+                                                            (party) => (
+                                                                <option
+                                                                    key={
+                                                                        party.value
+                                                                    }
+                                                                    value={
+                                                                        party.value
+                                                                    }
+                                                                >
+                                                                    {
+                                                                        party.label
+                                                                    }
+                                                                </option>
+                                                            ),
+                                                        )}
+                                                    </select>
+                                                )}
+                                            </FormField>
+                                        </div>
+                                    </SectionCard>
+                                )}
+
                                 <SectionCard title={t('cases.create.why')}>
                                     <div className="grid gap-4">
                                         <FormField
@@ -486,23 +582,26 @@ export default function CreateCase({
                                     </div>
                                 </SectionCard>
 
-                                <SectionCard
-                                    title={t('cases.create.evidence')}
-                                    description={t(
-                                        'cases.create.evidence_help',
-                                    )}
-                                >
-                                    <EvidenceDraftUploader
-                                        orderId={order.id}
-                                        uploadUrl={uploadEvidence().url}
-                                        deleteUrl={(id) =>
-                                            discardEvidence(id).url
-                                        }
-                                        limits={evidence_limits}
-                                        initial={drafts}
-                                        error={errors.evidence}
-                                    />
-                                </SectionCard>
+                                {/* Staff add evidence on the case page itself, once it is open. */}
+                                {!staff && (
+                                    <SectionCard
+                                        title={t('cases.create.evidence')}
+                                        description={t(
+                                            'cases.create.evidence_help',
+                                        )}
+                                    >
+                                        <EvidenceDraftUploader
+                                            orderId={order.id}
+                                            uploadUrl={uploadEvidence().url}
+                                            deleteUrl={(id) =>
+                                                discardEvidence(id).url
+                                            }
+                                            limits={evidence_limits}
+                                            initial={drafts}
+                                            error={errors.evidence}
+                                        />
+                                    </SectionCard>
+                                )}
 
                                 <SectionCard title={t('cases.create.confirm')}>
                                     <div className="space-y-3 text-sm">

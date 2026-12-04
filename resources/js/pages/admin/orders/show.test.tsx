@@ -69,6 +69,8 @@ function order(overrides: Partial<AdminOrderDetail> = {}): AdminOrderDetail {
         source: 'erp_wholesale',
         status: 'payment_pending',
         status_tone: 'warning',
+        stage: 'pending',
+        stage_tone: 'neutral',
         account_type: 'conditional',
         lifecycle: {
             fulfillment: lifecycleAxis('pending_review'),
@@ -200,7 +202,7 @@ describe('admin order page', () => {
         expect(screen.getByText('Shop 4, New Market')).toBeInTheDocument();
     });
 
-    it('reads the customer plainly, with one Edit that opens the order editor', () => {
+    it('reads the customer plainly, with one Edit order at the top that opens the order editor', () => {
         render(
             <AdminOrder
                 order={order()}
@@ -258,13 +260,18 @@ describe('admin order page', () => {
         ).toHaveLength(0);
         expect(screen.getByText('Nusrat Jahan')).toBeInTheDocument();
 
+        // One way in: no second Edit on the customer card.
+        expect(
+            screen.queryByRole('button', { name: 'orders.customer_card.edit' }),
+        ).toBeNull();
+
         fireEvent.click(
-            screen.getByRole('button', { name: 'orders.customer_card.edit' }),
+            screen.getByRole('button', { name: /orders\.amend\.open/ }),
         );
 
         expect(
             screen.getByRole('tab', { name: 'orders.amend.tabs.customer' }),
-        ).toHaveAttribute('aria-selected', 'true');
+        ).toBeInTheDocument();
     });
 
     it("puts a storefront order's next step and its cancel on the same page", () => {

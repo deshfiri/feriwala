@@ -3,6 +3,7 @@
 namespace App\Domain\Order\Queries;
 
 use App\Domain\Order\Actions\AdvanceOrderStep;
+use App\Domain\Order\DispatchGate;
 use App\Domain\Order\Enums\OrderDeliveryStatus;
 use App\Domain\Order\Enums\OrderFulfillmentStatus;
 use App\Domain\Order\Enums\OrderStatus;
@@ -17,10 +18,15 @@ use App\Domain\Order\Models\Order;
  */
 class OrderSteps
 {
+    public function __construct(
+        protected DispatchGate $gate,
+    ) {}
+
     /**
      * @return array{
      *     steps: list<array{key: string, label: string, state: string, at: string|null, by: string|null}>,
      *     next_action: array{key: string, label: string}|null,
+     *     booking: array{may_book: bool, has_label: bool},
      *     exception: string|null,
      *     cancelled: bool,
      *     payment: string|null
@@ -34,36 +40,32 @@ class OrderSteps
             || $order->fulfillment_status === OrderFulfillmentStatus::Cancelled
             || $order->delivery_status === OrderDeliveryStatus::Cancelled;
         $next = $cancelled ? null : AdvanceOrderStep::nextFor($order);
+        // The seven stages everybody sees (D50), dated from the tracks' history where it has a row.
+        $stages = [
+            'confirmed' => OrderStepAction::Confirm,
+            'processing' => OrderStepAction::StartProcessing,
+            'packed' => OrderStepAction::MarkPacked,
+            'shipped' => OrderStepAction::Dispatch,
+            'out_for_delivery' => OrderStepAction::OutForDelivery,
+            'delivered' => OrderStepAction::MarkDelivered,
+        ];
         $marks = ['pending' => ['at' => $order->placed_at->toIso8601String(), 'by' => null]];
-        $labels = ['pending' => __('store_orders.steps.pending')];
 
-        foreach (OrderStepAction::cases() as $action) {
-            $marks[$action->step()] = $this->reachedAt($order, $action);
-            $labels[$action->step()] = $this->label($action);
+        foreach ($stages as $stage => $action) {
+            $marks[$stage] = $this->reachedAt($order, $action);
         }
 
-        // Where the order is: the last step it has reached.
-        $current = array_key_last(array_filter($marks));
-        $steps = [];
-
-        foreach ($marks as $key => $mark) {
-            $steps[] = $this->step($key, $labels[$key], $mark, ! $cancelled && $key === $current);
-        }
+        $steps = StageSteps::for($order, $marks);
 
         return [
             'steps' => $steps,
             'next_action' => $next === null ? null : ['key' => $next->value, 'label' => $next->label()],
+            // What the Processing checklist reads (D50): may the courier be booked yet, and is the label on.
+            'booking' => ['may_book' => $this->gate->mayBook($order), 'has_label' => $this->gate->hasLabel($order)],
             'exception' => $this->exception($order),
             'cancelled' => $cancelled,
             'payment' => $order->payment?->status->value,
         ];
-    }
-
-    protected function label(OrderStepAction $action): string
-    {
-        return $action === OrderStepAction::OutForDelivery
-            ? __('store_orders.courier.out_for_delivery')
-            : __('store_orders.steps.'.$action->step());
     }
 
     /**
@@ -86,21 +88,6 @@ class OrderSteps
 
         // Reached without a history row (data from before the tracks were kept).
         return AdvanceOrderStep::reached($order, $action) ? ['at' => null, 'by' => null] : null;
-    }
-
-    /**
-     * @param  array{at: string|null, by: string|null}|null  $mark
-     * @return array{key: string, label: string, state: string, at: string|null, by: string|null}
-     */
-    protected function step(string $key, string $label, ?array $mark, bool $current): array
-    {
-        return [
-            'key' => $key,
-            'label' => $label,
-            'state' => $current ? 'current' : ($mark !== null ? 'done' : 'upcoming'),
-            'at' => $mark['at'] ?? null,
-            'by' => $mark['by'] ?? null,
-        ];
     }
 
     protected function exception(Order $order): ?string

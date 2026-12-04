@@ -119,6 +119,13 @@ class OrderReturn extends Model
         static::deleting(function (): never {
             throw new RuntimeException('A return is never deleted; a refused one is refused, not removed.');
         });
+
+        // An exchange or a return on the order changes what the order's stage says (D50).
+        static::saved(function (OrderReturn $case): void {
+            if ($case->wasRecentlyCreated || $case->wasChanged(['status', 'case_type'])) {
+                Order::query()->find($case->order_id)?->refreshStage();
+            }
+        });
     }
 
     /**

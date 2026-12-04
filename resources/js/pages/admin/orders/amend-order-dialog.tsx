@@ -30,6 +30,9 @@ import { useConfirm } from '@/hooks/use-confirm';
 import { useTranslation } from '@/hooks/use-translation';
 import type { Money } from '@/lib/money';
 import type { OrderRevisionPanel } from '@/pages/admin/orders/editable-order-details';
+import OrderAddressFields, {
+    OrderPhoneField,
+} from '@/pages/admin/orders/order-address-fields';
 import ReasonTextarea from '@/components/forms/reason-textarea';
 
 type Fields = Record<string, string | null>;
@@ -125,10 +128,11 @@ const initialLines = (amend: OrderAmendPanel): Line[] =>
         removed: false,
     }));
 
+// A field saved empty and one never saved are the same: neither is a change.
 const changedFields = (before: Fields | null, after: Fields | null): Fields =>
     Object.fromEntries(
         Object.entries(after ?? {}).filter(
-            ([field, value]) => (before ?? {})[field] !== value,
+            ([field, value]) => ((before ?? {})[field] ?? '') !== (value ?? ''),
         ),
     );
 
@@ -437,36 +441,25 @@ export default function AmendOrderDialog({
         setAdding('');
     };
 
-    const fieldList = (
-        values: Fields,
-        setValues: (next: Fields) => void,
-        prefix: string,
-        editable: boolean,
-    ) => (
-        <div className="grid gap-4 sm:grid-cols-2">
-            {Object.entries(values).map(([field, value]) => (
-                <div key={field} className="grid min-w-0 gap-1.5">
-                    <Label htmlFor={`${prefix}-${field}`}>
-                        {t(`orders.revision.fields.${field}`)}
-                    </Label>
-                    <Input
-                        id={`${prefix}-${field}`}
-                        value={value ?? ''}
-                        disabled={!editable || form.processing}
-                        onChange={(event) =>
-                            setValues({
-                                ...values,
-                                [field]: event.target.value,
-                            })
-                        }
-                        aria-invalid={
-                            errors[`${prefix}.${field}`] ? true : undefined
-                        }
-                        autoComplete="off"
-                    />
-                    <InputError message={errors[`${prefix}.${field}`]} />
-                </div>
-            ))}
+    const codes = revision.dialling_codes ?? [];
+
+    const customerText = (field: string) => (
+        <div key={field} className="grid min-w-0 content-start gap-1.5">
+            <Label htmlFor={`customer-${field}`}>
+                {t(`orders.revision.fields.${field}`)}
+            </Label>
+            <Input
+                id={`customer-${field}`}
+                type={field === 'email' ? 'email' : 'text'}
+                value={customer[field] ?? ''}
+                disabled={!revision.can.edit_customer || form.processing}
+                onChange={(event) =>
+                    setCustomer({ ...customer, [field]: event.target.value })
+                }
+                aria-invalid={errors[`customer.${field}`] ? true : undefined}
+                autoComplete="off"
+            />
+            <InputError message={errors[`customer.${field}`]} />
         </div>
     );
 
@@ -547,12 +540,39 @@ export default function AmendOrderDialog({
                         <div className="grid min-h-0 flex-1 overflow-y-auto lg:grid-cols-[minmax(0,1fr)_19rem] lg:overflow-hidden">
                             <div className="min-w-0 space-y-6 p-4 sm:p-6 lg:overflow-y-auto">
                                 <SectionTabPanel tab="customer" active={tab}>
-                                    {fieldList(
-                                        customer,
-                                        setCustomer,
-                                        'customer',
-                                        revision.can.edit_customer,
-                                    )}
+                                    <div className="grid gap-4 sm:grid-cols-2">
+                                        {customerText('name')}
+                                        {customerText('email')}
+                                        <OrderPhoneField
+                                            id="customer-mobile"
+                                            label={t('orders.amend.mobile')}
+                                            value={customer.mobile ?? null}
+                                            codes={codes}
+                                            disabled={
+                                                !revision.can.edit_customer ||
+                                                form.processing
+                                            }
+                                            error={errors['customer.mobile']}
+                                            onChange={(value) =>
+                                                setCustomer({
+                                                    ...customer,
+                                                    mobile: value,
+                                                })
+                                            }
+                                        />
+                                        {Object.keys(customer)
+                                            .filter(
+                                                (field) =>
+                                                    ![
+                                                        'name',
+                                                        'email',
+                                                        'mobile',
+                                                    ].includes(field),
+                                            )
+                                            .map((field) =>
+                                                customerText(field),
+                                            )}
+                                    </div>
                                     <div className="grid gap-1.5">
                                         <Label htmlFor="amend-note">
                                             {t('orders.revision.customer_note')}
@@ -582,12 +602,21 @@ export default function AmendOrderDialog({
                                                 'orders.revision.shipping_address',
                                             )}
                                         </h3>
-                                        {fieldList(
-                                            shipping,
-                                            setShipping,
-                                            'shipping_address',
-                                            revision.can.edit_address,
-                                        )}
+                                        <OrderAddressFields
+                                            prefix="shipping_address"
+                                            values={shipping}
+                                            place={
+                                                revision.places
+                                                    ?.shipping_address ?? null
+                                            }
+                                            codes={codes}
+                                            editable={
+                                                revision.can.edit_address &&
+                                                !form.processing
+                                            }
+                                            errors={errors}
+                                            onChange={setShipping}
+                                        />
                                     </section>
                                     {Object.keys(billing).length > 0 && (
                                         <section className="space-y-3">
@@ -596,12 +625,22 @@ export default function AmendOrderDialog({
                                                     'orders.revision.billing_address',
                                                 )}
                                             </h3>
-                                            {fieldList(
-                                                billing,
-                                                setBilling,
-                                                'billing_address',
-                                                revision.can.edit_address,
-                                            )}
+                                            <OrderAddressFields
+                                                prefix="billing_address"
+                                                values={billing}
+                                                place={
+                                                    revision.places
+                                                        ?.billing_address ??
+                                                    null
+                                                }
+                                                codes={codes}
+                                                editable={
+                                                    revision.can.edit_address &&
+                                                    !form.processing
+                                                }
+                                                errors={errors}
+                                                onChange={setBilling}
+                                            />
                                         </section>
                                     )}
                                 </SectionTabPanel>

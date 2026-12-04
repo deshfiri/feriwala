@@ -143,6 +143,7 @@ class ApplySteadfastStatus
             OrderCourierStatus::ReturnedToOrigin,
             OrderCourierStatus::Cancelled,
             OrderCourierStatus::Delivered,
+            OrderCourierStatus::PartiallyDelivered,
         ];
 
         $queue = [[$from, []]];

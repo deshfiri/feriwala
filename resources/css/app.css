@@ -26,9 +26,15 @@
  */
 
 @theme {
+    /*
+     * Poppins has no Taka sign (৳, U+09F3). Li Ador Noirrit, loaded only for
+     * the Bengali block (its unicode-range), draws it, so every amount shows
+     * its ৳ on any computer; Latin text stays Poppins.
+     */
     --font-sans:
-        'Poppins', ui-sans-serif, system-ui, sans-serif, 'Apple Color Emoji',
-        'Segoe UI Emoji', 'Segoe UI Symbol', 'Noto Color Emoji';
+        'Poppins', 'Li Ador Noirrit', 'Noto Sans Bengali', ui-sans-serif,
+        system-ui, sans-serif, 'Apple Color Emoji', 'Segoe UI Emoji',
+        'Segoe UI Symbol', 'Noto Color Emoji';
 
     /*
      * Bangla needs a face that actually has the glyphs; falls back gracefully.

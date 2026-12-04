@@ -10,6 +10,7 @@ use App\Domain\Cases\Actions\StoreCaseEvidence;
 use App\Domain\Cases\Exceptions\CaseEvidenceRefused;
 use App\Domain\Cases\Models\CaseEvidence;
 use App\Domain\Cases\Queries\CaseEstimate;
+use App\Domain\Cases\Queries\CaseRequestForm;
 use App\Domain\Cases\Queries\EvidencePayload;
 use App\Domain\Cases\Queries\PartnerCasePayload;
 use App\Domain\Order\Actions\CancelOrderReturn;
@@ -23,9 +24,7 @@ use App\Domain\Order\Exceptions\ReturnRefused;
 use App\Domain\Order\Models\Order;
 use App\Domain\Order\Models\OrderReturn;
 use App\Domain\Order\Queries\ReturnEligibility;
-use App\Domain\Website\Enums\WebsiteProductStatus;
 use App\Domain\Website\Models\Website;
-use App\Domain\Website\Models\WebsiteProduct;
 use App\Http\Controllers\Concerns\RunsCaseActions;
 use App\Http\Controllers\Controller;
 use App\Models\User;
@@ -73,6 +72,7 @@ class CaseController extends Controller
         protected EvidencePayload $evidence,
         protected StoreCaseEvidence $uploads,
         protected DatabaseManager $database,
+        protected CaseRequestForm $form,
     ) {}
 
     public function index(Request $request): Response
@@ -128,7 +128,7 @@ class CaseController extends Controller
             ],
             'eligibility' => $report,
             'reasons' => array_map(fn (ReturnReason $reason) => ['value' => $reason->value, 'label' => $reason->label()], ReturnReason::cases()),
-            'replacements' => $website === null ? [] : $this->replacementChoices($website),
+            'replacements' => $website === null ? [] : $this->form->replacementChoices($website),
             'estimate' => $this->estimates->for($record, ReturnCaseType::Return, []),
             // Attachments from an earlier, unsent attempt on this order.
             'drafts' => $this->drafts($this->person($request), $record),
@@ -161,8 +161,8 @@ class CaseController extends Controller
             $estimate = $this->estimates->for(
                 $record,
                 ReturnCaseType::from($validated['type']),
-                $this->quantities($validated['lines']),
-                array_filter($validated['replacements'] ?? [], fn ($sku) => is_string($sku) && $sku !== ''),
+                $this->form->quantities($validated['lines']),
+                $this->form->replacements($validated['replacements'] ?? null),
             );
         } catch (ReturnRefused $refused) {
             return response()->json(['message' => $this->refusal($refused), 'code' => $refused->errorCode], $refused->status);
@@ -192,12 +192,13 @@ class CaseController extends Controller
             'evidence' => ['nullable', 'array', 'max:'.$this->uploads->maxPerCase()],
             'evidence.*' => ['string', 'max:40'],
             'confirmed' => ['accepted'],
-            'idempotency_key' => ['required', 'string', 'max:64'],
+            // 56, not 64: it is stored behind an `account:` prefix in a 64-character column.
+            'idempotency_key' => ['required', 'string', 'max:56'],
         ]);
 
         $lines = [];
 
-        foreach ($this->quantities($validated['lines']) as $sku => $quantity) {
+        foreach ($this->form->quantities($validated['lines']) as $sku => $quantity) {
             $lines[] = ['sku' => $sku, 'quantity' => $quantity];
         }
 
@@ -209,7 +210,7 @@ class CaseController extends Controller
                     customerNote: $validated['description'] ?? null,
                     idempotencyKey: 'account:'.$validated['idempotency_key'],
                     caseType: ReturnCaseType::from($validated['type']),
-                    replacements: array_filter($validated['replacements'] ?? [], fn ($sku) => is_string($sku) && $sku !== ''),
+                    replacements: $this->form->replacements($validated['replacements'] ?? null),
                 ), OrderStatusChangeSource::Account, $actor);
 
                 // A retry of the same request finds the case and attaches nothing more.
@@ -264,45 +265,6 @@ class CaseController extends Controller
             ->get()
             ->map(fn (CaseEvidence $file) => $this->evidence->for($file))
             ->all());
-    }
-
-    /**
-     * The products a store sells, for choosing a replacement that is not the same one.
-     *
-     * @return list<array{sku: string, label: string}>
-     */
-    protected function replacementChoices(Website $website): array
-    {
-        return array_values(WebsiteProduct::query()
-            ->where('website_id', $website->id)
-            ->where('status', WebsiteProductStatus::Published->value)
-            ->whereHas('product')
-            ->with('product:id,name,sku')
-            ->limit(100)
-            ->get()
-            ->map(fn (WebsiteProduct $selection) => ['sku' => $selection->product->sku, 'label' => $selection->product->name])
-            ->sortBy('label')
-            ->values()
-            ->all());
-    }
-
-    /**
-     * Quantities by SKU, with nothing asked for dropped.
-     *
-     * @param  array<string, mixed>  $lines
-     * @return array<string, int>
-     */
-    protected function quantities(array $lines): array
-    {
-        $quantities = [];
-
-        foreach ($lines as $sku => $quantity) {
-            if ((int) $quantity > 0) {
-                $quantities[(string) $sku] = (int) $quantity;
-            }
-        }
-
-        return $quantities;
     }
 
     protected function own(int $accountId, string $publicId): OrderReturn

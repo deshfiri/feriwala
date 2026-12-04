@@ -69,6 +69,8 @@ export type CustomerHistory = {
             reports: number | null;
         } | null;
         records: CourierHistoryRecord[];
+        /** How the summary's rate reads against the shop's own limit. */
+        summary_tone: StatusTone;
     };
     list: { state: 'block' | 'allow' | null; reason: string | null };
     origin: {

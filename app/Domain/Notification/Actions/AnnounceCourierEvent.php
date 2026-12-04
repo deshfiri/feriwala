@@ -60,8 +60,9 @@ class AnnounceCourierEvent
     }
 
     /**
-     * Partner: a Steadfast shipment's own status has moved. Only the moves a
-     * Partner cares about are announced; manual shipments are not touched.
+     * Partner: a courier's own status for a parcel has moved (Steadfast, Pathao,
+     * RedX or Carrybee). Only the moves a Partner cares about are announced;
+     * manual shipments are not touched.
      */
     public function shipmentMoved(Shipment $shipment, OrderCourierStatus $to): void
     {
@@ -69,13 +70,15 @@ class AnnounceCourierEvent
             OrderCourierStatus::Assigned => 'booked',
             OrderCourierStatus::PickedUp => 'picked_up',
             OrderCourierStatus::InTransit => 'in_transit',
+            OrderCourierStatus::OutForDelivery => 'out_for_delivery',
             OrderCourierStatus::Delivered => 'delivered',
+            OrderCourierStatus::PartiallyDelivered => 'partially_delivered',
             OrderCourierStatus::FailedDelivery => 'failed',
             OrderCourierStatus::ReturnedToOrigin => 'returned',
             default => null,
         };
 
-        if ($outcome === null || $shipment->courierProvider->code !== CourierProviderCode::Steadfast) {
+        if ($outcome === null || $shipment->courierProvider->code === CourierProviderCode::Manual) {
             return;
         }
 

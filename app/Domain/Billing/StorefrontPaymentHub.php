@@ -81,7 +81,8 @@ class StorefrontPaymentHub
     {
         $chosen = $this->settings->get(self::DEFAULT_GATEWAY);
 
-        return is_string($chosen) && $chosen !== '' ? $chosen : null;
+        // Not chosen for the hub: Banij's default gateway (Settings → Payments).
+        return is_string($chosen) && $chosen !== '' ? $chosen : $this->gateways->chosenDefault();
     }
 
     /**
@@ -98,7 +99,7 @@ class StorefrontPaymentHub
             return null;
         }
 
-        return in_array($chosen, $this->gateways->availableFor($currency), true) ? $chosen : null;
+        return in_array($chosen, $this->gateways->switchedOnFor($currency), true) ? $chosen : null;
     }
 
     /**
@@ -125,7 +126,7 @@ class StorefrontPaymentHub
             throw new InvalidArgumentException(__('payment_hub.refused.not_supported'));
         }
 
-        if (! in_array($gateway, $this->gateways->availableFor(Currency::BDT), true)) {
+        if (! in_array($gateway, $this->gateways->switchedOnFor(Currency::BDT), true)) {
             throw new InvalidArgumentException(__('payment_hub.refused.not_ready'));
         }
 
@@ -222,7 +223,7 @@ class StorefrontPaymentHub
      */
     public function summary(): array
     {
-        $ready = $this->gateways->availableFor(Currency::BDT);
+        $ready = $this->gateways->switchedOnFor(Currency::BDT);
 
         return [
             'available' => $this->available(),

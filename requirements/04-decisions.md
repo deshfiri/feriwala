@@ -2385,3 +2385,29 @@ installation, with its own hosting, domain and credentials.
 - **Nothing of the shop's is touched**: `.env`, data, uploads, logs. A store whose files were changed is left alone.
 - **Database changes only add.** Going back puts the files back, not the tables.
 - **Old and new together.** A store from before this needs one update by hand; the API additions are optional.
+
+## D50 — One stage per order, blended over the existing tracks (2026-12-04) — **amends D34 and D48**
+
+**Instructed by the Project Owner on 2026-12-04** ("standardize the order workflow … blend it, preserve
+existing functionality"). The recommendation was approved the same day.
+
+- **One stage everybody sees**: Pending → Confirmed → Processing → Packed → Shipped → Out for delivery →
+  Delivered, with the exceptions On hold, Cancelled, Delivery failed, Partially delivered, Returned,
+  Exchange requested, Exchanged. Staff, Partners and the customer's tracking page all read it.
+- **Worked out, never set.** `orders.stage` is written from the order's own status, its fulfilment,
+  delivery and courier tracks and its return or exchange case, in the same write as any of them moves.
+  Those tracks stay the engine (ledger, payments, refunds, supplier payables, profit), with every value
+  they had. Nothing is renamed or removed.
+- **Additive everywhere.** Courier: `out_for_delivery`, `partially_delivered`. Delivery:
+  `partially_delivered`. The storefront API (v1) gains `stage` and `stage_label`; `status` is unchanged.
+- **Exchanged only when complete**: an exchange case still open is Exchange requested; Exchanged needs the
+  case Completed. A return asked for leaves the order Delivered until the goods are back.
+- **Labels are actions, not stages.** Clarified by the Project Owner on 2026-12-04: the courier is booked,
+  and the label issued with the booking, once the order is **Confirmed** — "Move to Processing" books it.
+  Processing, Packed and dispatch are each refused until the parcel is booked and labelled. Handover
+  (picked up, shipped) still waits for packed goods. One list of steps for every order: Confirm, Move to
+  Processing, Mark packed, Ship, Out for delivery, Mark delivered ("Start packing" is folded into
+  Processing; an older client's `start_packing` is still accepted).
+- **Partial delivery** is recorded on the courier and delivery tracks and shown as the stage, and the
+  parcel is flagged for a person, who opens the return for what came back. Settling the delivered share
+  automatically is not designed yet.

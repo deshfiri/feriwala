@@ -3,6 +3,7 @@
 namespace App\Support\Localization;
 
 use Illuminate\Contracts\Config\Repository;
+use Illuminate\Support\Str;
 
 /**
  * The countries an account, address or rule may name (§5.2, §7.2).
@@ -123,7 +124,7 @@ class Countries
 
         $rest = $countries;
         unset($rest[$default]);
-        asort($rest);
+        uasort($rest, fn (string $a, string $b) => strcmp(Str::ascii($a), Str::ascii($b)));
 
         $ordered = isset($countries[$default])
             ? [$default => $countries[$default]] + $rest

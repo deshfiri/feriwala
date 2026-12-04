@@ -3,6 +3,8 @@
 namespace App\Domain\Courier;
 
 use App\Domain\Courier\Models\ShipmentLabel;
+use App\Domain\Settings\Branding;
+use App\Domain\Settings\Enums\BrandingAsset;
 use App\Domain\Storage\Enums\StorageVisibility;
 use App\Domain\Storage\ManagedStorage;
 use App\Domain\Website\Models\Website;
@@ -10,7 +12,8 @@ use finfo;
 use Throwable;
 
 /**
- * Freezes a Storefront's logo for its shipping labels, and reads it back.
+ * Freezes a Storefront's logo for its shipping labels — or Banij's own, for
+ * a wholesale order's label — and reads it back.
  *
  * A Storefront replacing its logo deletes the old file
  * (`ManageWebsiteBranding::putImage()`), so a label that only remembered the
@@ -40,6 +43,7 @@ class ShipmentLabelLogos
 
     public function __construct(
         protected ManagedStorage $storage,
+        protected Branding $branding,
     ) {}
 
     /**
@@ -55,8 +59,49 @@ class ShipmentLabelLogos
 
         try {
             $bytes = $this->storage->diskForPath($source, StorageVisibility::Public)->get($source);
+        } catch (Throwable $exception) {
+            report($exception);
 
-            if (! is_string($bytes) || $bytes === '' || strlen($bytes) > self::MAX_BYTES) {
+            return null;
+        }
+
+        return $this->freezeBytes(is_string($bytes) ? $bytes : null);
+    }
+
+    /**
+     * Banij's own logo, for a label Banij sends under its own name: the one
+     * uploaded under Admin → Branding, else the shipped file.
+     *
+     * @return array{store_logo_disk: string, store_logo_path: string, store_logo_mime: string}|null
+     */
+    public function freezeBanij(): ?array
+    {
+        $stored = $this->branding->storedPath(BrandingAsset::Logo);
+
+        try {
+            $bytes = $stored !== null
+                ? $this->storage->diskForPath($stored, StorageVisibility::Public)->get($stored)
+                : null;
+        } catch (Throwable) {
+            $bytes = null;
+        }
+
+        if (! is_string($bytes) || $bytes === '') {
+            $bytes = @file_get_contents(public_path(ltrim(BrandingAsset::Logo->defaultUrl(), '/')));
+        }
+
+        return $this->freezeBytes(is_string($bytes) ? $bytes : null);
+    }
+
+    /**
+     * Copies an image's bytes under their own hash, once.
+     *
+     * @return array{store_logo_disk: string, store_logo_path: string, store_logo_mime: string}|null
+     */
+    protected function freezeBytes(?string $bytes): ?array
+    {
+        try {
+            if ($bytes === null || $bytes === '' || strlen($bytes) > self::MAX_BYTES) {
                 return null;
             }
 

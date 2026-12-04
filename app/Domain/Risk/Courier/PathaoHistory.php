@@ -2,6 +2,7 @@
 
 namespace App\Domain\Risk\Courier;
 
+use App\Domain\Courier\CourierAccounts;
 use Illuminate\Contracts\Cache\Repository as Cache;
 use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Http\Client\Factory;
@@ -9,7 +10,8 @@ use Illuminate\Http\Client\PendingRequest;
 use Illuminate\Http\Client\Response;
 
 /**
- * Pathao Courier's word on a customer, with Banij's own merchant account.
+ * Pathao Courier's word on a customer, with Banij's own merchant account: the
+ * same Pathao keys parcels are booked with (Settings → Couriers).
  *
  * Signing in gives a token good for a while, kept encrypted in the cache. Some
  * accounts are given counts, some only a word; the word is shown as it came and
@@ -19,8 +21,11 @@ class PathaoHistory implements CourierHistoryProvider
 {
     protected const TOKEN_KEY = 'fraud:pathao-token';
 
+    /** The merchant login the check signs in with; the store number is not needed. */
+    protected const LOGIN = ['client_id', 'client_secret', 'username', 'password'];
+
     public function __construct(
-        protected CourierHistorySettings $settings,
+        protected CourierAccounts $accounts,
         protected Factory $http,
         protected Cache $cache,
     ) {}
@@ -32,7 +37,13 @@ class PathaoHistory implements CourierHistoryProvider
 
     public function isConfigured(): bool
     {
-        return $this->settings->missing($this->code()) === [];
+        foreach (self::LOGIN as $field) {
+            if ($this->accounts->value('pathao', $field) === null) {
+                return false;
+            }
+        }
+
+        return true;
     }
 
     public function forgetToken(): void
@@ -94,7 +105,7 @@ class PathaoHistory implements CourierHistoryProvider
             throw new CourierHistoryUnavailable(CourierHistoryUnavailable::CREDENTIALS);
         }
 
-        $secret = fn (string $field) => $this->settings->secret($this->code(), $field);
+        $secret = fn (string $field) => $this->accounts->value('pathao', $field);
         $response = $this->send(fn () => $this->request()->post((string) config('fraud.pathao.token_url'), [
             'client_id' => $secret('client_id'),
             'client_secret' => $secret('client_secret'),

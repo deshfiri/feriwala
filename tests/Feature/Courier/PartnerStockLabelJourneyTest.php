@@ -218,7 +218,7 @@ it('carries one Banij warehouse from the wholesale purchase to the printed label
     expect($html)->toContain('data-field="store-name">Rupkotha Fashion</div>')
         ->toContain('12 Tejgaon Industrial Area')
         ->toContain('data-value="15BAEB8A"')
-        ->toContain('data-field="powered-by">Powered by Banij</footer>')
+        ->toContain('data-field="managed-by">Managed by <img class="footer__logo mono-img"')
         ->not->toContain('STOREFRONT-CONTACT-ADDRESS');
 
     // The sale's cost is the consumed lot's own cost: two of its ten units.

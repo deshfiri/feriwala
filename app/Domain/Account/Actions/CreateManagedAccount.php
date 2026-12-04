@@ -13,6 +13,7 @@ use App\Domain\Referral\Actions\ResolveReferrer;
 use App\Domain\Referral\ReferralCode;
 use App\Models\User;
 use App\Support\Localization\Countries;
+use App\Support\Localization\InternationalMobile;
 use Illuminate\Database\DatabaseManager;
 use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
@@ -45,7 +46,7 @@ class CreateManagedAccount
     ) {}
 
     /**
-     * @param  array<string, mixed>  $input  name, business_name, email, mobile, reason; optionally country, referral_code
+     * @param  array<string, mixed>  $input  name, business_name, email, mobile, reason; optionally mobile_country, country, referral_code
      *
      * @throws ValidationException
      */
@@ -56,10 +57,21 @@ class CreateManagedAccount
             'business_name' => ['required', 'string', 'max:255'],
             'email' => ['required', 'string', 'email', 'max:255', Rule::unique(User::class, 'email')],
             'mobile' => ['required', 'string', 'max:20', Rule::unique(User::class, 'mobile')],
+            'mobile_country' => ['nullable', 'string', 'size:2', Rule::in(array_keys(app(InternationalMobile::class)->codes()))],
             'country' => ['nullable', Rule::in(app(Countries::class)->codes())],
             'referral_code' => ['nullable', 'string', 'max:16'],
             'reason' => ['required', 'string', 'max:1000'],
         ])->validate();
+
+        $data['mobile'] = app(InternationalMobile::class)->read(
+            $data['mobile'],
+            $data['mobile_country'] ?? null,
+            $data['country'] ?? app(Countries::class)->default(),
+        ) ?? throw ValidationException::withMessages(['mobile' => __('onboarding.refused.mobile_invalid')]);
+
+        if (User::query()->where('mobile', $data['mobile'])->exists()) {
+            throw ValidationException::withMessages(['mobile' => __('validation.unique', ['attribute' => 'mobile'])]);
+        }
 
         $account = $this->database->transaction(function () use ($actor, $data) {
             $referrer = $this->resolveReferrer->handle($data['referral_code'] ?? null);

@@ -46,6 +46,7 @@ export default function DataTable<T>({
     state = 'ready',
     searchable = true,
     searchPlaceholder,
+    onSearchEnter,
     filters,
     actions,
     selection,
@@ -65,6 +66,12 @@ export default function DataTable<T>({
     state?: TableState;
     searchable?: boolean;
     searchPlaceholder?: string;
+    /**
+     * Enter in the search box, with what was typed: lets a list treat a
+     * scanned barcode as "open this one" (a scanner types the code, then
+     * Enter). The search itself still runs as typed.
+     */
+    onSearchEnter?: (term: string, clear: () => void) => void;
     /** Filter controls rendered in the toolbar. */
     filters?: ReactNode;
     /** Buttons on the right of the toolbar — export, create, and so on. */
@@ -341,6 +348,9 @@ export default function DataTable<T>({
                                                 column.priority ===
                                                     'secondary' &&
                                                     'hidden lg:table-cell',
+                                                column.priority ===
+                                                    'tertiary' &&
+                                                    'hidden xl:table-cell',
                                             )}
                                             aria-sort={
                                                 isSorted
@@ -426,6 +436,9 @@ export default function DataTable<T>({
                                                     column.priority ===
                                                         'secondary' &&
                                                         'hidden lg:table-cell',
+                                                    column.priority ===
+                                                        'tertiary' &&
+                                                        'hidden xl:table-cell',
                                                 )}
                                             >
                                                 {column.cell(row)}
@@ -476,6 +489,18 @@ export default function DataTable<T>({
                                         searchPlaceholder ??
                                         t('common.table.search_placeholder')
                                     }
+                                    onKeyDown={(event) => {
+                                        if (
+                                            event.key === 'Enter' &&
+                                            onSearchEnter &&
+                                            search.trim() !== ''
+                                        ) {
+                                            event.preventDefault();
+                                            onSearchEnter(search.trim(), () =>
+                                                setSearch(''),
+                                            );
+                                        }
+                                    }}
                                     className="h-8 pl-8 text-sm"
                                     type="search"
                                 />

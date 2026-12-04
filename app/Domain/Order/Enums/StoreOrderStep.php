@@ -35,9 +35,9 @@ enum StoreOrderStep: string
             OrderStatus::Draft, OrderStatus::New, OrderStatus::PendingConfirmation,
             OrderStatus::CustomerVerificationPending, OrderStatus::PaymentPending => self::Pending,
             OrderStatus::Confirmed, OrderStatus::Paid => self::Confirmed,
+            // Packing is part of Processing (D50): the label is printed and the goods packed there.
             OrderStatus::Processing, OrderStatus::StockReserved,
-            OrderStatus::ReadyForFulfillment, OrderStatus::Picking => self::Processing,
-            OrderStatus::Packing => self::Packing,
+            OrderStatus::ReadyForFulfillment, OrderStatus::Picking, OrderStatus::Packing => self::Processing,
             OrderStatus::ReadyForPickup => self::Packed,
             OrderStatus::CourierAssigned, OrderStatus::Shipped,
             OrderStatus::InTransit, OrderStatus::DeliveryFailed => self::Dispatched,

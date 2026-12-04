@@ -13,7 +13,12 @@ use DOMText;
  * An allow-list, never a block-list: paragraphs, line breaks, headings (h2–h4),
  * bold, italic, underline, lists, quotes, rules and links survive; every other
  * element is unwrapped to its text, and script, style and embedded content are
- * dropped with everything inside them. No attribute survives except a link's
+ * dropped with everything inside them.
+ *
+ * What a browser's editor or a pasted document means is kept, in those tags: a
+ * line the browser made a `div` (Chrome does, on Enter) becomes a paragraph,
+ * bold, italic or underline written as a style becomes `strong`, `em` or `u`,
+ * and words left outside any block become a paragraph of their own. No attribute survives except a link's
  * `href`, and only when it is `https`, `http`, `mailto`, `tel` or a path on the
  * same site — never `javascript:`, `data:` or a protocol-relative address.
  * External links open in a new tab without handing the destination the page.
@@ -24,6 +29,12 @@ final class SafeHtml
 {
     /** @var list<string> */
     private const ALLOWED = ['p', 'br', 'strong', 'b', 'em', 'i', 'u', 'h2', 'h3', 'h4', 'ul', 'ol', 'li', 'a', 'blockquote', 'hr'];
+
+    /** Boxes that mean "a line" or "a part": a paragraph, unless they hold blocks. @var list<string> */
+    private const BOXES = ['div', 'section', 'article', 'header', 'footer', 'main', 'aside', 'address', 'figure', 'figcaption', 'center', 'td', 'th', 'dd', 'dt', 'pre'];
+
+    /** @var list<string> */
+    private const BLOCKS = ['p', 'h2', 'h3', 'h4', 'ul', 'ol', 'li', 'blockquote', 'hr'];
 
     /** @var list<string> */
     private const DROPPED = ['script', 'style', 'iframe', 'object', 'embed', 'svg', 'math', 'template', 'noscript', 'head', 'title', 'meta', 'link', 'form', 'input', 'button', 'textarea', 'select'];
@@ -50,6 +61,7 @@ final class SafeHtml
         }
 
         self::walk($root);
+        self::wrapLooseWords($root);
 
         $out = '';
 
@@ -150,13 +162,17 @@ final class SafeHtml
 
             self::walk($child);
 
+            $child = self::translate($node, $child, $tag);
+
+            if ($child === null) {
+                continue;
+            }
+
+            $tag = strtolower($child->tagName);
+
             if (! in_array($tag, self::ALLOWED, true)) {
                 // Unwrapped: its (already cleaned) children take its place.
-                while ($child->firstChild !== null) {
-                    $node->insertBefore($child->firstChild, $child);
-                }
-
-                $node->removeChild($child);
+                self::unwrap($node, $child);
 
                 continue;
             }
@@ -170,11 +186,7 @@ final class SafeHtml
             if ($tag === 'a') {
                 if ($href === null) {
                     // A link to nowhere safe is just its words.
-                    while ($child->firstChild !== null) {
-                        $node->insertBefore($child->firstChild, $child);
-                    }
-
-                    $node->removeChild($child);
+                    self::unwrap($node, $child);
 
                     continue;
                 }
@@ -185,6 +197,224 @@ final class SafeHtml
                     $child->setAttribute('target', '_blank');
                     $child->setAttribute('rel', 'noopener noreferrer nofollow');
                 }
+            }
+        }
+    }
+
+    /**
+     * What the element means, in the tags kept: a box as a paragraph (or a
+     * line break inside a paragraph, heading or list item), a styled `span` as
+     * bold, italic or underline, other headings as the nearest one kept. Null
+     * when it was unwrapped here.
+     */
+    private static function translate(DOMNode $parent, DOMElement $element, string $tag): ?DOMElement
+    {
+        if ($tag === 'h1') {
+            return self::rename($element, 'h2');
+        }
+
+        if ($tag === 'h5' || $tag === 'h6') {
+            return self::rename($element, 'h4');
+        }
+
+        $style = self::style($element);
+
+        if (in_array($tag, self::BOXES, true)) {
+            $parentTag = $parent instanceof DOMElement ? strtolower($parent->tagName) : '';
+
+            if (! in_array($parentTag, self::BOXES, true) && $parentTag !== 'blockquote') {
+                // A line inside a paragraph, heading or list item: a line break.
+                if (self::hasWordsBefore($element) && $element->ownerDocument !== null) {
+                    $parent->insertBefore($element->ownerDocument->createElement('br'), $element);
+                }
+
+                self::unwrap($parent, $element);
+
+                return null;
+            }
+
+            foreach ($element->childNodes as $inside) {
+                if ($inside instanceof DOMElement && in_array(strtolower($inside->tagName), self::BLOCKS, true)) {
+                    self::unwrap($parent, $element);
+
+                    return null;
+                }
+            }
+
+            return self::styled(self::rename($element, 'p'), $style, true);
+        }
+
+        if (($tag === 'b' || $tag === 'strong') && preg_match('/font-weight:\s*(normal|[1-4]00)\b/', $style) === 1) {
+            // Google Docs wraps a whole copied document in a "not bold" <b>.
+            self::unwrap($parent, $element);
+
+            return null;
+        }
+
+        if ($tag === 'span' || $tag === 'font') {
+            $styled = self::styled($element, $style, false);
+
+            if ($styled === $element) {
+                self::unwrap($parent, $element);
+
+                return null;
+            }
+
+            return $styled;
+        }
+
+        return $element;
+    }
+
+    /**
+     * Bold, italic and underline written as a style, as `strong`, `em` and
+     * `u`: around the element's words when it is kept (a paragraph), in its
+     * place when it is not (a `span`). The element itself when it has none.
+     */
+    private static function styled(DOMElement $element, string $style, bool $keep): DOMElement
+    {
+        $tags = [];
+
+        if (preg_match('/font-weight:\s*(bold|bolder|[6-9]00)\b/', $style) === 1) {
+            $tags[] = 'strong';
+        }
+
+        if (preg_match('/font-style:\s*(italic|oblique)/', $style) === 1) {
+            $tags[] = 'em';
+        }
+
+        if (preg_match('/text-decoration(-line)?:[^;]*underline/', $style) === 1) {
+            $tags[] = 'u';
+        }
+
+        $document = $element->ownerDocument;
+
+        if ($tags === [] || $document === null) {
+            return $element;
+        }
+
+        $outer = $document->createElement($tags[0]);
+        $inner = $outer;
+
+        foreach (array_slice($tags, 1) as $tag) {
+            $inner = $inner->appendChild($document->createElement($tag));
+        }
+
+        while ($element->firstChild !== null) {
+            $inner->appendChild($element->firstChild);
+        }
+
+        if ($keep) {
+            $element->appendChild($outer);
+
+            return $element;
+        }
+
+        $element->parentNode?->replaceChild($outer, $element);
+
+        return $outer;
+    }
+
+    /** The element's inline style, lower case, spaces kept as they were. */
+    private static function style(DOMElement $element): string
+    {
+        return strtolower($element->getAttribute('style'));
+    }
+
+    private static function rename(DOMElement $element, string $tag): DOMElement
+    {
+        $document = $element->ownerDocument;
+
+        if ($document === null || $element->parentNode === null) {
+            return $element;
+        }
+
+        $renamed = $document->createElement($tag);
+
+        foreach (iterator_to_array($element->attributes ?? []) as $attribute) {
+            $renamed->setAttribute($attribute->nodeName, (string) $attribute->nodeValue);
+        }
+
+        while ($element->firstChild !== null) {
+            $renamed->appendChild($element->firstChild);
+        }
+
+        $element->parentNode->replaceChild($renamed, $element);
+
+        return $renamed;
+    }
+
+    /** Its (already cleaned) children take its place. */
+    private static function unwrap(DOMNode $parent, DOMElement $element): void
+    {
+        while ($element->firstChild !== null) {
+            $parent->insertBefore($element->firstChild, $element);
+        }
+
+        $parent->removeChild($element);
+    }
+
+    private static function hasWordsBefore(DOMNode $node): bool
+    {
+        for ($before = $node->previousSibling; $before !== null; $before = $before->previousSibling) {
+            if ($before instanceof DOMElement && strtolower($before->tagName) === 'br') {
+                return false;
+            }
+
+            if (trim((string) $before->textContent) !== '') {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    /**
+     * Words and inline tags left between blocks (the first line Chrome types
+     * before its first paragraph, say) become a paragraph of their own, so
+     * every line keeps its own space.
+     */
+    private static function wrapLooseWords(DOMElement $root): void
+    {
+        $document = $root->ownerDocument;
+
+        if ($document === null) {
+            return;
+        }
+
+        // First the runs of non-block nodes between blocks, then each run on its own.
+        $runs = [[]];
+        $current = 0;
+
+        foreach (iterator_to_array($root->childNodes) as $child) {
+            if ($child instanceof DOMElement && in_array(strtolower($child->tagName), self::BLOCKS, true)) {
+                $runs[++$current] = [];
+            } else {
+                $runs[$current][] = $child;
+            }
+        }
+
+        foreach ($runs as $run) {
+            if ($run === []) {
+                continue;
+            }
+
+            $words = implode('', array_map(static fn (DOMNode $node): string => (string) $node->textContent, $run));
+
+            if (trim($words) === '') {
+                // Whitespace and stray line breaks between blocks say nothing.
+                foreach ($run as $node) {
+                    $root->removeChild($node);
+                }
+
+                continue;
+            }
+
+            $paragraph = $document->createElement('p');
+            $root->insertBefore($paragraph, $run[0]);
+
+            foreach ($run as $node) {
+                $paragraph->appendChild($node);
             }
         }
     }

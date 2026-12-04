@@ -95,7 +95,7 @@ class RecordShipmentCourierReferences
                 ));
 
                 // A parcel waiting on these references for its label gets one now.
-                IssueShipmentLabelJob::dispatch($locked->id)->afterCommit();
+                IssueShipmentLabelJob::afterBooking($locked->id);
 
                 return $locked;
             });

@@ -27,6 +27,7 @@ return [
     'refund_notes' => [
         'cash_on_delivery' => 'Paid on delivery: the money never came through a gateway, so a person settles this refund and records how.',
         'never_settled' => 'The payment for this order never settled, so there is nothing a gateway can give back. A person settles this.',
+        'partner_owned' => 'Paid through the Partner\'s own payment gateway: the Partner received the money, so the Partner refunds the customer and a person records it here.',
     ],
 
     'statuses' => [

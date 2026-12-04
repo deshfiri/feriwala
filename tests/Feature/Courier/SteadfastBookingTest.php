@@ -233,7 +233,8 @@ describe('a booking that is refused before any call', function () {
         expect(CourierBookingAttempt::query()->count())->toBe(0);
     })->with([
         'a wholesale order' => [['source' => OrderSource::ErpWholesale], 'Only Store Orders'],
-        'an order not yet dispatched' => [['status' => OrderStatus::PaymentPending], 'Dispatch this order'],
+        // Booked once the order is Confirmed (D50).
+        'an order not yet confirmed' => [['status' => OrderStatus::PaymentPending], 'Confirm this order'],
         'no recipient' => [['customer' => ['mobile' => '+8801712345678']], 'no recipient name'],
         'a number that is not Bangladeshi' => [['customer' => ['name' => 'A', 'mobile' => '+14155550123']], 'valid Bangladesh mobile'],
         'no number' => [['customer' => ['name' => 'A']], 'valid Bangladesh mobile'],

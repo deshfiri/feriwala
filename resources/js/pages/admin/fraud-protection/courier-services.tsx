@@ -6,13 +6,13 @@ import InputError from '@/components/input-error';
 import StatusPill from '@/components/status-pill';
 import { Input } from '@/components/ui/input';
 import { useTranslation } from '@/hooks/use-translation';
-import { index as steadfastSettings } from '@/routes/admin/courier/steadfast';
+import { index as courierSettings } from '@/routes/admin/courier';
 import { test, update } from '@/routes/admin/fraud-protection/couriers';
 import type { CourierService } from './types';
 
 /**
- * The services asked about a customer's parcels. A saved detail is never shown
- * again: an empty box keeps it.
+ * The services asked about a customer's parcels: on or off, and a test. Their
+ * keys are the ones parcels are booked with, saved under Settings → Couriers.
  */
 export default function CourierServices({
     services,
@@ -67,14 +67,12 @@ function ServiceCard({
             }
             after={
                 <div className="space-y-3">
-                    {service.code === 'steadfast' && (
-                        <Link
-                            href={steadfastSettings()}
-                            className="text-primary text-sm underline-offset-4 hover:underline"
-                        >
-                            {t('fraud.courier.steadfast_link')}
-                        </Link>
-                    )}
+                    <Link
+                        href={courierSettings()}
+                        className="text-primary text-sm underline-offset-4 hover:underline"
+                    >
+                        {t('fraud.courier.settings_link')}
+                    </Link>
                     {canEdit && service.configured && (
                         <Form
                             {...test.form(service.code)}
@@ -117,39 +115,6 @@ function ServiceCard({
             >
                 {({ errors, processing }) => (
                     <>
-                        {service.fields.length > 0 && (
-                            <div className="grid gap-4 sm:grid-cols-2">
-                                {service.fields.map((item) => (
-                                    <FormField
-                                        key={item.name}
-                                        label={t(
-                                            `fraud.courier.fields.${item.name}`,
-                                        )}
-                                        error={errors[item.name]}
-                                        hint={
-                                            item.saved
-                                                ? t('fraud.courier.saved_value')
-                                                : undefined
-                                        }
-                                    >
-                                        {(field) => (
-                                            <Input
-                                                {...field}
-                                                name={item.name}
-                                                type={
-                                                    item.name === 'username' ||
-                                                    item.name === 'client_id'
-                                                        ? 'text'
-                                                        : 'password'
-                                                }
-                                                autoComplete="off"
-                                                data-1p-ignore
-                                            />
-                                        )}
-                                    </FormField>
-                                ))}
-                            </div>
-                        )}
                         <label className="flex items-center gap-2 text-sm">
                             <input type="hidden" name="enabled" value="0" />
                             <input

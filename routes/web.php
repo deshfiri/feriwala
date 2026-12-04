@@ -13,6 +13,8 @@ use App\Http\Controllers\Admin\BrandingController;
 use App\Http\Controllers\Admin\CaseController as AdminCaseController;
 use App\Http\Controllers\Admin\CategoryController;
 use App\Http\Controllers\Admin\ContentLibraryController;
+use App\Http\Controllers\Admin\CourierBookingController;
+use App\Http\Controllers\Admin\CourierSettingsController;
 use App\Http\Controllers\Admin\CustomerHistoryController as AdminCustomerHistoryController;
 use App\Http\Controllers\Admin\DamageCaseActionController;
 use App\Http\Controllers\Admin\DashboardAccessController;
@@ -33,7 +35,12 @@ use App\Http\Controllers\Admin\KycUpdateRequestController;
 use App\Http\Controllers\Admin\KycUploadOnBehalfController;
 use App\Http\Controllers\Admin\ManagedAccountController;
 use App\Http\Controllers\Admin\ManagedSupplierController;
+use App\Http\Controllers\Admin\OrderBulkController;
+use App\Http\Controllers\Admin\OrderCaseRequestController;
 use App\Http\Controllers\Admin\OrderController;
+use App\Http\Controllers\Admin\OrderHoldController;
+use App\Http\Controllers\Admin\OrderLookupController;
+use App\Http\Controllers\Admin\OrderNoteController;
 use App\Http\Controllers\Admin\OrderReturnController;
 use App\Http\Controllers\Admin\OrderRevisionController;
 use App\Http\Controllers\Admin\PackageAssignmentController;
@@ -154,6 +161,7 @@ use App\Http\Controllers\LocaleController;
 use App\Http\Controllers\LocationLookupController;
 use App\Http\Controllers\Payment\PaymentLinkController;
 use App\Http\Controllers\Tracking\GoogleAdsOfflineConversionsController;
+use App\Http\Controllers\Webhook\CourierWebhookController;
 use App\Http\Controllers\Webhook\ExternalStoreWebhookController;
 use App\Http\Controllers\Webhook\GatewayReturnController;
 use App\Http\Controllers\Webhook\PaymentWebhookController;
@@ -1207,6 +1215,10 @@ Route::middleware(['auth', 'noindex', 'two-factor'])
         Route::get('settings/payments', [PaymentGatewayController::class, 'switches'])
             ->name('gateways.switches');
 
+        // The gateway every new payment goes through, like the default courier.
+        Route::put('settings/payments/default', [PaymentGatewayController::class, 'makeDefault'])
+            ->name('gateways.default');
+
         // The partner storefront payment hub: its default gateway and its switch (D41).
         Route::put('settings/payments/storefront-hub', [StorefrontPaymentHubController::class, 'update'])
             ->name('gateways.storefront-hub.update');
@@ -1250,6 +1262,16 @@ Route::middleware(['auth', 'noindex', 'two-factor'])
         Route::post('sms/mail/test', [SmsController::class, 'testMail'])->middleware('throttle:6,1')->name('sms.mail.test');
         // Require the order confirmation code of every storefront (platform policy).
         Route::put('sms/storefront-verification', [SmsController::class, 'updateStorefrontVerification'])->name('sms.storefront-verification.update');
+
+        // Settings → Couriers: every courier's account, and the default one.
+        Route::get('courier', [CourierSettingsController::class, 'index'])->name('courier.index');
+        Route::put('courier/default', [CourierSettingsController::class, 'makeDefault'])->name('courier.default');
+        Route::put('courier/accounts/{courier}', [CourierSettingsController::class, 'update'])
+            ->whereIn('courier', ['pathao', 'redx', 'carrybee'])->name('courier.accounts.update');
+        Route::post('courier/accounts/{courier}/test', [CourierSettingsController::class, 'test'])
+            ->whereIn('courier', ['pathao', 'redx', 'carrybee'])->middleware('throttle:6,1')->name('courier.accounts.test');
+        Route::post('courier/accounts/{courier}/webhook-secret', [CourierSettingsController::class, 'rotateWebhookSecret'])
+            ->whereIn('courier', ['pathao', 'redx', 'carrybee'])->middleware('throttle:6,1')->name('courier.accounts.webhook-secret');
 
         /*
          * Steadfast's keys, switch, callback details and Test connection, behind
@@ -1405,6 +1427,10 @@ Route::middleware(['auth', 'noindex', 'two-factor'])
         // Client/Partner withdrawals (§27).
         Route::get('account-withdrawals', [AccountWithdrawalController::class, 'index'])->name('account-withdrawals.index');
         Route::get('account-withdrawals/{withdrawal}', [AccountWithdrawalController::class, 'show'])->name('account-withdrawals.show');
+        // The full account to transfer to: staff who pay, while it is being paid; each look audited.
+        Route::get('account-withdrawals/{withdrawal}/payout-details', [AccountWithdrawalController::class, 'payoutDetails'])
+            ->middleware('throttle:30,1')
+            ->name('account-withdrawals.payout-details');
         Route::post('account-withdrawals/{withdrawal}/approve', [AccountWithdrawalController::class, 'approve'])->name('account-withdrawals.approve');
         Route::post('account-withdrawals/{withdrawal}/reject', [AccountWithdrawalController::class, 'reject'])->name('account-withdrawals.reject');
         Route::post('account-withdrawals/{withdrawal}/process', [AccountWithdrawalController::class, 'process'])->name('account-withdrawals.process');
@@ -1680,10 +1706,45 @@ Route::middleware(['auth', 'noindex', 'two-factor'])
         Route::post('store-orders/{order}/cancellation', [AdminStoreOrderController::class, 'cancel'])->name('store-orders.cancel');
         Route::get('orders', [OrderController::class, 'index'])
             ->name('orders.index');
+        /*
+         * Many orders at once (§18.4): the same named step for each, checked
+         * one by one; their invoices and shipping labels, printed and noted.
+         */
+        Route::post('orders/bulk/steps', [OrderBulkController::class, 'advance'])
+            ->middleware('throttle:20,1')
+            ->name('orders.bulk.steps');
+        Route::get('orders/print/invoices', [OrderBulkController::class, 'invoices'])
+            ->name('orders.invoices.print');
+        Route::post('orders/bulk/labels', [OrderBulkController::class, 'prepareLabels'])
+            ->middleware('throttle:20,1')
+            ->name('orders.bulk.labels');
+        Route::get('orders/print/labels', [OrderBulkController::class, 'labels'])
+            ->name('orders.labels.print');
+        // The list's search box as a scanner: an exact code opens its order.
+        Route::get('orders/lookup', OrderLookupController::class)
+            ->middleware('throttle:240,1')
+            ->name('orders.lookup');
         Route::get('orders/{order}', [OrderController::class, 'show'])
             ->name('orders.show');
+        // The list's side drawer: one order, as JSON, without leaving the list.
+        Route::get('orders/{order}/quick-view', [OrderController::class, 'quickView'])
+            ->name('orders.quick-view');
+        // Staff notes on an order (P6-7): append-only.
+        Route::post('orders/{order}/notes', [OrderNoteController::class, 'store'])
+            ->middleware('throttle:30,1')
+            ->name('orders.notes.store');
         Route::post('orders/{order}/cancellation', [OrderController::class, 'cancel'])
             ->name('orders.cancellation.store');
+        // Stop an order and let it go on, or take back a cancellation: back to the step it was at (D50).
+        Route::post('orders/{order}/hold', [OrderHoldController::class, 'hold'])
+            ->middleware('throttle:30,1')
+            ->name('orders.hold');
+        Route::post('orders/{order}/hold/release', [OrderHoldController::class, 'release'])
+            ->middleware('throttle:30,1')
+            ->name('orders.hold.release');
+        Route::post('orders/{order}/reinstatement', [OrderHoldController::class, 'reinstate'])
+            ->middleware('throttle:30,1')
+            ->name('orders.reinstate');
 
         /*
          * Order revisions (D38): correcting an order only through an applied,
@@ -1778,6 +1839,9 @@ Route::middleware(['auth', 'noindex', 'two-factor'])
          */
         Route::post('orders/{order}/steadfast-booking', [SteadfastBookingController::class, 'store'])
             ->middleware('throttle:10,1')->name('orders.steadfast-booking.store');
+        // "Book courier": the default courier chosen under Settings → Couriers.
+        Route::post('orders/{order}/courier-booking', [CourierBookingController::class, 'store'])
+            ->middleware('throttle:10,1')->name('orders.courier-booking.store');
         Route::post('courier/booking-attempts/{attempt}/reconcile', [SteadfastBookingController::class, 'reconcile'])
             ->middleware('throttle:20,1')->name('courier.booking-attempts.reconcile');
         Route::post('courier/booking-attempts/{attempt}/not-booked', [SteadfastBookingController::class, 'markNotBooked'])
@@ -1905,6 +1969,14 @@ Route::middleware(['auth', 'noindex', 'two-factor'])
          * route, which runs one action; the action checks the permission and the
          * stage again, so the buttons the screen offers are never the boundary.
          */
+        // Staff opening a return or an exchange on a Partner's order (D35, spec §6).
+        Route::get('orders/{order}/cases/create', [OrderCaseRequestController::class, 'create'])->name('orders.cases.create');
+        Route::post('orders/{order}/cases/estimate', [OrderCaseRequestController::class, 'estimate'])
+            ->middleware('throttle:60,1')
+            ->name('orders.cases.estimate');
+        Route::post('orders/{order}/cases', [OrderCaseRequestController::class, 'store'])
+            ->middleware('throttle:20,1')
+            ->name('orders.cases.store');
         Route::get('cases', [AdminCaseController::class, 'index'])->name('cases.index');
         Route::get('cases/returns/{return}', [AdminCaseController::class, 'showReturn'])->name('cases.returns.show');
         Route::get('cases/damages/{damage}', [AdminCaseController::class, 'showDamage'])->name('cases.damages.show');
@@ -2326,12 +2398,21 @@ Route::post('webhooks/stores/{store}', ExternalStoreWebhookController::class)
  * Steadfast's status callback. Authenticated by the Bearer token Banij generated
  * for it (compared whole, in constant time, before the body is read); CSRF is
  * exempted in bootstrap/app.php because Steadfast cannot carry our token. The
- * address is shown on Settings → Steadfast Courier for staff to enter in
- * Steadfast's merchant panel.
+ * address is shown on Settings → Couriers for staff to enter in Steadfast's
+ * merchant panel.
  */
 Route::post('webhooks/courier/steadfast', SteadfastWebhookController::class)
     ->middleware('throttle:240,1')
     ->name('webhooks.courier.steadfast');
+
+/*
+ * Pathao's, RedX's and Carrybee's status callbacks, checked against the secret
+ * Banij made for each (Settings → Couriers). CSRF is exempted with Steadfast's.
+ */
+Route::post('webhooks/courier/{courier}', CourierWebhookController::class)
+    ->whereIn('courier', ['pathao', 'redx', 'carrybee'])
+    ->middleware('throttle:240,1')
+    ->name('webhooks.courier');
 
 /*
  * A gateway posting the payer's browser back (§26.4, §36).

@@ -27,7 +27,11 @@ enum OrderCourierStatus: string implements TransitionableState
     case PickupRequested = 'pickup_requested';
     case PickedUp = 'picked_up';
     case InTransit = 'in_transit';
+    // With the rider on the last mile today (D50).
+    case OutForDelivery = 'out_for_delivery';
     case Delivered = 'delivered';
+    // The customer kept part of the parcel; the rest comes back as a return case (D50).
+    case PartiallyDelivered = 'partially_delivered';
     case FailedDelivery = 'failed_delivery';
     case ReturnedToOrigin = 'returned_to_origin';
     case Cancelled = 'cancelled';
@@ -42,8 +46,10 @@ enum OrderCourierStatus: string implements TransitionableState
             self::Assigned => [self::PickupRequested, self::Cancelled],
             self::PickupRequested => [self::PickedUp, self::Cancelled],
             self::PickedUp => [self::InTransit, self::FailedDelivery],
-            self::InTransit => [self::Delivered, self::FailedDelivery],
+            self::InTransit => [self::OutForDelivery, self::Delivered, self::PartiallyDelivered, self::FailedDelivery],
+            self::OutForDelivery => [self::Delivered, self::PartiallyDelivered, self::FailedDelivery],
             self::Delivered => [],
+            self::PartiallyDelivered => [],
 
             // Retried through the same courier (reassigned) or sent back.
             self::FailedDelivery => [self::ReturnedToOrigin, self::Assigned],
@@ -67,7 +73,7 @@ enum OrderCourierStatus: string implements TransitionableState
     {
         return match ($this) {
             self::Delivered => 'success',
-            self::FailedDelivery => 'warning',
+            self::FailedDelivery, self::PartiallyDelivered => 'warning',
             self::Cancelled => 'danger',
             self::Unassigned, self::ReturnedToOrigin => 'neutral',
             default => 'info',

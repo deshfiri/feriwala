@@ -203,6 +203,11 @@ class DecideOrderReturn
                 throw ReturnRefused::lineNotReturnable($item->orderItem->sku, $approved, $item->quantity);
             }
 
+            // A replacement is a frozen order of what was asked for: never approved in part.
+            if ($return->isExchange() && $approved !== $item->quantity) {
+                throw ReturnRefused::exchangeMustBeWhole();
+            }
+
             $item->forceFill(['approved_quantity' => $approved])->save();
         }
 
@@ -219,11 +224,14 @@ class DecideOrderReturn
      */
     protected function authorize(User $actor, OrderReturn $return, PermissionAction $action): void
     {
-        // A case is decided with `return.review`; a return placed before the case
-        // workflow keeps the order permissions it was always decided under.
-        $permission = $return->usesCaseWorkflow()
-            ? PermissionCatalogue::name(PermissionModule::ReturnCase, PermissionAction::Review)
-            : PermissionCatalogue::name(PermissionModule::Order, $action);
+        // A case is decided with `return.review` (an exchange with `exchange.review`); a
+        // return placed before the case workflow keeps the order permissions it was always decided under.
+        // An exchange is approved or rejected with `exchange.review` (D35).
+        $permission = match (true) {
+            ! $return->usesCaseWorkflow() => PermissionCatalogue::name(PermissionModule::Order, $action),
+            $return->isExchange() => PermissionCatalogue::name(PermissionModule::Exchange, PermissionAction::Review),
+            default => PermissionCatalogue::name(PermissionModule::ReturnCase, PermissionAction::Review),
+        };
 
         if (! $actor->can($permission)) {
             throw new AuthorizationException('This account may not decide returns.');

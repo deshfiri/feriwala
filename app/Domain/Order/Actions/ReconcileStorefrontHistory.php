@@ -483,7 +483,7 @@ class ReconcileStorefrontHistory
             } catch (ShipmentLabelRefused $refused) {
                 $reasons[] = match ($refused->reason) {
                     'waiting_for_courier', 'barcode_unencodable' => 'courier_reference_required',
-                    'warehouse_undetermined', 'warehouse_not_ready' => 'missing_warehouse',
+                    'warehouse_undetermined', 'warehouse_not_ready', 'no_warehouse' => 'missing_warehouse',
                     default => 'label_review_required',
                 };
             }

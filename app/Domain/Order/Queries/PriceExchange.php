@@ -3,6 +3,8 @@
 namespace App\Domain\Order\Queries;
 
 use App\Domain\Billing\CalculateDeliveryCharge;
+use App\Domain\Billing\Exceptions\DeliveryChargeRefused;
+use App\Domain\Billing\OrderDeliveryCharges;
 use App\Domain\Catalog\Models\Product;
 use App\Domain\Catalog\Models\ProductVariant;
 use App\Domain\Order\Data\ExchangeLine;
@@ -42,6 +44,7 @@ class PriceExchange
         protected PriceWebsiteOrder $pricing,
         protected ReturnRefundAmount $values,
         protected CalculateDeliveryCharge $delivery,
+        protected OrderDeliveryCharges $zones,
     ) {}
 
     /**
@@ -89,7 +92,22 @@ class PriceExchange
             ? [$net, $zero]
             : [$zero, $net->negated()];
 
-        $charge = $this->delivery->handle($logistics, $currency);
+        // One new delivery to the same address: priced by the zone the order was placed
+        // to (D46), refused rather than ৳0 when that zone has no rate. An order placed
+        // before zones keeps the older logistics rules.
+        if ($source->delivery_area !== null) {
+            try {
+                $delivery = $this->zones->forZone($source->delivery_area, $currency);
+            } catch (DeliveryChargeRefused) {
+                throw ReturnRefused::exchangeDeliveryNotConfigured();
+            }
+
+            $workings = ['method' => 'zone', 'zone' => $source->delivery_area->value, 'amount' => $delivery->toDecimal()];
+        } else {
+            $calculation = $this->delivery->handle($logistics, $currency);
+            $delivery = $calculation->finalCharge;
+            $workings = $calculation->toArray();
+        }
 
         return new ExchangeQuote(
             lines: $lines,
@@ -101,8 +119,8 @@ class PriceExchange
             total: $total,
             additionalDue: $additional,
             refundDue: $refund,
-            delivery: $charge->finalCharge,
-            deliveryCalculation: $charge->toArray(),
+            delivery: $delivery,
+            deliveryCalculation: $workings,
         );
     }
 

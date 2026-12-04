@@ -376,6 +376,9 @@ describe('taking the order', function () {
 
         $response->assertCreated()
             ->assertJsonPath('status', OrderStatus::PaymentPending->value)
+            // Additive (D50): the one status a tracking page shows.
+            ->assertJsonPath('stage', 'pending')
+            ->assertJsonPath('stage_label', 'Pending')
             ->assertJsonPath('storefront_order_reference', 'SF-2026-000481')
             // The response carries both the flat-Taka `amount` and the frozen
             // contract's legacy `minor_units` compatibility key (§4.1).

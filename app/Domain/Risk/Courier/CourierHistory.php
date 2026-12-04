@@ -25,7 +25,6 @@ class CourierHistory
     public function __construct(
         protected SteadfastHistory $steadfast,
         protected PathaoHistory $pathao,
-        protected BdCourierHistory $bdcourier,
         protected CourierHistorySettings $settings,
         protected RiskSettings $risk,
         protected RiskFingerprint $fingerprint,
@@ -40,7 +39,6 @@ class CourierHistory
         return [
             $this->steadfast->code() => $this->steadfast,
             $this->pathao->code() => $this->pathao,
-            $this->bdcourier->code() => $this->bdcourier,
         ];
     }
 

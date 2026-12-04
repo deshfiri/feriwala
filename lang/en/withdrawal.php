@@ -74,6 +74,13 @@ return [
         'history' => 'Status history',
         'open' => 'Open',
         'all_statuses' => 'All statuses',
+        'show_details' => 'Show full account details',
+        'hide_details' => 'Hide account details',
+        'account_holder' => 'Account holder',
+        'account_number' => 'Account number',
+        'account_type' => 'Account type',
+        'details_unavailable' => 'These account details cannot be shown: the withdrawal is not being paid, or the partner changed this payout account after asking.',
+        'details_failed' => 'The account details could not be loaded. Try again.',
 
         'limits' => [
             'title' => 'Withdrawal limits',

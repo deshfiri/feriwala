@@ -8,9 +8,9 @@
 | ISO 3166-1 alpha-2 => [country calling code without "+", English name].
 |
 | The mobile number picker at registration and in personal details (D39): a
-| partner may register with a number from any country. Deliberately wider than
-| `config/countries.php`, which lists the markets an account may be *scoped* to;
-| a phone number is a fact about a person, not a market we serve.
+| partner may register with a number from any country. What a number must look
+| like in each is `resources/data/phone-rules.json`. `config/countries.php`
+| offers the same countries.
 |
 | Where several territories share a calling code (+1, +7, +44 …) each keeps its
 | own entry so the picker can show the territory a person recognises.
@@ -85,4 +85,29 @@ return [
     'VU' => ['678', 'Vanuatu'], 'VA' => ['39', 'Vatican City'], 'VE' => ['58', 'Venezuela'],
     'VN' => ['84', 'Vietnam'], 'YE' => ['967', 'Yemen'], 'ZM' => ['260', 'Zambia'],
     'ZW' => ['263', 'Zimbabwe'],
+
+    // Territories with numbers of their own.
+    'AI' => ['1', 'Anguilla'], 'AS' => ['1', 'American Samoa'],
+    'AW' => ['297', 'Aruba'], 'AX' => ['358', 'Åland Islands'],
+    'BL' => ['590', 'Saint Barthélemy'], 'BM' => ['1', 'Bermuda'],
+    'BQ' => ['599', 'Caribbean Netherlands'], 'CC' => ['61', 'Cocos (Keeling) Islands'],
+    'CK' => ['682', 'Cook Islands'], 'CW' => ['599', 'Curaçao'],
+    'CX' => ['61', 'Christmas Island'], 'EH' => ['212', 'Western Sahara'],
+    'FK' => ['500', 'Falkland Islands'], 'FO' => ['298', 'Faroe Islands'],
+    'GF' => ['594', 'French Guiana'], 'GG' => ['44', 'Guernsey'],
+    'GI' => ['350', 'Gibraltar'], 'GL' => ['299', 'Greenland'],
+    'GP' => ['590', 'Guadeloupe'], 'GU' => ['1', 'Guam'],
+    'IM' => ['44', 'Isle of Man'], 'IO' => ['246', 'British Indian Ocean Territory'],
+    'JE' => ['44', 'Jersey'], 'KY' => ['1', 'Cayman Islands'],
+    'MF' => ['590', 'Saint Martin'], 'MP' => ['1', 'Northern Mariana Islands'],
+    'MQ' => ['596', 'Martinique'], 'MS' => ['1', 'Montserrat'],
+    'NC' => ['687', 'New Caledonia'], 'NF' => ['672', 'Norfolk Island'],
+    'NU' => ['683', 'Niue'], 'PF' => ['689', 'French Polynesia'],
+    'PM' => ['508', 'Saint Pierre and Miquelon'], 'PN' => ['64', 'Pitcairn Islands'],
+    'RE' => ['262', 'Réunion'], 'SH' => ['290', 'Saint Helena'],
+    'SJ' => ['47', 'Svalbard and Jan Mayen'], 'SX' => ['1', 'Sint Maarten'],
+    'TC' => ['1', 'Turks and Caicos Islands'], 'TK' => ['690', 'Tokelau'],
+    'VG' => ['1', 'British Virgin Islands'], 'VI' => ['1', 'US Virgin Islands'],
+    'WF' => ['681', 'Wallis and Futuna'], 'XK' => ['383', 'Kosovo'],
+    'YT' => ['262', 'Mayotte'],
 ];

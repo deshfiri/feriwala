@@ -31,6 +31,12 @@ use ReflectionParameter;
  */
 class PaymentGatewayManager
 {
+    /**
+     * The gateway every payment goes through when one is chosen (Settings →
+     * Payments). Unset: the payer chooses from every gateway switched on.
+     */
+    public const DEFAULT = 'payment.default_gateway';
+
     /** @var array<string, PaymentGateway> */
     protected array $resolved = [];
 
@@ -186,7 +192,35 @@ class PaymentGatewayManager
     }
 
     /**
-     * Gateways that can take a payment in this currency (D4).
+     * The gateways a payer is offered for this currency: only the default when
+     * one is chosen and it can take the payment; otherwise every gateway
+     * switched on that can ({@see switchedOnFor()}).
+     *
+     * Read by every place Banij takes a new payment, so choosing a default
+     * changes them all at once. A payment already made keeps its own gateway.
+     *
+     * @return array<int, string>
+     */
+    public function availableFor(Currency $currency): array
+    {
+        $all = $this->switchedOnFor($currency);
+        $default = $this->chosenDefault();
+
+        return $default !== null && in_array($default, $all, true) ? [$default] : $all;
+    }
+
+    /** The default gateway as chosen, whether or not it can take a payment now. */
+    public function chosenDefault(): ?string
+    {
+        $chosen = $this->settings->get(self::DEFAULT);
+
+        return is_string($chosen) && $chosen !== '' ? $chosen : null;
+    }
+
+    /**
+     * Gateways that can take a payment in this currency (D4), whatever the
+     * default: for a payment already made, and for the screens that set
+     * gateways up.
      *
      * A gateway that cannot take the currency, and has no exchange rate set to
      * take it in another, is not a gateway this payer can use — so it is
@@ -194,7 +228,7 @@ class PaymentGatewayManager
      *
      * @return array<int, string>
      */
-    public function availableFor(Currency $currency): array
+    public function switchedOnFor(Currency $currency): array
     {
         $available = [];
 

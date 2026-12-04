@@ -265,6 +265,12 @@ class FinalizeReturnInspection
                 throw ReturnRefused::moreThanApproved($item->orderItem->sku, $line->quantity, $approved);
             }
 
+            // An exchange's goods come back whole, or the inspection is rejected: its
+            // replacement cannot go out for part of them.
+            if ($return->isExchange() && $line->quantity !== $approved) {
+                throw ReturnRefused::exchangeMustBeWhole();
+            }
+
             $total += $line->quantity;
             $arrivals[] = [$item, $line];
         }

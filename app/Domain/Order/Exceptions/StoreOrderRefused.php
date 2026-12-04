@@ -19,6 +19,14 @@ class StoreOrderRefused extends RuntimeException
         return new self(__('store_orders.refused.wrong_step', ['action' => $action, 'current' => $current]));
     }
 
+    /**
+     * Packed waits for the parcel's label (D50).
+     */
+    public static function labelFirst(): self
+    {
+        return new self(__('store_orders.refused.label_first'));
+    }
+
     public static function reasonRequired(): self
     {
         return new self(__('store_orders.refused.reason_required'));

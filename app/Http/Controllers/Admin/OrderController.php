@@ -5,13 +5,19 @@ namespace App\Http\Controllers\Admin;
 use App\Domain\Access\Enums\PermissionAction;
 use App\Domain\Access\Enums\PermissionModule;
 use App\Domain\Access\PermissionCatalogue;
-use App\Domain\Account\Models\BusinessAccount;
+use App\Domain\Billing\Enums\DeliveryArea;
 use App\Domain\Billing\Enums\PaymentStatus;
+use App\Domain\Cases\Queries\AdminOrderCases;
 use App\Domain\Cases\Queries\CaseLinks;
 use App\Domain\Catalog\Policies\CatalogPolicy;
+use App\Domain\Catalog\ProductMediaStore;
 use App\Domain\Courier\Models\Shipment;
 use App\Domain\Courier\Queries\ShipmentLabelPanel;
 use App\Domain\Courier\Queries\StoreOrderCourierPanel;
+use App\Domain\Location\Enums\BdLocationType;
+use App\Domain\Location\Models\AddressArea;
+use App\Domain\Location\Models\BdLocation;
+use App\Domain\Location\Queries\DeliveryAreas;
 use App\Domain\Order\Actions\AdvanceOrderCourierStatus;
 use App\Domain\Order\Actions\AdvanceOrderDeliveryStatus;
 use App\Domain\Order\Actions\AdvanceOrderFulfilmentStatus;
@@ -19,17 +25,21 @@ use App\Domain\Order\Actions\AdvanceOrderStep;
 use App\Domain\Order\Actions\AllocateOrderLineSource;
 use App\Domain\Order\Actions\CancelUnpaidOrderByStaff;
 use App\Domain\Order\Actions\EvaluateOrderProceedsEligibility;
+use App\Domain\Order\Actions\HoldOrder;
 use App\Domain\Order\Actions\RecordCodCollection;
 use App\Domain\Order\Actions\ReviseOrderDetails;
+use App\Domain\Order\Actions\TakeOrderStep;
 use App\Domain\Order\Data\AllocationCandidate;
 use App\Domain\Order\Data\RevisableOrderState;
 use App\Domain\Order\DispatchGate;
+use App\Domain\Order\Enums\AdminOrderTab;
 use App\Domain\Order\Enums\AllocationSourceType;
 use App\Domain\Order\Enums\OrderCourierStatus;
 use App\Domain\Order\Enums\OrderDeliveryStatus;
 use App\Domain\Order\Enums\OrderFulfillmentStatus;
 use App\Domain\Order\Enums\OrderPaymentState;
 use App\Domain\Order\Enums\OrderSource;
+use App\Domain\Order\Enums\OrderStage;
 use App\Domain\Order\Enums\OrderStatus;
 use App\Domain\Order\Enums\OrderStepAction;
 use App\Domain\Order\Exceptions\AllocationRefused;
@@ -41,9 +51,11 @@ use App\Domain\Order\Models\OrderDeliveryStatusChange;
 use App\Domain\Order\Models\OrderFulfillmentStatusChange;
 use App\Domain\Order\Models\OrderItem;
 use App\Domain\Order\Models\OrderItemAllocation;
+use App\Domain\Order\Models\OrderNote;
 use App\Domain\Order\Models\OrderRevision;
 use App\Domain\Order\Models\OrderStatusChange;
 use App\Domain\Order\Models\PartnerStorefrontProfit;
+use App\Domain\Order\Queries\AdminOrderIndex;
 use App\Domain\Order\Queries\AllocationSourceCandidates;
 use App\Domain\Order\Queries\CodConfirmationState;
 use App\Domain\Order\Queries\OrderCustomerDetails;
@@ -52,23 +64,23 @@ use App\Domain\Order\Queries\OrderSteps;
 use App\Domain\Order\Queries\SearchAllocationSources;
 use App\Domain\Order\Queries\StorefrontProfitSummary;
 use App\Domain\Order\Queries\StoreOrderTimeline;
+use App\Domain\Risk\Queries\CustomerSuccessRates;
 use App\Domain\Supplier\Actions\AdvanceSupplierFulfilmentCommitment;
 use App\Domain\Supplier\Enums\FulfilmentCommitmentStatus;
 use App\Domain\Supplier\Enums\SupplierStatusChangeSource;
 use App\Domain\Supplier\Enums\SupplyMode;
 use App\Domain\Supplier\Models\SupplierFulfilmentCommitment;
-use App\Domain\Website\Models\Website;
 use App\Domain\Website\Models\WebsiteProduct;
 use App\Http\Controllers\Controller;
 use App\Integrations\Courier\CourierManager;
 use App\Models\User;
 use App\Support\Concurrency\Exceptions\LockTimeout;
+use App\Support\Localization\InternationalMobile;
 use App\Support\Money\DecimalAmount;
 use App\Support\Money\Rules\DecimalAmountRule;
 use App\Support\StateMachine\Exceptions\IllegalStateTransition;
 use App\Support\StateMachine\TransitionableState;
 use Closure;
-use Illuminate\Contracts\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
@@ -123,73 +135,247 @@ class OrderController extends Controller
         protected OrderRevisionEligibility $revisionEligibility,
     ) {}
 
-    public function index(Request $request): Response
+    public function index(Request $request, AdminOrderIndex $index, CustomerSuccessRates $successRates): Response
     {
         $actor = $this->actor($request);
 
         Gate::forUser($actor)->authorize('viewAny', Order::class);
 
-        $filters = $this->filters($request);
-        $term = $filters['search'];
+        $filters = AdminOrderIndex::filters($request);
 
-        $orders = Order::query()
-            ->with(['businessAccount:id,name', 'payment:id,status', 'website:id,name'])
-            ->when($filters['status'] !== null, fn (Builder $query) => $query->where('status', $filters['status']))
-            ->when($filters['source'] !== null, fn (Builder $query) => $query->where('source', $filters['source']))
-            ->when($filters['website'] !== null, fn (Builder $query) => $query
-                ->whereHas('website', fn (Builder $website) => $website->where('public_id', $filters['website'])))
-            ->when($filters['partner'] !== null, fn (Builder $query) => $query
-                ->whereHas('businessAccount', fn (Builder $account) => $account->where('public_id', $filters['partner'])))
-            ->when($term !== null, fn (Builder $query) => $query->where(fn (Builder $inner) => $inner
-                ->where('reference', 'ilike', "%{$term}%")
-                ->orWhere('storefront_order_reference', 'ilike', "%{$term}%")
-                ->orWhereHas('businessAccount', fn (Builder $account) => $account->where('name', 'ilike', "%{$term}%"))
-                ->orWhereHas('website', fn (Builder $website) => $website->where('name', 'ilike', "%{$term}%"))
-                // The customer, by the name or number they gave.
-                ->orWhere('customer->name', 'ilike', "%{$term}%")
-                ->orWhere('customer->mobile', 'ilike', "%{$term}%")
-                ->orWhere('customer->contact_name', 'ilike', "%{$term}%")))
-            // What somebody has to act on first: held orders, then waiting ones.
-            ->orderByRaw("CASE status WHEN 'on_hold' THEN 0 WHEN 'payment_pending' THEN 1 ELSE 2 END")
-            ->orderByDesc('placed_at')
-            ->orderByDesc('id')
-            ->paginate(self::PER_PAGE)
-            ->withQueryString()
-            ->through(fn (Order $order) => [
-                'id' => $order->public_id,
-                'reference' => $order->reference,
-                'account' => $order->businessAccount->name,
-                'source' => $order->source->value,
-                // Which shop took it, for an order that came through one (§18.5).
-                'website' => $order->website?->name,
-                'storefront_reference' => $order->storefront_order_reference,
-                // Who it is for, so staff can find an order by its customer.
-                'customer' => OrderCustomerDetails::of($order)['name'],
-                'customer_phone' => OrderCustomerDetails::of($order)['phone'],
-                'status' => $order->status->value,
-                'status_tone' => $order->status->tone(),
-                'needs_attention' => $order->status === OrderStatus::OnHold
-                    || ($order->payment?->status->needsReconciliation() ?? false),
-                'total' => $order->total->jsonSerialize(),
-                'placed_at' => $order->placed_at->toIso8601String(),
-            ]);
+        $orders = $index->paginate($filters, self::PER_PAGE);
+        // The couriers' last word on each customer, read once for the page (D47).
+        $rates = $successRates->for($orders->getCollection());
+
+        $orders = $orders
+            ->through(function (Order $order) use ($rates): array {
+                $shipment = $order->shipments->last();
+
+                return [
+                    'id' => $order->public_id,
+                    'reference' => $order->reference,
+                    'account' => $order->businessAccount->name,
+                    'source' => $order->source->value,
+                    // Which shop took it, for an order that came through one (§18.5).
+                    'website' => $order->website?->name,
+                    'storefront_reference' => $order->storefront_order_reference,
+                    // Who it is for, so staff can find an order by its customer.
+                    'customer' => OrderCustomerDetails::of($order)['name'],
+                    'customer_phone' => OrderCustomerDetails::of($order)['phone'],
+                    'status' => $order->status->value,
+                    'status_tone' => $order->status->tone(),
+                    // The one status everybody sees (D50).
+                    'stage' => $order->stage->value,
+                    'stage_tone' => $order->stage->tone(),
+                    'needs_attention' => $order->status === OrderStatus::OnHold
+                        || ($order->payment?->status->needsReconciliation() ?? false),
+                    'payment' => OrderPaymentState::forOrder($order)?->value,
+                    'payment_method' => $this->paymentMethod($order),
+                    // The latest parcel's courier and tracking number, when one was raised.
+                    'courier' => $shipment?->courierProvider->name,
+                    'courier_logo' => $shipment?->courierProvider->code->logoPath(),
+                    'tracking' => $shipment?->tracking_number,
+                    'district' => is_array($order->shipping_address) ? ($order->shipping_address['district'] ?? null) : null,
+                    // Delivered parcels in a hundred; null until the couriers were asked.
+                    'success_rate' => $rates[$order->id] ?? null,
+                    // Booked with a courier: the only time a shipping label can be printed.
+                    'parcel_booked' => OrderBulkController::isBooked($order),
+                    // The one step it can take next, for the bulk "Move to next step".
+                    'next_step' => ($next = TakeOrderStep::nextFor($order)) === null ? null : ['key' => $next->value, 'label' => $next->label()],
+                    // How often its invoice and its label were printed (0: not yet).
+                    'printed' => [
+                        'invoice' => (int) $order->getAttribute('invoice_prints_count'),
+                        'label' => (int) $order->getAttribute('label_prints_count'),
+                    ],
+                    'total' => $order->total->jsonSerialize(),
+                    'placed_at' => $order->placed_at->toIso8601String(),
+                ];
+            });
 
         return Inertia::render('admin/orders/index', [
             'orders' => $orders,
             'filters' => $filters,
+            // How many orders each tab would show under the other filters.
+            'counts' => $index->counts($filters),
+            // Store orders and wholesale orders, each its own section of the list.
+            'section_counts' => $index->sectionCounts($filters),
+            // One tab per stage (D50): the steps in order, then the exceptions.
+            'tabs' => array_map(fn (AdminOrderTab $tab) => [
+                'value' => $tab->value,
+                'kind' => $tab->stage() === null ? 'all' : ($tab->stage()->isStep() ? 'step' : 'exception'),
+            ], AdminOrderTab::cases()),
             'statuses' => array_map(fn (OrderStatus $status) => $status->value, OrderStatus::cases()),
             'sources' => array_map(fn (OrderSource $source) => $source->value, OrderSource::cases()),
-            // For narrowing storefront orders: which Partner, which storefront.
-            'partners' => BusinessAccount::query()
-                ->whereIn('id', Website::query()->select('business_account_id'))
-                ->orderBy('name')
-                ->get(['public_id', 'name'])
-                ->map(fn (BusinessAccount $account) => ['value' => $account->public_id, 'label' => $account->name])
-                ->all(),
-            'storefronts' => Website::query()->orderBy('name')->get(['public_id', 'name'])
-                ->map(fn (Website $website) => ['value' => $website->public_id, 'label' => $website->name])
-                ->all(),
+            'payment_states' => array_map(fn (OrderPaymentState $state) => $state->value, OrderPaymentState::cases()),
+            'payment_methods' => AdminOrderIndex::METHODS,
+            'printing_options' => AdminOrderIndex::PRINTING,
+            'can_bulk' => [
+                'step' => $actor->can(PermissionCatalogue::name(PermissionModule::Order, PermissionAction::Edit)),
+                'labels' => Gate::forUser($actor)->allows('viewAny', Shipment::class),
+            ],
+            'areas' => array_map(fn (DeliveryArea $area) => ['value' => $area->value, 'label' => $area->label()], DeliveryArea::cases()),
+            ...$index->options(app()->getLocale()),
         ]);
+    }
+
+    /**
+     * An order's quick view: everything the list's side drawer shows, as JSON,
+     * so the list stays where it is while one order is looked at (and acted on
+     * through the same panels its own page uses).
+     */
+    public function quickView(Request $request, string $order): JsonResponse
+    {
+        $actor = $this->actor($request);
+
+        Gate::forUser($actor)->authorize('viewAny', Order::class);
+
+        $record = $this->order($order);
+        $record->load([
+            'businessAccount:id,name',
+            'items.product:id,public_id,deleted_at',
+            'items.product.media',
+            'items.activeAllocations.warehouse', 'items.activeAllocations.supplier', 'items.activeAllocations.offer',
+            'items.activeAllocations.fulfilmentCommitment.statusHistory.changedBy:id,name',
+            'items.activeAllocations.payable',
+            'payment.invoice',
+            'website:id,public_id,name',
+            'statusHistory.changedBy:id,name',
+            'shipments.courierProvider:id,code,name',
+            'notes.author:id,name',
+        ]);
+
+        $payment = $record->payment;
+        $canManageShipments = Gate::forUser($actor)->allows('manageShipments', Shipment::class);
+        $mediaStore = app(ProductMediaStore::class);
+        // The same sources, redacted the same way, as the order's own page (D25).
+        $allocation = [
+            'can' => $actor->can('transition', $record),
+            'supplier_pricing' => $actor->can(PermissionCatalogue::name(PermissionModule::SupplierPricing, PermissionAction::View)),
+            'catalog_pricing' => $actor->can(PermissionCatalogue::name(PermissionModule::Catalog, PermissionAction::View)),
+            'commitments' => Gate::forUser($actor)->allows('manageFulfilmentCommitment', $record),
+        ];
+
+        return response()->json([
+            'order' => [
+                'id' => $record->public_id,
+                'reference' => $record->reference,
+                'source' => $record->source->value,
+                'status' => $record->status->value,
+                'status_tone' => $record->status->tone(),
+                // The one status everybody sees (D50).
+                'stage' => $record->stage->value,
+                'stage_tone' => $record->stage->tone(),
+                'account' => $record->businessAccount->name,
+                'website' => $record->website?->name,
+                'storefront_reference' => $record->storefront_order_reference,
+                'placed_at' => $record->placed_at->toIso8601String(),
+                'hold_reason' => $record->hold_reason,
+                'cancellation_reason' => $record->cancellation_reason,
+                'customer_note' => $record->customer_note,
+                'customer_details' => OrderCustomerDetails::of($record),
+                'totals' => [
+                    'subtotal' => $record->subtotal->jsonSerialize(),
+                    'discount' => $record->discount->isPositive() ? $record->discount->jsonSerialize() : null,
+                    'delivery' => $record->delivery->jsonSerialize(),
+                    'delivery_area' => $record->delivery_area?->label(),
+                    'tax' => $record->tax->isPositive() ? $record->tax->jsonSerialize() : null,
+                    'cod_fee' => $record->cod_fee->isPositive() ? $record->cod_fee->jsonSerialize() : null,
+                    'total' => $record->total->jsonSerialize(),
+                ],
+                'lines' => $record->items->map(function (OrderItem $item) use ($mediaStore, $allocation): array {
+                    $image = $item->product?->media->first();
+                    $allocated = (int) $item->activeAllocations->sum('quantity');
+
+                    return [
+                        'id' => $item->public_id,
+                        'name' => $item->product_name,
+                        'sku' => $item->sku,
+                        'variant' => $item->variant_label,
+                        'quantity' => $item->quantity,
+                        'unit_price' => $item->unit_price->jsonSerialize(),
+                        'total' => $item->line_total->jsonSerialize(),
+                        'image_url' => $image === null ? null : $mediaStore->url($image->path, $image->disk),
+                        'allocations' => $item->activeAllocations->map(
+                            fn (OrderItemAllocation $held) => $this->allocationSummary($held, $allocation['supplier_pricing'], $allocation['catalog_pricing'], $allocation['commitments']),
+                        )->values()->all(),
+                        'remaining_quantity' => max(0, $item->quantity - $allocated),
+                        'can_allocate' => $allocation['can'],
+                    ];
+                })->values()->all(),
+                'payment' => $payment === null ? null : [
+                    'reference' => $payment->reference,
+                    'status' => $this->shownPaymentStatus($record),
+                    'method' => $this->paymentMethod($record),
+                    'gateway' => $payment->gateway,
+                    'completed_at' => $payment->completed_at?->toIso8601String(),
+                ],
+                'invoice' => $payment?->invoice === null ? null : ['number' => $payment->invoice->number],
+                'shipments' => $canManageShipments
+                    ? $record->shipments->map(fn (Shipment $shipment) => [
+                        'id' => $shipment->public_id,
+                        'reference' => $shipment->reference,
+                        'provider' => $shipment->courierProvider->name,
+                        'provider_logo' => $shipment->courierProvider->code->logoPath(),
+                        'status' => $shipment->status->value,
+                        'status_label' => $shipment->status->label(),
+                        'status_tone' => $shipment->status->tone(),
+                        'tracking_number' => $shipment->tracking_number,
+                        'consignment_id' => $shipment->external_id,
+                        'label' => app(ShipmentLabelPanel::class)->forStaff($shipment->setRelation('order', $record), $actor),
+                    ])->values()->all()
+                    : [],
+                'history' => $record->statusHistory->map(fn (OrderStatusChange $change) => [
+                    'previous_status' => $change->previous_status?->value,
+                    'new_status' => $change->new_status->value,
+                    'at' => $change->changed_at->toIso8601String(),
+                    'source' => $change->source->value,
+                    'actor' => $change->changedBy?->name,
+                    'reason' => $change->reason,
+                    'internal_note' => $change->internal_note,
+                ])->values()->all(),
+                'notes' => $record->notes->map(fn (OrderNote $note) => [
+                    'id' => $note->public_id,
+                    'body' => $note->body,
+                    'author' => $note->author->name,
+                    'at' => $note->created_at->toIso8601String(),
+                ])->values()->all(),
+            ],
+            'can' => [
+                'manage_shipments' => $canManageShipments,
+                // Printing the parcel's label, beside its invoice.
+                'print_labels' => Gate::forUser($actor)->allows('viewAny', Shipment::class),
+                'add_note' => Gate::forUser($actor)->allows('transition', $record),
+            ],
+            // Hold, release, cancel and take a cancellation back, each back to the step it was at (D50).
+            'order_actions' => $this->orderActions($record, $actor),
+            'urls' => [
+                'show' => route('admin.orders.show', $record->public_id),
+                'notes' => route('admin.orders.notes.store', $record->public_id),
+                // The fraud check (D47) answers for a customer's shop order only.
+                'customer_history' => $record->source === OrderSource::Website
+                    ? route('admin.orders.customer-history.show', $record->public_id)
+                    : null,
+            ],
+            // The same step panel the order's own page shows (D34, D48).
+            'store_order' => $record->source === OrderSource::Website ? $this->storeOrderSteps($record, $actor) : null,
+            'order_steps' => $record->source === OrderSource::Website ? null : $this->orderSteps($record, $actor),
+            // The same revision editor, so a correction goes through D38 here too.
+            'revision' => $this->revisionPanel($record, $actor),
+        ]);
+    }
+
+    /**
+     * How an order is paid for: by its Partner's own gateway (D36), cash on
+     * delivery, or online through Banij — null when it has no payment.
+     */
+    protected function paymentMethod(Order $order): ?string
+    {
+        return match (true) {
+            $order->payment === null => null,
+            $order->payment->isPartnerOwned() => 'partner_gateway',
+            $order->isCashOnDelivery() => 'cod',
+            default => 'online',
+        };
     }
 
     public function show(Request $request, string $order): Response
@@ -230,6 +416,9 @@ class OrderController extends Controller
                 'source' => $record->source->value,
                 'status' => $record->status->value,
                 'status_tone' => $record->status->tone(),
+                // The one status everybody sees (D50).
+                'stage' => $record->stage->value,
+                'stage_tone' => $record->stage->tone(),
                 'account_type' => $record->account_type->value,
                 // The Partner's Storefront profit on this order, and whether
                 // staff may confirm its cash on delivery (once, for the order).
@@ -420,6 +609,7 @@ class OrderController extends Controller
                         'id' => $shipment->public_id,
                         'reference' => $shipment->reference,
                         'provider' => $shipment->courierProvider->name,
+                        'provider_logo' => $shipment->courierProvider->code->logoPath(),
                         'status' => $shipment->status->value,
                         'status_label' => $shipment->status->label(),
                         'status_tone' => $shipment->status->tone(),
@@ -444,6 +634,16 @@ class OrderController extends Controller
             ],
             // For an Exchange Order: the case that sent it and the Order it replaces goods of.
             'exchange_origin' => $this->caseLinks->exchangeOriginForStaff($actor, $record),
+            // The returns and exchanges on this order, each opening on its case page (D35).
+            'cases' => app(AdminOrderCases::class)->forOrder($record, $actor),
+            // Staff open a return or an exchange on a delivered storefront order (D35, spec §6).
+            'open_case_url' => $record->source === OrderSource::Website
+                // Reached the customer; whether another case may still be asked for, the form says.
+                && in_array($record->stage, [OrderStage::Delivered, OrderStage::PartiallyDelivered, OrderStage::ExchangeRequested, OrderStage::Exchanged, OrderStage::Returned], true)
+                && ($actor->can(PermissionCatalogue::name(PermissionModule::ReturnCase, PermissionAction::Create))
+                    || $actor->can(PermissionCatalogue::name(PermissionModule::Exchange, PermissionAction::Create)))
+                ? route('admin.orders.cases.create', $record->public_id)
+                : null,
             // A storefront order's steps (D34) on this same page: no second page to open.
             'store_order' => $record->source === OrderSource::Website ? $this->storeOrderSteps($record, $actor) : null,
             // Every other order goes the same way, one named step at a time (D48).
@@ -487,6 +687,13 @@ class OrderController extends Controller
                 'billing_address' => $editable($record->billing_address, ReviseOrderDetails::ADDRESS_FIELDS),
                 'customer_note' => $record->customer_note,
             ],
+            // Where each address is, for the District → Area picker the shop's checkout uses.
+            'places' => [
+                'shipping_address' => $this->placeOf($record->shipping_address),
+                'billing_address' => $this->placeOf($record->billing_address),
+            ],
+            // For the mobile number's country and calling code.
+            'dialling_codes' => app(InternationalMobile::class)->options(),
             'history' => $record->revisions->map(fn (OrderRevision $revision) => [
                 'id' => $revision->public_id,
                 'number' => $revision->revision_number,
@@ -503,6 +710,49 @@ class OrderController extends Controller
                 'is_current' => $revision->revision_number === $record->revision_number,
             ])->all(),
         ];
+    }
+
+    /**
+     * The district and area an address was saved with, as the District → Area
+     * picker opens on them. An area of the older list opens on its district,
+     * and on the area that stands for its upazila. Null without one.
+     *
+     * @param  array<string, mixed>|null  $address
+     * @return array{district: array{id: int, source_id: string, name_en: string, name_bn: string}|null, upazila: array{id: int, source_id: string, name_en: string, name_bn: string}|null, area: array{id: string, name: array{en: string, bn: string}}|null}|null
+     */
+    protected function placeOf(?array $address): ?array
+    {
+        $key = $address[ReviseOrderDetails::AREA] ?? null;
+        $place = is_string($key) && $key !== '' ? app(DeliveryAreas::class)->find($key) : null;
+        $option = fn (?BdLocation $location) => $location === null ? null : [
+            'id' => $location->id,
+            'source_id' => $location->source_id,
+            'name_en' => $location->name_en,
+            'name_bn' => $location->name_bn,
+        ];
+
+        if ($place instanceof AddressArea) {
+            return ['district' => $option($place->district), 'upazila' => null, 'area' => $place->toOption()];
+        }
+
+        if ($place instanceof BdLocation) {
+            $district = null;
+            $upazila = null;
+
+            for ($node = $place; $node !== null; $node = $node->parentLocation) {
+                if ($node->type === BdLocationType::Upazila) {
+                    $upazila = $node;
+                }
+
+                if ($node->type === BdLocationType::District) {
+                    $district = $node;
+                }
+            }
+
+            return $district === null ? null : ['district' => $option($district), 'upazila' => $option($upazila), 'area' => null];
+        }
+
+        return null;
     }
 
     /**
@@ -735,6 +985,37 @@ class OrderController extends Controller
         Inertia::flash('toast', ['type' => 'success', 'message' => __('orders.admin.cod_collection_recorded')]);
 
         return back();
+    }
+
+    /**
+     * What staff may do to the order from the sidebar right now, and where each
+     * one goes. Each action still checks everything again on the server.
+     *
+     * @return array{hold: string|null, release: string|null, cancel: string|null, reinstate: string|null}
+     */
+    protected function orderActions(Order $order, User $actor): array
+    {
+        if (! Gate::forUser($actor)->allows('transition', $order)) {
+            return ['hold' => null, 'release' => null, 'cancel' => null, 'reinstate' => null];
+        }
+
+        $storefront = $order->source === OrderSource::Website;
+        $beforeShipping = in_array($order->stage, [...HoldOrder::HOLDABLE, OrderStage::OnHold], true);
+        $mayCancel = $storefront
+            ? StoreOrderController::cancellable($order) || ($order->stage === OrderStage::OnHold && $order->status !== OrderStatus::Cancelled)
+            : $beforeShipping && $order->status !== OrderStatus::Cancelled;
+
+        return [
+            'hold' => in_array($order->stage, HoldOrder::HOLDABLE, true) ? route('admin.orders.hold', $order->public_id) : null,
+            'release' => $order->stage === OrderStage::OnHold ? route('admin.orders.hold.release', $order->public_id) : null,
+            'cancel' => $mayCancel
+                ? ($storefront ? route('admin.store-orders.cancel', $order->public_id) : route('admin.orders.cancellation.store', $order->public_id))
+                : null,
+            'reinstate' => $storefront && $order->status === OrderStatus::Cancelled
+                && in_array($order->payment?->status, [PaymentStatus::Cancelled, PaymentStatus::Pending], true)
+                ? route('admin.orders.reinstate', $order->public_id)
+                : null,
+        ];
     }
 
     public function cancel(Request $request, string $order): RedirectResponse
@@ -1320,26 +1601,6 @@ class OrderController extends Controller
         return OrderPaymentState::forOrder($order) === OrderPaymentState::Paid
             ? PaymentStatus::Paid->value
             : 'cod_pending';
-    }
-
-    /**
-     * @return array{search: string|null, status: string|null, source: string|null, website: string|null, partner: string|null}
-     */
-    protected function filters(Request $request): array
-    {
-        $search = trim($request->string('search')->toString());
-        $website = trim($request->string('website')->toString());
-        $partner = trim($request->string('partner')->toString());
-
-        return [
-            'search' => $search === '' ? null : mb_substr($search, 0, 120),
-            'status' => OrderStatus::tryFrom($request->string('status')->toString())?->value,
-            'source' => OrderSource::tryFrom($request->string('source')->toString())?->value,
-            // One storefront, by its public id: the link from a website's own admin page.
-            'website' => preg_match('/^[0-9A-Za-z]{26}$/', $website) === 1 ? $website : null,
-            // One Partner, by its public id (what the Store Orders list filtered by).
-            'partner' => preg_match('/^[0-9A-Za-z]{26}$/', $partner) === 1 ? $partner : null,
-        ];
     }
 
     protected function order(string $publicId): Order

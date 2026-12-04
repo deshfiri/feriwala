@@ -439,7 +439,7 @@ class AdminCasePayload
         // Putting right who bears a case is a decision of its own, and may follow a completed one.
         if (in_array($status, [ReturnStatus::Approved, ReturnStatus::WaitingForParcel, ReturnStatus::ParcelReceived, ReturnStatus::UnderInspection, ReturnStatus::InspectionApproved, ReturnStatus::SettlementPending, ReturnStatus::Completed], true)
             && $case->responsible_party !== null
-            && $can(PermissionModule::ReturnCase, PermissionAction::Review)) {
+            && $can($reviewModule, PermissionAction::Review)) {
             $to = $case->responsible_party === ReturnParty::Partner ? ReturnParty::Banij : ReturnParty::Partner;
 
             $actions[] = $this->action('change_responsibility', $url('responsibility'), $summary(['reason' => 10, 'amounts' => $this->chargeAmounts($case)]), 'default', ['party' => $to->value, 'party_label' => $to->label()]);

@@ -267,6 +267,59 @@ describe('the Order Details editor', () => {
         expect(transformed).not.toHaveProperty('discount');
     });
 
+    it('lays the address out as the shop checkout does, and sends a mobile as the whole number', async () => {
+        render(
+            <AmendOrderDialog
+                orderId="01ORDER"
+                revision={{
+                    ...revision(),
+                    dialling_codes: [
+                        {
+                            value: 'BD',
+                            label: 'Bangladesh (+880)',
+                            name: 'Bangladesh',
+                            code: '880',
+                        },
+                    ],
+                }}
+                amend={amend()}
+            />,
+        );
+        fireEvent.click(
+            screen.getByRole('button', { name: 'orders.amend.open' }),
+        );
+        fireEvent.click(
+            screen.getByRole('tab', { name: 'orders.amend.tabs.address' }),
+        );
+
+        expect(screen.getByText('address.fields.district')).toBeInTheDocument();
+        expect(screen.getByText('address.fields.area')).toBeInTheDocument();
+        expect(screen.getByLabelText('orders.amend.address_line')).toHaveValue(
+            'House 4',
+        );
+
+        // Looking changes nothing: no field shown empty counts as a change.
+        await act(async () => {
+            await vi.advanceTimersByTimeAsync(500);
+        });
+        expect(previewSubmit).not.toHaveBeenCalled();
+
+        fireEvent.click(
+            screen.getByRole('tab', { name: 'orders.amend.tabs.customer' }),
+        );
+        fireEvent.change(document.getElementById('customer-mobile')!, {
+            target: { value: '01712345678' },
+        });
+
+        await act(async () => {
+            await vi.advanceTimersByTimeAsync(500);
+        });
+
+        expect(previewBody).toMatchObject({
+            customer: { mobile: '+8801712345678' },
+        });
+    });
+
     it('asks for the password only when a price changes', () => {
         render(
             <AmendOrderDialog

@@ -31,9 +31,9 @@ type Props = {
 };
 
 /** One answer from the server, or what it refused and why. */
-type Answer = { history: CustomerHistory } | { error: string | null };
+export type Answer = { history: CustomerHistory } | { error: string | null };
 
-async function send(
+export async function send(
     url: string,
     body?: Record<string, string>,
     signal?: AbortSignal,

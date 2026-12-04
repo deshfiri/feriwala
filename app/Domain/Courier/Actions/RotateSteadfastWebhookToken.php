@@ -4,6 +4,8 @@ namespace App\Domain\Courier\Actions;
 
 use App\Domain\Audit\Actions\RecordAuditLog;
 use App\Domain\Audit\Data\AuditEntry;
+use App\Domain\Courier\CourierAccounts;
+use App\Domain\Courier\Enums\CourierProviderCode;
 use App\Domain\Settings\Enums\SettingType;
 use App\Domain\Settings\SettingsRepository;
 use App\Integrations\Courier\Steadfast\SteadfastCredentials;
@@ -42,6 +44,8 @@ class RotateSteadfastWebhookToken
         );
 
         $this->settings->set(SteadfastCredentials::WEBHOOK_TOKEN, $token, $actor->id);
+        // Steadfast has not been given the new token yet.
+        app(CourierAccounts::class)->forgetWebhookSeen(CourierProviderCode::Steadfast);
 
         $this->audit->handle(new AuditEntry(
             action: 'courier.steadfast_webhook_token_rotated',

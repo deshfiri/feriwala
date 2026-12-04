@@ -158,7 +158,8 @@ class WebsiteOrderController extends Controller
             'note' => ['nullable', 'string', 'max:2000'],
             'lines' => ['required', 'array'],
             'lines.*' => ['integer', 'min:0'],
-            'idempotency_key' => ['required', 'string', 'max:64'],
+            // 56, not 64: it is stored behind an `account:` prefix in a 64-character column.
+            'idempotency_key' => ['required', 'string', 'max:56'],
         ]);
 
         $lines = [];

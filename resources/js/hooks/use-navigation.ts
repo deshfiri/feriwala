@@ -59,7 +59,7 @@ import { index as productCategories } from '@/routes/admin/catalog/categories';
 import { index as productCatalogue } from '@/routes/admin/catalog/products';
 import { index as deliverySettings } from '@/routes/admin/delivery-settings';
 import { index as depositRules } from '@/routes/admin/deposit-rules';
-import { index as paymentGateways } from '@/routes/admin/gateways';
+import { switches as paymentGateways } from '@/routes/admin/gateways';
 import { index as activityLog } from '@/routes/admin/activity-log';
 import { index as stockAllocations } from '@/routes/admin/inventory/allocations';
 import { index as stockAvailability } from '@/routes/admin/inventory/availability';
@@ -82,7 +82,7 @@ import { index as partnerCases } from '@/routes/cases';
 import { index as myDamages } from '@/routes/damages';
 import { index as roles } from '@/routes/admin/roles';
 import { index as shipments } from '@/routes/admin/shipments';
-import { index as steadfastSettings } from '@/routes/admin/courier/steadfast';
+import { index as courierSettings } from '@/routes/admin/courier';
 import { index as smsSettings } from '@/routes/admin/sms';
 import { index as platformStaffIndex } from '@/routes/admin/staff';
 import { index as storageSettings } from '@/routes/admin/storage-settings';
@@ -233,8 +233,10 @@ export function useNavigation(): {
                           ...(account.allowsWholesale ||
                           account.hasWholesaleOrders
                               ? [
+                                    // Store orders and wholesale orders stay apart:
+                                    // each has its own list and its own brand.
                                     {
-                                        title: t('nav.orders'),
+                                        title: t('nav.wholesale_orders'),
                                         href: wholesaleOrders(),
                                         icon: ClipboardList,
                                     },
@@ -400,7 +402,9 @@ export function useNavigation(): {
                 permissions['courier.manage_integrations'] ||
                 permissions['system.manage_settings'] ||
                 permissions['integration.view'] ||
-                permissions['audit.view_audit_logs']
+                permissions['audit.view_audit_logs'] ||
+                permissions['fraud_protection.view'] ||
+                permissions['order.view']
                     ? [
                           {
                               title: t('nav.settings_hub'),
@@ -545,27 +549,27 @@ export function useNavigation(): {
                               items: [
                                   ...(permissions['order.view']
                                       ? [
-                                            // One list for every order, storefront orders included.
+                                            // One list for every order, in two sections:
+                                            // storefront orders and wholesale orders.
                                             {
                                                 title: t('nav.orders'),
                                                 href: adminOrders(),
                                             },
-                                            // Partner profit on Storefront orders: held, then credited.
                                             {
-                                                title: t(
-                                                    'storefront_profit.admin_title',
-                                                ),
-                                                href: adminStorefrontProfits(),
+                                                title: t('nav.store_orders'),
+                                                href: adminOrders({
+                                                    query: { section: 'store' },
+                                                }),
                                             },
-                                        ]
-                                      : []),
-                                  ...(permissions['fraud_protection.view']
-                                      ? [
                                             {
                                                 title: t(
-                                                    'nav.fraud_protection',
+                                                    'nav.wholesale_orders',
                                                 ),
-                                                href: fraudProtection(),
+                                                href: adminOrders({
+                                                    query: {
+                                                        section: 'wholesale',
+                                                    },
+                                                }),
                                             },
                                         ]
                                       : []),
@@ -989,6 +993,27 @@ export function useNavigation(): {
                           },
                       ]
                     : []),
+                // Fraud protection and Partner profit on Storefront orders are
+                // settings an administrator sets up, not order work: they live
+                // here, not in the Orders menu.
+                ...(permissions['fraud_protection.view']
+                    ? [
+                          {
+                              title: t('nav.fraud_protection'),
+                              href: fraudProtection(),
+                              icon: ShieldCheck,
+                          },
+                      ]
+                    : []),
+                ...(permissions['order.view']
+                    ? [
+                          {
+                              title: t('storefront_profit.admin_title'),
+                              href: adminStorefrontProfits(),
+                              icon: Banknote,
+                          },
+                      ]
+                    : []),
                 ...(permissions['sms.view']
                     ? [
                           {
@@ -1001,8 +1026,8 @@ export function useNavigation(): {
                 ...(permissions['courier.manage_integrations']
                     ? [
                           {
-                              title: t('nav.steadfast'),
-                              href: steadfastSettings(),
+                              title: t('nav.couriers'),
+                              href: courierSettings(),
                               icon: Settings,
                           },
                       ]

@@ -34,6 +34,11 @@ class WebsiteOrderPayload
             'reference' => $order->reference,
             'storefront_order_reference' => $order->storefront_order_reference,
             'status' => $order->status->value,
+            // Additive (D50): the one status a tracking page shows, and its words.
+            'stage' => $order->stage->value,
+            'stage_label' => $order->stage->label(),
+            // Additive (D50): the seven steps as a tracking page draws them.
+            'tracking' => $order->stage->tracking(),
             'fulfillment_status' => $order->fulfillment_status->value,
             'courier_status' => $order->courier_status->value,
             'delivery_status' => $order->delivery_status->value,

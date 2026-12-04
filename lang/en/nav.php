@@ -95,6 +95,7 @@ return [
     'activity_log' => 'Activity log',
     'sms' => 'SMS & Email',
     'steadfast' => 'Steadfast Courier',
+    'couriers' => 'Couriers',
     'branding' => 'Branding',
     'storage_settings' => 'Storage (R2)',
     'account_verification_settings' => 'Account verification',

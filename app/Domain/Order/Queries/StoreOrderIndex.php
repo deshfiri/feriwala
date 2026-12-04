@@ -3,10 +3,10 @@
 namespace App\Domain\Order\Queries;
 
 use App\Domain\Billing\Enums\PaymentStatus;
-use App\Domain\Order\Enums\OrderCourierStatus;
 use App\Domain\Order\Enums\OrderDeliveryStatus;
 use App\Domain\Order\Enums\OrderPaymentState;
 use App\Domain\Order\Enums\OrderSource;
+use App\Domain\Order\Enums\OrderStage;
 use App\Domain\Order\Enums\OrderStatus;
 use App\Domain\Order\Enums\StoreOrderStep;
 use App\Domain\Order\Models\Order;
@@ -44,7 +44,10 @@ class StoreOrderIndex
             $query->whereHas('website', fn (Builder $q) => $q->where('public_id', $request->string('storefront')->toString()));
         }
 
-        if ($request->filled('step') && ($step = StoreOrderStep::tryFrom($request->string('step')->toString())) !== null) {
+        // Filtered by stage (D50); an older client's step name still works.
+        if ($request->filled('step') && ($stage = OrderStage::tryFrom($request->string('step')->toString())) !== null) {
+            $query->where('stage', $stage->value);
+        } elseif ($request->filled('step') && ($step = StoreOrderStep::tryFrom($request->string('step')->toString())) !== null) {
             $query->whereIn('status', collect(OrderStatus::cases())
                 ->filter(fn (OrderStatus $status) => StoreOrderStep::for($status) === $step)
                 ->map(fn (OrderStatus $status) => $status->value)
@@ -93,37 +96,14 @@ class StoreOrderIndex
     }
 
     /**
-     * The one status a Partner reads: the order's own step until it leaves the
-     * warehouse, then wherever the courier and delivery have taken it, each
-     * update replacing the last as it arrives. An exception (cancelled, failed,
-     * returned, on hold) wins over progress.
+     * The one status a Partner reads: the order's stage (D50), the same words
+     * staff and the customer's tracking page see, so none of them can disagree.
      *
      * @return array{value: string, label: string, tone: string}
      */
     public function progress(Order $order): array
     {
-        $courier = $order->courier_status;
-        $delivery = $order->delivery_status;
-        $step = StoreOrderStep::for($order->status);
-
-        [$value, $tone] = match (true) {
-            $order->status === OrderStatus::Cancelled || $order->cancelled_at !== null => ['cancelled', 'danger'],
-            in_array($delivery, [OrderDeliveryStatus::ReturnRequested, OrderDeliveryStatus::Returned, OrderDeliveryStatus::Refunded], true),
-            in_array($order->status, [OrderStatus::ReturnRequested, OrderStatus::ReturnApproved, OrderStatus::Returning, OrderStatus::Returned], true),
-            $courier === OrderCourierStatus::ReturnedToOrigin => ['returned', 'warning'],
-            $order->status === OrderStatus::Completed => ['completed', 'success'],
-            $delivery === OrderDeliveryStatus::Delivered, $order->status === OrderStatus::Delivered, $courier === OrderCourierStatus::Delivered => ['delivered', 'success'],
-            $delivery === OrderDeliveryStatus::FailedDelivery, $order->status === OrderStatus::DeliveryFailed, $courier === OrderCourierStatus::FailedDelivery => ['failed_delivery', 'danger'],
-            $order->status === OrderStatus::OnHold, $delivery === OrderDeliveryStatus::OnHold => ['on_hold', 'warning'],
-            $delivery === OrderDeliveryStatus::OutForDelivery => ['out_for_delivery', 'info'],
-            $delivery === OrderDeliveryStatus::InTransit, $courier === OrderCourierStatus::InTransit, $order->status === OrderStatus::InTransit => ['in_transit', 'info'],
-            $courier === OrderCourierStatus::PickedUp => ['picked_up', 'info'],
-            in_array($courier, [OrderCourierStatus::Assigned, OrderCourierStatus::PickupRequested], true) => ['courier_booked', 'info'],
-            $step !== null => [$step->value, 'info'],
-            default => ['on_hold', 'warning'],
-        };
-
-        return ['value' => $value, 'label' => (string) __('store_orders.progress.'.$value), 'tone' => $tone];
+        return ['value' => $order->stage->value, 'label' => $order->stage->label(), 'tone' => $order->stage->tone()];
     }
 
     /**

@@ -39,6 +39,8 @@ class RecordSteadfastBooking
 
     /**
      * @param  string|null  $consignmentId  null when only the invoice lookup confirmed the parcel
+     * @param  CourierProviderCode  $provider  the courier it was booked with (Pathao, RedX and Carrybee too)
+     * @param  string|null  $charge  the courier's delivery charge, when it said
      */
     public function handle(
         CourierBookingAttempt $attempt,
@@ -46,8 +48,10 @@ class RecordSteadfastBooking
         ?string $consignmentId,
         ?string $trackingCode,
         ?string $rawStatus,
+        CourierProviderCode $provider = CourierProviderCode::Steadfast,
+        ?string $charge = null,
     ): Shipment {
-        return $this->database->transaction(function () use ($attempt, $actor, $consignmentId, $trackingCode, $rawStatus): Shipment {
+        return $this->database->transaction(function () use ($attempt, $actor, $consignmentId, $trackingCode, $rawStatus, $provider, $charge): Shipment {
             /** @var CourierBookingAttempt $locked */
             $locked = CourierBookingAttempt::query()->lockForUpdate()->findOrFail($attempt->id);
 
@@ -62,7 +66,7 @@ class RecordSteadfastBooking
 
             $shipment = $this->createShipment->handle(
                 $order,
-                CourierProviderCode::Steadfast,
+                $provider,
                 $order->delivery,
                 [[]],
                 $actor,
@@ -78,6 +82,7 @@ class RecordSteadfastBooking
                 // Confirmed by invoice alone: Steadfast's identifier and tracking
                 // code are not known here, so a person is asked to look.
                 'needs_review' => $consignmentId === null,
+                ...($charge === null ? [] : ['provider_charge' => $charge]),
             ])->save();
 
             $this->announce->shipmentMoved($shipment->load('courierProvider', 'order'), OrderCourierStatus::Assigned);
@@ -97,7 +102,7 @@ class RecordSteadfastBooking
                 auditableId: $locked->id,
                 // The order's reference and whether Steadfast's id is known. Not the
                 // customer, the address, or anything Steadfast said.
-                after: ['order' => $order->reference, 'provider' => 'steadfast', 'consignment_known' => $consignmentId !== null],
+                after: ['order' => $order->reference, 'provider' => $provider->value, 'consignment_known' => $consignmentId !== null],
                 module: 'courier',
             ));
 

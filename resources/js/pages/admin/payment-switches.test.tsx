@@ -119,6 +119,45 @@ function paymentSwitchFor(name: string): HTMLElement {
 describe('the payments switch list', () => {
     beforeEach(() => router.put.mockReset());
 
+    it("opens a gateway's keys in its own row, never showing a saved one", () => {
+        render(
+            <PaymentSwitches
+                gateways={gateways.map((gateway) =>
+                    gateway.name === 'sslcommerz'
+                        ? {
+                              ...gateway,
+                              required_configuration: [
+                                  'store_id',
+                                  'store_password',
+                              ],
+                          }
+                        : gateway,
+                )}
+                summary={paymentSwitchSummary}
+                can={{ manage: true }}
+                modes={['sandbox', 'live']}
+            />,
+        );
+
+        fireEvent.click(
+            document.querySelector(
+                '[data-test="gateway-keys-sslcommerz"]',
+            ) as HTMLElement,
+        );
+
+        const row = document.querySelector(
+            '[data-test="gateway-row-sslcommerz"]',
+        ) as HTMLElement;
+        const store = row.querySelector(
+            'input[name="credentials[store_id]"]',
+        ) as HTMLInputElement;
+
+        expect(store).not.toBeNull();
+        expect(store.type).toBe('password');
+        expect(store.value).toBe('');
+        expect(row.querySelector('select[name="mode"]')).not.toBeNull();
+    });
+
     it('shows one switch per gateway, reflecting whether it is on', () => {
         render(
             <PaymentSwitches
@@ -363,7 +402,43 @@ describe('the payments switch list', () => {
             screen.getByRole('button', { name: 'payment_hub.save' }),
         ).toBeEnabled();
         expect(
-            document.querySelector('form')?.getAttribute('action'),
-        ).toContain('/admin/settings/payments/storefront-hub');
+            document.querySelector(
+                'form[action*="/admin/settings/payments/storefront-hub"]',
+            ),
+        ).not.toBeNull();
+    });
+
+    it('chooses the default gateway, offering only one that can take payments', () => {
+        render(
+            <PaymentSwitches
+                gateways={gateways}
+                summary={paymentSwitchSummary}
+                can={{ manage: true }}
+                default_gateway="sslcommerz"
+            />,
+        );
+
+        const group = screen.getByRole('radiogroup', {
+            name: 'gateways.default.title',
+        });
+        const choice = (name: RegExp) =>
+            within(group).getByRole('radio', { name });
+
+        expect(choice(/sslcommerz/i)).toBeChecked();
+        expect(choice(/sslcommerz/i)).toBeEnabled();
+        expect(choice(/^eps/i)).toBeDisabled();
+        expect(choice(/gateways\.default\.none/)).toBeEnabled();
+        expect(
+            within(
+                document.querySelector<HTMLElement>(
+                    '[data-test="gateway-row-sslcommerz"]',
+                )!,
+            ).getByText('gateways.default.badge'),
+        ).toBeInTheDocument();
+        expect(
+            document.querySelector(
+                'form[action*="/admin/settings/payments/default"]',
+            ),
+        ).not.toBeNull();
     });
 });

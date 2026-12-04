@@ -28,11 +28,13 @@ import {
 } from '@/components/ui/select';
 import { useTranslation } from '@/hooks/use-translation';
 import type { StatusTone } from '@/lib/status';
+import CourierLogo from '@/components/courier/courier-logo';
 
 export type OrderShipment = {
     id: string;
     reference: string;
     provider: string;
+    provider_logo?: string | null;
     status: string;
     status_label: string;
     status_tone: StatusTone;
@@ -139,8 +141,11 @@ export default function ShipmentsPanel({
                                     >
                                         {shipment.reference}
                                     </Link>
-                                    <div className="text-muted-foreground text-xs">
-                                        {shipment.provider}
+                                    <div className="text-muted-foreground flex items-center gap-1.5 text-xs">
+                                        <CourierLogo
+                                            name={shipment.provider}
+                                            logo={shipment.provider_logo}
+                                        />
                                         {shipment.tracking_number &&
                                             ` · ${shipment.tracking_number}`}
                                     </div>

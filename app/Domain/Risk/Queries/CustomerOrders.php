@@ -31,9 +31,11 @@ class CustomerOrders
 
     public const INCOMPLETE = 'incomplete';
 
+    /** By the order's stage (D50): goods the customer took count as delivered. */
     private const OUTCOMES = [
-        'delivered' => self::DELIVERED, 'completed' => self::DELIVERED,
-        'returned' => self::RETURNED, 'failed_delivery' => self::RETURNED,
+        'delivered' => self::DELIVERED, 'partially_delivered' => self::DELIVERED,
+        'exchange_requested' => self::DELIVERED, 'exchanged' => self::DELIVERED,
+        'returned' => self::RETURNED, 'delivery_failed' => self::RETURNED,
         'cancelled' => self::CANCELLED,
     ];
 
