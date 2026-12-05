@@ -24,6 +24,7 @@ use App\Domain\Catalog\Models\ProductVariant;
 use App\Domain\Catalog\Policies\CatalogPolicy;
 use App\Domain\Catalog\ProductBarcode;
 use App\Domain\Catalog\ProductDeletionRule;
+use App\Domain\Catalog\ProductDescription;
 use App\Domain\Catalog\ProductMediaStore;
 use App\Domain\Catalog\ProductSeo;
 use App\Domain\Catalog\Rules\MarkupPercentageRule;
@@ -625,7 +626,8 @@ class ProductController extends Controller
             'sku' => $product->sku,
             'barcode' => $product->barcode,
             'short_description' => $product->short_description,
-            'description' => $product->description,
+            // As HTML, so a description written before the editor opens as paragraphs.
+            'description' => ProductDescription::html($product->description),
             'category_id' => $product->category->public_id,
             'brand_id' => $product->brand?->public_id,
 

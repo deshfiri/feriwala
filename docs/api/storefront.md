@@ -43,6 +43,10 @@ Separate budgets for reads, writes and other calls, per credential and per websi
 
 Webhooks: new stores are registered at `https://<shop>/webhooks/banij-api`; stores connected earlier keep `https://<shop>/webhook/banij-api` or `https://<shop>/webhooks/feriwala` (never rewritten). Every storefront answers both addresses with the same signed payload and the same `X-Banij-*` signature headers.
 
+## Product descriptions
+
+A product's `description` is plain words (blocks separated by a blank line, list items on their own lines), as it always was. Additive: `description_html` carries the same description with its formatting from Banij's product editor — headings (`h2`–`h4`), paragraphs, bold, italic, underline, strikethrough, sub- and superscript, lists, quotes, dividers, links (http(s), mailto, tel or `/path`; external ones with `target="_blank"` and `rel="noopener noreferrer nofollow"`) and tables (`th`/`td` with `colspan`/`rowspan`) — as cleaned HTML whose only style is `text-align: center|right|justify` on a paragraph, heading or cell; null for none. A Partner's own marketing description replaces both (as paragraphs in `description_html`). Clean `description_html` again before printing it.
+
 ## Where an order goes, and what delivery costs
 
 `GET /delivery/districts`, then `GET /delivery/district-areas?district=<id>`, give the District → Area list. Send the area's `id` as `delivery.area_id` in the quote and `shipping_address.area_id` in the order. Banij works out the zone (Inside Dhaka, Sub-Dhaka, Outside Dhaka), the charge and any weight charge, and refuses an order whose total does not match. `GET /delivery/zones` lists the zones and their charges. `GET /delivery/areas` (division → district → upazila) still works for storefronts made before this. Contract §5.5.

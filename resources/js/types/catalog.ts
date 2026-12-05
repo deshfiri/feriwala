@@ -509,7 +509,8 @@ export type BrowseDetail = {
     name: string;
     sku: string;
     short_description: string | null;
-    description: string | null;
+    /** Safe HTML, cleaned on the server to the description allowlist. */
+    description_html: string | null;
     category: string;
     brand: string | null;
     media: { type: 'image' | 'video'; url: string; alt: string | null }[];
