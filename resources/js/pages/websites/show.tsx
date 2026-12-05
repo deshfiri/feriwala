@@ -1,10 +1,14 @@
-import { Form, Head } from '@inertiajs/react';
+import { Form, Head, Link } from '@inertiajs/react';
 import { useState } from 'react';
 import InputError from '@/components/input-error';
 import MoneyAmount from '@/components/money-amount';
+import Notice from '@/components/notice';
 import PageHeader from '@/components/page-header';
 import SectionCard from '@/components/section-card';
 import StatusPill from '@/components/status-pill';
+import StoreVersionCard, {
+    type StoreVersion,
+} from '@/components/store-version-card';
 import WebsiteDaysLeft from '@/components/website-days-left';
 import WebsiteHome from '@/components/website-home';
 import type { WebsiteFigures } from '@/components/website-home';
@@ -16,7 +20,7 @@ import { useTranslation } from '@/hooks/use-translation';
 import WebsiteController from '@/actions/App/Http/Controllers/Erp/WebsiteController';
 import { websiteChargeTone, websiteStatusTone } from '@/lib/website';
 import { OVERVIEW_SECTIONS, useSection } from '@/lib/website-sections';
-import { index } from '@/routes/websites';
+import { index, show } from '@/routes/websites';
 import type {
     WebsiteDetail,
     WebsiteTimeLeft,
@@ -31,6 +35,8 @@ type Props = {
     figures?: WebsiteFigures | null;
     /** How long the domain and hosting still run. */
     time_left?: WebsiteTimeLeft;
+    /** The storefront version it runs, and the newest it may take (D51). */
+    store_version?: StoreVersion;
 };
 
 const controlClass =
@@ -51,6 +57,7 @@ export default function WebsiteShow({
     can,
     figures,
     time_left: timeLeft,
+    store_version: storeVersion,
 }: Props) {
     const { t, locale } = useTranslation();
     const section = useSection(OVERVIEW_SECTIONS);
@@ -105,6 +112,27 @@ export default function WebsiteShow({
                         })}
                     </div>
                 )}
+
+                {section === 'overview' &&
+                    storeVersion?.update_available &&
+                    storeVersion.newest &&
+                    !storeVersion.update?.is_open && (
+                        <Notice
+                            tone="info"
+                            title={t('store_updates.partner.available', {
+                                version: storeVersion.newest.version,
+                            })}
+                        >
+                            <Link
+                                href={show.url(website.id, {
+                                    query: { section: 'status' },
+                                })}
+                                className="font-medium underline underline-offset-4"
+                            >
+                                {t('store_updates.partner.title')}
+                            </Link>
+                        </Notice>
+                    )}
 
                 {section === 'overview' && (
                     <WebsiteHome
@@ -224,6 +252,14 @@ export default function WebsiteShow({
 
                 {section === 'status' && (
                     <>
+                        {storeVersion && (
+                            <StoreVersionCard
+                                website={website.id}
+                                store={storeVersion}
+                                canManage={can.manage}
+                            />
+                        )}
+
                         {can.manage && (
                             <SectionCard
                                 title={t('website.show.maintenance_title')}

@@ -57,10 +57,6 @@ class TakeStoreRelease
             $release = null;
         }
 
-        if ($release === null && StoreRelease::query()->where('version_order', '>', StoreRelease::orderOf($version))->exists()) {
-            throw StoreUpdateRefused::because('older_version');
-        }
-
         $release ??= StoreRelease::query()->create([
             'version' => $version,
             'version_order' => StoreRelease::orderOf($version),

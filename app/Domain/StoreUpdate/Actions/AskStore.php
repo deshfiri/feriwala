@@ -12,6 +12,7 @@ use App\Integrations\Store\Exceptions\StorePlatformException;
 use App\Integrations\Store\Support\OutboundAddressGuard;
 use Carbon\CarbonImmutable;
 use Illuminate\Http\Client\Factory as HttpFactory;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Str;
 use Throwable;
 
@@ -34,6 +35,7 @@ class AskStore
 
     public function handle(StoreUpdate $update): void
     {
+        Cache::forever(AdvanceStoreRollout::WORKER_SEEN, CarbonImmutable::now()->toIso8601String());
         $update->refresh();
 
         if ($update->status->isFinished()) {
@@ -98,7 +100,8 @@ class AskStore
             // the reason is worth keeping for whoever looks.
             $update->forceFill(['detail' => $response->successful() ? null : 'HTTP '.$response->status()])->save();
         } catch (Throwable) {
-            // Busy, or not there. It is asked again.
+            // Busy, or not there. It is asked again, and the page says why it waits.
+            $update->forceFill(['detail' => 'No connection'])->save();
         }
     }
 
