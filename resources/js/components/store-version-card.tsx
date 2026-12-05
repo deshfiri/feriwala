@@ -20,6 +20,8 @@ export type StoreVersion = {
     connected: boolean;
     version: string | null;
     seen_at: string | null;
+    /** What its hosting lacks to update itself, in words, or null. */
+    needs?: string | null;
     newest: {
         version: string;
         notes: string | null;
@@ -142,6 +144,14 @@ export default function StoreVersionCard({
                                 </p>
                             )}
                         </div>
+
+                        {store.needs && (
+                            <Notice tone="warning" inset>
+                                {t('store_updates.needs_title', {
+                                    what: store.needs,
+                                })}
+                            </Notice>
+                        )}
 
                         {store.update_available && store.newest && (
                             <div className="bg-muted/40 space-y-3 rounded-lg border p-4">

@@ -18,6 +18,11 @@ class UpdateController extends StorefrontController
 {
     public function show(Request $request, HearFromStore $hear): JsonResponse
     {
+        $hear->runs($this->website($request), (string) $request->query('version', ''), is_string($request->query('php')) ? $request->query('php') : null);
+
+        $needs = $request->query('needs');
+        $hear->needs($this->website($request), is_string($needs) ? mb_substr($needs, 0, 600) : null);
+
         return new JsonResponse([
             'data' => $hear->instruction($this->website($request), (string) $request->query('version', '')),
         ]);
