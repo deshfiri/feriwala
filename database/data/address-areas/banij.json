@@ -1,0 +1,2423 @@
+{
+    "version": 5,
+    "districts": [
+        {
+            "district": "26",
+            "name": "Dhaka",
+            "listed_as": "Dhaka",
+            "aliases": [],
+            "zone": "inside_dhaka",
+            "areas": [
+                {
+                    "name": "Adabor",
+                    "similar_to": ["Adabor Thana"]
+                },
+                {
+                    "name": "Adabor Thana",
+                    "similar_to": ["Adabor"]
+                },
+                {
+                    "name": "Aga Nagar",
+                    "zone_was": null
+                },
+                {
+                    "name": "Ahalia - Uttara",
+                    "was": "Ahalia-Uttara"
+                },
+                {
+                    "name": "Ainusbag - Dakshinkhan",
+                    "was": "Ainusbag-Dakshinkhan"
+                },
+                {
+                    "name": "Arambag (Motijheel)",
+                    "similar_to": ["Arambagh"]
+                },
+                {
+                    "name": "Arambagh",
+                    "similar_to": ["Arambag (Motijheel)"]
+                },
+                {
+                    "name": "Arshinagar",
+                    "zone_was": null
+                },
+                {
+                    "name": "Auchpara",
+                    "suggested_district": "33",
+                    "zone_was": null
+                },
+                {
+                    "name": "Badekomelosshor",
+                    "zone_was": null
+                },
+                {
+                    "name": "Badsha Mia Road (Demra)",
+                    "was": "Badsha mia road  (Demra)",
+                    "aliases": ["Badsha mia road  (Demra)"]
+                },
+                {
+                    "name": "BAF Bashar (Dhaka Cantonment)",
+                    "was": "BAF Bashar (Dhaka cantonment)"
+                },
+                {
+                    "name": "Bailey Road",
+                    "code": "bailyroad",
+                    "was": "Baily Road"
+                },
+                {
+                    "name": "Banasree",
+                    "similar_to": ["Banasree (Rampura)"]
+                },
+                {
+                    "name": "Banasree (Rampura)",
+                    "similar_to": ["Banasree"]
+                },
+                {
+                    "name": "Basabo",
+                    "similar_to": ["Middle Bashabo"]
+                },
+                {
+                    "name": "Basher Pul (Demra)",
+                    "code": "basherpulldemra",
+                    "was": "Basher pull (Demra)"
+                },
+                {
+                    "name": "Basila",
+                    "similar_to": ["Bosila"]
+                },
+                {
+                    "name": "BDR Market - House Building",
+                    "was": "BDR Market-House Building"
+                },
+                {
+                    "name": "BDR Market - Sector 6",
+                    "was": "BDR Market-Sector 6"
+                },
+                {
+                    "name": "Beribadh",
+                    "similar_to": ["Beribadh-Mirpur"]
+                },
+                {
+                    "name": "Beribadh - Mirpur",
+                    "was": "Beribadh-Mirpur",
+                    "similar_to": ["Beribadh"]
+                },
+                {
+                    "name": "Bhadam",
+                    "zone_was": null
+                },
+                {
+                    "name": "Bhashantek",
+                    "similar_to": ["Vashantek"]
+                },
+                {
+                    "name": "Bijoy Sarani",
+                    "code": "bijoyshoroni",
+                    "was": "Bijoy Shoroni"
+                },
+                {
+                    "name": "Board Bazar",
+                    "suggested_district": "33",
+                    "zone_was": null
+                },
+                {
+                    "name": "Boddhobhumi",
+                    "code": "boddhovumi",
+                    "was": "Boddhovumi"
+                },
+                {
+                    "name": "Bangabandhu Avenue",
+                    "code": "bongobondhuavenue",
+                    "was": "Bongo Bondhu Avenue"
+                },
+                {
+                    "name": "Bonomala",
+                    "suggested_district": "33",
+                    "zone_was": null
+                },
+                {
+                    "name": "Boro Bari",
+                    "suggested_district": "33",
+                    "zone_was": null
+                },
+                {
+                    "name": "Boro Dewra",
+                    "suggested_district": "33",
+                    "zone_was": null
+                },
+                {
+                    "name": "Boro Dewra Dakkhin Para",
+                    "suggested_district": "33",
+                    "zone_was": null
+                },
+                {
+                    "name": "Bosila",
+                    "similar_to": ["Basila"]
+                },
+                {
+                    "name": "Boxnagar (Demra)",
+                    "was": "Boxnagar  (Demra)",
+                    "aliases": ["Boxnagar  (Demra)"]
+                },
+                {
+                    "name": "Cherag Ali",
+                    "suggested_district": "33",
+                    "zone_was": null
+                },
+                {
+                    "name": "Choidana",
+                    "suggested_district": "33",
+                    "zone_was": null
+                },
+                {
+                    "name": "College Gate (Tongi)",
+                    "suggested_district": "33",
+                    "zone_was": null
+                },
+                {
+                    "name": "Dattapara",
+                    "suggested_district": "33",
+                    "zone_was": null
+                },
+                {
+                    "name": "Dattapara Road",
+                    "suggested_district": "33",
+                    "zone_was": null
+                },
+                {
+                    "name": "Deger Chala",
+                    "suggested_district": "33",
+                    "zone_was": null
+                },
+                {
+                    "name": "Demra Bazar (Demra)",
+                    "was": "Demra bazar  (Demra)",
+                    "aliases": ["Demra bazar  (Demra)"]
+                },
+                {
+                    "name": "Demra Staff Quarter",
+                    "similar_to": ["Staff Quarter (Demra)"]
+                },
+                {
+                    "name": "Dhaka Tannery Mor",
+                    "code": "dhakatannerymore",
+                    "was": "Dhaka Tannery More",
+                    "also_was": ["DHAKA TENARI MORE"],
+                    "aliases": ["DHAKA TENARI MORE"]
+                },
+                {
+                    "name": "Dhirasrom",
+                    "suggested_district": "33",
+                    "zone_was": null
+                },
+                {
+                    "name": "Dohar",
+                    "zone_was": null
+                },
+                {
+                    "name": "Elephant Road",
+                    "similar_to": ["Old Elephant Road"]
+                },
+                {
+                    "name": "Ershadnagar",
+                    "suggested_district": "33",
+                    "zone_was": null
+                },
+                {
+                    "name": "Gacha",
+                    "suggested_district": "33",
+                    "zone_was": null
+                },
+                {
+                    "name": "Gazipura",
+                    "suggested_district": "33",
+                    "zone_was": null
+                },
+                {
+                    "name": "Gopalpur",
+                    "zone_was": null
+                },
+                {
+                    "name": "Gudaraghat - Mirpur",
+                    "was": "Gudaraghat-Mirpur"
+                },
+                {
+                    "name": "Habib Market - Uttara",
+                    "was": "Habib Market-Uttara"
+                },
+                {
+                    "name": "Hajinagar (Demra)",
+                    "code": "hajinogardemra",
+                    "was": "Hajinogar (Demra)",
+                    "also_was": ["Hajinogar  (Demra)"],
+                    "aliases": ["Hajinogar  (Demra)"]
+                },
+                {
+                    "name": "Hajipara - Dakshinkhan",
+                    "was": "Hajipara-Dakshinkhan"
+                },
+                {
+                    "name": "Hariken",
+                    "zone_was": null
+                },
+                {
+                    "name": "Helal Market",
+                    "zone_was": null
+                },
+                {
+                    "name": "Hossain Market (Tongi)",
+                    "suggested_district": "33",
+                    "zone_was": null
+                },
+                {
+                    "name": "Imamganj",
+                    "code": "imamgonj",
+                    "was": "Imamgonj"
+                },
+                {
+                    "name": "Ismailkholla",
+                    "zone_was": null
+                },
+                {
+                    "name": "Jigatala",
+                    "code": "jhigatola",
+                    "was": "Jhigatola",
+                    "similar_to": ["Zigatola"]
+                },
+                {
+                    "name": "Jinjira",
+                    "similar_to": ["Zinzira"]
+                },
+                {
+                    "name": "Jagannathpur",
+                    "code": "jogonnathpur",
+                    "was": "Jogonnathpur"
+                },
+                {
+                    "name": "Joydebpur",
+                    "suggested_district": "33",
+                    "zone_was": null
+                },
+                {
+                    "name": "Kadamtali",
+                    "similar_to": ["Kodomtoli (Jatrabari)"]
+                },
+                {
+                    "name": "Kallyanpur",
+                    "code": "kallanpur",
+                    "was": "Kallanpur"
+                },
+                {
+                    "name": "Kamalapur",
+                    "zone_was": null
+                },
+                {
+                    "name": "Kamarjuri",
+                    "suggested_district": "33",
+                    "zone_was": null
+                },
+                {
+                    "name": "Kanchpur",
+                    "suggested_district": "67",
+                    "zone_was": null
+                },
+                {
+                    "name": "Keraniganj",
+                    "code": "keranigonj",
+                    "was": "Keranigonj",
+                    "upazila": "Keraniganj"
+                },
+                {
+                    "name": "Khairtail",
+                    "suggested_district": "33",
+                    "zone_was": null
+                },
+                {
+                    "name": "Khilbar Tek",
+                    "similar_to": ["Khilbari Tek (Badda)"]
+                },
+                {
+                    "name": "Khilbari Tek (Badda)",
+                    "similar_to": ["Khilbar Tek"]
+                },
+                {
+                    "name": "Kadamtali (Jatrabari)",
+                    "code": "kodomtolijatrabari",
+                    "was": "Kodomtoli (Jatrabari)",
+                    "similar_to": ["Kadamtali"]
+                },
+                {
+                    "name": "Kadamtali (Keraniganj)",
+                    "code": "kodomtolikeraniganj",
+                    "was": "Kodomtoli (Keraniganj)",
+                    "also_was": ["Kodomtoli(Keraniganj)"],
+                    "aliases": ["Kodomtoli(Keraniganj)"]
+                },
+                {
+                    "name": "Kunia",
+                    "suggested_district": "33",
+                    "zone_was": null
+                },
+                {
+                    "name": "Mahanagar",
+                    "code": "mahanogor",
+                    "was": "Mahanogor"
+                },
+                {
+                    "name": "Majukhan",
+                    "suggested_district": "33",
+                    "zone_was": null
+                },
+                {
+                    "name": "Malibag",
+                    "similar_to": ["Malibagh Railgate"]
+                },
+                {
+                    "name": "Malibagh Railgate",
+                    "similar_to": ["Malibag"]
+                },
+                {
+                    "name": "Manda",
+                    "similar_to": ["Munda"]
+                },
+                {
+                    "name": "Meradia",
+                    "similar_to": ["Meradiya Bazar"]
+                },
+                {
+                    "name": "Meradiya Bazar",
+                    "similar_to": ["Meradia"]
+                },
+                {
+                    "name": "Middle Bashabo",
+                    "similar_to": ["Basabo"]
+                },
+                {
+                    "name": "Milgate",
+                    "suggested_district": "33",
+                    "zone_was": null
+                },
+                {
+                    "name": "Mirpur 11",
+                    "was": "Mirpur - 11"
+                },
+                {
+                    "name": "Mirpur 11.5",
+                    "was": "Mirpur - 11.5"
+                },
+                {
+                    "name": "Mirpur 12",
+                    "was": "Mirpur - 12"
+                },
+                {
+                    "name": "Mirpur 13",
+                    "was": "Mirpur - 13"
+                },
+                {
+                    "name": "Mirpur 14",
+                    "was": "Mirpur - 14"
+                },
+                {
+                    "name": "Mirpur 15",
+                    "was": "Mirpur - 15"
+                },
+                {
+                    "name": "Mirpur 6",
+                    "was": "Mirpur - 6"
+                },
+                {
+                    "name": "Mirpur 7",
+                    "was": "Mirpur - 7"
+                },
+                {
+                    "name": "Mirpur 60 Feet",
+                    "was": "Mirpur 60 feet"
+                },
+                {
+                    "name": "Mohammadpur",
+                    "code": "mohammadpurdhaka",
+                    "was": "Mohammadpur (Dhaka)"
+                },
+                {
+                    "name": "Mondir - Mirpur",
+                    "was": "Mondir-Mirpur"
+                },
+                {
+                    "name": "Morkun",
+                    "suggested_district": "33",
+                    "zone_was": null
+                },
+                {
+                    "name": "Mugda",
+                    "similar_to": ["Mughdapara"]
+                },
+                {
+                    "name": "Mughdapara",
+                    "similar_to": ["Mugda"]
+                },
+                {
+                    "name": "Munda",
+                    "similar_to": ["Manda"]
+                },
+                {
+                    "name": "Muslimnagar (Demra)",
+                    "was": "Muslimnagar  (Demra)",
+                    "aliases": ["Muslimnagar  (Demra)"]
+                },
+                {
+                    "name": "Namapara - Khilkhet",
+                    "was": "Namapara-Khilkhet"
+                },
+                {
+                    "name": "Namapara - Mirpur",
+                    "was": "Namapara-Mirpur"
+                },
+                {
+                    "name": "National University",
+                    "suggested_district": "33",
+                    "zone_was": null
+                },
+                {
+                    "name": "Nawabganj",
+                    "zone_was": null
+                },
+                {
+                    "name": "~Naya Bazar",
+                    "listed": false,
+                    "code": "nayabazar",
+                    "shown_as": "Naya Bazar",
+                    "blend_into": "Nayabazar",
+                    "similar_to": ["Nayabazar"]
+                },
+                {
+                    "name": "Nayabazar",
+                    "code": "nayabazar2",
+                    "similar_to": ["Naya Bazar"]
+                },
+                {
+                    "name": "Nazimuddin Road",
+                    "similar_to": [
+                        "Nazimuddin Road (Malibag)",
+                        "Nazimuddin Road (Puran Dhaka)"
+                    ]
+                },
+                {
+                    "name": "Nazimuddin Road (Malibag)",
+                    "similar_to": [
+                        "Nazimuddin Road",
+                        "Nazimuddin Road (Puran Dhaka)"
+                    ]
+                },
+                {
+                    "name": "Nazimuddin Road (Puran Dhaka)",
+                    "similar_to": [
+                        "Nazimuddin Road",
+                        "Nazimuddin Road (Malibag)"
+                    ]
+                },
+                {
+                    "name": "Nijhum Gate",
+                    "was": "Nijhum gate"
+                },
+                {
+                    "name": "Old Elephant Road",
+                    "similar_to": ["Elephant Road"]
+                },
+                {
+                    "name": "Oxygen",
+                    "zone_was": null
+                },
+                {
+                    "name": "Pakuria - Uttara",
+                    "was": "Pakuria-Uttara"
+                },
+                {
+                    "name": "Paltan Thana",
+                    "similar_to": ["Purana Paltan"]
+                },
+                {
+                    "name": "Phulbaria",
+                    "zone_was": null
+                },
+                {
+                    "name": "Purana Paltan",
+                    "similar_to": ["Paltan Thana"]
+                },
+                {
+                    "name": "Purobi",
+                    "similar_to": ["Purobi Cinema Hall"]
+                },
+                {
+                    "name": "Purobi Cinema Hall",
+                    "similar_to": ["Purobi"]
+                },
+                {
+                    "name": "Rampura TV Center",
+                    "was": "Rampura TV center"
+                },
+                {
+                    "name": "Rani mohol (Demra)",
+                    "was": "Rani Mohol (Demra)",
+                    "also_was": ["Rani mohol  (Demra)"],
+                    "aliases": ["Rani mohol  (Demra)"]
+                },
+                {
+                    "name": "RayerBag",
+                    "was": "Rayerbag",
+                    "aliases": ["RayerBag"]
+                },
+                {
+                    "name": "Rifles Square",
+                    "code": "rifflessquare",
+                    "was": "Riffles Square"
+                },
+                {
+                    "name": "Rosulbagh (Mohakhali)",
+                    "was": "Rosulbagh(Mohakhali)",
+                    "aliases": ["Rosulbagh(Mohakhali)"]
+                },
+                {
+                    "name": "Rupnagar Residential Area",
+                    "was": "Rupnagar Residential area"
+                },
+                {
+                    "name": "Sarulia",
+                    "similar_to": ["Sharuliya (Demra)"]
+                },
+                {
+                    "name": "Sat - tola Bazar",
+                    "was": "Sat-tola Bazar"
+                },
+                {
+                    "name": "Sataish",
+                    "suggested_district": "33",
+                    "zone_was": null
+                },
+                {
+                    "name": "Shanarpar",
+                    "suggested_district": "67",
+                    "zone_was": null
+                },
+                {
+                    "name": "Sharuliya (Demra)",
+                    "similar_to": ["Sarulia"]
+                },
+                {
+                    "name": "Sher - E - Bangla Nagar",
+                    "was": "Sher-E-Bangla Nagar"
+                },
+                {
+                    "name": "Siddheswari",
+                    "code": "shiddheswari",
+                    "was": "Shiddheswari"
+                },
+                {
+                    "name": "Shanir Akhra",
+                    "code": "shonirakhra",
+                    "was": "Shonir Akhra"
+                },
+                {
+                    "name": "Swamibag",
+                    "code": "shwamibag",
+                    "was": "Shwamibag"
+                },
+                {
+                    "name": "Signboard",
+                    "suggested_district": "67",
+                    "zone_was": null
+                },
+                {
+                    "name": "Signboard (Gazipur)",
+                    "suggested_district": "33",
+                    "zone_was": null
+                },
+                {
+                    "name": "Staff Quarter (Demra)",
+                    "was": "Staffquater  (Demra)",
+                    "aliases": ["Staffquater  (Demra)"],
+                    "similar_to": ["Demra Staff Quarter"]
+                },
+                {
+                    "name": "Targach",
+                    "suggested_district": "33",
+                    "zone_was": null
+                },
+                {
+                    "name": "Tekpara Adorsonagor",
+                    "zone_was": null
+                },
+                {
+                    "name": "Tikatuli",
+                    "code": "tikatuly",
+                    "was": "Tikatuly"
+                },
+                {
+                    "name": "Tongi Bazar (Dhaka)",
+                    "suggested_district": "33",
+                    "zone_was": null
+                },
+                {
+                    "name": "TV Gate",
+                    "was": "TV gate"
+                },
+                {
+                    "name": "Ulan Road",
+                    "was": "Ulan road"
+                },
+                {
+                    "name": "Uttara Sector 1",
+                    "was": "Uttara Sector - 1"
+                },
+                {
+                    "name": "Uttara Sector 10",
+                    "was": "Uttara Sector - 10"
+                },
+                {
+                    "name": "Uttara Sector 12",
+                    "was": "Uttara Sector - 12"
+                },
+                {
+                    "name": "Uttara Sector 13",
+                    "was": "Uttara Sector - 13"
+                },
+                {
+                    "name": "Uttara Sector 15",
+                    "was": "Uttara Sector - 15"
+                },
+                {
+                    "name": "Uttara Sector 16",
+                    "was": "Uttara Sector - 16"
+                },
+                {
+                    "name": "Uttara Sector 17",
+                    "was": "Uttara Sector - 17"
+                },
+                {
+                    "name": "Uttara Sector 18",
+                    "was": "Uttara Sector - 18"
+                },
+                {
+                    "name": "Uttara Sector 2",
+                    "was": "Uttara Sector - 2"
+                },
+                {
+                    "name": "Uttara Sector 4",
+                    "was": "Uttara Sector - 4"
+                },
+                {
+                    "name": "Uttara Sector 6",
+                    "was": "Uttara Sector - 6"
+                },
+                {
+                    "name": "Uttara Sector 8",
+                    "was": "Uttara Sector - 8"
+                },
+                {
+                    "name": "~Vashantek",
+                    "listed": false,
+                    "code": "vashantek",
+                    "shown_as": "Vashantek",
+                    "blend_into": "Bhashantek",
+                    "similar_to": ["Bhashantek"]
+                },
+                {
+                    "name": "Washpur",
+                    "zone_was": null
+                },
+                {
+                    "name": "~Zigatola",
+                    "listed": false,
+                    "code": "zigatola",
+                    "shown_as": "Zigatola",
+                    "blend_into": "Jigatala",
+                    "similar_to": ["Jhigatola"]
+                },
+                {
+                    "name": "Zinzira",
+                    "was": "Jinjira",
+                    "similar_to": ["Jinjira"]
+                }
+            ]
+        },
+        {
+            "district": "67",
+            "name": "Narayanganj",
+            "listed_as": "Narayanganj",
+            "aliases": [],
+            "zone": "outside_dhaka",
+            "areas": [
+                {
+                    "name": "Bandar",
+                    "code": "bandarnarayanganj",
+                    "was": "Bandar (Narayanganj)",
+                    "zone_was": null
+                },
+                {
+                    "name": "Bawaliapara (Narayanganj)",
+                    "was": "Bawaliapara (Narayangaj)",
+                    "aliases": ["Bawaliapara (Narayangaj)"],
+                    "zone_was": null
+                },
+                {
+                    "name": "Bhuigarh - Narayanganj",
+                    "code": "bhuigarhnarayangonj",
+                    "was": "Bhuigarh-Narayangonj",
+                    "zone_was": null
+                },
+                {
+                    "name": "Chashara (Narayanganj)",
+                    "zone_was": null
+                },
+                {
+                    "name": "Chattogram Road (Narayanganj)",
+                    "code": "chittagongroadnarayanganj",
+                    "was": "Chittagong Road (Narayanganj)",
+                    "zone_was": null
+                },
+                {
+                    "name": "Fatullah",
+                    "zone_was": null
+                },
+                {
+                    "name": "Jalkuri (Narayanganj)",
+                    "zone_was": null
+                },
+                {
+                    "name": "Rupganj",
+                    "zone_was": null
+                },
+                {
+                    "name": "Shanarpar (Narayanganj)",
+                    "zone_was": null
+                },
+                {
+                    "name": "Shibu Market (Narayanganj)",
+                    "zone_was": null
+                },
+                {
+                    "name": "Siddhirganj",
+                    "zone_was": null
+                },
+                {
+                    "name": "Signboard (Narayanganj)",
+                    "zone_was": null
+                }
+            ]
+        },
+        {
+            "district": "59",
+            "name": "Munshiganj",
+            "listed_as": "Munshiganj",
+            "aliases": [],
+            "zone": "outside_dhaka",
+            "areas": [
+                {
+                    "name": "Louhajang",
+                    "code": "lauhajang",
+                    "was": "Lauhajang"
+                },
+                {
+                    "name": "Sirajdikhan",
+                    "code": "serajdikhan",
+                    "was": "Serajdikhan"
+                }
+            ]
+        },
+        {
+            "district": "33",
+            "name": "Gazipur",
+            "listed_as": "Gazipur",
+            "aliases": [],
+            "zone": "outside_dhaka",
+            "areas": [
+                {
+                    "name": "Ambagh (Gazipur)",
+                    "zone_was": null
+                },
+                {
+                    "name": "Bager Bazar",
+                    "was": "Bager bazar",
+                    "aliases": ["Bager bazar"]
+                },
+                {
+                    "name": "Bhawal Gazipur",
+                    "zone_was": null
+                },
+                {
+                    "name": "Bypass Road (Gazipur)",
+                    "zone_was": null
+                },
+                {
+                    "name": "Chowrasta (Gazipur)",
+                    "zone_was": null
+                },
+                {
+                    "name": "Duet Road",
+                    "zone_was": null
+                },
+                {
+                    "name": "Fulbaria Bazar (Gazipur)",
+                    "was": "Fulbaria bazar (Gazipur)",
+                    "aliases": ["Fulbaria bazar (Gazipur)"]
+                },
+                {
+                    "name": "Gazipur Sadar",
+                    "zone_was": null
+                },
+                {
+                    "name": "Goailbari Bazar (Gazipur)",
+                    "was": "Goailbari bazar (Gazipur)",
+                    "aliases": ["Goailbari bazar (Gazipur)"]
+                },
+                {
+                    "name": "Gorgoria Masterbari",
+                    "was": "Gorgoria masterbari"
+                },
+                {
+                    "name": "Hatimara (Gazipur)",
+                    "zone_was": null
+                },
+                {
+                    "name": "Jinumarket",
+                    "zone_was": null
+                },
+                {
+                    "name": "Jorpukur",
+                    "zone_was": null
+                },
+                {
+                    "name": "Kaliganj",
+                    "code": "kaliganjgazipur",
+                    "was": "Kaliganj(Gazipur)",
+                    "also_was": ["Kaliganj (Gazipur)"],
+                    "aliases": ["Kaliganj(Gazipur)"]
+                },
+                {
+                    "name": "Kashempur",
+                    "zone_was": null
+                },
+                {
+                    "name": "Khapara",
+                    "zone_was": null
+                },
+                {
+                    "name": "Kodda",
+                    "zone_was": null
+                },
+                {
+                    "name": "Konabari",
+                    "zone_was": null
+                },
+                {
+                    "name": "Miraspara",
+                    "zone_was": null
+                },
+                {
+                    "name": "Modhumita",
+                    "zone_was": null
+                },
+                {
+                    "name": "Mudafa",
+                    "zone_was": null
+                },
+                {
+                    "name": "Pagar",
+                    "zone_was": null
+                },
+                {
+                    "name": "Porabari Bazar",
+                    "zone_was": null
+                },
+                {
+                    "name": "Pubail",
+                    "zone_was": null
+                },
+                {
+                    "name": "Salna",
+                    "zone_was": null
+                },
+                {
+                    "name": "Shibbari",
+                    "zone_was": null
+                },
+                {
+                    "name": "Shilmun",
+                    "zone_was": null
+                },
+                {
+                    "name": "Shimultoli",
+                    "zone_was": null
+                },
+                {
+                    "name": "Sreepur",
+                    "code": "sreepurgazipur",
+                    "was": "Sreepur(Gazipur)",
+                    "also_was": ["Sreepur (Gazipur)"],
+                    "aliases": ["Sreepur(Gazipur)"]
+                },
+                {
+                    "name": "Sultan Market (Gazipur)",
+                    "zone_was": null
+                },
+                {
+                    "name": "T & T (Gazipur)",
+                    "was": "T & T(Gazipur)",
+                    "aliases": ["T & T(Gazipur)"],
+                    "zone_was": null
+                },
+                {
+                    "name": "Tongi",
+                    "zone_was": null
+                },
+                {
+                    "name": "Walton high - tech (Gazipur)",
+                    "was": "Walton high-tech (Gazipur)"
+                },
+                {
+                    "name": "Walton micro - tech (Gazipur)",
+                    "was": "Walton micro-tech (Gazipur)"
+                }
+            ]
+        },
+        {
+            "district": "29",
+            "name": "Faridpur",
+            "listed_as": "Faridpur",
+            "aliases": [],
+            "zone": "outside_dhaka",
+            "areas": []
+        },
+        {
+            "district": "35",
+            "name": "Gopalganj",
+            "listed_as": "Gopalganj",
+            "aliases": [],
+            "zone": "outside_dhaka",
+            "areas": [
+                {
+                    "name": "Kashiani",
+                    "code": "kasiani",
+                    "was": "Kasiani"
+                },
+                {
+                    "name": "Muksudpur",
+                    "code": "maksudpur",
+                    "was": "Maksudpur"
+                }
+            ]
+        },
+        {
+            "district": "39",
+            "name": "Jamalpur",
+            "listed_as": "Jamalpur",
+            "aliases": [],
+            "zone": "outside_dhaka",
+            "areas": [
+                {
+                    "name": "Islampur",
+                    "code": "islampurjamalpur",
+                    "was": "Islampur(Jamalpur)",
+                    "also_was": ["Islampur (Jamalpur)"],
+                    "aliases": ["Islampur(Jamalpur)"]
+                },
+                {
+                    "name": "Sarishabari",
+                    "code": "sharishabari",
+                    "was": "Sharishabari"
+                }
+            ]
+        },
+        {
+            "district": "48",
+            "name": "Kishoreganj",
+            "listed_as": "Kishoreganj",
+            "aliases": [],
+            "zone": "outside_dhaka",
+            "areas": [
+                {
+                    "name": "Austagram",
+                    "code": "austogram",
+                    "was": "Austogram"
+                },
+                {
+                    "name": "Hossainpur",
+                    "code": "hosainpur",
+                    "was": "Hosainpur"
+                },
+                {
+                    "name": "Mithamoin",
+                    "code": "mithamain",
+                    "was": "Mithamain"
+                }
+            ]
+        },
+        {
+            "district": "54",
+            "name": "Madaripur",
+            "listed_as": "Madaripur",
+            "aliases": [],
+            "zone": "outside_dhaka",
+            "areas": []
+        },
+        {
+            "district": "56",
+            "name": "Manikganj",
+            "listed_as": "Manikganj",
+            "aliases": [],
+            "zone": "outside_dhaka",
+            "areas": [
+                {
+                    "name": "Daulatpur (Manikganj)",
+                    "was": "Daulatpur(Manikganj)",
+                    "aliases": ["Daulatpur(Manikganj)"]
+                },
+                {
+                    "name": "Harirampur",
+                    "code": "harirampurmanikganj",
+                    "was": "Harirampur (Manikganj)"
+                }
+            ]
+        },
+        {
+            "district": "61",
+            "name": "Mymensingh",
+            "listed_as": "Mymensingh",
+            "aliases": [],
+            "zone": "outside_dhaka",
+            "areas": [
+                {
+                    "name": "Agriculture University (Mymensingh)",
+                    "code": "agricultureuniversitymymensi"
+                },
+                {
+                    "name": "College Road (Mymensingh)",
+                    "was": "College Road (Mymensigh)",
+                    "aliases": ["College Road (Mymensigh)"]
+                },
+                {
+                    "name": "Fulbaria",
+                    "code": "fulbariamymensingh",
+                    "was": "Fulbaria (Mymensingh)"
+                },
+                {
+                    "name": "Gafargaon",
+                    "code": "goffargaon",
+                    "was": "Goffargaon"
+                },
+                {
+                    "name": "Ishwarganj",
+                    "code": "iswarganj",
+                    "was": "Iswarganj"
+                },
+                {
+                    "name": "Bhaluka",
+                    "code": "valuka",
+                    "was": "Valuka"
+                },
+                {
+                    "name": "Iswarganj",
+                    "code": "iswarganj2"
+                }
+            ]
+        },
+        {
+            "district": "68",
+            "name": "Narsingdi",
+            "listed_as": "Narsingdi",
+            "aliases": [],
+            "zone": "outside_dhaka",
+            "areas": []
+        },
+        {
+            "district": "72",
+            "name": "Netrokona",
+            "listed_as": "Netrokona",
+            "aliases": [],
+            "zone": "outside_dhaka",
+            "areas": [
+                {
+                    "name": "Durgapur",
+                    "code": "durgapurnetrokona",
+                    "was": "Durgapur(Netrokona)",
+                    "also_was": ["Durgapur (Netrokona)"],
+                    "aliases": ["Durgapur(Netrokona)"]
+                },
+                {
+                    "name": "Purbadhala",
+                    "code": "purbadhalanetrokona",
+                    "was": "Purbadhala (Netrokona)"
+                }
+            ]
+        },
+        {
+            "district": "82",
+            "name": "Rajbari",
+            "listed_as": "Rajbari",
+            "aliases": [],
+            "zone": "outside_dhaka",
+            "areas": [
+                {
+                    "name": "Goalanda",
+                    "code": "goalunda",
+                    "was": "Goalunda"
+                }
+            ]
+        },
+        {
+            "district": "86",
+            "name": "Shariatpur",
+            "listed_as": "Shariatpur",
+            "aliases": [],
+            "zone": "outside_dhaka",
+            "areas": [
+                {
+                    "name": "Damudya",
+                    "code": "damudiya",
+                    "was": "Damudiya"
+                },
+                {
+                    "name": "Jajira",
+                    "code": "zajira",
+                    "was": "Zajira"
+                },
+                {
+                    "name": "Zajira",
+                    "code": "zajira2"
+                }
+            ]
+        },
+        {
+            "district": "89",
+            "name": "Sherpur",
+            "listed_as": "Sherpur",
+            "aliases": [],
+            "zone": "outside_dhaka",
+            "areas": [
+                {
+                    "name": "Sreebardi",
+                    "code": "sribordi",
+                    "was": "Sribordi"
+                }
+            ]
+        },
+        {
+            "district": "93",
+            "name": "Tangail",
+            "listed_as": "Tangail",
+            "aliases": [],
+            "zone": "outside_dhaka",
+            "areas": [
+                {
+                    "name": "Basail",
+                    "code": "bashail",
+                    "was": "Bashail"
+                },
+                {
+                    "name": "Gopalpur",
+                    "code": "gopalpurtangail",
+                    "was": "Gopalpur (Tangail)"
+                },
+                {
+                    "name": "Madhupur",
+                    "code": "modhupur",
+                    "was": "Modhupur"
+                },
+                {
+                    "name": "~Shakhipur",
+                    "listed": false,
+                    "code": "shakhipur",
+                    "shown_as": "Shakhipur",
+                    "blend_into": "Sakhipur"
+                }
+            ]
+        },
+        {
+            "district": "1",
+            "name": "Bagerhat",
+            "listed_as": "Bagerhat",
+            "aliases": [],
+            "zone": "outside_dhaka",
+            "areas": [
+                {
+                    "name": "Fakirhat",
+                    "code": "fakirhatbagerhat",
+                    "was": "Fakirhat (Bagerhat)"
+                },
+                {
+                    "name": "Kachua",
+                    "code": "kachuabagerhat",
+                    "was": "Kachua(Bagerhat)",
+                    "also_was": ["Kachua (Bagerhat)"],
+                    "aliases": ["Kachua(Bagerhat)"]
+                },
+                {
+                    "name": "Mollahat",
+                    "code": "mollarhat",
+                    "was": "Mollarhat"
+                }
+            ]
+        },
+        {
+            "district": "18",
+            "name": "Chuadanga",
+            "listed_as": "Chuadanga",
+            "aliases": [],
+            "zone": "outside_dhaka",
+            "areas": []
+        },
+        {
+            "district": "41",
+            "name": "Jashore",
+            "listed_as": "Jashore",
+            "aliases": ["Jessore"],
+            "zone": "outside_dhaka",
+            "areas": [
+                {
+                    "name": "Chaugachha",
+                    "code": "chowgacha",
+                    "was": "Chowgacha"
+                },
+                {
+                    "name": "Jashore Sadar",
+                    "code": "jessoresadar",
+                    "was": "Jessore Sadar"
+                },
+                {
+                    "name": "Noapara",
+                    "code": "noaparajessore",
+                    "was": "Noapara (Jessore)",
+                    "also_was": ["Noapara (Jashore)"]
+                },
+                {
+                    "name": "Jessore Sadar",
+                    "code": "jessoresadar2"
+                }
+            ]
+        },
+        {
+            "district": "44",
+            "name": "Jhenaidah",
+            "listed_as": "Jhenaidah",
+            "aliases": [],
+            "zone": "outside_dhaka",
+            "areas": [
+                {
+                    "name": "Harinakundu",
+                    "code": "harinakunda",
+                    "was": "Harinakunda"
+                },
+                {
+                    "name": "Kaliganj",
+                    "code": "kaliganjjhenaidah",
+                    "was": "Kaliganj(Jhenaidah)",
+                    "also_was": ["Kaliganj (Jhenaidah)"],
+                    "aliases": ["Kaliganj(Jhenaidah)"]
+                },
+                {
+                    "name": "Maheshpur",
+                    "code": "moheshpur",
+                    "was": "Moheshpur"
+                },
+                {
+                    "name": "Moheshpur",
+                    "code": "moheshpur2"
+                }
+            ]
+        },
+        {
+            "district": "47",
+            "name": "Khulna",
+            "listed_as": "Khulna",
+            "aliases": [],
+            "zone": "outside_dhaka",
+            "areas": [
+                {
+                    "name": "Daulatpur",
+                    "code": "doulatpur",
+                    "was": "Doulatpur"
+                },
+                {
+                    "name": "Kopilmuni Bazar",
+                    "was": "kopilmuni Bazar",
+                    "aliases": ["kopilmuni Bazar"]
+                }
+            ]
+        },
+        {
+            "district": "50",
+            "name": "Kushtia",
+            "listed_as": "Kushtia",
+            "aliases": [],
+            "zone": "outside_dhaka",
+            "areas": [
+                {
+                    "name": "Daulatpur",
+                    "code": "daulatpurkushtia",
+                    "was": "Daulatpur (Kushtia)"
+                },
+                {
+                    "name": "Mirpur",
+                    "code": "mirpurkushtia",
+                    "was": "Mirpur (Kushtia)"
+                }
+            ]
+        },
+        {
+            "district": "55",
+            "name": "Magura",
+            "listed_as": "Magura",
+            "aliases": [],
+            "zone": "outside_dhaka",
+            "areas": [
+                {
+                    "name": "Mohammadpur",
+                    "code": "mohammadpurmagura",
+                    "was": "Mohammadpur (Magura)"
+                },
+                {
+                    "name": "Sreepur",
+                    "code": "sreepurmagura",
+                    "was": "Sreepur (Magura)"
+                }
+            ]
+        },
+        {
+            "district": "57",
+            "name": "Meherpur",
+            "listed_as": "Meherpur",
+            "aliases": [],
+            "zone": "outside_dhaka",
+            "areas": []
+        },
+        {
+            "district": "65",
+            "name": "Narail",
+            "listed_as": "Narail",
+            "aliases": [],
+            "zone": "outside_dhaka",
+            "areas": [
+                {
+                    "name": "Lohagara",
+                    "code": "lohagaranarail",
+                    "was": "Lohagara(Narail)",
+                    "also_was": ["Lohagara (Narail)"],
+                    "aliases": ["Lohagara(Narail)"]
+                }
+            ]
+        },
+        {
+            "district": "87",
+            "name": "Satkhira",
+            "listed_as": "Satkhira",
+            "aliases": [],
+            "zone": "outside_dhaka",
+            "areas": [
+                {
+                    "name": "Kaliganj",
+                    "code": "kaliganjsatkhira",
+                    "was": "Kaliganj(Satkhira)",
+                    "also_was": ["Kaliganj (Satkhira)"],
+                    "aliases": ["Kaliganj(Satkhira)"]
+                },
+                {
+                    "name": "Kalaroa",
+                    "code": "kolaroa",
+                    "was": "Kolaroa"
+                }
+            ]
+        },
+        {
+            "district": "10",
+            "name": "Bogura",
+            "listed_as": "Bogura",
+            "aliases": ["Bogra"],
+            "zone": "outside_dhaka",
+            "areas": [
+                {
+                    "name": "Adamdighi",
+                    "code": "adamdighibogra",
+                    "was": "Adamdighi (Bogra)",
+                    "also_was": ["Adamdighi (Bogura)"]
+                },
+                {
+                    "name": "Bogura Sadar",
+                    "code": "bograsadar",
+                    "was": "Bogra Sadar"
+                },
+                {
+                    "name": "Dhupchanchia",
+                    "code": "dhubchanchia",
+                    "was": "Dhubchanchia"
+                },
+                {
+                    "name": "Dhunat",
+                    "code": "dhunot",
+                    "was": "Dhunot"
+                },
+                {
+                    "name": "Gabtali",
+                    "code": "gabtalibogra",
+                    "was": "Gabtali (Bogra)",
+                    "also_was": ["Gabtali (Bogura)"]
+                },
+                {
+                    "name": "Sherpur",
+                    "code": "sherpurbogra",
+                    "was": "Sherpur (Bogra)",
+                    "also_was": ["Sherpur (Bogura)"]
+                },
+                {
+                    "name": "Shibganj",
+                    "code": "shibganjbogra",
+                    "was": "Shibganj (Bogra)",
+                    "also_was": ["Shibganj ( Bogra )", "Shibganj (Bogura)"],
+                    "aliases": ["Shibganj ( Bogra )"]
+                },
+                {
+                    "name": "Bogra Sadar",
+                    "code": "bograsadar2"
+                },
+                {
+                    "name": "Dhunot",
+                    "code": "dhunot2"
+                }
+            ]
+        },
+        {
+            "district": "70",
+            "name": "Chapai Nawabganj",
+            "listed_as": "Chapai Nawabganj",
+            "aliases": [],
+            "zone": "outside_dhaka",
+            "areas": [
+                {
+                    "name": "Shibganj (Chapai)",
+                    "code": "shibganjchapainawabganj",
+                    "was": "Shibganj (Chapai Nawabganj)",
+                    "also_was": ["Shipganj ( Chapai )"],
+                    "aliases": ["Shipganj ( Chapai )"]
+                }
+            ]
+        },
+        {
+            "district": "38",
+            "name": "Joypurhat",
+            "listed_as": "Joypurhat",
+            "aliases": [],
+            "zone": "outside_dhaka",
+            "areas": []
+        },
+        {
+            "district": "64",
+            "name": "Naogaon",
+            "listed_as": "Naogaon",
+            "aliases": [],
+            "zone": "outside_dhaka",
+            "areas": [
+                {
+                    "name": "Manda",
+                    "code": "mandanaogaon",
+                    "was": "Manda(Naogaon)",
+                    "also_was": ["Manda (Naogaon)"],
+                    "aliases": ["Manda(Naogaon)"]
+                },
+                {
+                    "name": "Sapahar",
+                    "code": "shapahar",
+                    "was": "Shapahar"
+                }
+            ]
+        },
+        {
+            "district": "69",
+            "name": "Natore",
+            "listed_as": "Natore",
+            "aliases": [],
+            "zone": "outside_dhaka",
+            "areas": []
+        },
+        {
+            "district": "76",
+            "name": "Pabna",
+            "listed_as": "Pabna",
+            "aliases": [],
+            "zone": "outside_dhaka",
+            "areas": [
+                {
+                    "name": "Banwarinagar",
+                    "code": "banwarinagarpabna",
+                    "was": "Banwarinagar (Pabna)"
+                },
+                {
+                    "name": "Debottar",
+                    "code": "debottarpabna",
+                    "was": "Debottar (Pabna)"
+                },
+                {
+                    "name": "Faridpur",
+                    "code": "faridpurpabna",
+                    "was": "Faridpur ( Pabna )",
+                    "also_was": ["Faridpur (Pabna)"],
+                    "aliases": ["Faridpur ( Pabna )"]
+                },
+                {
+                    "name": "Ishwardi",
+                    "code": "iswardi",
+                    "was": "Iswardi"
+                },
+                {
+                    "name": "Kashinathpur",
+                    "code": "kashinathpurpabna",
+                    "was": "Kashinathpur (Pabna)"
+                },
+                {
+                    "name": "Pakshi",
+                    "code": "pakshipabna",
+                    "was": "Pakshi (Pabna)"
+                }
+            ]
+        },
+        {
+            "district": "81",
+            "name": "Rajshahi",
+            "listed_as": "Rajshahi",
+            "aliases": [],
+            "zone": "outside_dhaka",
+            "areas": [
+                {
+                    "name": "Durgapur",
+                    "code": "durgapurrajshahi",
+                    "was": "Durgapur(Rajshahi)",
+                    "also_was": ["Durgapur (Rajshahi)"],
+                    "aliases": ["Durgapur(Rajshahi)"]
+                },
+                {
+                    "name": "Puthia",
+                    "code": "putia",
+                    "was": "Putia"
+                },
+                {
+                    "name": "Rajshahi Sadar",
+                    "was": "Rajshahi Shadar",
+                    "aliases": ["Rajshahi Shadar"]
+                }
+            ]
+        },
+        {
+            "district": "88",
+            "name": "Sirajganj",
+            "listed_as": "Sirajganj",
+            "aliases": [],
+            "zone": "outside_dhaka",
+            "areas": [
+                {
+                    "name": "Shahjadpur",
+                    "code": "shahajadpursirajganj",
+                    "was": "Shahajadpur (Sirajganj)",
+                    "also_was": ["Shahjadpur (Sirajganj)"]
+                }
+            ]
+        },
+        {
+            "district": "36",
+            "name": "Habiganj",
+            "listed_as": "Habiganj",
+            "aliases": [],
+            "zone": "outside_dhaka",
+            "areas": [
+                {
+                    "name": "Rajnagar",
+                    "code": "rajnogor",
+                    "was": "Rajnogor"
+                }
+            ]
+        },
+        {
+            "district": "58",
+            "name": "Moulvibazar",
+            "listed_as": "Moulvibazar",
+            "aliases": [],
+            "zone": "outside_dhaka",
+            "areas": [
+                {
+                    "name": "Konokpur",
+                    "code": "konokpurmoulvibazar",
+                    "was": "Konokpur (Moulvibazar)"
+                },
+                {
+                    "name": "Mukam Bazar - Radar Unit (Moulvibazar)",
+                    "code": "mukambazarradarunitmoulvibaz"
+                },
+                {
+                    "name": "Shamshernagar",
+                    "code": "shamshernagarmoulvibazar",
+                    "was": "Shamshernagar (Moulvibazar)"
+                }
+            ]
+        },
+        {
+            "district": "90",
+            "name": "Sunamganj",
+            "listed_as": "Sunamganj",
+            "aliases": [],
+            "zone": "outside_dhaka",
+            "areas": [
+                {
+                    "name": "Chhatak",
+                    "code": "chattak",
+                    "was": "Chattak"
+                },
+                {
+                    "name": "Moddho Bazar (Sunamganj)",
+                    "was": "Moddho bazar (Sunamganj)"
+                },
+                {
+                    "name": "Old Bus Stand (Sunamganj)",
+                    "code": "oldbustandsunamganj",
+                    "was": "Old bustand (Sunamganj)"
+                },
+                {
+                    "name": "Wazkhali",
+                    "was": "wazkhali",
+                    "aliases": ["wazkhali"]
+                }
+            ]
+        },
+        {
+            "district": "91",
+            "name": "Sylhet",
+            "listed_as": "Sylhet",
+            "aliases": [],
+            "zone": "outside_dhaka",
+            "areas": [
+                {
+                    "name": "Golapganj",
+                    "code": "golapganjsylhet",
+                    "was": "Golapganj (Sylhet)"
+                },
+                {
+                    "name": "Kadamtali",
+                    "code": "kodomtoli",
+                    "was": "Kodomtoli"
+                },
+                {
+                    "name": "Sheikhghat",
+                    "was": "Sheikhghat.",
+                    "aliases": ["Sheikhghat."]
+                },
+                {
+                    "name": "Shibganj (Sylhet)",
+                    "was": "Shibganj(sylhet)",
+                    "aliases": ["Shibganj(sylhet)"]
+                },
+                {
+                    "name": "Upashahar (Sylhet)",
+                    "code": "uposhohorsylhet",
+                    "was": "Uposhohor (Sylhet)",
+                    "also_was": ["Uposhohor(Sylhet)"],
+                    "aliases": ["Uposhohor(Sylhet)"]
+                }
+            ]
+        },
+        {
+            "district": "4",
+            "name": "Barguna",
+            "listed_as": "Barguna",
+            "aliases": [],
+            "zone": "outside_dhaka",
+            "areas": [
+                {
+                    "name": "Patharghata",
+                    "code": "patharghatabarguna",
+                    "was": "Patharghata (Barguna)"
+                }
+            ]
+        },
+        {
+            "district": "6",
+            "name": "Barishal",
+            "listed_as": "Barishal",
+            "aliases": ["Barisal"],
+            "zone": "outside_dhaka",
+            "was": "Barisal",
+            "areas": [
+                {
+                    "name": "Barishal Sadar",
+                    "code": "barisalsadar",
+                    "was": "Barisal Sadar"
+                },
+                {
+                    "name": "Gournadi",
+                    "code": "gournadibarisal",
+                    "was": "Gournadi (Barisal)",
+                    "also_was": ["Gournadi (Barishal)"]
+                },
+                {
+                    "name": "Barisal Sadar",
+                    "code": "barisalsadar2"
+                }
+            ]
+        },
+        {
+            "district": "9",
+            "name": "Bhola",
+            "listed_as": "Bhola",
+            "aliases": [],
+            "zone": "outside_dhaka",
+            "areas": [
+                {
+                    "name": "Char Fasson",
+                    "code": "charfession",
+                    "was": "Charfession"
+                }
+            ]
+        },
+        {
+            "district": "42",
+            "name": "Jhalokathi",
+            "listed_as": "Jhalokathi",
+            "aliases": ["Jhalakathi", "Jhalokathi"],
+            "zone": "outside_dhaka",
+            "was": "Jhalakathi",
+            "areas": [
+                {
+                    "name": "Rajapur",
+                    "code": "rajapurjhalokathi",
+                    "was": "Rajapur (Jhalokathi)"
+                }
+            ]
+        },
+        {
+            "district": "78",
+            "name": "Patuakhali",
+            "listed_as": "Patuakhali",
+            "aliases": [],
+            "zone": "outside_dhaka",
+            "areas": [
+                {
+                    "name": "Kalapara",
+                    "similar_to": ["Khepupara"]
+                },
+                {
+                    "name": "Khepupara",
+                    "similar_to": ["Kalapara"]
+                },
+                {
+                    "name": "Payra Port",
+                    "was": "Payra port"
+                }
+            ]
+        },
+        {
+            "district": "79",
+            "name": "Pirojpur",
+            "listed_as": "Pirojpur",
+            "aliases": ["Perojpur"],
+            "zone": "outside_dhaka",
+            "areas": [
+                {
+                    "name": "Kaukhali (Pirojpur)",
+                    "code": "kaukhaliperojpur",
+                    "was": "Kaukhali (Perojpur)"
+                },
+                {
+                    "name": "Mathbaria",
+                    "code": "mothbaria",
+                    "was": "Mothbaria"
+                },
+                {
+                    "name": "Nesarabad (Swarupkathi)",
+                    "code": "nesarabadshawrupkathi",
+                    "was": "Nesarabad (Shawrupkathi)"
+                }
+            ]
+        },
+        {
+            "district": "3",
+            "name": "Bandarban",
+            "listed_as": "Bandarban",
+            "aliases": [],
+            "zone": "outside_dhaka",
+            "areas": [
+                {
+                    "name": "Naikhongchhari",
+                    "code": "nakhoyngchari",
+                    "was": "Nakhoyngchari"
+                },
+                {
+                    "name": "Rowangchhari",
+                    "code": "rawanchari",
+                    "was": "Rawanchari"
+                },
+                {
+                    "name": "Soho Area",
+                    "was": "soho area",
+                    "aliases": ["soho area"]
+                }
+            ]
+        },
+        {
+            "district": "12",
+            "name": "Brahmanbaria",
+            "listed_as": "Brahmanbaria",
+            "aliases": [],
+            "zone": "outside_dhaka",
+            "areas": [
+                {
+                    "name": "Bijoynagar",
+                    "code": "bijoynagorbrahmanbaria",
+                    "was": "Bijoynagor (Brahmanbaria)",
+                    "also_was": ["Bijoynagar (Brahmanbaria)"]
+                },
+                {
+                    "name": "Chandura",
+                    "code": "chandurabrahmanbaria",
+                    "was": "Chandura (Brahmanbaria)"
+                },
+                {
+                    "name": "Gatura - Pirbari (Brahmanbaria)",
+                    "was": "Gatura- Pirbari (Brahmanbaria)",
+                    "aliases": ["Gatura- Pirbari (Brahmanbaria)"]
+                },
+                {
+                    "name": "Kasba (Nabinagar)",
+                    "code": "kashbanabinagar",
+                    "was": "Kashba (Nabinagar)"
+                },
+                {
+                    "name": "Kawtali (Brahmanbaria)",
+                    "code": "kawtolybrahmanbaria",
+                    "was": "Kawtoly (Brahmanbaria)"
+                },
+                {
+                    "name": "Sarak Bazar (Brahmanbaria)",
+                    "was": "Sarak bazar (Brahmanbaria)"
+                },
+                {
+                    "name": "Shahbajpur",
+                    "code": "shahbajpurbrahmanbaria",
+                    "was": "Shahbajpur (Brahmanbaria)"
+                }
+            ]
+        },
+        {
+            "district": "13",
+            "name": "Chandpur",
+            "listed_as": "Chandpur",
+            "aliases": [],
+            "zone": "outside_dhaka",
+            "areas": [
+                {
+                    "name": "Hajiganj",
+                    "code": "hajiganjchandpur",
+                    "was": "Hajiganj (Chandpur)"
+                },
+                {
+                    "name": "Kachua",
+                    "code": "kachuachandpur",
+                    "was": "Kachua(Chandpur)",
+                    "also_was": ["Kachua (Chandpur)"],
+                    "aliases": ["Kachua(Chandpur)"]
+                },
+                {
+                    "name": "Matlab (North) (Chengarchar)",
+                    "was": "Matlab (North)(Chengarchar)",
+                    "aliases": ["Matlab (North)(Chengarchar)"]
+                }
+            ]
+        },
+        {
+            "district": "15",
+            "name": "Chattogram",
+            "listed_as": "Chattogram",
+            "aliases": ["Chittagong"],
+            "zone": "outside_dhaka",
+            "areas": [
+                {
+                    "name": "Al - Amin Baria Madrasa",
+                    "was": "Al-Amin Baria Madrasa",
+                    "also_was": ["Al- Amin Baria Madrasa"],
+                    "aliases": ["Al- Amin Baria Madrasa"]
+                },
+                {
+                    "name": "Bondor (Chattogram)",
+                    "code": "bondorchittagong",
+                    "was": "Bondor (Chittagong)"
+                },
+                {
+                    "name": "Chattogram Polytechnic Institute",
+                    "code": "chattogrampolitechnicinstitu",
+                    "was": "Chattogram Politechnic Institute"
+                },
+                {
+                    "name": "Court Building",
+                    "was": "Court Buliding",
+                    "aliases": ["Court Buliding"]
+                },
+                {
+                    "name": "Fatikchhari",
+                    "code": "fatikchari",
+                    "was": "Fatikchari"
+                },
+                {
+                    "name": "Kattuli",
+                    "similar_to": ["North Kattali"]
+                },
+                {
+                    "name": "Mirsharai",
+                    "code": "mirsarai",
+                    "was": "Mirsarai",
+                    "similar_to": ["Mirsharai Abutorab"]
+                },
+                {
+                    "name": "Mirsharai Abutorab",
+                    "similar_to": ["Mirsarai"]
+                },
+                {
+                    "name": "North Kattali",
+                    "similar_to": ["Kattuli"]
+                },
+                {
+                    "name": "Raozan",
+                    "code": "raojan",
+                    "was": "Raojan",
+                    "similar_to": ["Raozan Pouroshobha"]
+                },
+                {
+                    "name": "Raozan Jagannath Hat",
+                    "was": "Raozan jagannath Hat",
+                    "aliases": ["Raozan jagannath Hat"]
+                },
+                {
+                    "name": "Raozan Pouroshobha",
+                    "similar_to": ["Raojan"]
+                },
+                {
+                    "name": "Raozan Gahira",
+                    "code": "rauzangahira",
+                    "was": "Rauzan Gahira"
+                },
+                {
+                    "name": "Sitakunda Kumira",
+                    "similar_to": ["Sitakundu"]
+                },
+                {
+                    "name": "Sitakunda",
+                    "code": "sitakundu",
+                    "was": "Sitakundu",
+                    "similar_to": ["Sitakunda Kumira"]
+                }
+            ]
+        },
+        {
+            "district": "19",
+            "name": "Cumilla",
+            "listed_as": "Cumilla",
+            "aliases": ["Comilla"],
+            "zone": "outside_dhaka",
+            "was": "Comilla",
+            "areas": [
+                {
+                    "name": "Chauddagram",
+                    "code": "chowddagram",
+                    "was": "Chowddagram"
+                },
+                {
+                    "name": "Cumilla Sadar",
+                    "code": "comillasadar",
+                    "was": "Comilla Sadar"
+                },
+                {
+                    "name": "Cumilla Sadar South",
+                    "code": "comillasadarsouth",
+                    "was": "Comilla Sadar South"
+                },
+                {
+                    "name": "Companyganj (Cumilla)",
+                    "code": "companyganjcomilla",
+                    "was": "Companyganj (Comilla)"
+                },
+                {
+                    "name": "Debidwar",
+                    "code": "debiduar",
+                    "was": "Debiduar"
+                },
+                {
+                    "name": "Gouripur",
+                    "code": "gouripurcomilla",
+                    "was": "Gouripur (Comilla)",
+                    "also_was": ["Gouripur (Cumilla)"]
+                },
+                {
+                    "name": "Nangalkot",
+                    "code": "nangolkot",
+                    "was": "Nangolkot"
+                },
+                {
+                    "name": "Comilla Sadar",
+                    "code": "comillasadar2"
+                }
+            ]
+        },
+        {
+            "district": "22",
+            "name": "Cox's Bazar",
+            "listed_as": "Cox's Bazar",
+            "aliases": [],
+            "zone": "outside_dhaka",
+            "areas": [
+                {
+                    "name": "Chakaria",
+                    "code": "chakoria",
+                    "was": "Chakoria"
+                },
+                {
+                    "name": "Holiday Mor (Cox's Bazar)",
+                    "was": "Holiday Mor(Cox's Bazar)",
+                    "aliases": ["Holiday Mor(Cox's Bazar)"]
+                },
+                {
+                    "name": "Marine Drive Road",
+                    "code": "marindriveroad",
+                    "was": "Marin Drive Road"
+                },
+                {
+                    "name": "Romaliyer Chora",
+                    "was": "Romaliyer chora"
+                },
+                {
+                    "name": "Sugandha Point",
+                    "code": "sughandhapoint",
+                    "was": "Sughandha Point"
+                },
+                {
+                    "name": "Tarabaniyer Chora",
+                    "was": "Tarabaniyer chora"
+                }
+            ]
+        },
+        {
+            "district": "30",
+            "name": "Feni",
+            "listed_as": "Feni",
+            "aliases": [],
+            "zone": "outside_dhaka",
+            "areas": [
+                {
+                    "name": "Chhagalnaiya",
+                    "code": "chagalnayya",
+                    "was": "Chagalnayya"
+                }
+            ]
+        },
+        {
+            "district": "46",
+            "name": "Khagrachhari",
+            "listed_as": "Khagrachhari",
+            "aliases": ["Khagrachari"],
+            "zone": "outside_dhaka",
+            "areas": [
+                {
+                    "name": "Khagrachhari Sadar",
+                    "code": "khagracharisadar",
+                    "was": "Khagrachari Sadar"
+                },
+                {
+                    "name": "Lakshmichhari",
+                    "code": "laksmichari",
+                    "was": "Laksmichari"
+                },
+                {
+                    "name": "Manikchhari",
+                    "code": "manikchari",
+                    "was": "Manikchari"
+                },
+                {
+                    "name": "Mahalchhari",
+                    "code": "mohalchari",
+                    "was": "Mohalchari"
+                },
+                {
+                    "name": "Panchhari",
+                    "code": "panchari",
+                    "was": "Panchari"
+                },
+                {
+                    "name": "Ramgarh",
+                    "code": "ramgor",
+                    "was": "Ramgor"
+                },
+                {
+                    "name": "Manikchari",
+                    "code": "manikchari2"
+                },
+                {
+                    "name": "Mohalchari",
+                    "code": "mohalchari2"
+                },
+                {
+                    "name": "Panchari",
+                    "code": "panchari2"
+                }
+            ]
+        },
+        {
+            "district": "51",
+            "name": "Lakshmipur",
+            "listed_as": "Lakshmipur",
+            "aliases": ["Laksmipur"],
+            "zone": "outside_dhaka",
+            "areas": [
+                {
+                    "name": "Alexander",
+                    "code": "alexandar",
+                    "was": "Alexandar"
+                },
+                {
+                    "name": "Lakshmipur Sadar",
+                    "code": "laksmipursadar",
+                    "was": "Laksmipur Sadar"
+                },
+                {
+                    "name": "Raipur",
+                    "code": "raipurlakshmipur",
+                    "was": "Raipur (Lakshmipur)"
+                }
+            ]
+        },
+        {
+            "district": "75",
+            "name": "Noakhali",
+            "listed_as": "Noakhali",
+            "aliases": [],
+            "zone": "outside_dhaka",
+            "areas": [
+                {
+                    "name": "Companyganj (Noakhali)",
+                    "code": "companiganjnoakhali",
+                    "was": "Companiganj (Noakhali)"
+                },
+                {
+                    "name": "Kabirhat",
+                    "was": "Kabir Hat"
+                }
+            ]
+        },
+        {
+            "district": "84",
+            "name": "Rangamati",
+            "listed_as": "Rangamati",
+            "aliases": [],
+            "zone": "outside_dhaka",
+            "areas": [
+                {
+                    "name": "Baghaichhari",
+                    "code": "baghaichari",
+                    "was": "Baghaichari"
+                },
+                {
+                    "name": "Belaichhari",
+                    "code": "belaichari",
+                    "was": "Belaichari"
+                },
+                {
+                    "name": "Jurachhari",
+                    "code": "jurachari",
+                    "was": "Jurachari"
+                },
+                {
+                    "name": "Kawkhali",
+                    "code": "kawkhalirangamati",
+                    "was": "Kawkhali (Rangamati)"
+                },
+                {
+                    "name": "Baghaichari",
+                    "code": "baghaichari2"
+                },
+                {
+                    "name": "Belaichari",
+                    "code": "belaichari2"
+                }
+            ]
+        },
+        {
+            "district": "27",
+            "name": "Dinajpur",
+            "listed_as": "Dinajpur",
+            "aliases": [],
+            "zone": "outside_dhaka",
+            "areas": [
+                {
+                    "name": "Biral",
+                    "code": "birol",
+                    "was": "Birol"
+                },
+                {
+                    "name": "College Mor (Dinajpur)",
+                    "was": "College mor (Dinajpur)"
+                },
+                {
+                    "name": "Khansama",
+                    "code": "khanshama",
+                    "was": "Khanshama"
+                },
+                {
+                    "name": "Lilir Mor",
+                    "was": "Lilir mor"
+                },
+                {
+                    "name": "Modern Mor (Dinajpur)",
+                    "was": "Modern mor (Dinajpur)"
+                },
+                {
+                    "name": "Nawabganj",
+                    "code": "nawabganjdinajpur",
+                    "was": "Nawabganj (Dinajpur)"
+                },
+                {
+                    "name": "Birol",
+                    "code": "birol2"
+                }
+            ]
+        },
+        {
+            "district": "32",
+            "name": "Gaibandha",
+            "listed_as": "Gaibandha",
+            "aliases": [],
+            "zone": "outside_dhaka",
+            "areas": [
+                {
+                    "name": "Fulchhari",
+                    "code": "fulchari",
+                    "was": "Fulchari"
+                },
+                {
+                    "name": "Gobindaganj",
+                    "code": "gobindaganjgaibandha",
+                    "was": "Gobindaganj ( Gaibandha )",
+                    "also_was": ["Gobindaganj (Gaibandha)"],
+                    "aliases": ["Gobindaganj ( Gaibandha )"]
+                },
+                {
+                    "name": "Saghata",
+                    "code": "shaghatta",
+                    "was": "Shaghatta"
+                }
+            ]
+        },
+        {
+            "district": "49",
+            "name": "Kurigram",
+            "listed_as": "Kurigram",
+            "aliases": [],
+            "zone": "outside_dhaka",
+            "areas": [
+                {
+                    "name": "Chilmari",
+                    "code": "chilmary",
+                    "was": "Chilmary"
+                },
+                {
+                    "name": "Roumari",
+                    "code": "rowmari",
+                    "was": "Rowmari"
+                },
+                {
+                    "name": "Rowmari",
+                    "code": "rowmari2"
+                }
+            ]
+        },
+        {
+            "district": "52",
+            "name": "Lalmonirhat",
+            "listed_as": "Lalmonirhat",
+            "aliases": [],
+            "zone": "outside_dhaka",
+            "areas": [
+                {
+                    "name": "Hatibandha",
+                    "code": "hatibandhalalmonirhat",
+                    "was": "Hatibandha (Lalmonirhat)"
+                },
+                {
+                    "name": "Kaliganj",
+                    "code": "kaliganjlalmonirhat",
+                    "was": "Kaliganj(Lalmonirhat)",
+                    "also_was": ["Kaliganj (Lalmonirhat)"],
+                    "aliases": ["Kaliganj(Lalmonirhat)"]
+                }
+            ]
+        },
+        {
+            "district": "73",
+            "name": "Nilphamari",
+            "listed_as": "Nilphamari",
+            "aliases": [],
+            "zone": "outside_dhaka",
+            "areas": [
+                {
+                    "name": "Kishoreganj",
+                    "code": "kishoreganjnilphamari",
+                    "was": "Kishoreganj ( Nilphamari)",
+                    "also_was": ["Kishoreganj (Nilphamari)"],
+                    "aliases": ["Kishoreganj ( Nilphamari)"]
+                }
+            ]
+        },
+        {
+            "district": "77",
+            "name": "Panchagarh",
+            "listed_as": "Panchagarh",
+            "aliases": [],
+            "zone": "outside_dhaka",
+            "areas": [
+                {
+                    "name": "Atwari",
+                    "code": "atwaripanchagarh",
+                    "was": "Atwari (Panchagarh)"
+                }
+            ]
+        },
+        {
+            "district": "85",
+            "name": "Rangpur",
+            "listed_as": "Rangpur",
+            "aliases": [],
+            "zone": "outside_dhaka",
+            "areas": [
+                {
+                    "name": "Kaunia",
+                    "code": "kauniarangpur",
+                    "was": "Kaunia (Rangpur)"
+                },
+                {
+                    "name": "Pirganj (Rangpur)",
+                    "was": "Pirganj(Rangpur)",
+                    "aliases": ["Pirganj(Rangpur)"]
+                }
+            ]
+        },
+        {
+            "district": "94",
+            "name": "Thakurgaon",
+            "listed_as": "Thakurgaon",
+            "aliases": [],
+            "zone": "outside_dhaka",
+            "areas": [
+                {
+                    "name": "Pirganj",
+                    "code": "pirganjthakurgaon",
+                    "was": "Pirganj(Thakurgaon)",
+                    "also_was": ["Pirganj (Thakurgaon)"],
+                    "aliases": ["Pirganj(Thakurgaon)"]
+                },
+                {
+                    "name": "Ranisankail",
+                    "code": "ranishankail",
+                    "was": "Ranishankail"
+                }
+            ]
+        }
+    ]
+}

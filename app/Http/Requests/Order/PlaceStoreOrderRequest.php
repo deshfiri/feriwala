@@ -35,7 +35,7 @@ class PlaceStoreOrderRequest extends FormRequest
             'upazila_id' => ['exclude_unless:area_id,null', 'required', 'integer'],
             'union_id' => ['exclude_unless:area_id,null', 'nullable', 'integer'],
             'line1' => ['required', 'string', 'max:255'],
-            'postcode' => ['nullable', 'string', 'max:20'],
+            'postcode' => ['nullable', 'string', 'regex:/^\d{4}$/'],
             'note' => ['nullable', 'string', 'max:1000'],
             'discount' => ['nullable', new DecimalAmountRule],
             // The total the Partner was shown. Only compared with the ERP's own

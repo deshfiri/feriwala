@@ -27,6 +27,12 @@ return [
         'return' => 'রিটার্ন ঠিকানা',
     ],
 
+    'postcode' => [
+        'line' => 'পোস্টকোড :postcode',
+        'none' => 'জানা নেই',
+        'change' => 'বদলান',
+        'use_suggested' => ':postcode ব্যবহার করুন',
+    ],
     'fields' => [
         'type' => 'ঠিকানার ধরন',
         'contact_name' => 'যোগাযোগকারীর নাম',

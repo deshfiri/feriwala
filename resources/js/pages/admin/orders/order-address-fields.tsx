@@ -165,6 +165,14 @@ export default function OrderAddressFields({
                     districtsUrl={districtsUrl}
                     areasUrl={areasUrl}
                     error={error('area_id')}
+                    postcode={values.postcode}
+                    onPostcodeChange={(postcode) => {
+                        // Only once an area is chosen here: an older order keeps its own.
+                        if (values.area_id && postcode !== values.postcode) {
+                            set('postcode', postcode);
+                        }
+                    }}
+                    postcodeError={error('postcode')}
                     onPick={(area) => {
                         setPicking(area === '');
 

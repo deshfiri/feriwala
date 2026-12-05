@@ -129,6 +129,9 @@ export default function AddressDialog({
                                 error={errors.area_id}
                                 districtsUrl={districtsUrl}
                                 areasUrl={areasUrl}
+                                postcode={address?.postcode}
+                                postcodeName="postcode"
+                                postcodeError={errors.postcode}
                             />
 
                             <div className="grid gap-2">
@@ -146,7 +149,7 @@ export default function AddressDialog({
                                 <InputError message={errors.detailed_address} />
                             </div>
 
-                            <div className="grid gap-4 sm:grid-cols-2">
+                            <div className="grid gap-2">
                                 <div className="grid gap-2">
                                     <Label htmlFor="address-landmark">
                                         {t('address.fields.landmark')}
@@ -158,19 +161,6 @@ export default function AddressDialog({
                                         maxLength={150}
                                     />
                                     <InputError message={errors.landmark} />
-                                </div>
-
-                                <div className="grid gap-2">
-                                    <Label htmlFor="address-postcode">
-                                        {t('address.fields.postcode')}
-                                    </Label>
-                                    <Input
-                                        id="address-postcode"
-                                        name="postcode"
-                                        defaultValue={address?.postcode ?? ''}
-                                        maxLength={16}
-                                    />
-                                    <InputError message={errors.postcode} />
                                 </div>
                             </div>
 

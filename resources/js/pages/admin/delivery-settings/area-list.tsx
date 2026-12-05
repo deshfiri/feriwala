@@ -9,9 +9,16 @@ import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
 import { Input } from '@/components/ui/input';
 import { useTranslation } from '@/hooks/use-translation';
+import { cn } from '@/lib/utils';
 import AreaDialog from './area-dialog';
 import ZoneMoveBar from './zone-move-bar';
-import { ZonePill, type Names, type ZoneCode, type Zones } from './zones';
+import {
+    ZONE_DOTS,
+    ZonePill,
+    type Names,
+    type ZoneCode,
+    type Zones,
+} from './zones';
 
 export type AreaRow = {
     id: number;
@@ -191,7 +198,53 @@ export default function AreaList({
             }
             contentClassName="p-0"
         >
-            <div className="grid gap-3 p-5 sm:grid-cols-2 lg:grid-cols-[minmax(0,1.6fr)_repeat(4,minmax(0,1fr))]">
+            <div
+                className="flex flex-wrap gap-2 border-b px-5 pt-5 pb-4"
+                role="group"
+                aria-label={t('delivery_zones.zone')}
+            >
+                {(['', ...zones.codes] as const).map((code) => {
+                    const count =
+                        code === ''
+                            ? zones.codes.reduce(
+                                  (sum, each) => sum + zones.areas[each],
+                                  0,
+                              )
+                            : zones.areas[code];
+
+                    return (
+                        <Button
+                            key={code || 'all'}
+                            type="button"
+                            size="sm"
+                            variant={
+                                filter.zone === code ? 'secondary' : 'ghost'
+                            }
+                            aria-pressed={filter.zone === code}
+                            data-test={`zone-${code || 'all'}`}
+                            onClick={() => narrow({ zone: code })}
+                        >
+                            {code !== '' && (
+                                <span
+                                    className={cn(
+                                        'size-2 rounded-full',
+                                        ZONE_DOTS[code],
+                                    )}
+                                    aria-hidden="true"
+                                />
+                            )}
+                            {code === ''
+                                ? t('delivery_zones.all_zones')
+                                : t(`status.delivery_area.${code}`)}
+                            <span className="text-muted-foreground tabular-nums">
+                                {count.toLocaleString(locale)}
+                            </span>
+                        </Button>
+                    );
+                })}
+            </div>
+
+            <div className="grid gap-3 p-5 sm:grid-cols-2 lg:grid-cols-[minmax(0,1.6fr)_repeat(3,minmax(0,1fr))]">
                 <div className="relative">
                     <Search
                         className="text-muted-foreground pointer-events-none absolute start-3 top-1/2 size-4 -translate-y-1/2"
@@ -214,14 +267,6 @@ export default function AreaList({
                     zones.districts.map((district) => [
                         String(district.id),
                         named(district.name),
-                    ]),
-                )}
-                {select(
-                    'zone',
-                    t('delivery_zones.all_zones'),
-                    zones.codes.map((code) => [
-                        code,
-                        t(`status.delivery_area.${code}`),
                     ]),
                 )}
                 {select(
