@@ -117,7 +117,18 @@ return [
             'package' => 'Package',
             'invoices' => 'Invoices',
             'receipts' => 'Receipts',
+            'billing_address' => 'Billing address',
             'staff' => 'Staff',
+        ],
+
+        'billing_address' => [
+            'title' => 'Billing address',
+            'description' => 'Every online payment — package, renewal, wallet top-up, wholesale order — is made with this address, on any payment method.',
+            'incomplete' => 'Your billing address is not complete yet. Online payments will ask for it until it is.',
+            'not_set' => 'Not added yet',
+            'save' => 'Save billing address',
+            'saved' => 'Billing address saved.',
+            'owner_only' => 'Only the account owner can change the billing address.',
         ],
 
         'profile' => [

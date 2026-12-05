@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Erp;
 use App\Concerns\ResolvesBusinessAccount;
 use App\Domain\Account\Models\BusinessAccount;
 use App\Domain\Billing\Actions\CalculateRenewalQuote;
+use App\Domain\Billing\Actions\CollectPayerAddress;
 use App\Domain\Billing\Actions\RecordPaymentFromQuote;
 use App\Domain\Billing\Enums\PaymentPurpose;
 use App\Domain\Billing\Enums\PaymentStatus;
@@ -53,6 +54,7 @@ class RenewalController extends Controller
         Request $request,
         AccountSubscription $subscriptions,
         PaymentGatewayManager $gateways,
+        CollectPayerAddress $payerAddress,
     ): Response|RedirectResponse {
         $account = $this->businessAccountFor($request);
         $current = $this->currentTerm($account);
@@ -95,6 +97,9 @@ class RenewalController extends Controller
                 'label' => config("payment.gateways.{$name}.label", $name),
                 'fx' => $gateways->conversionNotice($name, Currency::base(), $quote->total()),
             ], $gateways->availableFor(Currency::base())),
+
+            // Asked for once, before the first payment, when none is on file.
+            'payer_address' => $payerAddress->forCheckout($account, array_values($gateways->availableFor(Currency::base()))),
         ]);
     }
 
@@ -105,6 +110,7 @@ class RenewalController extends Controller
         Request $request,
         RecordPaymentFromQuote $record,
         PaymentGatewayManager $gateways,
+        CollectPayerAddress $payerAddress,
     ): SymfonyResponse {
         $account = $this->businessAccountFor($request);
 
@@ -118,6 +124,9 @@ class RenewalController extends Controller
         if ($renewal === null || $terms === null) {
             return to_route('subscription.renew.show');
         }
+
+        // Every payment is made with a complete billing address.
+        $payerAddress->requireFrom($account, $request);
 
         // Recalculated here rather than trusting anything submitted.
         $quote = $this->quotes->handle($terms, account: $account);

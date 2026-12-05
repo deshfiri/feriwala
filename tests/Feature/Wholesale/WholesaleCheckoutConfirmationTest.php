@@ -130,6 +130,7 @@ function wholesaleConfirmAddress(array $overrides = []): array
         'line_1' => 'House 12, Road 5',
         'area' => 'Mirpur',
         'city' => 'Dhaka',
+        'district' => 'Dhaka',
         'postcode' => '1216',
         ...$overrides,
     ];
@@ -354,6 +355,14 @@ describe('a stale summary', function () {
         UserAddress::query()->where('type', AddressType::Shipping->value)->delete();
 
         wholesaleConfirmPost()->assertSessionHasErrors(['addresses' => __('wholesale.refused.addresses_missing')]);
+
+        expect(wholesaleConfirmCart()->confirmed_at)->toBeNull();
+    });
+
+    it('will not confirm an online payment without a complete billing address', function () {
+        app(SaveCheckoutAddress::class)->handle($this->karim->owner, AddressType::Billing, wholesaleConfirmAddress(['postcode' => '']));
+
+        wholesaleConfirmPost()->assertSessionHasErrors(['addresses' => __('wholesale.refused.billing_address_incomplete')]);
 
         expect(wholesaleConfirmCart()->confirmed_at)->toBeNull();
     });

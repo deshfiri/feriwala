@@ -77,6 +77,7 @@ beforeEach(function () {
     $settings->define('payment.sslcommerz.sandbox.store_password', 'payment', SettingType::String, 'pass', isEncrypted: true);
 
     $this->account = testBusinessAccount(AccountStatus::PackageSelectionPending);
+    testBillingAddress($this->account);
     $this->applicant = $this->account->owner;
 
     $this->package = Package::create([

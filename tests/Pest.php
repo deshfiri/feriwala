@@ -13,6 +13,7 @@ use App\Domain\Address\Enums\SupplierAddressType;
 use App\Domain\Address\Models\SharedAddress;
 use App\Domain\Bank\Models\BdBank;
 use App\Domain\Bank\Models\BdBankBranch;
+use App\Domain\Billing\Actions\CollectPayerAddress;
 use App\Domain\Billing\Actions\ConfigurePartnerGatewayAvailability;
 use App\Domain\Billing\Actions\SavePartnerGateway;
 use App\Domain\Billing\Enums\AllocationType;
@@ -43,7 +44,9 @@ use App\Domain\Inventory\Models\Warehouse;
 use App\Domain\Inventory\PartnerStock;
 use App\Domain\Kyc\Enums\KycStatus;
 use App\Domain\Kyc\Models\KycSubmission;
+use App\Domain\Location\Actions\ImportAddressAreas;
 use App\Domain\Location\Enums\BdLocationType;
+use App\Domain\Location\Models\AddressArea;
 use App\Domain\Location\Models\AddressDistrict;
 use App\Domain\Location\Models\BdLocation;
 use App\Domain\Location\Queries\DeliveryAreas;
@@ -243,6 +246,53 @@ function testBusinessAccount(?AccountStatus $status = null): BusinessAccount
     $factory = BusinessAccount::factory();
 
     return ($status === null ? $factory : $factory->onboarding($status))->create();
+}
+
+/**
+ * Give the account's owner the complete billing address every online payment
+ * is made with, so a test about paying is not stopped by the address step.
+ *
+ * Chosen as a payer chooses it: the street and an area (Dhanmondi, Dhaka), whose
+ * division and postcode come with it. `postcode` sets the area's own.
+ *
+ * @param  array{line_1?: string, postcode?: string}  $overrides
+ */
+function testBillingAddress(BusinessAccount $account, array $overrides = []): void
+{
+    app(CollectPayerAddress::class)->save($account, [
+        'line_1' => $overrides['line_1'] ?? 'House 4, Road 7',
+        'area_id' => testBillingArea(postcode: $overrides['postcode'] ?? '1209')->area_key,
+    ]);
+}
+
+/**
+ * An area of the address list a billing address can be chosen by: Dhanmondi,
+ * in Dhaka district of Dhaka division, with its postcode.
+ */
+function testBillingArea(string $name = 'Dhanmondi', string $postcode = '1209'): AddressArea
+{
+    // The division the address takes is the address list's own (`division_en`).
+    // The older list's division is only the district's required parent, kept
+    // switched off so a test that lists the older divisions is not disturbed.
+    $division = BdLocation::query()->firstOrCreate(
+        ['type' => BdLocationType::Division, 'source_id' => 'billing-test-division'],
+        ['source_parent_id' => null, 'name_en' => 'Dhaka', 'name_bn' => 'ঢাকা', 'is_active' => false],
+    );
+
+    $district = BdLocation::query()->firstOrCreate(
+        ['type' => BdLocationType::District, 'source_id' => 'billing-test-district'],
+        ['parent_id' => $division->id, 'source_parent_id' => $division->source_id, 'name_en' => 'Dhaka', 'name_bn' => 'ঢাকা', 'is_active' => true],
+    );
+
+    AddressDistrict::query()->firstOrCreate(
+        ['district_id' => $district->id],
+        ['name_en' => 'Dhaka', 'division_en' => 'Dhaka', 'zone' => DeliveryArea::InsideDhaka],
+    );
+
+    return AddressArea::query()->updateOrCreate(
+        ['area_key' => ImportAddressAreas::key($district, ImportAddressAreas::plain($name))],
+        ['district_id' => $district->id, 'name_en' => $name, 'postal_code' => $postcode, 'is_active' => true],
+    );
 }
 
 /**

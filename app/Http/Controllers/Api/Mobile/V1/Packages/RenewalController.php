@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Api\Mobile\V1\Packages;
 use App\Concerns\ResolvesBusinessAccount;
 use App\Domain\Account\Models\BusinessAccount;
 use App\Domain\Billing\Actions\CalculateRenewalQuote;
+use App\Domain\Billing\Actions\CollectPayerAddress;
 use App\Domain\Billing\Actions\RecordPaymentFromQuote;
 use App\Domain\Billing\Actions\StartGatewayPayment;
 use App\Domain\Billing\Enums\PaymentPurpose;
@@ -42,6 +43,7 @@ class RenewalController extends MobileController
         protected OpenRenewal $open,
         protected CalculateRenewalQuote $quotes,
         protected PaymentGatewayManager $gateways,
+        protected CollectPayerAddress $payerAddress,
     ) {}
 
     /**
@@ -51,7 +53,7 @@ class RenewalController extends MobileController
      * the quote and the gateways available. `409` with `code: renewal_unavailable` and a `message`
      * saying why when the term cannot be renewed now.
      *
-     * @response array{current: SubscriptionResource|null, renewal: array<string, mixed>, quote: array<string, mixed>, gateways: list<array{name: string, label: string, fx: mixed}>}
+     * @response array{current: SubscriptionResource|null, renewal: array<string, mixed>, quote: array<string, mixed>, gateways: list<array{name: string, label: string, fx: mixed}>, payer_address: array{gateways: list<string>, current: array<string, string|null>}|null}
      */
     public function show(Request $request, AccountSubscription $subscriptions): JsonResponse
     {
@@ -96,6 +98,10 @@ class RenewalController extends MobileController
                 'label' => (string) config("payment.gateways.{$name}.label", $name),
                 'fx' => $this->gateways->conversionNotice($name, Currency::base(), $quote->total()),
             ], $this->gateways->availableFor(Currency::base())),
+
+            // Null unless the account has no complete billing address yet: then
+            // the fields to send as `address[...]` with the payment.
+            'payer_address' => $this->payerAddress->forCheckout($account, $this->gateways->availableFor(Currency::base())),
         ]);
     }
 
@@ -106,7 +112,8 @@ class RenewalController extends MobileController
      * double submit reuses one payment — and opens the gateway. Answers with `redirect_url` to
      * open in a browser view; the payment is settled by the gateway's notification. `409
      * renewal_unavailable` when no renewal is open (call `GET /subscription/renew` first); `422`
-     * on `gateway` when it is unavailable or there is nothing to pay.
+     * on `gateway` when it is unavailable or there is nothing to pay, and on `address.*` when the
+     * account has no complete billing address and the one sent is incomplete.
      *
      * @response array{redirect_url: string, payment_id: string}
      */
@@ -120,6 +127,9 @@ class RenewalController extends MobileController
         if ($renewal === null || $terms === null) {
             return $this->unavailable(__('package.renewal.terms_unavailable'));
         }
+
+        // Every payment is made with a complete billing address.
+        $this->payerAddress->requireFrom($account, $request);
 
         // Recalculated here rather than trusting anything submitted.
         $quote = $this->quotes->handle($terms, account: $account);

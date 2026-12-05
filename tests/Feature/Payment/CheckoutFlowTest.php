@@ -24,6 +24,7 @@ beforeEach(function () {
 
     // The screens are used by a person; the money belongs to their business.
     $this->account = testBusinessAccount(AccountStatus::PackageSelectionPending);
+    testBillingAddress($this->account);
     $this->applicant = $this->account->owner;
 
     $this->package = Package::create([

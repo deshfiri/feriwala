@@ -7,6 +7,7 @@ use App\Domain\Billing\Models\Payment;
 use App\Domain\Billing\Models\PaymentLog;
 use App\Domain\Billing\PartnerGatewayResolver;
 use App\Domain\Billing\PaymentLogRedactor;
+use App\Integrations\Payment\Contracts\PaymentGateway;
 use App\Integrations\Payment\Data\GatewayCapability;
 use App\Integrations\Payment\Data\GatewayResult;
 use App\Integrations\Payment\Exceptions\GatewayUnavailable;
@@ -52,6 +53,14 @@ class ReconcileGatewayPayments
 
     /** How many payments one pass will look at. */
     public const BATCH = 200;
+
+    /** The most attempts of one payment asked about in a pass, newest first. */
+    public const ATTEMPTS_ASKED = 5;
+
+    /** How long after a payment closed it is asked about once more, and for how long that stays worth doing. */
+    public const CLOSED_RECHECK_AFTER_MINUTES = 10;
+
+    public const CLOSED_RECHECK_WITHIN_HOURS = 48;
 
     public function __construct(
         protected PaymentGatewayManager $gateways,
@@ -113,17 +122,29 @@ class ReconcileGatewayPayments
     {
         return Payment::query()
             ->whereNotNull('gateway')
-            ->whereIn('status', [
-                PaymentStatus::Initiated,
-                PaymentStatus::Pending,
-                PaymentStatus::Paid,
-            ])
             ->where(fn ($query) => $query
-                ->whereIn('status', [PaymentStatus::Initiated, PaymentStatus::Pending])
-                ->where('created_at', '<=', now()->subMinutes(self::SETTLE_AFTER_MINUTES))
+                ->where(fn ($open) => $open
+                    ->whereIn('status', [PaymentStatus::Initiated, PaymentStatus::Pending])
+                    ->where('created_at', '<=', now()->subMinutes(self::SETTLE_AFTER_MINUTES)))
                 ->orWhere(fn ($settled) => $settled
                     ->where('status', PaymentStatus::Paid)
-                    ->whereNull('reconciliation_matched_at')))
+                    ->whereNull('reconciliation_matched_at'))
+                /*
+                 * Closed after it was sent to the gateway — its window ran out, or
+                 * it was cancelled — and not asked about since. A customer can
+                 * finish paying at the very deadline, and a gateway whose
+                 * notification never arrives (EPS's is unconfirmed) would leave
+                 * that money unseen. Asked once; a success goes to
+                 * reconciliation, never back to paid.
+                 */
+                ->orWhere(fn ($closed) => $closed
+                    ->whereIn('status', [PaymentStatus::Cancelled, PaymentStatus::Failed])
+                    ->whereNotNull('gateway_reference')
+                    ->whereRaw('COALESCE(cancelled_at, failed_at) <= ?', [now()->subMinutes(self::CLOSED_RECHECK_AFTER_MINUTES)])
+                    ->whereRaw('COALESCE(cancelled_at, failed_at) >= ?', [now()->subHours(self::CLOSED_RECHECK_WITHIN_HOURS)])
+                    ->where(fn ($unasked) => $unasked
+                        ->whereNull('reconciliation_checked_at')
+                        ->orWhereRaw('reconciliation_checked_at < COALESCE(cancelled_at, failed_at)'))))
 
             // Oldest-checked first, so nothing is starved by a busy day.
             ->orderByRaw('reconciliation_checked_at NULLS FIRST')
@@ -165,8 +186,7 @@ class ReconcileGatewayPayments
         }
 
         try {
-            // A provider that issued its own attempt id is asked by that id.
-            $result = $this->partnerGateways->call($payment, fn () => $driver->status($payment->gateway_reference ?: $payment->reference));
+            $result = $this->askAboutAttempts($payment, $driver);
         } catch (GatewayUnavailable $exception) {
             /*
              * Could not ask. Nothing is recorded against the payment and
@@ -274,6 +294,31 @@ class ReconcileGatewayPayments
         }
 
         return 'unchanged';
+    }
+
+    /**
+     * Ask the provider about the payment's attempts, newest first, and stop at
+     * the first it reports paid.
+     *
+     * A provider that issues its own id per attempt (EPS) is asked by each id:
+     * a customer may have paid on an attempt that is no longer the newest. With
+     * no paid attempt, the newest attempt's answer stands.
+     */
+    protected function askAboutAttempts(Payment $payment, PaymentGateway $driver): GatewayResult
+    {
+        $references = array_slice($payment->gatewayAttemptReferences(), 0, self::ATTEMPTS_ASKED) ?: [$payment->reference];
+        $newest = null;
+
+        foreach ($references as $reference) {
+            $result = $this->partnerGateways->call($payment, fn () => $driver->status($reference));
+            $newest ??= $result;
+
+            if ($result->isPaid()) {
+                return $result;
+            }
+        }
+
+        return $newest;
     }
 
     /**

@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Api\Mobile\V1\Packages;
 use App\Concerns\ResolvesBusinessAccount;
 use App\Domain\Account\Models\BusinessAccount;
 use App\Domain\Billing\Actions\CalculatePackageChangeQuote;
+use App\Domain\Billing\Actions\CollectPayerAddress;
 use App\Domain\Billing\Actions\RecordPaymentFromQuote;
 use App\Domain\Billing\Actions\StartGatewayPayment;
 use App\Domain\Billing\Enums\PaymentPurpose;
@@ -46,6 +47,7 @@ class PackageChangeController extends MobileController
         protected CalculatePackageChangeQuote $quotes,
         protected AccountHoldings $holdings,
         protected PaymentGatewayManager $gateways,
+        protected CollectPayerAddress $payerAddress,
     ) {}
 
     /**
@@ -55,7 +57,7 @@ class PackageChangeController extends MobileController
      * credit, when it applies and anything blocking it. `409` with `code: no_current_package`
      * when the account has no running term to move away from.
      *
-     * @response array{current: array{package: string|null, expires_at: string|null}, options: list<array<string, mixed>>, gateways: list<array{name: string, label: string, fx: mixed}>}
+     * @response array{current: array{package: string|null, expires_at: string|null}, options: list<array<string, mixed>>, gateways: list<array{name: string, label: string, fx: mixed}>, payer_address: array{gateways: list<string>, current: array<string, string|null>}|null}
      */
     public function index(Request $request): JsonResponse
     {
@@ -95,6 +97,10 @@ class PackageChangeController extends MobileController
                 'label' => (string) config("payment.gateways.{$name}.label", $name),
                 'fx' => $this->gateways->conversionNotice($name, Currency::base()),
             ], $this->gateways->availableFor(Currency::base())),
+
+            // Null unless the account has no complete billing address yet: then
+            // the fields to send as `address[...]` with the payment.
+            'payer_address' => $this->payerAddress->forCheckout($account, $this->gateways->availableFor(Currency::base())),
         ]);
     }
 
@@ -106,7 +112,8 @@ class PackageChangeController extends MobileController
      * settled by the gateway's notification. When there is nothing to pay (a credit covers it
      * in full) `redirect_url` is `null` and `message` says so. `409 no_current_package` without
      * a running term; `404` for an unknown package; `422` when the move is blocked (the message
-     * says what stands in the way) or the gateway is unavailable.
+     * says what stands in the way) or the gateway is unavailable, and on `address.*` when the
+     * account has no complete billing address and the one sent is incomplete.
      *
      * @response array{redirect_url: string|null, payment_id: string|null, message?: string}
      */
@@ -121,6 +128,9 @@ class PackageChangeController extends MobileController
         if ($current === null) {
             return $this->noCurrentPackage();
         }
+
+        // Every payment is made with a complete billing address.
+        $this->payerAddress->requireFrom($account, $request);
 
         $target = Package::query()->where('slug', $request->validated('package'))->firstOrFail();
 

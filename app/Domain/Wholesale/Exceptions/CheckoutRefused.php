@@ -36,6 +36,11 @@ class CheckoutRefused extends RuntimeException
      * Only a gateway that is switched on, configured and takes this currency is a
      * way to pay.
      */
+    public static function billingAddressIncomplete(): self
+    {
+        return new self(__('wholesale.refused.billing_address_incomplete'), 'addresses');
+    }
+
     public static function paymentMethodUnavailable(): self
     {
         return new self(__('wholesale.refused.payment_method_unavailable'), 'payment_method');

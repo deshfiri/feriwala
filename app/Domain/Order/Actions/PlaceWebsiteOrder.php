@@ -3,8 +3,10 @@
 namespace App\Domain\Order\Actions;
 
 use App\Domain\Account\Models\BusinessAccount;
+use App\Domain\Billing\Actions\PreparePaymentAttempt;
 use App\Domain\Billing\Actions\RecordPaymentFromQuote;
 use App\Domain\Billing\Actions\RecordPaymentLog;
+use App\Domain\Billing\Actions\ResolvePayerAddress;
 use App\Domain\Billing\Enums\PaymentPurpose;
 use App\Domain\Billing\Exceptions\DeliveryChargeRefused;
 use App\Domain\Billing\Models\Payment;
@@ -105,6 +107,7 @@ class PlaceWebsiteOrder
         protected PartnerStockSingleWarehouse $singleWarehouse,
         protected PartnerLotWarehouseScope $lotScope,
         protected ProtectWebsiteOrder $protection,
+        protected ResolvePayerAddress $payerAddress,
     ) {}
 
     /**
@@ -321,6 +324,13 @@ class PlaceWebsiteOrder
              * frozen on the payment now and never inferred later.
              */
             $choice = $this->gatewayChoice->handle($website, $order, $quote, $reservations, $submission->gateway);
+
+            // A gateway that needs the payer's full postal address (EPS) gets the
+            // customer's own or none: refused now, with what is missing, rather
+            // than failing once the customer is sent to pay.
+            if (PreparePaymentAttempt::needsPayerAddress($choice->gateway) && $this->payerAddress->handle(null, $order) === null) {
+                throw WebsiteOrderRefused::payerAddressIncomplete($this->payerAddress->missing(null, $order));
+            }
 
             $payment->forceFill([
                 'gateway' => $choice->gateway,
