@@ -251,6 +251,23 @@ describe('asking a store', function () {
         expect(storeUpdateOf($website))->asks->toBe(1)->status->toBe(StoreUpdateStatus::Asked)->detail->toBeNull();
     });
 
+    it('waits on the line while the store works, and asks again at once when it has more to do', function () {
+        $website = storeUpdateStore();
+        $this->mock(HostResolver::class)->shouldReceive('resolve')->andReturn(['93.184.216.34']);
+        Http::fake(['*' => Http::sequence()->push(['version' => '1.1.0', 'more' => true], 200)->push(['version' => '1.1.0'], 202)]);
+        storeUpdatePush(storeUpdateArrive('1.2.0'), [$website]);
+        Queue::fake();
+        app(AskStore::class)->handle(storeUpdateOf($website));
+
+        Http::assertSent(fn (ClientRequest $request) => $request->header('X-Banij-Wait')[0] === (string) config('store_updates.ask_wait'));
+        Queue::assertPushed(AskStoreToUpdate::class, fn (AskStoreToUpdate $job) => $job->updateId === storeUpdateOf($website)->id && $job->delay !== null);
+
+        // An older store answers at once and says nothing more: asked again on the minute, as before.
+        Queue::fake();
+        app(AskStore::class)->handle(storeUpdateOf($website));
+        Queue::assertNothingPushed();
+    });
+
     it('never calls an address inside the platform\'s own network', function () {
         $website = storeUpdateStore();
         $this->mock(HostResolver::class)->shouldReceive('resolve')->andReturn(['10.0.0.5']);
