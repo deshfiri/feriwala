@@ -102,6 +102,24 @@ php artisan db:seed --class=SafeSeeder --force
 step "Caches and background work"
 php artisan optimize
 php artisan queue:restart
+
+# What the background work runs on, said in the log: without a worker for a
+# queue its jobs wait for ever, and without the scheduler nothing is retried.
+WORKERS="$(ps -eo args 2>/dev/null | grep '[q]ueue:work' | sort -u || true)"
+if [ -z "$WORKERS" ]; then
+    echo "WARNING: no queue worker is running. Payments, SMS, store webhooks and store updates wait until one does."
+else
+    echo "Queue workers:"; printf '  %s\n' "$WORKERS" | sort -u
+    for QUEUE in payments webhooks sms; do
+        printf '%s' "$WORKERS" | grep -Eq -- "--queue[= ][^ ]*${QUEUE}" \
+            || echo "WARNING: no worker listens to the ${QUEUE} queue. Start workers with --queue=payments,webhooks,sms,tracking,default."
+    done
+fi
+if as_root grep -rqs 'schedule:run' /etc/crontab /etc/cron.d /var/spool/cron 2>/dev/null; then
+    echo "The scheduler runs from cron."
+else
+    echo "WARNING: no cron entry runs 'php artisan schedule:run' (or it could not be read). Retries and store updates need it every minute."
+fi
 SSR="$(as_root supervisorctl status 2>/dev/null | awk '/ssr/ {print $1; exit}' || true)"
 if [ -n "$SSR" ]; then as_root supervisorctl restart "$SSR"; else echo "No SSR program in Supervisor: pages render in the browser."; fi
 FPM="$(systemctl list-units --type=service --no-legend 2>/dev/null | grep -o 'php[0-9.]*-fpm' | head -1 || true)"
