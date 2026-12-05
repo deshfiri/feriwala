@@ -1,6 +1,14 @@
 <?php
 
 return [
+
+    // What a store's hosting lacks to update itself, as the store says (D51).
+    'needs_title' => 'হোস্টিংয়ে এগুলো না থাকলে নিজে আপডেট হবে না: :what',
+    'needs' => [
+        'sodium' => 'PHP-র sodium এক্সটেনশন',
+        'zip' => 'PHP-র zip এক্সটেনশন',
+        'not_writable' => ':folder ফোল্ডারে লেখার অনুমতি',
+    ],
     'title' => 'স্টোর আপডেট',
     'not_set_up' => 'এখনো চালু হয়নি',
     'not_set_up_hint' => 'ভার্সন আসল কিনা যাচাই করতে Banij-এর একটি পাবলিক কী লাগবে। তার আগে কোনো ভার্সন আসবে না।',

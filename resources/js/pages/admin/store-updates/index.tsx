@@ -99,6 +99,8 @@ type StoreRow = {
     address: string | null;
     version: string | null;
     php: string | null;
+    /** What its hosting lacks to update itself, in words, or null. */
+    needs?: string | null;
     seen_at: string | null;
     behind: boolean;
     auto_update: boolean;
@@ -664,6 +666,11 @@ function Stores({ stores, filters, newest, can }: Props) {
                             when: ago(row.seen_at, locale),
                         })}
                         {row.php && ` · PHP ${row.php}`}
+                    </div>
+                )}
+                {row.needs && (
+                    <div className="text-warning text-xs font-medium">
+                        {t('store_updates.needs_title', { what: row.needs })}
                     </div>
                 )}
             </div>

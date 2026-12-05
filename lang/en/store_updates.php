@@ -1,6 +1,14 @@
 <?php
 
 return [
+
+    // What a store's hosting lacks to update itself, as the store says (D51).
+    'needs_title' => 'Cannot update by itself until its hosting has: :what',
+    'needs' => [
+        'sodium' => 'the PHP sodium extension',
+        'zip' => 'the PHP zip extension',
+        'not_writable' => 'write access to :folder',
+    ],
     'title' => 'Store updates',
     'not_set_up' => 'Not set up yet',
     'not_set_up_hint' => 'Banij needs the public key that proves a version is genuine. Until then no version can arrive.',
