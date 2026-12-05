@@ -7,6 +7,7 @@ use App\Domain\Location\Enums\BdLocationType;
 use App\Domain\Location\Models\AddressArea;
 use App\Domain\Location\Models\AddressDistrict;
 use App\Domain\Location\Models\BdLocation;
+use App\Domain\Website\Jobs\AnnounceDeliveryChanged;
 use Illuminate\Database\DatabaseManager;
 use Illuminate\Support\Str;
 use RuntimeException;
@@ -26,8 +27,10 @@ use RuntimeException;
  *   had and the name shown.
  *
  * The list is the address list: every name in it is an area of its own, found
- * by that name only. A spelling another area was also found by goes to the
- * area of that name, and what the audit of the older list asked about an area
+ * by that name only, except a wrong spelling of a place it also has
+ * (`blend_into`, Bogra Sadar for Bogura Sadar), which is only that place's
+ * other spelling. A spelling another area was also found by goes to the area
+ * of that name, and what the audit of the older list asked about an area
  * (another district, a lookalike) is cleared.
  *
  * Only what is missing is added or filled. A district or area already in the
@@ -58,6 +61,9 @@ class ImportAddressAreas
     /** A division as an address names it: the official spelling. */
     protected const DIVISIONS = ['chittagong' => 'Chattogram', 'barisal' => 'Barishal'];
 
+    /** Something the storefronts show changed: names, spellings or notes. */
+    protected bool $touched = false;
+
     public function __construct(protected DatabaseManager $database) {}
 
     /**
@@ -65,7 +71,9 @@ class ImportAddressAreas
      */
     public function handle(): array
     {
-        return $this->database->transaction(function (): array {
+        $this->touched = false;
+
+        $done = $this->database->transaction(function (): array {
             $done = ['districts' => 0, 'areas' => 0, 'filled' => 0, 'renamed' => 0, 'rezoned' => 0, 'merged' => 0, 'missing' => []];
             $districts = BdLocation::query()->ofType(BdLocationType::District)->get()->keyBy('source_id');
             $listed = collect($this->read('bd_addresses.json'))->keyBy(fn (array $row) => self::plain((string) $row['district']));
@@ -116,6 +124,13 @@ class ImportAddressAreas
 
             return $done;
         });
+
+        // Every storefront reads its districts and areas again (they keep them an hour).
+        if ($this->touched || $done['districts'] + $done['areas'] + $done['filled'] + $done['renamed'] + $done['rezoned'] + $done['merged'] > 0) {
+            AnnounceDeliveryChanged::dispatch();
+        }
+
+        return $done;
     }
 
     /**
@@ -209,11 +224,14 @@ class ImportAddressAreas
             // list asked about it (another district, a lookalike) is settled.
             if ($area->suggested_district_id !== null || $area->similar_to !== []) {
                 $area->forceFill(['suggested_district_id' => null, 'similar_to' => []])->save();
+                $this->touched = true;
             }
         }
 
         foreach ($places as $place) {
-            if ($byKey->has($place['key']) || isset($names[mb_strtolower($place['shown'])])) {
+            // A wrong spelling of a place the list also has is no area of its
+            // own: it is the other's spelling, and one made before is merged.
+            if ($byKey->has($place['key']) || isset($names[mb_strtolower($place['shown'])]) || isset($place['note']['blend_into'])) {
                 continue;
             }
 
@@ -318,6 +336,7 @@ class ImportAddressAreas
 
             if ($kept !== $area->aliases) {
                 $area->forceFill(['aliases' => $kept])->save();
+                $this->touched = true;
             }
         }
     }

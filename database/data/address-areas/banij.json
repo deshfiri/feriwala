@@ -1,5 +1,5 @@
 {
-    "version": 6,
+    "version": 7,
     "districts": [
         {
             "district": "26",
@@ -921,7 +921,8 @@
                 },
                 {
                     "name": "Iswarganj",
-                    "code": "iswarganj2"
+                    "code": "iswarganj2",
+                    "blend_into": "Ishwarganj"
                 }
             ]
         },
@@ -987,7 +988,8 @@
                 },
                 {
                     "name": "Zajira",
-                    "code": "zajira2"
+                    "code": "zajira2",
+                    "blend_into": "Jajira"
                 }
             ]
         },
@@ -1095,7 +1097,8 @@
                 },
                 {
                     "name": "Jessore Sadar",
-                    "code": "jessoresadar2"
+                    "code": "jessoresadar2",
+                    "blend_into": "Jashore Sadar"
                 }
             ]
         },
@@ -1125,7 +1128,8 @@
                 },
                 {
                     "name": "Moheshpur",
-                    "code": "moheshpur2"
+                    "code": "moheshpur2",
+                    "blend_into": "Maheshpur"
                 }
             ]
         },
@@ -1280,11 +1284,13 @@
                 },
                 {
                     "name": "Bogra Sadar",
-                    "code": "bograsadar2"
+                    "code": "bograsadar2",
+                    "blend_into": "Bogura Sadar"
                 },
                 {
                     "name": "Dhunot",
-                    "code": "dhunot2"
+                    "code": "dhunot2",
+                    "blend_into": "Dhunat"
                 }
             ]
         },
@@ -1559,7 +1565,8 @@
                 },
                 {
                     "name": "Barisal Sadar",
-                    "code": "barisalsadar2"
+                    "code": "barisalsadar2",
+                    "blend_into": "Barishal Sadar"
                 }
             ]
         },
@@ -1829,7 +1836,8 @@
                 },
                 {
                     "name": "Comilla Sadar",
-                    "code": "comillasadar2"
+                    "code": "comillasadar2",
+                    "blend_into": "Cumilla Sadar"
                 }
             ]
         },
@@ -1923,15 +1931,18 @@
                 },
                 {
                     "name": "Manikchari",
-                    "code": "manikchari2"
+                    "code": "manikchari2",
+                    "blend_into": "Manikchhari"
                 },
                 {
                     "name": "Mohalchari",
-                    "code": "mohalchari2"
+                    "code": "mohalchari2",
+                    "blend_into": "Mahalchhari"
                 },
                 {
                     "name": "Panchari",
-                    "code": "panchari2"
+                    "code": "panchari2",
+                    "blend_into": "Panchhari"
                 }
             ]
         },
@@ -2006,11 +2017,13 @@
                 },
                 {
                     "name": "Baghaichari",
-                    "code": "baghaichari2"
+                    "code": "baghaichari2",
+                    "blend_into": "Baghaichhari"
                 },
                 {
                     "name": "Belaichari",
-                    "code": "belaichari2"
+                    "code": "belaichari2",
+                    "blend_into": "Belaichhari"
                 }
             ]
         },
@@ -2050,7 +2063,8 @@
                 },
                 {
                     "name": "Birol",
-                    "code": "birol2"
+                    "code": "birol2",
+                    "blend_into": "Biral"
                 }
             ]
         },
@@ -2099,7 +2113,8 @@
                 },
                 {
                     "name": "Rowmari",
-                    "code": "rowmari2"
+                    "code": "rowmari2",
+                    "blend_into": "Roumari"
                 }
             ]
         },
