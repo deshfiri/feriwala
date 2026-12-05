@@ -325,6 +325,16 @@ product's `categories` is its Banij category.
 `updated_since` is what makes scheduled reconciliation sync cheap: the storefront asks only for
 what changed.
 
+`description` is the product's full description as plain words: blocks separated by a blank line,
+list items on their own lines. Additive: `description_html` is the same description with the
+formatting Banij's product editor gives it, as cleaned HTML (`p`, `br`, `h2`–`h4`, `strong`/`b`,
+`em`/`i`, `u`, `s`/`del`, `sub`, `sup`, `ul`/`ol`/`li`, `blockquote`, `hr`, `a` with an http(s),
+mailto, tel or `/path` address, and `table`/`thead`/`tbody`/`tr`/`th`/`td` with `colspan` and
+`rowspan`; the only style is `text-align: center|right|justify` on a paragraph, heading or cell),
+or null when there is none. When the Partner wrote their own marketing description it takes the
+place of both, as plain words and as paragraphs. A storefront should clean `description_html`
+again before printing it; one that prints only text keeps reading `description`.
+
 Product payload (abbreviated):
 
 ```json
@@ -335,6 +345,7 @@ Product payload (abbreviated):
     "name": "Cotton Panjabi — Navy",
     "short_description": "...",
     "description": "...",
+    "description_html": "<h2>...</h2><p>...</p>",
     "brand": { "id": "01J8...", "name": "Aarong", "slug": "aarong" },
     "categories": [{ "id": "01J8...", "slug": "panjabi", "name": "Panjabi" }],
     "media": [

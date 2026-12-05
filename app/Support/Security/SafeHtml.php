@@ -23,6 +23,10 @@ use DOMText;
  * same site — never `javascript:`, `data:` or a protocol-relative address.
  * External links open in a new tab without handing the destination the page.
  *
+ * The formatted profile ({@see cleanFormatted()}, for product descriptions)
+ * keeps more: tables (cells with their span), strikethrough, sub- and
+ * superscript, and text alignment — `text-align` alone, never any other style.
+ *
  * Built on PHP's own DOM parser: no package, nothing to keep patched.
  */
 final class SafeHtml
@@ -36,8 +40,42 @@ final class SafeHtml
     /** @var list<string> */
     private const BLOCKS = ['p', 'h2', 'h3', 'h4', 'ul', 'ol', 'li', 'blockquote', 'hr'];
 
+    /**
+     * What the formatted profile keeps on top of {@see ALLOWED}.
+     *
+     * @var list<string>
+     */
+    private const FORMATTED_ALLOWED = ['s', 'del', 'sub', 'sup', 'table', 'thead', 'tbody', 'tr', 'th', 'td'];
+
+    /**
+     * Elements that may carry an alignment in the formatted profile.
+     *
+     * @var list<string>
+     */
+    private const ALIGNABLE = ['p', 'h2', 'h3', 'h4', 'th', 'td'];
+
     /** @var list<string> */
     private const DROPPED = ['script', 'style', 'iframe', 'object', 'embed', 'svg', 'math', 'template', 'noscript', 'head', 'title', 'meta', 'link', 'form', 'input', 'button', 'textarea', 'select'];
+
+    /** Whether the formatted profile is in force, for the clean under way. */
+    private static bool $formatted = false;
+
+    /**
+     * The editor's HTML, cleaned with the formatted profile: everything
+     * {@see cleanBlocks()} keeps, plus tables, strikethrough, sub- and
+     * superscript and text alignment. For product descriptions.
+     */
+    public static function cleanFormatted(?string $html): string
+    {
+        $previous = self::$formatted;
+        self::$formatted = true;
+
+        try {
+            return self::cleanBlocks($html);
+        } finally {
+            self::$formatted = $previous;
+        }
+    }
 
     public static function clean(?string $html): string
     {
@@ -101,7 +139,9 @@ final class SafeHtml
      */
     public static function toPlainText(?string $html): string
     {
-        $text = (string) preg_replace(['#<br\s*/?>\s*#i', '#<li\b[^>]*>#i', '#</(p|h[2-4]|blockquote|ul|ol)>\s*|<hr\s*/?>#i', '#</li>\s*#i'], ["\n", '• ', "\n\n", "\n"], self::clean($html));
+        // A list item the editor wrapped in a paragraph is still one line.
+        $html = (string) preg_replace(['#<li\b[^>]*>\s*<p>#i', '#</p>\s*</li>#i'], ['<li>', '</li>'], self::clean($html));
+        $text = (string) preg_replace(['#<br\s*/?>\s*#i', '#<li\b[^>]*>#i', '#</li>\s*#i', '#</(p|h[2-4]|blockquote|ul|ol)>\s*|<hr\s*/?>#i'], ["\n", '• ', "\n", "\n\n"], $html);
         $text = html_entity_decode(strip_tags($text), ENT_QUOTES | ENT_HTML5, 'UTF-8');
 
         return trim((string) preg_replace('/\n{3,}/', "\n\n", $text));
@@ -113,7 +153,7 @@ final class SafeHtml
         // Saved by the editor, a page always starts with a block (paragraph,
         // heading, list, quote, rule). Anything else is text from before the
         // editor, whatever angle brackets it happens to contain.
-        return is_string($value) && preg_match('#^\s*<(p|h[2-4]|ul|ol|blockquote|hr)\b#i', $value) === 1;
+        return is_string($value) && preg_match('#^\s*<(p|h[2-4]|ul|ol|blockquote|hr|table)\b#i', $value) === 1;
     }
 
     /**
@@ -129,7 +169,7 @@ final class SafeHtml
             return $clean;
         }
 
-        $first = preg_match('#<(p|h[2-4]|ul|ol|blockquote|hr)\b#i', $clean, $match, PREG_OFFSET_CAPTURE) === 1 ? (int) $match[0][1] : strlen($clean);
+        $first = preg_match('#<(p|h[2-4]|ul|ol|blockquote|hr|table)\b#i', $clean, $match, PREG_OFFSET_CAPTURE) === 1 ? (int) $match[0][1] : strlen($clean);
         $leading = substr($clean, 0, $first);
 
         return '<p>'.trim($leading).'</p>'.substr($clean, $first);
@@ -154,7 +194,8 @@ final class SafeHtml
 
             $tag = strtolower($child->tagName);
 
-            if (in_array($tag, self::DROPPED, true)) {
+            if (in_array($tag, self::DROPPED, true) || (self::$formatted && in_array($tag, ['colgroup', 'col'], true))) {
+                // A table's column widths are layout, not words.
                 $node->removeChild($child);
 
                 continue;
@@ -170,7 +211,7 @@ final class SafeHtml
 
             $tag = strtolower($child->tagName);
 
-            if (! in_array($tag, self::ALLOWED, true)) {
+            if (! in_array($tag, self::allowed(), true)) {
                 // Unwrapped: its (already cleaned) children take its place.
                 self::unwrap($node, $child);
 
@@ -178,9 +219,14 @@ final class SafeHtml
             }
 
             $href = $tag === 'a' ? self::href($child->getAttribute('href')) : null;
+            $kept = self::$formatted ? self::formattedAttributes($child, $tag) : [];
 
             foreach (iterator_to_array($child->attributes ?? []) as $attribute) {
                 $child->removeAttribute($attribute->nodeName);
+            }
+
+            foreach ($kept as $name => $value) {
+                $child->setAttribute($name, $value);
             }
 
             if ($tag === 'a') {
@@ -217,12 +263,20 @@ final class SafeHtml
             return self::rename($element, 'h4');
         }
 
+        if (self::$formatted && $tag === 'strike') {
+            return self::rename($element, 's');
+        }
+
+        if (self::$formatted && $tag === 'tfoot') {
+            return self::rename($element, 'tbody');
+        }
+
         $style = self::style($element);
 
-        if (in_array($tag, self::BOXES, true)) {
+        if (in_array($tag, self::boxes(), true)) {
             $parentTag = $parent instanceof DOMElement ? strtolower($parent->tagName) : '';
 
-            if (! in_array($parentTag, self::BOXES, true) && $parentTag !== 'blockquote') {
+            if (! in_array($parentTag, self::boxes(), true) && ! in_array($parentTag, ['blockquote', ...self::cells()], true)) {
                 // A line inside a paragraph, heading or list item: a line break.
                 if (self::hasWordsBefore($element) && $element->ownerDocument !== null) {
                     $parent->insertBefore($element->ownerDocument->createElement('br'), $element);
@@ -234,7 +288,7 @@ final class SafeHtml
             }
 
             foreach ($element->childNodes as $inside) {
-                if ($inside instanceof DOMElement && in_array(strtolower($inside->tagName), self::BLOCKS, true)) {
+                if ($inside instanceof DOMElement && in_array(strtolower($inside->tagName), self::blocks(), true)) {
                     self::unwrap($parent, $element);
 
                     return null;
@@ -387,7 +441,7 @@ final class SafeHtml
         $current = 0;
 
         foreach (iterator_to_array($root->childNodes) as $child) {
-            if ($child instanceof DOMElement && in_array(strtolower($child->tagName), self::BLOCKS, true)) {
+            if ($child instanceof DOMElement && in_array(strtolower($child->tagName), self::blocks(), true)) {
                 $runs[++$current] = [];
             } else {
                 $runs[$current][] = $child;
@@ -417,6 +471,67 @@ final class SafeHtml
                 $paragraph->appendChild($node);
             }
         }
+    }
+
+    /** @return list<string> */
+    private static function allowed(): array
+    {
+        return self::$formatted ? [...self::ALLOWED, ...self::FORMATTED_ALLOWED] : self::ALLOWED;
+    }
+
+    /**
+     * Boxes made paragraphs: a table cell is kept as a cell in the formatted profile.
+     *
+     * @return list<string>
+     */
+    private static function boxes(): array
+    {
+        return self::$formatted ? array_values(array_diff(self::BOXES, self::cells())) : self::BOXES;
+    }
+
+    /** @return list<string> */
+    private static function blocks(): array
+    {
+        return self::$formatted ? [...self::BLOCKS, 'table'] : self::BLOCKS;
+    }
+
+    /**
+     * Table cells, when they are kept.
+     *
+     * @return list<string>
+     */
+    private static function cells(): array
+    {
+        return self::$formatted ? ['td', 'th'] : [];
+    }
+
+    /**
+     * The attributes the formatted profile keeps: a cell's span (1–20), and
+     * a block's alignment — centre, right or justify, written back as the one
+     * declaration, so no other style rides along.
+     *
+     * @return array<string, string>
+     */
+    private static function formattedAttributes(DOMElement $element, string $tag): array
+    {
+        $kept = [];
+
+        if (in_array($tag, self::cells(), true)) {
+            foreach (['colspan', 'rowspan'] as $span) {
+                $value = trim($element->getAttribute($span));
+
+                if (preg_match('/^[0-9]{1,2}$/', $value) === 1 && (int) $value > 1 && (int) $value <= 20) {
+                    $kept[$span] = (string) (int) $value;
+                }
+            }
+        }
+
+        if (in_array($tag, self::ALIGNABLE, true)
+            && preg_match('/(?:^|;)\s*text-align\s*:\s*(center|right|justify)\s*(?:;|$)/', self::style($element), $match) === 1) {
+            $kept['style'] = 'text-align: '.$match[1];
+        }
+
+        return $kept;
     }
 
     private static function href(string $href): ?string

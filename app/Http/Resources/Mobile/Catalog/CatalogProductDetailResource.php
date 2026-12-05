@@ -4,10 +4,8 @@ namespace App\Http\Resources\Mobile\Catalog;
 
 use App\Domain\Catalog\Models\Product;
 use App\Domain\Catalog\Models\ProductAttributeValue;
-use App\Domain\Catalog\Models\ProductContent;
-use App\Domain\Catalog\Models\ProductMedia;
 use App\Domain\Catalog\Models\ProductVariant;
-use App\Domain\ContentLibrary\Models\ContentLibraryItem;
+use App\Domain\Catalog\ProductDescription;
 use App\Http\Resources\Mobile\MoneyResource;
 use App\Support\Money\Money;
 use Illuminate\Http\Request;
@@ -51,7 +49,10 @@ class CatalogProductDetailResource extends JsonResource
             'name' => $product->name,
             'sku' => $product->sku,
             'short_description' => $product->short_description,
-            'description' => $product->description,
+            /** The description as plain text: paragraphs separated by a blank line. */
+            'description' => ProductDescription::text($product->description),
+            /** The same description as safe HTML (headings, lists, tables, links), for a screen that renders it. */
+            'description_html' => ProductDescription::html($product->description),
             'category' => $product->category->parent === null
                 ? $product->category->name
                 : $product->category->parent->name.' › '.$product->category->name,
