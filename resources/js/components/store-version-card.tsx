@@ -96,6 +96,7 @@ export default function StoreVersionCard({
                 preserveScroll: true,
                 onStart: () => setBusy(true),
                 onFinish: () => setBusy(false),
+                onError: (errors) => setError(Object.values(errors)[0]),
             },
         );
     };

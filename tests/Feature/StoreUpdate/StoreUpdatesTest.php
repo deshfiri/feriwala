@@ -470,7 +470,6 @@ describe('pushing a version', function () {
         Queue::assertPushed(AskStoreToUpdate::class, 1);
         storeUpdateCall($first, 'updates', ['version' => '1.1.0'])->assertJsonPath('data.action', 'install');
 
-        $this->post($url, ['action' => 'end'])->assertSessionHasErrors('action');
         storeUpdateSays($first, 'updated');
         $this->post($url, ['action' => 'end'])->assertSessionHasNoErrors();
 
@@ -478,6 +477,21 @@ describe('pushing a version', function () {
             ->and(storeUpdateOf($second)->status)->toBe(StoreUpdateStatus::Skipped)
             ->and(storeUpdateOf($first)->status)->toBe(StoreUpdateStatus::Updated);
         storeUpdateCall($second, 'updates', ['version' => '1.1.0'])->assertExactJson(['data' => null]);
+    });
+
+    it('can always be ended, even with a store stuck half way', function () {
+        $website = storeUpdateStore();
+        storeUpdatePush(storeUpdateArrive('1.2.0'), [$website]);
+        storeUpdateSays($website, 'working', ['step' => 'download']);
+        $rollout = StoreRollout::query()->sole();
+
+        $this->post(route('admin.store-updates.change', $rollout->public_id), ['action' => 'end'])->assertSessionHasNoErrors();
+
+        expect($rollout->refresh()->status)->toBe(RolloutStatus::Cancelled)
+            ->and(storeUpdateOf($website))->status->toBe(StoreUpdateStatus::Skipped)->reason->toBe('ended');
+        // The store is told nothing more, and can be sent the version again.
+        storeUpdateCall($website, 'updates', ['version' => '1.1.0'])->assertExactJson(['data' => null]);
+        storeUpdatePush(StoreRelease::query()->sole(), [$website])->assertSessionHasNoErrors();
     });
 
     it('takes one store, or all of them, back to what they had', function () {
@@ -745,4 +759,14 @@ describe('the page', function () {
 
         expect($website->refresh()->store_auto_update)->toBeFalse();
     });
+});
+
+it('says on the command line where store updates stand', function () {
+    $website = storeUpdateStore();
+    storeUpdatePush(storeUpdateArrive('1.2.0'), [$website]);
+
+    $this->artisan('store-updates:status')
+        ->expectsOutputToContain('Store updates are asked on queue')
+        ->expectsOutputToContain($website->name)
+        ->assertSuccessful();
 });

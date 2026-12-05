@@ -8,6 +8,7 @@ import {
     Wrench,
 } from 'lucide-react';
 import { useEffect, useState } from 'react';
+import { toast } from 'sonner';
 import ConfirmButton from '@/components/confirm/confirm-button';
 import DataTable from '@/components/data-table/data-table';
 import NativeSelect from '@/components/forms/native-select';
@@ -37,6 +38,15 @@ import {
 } from '@/routes/admin/store-updates';
 import type { Column, Paginator } from '@/types';
 import CodeButton from './code-button';
+
+/** A refusal said out loud: a button that seems to do nothing is worse. */
+const sayRefusal = (errors: Record<string, string>) => {
+    const message = Object.values(errors)[0];
+
+    if (message) {
+        toast.error(message);
+    }
+};
 
 type Release = {
     id: string;
@@ -556,7 +566,10 @@ function Sending({
                                         router.post(
                                             changeUrl,
                                             { action: 'pause' },
-                                            { preserveScroll: true },
+                                            {
+                                                preserveScroll: true,
+                                                onError: sayRefusal,
+                                            },
                                         )
                                     }
                                 >
@@ -578,7 +591,10 @@ function Sending({
                                         router.post(
                                             changeUrl,
                                             { action: 'end' },
-                                            { preserveScroll: true },
+                                            {
+                                                preserveScroll: true,
+                                                onError: sayRefusal,
+                                            },
                                         )
                                     }
                                 >
@@ -780,7 +796,11 @@ function Stores({ stores, filters, newest, can }: Props) {
                             router.post(
                                 autoUpdate.url(),
                                 { enabled: true, websites: chosen() },
-                                { preserveScroll: true, onSuccess: clear },
+                                {
+                                    preserveScroll: true,
+                                    onSuccess: clear,
+                                    onError: sayRefusal,
+                                },
                             )
                         }
                     >
@@ -796,7 +816,11 @@ function Stores({ stores, filters, newest, can }: Props) {
                             router.post(
                                 autoUpdate.url(),
                                 { enabled: false, websites: chosen() },
-                                { preserveScroll: true, onSuccess: clear },
+                                {
+                                    preserveScroll: true,
+                                    onSuccess: clear,
+                                    onError: sayRefusal,
+                                },
                             )
                         }
                     >
@@ -920,7 +944,10 @@ function Versions({
                                         router.post(
                                             withdraw.url(release.id),
                                             {},
-                                            { preserveScroll: true },
+                                            {
+                                                preserveScroll: true,
+                                                onError: sayRefusal,
+                                            },
                                         )
                                     }
                                 >

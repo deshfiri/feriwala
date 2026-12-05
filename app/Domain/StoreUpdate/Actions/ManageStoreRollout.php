@@ -211,7 +211,8 @@ class ManageStoreRollout
     }
 
     /**
-     * No store that has not begun will begin. Those at work finish. Ending the
+     * No store that has not begun will begin, and Banij stops following those
+     * at work. Ending the
      * sending of a release takes the release back: nothing more updates by
      * itself, and partners are no longer offered it. Updated stores keep it.
      *
@@ -220,11 +221,9 @@ class ManageStoreRollout
     public function end(StoreRollout $rollout, User $actor): void
     {
         $this->move($rollout, $actor, [RolloutStatus::Testing, RolloutStatus::Running, RolloutStatus::Paused, RolloutStatus::Stopped], RolloutStatus::Cancelled, 'ended', function (StoreRollout $locked): void {
-            if ($locked->updates()->whereIn('status', [StoreUpdateStatus::Asked, StoreUpdateStatus::Working])->whereNotNull('heard_at')->exists()) {
-                throw StoreUpdateRefused::because('stores_working');
-            }
-
-            $locked->updates()->whereIn('status', [StoreUpdateStatus::Waiting, StoreUpdateStatus::Asked])
+            // Always possible: a store already at work finishes or puts itself
+            // back by its own checks; Banij only stops waiting for it.
+            $locked->updates()->whereIn('status', [StoreUpdateStatus::Waiting, StoreUpdateStatus::Asked, StoreUpdateStatus::Working])
                 ->update(['status' => StoreUpdateStatus::Skipped, 'reason' => 'ended', 'finished_at' => now()]);
             $this->takeBackRelease($locked);
         });
