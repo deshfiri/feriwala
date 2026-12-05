@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Erp;
 use App\Concerns\ResolvesBusinessAccount;
 use App\Concerns\ScopesWebsiteRoutes;
 use App\Domain\Account\Models\BusinessAccount;
+use App\Domain\StoreUpdate\Queries\StoreUpdateView;
 use App\Domain\Wallet\DepositGuard;
 use App\Domain\Website\Actions\AllocatePackageWebsite;
 use App\Domain\Website\Actions\MoveWebsiteStatus;
@@ -183,6 +184,8 @@ class WebsiteController extends Controller
             'figures' => $person->can('manage', $record) ? $this->overview->figures($record) : null,
             'time_left' => $this->overview->timeLeft($record, $this->overview->allocationOf($record)),
             'wallet' => $this->walletFigures($record->businessAccount),
+            // The storefront version it runs, and the newest it may take (D51).
+            'store_version' => app(StoreUpdateView::class)->forWebsite($record),
             'can' => [
                 'pay' => $person->can('pay', $record),
                 'manage' => $person->can('manage', $record),

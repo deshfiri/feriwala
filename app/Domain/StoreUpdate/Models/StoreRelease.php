@@ -3,8 +3,10 @@
 namespace App\Domain\StoreUpdate\Models;
 
 use App\Concerns\HasPublicId;
+use App\Models\User;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
 /**
  * One signed version of the storefront (D49).
@@ -21,7 +23,10 @@ use Illuminate\Database\Eloquent\Model;
  * @property int $pieces
  * @property string $status receiving, ready or withdrawn
  * @property CarbonImmutable|null $ready_at
+ * @property CarbonImmutable|null $released_at when every store could have it (D51)
+ * @property int|null $released_by
  * @property CarbonImmutable $created_at
+ * @property-read User|null $releasedBy
  */
 class StoreRelease extends Model
 {
@@ -42,7 +47,7 @@ class StoreRelease extends Model
      */
     protected function casts(): array
     {
-        return ['ready_at' => 'immutable_datetime', 'created_at' => 'immutable_datetime'];
+        return ['ready_at' => 'immutable_datetime', 'released_at' => 'immutable_datetime', 'created_at' => 'immutable_datetime'];
     }
 
     public static function isVersion(string $version): bool
@@ -56,6 +61,44 @@ class StoreRelease extends Model
         [$major, $minor, $patch] = array_map('intval', explode('.', $version));
 
         return $major * 10_000_000_000 + $minor * 100_000 + $patch;
+    }
+
+    /**
+     * The newest version every store may have: released, and not taken back (D51).
+     */
+    public static function newestReleased(): ?self
+    {
+        /** @var self|null $release */
+        $release = self::query()->where('status', self::READY)->whereNotNull('released_at')->orderByDesc('version_order')->first();
+
+        return $release;
+    }
+
+    /** The newest version Banij holds, released or not. */
+    public static function newestReady(): ?self
+    {
+        /** @var self|null $release */
+        $release = self::query()->where('status', self::READY)->orderByDesc('version_order')->first();
+
+        return $release;
+    }
+
+    public function isReleased(): bool
+    {
+        return $this->released_at !== null && $this->status === self::READY;
+    }
+
+    public function isNewerThan(?string $version): bool
+    {
+        return $version === null || ! self::isVersion($version) || self::orderOf($version) < $this->version_order;
+    }
+
+    /**
+     * @return BelongsTo<User, $this>
+     */
+    public function releasedBy(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'released_by');
     }
 
     public function piecePath(int $piece): string

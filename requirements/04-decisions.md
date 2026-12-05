@@ -2411,3 +2411,28 @@ existing functionality"). The recommendation was approved the same day.
 - **Partial delivery** is recorded on the courier and delivery tracks and shown as the stage, and the
   parcel is flagged for a person, who opens the return for what came back. Settling the delivered share
   automatically is not designed yet.
+
+## D51 — Store updates by release and on request (2026-12-05) — **amends D49**
+
+**Instructed by the Project Owner on 2026-12-05** ("our partners can also update … bulk update … release
+the update … make the auto update properly working"). The recommended options were chosen the same day.
+
+- **Push, then release.** A Super Admin pushes a version to the stores they pick (one, a selection, or
+  every store that is behind), then **releases** it. A version can only be released after it has worked
+  at a store. Pushing and releasing need a fresh two-step code. Groups of 10/100/rest are gone.
+- **Auto-update per website, on by default.** Once a version is released, every store with auto-update on
+  that is behind gets it, including stores that connect later. A store that already tried this version is
+  never put in again automatically, whatever the result.
+- **Partners update their own store.** The website page shows the version the store runs, the newest
+  released version and its notes, an "Update now" button, the auto-update switch and the last result.
+  Partners are only offered released versions. They need no two-step code. "Update now" is rate-limited.
+- **One store at a time** across staff pushes and release batches (`STORE_UPDATE_AT_ONCE`, default 1).
+  A partner's own update and a store going back never wait in that queue.
+- **Automatic stop.** A batch stops after 3 troubled installs in a row (`STORE_UPDATE_STOP_IN_A_ROW`).
+  Carrying on needs the code, and the count starts again from there. A partner's own update never stops
+  anything else.
+- **Ending or taking back a release batch un-releases the version.** Stores that already updated keep it.
+- **Unreachable stores do not hold up the queue.** A store that turns Banij away (or cannot be reached) 3
+  times is marked Unreachable, so the next store begins. A store already on the version is closed as Updated.
+- **The page says when the scheduler or the `webhooks` worker is not running**, since stores are not
+  asked without them.

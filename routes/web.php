@@ -153,6 +153,7 @@ use App\Http\Controllers\Erp\WebsiteMarketingController;
 use App\Http\Controllers\Erp\WebsiteOrderController;
 use App\Http\Controllers\Erp\WebsiteProductController;
 use App\Http\Controllers\Erp\WebsiteSettingsController;
+use App\Http\Controllers\Erp\WebsiteStoreUpdateController;
 use App\Http\Controllers\Erp\WholesaleCartController;
 use App\Http\Controllers\Erp\WholesaleCheckoutController;
 use App\Http\Controllers\Erp\WholesaleOrderController;
@@ -555,6 +556,13 @@ Route::middleware(['auth', 'business.activated'])->group(function () {
         // The one §16.4 state a partner chooses for themselves (P5-15).
         Route::put('websites/{website}/maintenance', [WebsiteController::class, 'updateMaintenance'])
             ->name('websites.maintenance.update');
+
+        // New storefront versions for the partner's own store (D51).
+        Route::post('websites/{website}/store-update', [WebsiteStoreUpdateController::class, 'update'])
+            ->middleware('throttle:'.config('store_updates.partner_per_hour', 6).',60')
+            ->name('websites.store-update');
+        Route::put('websites/{website}/store-update/auto', [WebsiteStoreUpdateController::class, 'auto'])
+            ->name('websites.store-update.auto');
 
         /*
          * Managing the storefront itself (§16.3, P5-12, P5-14).
@@ -2076,14 +2084,15 @@ Route::middleware(['auth', 'noindex', 'two-factor'])
          * was provisioned by hand (D9) is `website.edit`. A partner holds
          * neither — they run their own storefront on their own pages.
          */
-        // New storefront versions and which stores have them (D49).
+        // New storefront versions, which stores have them, and sending them (D49, D51).
         Route::get('store-updates', [StoreUpdateController::class, 'index'])->name('store-updates.index');
         Route::middleware('throttle:20,1')->group(function () {
-            Route::post('store-updates/releases/{release}/test', [StoreUpdateController::class, 'test'])->name('store-updates.test');
+            Route::post('store-updates/releases/{release}/push', [StoreUpdateController::class, 'push'])->name('store-updates.push');
+            Route::post('store-updates/releases/{release}/release', [StoreUpdateController::class, 'release'])->name('store-updates.release');
             Route::post('store-updates/releases/{release}/withdrawal', [StoreUpdateController::class, 'withdraw'])->name('store-updates.withdraw');
-            Route::post('store-updates/rollouts/{rollout}/send', [StoreUpdateController::class, 'send'])->name('store-updates.send');
             Route::post('store-updates/rollouts/{rollout}/change', [StoreUpdateController::class, 'change'])->name('store-updates.change');
             Route::post('store-updates/stores/{update}', [StoreUpdateController::class, 'store'])->whereNumber('update')->name('store-updates.store');
+            Route::post('store-updates/auto-update', [StoreUpdateController::class, 'autoUpdate'])->name('store-updates.auto-update');
         });
 
         Route::get('websites', [AdminWebsiteController::class, 'index'])

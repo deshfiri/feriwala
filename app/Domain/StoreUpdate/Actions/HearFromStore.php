@@ -15,6 +15,8 @@ use Carbon\CarbonImmutable;
  */
 class HearFromStore
 {
+    public function __construct(protected AdvanceStoreRollout $advance) {}
+
     /** The version a store runs. Written when it changes, else at most hourly. */
     public function runs(Website $website, string $version, ?string $php = null): void
     {
@@ -80,6 +82,17 @@ class HearFromStore
         }
 
         $release = $update->rollout->release;
+
+        // It runs this version or a newer one already: nothing to do, and that is
+        // the answer — rather than asking it again until it counts as silent.
+        if ($update->status === StoreUpdateStatus::Asked && StoreRelease::isVersion($version) && ! $release->isNewerThan($version)) {
+            $this->runs($website, $version);
+            $update->finish(StoreUpdateStatus::Updated, 'already_there');
+            $this->advance->handle();
+
+            return null;
+        }
+
         /** @var StoreRelease|null $installed */
         $installed = StoreRelease::isVersion($version)
             ? StoreRelease::query()->where('version', $version)->where('status', '!=', StoreRelease::RECEIVING)->first()
@@ -122,6 +135,7 @@ class HearFromStore
             if (in_array($status, [StoreUpdateStatus::RolledBack, StoreUpdateStatus::Manual, StoreUpdateStatus::Failed], true)
                 && ($status !== StoreUpdateStatus::RolledBack || $report['version'] === $update->from_version)) {
                 $update->finish($status, $reason, $detail);
+                $this->advance->handle();
             }
 
             return;
@@ -150,6 +164,9 @@ class HearFromStore
 
         if ($status->isFinished()) {
             $update->finish($status, $reason, $detail);
+
+            // The next store begins now, not at the next minute.
+            $this->advance->handle();
         }
     }
 

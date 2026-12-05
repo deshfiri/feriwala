@@ -1,8 +1,9 @@
-# Store updates (D49)
+# Store updates (D49, D51)
 
 ```
 GitHub "Make store update" -> signed version -> POST /api/store-releases (signature is the proof)
-Super Admin -> test store -> all stores (10 -> 100 -> rest)
+Super Admin -> push to chosen stores (one at a time) -> release
+release -> every auto-update store that is behind, one at a time; partners may "Update now"
 Banij  -- POST /banij/update (signed, says only "look") -->  store
 store  -- GET /updates, /updates/{v}/chunks/{n} -->  Banij
 store  -- POST /updates/report -->  Banij
@@ -18,7 +19,14 @@ store  -- POST /updates/report -->  Banij
 
 ## Making and sending a version
 
-Raise `VERSION`, merge to `main`, run **Make store update** on GitHub, then use Admin -> Websites -> Store updates.
+Raise `VERSION`, merge to `main`, run **Make store update** on GitHub, then in Admin -> Websites -> Store updates:
+
+1. **Try it**: select a test store (or several) and push. Stores update one at a time.
+2. **Release** once it has worked somewhere. Stores with auto-update on (the default) then get it one at a
+   time, and partners see "Update available" with an **Update now** button on their website page.
+
+A batch stops by itself after 3 failures in a row; **Carry on** needs the two-step code. Ending a release batch
+takes the release back. Auto-update can be switched per store by the partner, or in bulk from the stores list.
 
 ## What a store does
 
@@ -31,6 +39,7 @@ Notes are in `storage/app/updates`; the version before is kept there, and the la
 | Left alone | Its files were changed, or it was closed |
 | Update by hand | Its hosting does not allow it, or it needs a newer PHP |
 | Back on the old version | The new one failed at this store |
-| No answer | Banij could not reach it |
+| No answer | Banij could not reach it, or it turned Banij away 3 times |
 
-Settings: `config/store_updates.php`. Needs a worker on the `webhooks` queue and the scheduler, both already there.
+Settings: `config/store_updates.php` (`STORE_UPDATE_AT_ONCE`, `STORE_UPDATE_STOP_IN_A_ROW`). Needs a worker on the
+`webhooks` queue and the scheduler; the page warns when either has gone quiet.
