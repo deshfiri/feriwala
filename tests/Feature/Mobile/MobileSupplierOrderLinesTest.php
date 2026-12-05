@@ -1,6 +1,7 @@
 <?php
 
 use App\Domain\Access\Enums\PlatformRole;
+use App\Domain\Account\Enums\AccountStatus;
 use App\Domain\Order\Actions\AllocateOrderLineSource;
 use App\Domain\Order\Enums\AllocationSourceType;
 use App\Domain\Order\Models\Order;
@@ -92,6 +93,62 @@ function mobileSupplierOrderLinesStamped(SupplierOffer $offer): OrderItem
     ]);
 }
 
+/**
+ * An active on-demand offer for an existing product, priced so its rate is easy to tell apart.
+ */
+function mobileSupplierOrderLinesOnDemandOffer(Supplier $supplier, int $productId, string $supplierRate): SupplierOffer
+{
+    $offer = SupplierOffer::create([
+        'supplier_id' => $supplier->id,
+        'product_id' => $productId,
+        'status' => OfferStatus::Active,
+        'supplier_rate' => Money::fromDecimal($supplierRate, Currency::BDT),
+        'platform_rate' => Money::fromDecimal('700.00', Currency::BDT),
+        'currency_code' => 'BDT',
+        'activated_at' => now(),
+        'supply_mode' => SupplyMode::OnDemand->value,
+        'fulfilment_capacity' => null,
+        'lead_time_days' => null,
+    ]);
+    supplierTestOfferPriceVersion($offer);
+
+    return $offer;
+}
+
+/**
+ * One three-unit line that staff split: two units to `$first` at 500.00, one to `$second` at 450.00.
+ */
+function mobileSupplierOrderLinesSplitLine(Supplier $first, Supplier $second): OrderItem
+{
+    $product = websiteTestProduct(['name' => 'Split Line Product']);
+    $staff = testPlatformStaff(PlatformRole::Admin);
+
+    $line = OrderItem::create([
+        'order_id' => Order::factory()->create()->id,
+        'line_number' => 1,
+        'product_id' => $product->id,
+        'sku' => $product->sku,
+        'product_name' => $product->name,
+        'quantity' => 3,
+        'currency_code' => 'BDT',
+        'unit_price' => Money::fromDecimal('700.00', Currency::BDT),
+        'line_subtotal' => Money::fromDecimal('2100.00', Currency::BDT),
+        'line_total' => Money::fromDecimal('2100.00', Currency::BDT),
+        'created_at' => now(),
+    ]);
+
+    app(AllocateOrderLineSource::class)->handle(
+        $line, AllocationSourceType::SupplierOffer, mobileSupplierOrderLinesOnDemandOffer($first, $product->id, '500.00')->public_id,
+        $staff, 'Split: first part.', quantity: 2,
+    );
+    app(AllocateOrderLineSource::class)->handle(
+        $line, AllocationSourceType::SupplierOffer, mobileSupplierOrderLinesOnDemandOffer($second, $product->id, '450.00')->public_id,
+        $staff, 'Split: the rest.', quantity: 1,
+    );
+
+    return $line;
+}
+
 beforeEach(function () {
     $this->seed(RolesAndPermissionsSeeder::class);
     $this->supplier = Supplier::factory()->create();
@@ -109,11 +166,14 @@ describe('allocations', function () {
 
         Sanctum::actingAs($this->supplier);
 
+        // Both of this supplier's lines: the one stamped at checkout, and the
+        // one staff allocated to it in beforeEach. Never the other supplier's.
         $this->getJson(route('mobile.v1.supplier.allocations.index'))
             ->assertOk()
-            ->assertJsonCount(1, 'data')
+            ->assertJsonCount(2, 'data')
             ->assertJsonPath('data.0.id', $mine->public_id)
             ->assertJsonPath('data.0.supplier_rate.amount', '500.00')
+            ->assertJsonPath('data.1.id', $this->item->public_id)
             ->assertJsonMissingPath('data.0.platform_rate');
 
         $this->getJson(route('mobile.v1.supplier.allocations.show', $mine->public_id))
@@ -122,6 +182,95 @@ describe('allocations', function () {
             ->assertJsonPath('data.product_name', $mine->product_name);
 
         $this->getJson(route('mobile.v1.supplier.allocations.show', $theirs->public_id))->assertNotFound();
+    });
+
+    test('a line staff allocated to the supplier is listed and opens with its own figures and payable', function () {
+        $payable = SupplierPayable::query()->where('order_item_id', $this->item->id)->sole();
+
+        Sanctum::actingAs($this->supplier);
+
+        $this->getJson(route('mobile.v1.supplier.allocations.index'))
+            ->assertOk()
+            ->assertJsonCount(1, 'data')
+            ->assertJsonPath('data.0.id', $this->item->public_id)
+            ->assertJsonPath('data.0.quantity', 1)
+            ->assertJsonPath('data.0.supplier_rate.amount', '500.00')
+            ->assertJsonPath('data.0.payable.id', $payable->public_id)
+            ->assertJsonPath('data.0.payable.gross_amount.amount', '500.00')
+            ->assertJsonMissingPath('data.0.platform_rate');
+
+        $this->getJson(route('mobile.v1.supplier.allocations.show', $this->item->public_id))
+            ->assertOk()
+            ->assertJsonPath('data.id', $this->item->public_id)
+            ->assertJsonPath('data.quantity', 1)
+            ->assertJsonPath('data.payable.id', $payable->public_id)
+            ->assertJsonPath('data.payable.reversals', []);
+    });
+
+    test('a line split between two suppliers shows each only its own quantity, rate and payable', function () {
+        $line = mobileSupplierOrderLinesSplitLine($this->supplier, $this->other);
+        $minePayable = SupplierPayable::query()->where('order_item_id', $line->id)->where('supplier_id', $this->supplier->id)->sole();
+        $theirsPayable = SupplierPayable::query()->where('order_item_id', $line->id)->where('supplier_id', $this->other->id)->sole();
+
+        Sanctum::actingAs($this->supplier);
+
+        $this->getJson(route('mobile.v1.supplier.allocations.show', $line->public_id))
+            ->assertOk()
+            ->assertJsonPath('data.quantity', 2)
+            ->assertJsonPath('data.supplier_rate.amount', '500.00')
+            ->assertJsonPath('data.payable.id', $minePayable->public_id)
+            ->assertJsonPath('data.payable.gross_amount.amount', '1000.00');
+
+        Sanctum::actingAs($this->other);
+
+        $this->getJson(route('mobile.v1.supplier.allocations.show', $line->public_id))
+            ->assertOk()
+            ->assertJsonPath('data.quantity', 1)
+            ->assertJsonPath('data.supplier_rate.amount', '450.00')
+            ->assertJsonPath('data.payable.id', $theirsPayable->public_id)
+            ->assertJsonPath('data.payable.gross_amount.amount', '450.00');
+
+        $this->getJson(route('mobile.v1.supplier.allocations.index'))
+            ->assertOk()
+            ->assertJsonCount(1, 'data')
+            ->assertJsonPath('data.0.id', $line->public_id);
+    });
+
+    test('a supplier with nothing allocated gets an empty list', function () {
+        Sanctum::actingAs(Supplier::factory()->create());
+
+        $this->getJson(route('mobile.v1.supplier.allocations.index'))
+            ->assertOk()
+            ->assertJsonPath('data', []);
+    });
+
+    test('a partner\'s token cannot read supplier allocations', function () {
+        Sanctum::actingAs(testBusinessAccount(AccountStatus::Active)->owner);
+
+        $this->getJson(route('mobile.v1.supplier.allocations.index'))
+            ->assertForbidden()
+            ->assertJsonPath('code', 'wrong_audience');
+    });
+
+    test('a line staff moved to another supplier is no longer the first supplier\'s', function () {
+        $replacement = mobileSupplierOrderLinesOnDemandOffer($this->other, $this->item->product_id, '450.00');
+        $current = $this->item->activeAllocations()->sole();
+
+        app(AllocateOrderLineSource::class)->handle(
+            $this->item, AllocationSourceType::SupplierOffer, $replacement->public_id, testPlatformStaff(PlatformRole::Admin),
+            'Moved to another supplier.', replacingAllocationId: $current->public_id,
+        );
+
+        Sanctum::actingAs($this->supplier);
+
+        $this->getJson(route('mobile.v1.supplier.allocations.index'))->assertOk()->assertJsonCount(0, 'data');
+        $this->getJson(route('mobile.v1.supplier.allocations.show', $this->item->public_id))->assertNotFound();
+
+        Sanctum::actingAs($this->other);
+
+        $this->getJson(route('mobile.v1.supplier.allocations.show', $this->item->public_id))
+            ->assertOk()
+            ->assertJsonPath('data.supplier_rate.amount', '450.00');
     });
 
     test('another supplier\'s allocated line is a 404', function () {

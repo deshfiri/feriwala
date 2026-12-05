@@ -2,7 +2,7 @@
 
 namespace App\Http\Resources\Mobile\Supplier\Allocations;
 
-use App\Domain\Order\Models\OrderItem;
+use App\Domain\Supplier\Data\SupplierAllocatedLine;
 use App\Http\Resources\Mobile\MoneyResource;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\JsonResource;
@@ -11,9 +11,10 @@ use Illuminate\Http\Resources\Json\JsonResource;
  * One order line allocated to the Supplier (D25, P13-21), as the list shows it.
  *
  * Only what the Supplier may see: its own rate and the line's payable, never
- * the Platform Rate, the margin or the buyer.
+ * the Platform Rate, the margin or the buyer. On a line split between sources,
+ * the quantity, rate and payable are this Supplier's own share only.
  *
- * @mixin OrderItem
+ * @property SupplierAllocatedLine $resource
  */
 class SupplierAllocationResource extends JsonResource
 {
@@ -24,18 +25,24 @@ class SupplierAllocationResource extends JsonResource
      */
     public function toArray(Request $request): array
     {
+        $line = $this->resource;
+        $item = $line->item;
+
         return [
-            /** Public identifier (ULID). */
-            'id' => $this->public_id,
-            'order_reference' => $this->order->reference,
-            'order_status' => $this->order->status->value,
-            'placed_at' => $this->order->placed_at->toIso8601String(),
-            'product_name' => $this->product_name,
+            /** Public identifier of the order line (ULID). */
+            'id' => $item->public_id,
+            'order_reference' => $item->order->reference,
+            'order_status' => $item->order->status->value,
+            'placed_at' => $item->order->placed_at->toIso8601String(),
+            'product_name' => $item->product_name,
             /** Public id of the variation, when there is one. */
-            'variant' => $this->variant?->public_id,
-            'quantity' => $this->supplier_allocated_quantity,
-            'supplier_rate' => MoneyResource::nullable($this->supplier_rate),
-            'allocated_at' => $this->supplier_allocated_at?->toIso8601String(),
+            'variant' => $item->variant?->public_id,
+            /** Units allocated to this supplier on the line. */
+            'quantity' => $line->quantity,
+            /** This supplier's rate; null when its allocations on the line differ in rate. */
+            'supplier_rate' => MoneyResource::nullable($line->supplierRate),
+            'allocated_at' => $line->allocatedAt?->toIso8601String(),
+            /** This supplier's own payable for the line, or null. */
             'payable' => $this->payable(),
         ];
     }
@@ -45,7 +52,7 @@ class SupplierAllocationResource extends JsonResource
      */
     protected function payable(): ?array
     {
-        $payable = $this->supplierPayable;
+        $payable = $this->resource->payable;
 
         if ($payable === null) {
             return null;
