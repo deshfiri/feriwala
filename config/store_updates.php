@@ -17,25 +17,36 @@ return [
     'disk' => env('STORE_UPDATE_DISK', 'local'),
     'folder' => 'store-releases',
 
-    // Stores in the first group and the second; the third is all the rest.
-    'groups' => [10, 100],
+    /*
+    | Stores updated at the same time by staff and by a release (D51): one by one
+    | unless told otherwise. A partner's own update never waits behind them.
+    */
+    'at_once' => (int) env('STORE_UPDATE_AT_ONCE', 1),
 
-    // Minutes without trouble before the next group begins.
-    'waits' => [60, 180],
+    // A sending stops by itself when this many stores in a row have trouble.
+    'stop_in_a_row' => (int) env('STORE_UPDATE_STOP_IN_A_ROW', 3),
 
-    // Stores working at the same time.
-    'at_once' => 20,
+    // Times a partner may start an update of their own store in an hour.
+    'partner_per_hour' => 6,
 
-    // The update stops by itself at this many troubled stores, or this share of
-    // those that tried, whichever is more.
-    'stop_at' => 2,
-    'stop_at_percent' => 10,
+    // Minutes without a scheduler run, or a queued ask nobody picked up, before
+    // the page says the background work is not running.
+    'quiet_minutes' => 3,
 
     // Minutes a store may be silent in the middle before it counts as failed.
     'silence' => 45,
 
     // Times a store that never answers is asked, one minute apart.
-    'asks' => 30,
+    'asks' => 10,
+
+    // Times a store that turns the ask away (an HTTP error, or no connection at
+    // all) is asked before it counts as unreachable: the next store need not wait.
+    'refused_asks' => 3,
+
+    // Seconds Banij waits on the line while a store (1.4.2 and later) works,
+    // so nothing is left for the store to run after its answer: shared hosting
+    // may stop that. Keep it under the queue worker's own timeout.
+    'ask_wait' => (int) env('STORE_UPDATE_ASK_WAIT', 40),
 
     // Times a store is asked in one try, however busy it says it is.
     'most_asks' => 60,

@@ -11,11 +11,13 @@ use App\Domain\StoreUpdate\Jobs\AskStoreToUpdate;
 use App\Domain\StoreUpdate\Models\StoreInstallation;
 use App\Domain\StoreUpdate\Models\StoreRelease;
 use App\Domain\StoreUpdate\Models\StoreRollout;
+use App\Domain\StoreUpdate\Models\StoreUpdate;
 use App\Domain\Website\Api\RequestSignature;
 use App\Domain\Website\Models\Website;
 use App\Integrations\Store\Contracts\HostResolver;
 use Database\Seeders\RolesAndPermissionsSeeder;
 use Illuminate\Http\Client\Request as ClientRequest;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Queue;
 use Illuminate\Support\Facades\Storage;
@@ -24,15 +26,17 @@ use Inertia\Testing\AssertableInertia as Assert;
 use Laravel\Fortify\Contracts\TwoFactorAuthenticationProvider;
 
 /**
- * D49: a genuine storefront version arrives, a Super Admin sends it to a test
- * store and then to every store in groups, and each store says how it went.
+ * D49, D51: a genuine storefront version arrives; a Super Admin pushes it to the
+ * stores they choose, one at a time, then releases it — every store that updates
+ * automatically gets it, and partners may take it for their own store.
  */
 beforeEach(function () {
     $this->seed(RolesAndPermissionsSeeder::class);
-    config(['inertia.ssr.enabled' => false, 'store_updates.disk' => 'local']);
+    config(['inertia.ssr.enabled' => false, 'store_updates.disk' => 'local', 'store_updates.at_once' => 1, 'store_updates.stop_in_a_row' => 3]);
     Storage::fake('local');
     Queue::fake();
     Http::preventStrayRequests();
+    $this->withoutVite();
 
     $pair = sodium_crypto_sign_keypair();
     $this->private = sodium_crypto_sign_secretkey($pair);
@@ -76,10 +80,12 @@ function storeUpdateArrive(string $version): StoreRelease
     return StoreRelease::query()->where('version', $version)->sole();
 }
 
-/** A connected store that said which version it runs. */
-function storeUpdateStore(?string $version = '1.1.0'): Website
+/** A connected store that said which version it runs; each of its own partner. */
+function storeUpdateStore(?string $version = '1.1.0', bool $auto = true): Website
 {
-    $website = Website::factory()->forAccount(websiteTestAccount())->active()->create();
+    static $made = 0;
+    // Named so that stores sort the way they were made: a push goes by name.
+    $website = Website::factory()->forAccount(websiteTestAccount())->active()->create(['name' => sprintf('Store %03d', ++$made), 'store_auto_update' => $auto]);
     [$website->credential, $website->token] = storefrontCredential($website);
 
     if ($version !== null) {
@@ -95,20 +101,49 @@ function storeUpdateCall(Website $website, string $path, array $query = [], ?arr
         $body === null ? [] : ['headers' => ['Content-Type' => 'application/json']]);
 }
 
-function storeUpdateTest(StoreRelease $release, Website $website): StoreRollout
+/**
+ * The Super Admin pushes a version to these stores, with a fresh code.
+ *
+ * @param  list<Website>  $websites
+ */
+function storeUpdatePush(StoreRelease $release, array $websites): TestResponse
 {
-    test()->actingAs(test()->admin)->post(route('admin.store-updates.test', $release->public_id), ['website' => $website->public_id, 'code' => '123456'])->assertSessionHasNoErrors();
-
-    return StoreRollout::query()->latest('id')->firstOrFail();
+    return test()->actingAs(test()->admin)->post(route('admin.store-updates.push', $release->public_id), [
+        'scope' => 'chosen', 'websites' => array_map(fn (Website $website) => $website->public_id, $websites), 'code' => '123456',
+    ]);
 }
 
-/** The store says how it went. */
-function storeUpdateSays(StoreRollout $rollout, Website $website, string $state, array $more = []): TestResponse
+function storeUpdateRelease(StoreRelease $release): TestResponse
 {
-    $update = $rollout->updates()->where('website_id', $website->id)->sole();
+    return test()->actingAs(test()->admin)->post(route('admin.store-updates.release', $release->public_id), ['code' => '123456']);
+}
+
+/** A version that has worked at a test store, released. */
+function storeUpdateReleased(string $version = '1.2.0'): StoreRelease
+{
+    $release = storeUpdateArrive($version);
+    $test = storeUpdateStore(auto: false);
+    storeUpdatePush($release, [$test])->assertSessionHasNoErrors();
+    storeUpdateSays($test, 'updated');
+    storeUpdateRelease($release)->assertSessionHasNoErrors();
+
+    return $release->refresh();
+}
+
+/** The store's newest update. */
+function storeUpdateOf(Website $website): ?StoreUpdate
+{
+    return StoreUpdate::query()->with('rollout.release')->where('website_id', $website->id)->latest('id')->first();
+}
+
+/** The store says how its newest update went. */
+function storeUpdateSays(Website $website, string $state, array $more = []): TestResponse
+{
+    $update = storeUpdateOf($website);
+    $version = $update->rollout->release->version;
 
     return storeUpdateCall($website, 'updates/report', body: [
-        'version' => $state === 'updated' ? $rollout->release->version : '1.1.0', 'php' => '8.4.1', 'target' => $rollout->release->version,
+        'version' => $state === 'updated' ? $version : '1.1.0', 'php' => '8.4.1', 'target' => $version,
         'attempt' => $update->id.'-'.$update->attempt, 'state' => $state, ...$more,
     ])->assertOk();
 }
@@ -130,7 +165,7 @@ describe('a version arriving', function () {
         storeUpdatePiece('1.2.0', 1, $sent['pieces'][1])->assertOk();
         $this->postJson('/api/store-releases/1.2.0/complete')->assertOk()->assertJsonPath('status', 'ready');
 
-        expect(StoreRelease::query()->sole())->version->toBe('1.2.0')->notes->toBe('Better cards')->pieces->toBe(2);
+        expect(StoreRelease::query()->sole())->version->toBe('1.2.0')->notes->toBe('Better cards')->pieces->toBe(2)->released_at->toBeNull();
 
         // A finished version is never changed.
         storeUpdatePiece('1.2.0', 0, 'other')->assertUnprocessable();
@@ -152,17 +187,21 @@ describe('a version arriving', function () {
         expect(StoreRelease::query()->count())->toBe(0);
     });
 
-    it('takes no piece the signed list does not name, and no older version', function () {
+    it('takes no piece the signed list does not name', function () {
         $sent = storeUpdateVersion('1.2.0');
         $this->postJson('/api/store-releases', ['manifest' => $sent['manifest'], 'signature' => $sent['signature']])->assertCreated();
 
         storeUpdatePiece('1.2.0', 0, 'something else')->assertUnprocessable();
         storeUpdatePiece('1.2.0', 9, $sent['pieces'][0])->assertUnprocessable();
         storeUpdatePiece('9.9.9', 0, $sent['pieces'][0])->assertNotFound();
-
-        $older = storeUpdateVersion('1.1.9');
-        $this->postJson('/api/store-releases', ['manifest' => $older['manifest'], 'signature' => $older['signature']])->assertUnprocessable();
         expect(Storage::disk('local')->allFiles())->toBe([]);
+    });
+
+    it('takes an older version too, so stores running it have a list of what they have', function () {
+        storeUpdateArrive('1.2.0');
+        storeUpdateArrive('1.1.0');
+
+        expect(StoreRelease::query()->orderBy('version_order')->pluck('version')->all())->toBe(['1.1.0', '1.2.0']);
     });
 });
 
@@ -181,6 +220,17 @@ describe('what stores run', function () {
         storeUpdateCall($website, 'updates', ['version' => '1.1.0'])->assertOk()->assertExactJson(['data' => null]);
         storefrontCall($website->credential, $website->token, 'connection')->assertOk();
     });
+
+    it('closes an update for a store that already runs the version, instead of asking until it counts as silent', function () {
+        $website = storeUpdateStore();
+        storeUpdatePush(storeUpdateArrive('1.2.0'), [$website]);
+
+        storeUpdateCall($website, 'updates', ['version' => '1.2.0'])->assertOk()->assertExactJson(['data' => null]);
+
+        expect(storeUpdateOf($website))->status->toBe(StoreUpdateStatus::Updated)->reason->toBe('already_there')
+            ->and(StoreInstallation::query()->where('website_id', $website->id)->value('version'))->toBe('1.2.0')
+            ->and(StoreRollout::query()->sole()->status)->toBe(RolloutStatus::Done);
+    });
 });
 
 describe('asking a store', function () {
@@ -188,8 +238,8 @@ describe('asking a store', function () {
         $website = storeUpdateStore();
         $this->mock(HostResolver::class)->shouldReceive('resolve')->andReturn(['93.184.216.34']);
         Http::fake(['*' => Http::response(['version' => '1.1.0'], 202)]);
-        $rollout = storeUpdateTest(storeUpdateArrive('1.2.0'), $website);
-        app(AskStore::class)->handle($rollout->updates()->sole());
+        storeUpdatePush(storeUpdateArrive('1.2.0'), [$website]);
+        app(AskStore::class)->handle(storeUpdateOf($website));
 
         Http::assertSent(function (ClientRequest $request) use ($website) {
             $canonical = RequestSignature::canonical('POST', '/banij/update', '', $request->header('X-Banij-Timestamp')[0], $request->header('X-Banij-Nonce')[0], '{}');
@@ -198,40 +248,89 @@ describe('asking a store', function () {
                 && $request->body() === '{}'
                 && $request->header('Authorization')[0] === RequestSignature::authorization($website->credential->key_id, RequestSignature::sign($website->token, $canonical));
         });
-        expect($rollout->updates()->sole())->asks->toBe(1)->status->toBe(StoreUpdateStatus::Asked);
+        expect(storeUpdateOf($website))->asks->toBe(1)->status->toBe(StoreUpdateStatus::Asked)->detail->toBeNull();
+    });
+
+    it('waits on the line while the store works, and asks again at once when it has more to do', function () {
+        $website = storeUpdateStore();
+        $this->mock(HostResolver::class)->shouldReceive('resolve')->andReturn(['93.184.216.34']);
+        Http::fake(['*' => Http::sequence()->push(['version' => '1.1.0', 'more' => true], 200)->push(['version' => '1.1.0'], 202)]);
+        storeUpdatePush(storeUpdateArrive('1.2.0'), [$website]);
+        Queue::fake();
+        app(AskStore::class)->handle(storeUpdateOf($website));
+
+        Http::assertSent(fn (ClientRequest $request) => $request->header('X-Banij-Wait')[0] === (string) config('store_updates.ask_wait'));
+        Queue::assertPushed(AskStoreToUpdate::class, fn (AskStoreToUpdate $job) => $job->updateId === storeUpdateOf($website)->id && $job->delay !== null);
+
+        // An older store answers at once and says nothing more: asked again on the minute, as before.
+        Queue::fake();
+        app(AskStore::class)->handle(storeUpdateOf($website));
+        Queue::assertNothingPushed();
     });
 
     it('never calls an address inside the platform\'s own network', function () {
         $website = storeUpdateStore();
         $this->mock(HostResolver::class)->shouldReceive('resolve')->andReturn(['10.0.0.5']);
         Http::fake();
-        $rollout = storeUpdateTest(storeUpdateArrive('1.2.0'), $website);
-        app(AskStore::class)->handle($rollout->updates()->sole());
+        storeUpdatePush(storeUpdateArrive('1.2.0'), [$website]);
+        app(AskStore::class)->handle(storeUpdateOf($website));
 
         Http::assertNothingSent();
-        expect($rollout->updates()->sole())->status->toBe(StoreUpdateStatus::Unreachable)->reason->toBe('no_address');
+        expect(storeUpdateOf($website))->status->toBe(StoreUpdateStatus::Unreachable)->reason->toBe('no_address');
+    });
+
+    it('moves on from a store that turns it away, so the next one need not wait', function () {
+        config(['store_updates.refused_asks' => 3, 'store_updates.asks' => 10]);
+        [$turnsAway, $next] = [storeUpdateStore(), storeUpdateStore()];
+        $this->mock(HostResolver::class)->shouldReceive('resolve')->andReturn(['93.184.216.34']);
+        Http::fake(['*' => Http::response('Forbidden', 403)]);
+        storeUpdatePush(storeUpdateArrive('1.2.0'), [$turnsAway, $next]);
+
+        foreach (range(1, 3) as $round) {
+            app(AskStore::class)->handle(storeUpdateOf($turnsAway));
+        }
+
+        expect(storeUpdateOf($turnsAway))->detail->toBe('HTTP 403')->status->toBe(StoreUpdateStatus::Asked);
+        storeUpdateAdvance();
+
+        expect(storeUpdateOf($turnsAway))->status->toBe(StoreUpdateStatus::Unreachable)->reason->toBe('turned_away')
+            ->and(storeUpdateOf($next)->status)->toBe(StoreUpdateStatus::Asked);
+    });
+
+    it('stops asking a store that goes round in circles', function () {
+        config(['store_updates.most_asks' => 3]);
+        Http::fake();
+        $website = storeUpdateStore();
+        storeUpdatePush(storeUpdateArrive('1.2.0'), [$website]);
+
+        foreach (range(1, 4) as $round) {
+            app(AskStore::class)->handle(storeUpdateOf($website));
+            $round < 4 && storeUpdateSays($website, 'working', ['step' => 'swap']);
+        }
+
+        expect(storeUpdateOf($website))->status->toBe(StoreUpdateStatus::Failed)->asks->toBe(3);
+    });
+
+    it('gives up on a store that never answers, and on one that goes silent', function () {
+        config(['store_updates.asks' => 3, 'store_updates.at_once' => 2]);
+        [$never, $silent] = [storeUpdateStore(), storeUpdateStore()];
+        storeUpdatePush(storeUpdateArrive('1.2.0'), [$never, $silent]);
+        storeUpdateOf($never)->forceFill(['asks' => 3])->save();
+        storeUpdateCall($silent, 'updates', ['version' => '1.1.0']);
+        $this->travel(46)->minutes();
+        storeUpdateAdvance();
+
+        expect(storeUpdateOf($never))->status->toBe(StoreUpdateStatus::Unreachable)->reason->toBe('no_answer')
+            ->and(storeUpdateOf($silent))->status->toBe(StoreUpdateStatus::Failed)->reason->toBe('went_silent');
     });
 });
 
-it('stops asking a store that goes round in circles', function () {
-    config(['store_updates.most_asks' => 3]);
-    Http::fake();
-    $rollout = storeUpdateTest(storeUpdateArrive('1.2.0'), $website = storeUpdateStore());
-
-    foreach (range(1, 4) as $round) {
-        app(AskStore::class)->handle($rollout->updates()->sole());
-        $round < 4 && storeUpdateSays($rollout, $website, 'working', ['step' => 'swap']);
-    }
-
-    expect($rollout->updates()->sole())->status->toBe(StoreUpdateStatus::Failed)->asks->toBe(3);
-});
-
-describe('the test store', function () {
-    it('gets the version, its pieces and the list of what it has now, and nobody else does', function () {
+describe('pushing a version', function () {
+    it('gives the chosen store the version, its pieces and the list of what it has now, and nobody else', function () {
         storeUpdateArrive('1.1.0');
         $release = storeUpdateArrive('1.2.0');
         [$website, $other] = [storeUpdateStore(), storeUpdateStore()];
-        $rollout = storeUpdateTest($release, $website);
+        storeUpdatePush($release, [$website])->assertSessionHasNoErrors()->assertInertiaFlash('toast.type', 'success');
         Queue::assertPushed(AskStoreToUpdate::class);
 
         $told = storeUpdateCall($website, 'updates', ['version' => '1.1.0'])->assertOk()
@@ -246,124 +345,121 @@ describe('the test store', function () {
         storeUpdateCall($other, 'updates', ['version' => '1.1.0'])->assertExactJson(['data' => null]);
         storeUpdateCall($other, 'updates/1.2.0/chunks/0')->assertNotFound();
 
-        storeUpdateSays($rollout, $website, 'working', ['step' => 'download']);
-        expect($rollout->updates()->sole())->status->toBe(StoreUpdateStatus::Working)->step->toBe('download');
+        storeUpdateSays($website, 'working', ['step' => 'download']);
+        expect(storeUpdateOf($website))->status->toBe(StoreUpdateStatus::Working)->step->toBe('download');
 
         // Only a store that really runs it has it; another try's answer is not this one's.
-        storeUpdateSays($rollout, $website, 'updated', ['version' => '1.1.0']);
-        storeUpdateSays($rollout, $website, 'updated', ['attempt' => '0-9']);
-        expect($rollout->updates()->sole()->status)->toBe(StoreUpdateStatus::Working);
+        storeUpdateSays($website, 'updated', ['version' => '1.1.0']);
+        storeUpdateSays($website, 'updated', ['attempt' => '0-9']);
+        expect(storeUpdateOf($website)->status)->toBe(StoreUpdateStatus::Working);
 
-        storeUpdateSays($rollout, $website, 'updated');
-        expect($rollout->updates()->sole()->status)->toBe(StoreUpdateStatus::Updated)
-            ->and(StoreInstallation::query()->where('website_id', $website->id)->value('version'))->toBe('1.2.0');
+        storeUpdateSays($website, 'updated');
+        expect(storeUpdateOf($website)->status)->toBe(StoreUpdateStatus::Updated)
+            ->and(StoreInstallation::query()->where('website_id', $website->id)->value('version'))->toBe('1.2.0')
+            ->and(StoreRollout::query()->sole())->status->toBe(RolloutStatus::Done)->kind->toBe(StoreRollout::PUSH);
         storeUpdateCall($website, 'updates', ['version' => '1.2.0'])->assertExactJson(['data' => null]);
     });
 
-    it('is chosen by a Super Admin with a fresh code, and only one version goes out at a time', function () {
+    it('is for a Super Admin with a fresh code', function () {
         $release = storeUpdateArrive('1.2.0');
         $website = storeUpdateStore();
-        $url = route('admin.store-updates.test', $release->public_id);
+        $url = route('admin.store-updates.push', $release->public_id);
+        $body = ['scope' => 'chosen', 'websites' => [$website->public_id]];
 
-        $this->post($url, ['website' => $website->public_id, 'code' => '123456'])->assertRedirect();
-        $this->actingAs(testPlatformStaff(PlatformRole::Admin))->post($url, ['website' => $website->public_id, 'code' => '123456'])->assertForbidden();
-        $this->actingAs($website->businessAccount->owner)->post($url, ['website' => $website->public_id, 'code' => '123456'])->assertForbidden();
-        $this->actingAs($this->admin)->post($url, ['website' => $website->public_id])->assertSessionHasErrors('code');
-        $this->post($url, ['website' => $website->public_id, 'code' => '000000'])->assertSessionHasErrors('code');
+        $this->actingAs(testPlatformStaff(PlatformRole::Admin))->post($url, [...$body, 'code' => '123456'])->assertForbidden();
+        $this->actingAs($website->businessAccount->owner)->post($url, [...$body, 'code' => '123456'])->assertForbidden();
+        $this->actingAs($this->admin)->post($url, $body)->assertSessionHasErrors('code');
+        $this->post($url, [...$body, 'code' => '000000'])->assertSessionHasErrors('code');
+        $this->post($url, ['scope' => 'chosen', 'code' => '123456'])->assertSessionHasErrors('websites');
         expect(StoreRollout::query()->count())->toBe(0);
 
-        storeUpdateTest($release, $website);
-        $this->post($url, ['website' => storeUpdateStore()->public_id, 'code' => '123456'])->assertSessionHasErrors('action');
-        expect(AuditLog::query()->where('action', 'store_update.test_started')->count())->toBe(1);
+        storeUpdatePush($release, [$website])->assertSessionHasNoErrors();
+        expect(AuditLog::query()->where('action', 'store_update.pushed')->count())->toBe(1);
     });
 
-    it('must be a connected store with the updater and an older version', function (?string $version) {
+    it('leaves out a store that has it, one already updating, and one without the updater — and goes one by one across pushes', function () {
         $release = storeUpdateArrive('1.2.0');
-        $website = storeUpdateStore($version);
-        $this->actingAs($this->admin)->post(route('admin.store-updates.test', $release->public_id), ['website' => $website->public_id, 'code' => '123456'])->assertSessionHasErrors('action');
-        expect(StoreRollout::query()->count())->toBe(0);
-    })->with(['no updater' => [null], 'has it' => ['1.2.0'], 'newer' => ['1.3.0']]);
-});
+        [$busy, $behind, $current, $without] = [storeUpdateStore(), storeUpdateStore(), storeUpdateStore('1.2.0'), storeUpdateStore(null)];
 
-describe('every store', function () {
-    beforeEach(function () {
-        config(['store_updates.groups' => [2, 2], 'store_updates.waits' => [60, 180]]);
-        $this->test = storeUpdateStore();
-        $this->stores = [storeUpdateStore(), storeUpdateStore(), storeUpdateStore(), storeUpdateStore(), storeUpdateStore()];
-        $this->without = storeUpdateStore(null);
-        $this->has = storeUpdateStore('1.2.0');
-        $this->rollout = storeUpdateTest(storeUpdateArrive('1.2.0'), $this->test);
-        $this->send = fn () => $this->actingAs($this->admin)->post(route('admin.store-updates.send', $this->rollout->public_id), ['code' => '123456']);
-        $this->status = fn (Website $website) => $this->rollout->updates()->where('website_id', $website->id)->value('status');
+        storeUpdatePush($release, [$busy])->assertSessionHasNoErrors();
+        storeUpdatePush($release, [$busy, $behind, $current, $without])->assertSessionHasNoErrors()->assertStatus(302);
+
+        [$first, $second] = StoreRollout::query()->orderBy('id')->get();
+        expect($first->updates()->count())->toBe(1)
+            ->and($second->updates()->pluck('website_id')->sort()->values()->all())->toBe(collect([$behind->id, $without->id])->sort()->values()->all())
+            ->and(storeUpdateOf($without))->status->toBe(StoreUpdateStatus::Manual)->reason->toBe('no_updater')
+            // Only one store at work at a time, whichever push it came from.
+            ->and(storeUpdateOf($busy)->status)->toBe(StoreUpdateStatus::Asked)
+            ->and(storeUpdateOf($behind)->status)->toBe(StoreUpdateStatus::Waiting);
+
+        storeUpdateSays($busy, 'updated');
+        expect(storeUpdateOf($behind)->status)->toBe(StoreUpdateStatus::Asked);
+
+        // Nothing to do at all is refused, not an empty push.
+        storeUpdatePush($release, [$current])->assertSessionHasErrors('action');
+        storeUpdatePush($release, [$behind])->assertSessionHasErrors('action');
+        expect(StoreRollout::query()->count())->toBe(2);
     });
 
-    it('waits for the test store, then goes group by group, each after a quiet time', function () {
-        ($this->send)()->assertSessionHasErrors('action');
-        storeUpdateSays($this->rollout, $this->test, 'updated');
-        $this->actingAs($this->admin)->post(route('admin.store-updates.send', $this->rollout->public_id), ['code' => '000000'])->assertSessionHasErrors('code');
-        ($this->send)()->assertSessionHasNoErrors();
+    it('can go to every store that is behind', function () {
+        $release = storeUpdateArrive('1.2.0');
+        $stores = [storeUpdateStore(), storeUpdateStore(), storeUpdateStore('1.2.0')];
 
-        expect($this->rollout->refresh()->status)->toBe(RolloutStatus::Running)
-            ->and($this->rollout->updates()->orderBy('id')->pluck('group_number')->all())->toBe([0, 1, 1, 2, 2, 3, 3])
-            ->and(($this->status)($this->stores[0]))->toBe(StoreUpdateStatus::Asked)
-            ->and(($this->status)($this->stores[2]))->toBe(StoreUpdateStatus::Waiting)
-            ->and(($this->status)($this->without))->toBe(StoreUpdateStatus::Manual)
-            ->and($this->rollout->updates()->where('website_id', $this->has->id)->exists())->toBeFalse();
+        $this->actingAs($this->admin)->post(route('admin.store-updates.push', $release->public_id), ['scope' => 'behind', 'code' => '123456'])->assertSessionHasNoErrors();
 
-        storeUpdateSays($this->rollout, $this->stores[0], 'updated');
-        storeUpdateAdvance();
-        $this->travel(2)->hours();
-        storeUpdateAdvance();
-        // One store of the group is still at it.
-        expect($this->rollout->refresh()->current_group)->toBe(1);
-
-        storeUpdateSays($this->rollout, $this->stores[1], 'updated');
-        $this->travel(59)->minutes();
-        storeUpdateAdvance();
-        expect($this->rollout->refresh()->current_group)->toBe(1);
-        $this->travel(2)->minutes();
-        storeUpdateAdvance();
-        expect($this->rollout->refresh()->current_group)->toBe(2)->and(($this->status)($this->stores[2]))->toBe(StoreUpdateStatus::Asked);
-
-        storeUpdateSays($this->rollout, $this->stores[2], 'updated');
-        storeUpdateSays($this->rollout, $this->stores[3], 'skipped', ['reason' => 'changed_files', 'detail' => 'app/Mine.php']);
-        $this->travel(181)->minutes();
-        storeUpdateAdvance();
-        storeUpdateSays($this->rollout, $this->stores[4], 'updated');
-        storeUpdateAdvance();
-
-        expect($this->rollout->refresh()->status)->toBe(RolloutStatus::Done)
-            ->and($this->rollout->updates()->where('status', StoreUpdateStatus::Updated)->count())->toBe(5);
+        expect(StoreUpdate::query()->pluck('website_id')->sort()->values()->all())->toBe([$stores[0]->id, $stores[1]->id]);
     });
 
-    it('stops by itself when stores have trouble, and those at work still finish', function () {
-        storeUpdateSays($this->rollout, $this->test, 'updated');
-        ($this->send)();
-        $this->travel(1)->minutes();
-        storeUpdateSays($this->rollout, $this->stores[0], 'rolled_back', ['reason' => 'pages', 'detail' => '/']);
-        storeUpdateAdvance();
-        expect($this->rollout->refresh()->status)->toBe(RolloutStatus::Running);
-        storeUpdateSays($this->rollout, $this->stores[1], 'failed', ['reason' => 'fault']);
-        storeUpdateAdvance();
+    it('stops by itself when stores in a row have trouble, and another push carries on', function () {
+        $release = storeUpdateArrive('1.2.0');
+        $stores = [storeUpdateStore(), storeUpdateStore(), storeUpdateStore(), storeUpdateStore(), storeUpdateStore(), storeUpdateStore()];
+        storeUpdatePush($release, array_slice($stores, 0, 5));
+        storeUpdatePush($release, [$stores[5]]);
+        $rollout = StoreRollout::query()->orderBy('id')->firstOrFail();
 
-        expect($this->rollout->refresh()->status)->toBe(RolloutStatus::Stopped);
+        storeUpdateSays($stores[0], 'failed', ['reason' => 'fault']);
+        storeUpdateSays($stores[1], 'updated');
+        storeUpdateSays($stores[2], 'rolled_back', ['reason' => 'pages', 'detail' => '/']);
+        storeUpdateSays($stores[3], 'failed', ['reason' => 'fault']);
+        // Trouble, but not three in a row.
+        expect($rollout->refresh()->status)->toBe(RolloutStatus::Running)
+            ->and(storeUpdateOf($stores[5])->status)->toBe(StoreUpdateStatus::Waiting);
+
+        storeUpdateSays($stores[4], 'failed', ['reason' => 'fault']);
+
+        expect($rollout->refresh())->status->toBe(RolloutStatus::Stopped)->stopped_because->toBe('trouble')
+            // The other push's store is not this one's trouble.
+            ->and(storeUpdateOf($stores[5])->status)->toBe(StoreUpdateStatus::Asked);
+    });
+
+    it('carries a stopped push on only with a code, and counts trouble afresh', function () {
+        $stores = [storeUpdateStore(), storeUpdateStore(), storeUpdateStore(), storeUpdateStore()];
+        storeUpdatePush(storeUpdateArrive('1.2.0'), $stores);
+        $rollout = StoreRollout::query()->sole();
+
+        foreach (array_slice($stores, 0, 3) as $website) {
+            storeUpdateSays($website, 'failed', ['reason' => 'fault']);
+        }
+
+        expect($rollout->refresh()->status)->toBe(RolloutStatus::Stopped);
         $this->travel(5)->hours();
         storeUpdateAdvance();
-        expect(($this->status)($this->stores[2]))->toBe(StoreUpdateStatus::Waiting);
+        expect(storeUpdateOf($stores[3])->status)->toBe(StoreUpdateStatus::Waiting);
 
-        // Carrying on is a decision, with a code.
-        $url = route('admin.store-updates.change', $this->rollout->public_id);
+        $url = route('admin.store-updates.change', $rollout->public_id);
         $this->post($url, ['action' => 'resume'])->assertSessionHasErrors('code');
         $this->post($url, ['action' => 'resume', 'code' => '123456'])->assertSessionHasNoErrors();
-        storeUpdateAdvance();
-        expect($this->rollout->refresh()->status)->toBe(RolloutStatus::Running)->and(($this->status)($this->stores[2]))->toBe(StoreUpdateStatus::Asked);
+
+        expect($rollout->refresh()->status)->toBe(RolloutStatus::Running)
+            ->and(storeUpdateOf($stores[3])->status)->toBe(StoreUpdateStatus::Asked);
     });
 
     it('can be paused and ended at once, without leaving a store half way', function () {
-        storeUpdateSays($this->rollout, $this->test, 'updated');
-        ($this->send)();
-        storeUpdateCall($this->stores[0], 'updates', ['version' => '1.1.0']);
-        $url = route('admin.store-updates.change', $this->rollout->public_id);
+        [$first, $second] = [storeUpdateStore(), storeUpdateStore()];
+        storeUpdatePush(storeUpdateArrive('1.2.0'), [$first, $second]);
+        $rollout = StoreRollout::query()->sole();
+        storeUpdateCall($first, 'updates', ['version' => '1.1.0']);
+        $url = route('admin.store-updates.change', $rollout->public_id);
         $this->post($url, ['action' => 'pause'])->assertSessionHasNoErrors();
 
         // The one at work is still told what to do; the one that has not begun is not asked.
@@ -371,124 +467,281 @@ describe('every store', function () {
         $this->travel(2)->minutes();
         storeUpdateAdvance();
         Queue::assertPushed(AskStoreToUpdate::class, 1);
-        storeUpdateCall($this->stores[0], 'updates', ['version' => '1.1.0'])->assertJsonPath('data.action', 'install');
+        storeUpdateCall($first, 'updates', ['version' => '1.1.0'])->assertJsonPath('data.action', 'install');
 
         $this->post($url, ['action' => 'end'])->assertSessionHasErrors('action');
-        storeUpdateSays($this->rollout, $this->stores[0], 'updated');
+        storeUpdateSays($first, 'updated');
         $this->post($url, ['action' => 'end'])->assertSessionHasNoErrors();
 
-        expect($this->rollout->refresh()->status)->toBe(RolloutStatus::Cancelled)
-            ->and(($this->status)($this->stores[1]))->toBe(StoreUpdateStatus::Skipped)
-            ->and(($this->status)($this->stores[0]))->toBe(StoreUpdateStatus::Updated);
-        storeUpdateCall($this->stores[1], 'updates', ['version' => '1.1.0'])->assertExactJson(['data' => null]);
+        expect($rollout->refresh()->status)->toBe(RolloutStatus::Cancelled)
+            ->and(storeUpdateOf($second)->status)->toBe(StoreUpdateStatus::Skipped)
+            ->and(storeUpdateOf($first)->status)->toBe(StoreUpdateStatus::Updated);
+        storeUpdateCall($second, 'updates', ['version' => '1.1.0'])->assertExactJson(['data' => null]);
     });
 
     it('takes one store, or all of them, back to what they had', function () {
-        storeUpdateSays($this->rollout, $this->test, 'updated');
-        ($this->send)();
-        storeUpdateCall($this->stores[0], 'updates', ['version' => '1.1.0']);
-        storeUpdateSays($this->rollout, $this->stores[0], 'updated');
-        storeUpdateSays($this->rollout, $this->stores[1], 'updated');
+        [$first, $second] = [storeUpdateStore(), storeUpdateStore()];
+        storeUpdatePush(storeUpdateArrive('1.2.0'), [$first, $second]);
+        $rollout = StoreRollout::query()->sole();
+        storeUpdateSays($first, 'updated');
+        storeUpdateSays($second, 'updated');
+        expect($rollout->refresh()->status)->toBe(RolloutStatus::Done);
 
-        $one = $this->rollout->updates()->where('website_id', $this->stores[0]->id)->sole();
+        $one = storeUpdateOf($first);
         $this->post(route('admin.store-updates.store', $one->id), ['action' => 'go_back'])->assertSessionHasErrors('code');
         $this->post(route('admin.store-updates.store', $one->id), ['action' => 'go_back', 'code' => '123456'])->assertSessionHasNoErrors();
-        $one->forceFill(['status' => StoreUpdateStatus::Asked])->save();
-        storeUpdateCall($this->stores[0], 'updates', ['version' => '1.2.0'])->assertJsonPath('data', ['action' => 'rollback', 'version' => '1.1.0']);
-        storeUpdateCall($this->stores[0], 'updates/report', body: ['version' => '1.1.0', 'state' => 'rolled_back', 'reason' => 'asked'])->assertOk();
-        expect($one->refresh())->status->toBe(StoreUpdateStatus::RolledBack)->reason->toBe('asked');
+        storeUpdateCall($first, 'updates', ['version' => '1.2.0'])->assertJsonPath('data', ['action' => 'rollback', 'version' => '1.1.0']);
+        storeUpdateCall($first, 'updates/report', body: ['version' => '1.1.0', 'state' => 'rolled_back', 'reason' => 'asked'])->assertOk();
+        expect($one->refresh())->status->toBe(StoreUpdateStatus::RolledBack)->reason->toBe('asked')
+            // Going back on request is not trouble.
+            ->and($rollout->refresh()->status)->toBe(RolloutStatus::Done);
 
-        // Going back on request is not trouble.
-        storeUpdateAdvance();
-        expect($this->rollout->refresh()->status)->toBe(RolloutStatus::Running);
+        $this->post(route('admin.store-updates.change', $rollout->public_id), ['action' => 'go_back', 'code' => '123456'])->assertSessionHasNoErrors();
+        expect($rollout->refresh()->status)->toBe(RolloutStatus::GoingBack);
 
-        $this->post(route('admin.store-updates.change', $this->rollout->public_id), ['action' => 'go_back', 'code' => '123456'])->assertSessionHasNoErrors();
-        expect($this->rollout->refresh()->status)->toBe(RolloutStatus::GoingBack);
+        storeUpdateCall($second, 'updates', ['version' => '1.2.0'])->assertJsonPath('data.action', 'rollback');
+        storeUpdateCall($second, 'updates/report', body: ['version' => '1.1.0', 'state' => 'rolled_back', 'reason' => 'asked']);
 
-        foreach ([$this->test, $this->stores[1]] as $website) {
-            storeUpdateCall($website, 'updates', ['version' => '1.2.0'])->assertJsonPath('data.action', 'rollback');
-            storeUpdateCall($website, 'updates/report', body: ['version' => '1.1.0', 'state' => 'rolled_back', 'reason' => 'asked']);
-        }
-
-        storeUpdateAdvance();
-        expect($this->rollout->refresh()->status)->toBe(RolloutStatus::WentBack);
+        expect($rollout->refresh()->status)->toBe(RolloutStatus::WentBack);
     });
 
     it('tries a store again as a new try', function () {
-        storeUpdateSays($this->rollout, $this->test, 'failed', ['reason' => 'fault']);
-        $update = $this->rollout->updates()->sole();
+        $website = storeUpdateStore();
+        storeUpdatePush(storeUpdateArrive('1.2.0'), [$website]);
+        storeUpdateSays($website, 'failed', ['reason' => 'fault']);
+        $update = storeUpdateOf($website);
         $this->post(route('admin.store-updates.store', $update->id), ['action' => 'try_again', 'code' => '123456'])->assertSessionHasNoErrors();
 
-        expect($update->refresh())->attempt->toBe(2)->reason->toBeNull();
-        $update->forceFill(['status' => StoreUpdateStatus::Asked])->save();
-        storeUpdateCall($this->test, 'updates/report', body: ['version' => '1.1.0', 'target' => '1.2.0', 'attempt' => $update->id.'-1', 'state' => 'failed']);
+        expect($update->refresh())->attempt->toBe(2)->reason->toBeNull()->status->toBe(StoreUpdateStatus::Asked);
+        storeUpdateCall($website, 'updates/report', body: ['version' => '1.1.0', 'target' => '1.2.0', 'attempt' => $update->id.'-1', 'state' => 'failed']);
         expect($update->refresh()->status)->toBe(StoreUpdateStatus::Asked);
     });
+});
 
-    it('gives up on a store that never answers, and on one that goes silent', function () {
-        config(['store_updates.asks' => 3]);
-        storeUpdateSays($this->rollout, $this->test, 'updated');
-        ($this->send)();
-        $this->rollout->updates()->where('website_id', $this->stores[0]->id)->update(['asks' => 3]);
-        storeUpdateCall($this->stores[1], 'updates', ['version' => '1.1.0']);
-        $this->travel(46)->minutes();
-        storeUpdateAdvance();
+describe('releasing a version', function () {
+    it('is refused until the version has worked somewhere', function () {
+        $release = storeUpdateArrive('1.2.0');
+        storeUpdateStore();
 
-        expect(($this->status)($this->stores[0]))->toBe(StoreUpdateStatus::Unreachable)
-            ->and(($this->status)($this->stores[1]))->toBe(StoreUpdateStatus::Failed)
-            // One silent store is not the version's fault yet.
-            ->and($this->rollout->refresh()->status)->toBe(RolloutStatus::Running);
+        $this->actingAs($this->admin)->post(route('admin.store-updates.release', $release->public_id))->assertSessionHasErrors('code');
+        storeUpdateRelease($release)->assertSessionHasErrors('action');
+        expect($release->refresh()->released_at)->toBeNull();
     });
 
-    it('works only so many stores at once', function () {
-        config(['store_updates.groups' => [5, 0], 'store_updates.at_once' => 2]);
-        storeUpdateSays($this->rollout, $this->test, 'updated');
-        ($this->send)();
+    it('updates every store that updates by itself, one by one, and offers it to the rest', function () {
+        $release = storeUpdateArrive('1.2.0');
+        [$test, $first, $second, $manual, $without] = [storeUpdateStore(auto: false), storeUpdateStore(), storeUpdateStore(), storeUpdateStore(auto: false), storeUpdateStore(null)];
+        storeUpdatePush($release, [$test]);
+        storeUpdateSays($test, 'updated');
 
-        expect($this->rollout->updates()->where('status', StoreUpdateStatus::Asked)->count())->toBe(2);
-        storeUpdateSays($this->rollout, $this->stores[0], 'updated');
-        storeUpdateAdvance();
-        expect($this->rollout->updates()->where('status', StoreUpdateStatus::Asked)->count())->toBe(2);
+        storeUpdateRelease($release)->assertSessionHasNoErrors()->assertInertiaFlash('toast.type', 'success');
+
+        $rollout = StoreRollout::query()->where('kind', StoreRollout::RELEASE)->sole();
+        expect($release->refresh())->released_at->not->toBeNull()->released_by->toBe($this->admin->id)
+            ->and($rollout->updates()->pluck('website_id')->sort()->values()->all())->toBe([$first->id, $second->id])
+            ->and(storeUpdateOf($first)->status)->toBe(StoreUpdateStatus::Asked)
+            ->and(storeUpdateOf($second)->status)->toBe(StoreUpdateStatus::Waiting)
+            ->and(storeUpdateOf($manual))->toBeNull()
+            ->and(storeUpdateOf($without))->toBeNull()
+            ->and(AuditLog::query()->where('action', 'store_update.released')->count())->toBe(1);
+
+        // The partner who chose to update by hand sees it offered.
+        $this->actingAs($manual->businessAccount->owner)->get(route('websites.show', $manual->public_id))->assertOk()
+            ->assertInertia(fn (Assert $page) => $page
+                ->where('store_version.version', '1.1.0')->where('store_version.newest.version', '1.2.0')
+                ->where('store_version.update_available', true)->where('store_version.can_update', true)
+                ->where('store_version.auto_update', false));
+
+        storeUpdateSays($first, 'updated');
+        expect(storeUpdateOf($second)->status)->toBe(StoreUpdateStatus::Asked);
+        storeUpdateSays($second, 'failed', ['reason' => 'fault']);
+        expect($rollout->refresh()->status)->toBe(RolloutStatus::Done);
+
+        // A store that had its go is never put in again by itself.
+        app(AdvanceStoreRollout::class)->tick();
+        expect(StoreUpdate::query()->where('website_id', $second->id)->count())->toBe(1);
+
+        // Turned on, a store that is behind joins straight away.
+        $this->actingAs($this->admin)->post(route('admin.store-updates.auto-update'), ['enabled' => true, 'websites' => [$manual->public_id]])->assertSessionHasNoErrors();
+        expect($manual->refresh()->store_auto_update)->toBeTrue()
+            ->and(storeUpdateOf($manual))->status->toBe(StoreUpdateStatus::Asked)
+            ->and(storeUpdateOf($manual)->rollout->kind)->toBe(StoreRollout::RELEASE);
+    });
+
+    it('picks up a store that comes along later, at the scheduler\'s next look', function () {
+        storeUpdateReleased();
+        $late = storeUpdateStore();
+
+        app(AdvanceStoreRollout::class)->tick();
+
+        expect(storeUpdateOf($late)->status)->toBe(StoreUpdateStatus::Asked)
+            ->and(Cache::get(AdvanceStoreRollout::SCHEDULER_SEEN))->not->toBeNull();
+    });
+
+    it('is taken back when its sending is ended', function () {
+        $release = storeUpdateArrive('1.2.0');
+        [$test, $auto, $manual] = [storeUpdateStore(auto: false), storeUpdateStore(), storeUpdateStore(auto: false)];
+        storeUpdatePush($release, [$test]);
+        storeUpdateSays($test, 'updated');
+        storeUpdateRelease($release);
+        storeUpdateRelease($release)->assertSessionHasErrors('action');
+
+        $rollout = StoreRollout::query()->where('kind', StoreRollout::RELEASE)->sole();
+        $this->post(route('admin.store-updates.change', $rollout->public_id), ['action' => 'end'])->assertSessionHasNoErrors();
+
+        expect($release->refresh()->released_at)->toBeNull()
+            ->and(storeUpdateOf($auto)->status)->toBe(StoreUpdateStatus::Skipped);
+        $this->actingAs($manual->businessAccount->owner)->post(route('websites.store-update', $manual->public_id))->assertSessionHasErrors('store_update');
+
+        // Nothing goes in by itself while it is not released.
+        app(AdvanceStoreRollout::class)->tick();
+        expect(StoreUpdate::query()->whereIn('status', [StoreUpdateStatus::Waiting, StoreUpdateStatus::Asked])->count())->toBe(0);
+    });
+});
+
+describe('a partner and their own store', function () {
+    it('updates to the released version now, without waiting behind other stores', function () {
+        $release = storeUpdateArrive('1.2.0');
+        $mine = storeUpdateStore(auto: false);
+        $owner = $mine->businessAccount->owner;
+
+        // Nothing released yet: a version being tried is never offered.
+        $this->actingAs($owner)->post(route('websites.store-update', $mine->public_id))->assertSessionHasErrors('store_update');
+
+        [$test, $busy, $waiting] = [storeUpdateStore(auto: false), storeUpdateStore(auto: false), storeUpdateStore(auto: false)];
+        storeUpdatePush($release, [$test]);
+        storeUpdateSays($test, 'updated');
+        storeUpdateRelease($release);
+        storeUpdatePush($release, [$busy, $waiting]);
+        expect(storeUpdateOf($waiting)->status)->toBe(StoreUpdateStatus::Waiting);
+
+        $this->actingAs($owner)->post(route('websites.store-update', $mine->public_id))->assertSessionHasNoErrors()->assertInertiaFlash('toast.type', 'success');
+
+        expect(storeUpdateOf($mine))->status->toBe(StoreUpdateStatus::Asked)
+            ->and(storeUpdateOf($mine)->rollout->kind)->toBe(StoreRollout::PARTNER)
+            ->and(AuditLog::query()->where('action', 'store_update.partner_update')->where('actor_id', $owner->id)->count())->toBe(1);
+
+        $this->post(route('websites.store-update', $mine->public_id))->assertSessionHasErrors('store_update');
+
+        // Its trouble does not stop anybody else.
+        storeUpdateSays($mine, 'failed', ['reason' => 'fault']);
+        expect(storeUpdateOf($mine)->rollout->status)->toBe(RolloutStatus::Done);
+    });
+
+    it('is refused for a store that has it, and for somebody else\'s store', function () {
+        storeUpdateReleased();
+        $mine = storeUpdateStore('1.2.0');
+        $theirs = storeUpdateStore();
+
+        $this->actingAs($mine->businessAccount->owner)->post(route('websites.store-update', $mine->public_id))->assertSessionHasErrors('store_update');
+        $this->post(route('websites.store-update', $theirs->public_id))->assertNotFound();
+        $this->put(route('websites.store-update.auto', $theirs->public_id), ['enabled' => false])->assertNotFound();
+
+        expect(storeUpdateOf($theirs))->toBeNull()->and($theirs->refresh()->store_auto_update)->toBeTrue();
+    });
+
+    it('chooses whether new versions go in by themselves', function () {
+        $mine = storeUpdateStore();
+        $owner = $mine->businessAccount->owner;
+
+        $this->actingAs($owner)->put(route('websites.store-update.auto', $mine->public_id), ['enabled' => false])->assertSessionHasNoErrors();
+        expect($mine->refresh()->store_auto_update)->toBeFalse()
+            ->and(AuditLog::query()->where('action', 'store_update.auto_off')->count())->toBe(1);
+
+        storeUpdateReleased();
+        expect(storeUpdateOf($mine))->toBeNull();
+
+        $this->actingAs($owner)->put(route('websites.store-update.auto', $mine->public_id), ['enabled' => true])->assertSessionHasNoErrors();
+        expect($mine->refresh()->store_auto_update)->toBeTrue()
+            ->and(storeUpdateOf($mine)->status)->toBe(StoreUpdateStatus::Asked);
+    });
+
+    it('may ask only so often', function () {
+        $mine = storeUpdateStore();
+        $this->actingAs($mine->businessAccount->owner);
+
+        foreach (range(1, (int) config('store_updates.partner_per_hour')) as $try) {
+            $this->post(route('websites.store-update', $mine->public_id))->assertRedirect();
+        }
+
+        $this->post(route('websites.store-update', $mine->public_id))->assertTooManyRequests();
     });
 });
 
 it('never hands out a version that was taken back', function () {
     $release = storeUpdateArrive('1.2.0');
     $website = storeUpdateStore();
-    $rollout = storeUpdateTest($release, $website);
+    storeUpdatePush($release, [$website]);
+    $rollout = StoreRollout::query()->sole();
     $withdraw = route('admin.store-updates.withdraw', $release->public_id);
     $this->post($withdraw)->assertSessionHasErrors('action');
 
     $this->post(route('admin.store-updates.change', $rollout->public_id), ['action' => 'end'])->assertSessionHasNoErrors();
     $this->post($withdraw)->assertSessionHasNoErrors();
-    $this->post(route('admin.store-updates.test', $release->public_id), ['website' => $website->public_id, 'code' => '123456'])->assertSessionHasErrors('action');
+    storeUpdatePush($release, [$website])->assertSessionHasErrors('action');
 
     // Even if a row were left over.
-    $rollout->forceFill(['status' => RolloutStatus::Testing])->save();
+    $rollout->forceFill(['status' => RolloutStatus::Running])->save();
     $rollout->updates()->update(['status' => StoreUpdateStatus::Asked, 'finished_at' => null]);
     expect(app(HearFromStore::class)->current($website))->toBeNull();
 });
 
-it('shows staff the page, and only the Super Admin the buttons', function () {
-    storeUpdateArrive('1.2.0');
-    $website = storeUpdateStore();
-    storeUpdateStore(null);
-    $url = route('admin.store-updates.index');
+describe('the page', function () {
+    it('shows staff the stores and versions, and only the Super Admin the buttons', function () {
+        $release = storeUpdateArrive('1.2.0');
+        $website = storeUpdateStore();
+        storeUpdateStore(null);
+        storeUpdateStore('1.2.0', auto: false);
+        $url = route('admin.store-updates.index');
 
-    $this->actingAs($this->admin)->get($url)->assertOk()->assertInertia(fn (Assert $page) => $page
-        ->component('admin/store-updates/index', false)
-        ->where('set_up', true)->where('release.version', '1.2.0')->where('rollout', null)
-        ->where('counts', ['stores' => 2, 'ready' => 1, 'without_updater' => 1])
-        ->has('stores.data', 2)->has('test_stores', 1)->where('can.manage', true));
+        $this->actingAs($this->admin)->get($url)->assertOk()->assertInertia(fn (Assert $page) => $page
+            ->component('admin/store-updates/index', false)
+            ->where('set_up', true)->where('newest.version', '1.2.0')->where('newest.tried', true)
+            ->where('newest.behind', 1)->where('newest.auto', 1)->where('newest.can_release', true)->where('released', null)
+            ->where('rollouts.open', [])
+            ->where('counts', ['stores' => 3, 'current' => 1, 'behind' => 1, 'without_updater' => 1, 'auto_off' => 1])
+            ->has('stores.data', 3)->where('can.manage', true)
+            // What was signed stays off the page.
+            ->missing('newest.manifest'));
 
-    $rollout = storeUpdateTest(StoreRelease::query()->sole(), $website);
-    storeUpdateSays($rollout, $website, 'skipped', ['reason' => 'changed_files', 'detail' => 'app/Mine.php']);
-    $this->get($url.'?status=skipped')->assertInertia(fn (Assert $page) => $page
-        ->has('stores.data', 1)->where('stores.data.0.update.reason', __('store_updates.reasons.changed_files'))
-        ->where('stores.data.0.update.can_try_again', true)->where('rollout.is_open', true)
-        // What was signed stays off the page.
-        ->missing('release.manifest'));
+        storeUpdatePush($release, [$website]);
+        storeUpdateSays($website, 'skipped', ['reason' => 'changed_files', 'detail' => 'app/Mine.php']);
+        $this->get($url.'?show=trouble')->assertInertia(fn (Assert $page) => $page
+            ->has('stores.data', 1)->where('stores.data.0.update.reason', __('store_updates.reasons.changed_files'))
+            ->where('stores.data.0.update.can_try_again', true)->where('stores.data.0.update.kind', 'push')
+            ->has('rollouts.recent', 1));
+        $this->get($url.'?show=auto_off')->assertInertia(fn (Assert $page) => $page->has('stores.data', 1));
 
-    $this->actingAs(testPlatformStaff(PlatformRole::Admin))->get($url)->assertOk()->assertInertia(fn (Assert $page) => $page->where('can.manage', false));
-    $this->actingAs($website->businessAccount->owner)->get($url)->assertForbidden();
+        $this->actingAs(testPlatformStaff(PlatformRole::Admin))->get($url)->assertOk()->assertInertia(fn (Assert $page) => $page->where('can.manage', false));
+        $this->actingAs($website->businessAccount->owner)->get($url)->assertForbidden();
+    });
+
+    it('says when the scheduler or the queue worker is not doing its part', function () {
+        $this->mock(HostResolver::class)->shouldReceive('resolve')->andReturn(['93.184.216.34']);
+        Http::fake(['*' => Http::response(['version' => '1.1.0'], 202)]);
+        storeUpdatePush(storeUpdateArrive('1.2.0'), [storeUpdateStore()]);
+        $url = route('admin.store-updates.index');
+
+        $this->actingAs($this->admin)->get($url)->assertInertia(fn (Assert $page) => $page
+            ->where('health.scheduler_quiet', false)->where('health.worker_quiet', false));
+
+        $this->travel(5)->minutes();
+        $this->get($url)->assertInertia(fn (Assert $page) => $page
+            ->where('health.scheduler_quiet', true)->where('health.worker_quiet', true));
+
+        app(AdvanceStoreRollout::class)->tick();
+        app(AskStore::class)->handle(StoreUpdate::query()->sole());
+        $this->get($url)->assertInertia(fn (Assert $page) => $page
+            ->where('health.scheduler_quiet', false)->where('health.worker_quiet', false)->whereType('health.worker_seen', 'string'));
+    });
+
+    it('lets only the Super Admin switch automatic updates for stores', function () {
+        $website = storeUpdateStore();
+        $url = route('admin.store-updates.auto-update');
+
+        $this->actingAs(testPlatformStaff(PlatformRole::Admin))->post($url, ['enabled' => false, 'websites' => [$website->public_id]])->assertForbidden();
+        $this->actingAs($this->admin)->post($url, ['enabled' => false, 'websites' => [$website->public_id]])->assertSessionHasNoErrors();
+
+        expect($website->refresh()->store_auto_update)->toBeFalse();
+    });
 });
