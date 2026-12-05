@@ -1,10 +1,11 @@
-import { Form, Head } from '@inertiajs/react';
+import { Form, Head, Link } from '@inertiajs/react';
 import { useState } from 'react';
 import Heading from '@/components/heading';
 import MoneyAmount from '@/components/money-amount';
 import StatusPill from '@/components/status-pill';
 import { Button } from '@/components/ui/button';
 import { useTranslation } from '@/hooks/use-translation';
+import { edit as billingAddress } from '@/routes/subscription/billing-address';
 import { store } from '@/routes/subscription/change';
 import { isPositive, type Money } from '@/lib/money';
 import GatewayFxNote, { type GatewayFx } from '@/components/gateway-fx-note';
@@ -42,6 +43,8 @@ type Props = {
     current: { package: string | null; expires_at: string | null };
     options: Option[];
     gateways: { name: string; label: string; fx?: GatewayFx | null }[];
+    /** Null unless the account has no complete billing address yet. */
+    payer_address?: { gateways: string[] } | null;
 };
 
 /**
@@ -59,7 +62,12 @@ type Props = {
  * No figure is computed here. They arrive calculated and this renders them
  * (§36.1).
  */
-export default function PackageChange({ current, options, gateways }: Props) {
+export default function PackageChange({
+    current,
+    options,
+    gateways,
+    payer_address: payerAddress = null,
+}: Props) {
     const { t, locale } = useTranslation();
     const [choosing, setChoosing] = useState<string | null>(null);
     const gateway = gateways[0]?.name ?? '';
@@ -72,6 +80,24 @@ export default function PackageChange({ current, options, gateways }: Props) {
             <Head title={t('package.change.title')} />
 
             <h1 className="sr-only">{t('package.change.title')}</h1>
+
+            {/* Every online payment is made with a complete billing address:
+                added once, under Settings, before a change is paid for. */}
+            {payerAddress !== null && (
+                <p
+                    className="border-warning bg-warning-subtle mb-4 rounded-lg border px-3 py-2.5 text-sm"
+                    role="status"
+                    data-test="billing-address-needed"
+                >
+                    {t('package.change.billing_address_needed')}{' '}
+                    <Link
+                        href={billingAddress()}
+                        className="font-medium underline underline-offset-4"
+                    >
+                        {t('common.settings.nav.billing_address')}
+                    </Link>
+                </p>
+            )}
 
             <div className="space-y-6">
                 <Heading
@@ -239,8 +265,10 @@ export default function PackageChange({ current, options, gateways }: Props) {
                                                     type="submit"
                                                     size="sm"
                                                     disabled={
-                                                        processing &&
-                                                        choosing === option.slug
+                                                        payerAddress !== null ||
+                                                        (processing &&
+                                                            choosing ===
+                                                                option.slug)
                                                     }
                                                 >
                                                     {t('package.change.choose')}

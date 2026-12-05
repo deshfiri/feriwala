@@ -113,6 +113,22 @@ class WebsiteOrderRefused extends RuntimeException
         return new self(422, 'payment_method_unavailable', 'That payment method is not available for this website.', ['method' => $method]);
     }
 
+    /**
+     * The chosen gateway (EPS) will not open a payment without the payer's full
+     * postal address, and the order's own address does not give one. Refused
+     * before anything is held, rather than failing when the customer opens the
+     * payment page; the customer's address is never made up or borrowed.
+     *
+     * @param  list<string>  $missing
+     */
+    public static function payerAddressIncomplete(array $missing): self
+    {
+        return new self(422, 'payer_address_incomplete', 'Online payment needs your full address, including the postcode. Add what is missing, or choose cash on delivery.', [
+            'field' => 'shipping_address',
+            'missing' => $missing,
+        ]);
+    }
+
     public static function codNotAvailable(): self
     {
         return new self(422, 'payment_method_unavailable', 'This website cannot take cash on delivery.', ['method' => 'cod']);

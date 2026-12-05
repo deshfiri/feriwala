@@ -113,9 +113,7 @@ class CheckoutController extends MobileController
 
         // EPS needs the payer's address, and a new Partner pays before
         // onboarding asks for it (D39), so the checkout asks instead.
-        if ($this->payerAddress->isNeeded($account, $gateway)) {
-            $this->payerAddress->save($account, $request->validate(CollectPayerAddress::rules(), [], CollectPayerAddress::attributes())['address']);
-        }
+        $this->payerAddress->requireFrom($account, $request);
 
         $coupon = $this->couponOutcome($request->validated('coupon'), $account, $package);
         $quote = $this->quoteFor($package, $account, $coupon);

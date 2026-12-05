@@ -8,6 +8,8 @@ use App\Domain\Account\Models\UserAddress;
 use App\Domain\Address\Enums\AddressOwnerType;
 use App\Domain\Address\Enums\AddressStatus;
 use App\Domain\Address\Models\SharedAddress;
+use App\Domain\Location\Queries\AreaAddress;
+use App\Domain\Order\Enums\OrderSource;
 use App\Domain\Order\Models\Order;
 use App\Integrations\Payment\Data\PayerAddress;
 
@@ -37,6 +39,8 @@ class ResolvePayerAddress
         'country' => 'country',
     ];
 
+    public function __construct(protected AreaAddress $areas) {}
+
     public function handle(?BusinessAccount $account, ?Order $order = null): ?PayerAddress
     {
         foreach ($this->candidates($account, $order) as $candidate) {
@@ -52,17 +56,71 @@ class ResolvePayerAddress
     }
 
     /**
+     * The account owner's own billing address, when it is complete — the
+     * address every partner payment is made with, on any gateway.
+     */
+    public function billing(BusinessAccount $account): ?PayerAddress
+    {
+        $billing = $account->owner === null
+            ? null
+            : UserAddress::query()->currentFor($account->owner->id, AddressType::Billing)->first();
+
+        return $billing === null ? null : $this->fromSnapshot($billing->toSnapshot());
+    }
+
+    /**
+     * A saved address (a `UserAddress` snapshot) as a gateway's payer address,
+     * when it is complete.
+     *
+     * @param  array<string, mixed>  $snapshot
+     */
+    public function fromSnapshot(array $snapshot): ?PayerAddress
+    {
+        $candidate = $this->fromFlat($snapshot);
+
+        if ($this->missingFrom($candidate) !== []) {
+            return null;
+        }
+
+        /** @var array{line: string, city: string, state: string, postcode: string, country: string} $parts */
+        $parts = array_map(fn (mixed $part): string => trim((string) $part), $candidate);
+
+        return new PayerAddress(...$parts);
+    }
+
+    /**
+     * @return array{line: mixed, city: mixed, state: mixed, postcode: mixed, country: mixed}|null
+     */
+    protected function billingCandidate(BusinessAccount $account): ?array
+    {
+        if ($account->owner === null) {
+            return null;
+        }
+
+        $address = UserAddress::query()->currentFor($account->owner->id, AddressType::Billing)->first();
+
+        return $address === null ? null : $this->fromFlat($address->toSnapshot());
+    }
+
+    /**
      * What the most relevant address on file still lacks, as plain labels.
      *
      * @return list<string>
      */
     public function missing(?BusinessAccount $account, ?Order $order = null): array
     {
+        // The address closest to complete: the payer is told the least they must add.
+        $fewest = null;
+
         foreach ($this->candidates($account, $order) as $candidate) {
-            return $this->missingFrom($candidate);
+            $missing = $this->missingFrom($candidate);
+
+            if ($fewest === null || count($missing) < count($fewest)) {
+                $fewest = $missing;
+            }
         }
 
-        return array_values(self::PARTS);
+        return $fewest ?? array_values(self::PARTS);
     }
 
     /**
@@ -93,12 +151,22 @@ class ResolvePayerAddress
     {
         foreach ([$order?->billing_address, $order?->shipping_address] as $snapshot) {
             if (is_array($snapshot) && $snapshot !== []) {
-                yield $this->fromFlat($snapshot);
+                // An address chosen by its area: what it lacks comes from the area.
+                yield $this->fromFlat($this->areas->complete($snapshot));
             }
         }
 
-        if ($account === null) {
+        // A storefront customer pays for their own order: their address or none.
+        // The Partner's address book is the Partner's, never the customer's.
+        if ($account === null || $order?->source === OrderSource::Website) {
             return;
+        }
+
+        // The billing address the owner keeps for payments comes first.
+        $billing = $this->billingCandidate($account);
+
+        if ($billing !== null) {
+            yield $billing;
         }
 
         $shared = SharedAddress::query()
@@ -123,7 +191,7 @@ class ResolvePayerAddress
             return;
         }
 
-        foreach ([AddressType::Billing, AddressType::Shipping, AddressType::Present] as $type) {
+        foreach ([AddressType::Shipping, AddressType::Present] as $type) {
             foreach (UserAddress::query()->currentFor($account->owner->id, $type)->get() as $address) {
                 yield $this->fromFlat($address->toSnapshot());
             }
@@ -131,10 +199,13 @@ class ResolvePayerAddress
     }
 
     /**
-     * A checkout address (`line_1`, `city`, `district`, `postcode`, `country`).
+     * A checkout address (`line_1` or a storefront's `line1`, `city`, `district`,
+     * `postcode`, `country`).
      *
      * A city left blank falls back to the district it sits in, and the other
-     * way round — both are real places the payer named, not placeholders.
+     * way round — both are real places the payer named, not placeholders. The
+     * state is the division when the address has one (an address chosen by its
+     * area), otherwise the district.
      *
      * @param  array<array-key, mixed>  $flat
      * @return array{line: mixed, city: mixed, state: mixed, postcode: mixed, country: mixed}
@@ -142,10 +213,11 @@ class ResolvePayerAddress
     protected function fromFlat(array $flat): array
     {
         $city = $this->text($flat['city'] ?? null) ?? $this->text($flat['district'] ?? null);
-        $state = $this->text($flat['district'] ?? null) ?? $this->text($flat['city'] ?? null);
+        $state = $this->text($flat['division'] ?? null) ?? $this->text($flat['district'] ?? null) ?? $this->text($flat['city'] ?? null);
 
         return [
-            'line' => $flat['line_1'] ?? null,
+            // `line_1` from Banij's own forms; `line1` from a storefront's checkout (contract §5).
+            'line' => $this->text($flat['line_1'] ?? null) ?? $this->text($flat['line1'] ?? null) ?? $this->text($flat['detailed_address'] ?? null),
             'city' => $city,
             'state' => $state,
             'postcode' => $flat['postcode'] ?? null,

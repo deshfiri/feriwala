@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Api\Mobile\V1\WalletTopups;
 
 use App\Concerns\ResolvesBusinessAccount;
+use App\Domain\Billing\Actions\CollectPayerAddress;
 use App\Domain\Wallet\Actions\ExportWalletStatement;
 use App\Domain\Wallet\Actions\PlanWalletTopUp;
 use App\Domain\Wallet\Actions\StartWalletTopUp;
@@ -40,9 +41,13 @@ class WalletTopUpController extends MobileController
      * that can take Taka, each with a currency-conversion notice when it applies.
      * Every figure is worked out on the server.
      *
-     * @response array{minimum: MoneyResource, suggested: MoneyResource, gateways: list<array{value: string, label: string, conversion_notice: array<string, mixed>|null}>}
+     * `payer_address` is null when the account's billing address is complete;
+     * otherwise the top-up must send `address` and the object carries what is
+     * already on file.
+     *
+     * @response array{minimum: MoneyResource, suggested: MoneyResource, gateways: list<array{value: string, label: string, conversion_notice: array<string, mixed>|null}>, payer_address: array{gateways: list<string>, current: array<string, string|null>}|null}
      */
-    public function options(Request $request, PlanWalletTopUp $planner, PaymentGatewayManager $gateways): JsonResponse
+    public function options(Request $request, PlanWalletTopUp $planner, PaymentGatewayManager $gateways, CollectPayerAddress $payerAddress): JsonResponse
     {
         $wallet = $this->walletFor($request);
 
@@ -54,6 +59,7 @@ class WalletTopUpController extends MobileController
                 'label' => $gateway,
                 'conversion_notice' => $gateways->conversionNotice($gateway, Currency::base()),
             ], $gateways->availableFor(Currency::base())),
+            'payer_address' => $payerAddress->forCheckout($this->businessAccountFor($request), array_values($gateways->availableFor(Currency::base()))),
         ]);
     }
 
@@ -66,13 +72,23 @@ class WalletTopUpController extends MobileController
      * money will do: how much closes a required deposit and how much is spendable.
      * Errors: `422` when the amount is below the minimum, not positive, or has more
      * than two decimals, or when the gateway is not enabled or is unavailable.
+     * Every payment needs a complete billing address: when the account has none
+     * on file (`GET /wallet-topups/top-up/options` says so in `payer_address`),
+     * send it as `address` (`line_1`, `area`, `city`, `district`, `postcode`), or
+     * the call answers `422` naming the missing fields.
      *
      * @response 200 array{redirect_url: string, payment: array{id: string, reference: string}, plan: array{purpose: string, amount: MoneyResource, to_obligation: MoneyResource, to_usable: MoneyResource, minimum: MoneyResource}}
      */
-    public function store(StartTopUpRequest $request, StartWalletTopUp $start): JsonResponse
+    public function store(StartTopUpRequest $request, StartWalletTopUp $start, CollectPayerAddress $payerAddress): JsonResponse
     {
+        $account = $this->businessAccountFor($request);
+
+        // Every payment needs a complete billing address: sent with the request
+        // as `address` when none is on file, and kept for every payment after.
+        $payerAddress->requireFrom($account, $request);
+
         $started = $start->handle(
-            $this->businessAccountFor($request),
+            $account,
             $this->walletFor($request),
             DecimalAmount::parse($request->validated('amount')),
             $request->validated('gateway'),

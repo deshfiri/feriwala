@@ -10,8 +10,9 @@ use App\Integrations\Payment\Data\PayerAddress;
  * What a gateway that identifies each attempt itself needs saved *before* it
  * is called (EPS).
  *
- * Writes the new attempt's identifier to `gateway_reference` — the column every
- * return and notification is matched against — and freezes the payer address
+ * Writes the new attempt's identifier to `gateway_reference`, keeps it among the
+ * payment's attempt references (every return and notification is matched
+ * against all of them), and freezes the payer address
  * the attempt will be sent with. Both are on the payment before any request
  * leaves, so a browser that returns before the response is processed still
  * finds them. Other gateways are untouched.
@@ -48,6 +49,10 @@ class PreparePaymentAttempt
         $address = $this->address->handle($payment->businessAccount, $order);
         $reference = $this->newReference();
 
+        // Kept for good, not only as the newest: the customer may still pay on
+        // an earlier attempt's page, and that payment must be matched too.
+        $payment->rememberAttemptReference($reference);
+
         $payment->forceFill([
             'gateway_reference' => $reference,
             'payer_address_snapshot' => $address === null ? null : [
@@ -75,7 +80,7 @@ class PreparePaymentAttempt
     {
         do {
             $candidate = now()->format('ymdHis').str_pad((string) random_int(0, 9999), 4, '0', STR_PAD_LEFT);
-        } while (Payment::query()->where('gateway_reference', $candidate)->exists());
+        } while (Payment::query()->sentUnder($candidate)->exists());
 
         return $candidate;
     }

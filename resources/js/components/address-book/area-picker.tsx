@@ -61,12 +61,10 @@ const ends = (id: string | null, place: OlderPlace | null | undefined) =>
  * that stands for its upazila when there is one. The lookup URLs are passed in,
  * so it works the same in the partner's and the supplier's panel.
  *
- * The postcode comes from the area. It is not a field to fill in: one quiet
- * line says the postcode the area suggests, and "Change" opens a small box
- * (with the area's other postcodes offered) for the rare address that needs a
- * different one. Choosing another area goes back to that area's postcode.
- * Shown only when the form keeps a postcode (`onPostcodeChange` or
- * `postcodeName`); division and country are the server's to fill in.
+ * The postcode comes from the area and is never shown: a form that keeps one
+ * (`onPostcodeChange` or `postcodeName`) is told the area's own, or the one
+ * saved with the address until another area is chosen. Division and country
+ * are the server's to fill in.
  */
 export default function AreaPicker({
     initial,
@@ -76,6 +74,7 @@ export default function AreaPicker({
     onChange,
     onPick,
     idPrefix = 'address',
+    name = 'area_id',
     postcode,
     onPostcodeChange,
     postcodeName,
@@ -93,6 +92,8 @@ export default function AreaPicker({
      */
     onPick?: (area: string) => void;
     idPrefix?: string;
+    /** The hidden field the area's id is posted as. */
+    name?: string;
     /** The postcode saved with the address, if any. */
     postcode?: string | null;
     /** Told the postcode to keep: the area's own, or the one typed instead. */
@@ -118,7 +119,6 @@ export default function AreaPicker({
     const [ownPostcode, setOwnPostcode] = useState<string | null>(
         postcode && postcode.trim() !== '' ? postcode.trim() : null,
     );
-    const [editingPostcode, setEditingPostcode] = useState(false);
     const chosen = (areas ?? []).find((one) => one.id === area);
     const suggested = chosen?.postal_code ?? '';
     const currentPostcode = ownPostcode ?? suggested;
@@ -241,38 +241,18 @@ export default function AreaPicker({
                     }))}
                     onSelect={(option) => {
                         if (option.id !== area) {
-                            // Another area: its own postcode, not one typed for the last.
+                            // Another area: its own postcode, not one saved for the last.
                             setOwnPostcode(null);
-                            setEditingPostcode(false);
                         }
 
                         setArea(option.id);
                         onPick?.(option.id);
                     }}
                 />
-                <input type="hidden" name="area_id" value={area} />
+                <input type="hidden" name={name} value={area} />
                 <InputError message={error} />
-                {keepsPostcode && area !== '' && chosen && (
-                    <PostcodeLine
-                        id={`${idPrefix}-postcode`}
-                        value={currentPostcode}
-                        suggested={suggested}
-                        options={chosen.postal_codes ?? []}
-                        editing={editingPostcode}
-                        error={postcodeError}
-                        onEdit={() => setEditingPostcode(true)}
-                        onChange={(value) =>
-                            setOwnPostcode(
-                                value === suggested || value === ''
-                                    ? null
-                                    : value,
-                            )
-                        }
-                        onReset={() => {
-                            setOwnPostcode(null);
-                            setEditingPostcode(false);
-                        }}
-                    />
+                {keepsPostcode && postcodeError && (
+                    <InputError message={postcodeError} />
                 )}
                 {postcodeName !== undefined && (
                     <input
@@ -282,113 +262,6 @@ export default function AreaPicker({
                     />
                 )}
             </div>
-        </div>
-    );
-}
-
-/**
- * The postcode of the chosen area, in one line; "Change" opens a four-digit
- * box with the area's other postcodes offered.
- */
-function PostcodeLine({
-    id,
-    value,
-    suggested,
-    options,
-    editing,
-    error,
-    onEdit,
-    onChange,
-    onReset,
-}: {
-    id: string;
-    value: string;
-    suggested: string;
-    options: string[];
-    editing: boolean;
-    error?: string;
-    onEdit: () => void;
-    onChange: (value: string) => void;
-    onReset: () => void;
-}) {
-    const { t } = useTranslation();
-    // What is typed; it is used once it is four digits.
-    const [draft, setDraft] = useState(value);
-
-    if (!editing) {
-        return (
-            <p
-                className="text-muted-foreground flex flex-wrap items-center gap-1.5 text-xs"
-                data-test="postcode-line"
-            >
-                <span>
-                    {t('address.postcode.line', {
-                        postcode: value || t('address.postcode.none'),
-                    })}
-                </span>
-                <button
-                    type="button"
-                    onClick={onEdit}
-                    className="text-primary font-medium underline-offset-4 hover:underline"
-                    data-test="postcode-change"
-                >
-                    {t('address.postcode.change')}
-                </button>
-                {error && <InputError message={error} />}
-            </p>
-        );
-    }
-
-    return (
-        <div className="grid gap-1.5">
-            <Label htmlFor={id} className="text-xs">
-                {t('address.fields.postcode')}
-            </Label>
-            <div className="flex items-center gap-2">
-                <input
-                    id={id}
-                    inputMode="numeric"
-                    autoComplete="postal-code"
-                    maxLength={4}
-                    pattern="[0-9]{4}"
-                    list={`${id}-options`}
-                    value={draft}
-                    onChange={(event) => {
-                        const typed = event.target.value
-                            .replace(/\D/g, '')
-                            .slice(0, 4);
-
-                        setDraft(typed);
-
-                        if (typed.length === 4) {
-                            onChange(typed);
-                        }
-                    }}
-                    className="border-input bg-background focus-visible:ring-ring h-8 w-24 rounded-md border px-2 text-sm tabular-nums focus-visible:ring-2 focus-visible:outline-none"
-                    aria-invalid={error ? true : undefined}
-                    data-test="postcode-input"
-                />
-                <datalist id={`${id}-options`}>
-                    {options.map((option) => (
-                        <option key={option} value={option} />
-                    ))}
-                </datalist>
-                {suggested !== '' && value !== suggested && (
-                    <button
-                        type="button"
-                        onClick={() => {
-                            setDraft(suggested);
-                            onReset();
-                        }}
-                        className="text-primary text-xs font-medium underline-offset-4 hover:underline"
-                    >
-                        {t('address.postcode.use_suggested', {
-                            postcode: suggested,
-                        })}
-                    </button>
-                )}
-            </div>
-            <InputError message={error} />
         </div>
     );
 }

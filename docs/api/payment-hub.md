@@ -47,8 +47,17 @@ Other settings: `PAYMENT_LINK_TTL` (seconds a link lives, default 900, never pas
 | Expired link                                                           | 303 to the storefront, `payment=expired`                                     |
 | Gateway refused / unreachable / unknown host / order no longer payable | 303 to the storefront, `payment=fail` (the order page offers _Pay now_)      |
 | Unknown token                                                          | 404 plain text                                                               |
+| Opened twice at once (double click, second tab, link preview, another link for the same payment) | One opening at a time per payment; the second reuses the checkout the first opened |
 
 The storefront address is the one the shop sent with the order (`payment.return_url`, if it still belongs to the website) or its home page — never an address from the request.
+
+## Attempts, returns and retries
+
+- **Every attempt is matched.** EPS takes a new transaction id per attempt. Each one is kept (`payment_attempt_references`), and returns, IPNs and reconciliation match against all of them, so a customer who reopened the link but paid in the first tab is still credited.
+- **The outcome is the verified one.** After the browser return is verified, the customer is sent to the storefront with `payment=return` when the payment is paid or being confirmed, whichever return address the gateway used, and `payment=fail` (or `cancel`) when the gateway said it was not paid.
+- **Backing out is not the end of the order.** A storefront payment whose attempt the gateway reports cancelled or failed stays open until its window closes, and the order page's _Pay now_ starts a new attempt of the same payment. The window closing cancels it, as before.
+- **Closed payments are asked once more.** A payment that closed after being sent to a gateway (window ran out, cancelled) is checked with the gateway once, 10 minutes to 48 hours after closing. A success found then goes to `ReconciliationRequired`, never back to paid.
+- **EPS needs the customer's own address.** For a storefront order the payer's name, mobile, email and address are the customer's, never the Partner's. Email falls back to Banij's sending address. An online order that would go to EPS without a full address (street, city, district or division, 4-digit postcode, country) is refused at `POST /orders` with `422 payer_address_incomplete` and `details.missing`.
 
 ## Storefront API (additive to v1)
 
@@ -77,14 +86,13 @@ New events, through the existing signed, retried, dead-lettered outbox (same hea
         "order": {
             "id": "01…",
             "reference": "…",
-            "storefront_order_reference": "…",
-            "status": "paid"
+            "storefront_order_reference": "…"
         }
     }
 }
 ```
 
-`data.order` keeps storefronts that only understand order events in step. A webhook is a hint: the storefront re-reads the order before showing _paid_. Older storefronts ignore unknown events (contract §8).
+`data.order` names the order only: a status read mid-transaction could be a step behind, and deliveries are unordered, so the order's own move is told by `order.status_changed`. Cash-on-delivery payments are never announced as `payment.*`. A webhook is a hint: the storefront re-reads the order before showing _paid_. Older storefronts ignore unknown events (contract §8).
 
 ## Gateway callback URLs (register with the provider)
 

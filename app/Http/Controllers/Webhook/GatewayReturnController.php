@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Webhook;
 
 use App\Domain\Billing\Actions\RecordPaymentLog;
 use App\Domain\Billing\Actions\VerifyGatewayReturn;
+use App\Domain\Billing\Enums\PaymentStatus;
 use App\Domain\Billing\Models\Payment;
 use App\Domain\Billing\Models\PaymentLog;
 use App\Domain\Billing\PartnerGatewayResolver;
@@ -138,11 +139,47 @@ class GatewayReturnController extends Controller
             request: $request,
         );
 
+        $lastLogBefore = $payment === null ? 0 : (int) PaymentLog::query()->where('payment_id', $payment->id)->max('id');
+
         if ($payment !== null && $result !== null) {
             $this->verify->handle($payment, $request, $result, $event);
         }
 
-        return redirect()->away($this->storefrontLanding($record, $event), 303);
+        return redirect()->away($this->storefrontLanding($record, $this->verifiedOutcome($payment, $event, $lastLogBefore)), 303);
+    }
+
+    /**
+     * What the customer is told, by what the gateway confirmed rather than by
+     * which of its return addresses the browser came back through: paid or
+     * being confirmed is `return`, whatever the address; a verified "not paid"
+     * is `fail` (or `cancel`). With no verified answer the address's own word
+     * stands, and the storefront reads the order back before it says anything.
+     */
+    protected function verifiedOutcome(?Payment $payment, string $event, int $lastLogBefore): string
+    {
+        if ($payment === null) {
+            return $event;
+        }
+
+        $payment->refresh();
+
+        if ($payment->status->isSettled() || $payment->status === PaymentStatus::Pending) {
+            return 'return';
+        }
+
+        // The gateway's own answer, asked during this return.
+        $answer = PaymentLog::query()
+            ->where('payment_id', $payment->id)
+            ->where('id', '>', $lastLogBefore)
+            ->where('event', 'verify')
+            ->orderByDesc('id')
+            ->value('outcome');
+
+        if (in_array($answer, ['failed', 'cancelled'], true) || $payment->status === PaymentStatus::Failed || $payment->status === PaymentStatus::Cancelled) {
+            return $event === 'cancel' ? 'cancel' : 'fail';
+        }
+
+        return $event;
     }
 
     /**

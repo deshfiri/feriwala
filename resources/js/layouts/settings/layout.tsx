@@ -12,6 +12,7 @@ import { edit } from '@/routes/profile';
 import { edit as editSecurity } from '@/routes/security';
 import { index as staff } from '@/routes/staff';
 import { show as subscription } from '@/routes/subscription';
+import { edit as billingAddress } from '@/routes/subscription/billing-address';
 import { index as invoices } from '@/routes/subscription/invoices';
 import { index as receipts } from '@/routes/subscription/receipts';
 import type { NavItem } from '@/types';
@@ -72,6 +73,15 @@ export default function SettingsLayout({ children }: PropsWithChildren) {
                   {
                       title: t('common.settings.nav.receipts'),
                       href: receipts(),
+                      icon: null,
+                  },
+                  /*
+                   * The address every online payment is made with: kept once,
+                   * changed here.
+                   */
+                  {
+                      title: t('common.settings.nav.billing_address'),
+                      href: billingAddress(),
                       icon: null,
                   },
               ]
