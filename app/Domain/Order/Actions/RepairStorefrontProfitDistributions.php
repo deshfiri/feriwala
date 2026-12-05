@@ -109,13 +109,17 @@ class RepairStorefrontProfitDistributions
     ) {}
 
     /**
-     * Record the one reviewed calculated wholesale unit price for an order's
-     * single central-stock line placed before the snapshot existed. Append-only
-     * and once per line; a dry run only says what it would record.
+     * Record the reviewed calculated wholesale unit price for a central-stock
+     * line placed before the snapshot existed: the order's only such line, or
+     * the one `$lineNumber` names. Append-only: a different figure for a line
+     * already recorded is a correction — a new row superseding the last, kept
+     * with it — and only while the order's profit has not been credited. A
+     * figure above what the line sold for is refused unless `$allowLoss`. A dry
+     * run only says what it would record.
      *
-     * @return array{order: string, line: int, unit_price: string, recorded: bool}
+     * @return array{order: string, line: int, unit_price: string, recorded: bool, corrected: bool}
      */
-    public function backfill(string $reference, string $unitPrice, string $reason, string $evidence, bool $apply): array
+    public function backfill(string $reference, string $unitPrice, string $reason, string $evidence, bool $apply, ?int $lineNumber = null, bool $allowLoss = false): array
     {
         if (mb_strlen(trim($reason)) < 10 || trim($evidence) === '') {
             throw new InvalidArgumentException('A wholesale backfill needs --reason (at least 10 characters) and --reference.');
@@ -130,23 +134,45 @@ class RepairStorefrontProfitDistributions
             throw new InvalidArgumentException("No Storefront order {$reference}.");
         }
 
-        $lines = $order->items()->with('stockReservation')->get()
+        $lines = $order->items()->with('stockReservation')->orderBy('line_number')->get()
             ->filter(fn (OrderItem $item) => $item->stockReservation?->isPartnerSourced() !== true && $item->calculated_wholesale_unit_price === null);
 
-        if ($lines->count() !== 1) {
-            throw new InvalidArgumentException("Order {$reference} has {$lines->count()} central-stock lines without a wholesale snapshot; a backfill needs exactly one.");
+        if ($lineNumber !== null) {
+            $lines = $lines->filter(fn (OrderItem $item) => $item->line_number === $lineNumber);
+
+            if ($lines->isEmpty()) {
+                throw new InvalidArgumentException("Order {$reference} has no central-stock line {$lineNumber} without a wholesale snapshot.");
+            }
+        } elseif ($lines->count() !== 1) {
+            throw new InvalidArgumentException($lines->isEmpty()
+                ? "Order {$reference} has no central-stock line without a wholesale snapshot."
+                : "Order {$reference} has {$lines->count()} central-stock lines without a wholesale snapshot (lines {$lines->pluck('line_number')->implode(', ')}); name each one as {$reference}:LINE:UNIT-PRICE.");
         }
 
         /** @var OrderItem $line */
         $line = $lines->first();
-        $exists = DB::table('order_item_wholesale_backfills')->where('order_item_id', $line->id)->exists();
 
-        if ($apply && ! $exists) {
-            $this->database->transaction(function () use ($order, $line, $unit, $reason, $evidence): void {
-                DB::table('order_item_wholesale_backfills')->insertOrIgnore([
+        if (! $allowLoss && $unit->greaterThan($line->unit_price)) {
+            throw new InvalidArgumentException("{$unit->toDecimal()} is above what {$reference} line {$line->line_number} ({$line->product_name}) sold for, {$line->unit_price->toDecimal()} each. Check the figure; only if it really sold below its wholesale price, add --allow-loss.");
+        }
+
+        $latest = DB::table('order_item_wholesale_backfills')->where('order_item_id', $line->id)->orderByDesc('id')->first(['id', 'unit_price']);
+        $same = $latest !== null && Money::fromDecimal((string) $latest->unit_price, Currency::from($line->currency_code))->equals($unit);
+
+        if ($latest !== null && ! $same
+            && PartnerStorefrontProfit::query()->where('order_id', $order->id)->first()?->creditedTotal()->isPositive() === true) {
+            throw new InvalidArgumentException("The profit on {$reference} was already credited on {$latest->unit_price}; correcting it now needs a Wallet adjustment, which this does not make.");
+        }
+
+        $recorded = $apply && ! $same;
+
+        if ($recorded) {
+            $this->database->transaction(function () use ($order, $line, $unit, $reason, $evidence, $latest): void {
+                DB::table('order_item_wholesale_backfills')->insert([
                     'public_id' => (string) Str::ulid(),
                     'order_item_id' => $line->id,
                     'order_id' => $order->id,
+                    'supersedes_id' => $latest?->id,
                     'currency_code' => $line->currency_code,
                     'unit_price' => $unit->toDecimal(),
                     'reason' => trim($reason),
@@ -155,10 +181,11 @@ class RepairStorefrontProfitDistributions
                 ]);
 
                 $this->audit->handle(new AuditEntry(
-                    action: 'order.wholesale_snapshot_backfilled',
+                    action: $latest === null ? 'order.wholesale_snapshot_backfilled' : 'order.wholesale_snapshot_backfill_corrected',
                     actorType: 'system',
                     auditableType: OrderItem::class,
                     auditableId: $line->id,
+                    before: $latest === null ? null : ['calculated_wholesale_unit_price' => (string) $latest->unit_price],
                     after: ['order' => $order->reference, 'line' => $line->line_number, 'calculated_wholesale_unit_price' => $unit->toDecimal(), 'reference' => trim($evidence)],
                     reason: trim($reason),
                     accountId: $order->business_account_id,
@@ -168,7 +195,7 @@ class RepairStorefrontProfitDistributions
             });
         }
 
-        return ['order' => $order->reference, 'line' => $line->line_number, 'unit_price' => $unit->toDecimal(), 'recorded' => $apply && ! $exists];
+        return ['order' => $order->reference, 'line' => $line->line_number, 'unit_price' => $unit->toDecimal(), 'recorded' => $recorded, 'corrected' => $recorded && $latest !== null];
     }
 
     public static function keyFor(Order $order): string

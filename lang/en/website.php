@@ -294,7 +294,7 @@ return [
             ],
         ],
         'payment_states' => [
-            'awaiting' => 'Waiting to be paid',
+            'awaiting' => 'Awaiting payment',
             'confirming' => 'Being confirmed',
             'paid' => 'Paid',
             'failed' => 'Did not go through',

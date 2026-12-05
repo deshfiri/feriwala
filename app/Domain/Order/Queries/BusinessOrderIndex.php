@@ -174,10 +174,11 @@ class BusinessOrderIndex
     {
         /*
          * A delivered cash-on-delivery order (a payment with no gateway) is paid:
-         * the courier collected the cash at the door. The same rule as
-         * OrderPaymentState::forOrder().
+         * the courier collected the cash at the door. A Storefront order is still
+         * awaiting payment until the Partner's profit on it is credited. The same
+         * rule as OrderPaymentState::withProfit().
          */
-        $paymentState = OrderPaymentState::sql('o', 'p');
+        $paymentState = OrderPaymentState::sqlWithProfit('o', 'p');
 
         $website = DB::table('orders as o')
             ->leftJoin('websites as w', 'w.id', '=', 'o.website_id')

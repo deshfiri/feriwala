@@ -81,7 +81,7 @@ class WebsiteOrderController extends Controller
                 ->where('reference', 'ilike', "%{$term}%")
                 ->orWhere('storefront_order_reference', 'ilike', "%{$term}%")
                 ->orWhereRaw("customer->>'name' ilike ?", ["%{$term}%"])))
-            ->with('payment:id,status,gateway')
+            ->with(['payment:id,status,gateway', 'storefrontProfit:id,order_id,status'])
             ->orderByDesc('placed_at')
             ->orderByDesc('id')
             ->paginate(self::PER_PAGE)
@@ -100,7 +100,7 @@ class WebsiteOrderController extends Controller
     {
         $record = $this->websiteFor($request, $website);
         $found = $this->find($record, $order);
-        $found->load(['items.stockReservation', 'payment', 'statusHistory', 'shipments.courierProvider', 'shipments.trackingEvents']);
+        $found->load(['items.stockReservation', 'payment', 'storefrontProfit:id,order_id,status', 'statusHistory', 'shipments.courierProvider', 'shipments.trackingEvents']);
 
         $manages = (bool) $request->user()?->can('manage', $record);
         $returnable = $this->eligibility->for($found);
@@ -252,7 +252,7 @@ class WebsiteOrderController extends Controller
             'status' => $order->status->value,
             'status_label' => $order->status->label(),
             'status_tone' => $order->status->tone(),
-            'payment_state' => OrderPaymentState::forOrder($order)?->value,
+            'payment_state' => OrderPaymentState::withProfit($order)?->value,
             'payment_method' => $order->isCashOnDelivery() ? 'cod' : 'online',
             'total' => $order->total->jsonSerialize(),
             'placed_at' => $order->placed_at->toIso8601String(),
@@ -329,7 +329,7 @@ class WebsiteOrderController extends Controller
                 ],
             ])->all(),
             'payment' => $payment === null ? null : [
-                'state' => OrderPaymentState::forOrder($order)?->value,
+                'state' => OrderPaymentState::withProfit($order)?->value,
                 'method' => $order->isCashOnDelivery() ? 'cod' : 'online',
                 'expires_at' => $payment->expires_at?->toIso8601String(),
                 'completed_at' => $payment->completed_at?->toIso8601String(),

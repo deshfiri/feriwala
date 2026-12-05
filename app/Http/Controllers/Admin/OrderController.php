@@ -169,7 +169,7 @@ class OrderController extends Controller
                     'stage_tone' => $order->stage->tone(),
                     'needs_attention' => $order->status === OrderStatus::OnHold
                         || ($order->payment?->status->needsReconciliation() ?? false),
-                    'payment' => OrderPaymentState::forOrder($order)?->value,
+                    'payment' => OrderPaymentState::withProfit($order)?->value,
                     'payment_method' => $this->paymentMethod($order),
                     // The latest parcel's courier and tracking number, when one was raised.
                     'courier' => $shipment?->courierProvider->name,
@@ -1592,10 +1592,15 @@ class OrderController extends Controller
      * A cash-on-delivery order's payment record never leaves Draft: no gateway
      * ever settles it, the courier collects the cash. So it reads "Payment
      * pending (cash on delivery)" until the parcel is delivered, then "Paid",
-     * never "Draft".
+     * never "Draft". A Storefront order reads "Awaiting payment" until the
+     * Partner's profit on it is credited, 24 hours after delivery.
      */
     protected function shownPaymentStatus(Order $order): ?string
     {
+        if (OrderPaymentState::withProfit($order) !== OrderPaymentState::forOrder($order)) {
+            return 'awaiting';
+        }
+
         if (! $order->isCashOnDelivery()) {
             return $order->payment?->status->value;
         }
