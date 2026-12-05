@@ -141,8 +141,20 @@ class HearFromStore
             return;
         }
 
-        // About another version, or an earlier try: not this one's answer.
+        // About another version, or an earlier try: not this one's answer. A store
+        // that stopped before it knew which try it was on says so this way too
+        // (an unreadable version, a missing PHP extension), so what it said is
+        // kept on the row for whoever looks, without deciding anything.
         if (($report['target'] ?? null) !== $update->rollout->release->version || ($report['attempt'] ?? null) !== $update->id.'-'.$update->attempt) {
+            if ($status->isFinished() && $status !== StoreUpdateStatus::Updated) {
+                $update->forceFill(['detail' => mb_substr(trim(sprintf(
+                    'The store stopped (%s%s)%s',
+                    $status->value,
+                    $reason === null ? '' : ', '.$reason,
+                    $detail === null ? '' : ': '.$detail,
+                )), 0, 300)])->save();
+            }
+
             return;
         }
 
