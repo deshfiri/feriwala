@@ -416,6 +416,10 @@ export default function AdminOrder({
                                 orderReference={order.reference}
                                 shipments={order.shipments}
                                 courierProviders={order.courier_providers}
+                                connected={
+                                    (store_order ?? order_steps)?.courier !=
+                                    null
+                                }
                             />
                         )}
 

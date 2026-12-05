@@ -298,6 +298,77 @@ describe('moving many confirmed orders to Processing from the list', function ()
     });
 });
 
+/** An order at this step, never booked, ready to be (an order from before booking came with Processing). */
+function unbookedCourierOrder(OrderStatus $status, string $reference): Order
+{
+    $shipped = steadfastFixtureOrder();
+
+    return steadfastFixtureWarehouseLine(Order::factory()->create([
+        ...collect($shipped->getAttributes())->only([
+            'source', 'business_account_id', 'website_id', 'website_customer_id', 'placed_by', 'cart_id',
+        ])->all(),
+        'status' => $status,
+        'storefront_order_reference' => $reference,
+        'customer' => ['name' => 'Rahim Uddin', 'mobile' => '+8801712345678'],
+        'shipping_address' => ['line1' => 'House 12, Road 5', 'city' => 'Dhaka'],
+    ]));
+}
+
+describe('booking orders left in Processing or Packed without a parcel', function () {
+    it('books each with the default courier and makes its label, moving no step', function () {
+        $admin = testPlatformStaff(PlatformRole::SuperAdmin);
+        courierAccountReady(CourierProviderCode::Redx);
+        app(ConfigureCourierAccount::class)->makeDefault($admin, CourierProviderCode::Redx);
+
+        $processing = unbookedCourierOrder(OrderStatus::Processing, 'SF-OLD-PROCESSING');
+        $packed = unbookedCourierOrder(OrderStatus::ReadyForPickup, 'SF-OLD-PACKED');
+        $confirmed = unbookedCourierOrder(OrderStatus::Confirmed, 'SF-STILL-CONFIRMED');
+
+        Http::fake([
+            '*/areas*' => Http::response(['areas' => [['id' => 7, 'name' => 'Dhaka']]]),
+            '*/parcel' => Http::sequence()
+                ->push(['tracking_id' => 'RX-PROCESSING-1'])
+                ->push(['tracking_id' => 'RX-PACKED-1']),
+        ]);
+
+        $this->actingAs($admin)
+            ->post(route('admin.orders.bulk.book'), ['orders' => [$processing->public_id, $packed->public_id, $confirmed->public_id]])
+            ->assertInertiaFlash('bulk_result.changed', 2)
+            ->assertInertiaFlash('bulk_result.unchanged', 0)
+            ->assertInertiaFlash('bulk_result.refused.0.reference', $confirmed->reference)
+            ->assertInertiaFlash('bulk_result.refused.0.reason', __('orders.admin.bulk.book_not_now'));
+
+        foreach ([$processing, $packed] as $order) {
+            $shipment = Shipment::query()->where('order_id', $order->id)->sole();
+            expect($shipment->tracking_number)->not->toBeEmpty()
+                ->and(ShipmentLabel::query()->where('shipment_id', $shipment->id)->exists())->toBeTrue();
+        }
+
+        // Booking moves nothing; a Confirmed order is booked by "Move to Processing" instead.
+        expect($processing->refresh()->status)->toBe(OrderStatus::Processing)
+            ->and($packed->refresh()->status)->toBe(OrderStatus::ReadyForPickup)
+            ->and(Shipment::query()->where('order_id', $confirmed->id)->exists())->toBeFalse();
+
+        // Sent again: already booked, nothing booked twice.
+        $this->actingAs($admin)
+            ->post(route('admin.orders.bulk.book'), ['orders' => [$processing->public_id, $packed->public_id]])
+            ->assertInertiaFlash('bulk_result.changed', 0)
+            ->assertInertiaFlash('bulk_result.unchanged', 2);
+
+        expect(Shipment::query()->whereIn('order_id', [$processing->id, $packed->id])->count())->toBe(2);
+    });
+
+    it('is closed to a business, and to staff who may not manage parcels', function () {
+        $order = unbookedCourierOrder(OrderStatus::Processing, 'SF-OLD-CLOSED');
+
+        $this->actingAs($order->businessAccount->owner)
+            ->post(route('admin.orders.bulk.book'), ['orders' => [$order->public_id]])
+            ->assertForbidden();
+
+        expect(Shipment::query()->where('order_id', $order->id)->exists())->toBeFalse();
+    });
+});
+
 describe('finding an area by name', function () {
     it('prefers an exact name, then a start, then a part', function () {
         $areas = [1 => 'Mirpur 10', 2 => 'Mirpur', 3 => 'Dhanmondi'];
