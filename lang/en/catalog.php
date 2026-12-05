@@ -142,6 +142,7 @@ return [
             'download_barcode' => 'Download barcode',
             'short_description' => 'Short description',
             'description' => 'Full description',
+            'description_help' => 'Headings, lists, tables, links and quotes are kept exactly as you format them here — this is how customers see the description.',
             'category' => 'Category',
             'category_placeholder' => 'Choose a category',
             'brand' => 'Brand',

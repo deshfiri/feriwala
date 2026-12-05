@@ -13,6 +13,7 @@ use App\Domain\Catalog\Models\ProductContent;
 use App\Domain\Catalog\Models\ProductMedia;
 use App\Domain\Catalog\Models\ProductPriceTier;
 use App\Domain\Catalog\Models\ProductVariant;
+use App\Domain\Catalog\ProductDescription;
 use App\Domain\Catalog\ProductEligibility;
 use App\Domain\Catalog\ProductMediaStore;
 use App\Domain\Catalog\PurchasedProducts;
@@ -449,7 +450,8 @@ class CatalogController extends Controller
             'name' => $product->name,
             'sku' => $product->sku,
             'short_description' => $product->short_description,
-            'description' => $product->description,
+            // Cleaned again on the way out, whatever the row holds.
+            'description_html' => ProductDescription::html($product->description),
             'category' => $product->category->parent === null
                 ? $product->category->name
                 : $product->category->parent->name.' › '.$product->category->name,

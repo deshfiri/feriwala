@@ -12,6 +12,7 @@ use App\Domain\Catalog\Models\ProductMedia;
 use App\Domain\Catalog\Models\ProductPriceTier;
 use App\Domain\Catalog\Models\ProductVariant;
 use App\Domain\Catalog\Policies\CatalogPolicy;
+use App\Domain\Catalog\ProductDescription;
 use App\Domain\Catalog\Rules\MarkupPercentageRule;
 use App\Support\Money\DecimalAmount;
 use App\Support\Money\Money;
@@ -116,7 +117,8 @@ class SaveProductRequest extends FormRequest
             ],
 
             'short_description' => ['nullable', 'string', 'max:500'],
-            'description' => ['nullable', 'string', 'max:20000'],
+            // HTML from the editor; cleaned to the allowlist when saved.
+            'description' => ['nullable', 'string', 'max:'.ProductDescription::MAX_LENGTH],
 
             // Named by public id, never a row id a form could walk (§34.2).
             'category_id' => ['required', 'string', Rule::exists(Category::class, 'public_id')],
