@@ -531,6 +531,23 @@ describe('pushing a version', function () {
         storeUpdateCall($website, 'updates/report', body: ['version' => '1.1.0', 'target' => '1.2.0', 'attempt' => $update->id.'-1', 'state' => 'failed']);
         expect($update->refresh()->status)->toBe(StoreUpdateStatus::Asked);
     });
+
+    it('keeps what a store said when it stopped before it knew which try it was on', function () {
+        $website = storeUpdateStore();
+        storeUpdatePush(storeUpdateArrive('1.2.0'), [$website]);
+        $update = storeUpdateOf($website);
+
+        // An earlier try's leftovers name another version, or none at all.
+        storeUpdateCall($website, 'updates/report', body: ['version' => '1.1.0', 'target' => '1.0.9', 'attempt' => '3-1', 'state' => 'manual', 'reason' => 'php_extension', 'detail' => 'sodium'])->assertOk();
+
+        expect($update->refresh())
+            ->status->toBe(StoreUpdateStatus::Asked)
+            ->detail->toBe('The store stopped (manual, php_extension): sodium');
+
+        // Nothing is kept from a report that is not a stop.
+        storeUpdateCall($website, 'updates/report', body: ['version' => '1.1.0', 'state' => 'working', 'step' => 'check'])->assertOk();
+        expect($update->refresh()->detail)->toBe('The store stopped (manual, php_extension): sodium');
+    });
 });
 
 describe('releasing a version', function () {
