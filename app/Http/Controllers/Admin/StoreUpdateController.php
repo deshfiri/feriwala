@@ -322,6 +322,8 @@ class StoreUpdateController extends Controller
                 'address' => $website->domain ?? $website->subdomain,
                 'version' => $version?->version,
                 'php' => $version?->php,
+                // What its hosting lacks to update itself, in words, or null.
+                'needs' => $version?->needsInWords(),
                 'seen_at' => $version?->seen_at->toIso8601String(),
                 'behind' => $version !== null && $newest !== null && $newest->isNewerThan($version->version),
                 'auto_update' => $website->store_auto_update,

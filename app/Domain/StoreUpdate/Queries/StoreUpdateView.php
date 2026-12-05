@@ -96,6 +96,8 @@ class StoreUpdateView
             'connected' => $connected,
             'version' => $installed?->version,
             'seen_at' => $installed?->seen_at->toIso8601String(),
+            // What its hosting lacks to update itself, in words, or null.
+            'needs' => $installed?->needsInWords(),
             'newest' => $newest === null ? null : [
                 'version' => $newest->version,
                 'notes' => $newest->notes,
