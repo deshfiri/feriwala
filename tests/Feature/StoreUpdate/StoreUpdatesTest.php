@@ -331,7 +331,8 @@ describe('pushing a version', function () {
         $release = storeUpdateArrive('1.2.0');
         [$website, $other] = [storeUpdateStore(), storeUpdateStore()];
         storeUpdatePush($release, [$website])->assertSessionHasNoErrors()->assertInertiaFlash('toast.type', 'success');
-        Queue::assertPushed(AskStoreToUpdate::class);
+        // On the queue every worker works, even one started without naming its queues.
+        Queue::assertPushedOn('default', AskStoreToUpdate::class);
 
         $told = storeUpdateCall($website, 'updates', ['version' => '1.1.0'])->assertOk()
             ->assertJsonPath('data.action', 'install')->assertJsonPath('data.version', '1.2.0')
