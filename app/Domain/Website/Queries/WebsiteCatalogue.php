@@ -64,6 +64,7 @@ class WebsiteCatalogue
                 'product:id,public_id,name,sku,slug,status,category_id',
                 'product.category:id,public_id,name',
                 'product.media' => fn ($query) => $query->where('type', ProductMedia::TYPE_IMAGE)->orderBy('position')->limit(1),
+                'labels:id,public_id',
             ])
             ->when($status !== null && $status !== '', fn (Builder $query) => $query->where('status', $status))
             ->when($category !== null && $category !== '', fn (Builder $query) => $query
@@ -112,6 +113,8 @@ class WebsiteCatalogue
             'marketing_description' => $selection->marketing_description,
             'is_featured' => $selection->is_featured,
             'display_order' => $selection->display_order,
+            // The public ids of the labels on it (D52).
+            'labels' => $selection->relationLoaded('labels') ? $selection->labels->pluck('public_id')->all() : [],
             'category' => [
                 'id' => $product->category->public_id,
                 'name' => $product->category->name,

@@ -17,6 +17,7 @@ use App\Domain\Website\Exceptions\WebsiteRefused;
 use App\Domain\Website\Models\Website;
 use App\Domain\Website\Models\WebsiteProduct;
 use App\Domain\Website\Queries\WebsiteCatalogue;
+use App\Domain\Website\Queries\WebsiteHomeSettings;
 use App\Domain\Website\Queries\WebsiteOverview;
 use App\Http\Controllers\Controller;
 use App\Models\User;
@@ -80,6 +81,8 @@ class WebsiteProductController extends Controller
                 fn (WebsiteProduct $selection) => $this->catalogue->row($selection, $package),
             ),
             'filters' => $filters,
+            // The shop's product labels, to put on a product (D52).
+            'labels' => app(WebsiteHomeSettings::class)->labels($record),
             'statuses' => array_map(fn (WebsiteProductStatus $status) => [
                 'value' => $status->value,
                 'label' => __('website.product_statuses.'.$status->value),

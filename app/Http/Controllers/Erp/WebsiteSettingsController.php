@@ -18,6 +18,7 @@ use App\Domain\Website\CheckoutVerification;
 use App\Domain\Website\Enums\WebsiteTheme;
 use App\Domain\Website\Exceptions\WebsiteRefused;
 use App\Domain\Website\Models\Website;
+use App\Domain\Website\Queries\WebsiteHomeSettings;
 use App\Domain\Website\Queries\WebsiteOverview;
 use App\Domain\Website\SocialLinks;
 use App\Domain\Website\WebsiteAbout;
@@ -76,6 +77,11 @@ class WebsiteSettingsController extends Controller
                 'max_bytes' => WebsiteImageStore::MAX_BYTES,
                 'accepted' => WebsiteImageStore::ACCEPTED_MIME_TYPES,
             ],
+            // The home page's sections and the product labels (D52), and product
+            // search for a section, evaluated only while the partner is picking.
+            'home' => app(WebsiteHomeSettings::class)->present($record),
+            'home_product_matches' => Inertia::optional(fn () => app(WebsiteHomeSettings::class)
+                ->productMatches($record, $request->string('home_search')->toString())),
             'slide_limit' => ManageWebsiteSlides::MAX_SLIDES,
             'slide_size' => ['width' => ManageWebsiteSlides::WIDTH, 'height' => ManageWebsiteSlides::HEIGHT],
             // What the shop tells its customers (D42). Not `notifications`: that
