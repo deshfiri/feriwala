@@ -4,6 +4,7 @@ namespace App\Providers;
 
 use App\Domain\Billing\Events\PartnerGatewayPaymentVerified;
 use App\Domain\Billing\Models\RefundRequest;
+use App\Domain\Catalog\Events\WholesalePriceChanged;
 use App\Domain\Courier\Events\SteadfastStatusNeedsReview;
 use App\Domain\Notification\Listeners\BroadcastStoredNotification;
 use App\Domain\Notification\MailSettings;
@@ -13,6 +14,7 @@ use App\Domain\Wallet\Events\WalletCredited;
 use App\Listeners\AnnounceSteadfastReview;
 use App\Listeners\CollectPartnerReceivableOnVerifiedPayment;
 use App\Listeners\CollectSmsChargesOnWalletCredit;
+use App\Listeners\RecalculateStorefrontProfitsOnPriceChange;
 use App\Listeners\RecordEmailVerification;
 use App\Listeners\ReleasePartnerReceivablesOnWalletCredit;
 use App\Listeners\SecureAccountAfterPasswordReset;
@@ -83,6 +85,8 @@ class AppServiceProvider extends ServiceProvider
         Event::listen(WalletCredited::class, ReleasePartnerReceivablesOnWalletCredit::class);
         // What the account owes for website SMS is taken from the money that arrived (D42).
         Event::listen(WalletCredited::class, CollectSmsChargesOnWalletCredit::class);
+        // A Storefront profit follows the product's wholesale price until it is credited.
+        Event::listen(WholesalePriceChanged::class, RecalculateStorefrontProfitsOnPriceChange::class);
 
         // Banij's own SMTP server, when an administrator has set it up (D42). Not
         // before the database exists: a fresh install has no settings yet.

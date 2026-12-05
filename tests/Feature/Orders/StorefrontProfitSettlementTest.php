@@ -10,6 +10,7 @@ use App\Domain\Billing\Models\FeeRule;
 use App\Domain\Billing\Models\PartnerGatewayConfiguration;
 use App\Domain\Billing\Models\PartnerGatewayConfigurationVersion;
 use App\Domain\Catalog\Actions\ResolveWholesalePricing;
+use App\Domain\Catalog\Actions\SetPriceTiers;
 use App\Domain\Catalog\Enums\WholesalePricingMethod;
 use App\Domain\Catalog\Models\Product;
 use App\Domain\Inventory\Actions\ReceivePartnerPurchase;
@@ -520,7 +521,7 @@ describe('the formula and its breakdown', function () {
         'a cash-on-delivery fee' => [[['goods' => '1000.00', 'tax' => '0.00', 'included' => '0.00', 'cost' => '600.00']], '100.00', null, 'exclusive', '1120.00', '0.00', '400.00', '720.00', '20.00'],
     ]);
 
-    it('freezes the calculated wholesale price at placement and settles on it, never on today\'s price', function (string $method, ?string $markup, string $fixed, int $quantity, string $frozen, string $profit) {
+    it('freezes the calculated wholesale price at placement, and settles on the price of the day it is paid', function (string $method, ?string $markup, string $fixed, int $quantity, string $frozen, string $settled, string $profit) {
         $resolved = app(ResolveWholesalePricing::class)->handle(
             WholesalePricingMethod::from($method),
             Money::fromDecimal('1000.00', Currency::BDT),
@@ -536,21 +537,70 @@ describe('the formula and its breakdown', function () {
         [$account, $website] = storefrontProfitPartner(AccountType::NonConditional);
         $order = storefrontProfitPlace($website, $quantity, '2600.00');
 
-        // The catalogue changes after the order: the settlement does not follow it.
+        // The saved wholesale price changes after the order. The order keeps what
+        // it was placed on; the profit, not yet paid, follows the calculated price
+        // — which for a percentage price is still base cost + markup.
         $this->product->forceFill(['wholesale_price' => Money::fromDecimal('2500.00', Currency::BDT)])->save();
         storefrontProfitDeliver($order, CarbonImmutable::parse('2026-11-01 10:00:00'));
         storefrontProfitConfirmCod($order);
 
         expect($order->items()->sole()->product_cost?->toDecimal())->toBe($frozen)
             ->and($order->items()->sole()->calculated_wholesale_unit_price?->multipliedBy($quantity)->toDecimal())->toBe($frozen)
-            ->and(storefrontProfitOf($order)->cost_amount?->toDecimal())->toBe($frozen)
+            ->and(storefrontProfitOf($order)->cost_amount?->toDecimal())->toBe($settled)
             ->and(storefrontProfitOf($order)->profit_amount?->toDecimal())->toBe($profit);
     })->with([
         // Each profit less the 1% COD charge on what the customer paid (৳26 a unit).
-        'fixed ৳1,500' => ['fixed', null, '1500.00', 1, '1500.00', '1074.00'],
-        'base ৳1,000 + 20%' => ['percentage', '20', '1500.00', 1, '1200.00', '1374.00'],
-        'base ৳1,000 + 20%, two units' => ['percentage', '20', '1500.00', 2, '2400.00', '2748.00'],
+        'fixed ৳1,500, raised to ৳2,500' => ['fixed', null, '1500.00', 1, '1500.00', '2500.00', '74.00'],
+        'base ৳1,000 + 20%' => ['percentage', '20', '1500.00', 1, '1200.00', '1200.00', '1374.00'],
+        'base ৳1,000 + 20%, two units' => ['percentage', '20', '1500.00', 2, '2400.00', '2400.00', '2748.00'],
     ]);
+
+    it('follows a wholesale price raised or cut after the order until the profit is paid, then keeps the price it was paid on', function () {
+        [$account, $website] = storefrontProfitPartner(AccountType::NonConditional);
+        $order = storefrontProfitPlace($website, 2, '2600.00');
+        $delivered = CarbonImmutable::parse('2026-11-01 10:00:00');
+        storefrontProfitDeliver($order, $delivered);
+        $price = fn (string $unit) => $this->product->refresh()->forceFill(['wholesale_price' => Money::fromDecimal($unit, Currency::BDT)])->save();
+
+        // ৳5,200 sold, less 2 × wholesale, less the ৳52 COD charge.
+        expect(storefrontProfitOf($order)->profit_amount?->toDecimal())->toBe('2148.00');
+
+        // Editing the product works the unpaid profit out again at once.
+        $price('1600.00');
+        expect(storefrontProfitOf($order)->profit_amount?->toDecimal())->toBe('1948.00')
+            ->and(storefrontProfitOf($order)->status)->toBe(StorefrontProfitStatus::Holding);
+
+        $price('1400.00');
+        expect(storefrontProfitOf($order)->profit_amount?->toDecimal())->toBe('2348.00');
+
+        storefrontProfitSweep($delivered->addHours(24));
+        $line = PartnerStorefrontProfitLine::query()->where('order_item_id', $order->items()->sole()->id)->firstOrFail();
+
+        expect(storefrontProfitOf($order)->status)->toBe(StorefrontProfitStatus::Released)
+            ->and(storefrontProfitCredited($account))->toBe('2348.00')
+            ->and($line->wholesale_unit_price?->toDecimal())->toBe('1400.00')
+            // The order itself still shows what it was placed on.
+            ->and($order->items()->sole()->calculated_wholesale_unit_price?->toDecimal())->toBe('1500.00');
+
+        // Paid: a later change reaches nothing, however often it is looked at.
+        $price('2000.00');
+        app(SettleStorefrontProfit::class)->sync($order->refresh());
+        storefrontProfitSweep($delivered->addHours(30));
+
+        expect(storefrontProfitOf($order)->profit_amount?->toDecimal())->toBe('2348.00')
+            ->and(storefrontProfitCredited($account))->toBe('2348.00')
+            ->and(PartnerStorefrontProfitReversal::query()->count())->toBe(0);
+    });
+
+    it('works the unpaid profit out again when the product\'s quantity tiers change', function () {
+        [, $website] = storefrontProfitPartner(AccountType::NonConditional);
+        $order = storefrontProfitPlace($website, 2, '2600.00');
+        storefrontProfitDeliver($order, CarbonImmutable::parse('2026-11-01 10:00:00'));
+
+        app(SetPriceTiers::class)->handle(testPlatformStaff(PlatformRole::ProductManager), $this->product->refresh(), null, [['min_quantity' => 2, 'unit_price' => '1300.00']]);
+
+        expect(storefrontProfitOf($order)->profit_amount?->toDecimal())->toBe('2548.00');
+    });
 
     it('takes no delivery charge off an order whose every unit came back', function () {
         FeeRule::query()->where('fee_type', FeeType::WebsiteDelivery->value)->delete();
