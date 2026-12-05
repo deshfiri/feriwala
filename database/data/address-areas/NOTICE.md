@@ -12,14 +12,17 @@
         - the id the area already had (`code`);
         - the old spellings it is still found by (`was`, `also_was`);
         - `zone_was`, the zone Banij gave it before the list had zones;
-        - what the 2026-12-03 audit noted (`suggested_district`, `similar_to`, `upazila`);
+        - the upazila an area stands for, where its name does not say (`upazila`);
     - places Banij had that the list no longer names (`listed: false`), either merged into the place they are
       (`blend_into`) or switched off (`retire`). A merged place points at the one kept, and its old id still
       reaches it.
-- `address-areas:import` (and the migration `2026_12_17_100000_add_postcodes_to_address_areas`) adds what is
-  missing and fills postcodes and divisions not yet known. It never changes what staff set, with two
+- `address-areas:import` (and the migrations `2026_12_17_100000_add_postcodes_to_address_areas` and `2026_12_18_100000_make_the_address_list_exact`) adds what is
+  missing and fills postcodes and divisions not yet known. It never changes what staff set, with three
   exceptions:
     - a name still spelt the old way is put right, once;
+    - every name in the list is an area of its own, except a wrong spelling of a place it also has (`blend_into`,
+      Bogra Sadar for Bogura Sadar), which is merged into the right one and still finds it; a spelling another area was also found by goes to the
+      area of that name, and the older list's audit notes (another district, a lookalike) are cleared;
     - an area still in its `zone_was` zone moves to the list's zone. A zone staff chose stays.
 - No area id (`area:{district}:{code}`) ever changes or goes, so every address and order saved before still
   names the same area.

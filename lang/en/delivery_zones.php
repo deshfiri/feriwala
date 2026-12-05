@@ -70,13 +70,11 @@ return [
         'district' => 'May be in the wrong district',
         'spelling' => 'Similar spelling',
         'zone' => 'Zone to confirm',
-        'ambiguous' => 'Same name in another district',
         'why' => [
             'duplicate' => 'This name is in the district twice.',
             'district' => 'This place may belong to :district.',
             'spelling' => 'Spelled much like: :names.',
             'zone' => 'Far from the city. Confirm its zone.',
-            'ambiguous' => 'Another district has an area with this name.',
         ],
     ],
 
