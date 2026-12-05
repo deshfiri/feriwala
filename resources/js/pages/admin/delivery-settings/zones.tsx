@@ -25,7 +25,8 @@ export type Zones = {
     issues: Record<string, number>;
 };
 
-const DOTS = {
+/** Each zone's colour, wherever a zone is shown. */
+export const ZONE_DOTS = {
     inside_dhaka: 'bg-success',
     sub_dhaka: 'bg-warning',
     outside_dhaka: 'bg-info',
@@ -37,7 +38,7 @@ export function ZonePill({ zone }: { zone: ZoneCode }) {
     return (
         <Badge variant="outline" className="gap-1.5 font-medium">
             <span
-                className={cn('size-2 rounded-full', DOTS[zone])}
+                className={cn('size-2 rounded-full', ZONE_DOTS[zone])}
                 aria-hidden="true"
             />
             {t(`status.delivery_area.${zone}`)}
