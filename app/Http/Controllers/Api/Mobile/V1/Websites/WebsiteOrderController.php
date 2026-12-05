@@ -86,7 +86,7 @@ class WebsiteOrderController extends MobileController
                 ->where('reference', 'ilike', "%{$term}%")
                 ->orWhere('storefront_order_reference', 'ilike', "%{$term}%")
                 ->orWhereRaw("customer->>'name' ilike ?", ["%{$term}%"])))
-            ->with('payment:id,status,gateway')
+            ->with(['payment:id,status,gateway', 'storefrontProfit:id,order_id,status'])
             ->orderByDesc('placed_at')
             ->orderByDesc('id')
             ->paginate(self::PER_PAGE)
@@ -228,7 +228,7 @@ class WebsiteOrderController extends MobileController
 
     protected function orderResponse(Request $request, Website $record, Order $found): JsonResponse
     {
-        $found->load(['items.stockReservation', 'payment', 'statusHistory', 'shipments.courierProvider', 'shipments.trackingEvents']);
+        $found->load(['items.stockReservation', 'payment', 'storefrontProfit:id,order_id,status', 'statusHistory', 'shipments.courierProvider', 'shipments.trackingEvents']);
 
         $manages = (bool) $request->user()?->can('manage', $record);
         $returnable = $this->eligibility->for($found);

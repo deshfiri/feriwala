@@ -23,6 +23,7 @@ use App\Domain\Order\Actions\ReleaseDueStorefrontProfits;
 use App\Domain\Order\Actions\SettleStorefrontProfit;
 use App\Domain\Order\Data\WebsiteOrderSubmission;
 use App\Domain\Order\Enums\OrderDeliveryStatus;
+use App\Domain\Order\Enums\OrderPaymentState;
 use App\Domain\Order\Enums\OrderStatusChangeSource;
 use App\Domain\Order\Enums\StorefrontProfitStatus;
 use App\Domain\Order\Models\Order;
@@ -58,6 +59,7 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Notification;
 use Illuminate\Support\Str;
+use Inertia\Testing\AssertableInertia as Assert;
 
 /*
  * A Partner's profit on a Storefront order (D34, owner's decisions of 2026-11-25).
@@ -701,6 +703,31 @@ describe('the 24-hour hold', function () {
             ->and(storefrontProfitCredited($account))->toBe('2148.00');
     });
 
+    it('catches up a profit still waiting for a delivery whose update was lost, and credits it 24 hours after delivery', function () {
+        [$account, $website] = storefrontProfitPartner(AccountType::NonConditional);
+        $order = storefrontProfitPlace($website, 2, '2600.00', 'online');
+        storefrontProfitPay($order);
+        expect(storefrontProfitOf($order)->status_reason)->toBe('awaiting_delivery');
+
+        // Delivered, but the profit's own update after it never ran.
+        $delivered = CarbonImmutable::parse('2026-11-01 10:00:00');
+        $this->travelTo($delivered);
+        $order = $order->refresh();
+        foreach ([OrderDeliveryStatus::CourierAssigned, OrderDeliveryStatus::Shipped, OrderDeliveryStatus::OutForDelivery, OrderDeliveryStatus::Delivered] as $step) {
+            $order->moveDeliveryTo($step, new StatusChange(reason: 'test', at: $delivered), OrderStatusChangeSource::Staff);
+        }
+        expect(storefrontProfitOf($order)->status)->toBe(StorefrontProfitStatus::AwaitingFacts);
+
+        storefrontProfitSweep($delivered->addMinute());
+        $profit = storefrontProfitOf($order);
+        expect($profit->status)->toBe(StorefrontProfitStatus::Holding)
+            ->and($profit->release_at->equalTo($delivered->addHours(24)))->toBeTrue();
+
+        storefrontProfitSweep($delivered->addHours(24));
+        expect(storefrontProfitOf($order)->status)->toBe(StorefrontProfitStatus::Released)
+            ->and(storefrontProfitCredited($account))->not->toBe('0.00');
+    });
+
     it('credits once, under the order\'s own key, however often the sweep runs', function () {
         [$account, $website] = storefrontProfitPartner(AccountType::NonConditional);
         $order = storefrontProfitPlace($website, 2, '2600.00');
@@ -719,6 +746,91 @@ describe('the 24-hour hold', function () {
         $entry = LedgerEntry::query()->where('wallet_transaction_id', storefrontProfitOf($order)->wallet_transaction_id)->firstOrFail();
         expect($entry->balance_type)->toBe(BalanceType::Withdrawable)
             ->and($entry->type)->toBe(LedgerTransactionType::SalesCredit);
+    });
+});
+
+/** The payment state the order lists read, worked out by the database. */
+function storefrontProfitListedPayment(Order $order): ?string
+{
+    return DB::table('orders as o')
+        ->leftJoin('payments as p', 'p.id', '=', 'o.payment_id')
+        ->where('o.id', $order->id)
+        ->selectRaw(OrderPaymentState::sqlWithProfit('o', 'p').' as state')
+        ->value('state');
+}
+
+describe('what the order\'s payment shows', function () {
+    it('reads awaiting payment from delivery until the profit is credited 24 hours later, then paid', function () {
+        [, $website] = storefrontProfitPartner(AccountType::NonConditional);
+        $order = storefrontProfitPlace($website, 2, '2600.00');
+        $delivered = CarbonImmutable::parse('2026-11-01 10:00:00');
+        storefrontProfitDeliver($order, $delivered);
+
+        $order = $order->refresh();
+        expect(OrderPaymentState::withProfit($order))->toBe(OrderPaymentState::Awaiting)
+            ->and(storefrontProfitListedPayment($order))->toBe('awaiting')
+            // The customer paid the courier: their invoice and storefront page say so.
+            ->and(OrderPaymentState::forOrder($order))->toBe(OrderPaymentState::Paid);
+
+        $this->actingAs($this->staff)
+            ->get(route('admin.orders.index', ['payment' => 'awaiting']))
+            ->assertInertia(fn (Assert $page) => $page->where('orders.data', fn ($rows) => collect($rows)->contains(fn ($row) => $row['reference'] === $order->reference && $row['payment'] === 'awaiting')));
+        $this->actingAs($this->staff)
+            ->get(route('admin.orders.index', ['payment' => 'paid']))
+            ->assertInertia(fn (Assert $page) => $page->where('orders.data', fn ($rows) => ! collect($rows)->contains('reference', $order->reference)));
+
+        storefrontProfitSweep($delivered->addHours(24)->subSecond());
+        expect(OrderPaymentState::withProfit($order->refresh()))->toBe(OrderPaymentState::Awaiting);
+
+        storefrontProfitSweep($delivered->addHours(24));
+
+        $order = $order->refresh();
+        expect(storefrontProfitOf($order)->status)->toBe(StorefrontProfitStatus::Released)
+            ->and(OrderPaymentState::withProfit($order))->toBe(OrderPaymentState::Paid)
+            ->and(storefrontProfitListedPayment($order))->toBe('paid');
+
+        $this->actingAs($this->staff)
+            ->get(route('admin.orders.index', ['payment' => 'paid']))
+            ->assertInertia(fn (Assert $page) => $page->where('orders.data', fn ($rows) => collect($rows)->contains(fn ($row) => $row['reference'] === $order->reference && $row['payment'] === 'paid')));
+    });
+
+    it('keeps an order paid online awaiting payment until its profit is credited', function () {
+        [, $website] = storefrontProfitPartner(AccountType::NonConditional);
+        $order = storefrontProfitPlace($website, 2, '2600.00', 'online');
+        storefrontProfitPay($order);
+
+        expect(OrderPaymentState::withProfit($order->refresh()))->toBe(OrderPaymentState::Awaiting);
+
+        $delivered = CarbonImmutable::parse('2026-11-01 10:00:00');
+        storefrontProfitDeliver($order, $delivered);
+        storefrontProfitSweep($delivered->addHours(24));
+
+        expect(OrderPaymentState::withProfit($order->refresh()))->toBe(OrderPaymentState::Paid);
+    });
+
+    it('reads paid on the Partner\'s own gateway, where Banij pays out nothing', function () {
+        [, $website] = storefrontProfitPartner(AccountType::NonConditional);
+        $order = storefrontProfitPlace($website, 2, '2600.00', 'online');
+        storefrontProfitPay($order, GatewayOwnership::Partner);
+        storefrontProfitDeliver($order, CarbonImmutable::parse('2026-11-01 10:00:00'));
+
+        expect(OrderPaymentState::withProfit($order->refresh()))->toBe(OrderPaymentState::Paid)
+            ->and(storefrontProfitListedPayment($order))->toBe('paid');
+    });
+
+    it('reads the same in the database as on the page, for every state of the profit', function () {
+        [, $website] = storefrontProfitPartner(AccountType::NonConditional);
+        $order = storefrontProfitPlace($website, 2, '2600.00');
+        storefrontProfitDeliver($order, CarbonImmutable::parse('2026-11-01 10:00:00'));
+        $profit = storefrontProfitOf($order);
+
+        foreach (StorefrontProfitStatus::cases() as $status) {
+            DB::table('partner_storefront_profits')->where('id', $profit->id)->update(['status' => $status->value]);
+            $fresh = $order->refresh();
+
+            expect(storefrontProfitListedPayment($fresh))->toBe(OrderPaymentState::withProfit($fresh)?->value, $status->value)
+                ->and(OrderPaymentState::withProfit($fresh))->toBe($status->owesPartner() ? OrderPaymentState::Awaiting : OrderPaymentState::Paid);
+        }
     });
 });
 

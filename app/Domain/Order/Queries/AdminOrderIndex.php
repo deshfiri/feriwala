@@ -122,6 +122,7 @@ class AdminOrderIndex
             ->with([
                 'businessAccount:id,name',
                 'payment:id,status,gateway,gateway_ownership',
+                'storefrontProfit:id,order_id,status',
                 'website:id,name',
                 'shipments:id,order_id,courier_provider_id,tracking_number,external_id,status',
                 'shipments.courierProvider:id,code,name',
@@ -249,7 +250,7 @@ class AdminOrderIndex
             ->when($filters['partner'] !== null, fn (Builder $query) => $query
                 ->whereIn('orders.business_account_id', BusinessAccount::query()->select('id')->where('public_id', $filters['partner'])))
             ->when($filters['payment'] !== null, fn (Builder $query) => $query
-                ->whereRaw('('.OrderPaymentState::sql('orders', 'p').') = ?', [$filters['payment']]))
+                ->whereRaw('('.OrderPaymentState::sqlWithProfit('orders', 'p').') = ?', [$filters['payment']]))
             ->when($filters['method'] !== null, fn (Builder $query) => match ($filters['method']) {
                 // The same reading as Order::isCashOnDelivery().
                 'cod' => $query->where('orders.source', OrderSource::Website->value)
