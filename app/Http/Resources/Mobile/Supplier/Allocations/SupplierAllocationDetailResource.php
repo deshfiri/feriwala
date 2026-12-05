@@ -2,7 +2,7 @@
 
 namespace App\Http\Resources\Mobile\Supplier\Allocations;
 
-use App\Domain\Order\Models\OrderItem;
+use App\Domain\Supplier\Data\SupplierAllocatedLine;
 use App\Http\Resources\Mobile\MoneyResource;
 use Illuminate\Http\Request;
 
@@ -10,7 +10,7 @@ use Illuminate\Http\Request;
  * One allocated order line in full: the summary plus what has been reversed on
  * its payable.
  *
- * @mixin OrderItem
+ * @property SupplierAllocatedLine $resource
  */
 class SupplierAllocationDetailResource extends SupplierAllocationResource
 {
@@ -21,7 +21,7 @@ class SupplierAllocationDetailResource extends SupplierAllocationResource
     {
         $data = parent::toArray($request);
 
-        $payable = $this->supplierPayable;
+        $payable = $this->resource->payable;
 
         if ($data['payable'] !== null && $payable !== null) {
             $data['payable']['reversals'] = $payable->reversals->map(fn ($reversal) => [

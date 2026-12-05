@@ -2,7 +2,7 @@
 
 namespace App\Http\Controllers\Api\Mobile\V1\Supplier\Allocations;
 
-use App\Domain\Order\Models\OrderItem;
+use App\Domain\Supplier\Queries\SupplierAllocatedLines;
 use App\Http\Controllers\Api\Mobile\V1\MobileController;
 use App\Http\Controllers\Api\Mobile\V1\Supplier\ResolvesSupplier;
 use App\Http\Resources\Mobile\Supplier\Allocations\SupplierAllocationDetailResource;
@@ -13,13 +13,16 @@ use Illuminate\Http\Resources\Json\AnonymousResourceCollection;
 /**
  * A Supplier's own allocated order lines (D25, P13-21). Read-only.
  *
- * Scoped by `supplier_id` in the query, so another Supplier's order line is a
- * `404`. Closed to a supplier that is not operational
+ * Read through {@see SupplierAllocatedLines}, the same query as the web: lines
+ * allocated at checkout and lines staff allocated to this Supplier, each showing
+ * only this Supplier's own share. Another Supplier's order line is a `404`. Closed to a supplier that is not operational
  * (`403 supplier_not_operational`).
  */
 class AllocationController extends MobileController
 {
     use ResolvesSupplier;
+
+    public function __construct(protected SupplierAllocatedLines $lines) {}
 
     /**
      * Allocations
@@ -29,15 +32,8 @@ class AllocationController extends MobileController
      */
     public function index(Request $request): AnonymousResourceCollection
     {
-        $supplier = $this->supplierFor($request);
-
         return SupplierAllocationResource::collection(
-            OrderItem::query()
-                ->where('supplier_id', $supplier->id)
-                ->with(['order:id,reference,status,placed_at', 'product:id,name', 'variant:id,public_id', 'supplierPayable'])
-                ->orderByDesc('id')
-                ->paginate(20)
-                ->withQueryString(),
+            $this->lines->paginate($this->supplierFor($request)),
         );
     }
 
@@ -49,14 +45,8 @@ class AllocationController extends MobileController
      */
     public function show(Request $request, string $item): SupplierAllocationDetailResource
     {
-        $supplier = $this->supplierFor($request);
-
-        $model = OrderItem::query()
-            ->where('supplier_id', $supplier->id)
-            ->where('public_id', $item)
-            ->with(['order:id,reference,status,placed_at', 'product:id,name', 'variant:id,public_id', 'supplierPayable.reversals'])
-            ->firstOrFail();
-
-        return new SupplierAllocationDetailResource($model);
+        return new SupplierAllocationDetailResource(
+            $this->lines->find($this->supplierFor($request), $item),
+        );
     }
 }
