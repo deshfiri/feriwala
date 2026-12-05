@@ -20,7 +20,8 @@ class DashboardController extends MobileController
      * figures: listing and offer counts, stock, pending withdrawals, payable
      * totals and wallet balances (money as exact decimal strings). Open to a
      * supplier in any status; one that is not yet operational gets
-     * `snapshot: null`.
+     * `snapshot: null`. `401` without a token; `403` for a token that is not a
+     * supplier's.
      */
     public function __invoke(Request $request, SupplierDashboardSnapshot $snapshot): SupplierDashboardResource
     {
