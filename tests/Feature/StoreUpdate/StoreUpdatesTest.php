@@ -215,6 +215,29 @@ describe('what stores run', function () {
         expect(StoreInstallation::query()->sole()->version)->toBe('1.1.0');
     });
 
+    it('keeps what a store says its hosting lacks, and shows it to staff and to the partner', function () {
+        $website = storeUpdateStore();
+
+        storeUpdateCall($website, 'updates', ['version' => '1.1.0', 'php' => '8.3.4', 'needs' => 'sodium,not_writable:/public,<b>bad</b>'])->assertOk();
+
+        $installed = StoreInstallation::query()->where('website_id', $website->id)->sole();
+        expect($installed->needs)->toBe(['sodium', 'not_writable:/public'])
+            ->and($installed->php)->toBe('8.3.4')
+            ->and($installed->needsInWords())->toBe('the PHP sodium extension, write access to /public');
+
+        $this->actingAs($this->admin)->get(route('admin.store-updates.index'))
+            ->assertInertia(fn (Assert $page) => $page->where('stores.data.0.needs', 'the PHP sodium extension, write access to /public'));
+
+        // Fixed at the hosting: the next ask says so, and the warning goes.
+        storeUpdateCall($website, 'updates', ['version' => '1.1.0', 'needs' => 'none'])->assertOk();
+        expect($installed->refresh()->needs)->toBe([])->and($installed->needsInWords())->toBeNull();
+
+        // A store too old to say anything leaves what is known alone.
+        $installed->forceFill(['needs' => ['zip']])->save();
+        storeUpdateCall($website, 'updates', ['version' => '1.1.0'])->assertOk();
+        expect($installed->refresh()->needs)->toBe(['zip']);
+    });
+
     it('answers a store that has nothing to do, and one from before this', function () {
         $website = storeUpdateStore();
         storeUpdateCall($website, 'updates', ['version' => '1.1.0'])->assertOk()->assertExactJson(['data' => null]);
