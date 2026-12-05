@@ -39,14 +39,14 @@ Other settings: `PAYMENT_LINK_TTL` (seconds a link lives, default 900, never pas
 
 32 random bytes, base64url; only the SHA-256 is stored (`payment_link_tokens`), bound to the payment, order and website, with an expiry. Answers are `Cache-Control: no-store`, `Referrer-Policy: no-referrer`, `X-Robots-Tag: noindex`; the route is rate limited. Outcomes:
 
-| Situation                                                              | Answer                                                                       |
-| ---------------------------------------------------------------------- | ---------------------------------------------------------------------------- |
-| Valid, payment waiting                                                 | 303 to the gateway's hosted checkout (host checked against `checkout_hosts`) |
-| Opened again within the reuse window                                   | 303 to the same checkout (no new session)                                    |
-| Paid, or being confirmed by the gateway                                | 303 to the storefront, `payment=return`                                      |
-| Expired link                                                           | 303 to the storefront, `payment=expired`                                     |
-| Gateway refused / unreachable / unknown host / order no longer payable | 303 to the storefront, `payment=fail` (the order page offers _Pay now_)      |
-| Unknown token                                                          | 404 plain text                                                               |
+| Situation                                                                                        | Answer                                                                             |
+| ------------------------------------------------------------------------------------------------ | ---------------------------------------------------------------------------------- |
+| Valid, payment waiting                                                                           | 303 to the gateway's hosted checkout (host checked against `checkout_hosts`)       |
+| Opened again within the reuse window                                                             | 303 to the same checkout (no new session)                                          |
+| Paid, or being confirmed by the gateway                                                          | 303 to the storefront, `payment=return`                                            |
+| Expired link                                                                                     | 303 to the storefront, `payment=expired`                                           |
+| Gateway refused / unreachable / unknown host / order no longer payable                           | 303 to the storefront, `payment=fail` (the order page offers _Pay now_)            |
+| Unknown token                                                                                    | 404 plain text                                                                     |
 | Opened twice at once (double click, second tab, link preview, another link for the same payment) | One opening at a time per payment; the second reuses the checkout the first opened |
 
 The storefront address is the one the shop sent with the order (`payment.return_url`, if it still belongs to the website) or its home page — never an address from the request.
