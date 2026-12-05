@@ -33,7 +33,7 @@ class SaveAddressRequest extends FormRequest
             /** House and road. */
             'detailed_address' => ['required', 'string', 'max:500'],
             'landmark' => ['nullable', 'string', 'max:150'],
-            'postcode' => ['nullable', 'string', 'max:16'],
+            'postcode' => ['nullable', 'string', 'regex:/^\d{4}$/'],
             /** Make this the default address. */
             'is_default' => ['sometimes', 'boolean'],
         ];

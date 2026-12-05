@@ -25,6 +25,10 @@ use Illuminate\Database\Eloquent\Relations\HasOne;
  * @property int|null $suggested_district_id where the audit thinks it belongs
  * @property list<string> $similar_to names the audit thinks are the same place
  * @property bool $zone_check the audit asks whether its zone is right
+ * @property string|null $postal_code the postcode it suggests
+ * @property list<string> $postal_code_candidates other postcodes it may have
+ * @property int|null $merged_into_id the area it was merged into: the same place, listed twice
+ * @property-read AddressArea|null $mergedInto
  * @property bool $is_active
  * @property-read BdLocation $district
  * @property-read BdLocation|null $upazila
@@ -44,10 +48,29 @@ class AddressArea extends Model
         return [
             'aliases' => 'array',
             'similar_to' => 'array',
+            'postal_code_candidates' => 'array',
             'zone' => DeliveryArea::class,
             'zone_check' => 'boolean',
             'is_active' => 'boolean',
         ];
+    }
+
+    /**
+     * The postcodes it may have, the one it suggests first.
+     *
+     * @return list<string>
+     */
+    public function postcodes(): array
+    {
+        return array_values(array_unique(array_filter([$this->postal_code, ...$this->postal_code_candidates])));
+    }
+
+    /**
+     * @return BelongsTo<AddressArea, $this>
+     */
+    public function mergedInto(): BelongsTo
+    {
+        return $this->belongsTo(AddressArea::class, 'merged_into_id');
     }
 
     /**

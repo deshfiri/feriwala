@@ -347,18 +347,18 @@ export default function NewStoreOrderDialog({
                                     areasUrl={areasUrl}
                                     onChange={setPlace}
                                     error={errors.area_id}
+                                    onPostcodeChange={(postcode) =>
+                                        form.setData('postcode', postcode)
+                                    }
+                                    postcodeError={errors.postcode}
                                 />
-                                <div className="grid gap-4 sm:grid-cols-[1fr_11rem]">
-                                    {field(
-                                        'line1',
-                                        t('store_orders.create.line1'),
-                                        { required: true },
-                                    )}
-                                    {field(
-                                        'postcode',
-                                        t('store_orders.create.postcode'),
-                                    )}
-                                </div>
+                                {field(
+                                    'line1',
+                                    t('store_orders.create.line1'),
+                                    {
+                                        required: true,
+                                    },
+                                )}
                             </Step>
 
                             <Step

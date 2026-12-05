@@ -152,7 +152,7 @@ class AddressController extends Controller
             ...AddressPlaceInput::rules(),
             'detailed_address' => ['required', 'string', 'max:500'],
             'landmark' => ['nullable', 'string', 'max:150'],
-            'postcode' => ['nullable', 'string', 'max:16'],
+            'postcode' => ['nullable', 'string', 'regex:/^\d{4}$/'],
             'is_default' => ['sometimes', 'boolean'],
         ]);
 

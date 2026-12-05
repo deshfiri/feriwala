@@ -45,6 +45,11 @@ class SaveSharedAddress
         /** The area of the address list it is in (D46); an older address has an upazila instead. */
         ?int $areaId = null,
     ): SharedAddress {
+        // An address in an area takes the area's postcode when none was given.
+        if (($postcode === null || trim($postcode) === '') && $areaId !== null) {
+            $postcode = AddressArea::query()->whereKey($areaId)->value('postal_code');
+        }
+
         $address = $this->database->transaction(function () use (
             $ownerType, $ownerId, $type, $contactName, $contactMobile,
             $divisionId, $districtId, $upazilaId, $unionId,

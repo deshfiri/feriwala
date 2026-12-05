@@ -289,6 +289,32 @@ describe('delivery settings, the areas', () => {
         expect(post.mock.calls[0][1]).toEqual({ areas: [2] });
     });
 
+    it('divides the areas by zone, with how many each zone has', async () => {
+        show();
+        await tab('areas');
+
+        const sub = screen.getByRole('button', {
+            name: /status\.delivery_area\.sub_dhaka/,
+        });
+        expect(sub).toHaveTextContent('1');
+        expect(
+            screen.getByRole('button', { name: /delivery_zones\.all_zones/ }),
+        ).toHaveTextContent('43');
+
+        await userEvent.click(sub);
+
+        expect(sub).toHaveAttribute('aria-pressed', 'true');
+        await vi.waitFor(() =>
+            expect(
+                vi
+                    .mocked(global.fetch)
+                    .mock.calls.some(([url]) =>
+                        String(url).includes('zone=sub_dhaka'),
+                    ),
+            ).toBe(true),
+        );
+    });
+
     it('forgets what was ticked when the search changes', async () => {
         show();
         await tab('areas');

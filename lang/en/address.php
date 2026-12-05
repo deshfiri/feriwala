@@ -27,6 +27,12 @@ return [
         'return' => 'Return address',
     ],
 
+    'postcode' => [
+        'line' => 'Postcode :postcode',
+        'none' => 'not known',
+        'change' => 'Change',
+        'use_suggested' => 'Use :postcode',
+    ],
     'fields' => [
         'type' => 'Address type',
         'contact_name' => 'Contact name',

@@ -16,6 +16,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
  * @property string|null $name_bn
  * @property list<string> $aliases
  * @property DeliveryArea $zone
+ * @property string|null $division_en its division, as an address names it
  * @property bool $is_active
  * @property-read BdLocation $district
  */

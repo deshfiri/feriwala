@@ -6,6 +6,8 @@ use App\Domain\Account\Exceptions\ResendTooSoon;
 use App\Domain\Billing\Enums\PaymentStatus;
 use App\Domain\Billing\PaymentLinkTokens;
 use App\Domain\Billing\StorefrontPaymentHub;
+use App\Domain\Location\Models\AddressArea;
+use App\Domain\Location\Queries\AreaAddress;
 use App\Domain\Location\Queries\DeliveryAreas;
 use App\Domain\Order\Actions\CancelStoreOrder;
 use App\Domain\Order\Actions\CancelUnpaidOrder;
@@ -334,6 +336,22 @@ class OrderController extends StorefrontController
         if (isset($input['shipping_address']['area_id'])) {
             $shipping['area_id'] = (string) $input['shipping_address']['area_id'];
             $location = $this->areas->find($shipping['area_id']);
+
+            // An area of the list decides the rest of the address: its name,
+            // district, division and postcode (the customer's own, when they
+            // corrected it). An older list's place keeps the address as sent.
+            if ($location instanceof AddressArea) {
+                $place = app(AreaAddress::class)->of($location, $shipping['postcode']);
+                $shipping = [
+                    ...$shipping,
+                    'city' => $place['area'],
+                    'district' => $place['district'],
+                    'division' => $place['division'],
+                    'postcode' => $place['postcode'],
+                    'country_code' => $place['country_code'],
+                    'area_id' => $place['area_id'],
+                ];
+            }
         }
 
         return new WebsiteOrderSubmission(
