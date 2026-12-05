@@ -7,6 +7,9 @@ import MoneyAmount from '@/components/money-amount';
 import MoneyInput from '@/components/money-input';
 import PageContainer from '@/components/page-container';
 import PageHeader from '@/components/page-header';
+import PayerAddressFields, {
+    type PayerAddress,
+} from '@/components/payer-address-fields';
 import SectionCard from '@/components/section-card';
 import { Button } from '@/components/ui/button';
 import { Label } from '@/components/ui/label';
@@ -23,6 +26,8 @@ type Props = {
     minimum: Money;
     suggested: Money;
     gateways: { value: string; label: string; fx?: GatewayFx | null }[];
+    /** Null unless a method needs a postal address the account lacks (EPS). */
+    payer_address?: PayerAddress | null;
 };
 
 const controlClass =
@@ -45,6 +50,7 @@ export default function WalletTopUp({
     minimum,
     suggested,
     gateways,
+    payer_address: payerAddress = null,
 }: Props) {
     const { t } = useTranslation();
     const [gatewayValue, setGatewayValue] = useState(gateways[0]?.value ?? '');
@@ -168,6 +174,12 @@ export default function WalletTopUp({
 
                                     <InputError message={errors.gateway} />
                                 </div>
+
+                                <PayerAddressFields
+                                    payerAddress={payerAddress}
+                                    gateway={gatewayValue}
+                                    errors={errors}
+                                />
 
                                 <Button type="submit" disabled={processing}>
                                     {processing && <Spinner />}

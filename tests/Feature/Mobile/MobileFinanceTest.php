@@ -34,6 +34,7 @@ use Laravel\Sanctum\Sanctum;
 
 beforeEach(function () {
     $this->account = testBusinessAccount(AccountStatus::Active);
+    testBillingAddress($this->account);
     $this->owner = $this->account->owner;
     $this->wallet = app(OpenWallet::class)->handle($this->account);
 });

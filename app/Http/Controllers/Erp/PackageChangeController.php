@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Erp;
 use App\Concerns\ResolvesBusinessAccount;
 use App\Domain\Account\Models\BusinessAccount;
 use App\Domain\Billing\Actions\CalculatePackageChangeQuote;
+use App\Domain\Billing\Actions\CollectPayerAddress;
 use App\Domain\Billing\Actions\RecordPaymentFromQuote;
 use App\Domain\Billing\Enums\PaymentPurpose;
 use App\Domain\Billing\Enums\PaymentStatus;
@@ -53,7 +54,7 @@ class PackageChangeController extends Controller
         protected AccountHoldings $holdings,
     ) {}
 
-    public function index(Request $request, PaymentGatewayManager $gateways): Response|RedirectResponse
+    public function index(Request $request, PaymentGatewayManager $gateways, CollectPayerAddress $payerAddress): Response|RedirectResponse
     {
         $account = $this->businessAccountFor($request);
         $current = $this->currentTerm($account);
@@ -91,6 +92,9 @@ class PackageChangeController extends Controller
                 'label' => config("payment.gateways.{$name}.label", $name),
                 'fx' => $gateways->conversionNotice($name, Currency::base()),
             ], $gateways->availableFor(Currency::base())),
+
+            // Asked for once, before the first payment, when none is on file.
+            'payer_address' => $payerAddress->forCheckout($account, array_values($gateways->availableFor(Currency::base()))),
         ]);
     }
 
@@ -101,6 +105,7 @@ class PackageChangeController extends Controller
         Request $request,
         RecordPaymentFromQuote $record,
         PaymentGatewayManager $gateways,
+        CollectPayerAddress $payerAddress,
     ): SymfonyResponse {
         $account = $this->businessAccountFor($request);
 
@@ -115,6 +120,9 @@ class PackageChangeController extends Controller
         if ($current === null || $target === null) {
             return to_route('subscription.change.index');
         }
+
+        // Every payment is made with a complete billing address.
+        $payerAddress->requireFrom($account, $request);
 
         try {
             $change = $this->open->handle($account, $current, $target, $this->holdings->counts($account));

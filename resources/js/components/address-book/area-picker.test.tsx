@@ -186,7 +186,7 @@ describe('choosing an address by district, then area', () => {
         expect(posted()).toBe('');
     });
 
-    it("fills in the area's postcode, and lets it be changed without a field to fill", async () => {
+    it("sends the area's postcode without ever showing it", async () => {
         const onPostcodeChange = vi.fn();
         const { view } = open({ onPostcodeChange, postcodeName: 'postcode' });
         const sent = () =>
@@ -194,8 +194,7 @@ describe('choosing an address by district, then area', () => {
                 'input[name="postcode"]',
             )?.value;
 
-        // No postcode to fill in until an area is chosen.
-        expect(screen.queryByTestId('postcode-line')).toBeNull();
+        expect(sent()).toBe('');
 
         await userEvent.click(screen.getByLabelText('address.fields.district'));
         await userEvent.click(
@@ -208,18 +207,12 @@ describe('choosing an address by district, then area', () => {
 
         expect(sent()).toBe('1340');
         expect(onPostcodeChange).toHaveBeenLastCalledWith('1340');
+
+        // Nothing about the postcode is on screen: no line, no box, no "Change".
+        expect(screen.queryByText(/postcode/i)).toBeNull();
         expect(screen.queryByLabelText('address.fields.postcode')).toBeNull();
 
-        // The rare address with another postcode: "Change" opens a small box.
-        await userEvent.click(screen.getByText('address.postcode.change'));
-        const box = screen.getByLabelText('address.fields.postcode');
-        await userEvent.clear(box);
-        await userEvent.type(box, '13a44');
-
-        expect(sent()).toBe('1344');
-        expect(onPostcodeChange).toHaveBeenLastCalledWith('1344');
-
-        // Another area: that area's own postcode again.
+        // Another area: that area's own postcode.
         await userEvent.click(screen.getByLabelText('address.fields.area'));
         await userEvent.click(
             await screen.findByRole('option', { name: 'Amin Bazar' }),

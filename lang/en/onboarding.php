@@ -181,7 +181,7 @@ return [
         'choose_different' => 'Choose a different package',
         'address' => [
             'heading' => 'Billing address',
-            'description' => 'This payment method needs your postal address. It is kept as your billing address.',
+            'description' => 'Online payments are made with your billing address. Add it once: it is kept for every payment after, and you can change it under Settings → Billing address.',
             'line_1' => 'House, road and street',
             'area' => 'Area (optional)',
             'city' => 'City or thana',

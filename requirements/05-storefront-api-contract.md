@@ -576,6 +576,13 @@ quote and order is caught there. It refuses what `POST /orders` refuses, with th
 `quantity_not_allowed`, `payment_method_unavailable`; a repeated BPC or an unknown `area_id` is
 `422 validation_failed`. It spends the read rate-limit budget.
 
+**Payer address for online payment (additive, D41).** When the order's online payment would go through
+EPS, which will not take a payment without the payer's postal address, `POST /orders` refuses an order
+whose own `shipping_address` (or `billing_address`) cannot give a street line, city, district or
+division, a 4-digit `postcode` and the country: `422 payer_address_incomplete`, with `details.field`
+(`shipping_address`) and `details.missing` (the parts lacking). The customer's address is never filled
+in from the Partner's. Send the postcode, or offer cash on delivery. Nothing is held when it refuses.
+
 **Fraud protection (additive, D47).** `POST /orders` takes an optional `client` object — `ip`, `user_agent`,
 `device_id` (16 to 64 letters, digits, `-` or `_`: a random code in the shop's own cookie) — for the
 customer's browser, not the shop's server. Leave `ip` out when the shop cannot know it. What is not valid is

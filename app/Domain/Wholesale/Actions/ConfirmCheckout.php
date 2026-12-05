@@ -3,6 +3,7 @@
 namespace App\Domain\Wholesale\Actions;
 
 use App\Domain\Account\Models\BusinessAccount;
+use App\Domain\Billing\Actions\ResolvePayerAddress;
 use App\Domain\Wallet\WalletPaymentMethod;
 use App\Domain\Wholesale\Exceptions\CheckoutRefused;
 use App\Domain\Wholesale\Models\Cart;
@@ -22,7 +23,9 @@ use Illuminate\Database\DatabaseManager;
  *   - the cart is still ready: every line available, in stock and at a price
  *     already accepted;
  *   - both addresses are given;
- *   - the payment method is a gateway that can take this payment now;
+ *   - the payment method is a gateway that can take this payment now, and
+ *     the billing address is complete enough for it (street, city, district,
+ *     4-digit postcode);
  *   - the summary priced now is the one they saw.
  *
  * Confirming the same summary with the same method again leaves the confirmation
@@ -35,6 +38,7 @@ class ConfirmCheckout
         protected PriceCheckout $checkout,
         protected PaymentGatewayManager $gateways,
         protected DatabaseManager $database,
+        protected ResolvePayerAddress $payerAddress,
     ) {}
 
     /**
@@ -67,6 +71,9 @@ class ConfirmCheckout
                 }
             } elseif (! in_array($paymentMethod, $this->gateways->availableFor($quote->total->currency), true)) {
                 throw CheckoutRefused::paymentMethodUnavailable();
+            } elseif ($this->payerAddress->fromSnapshot($quote->billingAddress?->toSnapshot() ?? []) === null) {
+                // Paid online: every gateway is sent the payer's complete billing address.
+                throw CheckoutRefused::billingAddressIncomplete();
             }
 
             $fingerprint = $quote->fingerprint();

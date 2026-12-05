@@ -10,6 +10,7 @@ use App\Domain\Billing\Models\PaymentLinkToken;
 use App\Domain\Billing\StorefrontPaymentHub;
 use App\Domain\Catalog\Models\Category;
 use App\Domain\Inventory\PartnerStock;
+use App\Domain\Order\Actions\AnnounceWebsitePayment;
 use App\Domain\Order\Enums\OrderStatus;
 use App\Domain\Order\Models\Order;
 use App\Domain\Order\Models\OrderStatusChange;
@@ -51,8 +52,25 @@ beforeEach(function () {
 
     $this->gateway = new ArrayObject(['reachable' => true, 'checkout' => HUB_CHECKOUT, 'sessions' => 0]);
     $this->validation = new ArrayObject(['status' => 'VALID', 'currency_amount' => '5260.00', 'currency_type' => 'BDT']);
+    $this->epsStatuses = new ArrayObject;
 
     Http::fake(function (ClientRequest $request) {
+        // EPS, for the tests that make it the hub's default.
+        if (str_contains($request->url(), '/Auth/GetToken')) {
+            return Http::response(['token' => 'a.b.c']);
+        }
+
+        if (str_contains($request->url(), '/InitializeEPS')) {
+            return Http::response(['TransactionId' => 'eps-session', 'RedirectURL' => 'https://pg.eps.com.bd/PG?data=eps-session']);
+        }
+
+        if (str_contains($request->url(), 'CheckMerchantTransactionStatus')) {
+            parse_str((string) parse_url($request->url(), PHP_URL_QUERY), $query);
+            $id = (string) ($query['merchantTransactionId'] ?? '');
+
+            return Http::response(['MerchantTransactionId' => $id, 'EpsTransactionId' => 'C1', ...($this->epsStatuses[$id] ?? ['Status' => 'Pending', 'TotalAmount' => '5260.00'])]);
+        }
+
         if (str_contains($request->url(), 'gwprocess')) {
             if (! $this->gateway['reachable']) {
                 throw new ConnectionException('Connection refused');
@@ -161,6 +179,35 @@ function hubIpn(string $reference): array
         'verify_key' => 'tran_id,val_id,status',
         'verify_sign' => md5(implode('&', array_map(fn (string $key, string $value) => $key.'='.$value, array_keys($signed), $signed))),
     ];
+}
+
+/** A signed SSLCOMMERZ post for `$reference`, claiming `$status`. */
+function hubSignedPost(string $reference, string $status): array
+{
+    $fields = ['tran_id' => $reference, 'val_id' => 'val-1', 'status' => $status];
+    $signed = [...$fields, 'store_passwd' => md5('pass')];
+    ksort($signed);
+
+    return $fields + [
+        'verify_key' => 'tran_id,val_id,status',
+        'verify_sign' => md5(implode('&', array_map(fn (string $key, string $value) => $key.'='.$value, array_keys($signed), $signed))),
+    ];
+}
+
+/** EPS switched on with credentials, and made the hub's default. */
+function hubOnWithEps(): void
+{
+    $settings = app(SettingsRepository::class);
+    $settings->define('payment.eps.mode', 'payment', SettingType::String, 'live');
+    $settings->define('payment.eps.enabled', 'payment', SettingType::Boolean, true);
+
+    foreach (['base_url' => 'https://pgapi.eps.com.bd', 'merchant_id' => 'M', 'store_id' => 'S', 'username' => 'u', 'password' => 'p', 'hash_key' => 'k'] as $key => $value) {
+        $settings->define("payment.eps.live.{$key}", 'payment', SettingType::String, $value, isEncrypted: true);
+    }
+
+    config(['payment.storefront_hub.available' => true]);
+    test()->hub->setDefault(test()->account->owner, 'eps');
+    test()->hub->setEnabled(test()->account->owner, true);
 }
 
 describe('while the hub is off (the default)', function () {
@@ -457,4 +504,129 @@ it('records why the customer cancelled, when the shop asked, and ignores a reaso
     // An older storefront, or a code from nowhere: cancelled just the same.
     $second = (string) hubOrder()->json('id');
     $cancel($second, ['reason' => 'because'])->assertOk()->assertJsonPath('status', 'cancelled');
+});
+
+describe('the payment spec, checked', function () {
+    it('opens one gateway session for a payment however many of its links are opened', function () {
+        hubOn();
+        $placed = hubOrder()->assertCreated();
+        $this->get((string) $placed->json('payment.redirect_url'))->assertRedirect(HUB_CHECKOUT);
+
+        $id = (string) $placed->json('id');
+        $again = storefrontCall($this->credential, $this->secret, "orders/{$id}/payment-session", method: 'POST', body: '{}',
+            overrides: ['headers' => ['Idempotency-Key' => (string) Str::uuid(), 'Content-Type' => 'application/json']])->assertOk();
+
+        // A second link, a moment later: the checkout already open, not a new session.
+        $this->get((string) $again->json('redirect_url'))->assertRedirect(HUB_CHECKOUT);
+
+        expect($this->gateway['sessions'])->toBe(1);
+    });
+
+    it('keeps the order open to pay again when the gateway declines an attempt, and says so', function () {
+        hubOn();
+        $placed = hubOrder()->assertCreated();
+        $order = Order::query()->where('public_id', $placed->json('id'))->sole();
+        $this->get((string) $placed->json('payment.redirect_url'))->assertRedirect(HUB_CHECKOUT);
+
+        $this->validation['status'] = 'FAILED';
+
+        $landing = $this->post(route('website-orders.payment.failed', $order->public_id), hubSignedPost((string) $order->payment->reference, 'FAILED'))
+            ->assertStatus(303)
+            ->headers->get('Location');
+
+        expect($landing)->toContain('payment=fail')
+            ->and($order->refresh()->status)->toBe(OrderStatus::PaymentPending)
+            ->and($order->payment->status)->toBe(PaymentStatus::Initiated);
+    });
+
+    it('sends a payment the gateway confirmed back as paid, whichever return address the browser used', function () {
+        hubOn();
+        $placed = hubOrder()->assertCreated();
+        $order = Order::query()->where('public_id', $placed->json('id'))->sole();
+        $this->get((string) $placed->json('payment.redirect_url'))->assertRedirect(HUB_CHECKOUT);
+
+        $landing = $this->post(route('website-orders.payment.failed', $order->public_id), hubSignedPost((string) $order->payment->reference, 'VALID'))
+            ->headers->get('Location');
+
+        expect($landing)->toContain('payment=return')
+            ->and($order->refresh()->payment->status)->toBe(PaymentStatus::Paid);
+    });
+
+    it('never tells a shop a cash-on-delivery payment is an online one', function () {
+        $placed = hubOrder(['payment' => ['method' => 'cod']])->assertCreated();
+        $payment = Order::query()->where('public_id', $placed->json('id'))->sole()->payment;
+
+        $payment->transitionTo(PaymentStatus::Cancelled)->save();
+        app(AnnounceWebsitePayment::class)->handle($payment);
+
+        expect(WebhookDelivery::query()->where('event_type', 'like', 'payment.%')->count())->toBe(0);
+    });
+
+    it('refuses an EPS order without the customer\'s full address, rather than borrowing the Partner\'s', function () {
+        hubOnWithEps();
+
+        hubOrder(['shipping_address' => ['postcode' => null]])
+            ->assertStatus(422)
+            ->assertJsonPath('error.code', 'payer_address_incomplete')
+            ->assertJsonPath('error.details.missing', ['postcode']);
+
+        expect(Order::query()->where('website_id', $this->website->id)->count())->toBe(0);
+    });
+
+    it('sends EPS the customer\'s own name, mobile, email and address', function () {
+        hubOnWithEps();
+        $placed = hubOrder()->assertCreated();
+
+        $this->get((string) $placed->json('payment.redirect_url'))->assertRedirect('https://pg.eps.com.bd/PG?data=eps-session');
+
+        $sent = Http::recorded(fn (ClientRequest $request) => str_contains($request->url(), '/InitializeEPS'))->sole()[0];
+        $sent = json_decode($sent->body(), true);
+
+        expect($sent['customerName'] ?? null)->toBe('Ayesha Rahman')
+            ->and($sent['customerEmail'] ?? null)->toBe('ayesha@example.test')
+            ->and($sent['CustomerAddress'] ?? null)->toBe('House 12, Road 5')
+            ->and($sent['CustomerPostcode'] ?? null)->toBe('1216')
+            ->and($sent['CustomerPhone'] ?? null)->toBe('01712345678')
+            ->and(hubPayment()->payer_address_snapshot['postcode'])->toBe('1216');
+    });
+
+    it('takes a storefront payment end to end through EPS: link, hosted page, verified return, confirmed', function () {
+        hubOnWithEps();
+        $placed = hubOrder()->assertCreated();
+        $order = Order::query()->where('public_id', $placed->json('id'))->sole();
+
+        $this->get((string) $placed->json('payment.redirect_url'))->assertRedirect('https://pg.eps.com.bd/PG?data=eps-session');
+
+        $attempt = (string) $order->payment->refresh()->gateway_reference;
+        $this->epsStatuses[$attempt] = ['Status' => 'Success', 'TotalAmount' => '5260.00'];
+
+        $landing = $this->get(route('website-orders.payment.return', ['order' => $order->public_id, 'MerchantTransactionId' => $attempt, 'Status' => 'Success']))
+            ->assertStatus(303)
+            ->headers->get('Location');
+
+        expect($landing)->toContain('payment=return')
+            ->and($order->refresh()->payment->status)->toBe(PaymentStatus::Paid)
+            ->and($order->payment->gateway)->toBe('eps')
+            ->and(WebhookDelivery::query()->where('event_type', 'payment.confirmed')->sole()->payload['data']['gateway'])->toBe('eps');
+    });
+
+    it('runs with both gateways on: a new default takes new payments, and a payment in flight keeps its own', function () {
+        hubOn();
+        $first = hubOrder()->assertCreated();
+        $this->get((string) $first->json('payment.redirect_url'))->assertRedirect(HUB_CHECKOUT);
+
+        // EPS configured beside SSLCOMMERZ, and made the default.
+        hubOnWithEps();
+        $second = hubOrder()->assertCreated();
+        $this->get((string) $second->json('payment.redirect_url'))->assertRedirect('https://pg.eps.com.bd/PG?data=eps-session');
+
+        $gateways = Order::query()->whereIn('public_id', [$first->json('id'), $second->json('id')])->get()
+            ->mapWithKeys(fn (Order $order) => [$order->public_id => $order->payment->gateway]);
+
+        expect($gateways[$first->json('id')])->toBe('sslcommerz')
+            ->and($gateways[$second->json('id')])->toBe('eps');
+
+        // The first customer opening their link again is still sent to SSLCOMMERZ.
+        $this->get((string) $first->json('payment.redirect_url'))->assertRedirect(HUB_CHECKOUT);
+    });
 });

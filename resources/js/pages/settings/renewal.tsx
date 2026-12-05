@@ -10,6 +10,9 @@ import { show as subscriptionShow } from '@/routes/subscription';
 import type { Money } from '@/lib/money';
 import type { AccountSubscriptionRow } from '@/types';
 import GatewayFxNote, { type GatewayFx } from '@/components/gateway-fx-note';
+import PayerAddressFields, {
+    type PayerAddress,
+} from '@/components/payer-address-fields';
 
 type QuoteLine = {
     type: string;
@@ -36,6 +39,8 @@ type Props = {
         is_payable: boolean;
     };
     gateways: { name: string; label: string; fx?: GatewayFx | null }[];
+    /** Null unless the account has no complete billing address yet. */
+    payer_address?: PayerAddress | null;
 };
 
 /**
@@ -49,7 +54,13 @@ type Props = {
  * No total is computed here. The figures arrive calculated and this only
  * renders them (§36.1).
  */
-export default function Renewal({ current, renewal, quote, gateways }: Props) {
+export default function Renewal({
+    current,
+    renewal,
+    quote,
+    gateways,
+    payer_address: payerAddress = null,
+}: Props) {
     const { t, locale } = useTranslation();
     const [gateway, setGateway] = useState(gateways[0]?.name ?? '');
 
@@ -185,6 +196,12 @@ export default function Renewal({ current, renewal, quote, gateways }: Props) {
                                         {errors.gateway}
                                     </p>
                                 )}
+
+                                <PayerAddressFields
+                                    payerAddress={payerAddress}
+                                    gateway={gateway}
+                                    errors={errors}
+                                />
 
                                 <SubmitButton
                                     processing={processing}

@@ -21,8 +21,12 @@ use InvalidArgumentException;
  */
 class SaveCheckoutAddress
 {
-    /** The fields a person gives; the country is Bangladesh. */
-    public const FIELDS = ['contact_name', 'contact_mobile', 'line_1', 'line_2', 'area', 'city', 'district', 'postcode'];
+    /**
+     * The fields kept; the country is Bangladesh. An address chosen by its
+     * area also keeps the area's id, division and country code — and one typed
+     * without an area clears them, so they never describe another place.
+     */
+    public const FIELDS = ['contact_name', 'contact_mobile', 'line_1', 'line_2', 'area', 'city', 'district', 'postcode', 'area_id', 'division', 'country_code'];
 
     public function __construct(
         protected DatabaseManager $database,

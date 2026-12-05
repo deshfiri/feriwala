@@ -33,8 +33,9 @@ class CheckoutAddressRequest extends FormRequest
             'line_2' => ['nullable', 'string', 'max:255'],
             'area' => ['nullable', 'string', 'max:255'],
             'city' => [$required, 'string', 'max:255'],
-            'district' => ['nullable', 'string', 'max:255'],
-            'postcode' => ['nullable', 'string', 'max:16'],
+            // The billing address is the one every gateway is sent: complete.
+            'district' => $this->route('type') === 'billing' ? ['required', 'string', 'max:255'] : ['nullable', 'string', 'max:255'],
+            'postcode' => $this->route('type') === 'billing' ? ['required', 'string', 'regex:/^\d{4}$/'] : ['nullable', 'string', 'max:16'],
         ];
     }
 

@@ -74,7 +74,7 @@ class VerifyGatewayReturn
 
         $trusted = $signs
             ? $this->signatureHolds($driver, $request)
-            : in_array($gatewayReference, array_filter([$payment->reference, $payment->gateway_reference]), true);
+            : $payment->isNamedBy($gatewayReference);
 
         if (! $trusted) {
             $this->logs->handle(

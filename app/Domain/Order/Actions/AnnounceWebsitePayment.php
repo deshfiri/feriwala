@@ -34,7 +34,9 @@ class AnnounceWebsitePayment
     {
         $event = self::eventFor($payment);
 
-        if ($event === null) {
+        // A cash-on-delivery payment names no gateway and is not an online
+        // payment: its order's moves are told by `order.status_changed` alone.
+        if ($event === null || $payment->gateway === null) {
             return;
         }
 

@@ -79,6 +79,34 @@ class PaymentLinkController extends Controller
             return $this->back($order, $outcome);
         }
 
+        /*
+         * One opening at a time per payment. A double click, a second tab, a
+         * link-preview bot or another link for the same payment would each
+         * otherwise open its own gateway session — with EPS, its own
+         * transaction. The second waits, then reuses the checkout the first opened.
+         */
+        try {
+            return $this->lock->run(
+                key: 'payment:open:'.$payment->id,
+                callback: fn () => $this->open($request, $link, $order, $payment),
+                ttlSeconds: 60,
+                waitSeconds: 20,
+            );
+        } catch (LockTimeout) {
+            return $this->back($order, 'fail');
+        }
+    }
+
+    protected function open(Request $request, PaymentLinkToken $link, Order $order, Payment $payment): RedirectResponse|Response
+    {
+        $link->refresh();
+        $payment->refresh();
+
+        // Settled or handed on while this request waited its turn.
+        if ($payment->status->isSettled() || $payment->status === PaymentStatus::Pending) {
+            return $this->back($order, 'return');
+        }
+
         $now = CarbonImmutable::now();
         $link->forceFill([
             'open_count' => $link->open_count + 1,
@@ -86,9 +114,12 @@ class PaymentLinkController extends Controller
             'last_opened_at' => $now,
         ])->save();
 
-        // The same link opened again a moment later: the checkout it opened.
-        if ($this->reusable($link, $payment)) {
-            return $this->private(redirect()->away((string) $link->checkout_url, 303));
+        // Opened again a moment later, by this link or another for the same
+        // payment: the checkout already open.
+        $open = $this->reusableCheckout($payment);
+
+        if ($open !== null) {
+            return $this->private(redirect()->away($open, 303));
         }
 
         try {
@@ -161,15 +192,27 @@ class PaymentLinkController extends Controller
         }, ttlSeconds: 30, waitSeconds: 10);
     }
 
-    protected function reusable(PaymentLinkToken $link, Payment $payment): bool
+    /**
+     * The hosted checkout a link for this payment opened within the reuse
+     * window, on the gateway the payment still has — or null.
+     */
+    protected function reusableCheckout(Payment $payment): ?string
     {
         $window = max(0, (int) config('payment.storefront_hub.session_reuse_seconds', 600));
 
-        return $link->checkout_url !== null
-            && $link->checkout_url_at !== null
-            && $link->checkout_url_at->greaterThan(CarbonImmutable::now()->subSeconds($window))
-            && $payment->status === PaymentStatus::Initiated
-            && $link->gateway === $payment->gateway;
+        if ($payment->status !== PaymentStatus::Initiated || $window === 0) {
+            return null;
+        }
+
+        $url = PaymentLinkToken::query()
+            ->where('payment_id', $payment->id)
+            ->where('gateway', $payment->gateway)
+            ->whereNotNull('checkout_url')
+            ->where('checkout_url_at', '>', CarbonImmutable::now()->subSeconds($window))
+            ->orderByDesc('checkout_url_at')
+            ->value('checkout_url');
+
+        return is_string($url) && $url !== '' ? $url : null;
     }
 
     /**
