@@ -111,7 +111,7 @@ const zones: NonNullable<Props['zones']> = {
             apart: 0,
         },
     ],
-    issues: { duplicate: 0, district: 1, spelling: 0, zone: 0, ambiguous: 0 },
+    issues: { duplicate: 0, district: 1, spelling: 0, zone: 0 },
 };
 
 const area = (id: number, en: string, more = {}) => ({

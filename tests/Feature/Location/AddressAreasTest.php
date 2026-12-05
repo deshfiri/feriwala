@@ -12,7 +12,9 @@ use App\Domain\Location\Models\BdLocation;
 use App\Domain\Location\Queries\AddressAreaAudit;
 use App\Domain\Location\Queries\AddressDirectory;
 use App\Domain\Location\Queries\AreaAddress;
+use App\Domain\Website\Jobs\AnnounceDeliveryChanged;
 use Illuminate\Database\QueryException;
+use Illuminate\Support\Facades\Queue;
 
 /*
  * District → Area, the address list every address is chosen from (D46): the
@@ -81,12 +83,46 @@ describe('the bundled list', function () {
         expect($twice)->toBe([]);
     });
 
-    it('finds the places that look like another district\'s, and never moves them by itself', function () {
+    it('makes every name of the list an area of its own, but a wrong spelling only the right one\'s other name', function () {
+        $names = collect(json_decode((string) file_get_contents(database_path('data/address-areas/bd_addresses.json')), true))
+            ->sum(fn (array $district) => count($district['areas']));
         $joydebpur = AddressArea::query()->where('district_id', $this->dhaka->id)->where('name_en', 'Joydebpur')->sole();
+        $bogura = fn () => AddressArea::query()->where('is_active', true)
+            ->whereHas('addressDistrict', fn ($query) => $query->where('name_en', 'Bogura'));
 
-        expect($joydebpur->suggested_district_id)->not->toBe($this->dhaka->id)
-            ->and(app(AddressAreaAudit::class)->issues()[$joydebpur->id])->toContain('district')
-            ->and(($this->zone)($joydebpur))->toBe(DeliveryArea::SubDhaka);
+        // The 15 wrong spellings (Bogra Sadar, Comilla Sadar, ...) are no areas of their own.
+        expect(AddressArea::query()->where('is_active', true)->count())->toBe($names - 15)
+            ->and($bogura()->where('name_en', 'Bogra Sadar')->exists())->toBeFalse()
+            ->and($bogura()->where('name_en', 'Bogura Sadar')->sole()->aliases)->toContain('Bogra Sadar')
+            // The older list's audit notes are settled; one name in many districts is no problem.
+            ->and($joydebpur->suggested_district_id)->toBeNull()
+            ->and(($this->zone)($joydebpur))->toBe(DeliveryArea::SubDhaka)
+            ->and(app(AddressAreaAudit::class)->issues())->toBe([]);
+    });
+
+    it('merges a wrong spelling made an area of its own into the right one, and tells the storefronts once', function () {
+        $bogura = fn () => AddressArea::query()->whereHas('addressDistrict', fn ($query) => $query->where('name_en', 'Bogura'));
+        $right = $bogura()->where('name_en', 'Bogura Sadar')->sole();
+        // As an earlier import left it: "Bogra Sadar" an area of its own, and only that.
+        $right->forceFill(['aliases' => []])->save();
+        $wrong = AddressArea::query()->create([
+            'area_key' => preg_replace('/:[^:]+$/', ':bograsadar2', $right->area_key), 'district_id' => $right->district_id,
+            'name_en' => 'Bogra Sadar', 'aliases' => [], 'similar_to' => [], 'postal_code' => '5800', 'is_active' => true,
+        ]);
+
+        Queue::fake();
+        $done = app(ImportAddressAreas::class)->handle();
+
+        Queue::assertPushed(AnnounceDeliveryChanged::class, 1);
+        app(ImportAddressAreas::class)->handle();
+        // A run that changes nothing tells no one.
+        Queue::assertPushed(AnnounceDeliveryChanged::class, 1);
+
+        expect($done['merged'])->toBe(1)
+            ->and($wrong->refresh()->is_active)->toBeFalse()
+            ->and($wrong->merged_into_id)->toBe($right->id)
+            ->and($right->refresh()->aliases)->toContain('Bogra Sadar')
+            ->and(app(AddressDirectory::class)->find($wrong->area_key)?->is($right))->toBeTrue();
     });
 
     it('is safe to run again, and never undoes what staff changed', function () {
@@ -104,7 +140,8 @@ describe('the bundled list', function () {
     });
 
     it('gives every area the postcode it suggests and every district its division, from the list the Project Owner gave', function () {
-        expect(AddressArea::query()->count())->toBe(5961)
+        // The list's 5,961 names, less the 15 wrong spellings that are only another area's name.
+        expect(AddressArea::query()->count())->toBe(5946)
             ->and(AddressArea::query()->whereNull('postal_code')->exists())->toBeFalse();
 
         $savar = AddressArea::query()->where('area_key', 'area:26:savar')->sole();
