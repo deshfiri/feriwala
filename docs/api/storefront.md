@@ -45,6 +45,8 @@ Webhooks: new stores are registered at `https://<shop>/webhooks/banij-api`; stor
 
 ## Product descriptions
 
+`GET /products` also takes `page` (1 and up; additive): that numbered page instead of a cursor, with `meta.page`, `meta.per_page`, `meta.total` and `meta.last_page` beside `has_more` (`next_cursor` is null). A page past the last is an empty list. Without `page` the list pages by cursor exactly as before.
+
 A product's `description` is plain words (blocks separated by a blank line, list items on their own lines), as it always was. Additive: `description_html` carries the same description with its formatting from Banij's product editor — headings (`h2`–`h4`), paragraphs, bold, italic, underline, strikethrough, sub- and superscript, lists, quotes, dividers, links (http(s), mailto, tel or `/path`; external ones with `target="_blank"` and `rel="noopener noreferrer nofollow"`) and tables (`th`/`td` with `colspan`/`rowspan`) — as cleaned HTML whose only style is `text-align: center|right|justify` on a paragraph, heading or cell; null for none. A Partner's own marketing description replaces both (as paragraphs in `description_html`). Clean `description_html` again before printing it.
 
 ## Where an order goes, and what delivery costs

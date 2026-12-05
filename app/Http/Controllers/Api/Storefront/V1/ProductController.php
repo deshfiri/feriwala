@@ -54,6 +54,11 @@ class ProductController extends StorefrontController
      *
      * With no `sort` the order is the selection id, exactly as before, so a
      * cursor issued before these parameters existed still pages correctly.
+     *
+     * Additive: `page` (1 and up) asks for that numbered page instead of a
+     * cursor, and the answer's `meta` then also says `page`, `per_page`,
+     * `total` and `last_page`, so a storefront can show page numbers. Without
+     * `page` the answer is exactly as before.
      */
     public function index(Request $request): JsonResponse
     {
@@ -75,12 +80,39 @@ class ProductController extends StorefrontController
             ]);
         }
 
+        $number = $request->query('page');
+
+        if ($number !== null && (! is_string($number) || preg_match('/^[1-9][0-9]{0,4}$/', $number) !== 1)) {
+            return StorefrontError::respond($request, 422, 'validation_failed', 'page is a whole number from 1.', ['field' => 'page']);
+        }
+
         $query = $this->listing->filtered($website, $filters, $started);
 
-        $page = ($sort === null ? $query->orderBy('website_products.id') : $this->listing->sorted($query, $sort, $started))
-            ->with(self::RELATIONS)
-            ->cursorPaginate($this->limit($request));
+        $ordered = ($sort === null ? $query->orderBy('website_products.id') : $this->listing->sorted($query, $sort, $started))
+            ->with(self::RELATIONS);
 
+        if ($number !== null) {
+            $numbered = $ordered->paginate($this->limit($request), ['*'], 'page', (int) $number);
+            $items = collect($numbered->items());
+
+            $response = new JsonResponse([
+                'data' => $items->map(fn (WebsiteProduct $selection) => $this->payload->for($selection, $website))->all(),
+                'meta' => [
+                    'next_cursor' => null,
+                    'has_more' => $numbered->hasMorePages(),
+                    'page' => $numbered->currentPage(),
+                    'per_page' => $numbered->perPage(),
+                    'total' => $numbered->total(),
+                    'last_page' => $numbered->lastPage(),
+                ],
+            ]);
+
+            $this->noteRead($website, $items->pluck('id')->all(), $started);
+
+            return $response;
+        }
+
+        $page = $ordered->cursorPaginate($this->limit($request));
         $items = collect($page->items());
 
         $response = new JsonResponse($this->envelope(
