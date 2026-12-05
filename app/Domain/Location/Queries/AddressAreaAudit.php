@@ -14,13 +14,15 @@ use Illuminate\Support\Collection;
  *   - `duplicate`  the same name twice in one district;
  *   - `district`   the name belongs to another district;
  *   - `spelling`   another area of the district reads like the same place;
- *   - `zone`       far from Dhaka city but charged as inside it;
- *   - `ambiguous`  the same name in more than one district, so it means little
- *                  without its district.
+ *   - `zone`       far from Dhaka city but charged as inside it.
+ *
+ * The same name in more than one district is not a problem: the address list
+ * has many (Sreepur, Kaliganj), and an area is always chosen within its
+ * district.
  */
 class AddressAreaAudit
 {
-    public const ISSUES = ['duplicate', 'district', 'spelling', 'zone', 'ambiguous'];
+    public const ISSUES = ['duplicate', 'district', 'spelling', 'zone'];
 
     /**
      * @return array<int, list<string>> issue names by area id; areas with none are left out
@@ -32,7 +34,6 @@ class AddressAreaAudit
             ->where('is_active', true)
             ->get(['id', 'district_id', 'name_en', 'zone', 'suggested_district_id', 'similar_to', 'zone_check']);
 
-        $byName = $areas->groupBy(fn (AddressArea $area) => self::place($area->name_en));
         $inDistrict = $areas->groupBy(fn (AddressArea $area) => $area->district_id.'|'.ImportAddressAreas::plain($area->name_en));
         $names = $areas->groupBy('district_id')->map(fn (Collection $group) => $group->pluck('name_en')->map(fn (string $name) => mb_strtolower($name))->flip());
         $issues = [];
@@ -60,10 +61,6 @@ class AddressAreaAudit
                 $found[] = 'zone';
             }
 
-            if ($byName->get(self::place($area->name_en), collect())->pluck('district_id')->unique()->count() > 1) {
-                $found[] = 'ambiguous';
-            }
-
             if ($found !== []) {
                 $issues[$area->id] = $found;
             }
@@ -87,11 +84,5 @@ class AddressAreaAudit
         }
 
         return $counts;
-    }
-
-    /** The place's own name, without the "(Gazipur)" that tells it apart. */
-    protected static function place(string $name): string
-    {
-        return ImportAddressAreas::plain((string) preg_replace('/\s*\(.*$/', '', $name));
     }
 }

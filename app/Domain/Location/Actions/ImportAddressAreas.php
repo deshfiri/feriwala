@@ -8,7 +8,6 @@ use App\Domain\Location\Models\AddressArea;
 use App\Domain\Location\Models\AddressDistrict;
 use App\Domain\Location\Models\BdLocation;
 use Illuminate\Database\DatabaseManager;
-use Illuminate\Support\Collection;
 use Illuminate\Support\Str;
 use RuntimeException;
 
@@ -24,7 +23,12 @@ use RuntimeException;
  * - `banij.json`, what Banij keeps about the same places: each district's
  *   `bd_locations` id, the name shown (the official spelling), its zone and
  *   other spellings; and, for the areas that need it, the id an area already
- *   had, the name shown and what the audit noted.
+ *   had and the name shown.
+ *
+ * The list is the address list: every name in it is an area of its own, found
+ * by that name only. A spelling another area was also found by goes to the
+ * area of that name, and what the audit of the older list asked about an area
+ * (another district, a lookalike) is cleared.
  *
  * Only what is missing is added or filled. A district or area already in the
  * database (its name, zone, district, on or off) belongs to staff and is never
@@ -38,7 +42,9 @@ use RuntimeException;
  * district the same. And a place the list has twice under two spellings
  * (`blend_into`) is merged: the second is switched off and points at the one
  * kept (`merged_into_id`), whose names and postcodes it joins, so an address
- * saved with either id still reaches the same area. Running it again is always
+ * saved with either id still reaches the same area. Renames come before new
+ * areas, so a name an area is renamed away from goes to the list's place of
+ * that name. Running it again is always
  * safe. A district `bd_locations` does not have yet is
  * left for the next run.
  */
@@ -100,7 +106,7 @@ class ImportAddressAreas
                     $known->forceFill(['division_en' => self::division((string) $source['division'])])->save();
                 }
 
-                [$added, $filled, $renamed, $rezoned, $merged] = $this->areas($district, DeliveryArea::from((string) $row['zone']), $source['areas'], $row['areas'], $districts);
+                [$added, $filled, $renamed, $rezoned, $merged] = $this->areas($district, DeliveryArea::from((string) $row['zone']), $source['areas'], $row['areas']);
                 $done['areas'] += $added;
                 $done['filled'] += $filled;
                 $done['renamed'] += $renamed;
@@ -116,10 +122,9 @@ class ImportAddressAreas
      * @param  DeliveryArea  $districtZone  the zone the district's areas follow
      * @param  list<array<string, mixed>>  $listed  the list's areas of the district
      * @param  list<array<string, mixed>>  $notes  what Banij keeps about some of them
-     * @param  Collection<array-key, BdLocation>  $districts
      * @return array{int, int, int, int, int} added, filled, renamed, rezoned, merged
      */
-    protected function areas(BdLocation $district, DeliveryArea $districtZone, array $listed, array $notes, $districts): array
+    protected function areas(BdLocation $district, DeliveryArea $districtZone, array $listed, array $notes): array
     {
         $added = $filled = $renamed = $rezoned = 0;
         // Each place's id, by the name it is shown by, for the merges.
@@ -137,59 +142,83 @@ class ImportAddressAreas
             ->where('parent_id', $district->id)->where('is_active', true)->get()
             ->keyBy(fn (BdLocation $upazila) => self::plain($upazila->name_en));
 
+        $places = [];
+
         foreach ($listed as $row) {
             $note = $notes->get((string) $row['name'], []);
-            $key = self::key($district, (string) ($note['code'] ?? self::plain((string) $row['name'])));
             $shown = (string) ($note['shown_as'] ?? $row['name']);
             // Every other spelling of the place stays a name it is found by.
             $wrong = array_values(array_filter([(string) ($note['was'] ?? ''), ...($note['also_was'] ?? [])]));
-            $spellings = array_values(array_unique(array_filter(
-                [(string) $row['name'], ...$wrong],
-                fn (string $spelling) => $spelling !== '' && $spelling !== $shown,
-            )));
-            $postcode = self::postcode($row['postal_code'] ?? null);
-            $candidates = self::postcodes($row['postal_code_candidates'] ?? []);
             $zone = self::zone($row['delivery_zone'] ?? null);
-            // Its own zone only where the district's is not its zone.
-            $zone = $zone === $districtZone ? null : $zone;
-            $area = $byKey->get($key);
+            $key = self::key($district, (string) ($note['code'] ?? self::plain((string) $row['name'])));
             $keyOf[$shown] = $key;
 
             if (isset($note['blend_into'])) {
                 $blends[$key] = (string) $note['blend_into'];
             }
 
-            if ($area instanceof AddressArea) {
-                // Staff own the rest; only a postcode not yet known is filled.
-                if ($area->postal_code === null && $postcode !== null) {
-                    $area->forceFill(['postal_code' => $postcode, 'postal_code_candidates' => $candidates])->save();
-                    $filled++;
-                }
+            $places[] = [
+                'note' => $note,
+                'key' => $key,
+                'shown' => $shown,
+                'wrong' => $wrong,
+                'spellings' => array_values(array_unique(array_filter(
+                    [(string) $row['name'], ...$wrong],
+                    fn (string $spelling) => $spelling !== '' && $spelling !== $shown,
+                ))),
+                'postcode' => self::postcode($row['postal_code'] ?? null),
+                'candidates' => self::postcodes($row['postal_code_candidates'] ?? []),
+                // Its own zone only where the district's is not its zone.
+                'zone' => $zone === $districtZone ? null : $zone,
+            ];
+        }
 
-                // Still called by a spelling the list puts right, and the right one free.
-                if (in_array($area->name_en, $wrong, true) && ! isset($names[mb_strtolower($shown)])) {
-                    $area->forceFill([
-                        'name_en' => $shown,
-                        'aliases' => array_values(array_unique([...$area->aliases, ...$spellings])),
-                    ])->save();
-                    $names[mb_strtolower($shown)] = true;
-                    $renamed++;
-                }
+        // The places Banij already has, first: so a name one of them is
+        // renamed away from is free for the list's place of that name.
+        foreach ($places as $place) {
+            $area = $byKey->get($place['key']);
 
-                // Still the zone Banij gave it before the list had zones.
-                if (array_key_exists('zone_was', $note) && $area->zone?->value === $note['zone_was'] && $area->zone !== $zone) {
-                    $area->forceFill(['zone' => $zone, 'zone_check' => false])->save();
-                    $rezoned++;
-                }
-
+            if (! $area instanceof AddressArea) {
                 continue;
             }
 
-            if (isset($names[mb_strtolower($shown)])) {
+            // Staff own the rest; only a postcode not yet known is filled.
+            if ($area->postal_code === null && $place['postcode'] !== null) {
+                $area->forceFill(['postal_code' => $place['postcode'], 'postal_code_candidates' => $place['candidates']])->save();
+                $filled++;
+            }
+
+            // Still called by a spelling the list puts right, and the right one free.
+            if (in_array($area->name_en, $place['wrong'], true) && ! isset($names[mb_strtolower($place['shown'])])) {
+                unset($names[mb_strtolower($area->name_en)]);
+                $area->forceFill([
+                    'name_en' => $place['shown'],
+                    'aliases' => array_values(array_unique([...$area->aliases, ...$place['spellings']])),
+                ])->save();
+                $names[mb_strtolower($place['shown'])] = true;
+                $renamed++;
+            }
+
+            // Still the zone Banij gave it before the list had zones.
+            if (array_key_exists('zone_was', $place['note']) && $area->zone?->value === $place['note']['zone_was'] && $area->zone !== $place['zone']) {
+                $area->forceFill(['zone' => $place['zone'], 'zone_check' => false])->save();
+                $rezoned++;
+            }
+
+            // The list is the address list now: what the audit of the older
+            // list asked about it (another district, a lookalike) is settled.
+            if ($area->suggested_district_id !== null || $area->similar_to !== []) {
+                $area->forceFill(['suggested_district_id' => null, 'similar_to' => []])->save();
+            }
+        }
+
+        foreach ($places as $place) {
+            if ($byKey->has($place['key']) || isset($names[mb_strtolower($place['shown'])])) {
                 continue;
             }
 
-            $upazila = $upazilas->get(self::plain((string) ($note['upazila'] ?? preg_replace('/\s*\(.*$/', '', $shown))));
+            $note = $place['note'];
+            $upazila = $upazilas->get(self::plain((string) ($note['upazila'] ?? preg_replace('/\s*\(.*$/', '', $place['shown']))));
             $upazila = $upazila !== null && ! isset($taken[$upazila->id]) ? $upazila : null;
 
             if ($upazila !== null) {
@@ -197,21 +226,20 @@ class ImportAddressAreas
             }
 
             AddressArea::query()->create([
-                'area_key' => $key,
+                'area_key' => $place['key'],
                 'district_id' => $district->id,
-                'name_en' => $shown,
+                'name_en' => $place['shown'],
                 'name_bn' => $upazila?->name_bn,
-                'aliases' => array_values(array_unique([...($note['aliases'] ?? []), ...$spellings])),
-                'zone' => $zone,
+                'aliases' => array_values(array_unique([...($note['aliases'] ?? []), ...$place['spellings']])),
+                'zone' => $place['zone'],
                 'upazila_id' => $upazila?->id,
-                'suggested_district_id' => isset($note['suggested_district']) ? $districts->get($note['suggested_district'])?->id : null,
-                'similar_to' => $note['similar_to'] ?? [],
+                'similar_to' => [],
                 'zone_check' => false,
-                'postal_code' => $postcode,
-                'postal_code_candidates' => $candidates,
+                'postal_code' => $place['postcode'],
+                'postal_code_candidates' => $place['candidates'],
                 'is_active' => true,
             ]);
-            $names[mb_strtolower($shown)] = true;
+            $names[mb_strtolower($place['shown'])] = true;
             $added++;
         }
 
@@ -231,7 +259,10 @@ class ImportAddressAreas
             }
         }
 
-        return [$added, $filled, $renamed, $rezoned, $this->merge($blends, $keyOf)];
+        $merged = $this->merge($blends, $keyOf);
+        $this->unshadow($district);
+
+        return [$added, $filled, $renamed, $rezoned, $merged];
     }
 
     /**
@@ -267,6 +298,28 @@ class ImportAddressAreas
         }
 
         return $merged;
+    }
+
+    /**
+     * A spelling one area is also found by, where another area of the district
+     * is called that, belongs to that area alone: two areas never answer to
+     * one name.
+     */
+    protected function unshadow(BdLocation $district): void
+    {
+        $areas = AddressArea::query()->where('district_id', $district->id)->where('is_active', true)->get();
+        $called = $areas->mapWithKeys(fn (AddressArea $area) => [mb_strtolower($area->name_en) => $area->id]);
+
+        foreach ($areas as $area) {
+            $kept = array_values(array_filter(
+                $area->aliases,
+                fn (string $alias) => ($called[mb_strtolower($alias)] ?? $area->id) === $area->id,
+            ));
+
+            if ($kept !== $area->aliases) {
+                $area->forceFill(['aliases' => $kept])->save();
+            }
+        }
     }
 
     /** The id an area keeps for life: its first district and its code. */

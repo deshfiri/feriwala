@@ -81,12 +81,38 @@ describe('the bundled list', function () {
         expect($twice)->toBe([]);
     });
 
-    it('finds the places that look like another district\'s, and never moves them by itself', function () {
+    it('makes every name of the list an area of its own, with nothing left for staff to look at', function () {
+        $names = collect(json_decode((string) file_get_contents(database_path('data/address-areas/bd_addresses.json')), true))
+            ->sum(fn (array $district) => count($district['areas']));
         $joydebpur = AddressArea::query()->where('district_id', $this->dhaka->id)->where('name_en', 'Joydebpur')->sole();
+        $in = fn (string $district) => AddressArea::query()->where('is_active', true)
+            ->whereHas('addressDistrict', fn ($query) => $query->where('name_en', $district));
 
-        expect($joydebpur->suggested_district_id)->not->toBe($this->dhaka->id)
-            ->and(app(AddressAreaAudit::class)->issues()[$joydebpur->id])->toContain('district')
-            ->and(($this->zone)($joydebpur))->toBe(DeliveryArea::SubDhaka);
+        expect(AddressArea::query()->where('is_active', true)->count())->toBe($names)
+            // Both spellings the list has are areas, each found by its own name.
+            ->and($in('Bogura')->whereIn('name_en', ['Bogra Sadar', 'Bogura Sadar'])->count())->toBe(2)
+            ->and($in('Bogura')->where('name_en', 'Bogura Sadar')->sole()->aliases)->not->toContain('Bogra Sadar')
+            // The older list's audit notes are settled; one name in many districts is no problem.
+            ->and($joydebpur->suggested_district_id)->toBeNull()
+            ->and(($this->zone)($joydebpur))->toBe(DeliveryArea::SubDhaka)
+            ->and(app(AddressAreaAudit::class)->issues())->toBe([]);
+    });
+
+    it('gives a database from before the 15 names it left as another area\'s old spelling', function () {
+        $bogura = fn () => AddressArea::query()->whereHas('addressDistrict', fn ($query) => $query->where('name_en', 'Bogura'));
+        // As the first import of the list left it: "Bogra Sadar" only the old spelling of "Bogura Sadar".
+        $bogura()->where('name_en', 'Bogra Sadar')->delete();
+        $kept = $bogura()->where('name_en', 'Bogura Sadar')->sole();
+        $kept->forceFill(['name_en' => 'Bogra Sadar', 'aliases' => []])->save();
+
+        $done = app(ImportAddressAreas::class)->handle();
+
+        expect($done['renamed'])->toBe(1)
+            ->and($done['areas'])->toBe(1)
+            ->and($kept->refresh()->name_en)->toBe('Bogura Sadar')
+            ->and($kept->area_key)->toEndWith(':bograsadar')
+            ->and($kept->aliases)->not->toContain('Bogra Sadar')
+            ->and($bogura()->where('name_en', 'Bogra Sadar')->where('is_active', true)->exists())->toBeTrue();
     });
 
     it('is safe to run again, and never undoes what staff changed', function () {
