@@ -15,11 +15,15 @@ use App\Domain\StoreUpdate\Models\StoreUpdate;
 use App\Domain\StoreUpdate\Queries\EligibleStores;
 use App\Domain\Website\Models\Website;
 use App\Models\User;
+use Carbon\CarbonImmutable;
 use Illuminate\Database\DatabaseManager;
+use Illuminate\Database\UniqueConstraintViolationException;
 
 /**
- * Sending a version out, as a Super Admin decides it (D49). Every decision is in
- * the activity log.
+ * Sending a version out (D49, D51): staff push it to the stores they choose and
+ * release it once it has been tried; from then on every store that updates
+ * automatically gets it, one by one, and a partner may take it for their own
+ * store when they choose. Every decision is in the activity log.
  */
 class ManageStoreRollout
 {
@@ -31,18 +35,103 @@ class ManageStoreRollout
     ) {}
 
     /**
+     * Staff send a version to the stores they chose — a test store, a handful, or
+     * every store that is behind. A store already at it, already updating, or
+     * without the updater is counted and left out.
+     *
+     * @param  array<int, int>  $websiteIds
+     * @return array{rollout: StoreRollout, queued: int, current: int, without_updater: int, busy: int}
+     *
      * @throws StoreUpdateRefused
      */
-    public function test(StoreRelease $release, Website $website, User $actor): StoreRollout
+    public function push(StoreRelease $release, array $websiteIds, User $actor): array
     {
-        $rollout = $this->database->transaction(function () use ($release, $website, $actor) {
-            if ($release->status !== StoreRelease::READY) {
-                throw StoreUpdateRefused::because('not_ready');
+        if ($websiteIds === []) {
+            throw StoreUpdateRefused::because('choose_stores');
+        }
+
+        $planned = $this->database->transaction(function () use ($release, $websiteIds, $actor) {
+            $this->lockedReady($release);
+
+            $ids = $this->stores->query()->whereIn('id', $websiteIds)->orderBy('name')->pluck('id')->map(fn ($id) => (int) $id)->all();
+
+            if ($ids === []) {
+                throw StoreUpdateRefused::because('store_not_connected');
             }
 
-            if (StoreRollout::query()->whereIn('status', RolloutStatus::open())->lockForUpdate()->exists()) {
-                throw StoreUpdateRefused::because('another_open');
+            $rollout = $this->open($release, StoreRollout::PUSH, $actor);
+            $counts = $this->plan($rollout, $release, $ids);
+
+            if ($counts['queued'] === 0 && $counts['without_updater'] === 0) {
+                throw StoreUpdateRefused::because($counts['busy'] > 0 ? 'already_updating' : 'store_has_it');
             }
+
+            return ['rollout' => $rollout, ...$counts];
+        });
+
+        $this->note($planned['rollout'], $actor, 'pushed', array_diff_key($planned, ['rollout' => true]));
+        $this->advance->handle();
+
+        return $planned;
+    }
+
+    /**
+     * Every store may have it now: those that update automatically get it one
+     * by one, and partners see it offered. Only after it has worked somewhere.
+     *
+     * @throws StoreUpdateRefused
+     */
+    public function release(StoreRelease $release, User $actor): int
+    {
+        $this->database->transaction(function () use ($release, $actor): void {
+            $locked = $this->lockedReady($release);
+
+            if ($locked->released_at !== null) {
+                throw StoreUpdateRefused::because('already_released');
+            }
+
+            $released = StoreRelease::newestReleased();
+
+            if ($released !== null && $released->version_order >= $locked->version_order) {
+                throw StoreUpdateRefused::because('older_than_released');
+            }
+
+            if (! self::tried($locked)) {
+                throw StoreUpdateRefused::because('test_first');
+            }
+
+            $locked->forceFill(['released_at' => CarbonImmutable::now(), 'released_by' => $actor->id])->save();
+        });
+
+        $this->audit->handle(new AuditEntry(
+            action: 'store_update.released', actorId: $actor->id, auditableType: StoreRelease::class, auditableId: $release->id,
+            after: ['version' => $release->version], module: PermissionModule::Website->value, isSensitive: true,
+        ));
+
+        $queued = $this->advance->offerReleased();
+        $this->advance->handle();
+
+        return $queued;
+    }
+
+    /** Whether a version has worked at a store at least once. */
+    public static function tried(StoreRelease $release): bool
+    {
+        return StoreInstallation::query()->where('version', $release->version)->exists()
+            || StoreUpdate::query()->where('wants', StoreUpdate::INSTALL)->where('status', StoreUpdateStatus::Updated)
+                ->whereIn('store_rollout_id', StoreRollout::query()->where('store_release_id', $release->id)->select('id'))->exists();
+    }
+
+    /**
+     * A partner takes the newest released version for their own store, now.
+     * It never waits behind a release to every store.
+     *
+     * @throws StoreUpdateRefused
+     */
+    public function updateOwn(Website $website, User $actor): StoreRollout
+    {
+        $rollout = $this->database->transaction(function () use ($website, $actor) {
+            $release = StoreRelease::newestReleased() ?? throw StoreUpdateRefused::because('nothing_released');
 
             if (! $this->stores->query()->whereKey($website->id)->exists()) {
                 throw StoreUpdateRefused::because('store_not_connected');
@@ -54,67 +143,54 @@ class ManageStoreRollout
                 throw StoreUpdateRefused::because('store_without_updater');
             }
 
-            if (StoreRelease::orderOf($version) >= $release->version_order) {
+            if (! $release->isNewerThan($version)) {
                 throw StoreUpdateRefused::because('store_has_it');
             }
 
-            $rollout = StoreRollout::query()->create([
-                'store_release_id' => $release->id, 'test_website_id' => $website->id,
-                'status' => RolloutStatus::Testing, 'current_group' => 0, 'started_by' => $actor->id,
-            ]);
-            $rollout->updates()->create(['website_id' => $website->id, 'group_number' => 0, 'from_version' => $version, 'status' => StoreUpdateStatus::Waiting]);
+            $rollout = $this->open($release, StoreRollout::PARTNER, $actor);
+
+            if ($this->plan($rollout, $release, [$website->id])['queued'] === 0) {
+                throw StoreUpdateRefused::because('already_updating');
+            }
 
             return $rollout;
         });
 
-        $this->note($rollout, $actor, 'test_started', ['store' => $website->name]);
-        $this->advance->handle($rollout);
+        $this->note($rollout, $actor, 'partner_update', ['store' => $website->name]);
+        $this->advance->handle();
 
         return $rollout;
     }
 
     /**
-     * @throws StoreUpdateRefused
+     * Whether new versions are installed on these stores once released. Turned
+     * on, a store that is behind joins the release straight away.
+     *
+     * @param  array<int, int>  $websiteIds
      */
-    public function sendToAll(StoreRollout $rollout, User $actor): StoreRollout
+    public function setAutoUpdate(array $websiteIds, bool $enabled, User $actor): int
     {
-        $rollout = $this->database->transaction(function () use ($rollout, $actor) {
-            $locked = $this->locked($rollout);
+        $changed = Website::query()->whereIn('id', $websiteIds)->where('store_auto_update', ! $enabled)->get(['id', 'name']);
 
-            if ($locked->status !== RolloutStatus::Testing || $locked->release->status !== StoreRelease::READY) {
-                throw StoreUpdateRefused::because('not_now');
-            }
+        if ($changed->isEmpty()) {
+            return 0;
+        }
 
-            if (! $locked->updates()->where('group_number', 0)->where('status', StoreUpdateStatus::Updated)->exists()) {
-                throw StoreUpdateRefused::because('test_first');
-            }
+        Website::query()->whereIn('id', $changed->pluck('id'))->update(['store_auto_update' => $enabled]);
 
-            $versions = StoreInstallation::query()->pluck('version', 'website_id');
-            $already = $locked->updates()->pluck('website_id');
-            $place = 0;
+        foreach ($changed as $website) {
+            $this->audit->handle(new AuditEntry(
+                action: 'store_update.'.($enabled ? 'auto_on' : 'auto_off'), actorId: $actor->id, auditableType: Website::class,
+                auditableId: $website->id, after: ['store' => $website->name], module: PermissionModule::Website->value,
+            ));
+        }
 
-            foreach ($this->stores->query()->whereNotIn('id', $already)->orderBy('id')->pluck('id') as $id) {
-                $version = $versions[$id] ?? null;
+        if ($enabled) {
+            $this->advance->offerReleased();
+            $this->advance->handle();
+        }
 
-                if ($version !== null && StoreRelease::orderOf($version) >= $locked->release->version_order) {
-                    continue;
-                }
-
-                // Never heard to have the updater: nobody to ask.
-                $locked->updates()->create($version === null
-                    ? ['website_id' => $id, 'group_number' => StoreRollout::LAST_GROUP, 'status' => StoreUpdateStatus::Manual, 'reason' => 'no_updater', 'finished_at' => now()]
-                    : ['website_id' => $id, 'group_number' => $this->groupOf($place++), 'from_version' => $version, 'status' => StoreUpdateStatus::Waiting]);
-            }
-
-            $locked->forceFill(['status' => RolloutStatus::Running, 'current_group' => 1, 'sent_by' => $actor->id, 'sent_at' => now()])->save();
-
-            return $locked;
-        });
-
-        $this->note($rollout, $actor, 'sent_to_all', ['stores' => $rollout->updates()->count()]);
-        $this->advance->handle($rollout);
-
-        return $rollout;
+        return $changed->count();
     }
 
     /**
@@ -122,7 +198,7 @@ class ManageStoreRollout
      */
     public function pause(StoreRollout $rollout, User $actor): void
     {
-        $this->move($rollout, $actor, [RolloutStatus::Running], RolloutStatus::Paused, 'paused');
+        $this->move($rollout, $actor, [RolloutStatus::Running, RolloutStatus::Testing], RolloutStatus::Paused, 'paused');
     }
 
     /**
@@ -131,11 +207,13 @@ class ManageStoreRollout
     public function resume(StoreRollout $rollout, User $actor): void
     {
         $this->move($rollout, $actor, [RolloutStatus::Paused, RolloutStatus::Stopped], RolloutStatus::Running, 'resumed');
-        $this->advance->handle($rollout->refresh());
+        $this->advance->handle();
     }
 
     /**
-     * No store that has not begun will begin. Those at work finish.
+     * No store that has not begun will begin. Those at work finish. Ending the
+     * sending of a release takes the release back: nothing more updates by
+     * itself, and partners are no longer offered it. Updated stores keep it.
      *
      * @throws StoreUpdateRefused
      */
@@ -148,30 +226,32 @@ class ManageStoreRollout
 
             $locked->updates()->whereIn('status', [StoreUpdateStatus::Waiting, StoreUpdateStatus::Asked])
                 ->update(['status' => StoreUpdateStatus::Skipped, 'reason' => 'ended', 'finished_at' => now()]);
+            $this->takeBackRelease($locked);
         });
     }
 
     /**
-     * Every store this version reached goes back to what it had.
+     * Every store this sending updated goes back to what it had.
      *
      * @throws StoreUpdateRefused
      */
     public function goBack(StoreRollout $rollout, User $actor): void
     {
         $this->move($rollout, $actor, [RolloutStatus::Testing, RolloutStatus::Running, RolloutStatus::Paused, RolloutStatus::Stopped, RolloutStatus::Done], RolloutStatus::GoingBack, 'going_back', function (StoreRollout $locked): void {
-            if (! $locked->status->isOpen() && StoreRollout::query()->whereIn('status', RolloutStatus::open())->exists()) {
-                throw StoreUpdateRefused::because('another_open');
-            }
-
             if ($locked->updates()->whereIn('status', [StoreUpdateStatus::Asked, StoreUpdateStatus::Working])->whereNotNull('heard_at')->exists()) {
                 throw StoreUpdateRefused::because('stores_working');
             }
 
             $locked->updates()->whereIn('status', [StoreUpdateStatus::Waiting, StoreUpdateStatus::Asked])
                 ->update(['status' => StoreUpdateStatus::Skipped, 'reason' => 'ended', 'finished_at' => now()]);
-            $locked->updates()->where('status', StoreUpdateStatus::Updated)->whereNotNull('from_version')->update($this->rollbackRow());
+
+            // A store busy with another update is not taken back under it.
+            $locked->updates()->where('status', StoreUpdateStatus::Updated)->whereNotNull('from_version')
+                ->whereNotIn('website_id', $this->busyStores())
+                ->update($this->rollbackRow());
+            $this->takeBackRelease($locked);
         });
-        $this->advance->handle($rollout->refresh());
+        $this->advance->handle();
     }
 
     /**
@@ -187,7 +267,7 @@ class ManageStoreRollout
             $locked->forceFill($this->rollbackRow())->save();
         });
         $this->note($update->rollout, $actor, 'store_going_back', ['store' => $update->website->name]);
-        $this->advance->ask($update->refresh());
+        $this->advance->handle();
     }
 
     /**
@@ -196,17 +276,18 @@ class ManageStoreRollout
     public function tryAgain(StoreUpdate $update, User $actor): void
     {
         $this->onOne($update, function (StoreUpdate $locked): void {
-            if (! $locked->status->canTryAgain() || ! $locked->rollout->status->begins() || $locked->rollout->status === RolloutStatus::GoingBack) {
+            if (! $locked->status->canTryAgain() || $locked->wants !== StoreUpdate::INSTALL
+                || $locked->rollout->release->status !== StoreRelease::READY) {
                 throw StoreUpdateRefused::because('not_now');
             }
 
             $locked->forceFill([
-                'wants' => StoreUpdate::INSTALL, 'status' => StoreUpdateStatus::Waiting, 'attempt' => $locked->attempt + 1, 'asks' => 0,
+                'status' => StoreUpdateStatus::Waiting, 'attempt' => $locked->attempt + 1, 'asks' => 0,
                 'step' => null, 'reason' => null, 'detail' => null, 'asked_at' => null, 'heard_at' => null, 'finished_at' => null,
             ])->save();
         });
         $this->note($update->rollout, $actor, 'store_tried_again', ['store' => $update->website->name]);
-        $this->advance->ask($update->refresh());
+        $this->advance->handle();
     }
 
     /**
@@ -228,6 +309,99 @@ class ManageStoreRollout
     }
 
     /**
+     * One row for each store that is to get the version. A store is in one open
+     * update at most; the database holds that even against a race.
+     *
+     * @param  array<int, int>  $websiteIds
+     * @return array{queued: int, current: int, without_updater: int, busy: int}
+     */
+    public function plan(StoreRollout $rollout, StoreRelease $release, array $websiteIds): array
+    {
+        $counts = ['queued' => 0, 'current' => 0, 'without_updater' => 0, 'busy' => 0];
+        $versions = StoreInstallation::query()->whereIn('website_id', $websiteIds)->pluck('version', 'website_id');
+        $busy = array_flip($this->busyStores($websiteIds));
+        $now = CarbonImmutable::now();
+
+        foreach ($websiteIds as $id) {
+            $version = $versions[$id] ?? null;
+
+            if (isset($busy[$id])) {
+                $counts['busy']++;
+
+                continue;
+            }
+
+            if (is_string($version) && ! $release->isNewerThan($version)) {
+                $counts['current']++;
+
+                continue;
+            }
+
+            if ($version === null) {
+                // Never heard to have the updater: nobody to ask. Shown, so somebody updates it by hand.
+                $rollout->updates()->create([
+                    'website_id' => $id, 'group_number' => 1, 'status' => StoreUpdateStatus::Manual, 'reason' => 'no_updater', 'finished_at' => $now,
+                ]);
+                $counts['without_updater']++;
+
+                continue;
+            }
+
+            $added = StoreUpdate::query()->insertOrIgnore([
+                'store_rollout_id' => $rollout->id, 'website_id' => $id, 'group_number' => 1, 'wants' => StoreUpdate::INSTALL,
+                'status' => StoreUpdateStatus::Waiting->value, 'from_version' => $version, 'created_at' => $now, 'updated_at' => $now,
+            ]);
+            $counts[$added === 1 ? 'queued' : 'busy']++;
+        }
+
+        return $counts;
+    }
+
+    /**
+     * Stores in an open update, of any sending.
+     *
+     * @param  array<int, int>|null  $among
+     * @return array<int, int>
+     */
+    protected function busyStores(?array $among = null): array
+    {
+        return StoreUpdate::query()
+            ->whereIn('status', [StoreUpdateStatus::Waiting, StoreUpdateStatus::Asked, StoreUpdateStatus::Working])
+            ->when($among !== null, fn ($query) => $query->whereIn('website_id', $among))
+            ->pluck('website_id')->map(fn ($id) => (int) $id)->all();
+    }
+
+    protected function open(StoreRelease $release, string $kind, User $actor): StoreRollout
+    {
+        return StoreRollout::query()->create([
+            'store_release_id' => $release->id, 'kind' => $kind, 'status' => RolloutStatus::Running, 'current_group' => 1,
+            'started_by' => $actor->id, 'sent_by' => $actor->id, 'sent_at' => CarbonImmutable::now(),
+        ]);
+    }
+
+    /**
+     * @throws StoreUpdateRefused
+     */
+    protected function lockedReady(StoreRelease $release): StoreRelease
+    {
+        /** @var StoreRelease $locked */
+        $locked = StoreRelease::query()->lockForUpdate()->findOrFail($release->id);
+
+        if ($locked->status !== StoreRelease::READY) {
+            throw StoreUpdateRefused::because('not_ready');
+        }
+
+        return $locked;
+    }
+
+    protected function takeBackRelease(StoreRollout $rollout): void
+    {
+        if ($rollout->kind === StoreRollout::RELEASE) {
+            $rollout->release->forceFill(['released_at' => null, 'released_by' => null])->save();
+        }
+    }
+
+    /**
      * @return array<string, mixed>
      */
     protected function rollbackRow(): array
@@ -236,17 +410,6 @@ class ManageStoreRollout
             'wants' => StoreUpdate::ROLLBACK, 'status' => StoreUpdateStatus::Waiting, 'asks' => 0, 'step' => null, 'reason' => null,
             'detail' => null, 'asked_at' => null, 'heard_at' => null, 'finished_at' => null,
         ];
-    }
-
-    protected function groupOf(int $place): int
-    {
-        [$first, $second] = array_map('intval', (array) config('store_updates.groups'));
-
-        return match (true) {
-            $place < $first => 1,
-            $place < $first + $second => 2,
-            default => StoreRollout::LAST_GROUP,
-        };
     }
 
     /**
@@ -270,6 +433,8 @@ class ManageStoreRollout
 
             $locked->forceFill([
                 'status' => $to, 'stopped_because' => null, 'finished_at' => $to->isOpen() ? null : now(),
+                // Carried on: only trouble from here on stops it again.
+                ...($to === RolloutStatus::Running ? ['sent_at' => now()] : []),
             ])->save();
         });
 
@@ -277,22 +442,32 @@ class ManageStoreRollout
     }
 
     /**
+     * One store's update, again or back. A sending that had finished opens for it.
+     *
      * @param  callable(StoreUpdate): void  $change
      *
      * @throws StoreUpdateRefused
      */
     protected function onOne(StoreUpdate $update, callable $change): void
     {
-        $this->database->transaction(function () use ($update, $change): void {
-            /** @var StoreUpdate $locked */
-            $locked = StoreUpdate::query()->with('rollout')->lockForUpdate()->findOrFail($update->id);
+        try {
+            $this->database->transaction(function () use ($update, $change): void {
+                /** @var StoreUpdate $locked */
+                $locked = StoreUpdate::query()->with('rollout.release')->lockForUpdate()->findOrFail($update->id);
 
-            if (! $locked->rollout->status->isOpen()) {
-                throw StoreUpdateRefused::because('closed');
-            }
+                if (in_array($locked->rollout->status, [RolloutStatus::GoingBack, RolloutStatus::WentBack], true)) {
+                    throw StoreUpdateRefused::because('closed');
+                }
 
-            $change($locked);
-        });
+                $change($locked);
+
+                if (! $locked->rollout->status->isOpen()) {
+                    $locked->rollout->forceFill(['status' => RolloutStatus::Running, 'finished_at' => null, 'sent_at' => now()])->save();
+                }
+            });
+        } catch (UniqueConstraintViolationException) {
+            throw StoreUpdateRefused::because('already_updating');
+        }
     }
 
     protected function locked(StoreRollout $rollout): StoreRollout
@@ -310,7 +485,7 @@ class ManageStoreRollout
     {
         $this->audit->handle(new AuditEntry(
             action: 'store_update.'.$what, actorId: $actor->id, auditableType: StoreRollout::class, auditableId: $rollout->id,
-            after: ['version' => $rollout->release->version, ...$facts], module: PermissionModule::Website->value, isSensitive: true,
+            after: ['version' => $rollout->release->version, 'kind' => $rollout->kind, ...$facts], module: PermissionModule::Website->value, isSensitive: true,
         ));
     }
 }

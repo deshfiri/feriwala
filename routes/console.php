@@ -432,15 +432,16 @@ Schedule::call(fn () => app(SyncWebsiteCatalogue::class)->sweep())
     ->description('Re-announce storefront products that are out of date (§17.2)');
 
 /*
- * Storefront updates (D49). Every minute: asks the stores that are due, stops on
- * trouble, begins the next group. Nothing to do costs one small query.
+ * Storefront updates (D49, D51). Every minute: stores that update automatically
+ * join the newest release, those due are asked, a sending stops on trouble, and
+ * the next store begins. Nothing to do costs a few small queries.
  */
-Schedule::call(fn () => app(AdvanceStoreRollout::class)->handle())
+Schedule::call(fn () => app(AdvanceStoreRollout::class)->tick())
     ->name('store-updates')
     ->everyMinute()
     ->onOneServer()
     ->withoutOverlapping()
-    ->description('Move the sending of a storefront version on (D49)');
+    ->description('Move the sending of storefront versions on (D49, D51)');
 
 /*
  * Best sellers (C3). Every fifteen minutes the 30-day sales summary is rebuilt

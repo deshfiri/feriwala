@@ -7,19 +7,23 @@ use App\Domain\StoreUpdate\Enums\RolloutStatus;
 use App\Domain\Website\Models\Website;
 use App\Models\User;
 use Carbon\CarbonImmutable;
+use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 
 /**
- * One version being sent to the stores, group by group.
+ * One version being sent to a set of stores, one by one (D49, D51): stores staff
+ * chose, the stores that update automatically once it is released, or one
+ * partner's own store.
  *
  * @property int $id
  * @property string $public_id
  * @property int $store_release_id
  * @property int|null $test_website_id
+ * @property string $kind push, release or partner
  * @property RolloutStatus $status
- * @property int $current_group 0 is the test store
+ * @property int $current_group 0 is the test store (D49's groups, kept for the record)
  * @property int|null $started_by
  * @property int|null $sent_by
  * @property string|null $stopped_because
@@ -30,13 +34,20 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
  * @property-read StoreRelease $release
  * @property-read Website|null $testWebsite
  * @property-read User|null $sentBy
+ * @property-read User|null $startedBy
  */
 class StoreRollout extends Model
 {
     use HasPublicId;
 
-    /** The last group: every store not in an earlier one. */
-    public const LAST_GROUP = 3;
+    /** Stores staff chose. */
+    public const PUSH = 'push';
+
+    /** Every store that updates automatically, once the version is released. */
+    public const RELEASE = 'release';
+
+    /** One partner's own store, on their request. */
+    public const PARTNER = 'partner';
 
     protected $guarded = [];
 
@@ -54,12 +65,20 @@ class StoreRollout extends Model
         ];
     }
 
-    public static function open(): ?self
+    /**
+     * Every sending still under way, oldest first.
+     *
+     * @return Collection<int, self>
+     */
+    public static function open(): Collection
     {
-        /** @var self|null $rollout */
-        $rollout = self::query()->whereIn('status', RolloutStatus::open())->first();
+        return self::query()->with('release')->whereIn('status', RolloutStatus::open())->orderBy('id')->get();
+    }
 
-        return $rollout;
+    /** Whether trouble here says something about the version, and stops it. */
+    public function stopsOnTrouble(): bool
+    {
+        return $this->kind !== self::PARTNER;
     }
 
     /**
@@ -84,6 +103,14 @@ class StoreRollout extends Model
     public function sentBy(): BelongsTo
     {
         return $this->belongsTo(User::class, 'sent_by');
+    }
+
+    /**
+     * @return BelongsTo<User, $this>
+     */
+    public function startedBy(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'started_by');
     }
 
     /**

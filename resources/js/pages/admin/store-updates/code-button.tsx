@@ -23,13 +23,16 @@ export default function CodeButton({
     url,
     body = {},
     what,
+    onDone,
     children,
     ...button
 }: {
     url: string;
-    body?: Record<string, string>;
+    body?: Record<string, string | string[]>;
     /** What will happen, in words. */
     what: string;
+    /** After it was done: clear a selection, say. */
+    onDone?: () => void;
     children: ReactNode;
 } & Omit<ComponentProps<typeof Button>, 'onClick' | 'type'>) {
     const { t } = useTranslation();
@@ -53,7 +56,10 @@ export default function CodeButton({
                 preserveScroll: true,
                 onStart: () => setBusy(true),
                 onFinish: () => setBusy(false),
-                onSuccess: () => change(false),
+                onSuccess: () => {
+                    change(false);
+                    onDone?.();
+                },
                 onError: (refused) => {
                     setErrors(refused as Record<string, string>);
                     setCode('');

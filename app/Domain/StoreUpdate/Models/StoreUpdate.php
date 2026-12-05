@@ -26,6 +26,8 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
  * @property CarbonImmutable|null $asked_at
  * @property CarbonImmutable|null $heard_at
  * @property CarbonImmutable|null $finished_at
+ * @property CarbonImmutable|null $created_at
+ * @property CarbonImmutable|null $updated_at
  * @property-read StoreRollout $rollout
  * @property-read Website $website
  */
@@ -47,6 +49,8 @@ class StoreUpdate extends Model
             'asked_at' => 'immutable_datetime',
             'heard_at' => 'immutable_datetime',
             'finished_at' => 'immutable_datetime',
+            'created_at' => 'immutable_datetime',
+            'updated_at' => 'immutable_datetime',
         ];
     }
 

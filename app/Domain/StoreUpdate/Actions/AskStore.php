@@ -3,6 +3,7 @@
 namespace App\Domain\StoreUpdate\Actions;
 
 use App\Domain\StoreUpdate\Enums\StoreUpdateStatus;
+use App\Domain\StoreUpdate\Jobs\AskStoreToUpdate;
 use App\Domain\StoreUpdate\Models\StoreUpdate;
 use App\Domain\Website\Api\RequestSignature;
 use App\Domain\Website\LocalAddress;
@@ -12,6 +13,7 @@ use App\Integrations\Store\Exceptions\StorePlatformException;
 use App\Integrations\Store\Support\OutboundAddressGuard;
 use Carbon\CarbonImmutable;
 use Illuminate\Http\Client\Factory as HttpFactory;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Str;
 use Throwable;
 
@@ -34,6 +36,7 @@ class AskStore
 
     public function handle(StoreUpdate $update): void
     {
+        Cache::forever(AdvanceStoreRollout::WORKER_SEEN, CarbonImmutable::now()->toIso8601String());
         $update->refresh();
 
         if ($update->status->isFinished()) {
@@ -77,8 +80,9 @@ class AskStore
         $body = '{}';
 
         try {
+            $wait = max(0, (int) config('store_updates.ask_wait'));
             $response = $this->http
-                ->timeout(8)
+                ->timeout($wait + 8)
                 ->connectTimeout(5)
                 ->withOptions($options)
                 ->withHeaders([
@@ -90,6 +94,8 @@ class AskStore
                     )),
                     RequestSignature::HEADER_TIMESTAMP => $timestamp,
                     RequestSignature::HEADER_NONCE => $nonce,
+                    // A store that can work while Banij waits does; an older one answers at once.
+                    'X-Banij-Wait' => (string) $wait,
                 ])
                 ->withBody($body, 'application/json')
                 ->post(rtrim($home, '/').self::PATH);
@@ -97,8 +103,14 @@ class AskStore
             // Asked again and again and turned away each time, with nothing heard:
             // the reason is worth keeping for whoever looks.
             $update->forceFill(['detail' => $response->successful() ? null : 'HTTP '.$response->status()])->save();
+
+            // It worked while Banij waited and has more to do: carry straight on.
+            if ($response->successful() && $response->json('more') === true) {
+                AskStoreToUpdate::dispatch($update->id)->delay(now()->addSeconds(2));
+            }
         } catch (Throwable) {
-            // Busy, or not there. It is asked again.
+            // Busy, or not there. It is asked again, and the page says why it waits.
+            $update->forceFill(['detail' => 'No connection'])->save();
         }
     }
 
