@@ -6,6 +6,7 @@ use App\Casts\MoneyCast;
 use App\Concerns\HasPublicId;
 use App\Domain\Catalog\Data\ProductLogistics;
 use App\Domain\Catalog\Enums\WholesalePricingMethod;
+use App\Domain\Catalog\Events\WholesalePriceChanged;
 use App\Support\Money\Money;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Collection;
@@ -75,6 +76,19 @@ class ProductVariant extends Model
      * @var list<string>
      */
     protected $touches = ['product'];
+
+    /**
+     * A change to what the calculated wholesale price is worked out from is
+     * announced once it commits: Storefront profits not yet credited follow it.
+     */
+    protected static function booted(): void
+    {
+        static::updated(function (self $variant): void {
+            if ($variant->wasChanged(WholesalePriceChanged::PRICING_FIELDS)) {
+                WholesalePriceChanged::announce($variant->product_id);
+            }
+        });
+    }
 
     /**
      * @return array<string, string>

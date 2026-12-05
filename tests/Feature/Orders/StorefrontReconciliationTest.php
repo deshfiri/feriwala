@@ -496,9 +496,16 @@ describe('orders credited under the earlier formula', function () {
             DB::statement('ALTER TABLE order_items ENABLE TRIGGER order_items_history_guard');
         };
 
+        // The older code credited on the frozen price, before a profit followed
+        // the product's price or kept the one it was paid on: the product is
+        // priced the same for the run, and the kept price is cleared after.
+        $product = DB::table('products')->where('id', $line->product_id)->value('wholesale_price');
         $setCost('2500.00');
+        DB::table('products')->where('id', $line->product_id)->update(['wholesale_price' => '2500.00']);
         reconcileRun();
         $setCost($wholesale);
+        DB::table('products')->where('id', $line->product_id)->update(['wholesale_price' => $product]);
+        DB::table('partner_storefront_profit_lines')->where('order_item_id', $line->id)->update(['wholesale_unit_price' => null]);
     }
 
     function reconcileToppedUp(BusinessAccount $account): string
