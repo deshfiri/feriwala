@@ -34,12 +34,16 @@ check -> download -> unpack -> back up its data -> swap -> test its pages -> kee
 "back in a moment" from the swap until the test is over (about four seconds when measured on one machine).
 Notes are in `storage/app/updates`; the version before is kept there, and the last two copies of the data.
 
-| Result | Meaning |
-|---|---|
-| Left alone | Its files were changed, or it was closed |
-| Update by hand | Its hosting does not allow it, or it needs a newer PHP |
-| Back on the old version | The new one failed at this store |
-| No answer | Banij could not reach it, or it turned Banij away 3 times |
+| Result                  | Meaning                                                   |
+| ----------------------- | --------------------------------------------------------- |
+| Left alone              | Its files were changed, or it was closed                  |
+| Update by hand          | Its hosting does not allow it, or it needs a newer PHP    |
+| Back on the old version | The new one failed at this store                          |
+| No answer               | Banij could not reach it, or it turned Banij away 3 times |
+
+Banij waits on the line (`STORE_UPDATE_ASK_WAIT`, 40 s) while a store from 1.4.2 on does its work, and asks again
+at once when it says there is more. Nothing is left to run after the answer, which shared hosting (LiteSpeed/cPanel)
+may stop. Older stores answer at once and work afterwards, as before.
 
 Settings: `config/store_updates.php` (`STORE_UPDATE_AT_ONCE`, `STORE_UPDATE_STOP_IN_A_ROW`). Needs a worker on the
 `webhooks` queue and the scheduler; the page warns when either has gone quiet.

@@ -43,6 +43,11 @@ return [
     // all) is asked before it counts as unreachable: the next store need not wait.
     'refused_asks' => 3,
 
+    // Seconds Banij waits on the line while a store (1.4.2 and later) works,
+    // so nothing is left for the store to run after its answer: shared hosting
+    // may stop that. Keep it under the queue worker's own timeout.
+    'ask_wait' => (int) env('STORE_UPDATE_ASK_WAIT', 40),
+
     // Times a store is asked in one try, however busy it says it is.
     'most_asks' => 60,
 
