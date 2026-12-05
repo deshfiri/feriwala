@@ -9,6 +9,23 @@ business account must be activated (otherwise every endpoint here is closed).
 Full request and response shapes are in the generated docs: `{APP_URL}/docs/mobile` and
 `{APP_URL}/docs/mobile.json`.
 
+## Test access
+
+Banij gives the app developer a dedicated **test partner account** that already owns a test
+website. Use only that account; never a real partner's login or a staff login.
+
+You receive:
+
+- the base URL, for example `https://hub.banij.co/api/mobile/v1`;
+- the test account's email and password: sign in with `POST /auth/login`
+  (`{ "email": "...", "password": "..." }`) and use the token it returns;
+- optionally the test website's `id`. `GET /websites` returns it too.
+
+Every endpoint is scoped to the signed-in account, so the test account sees only its own test
+website. The website may still be in `setup_pending`; settings, logo, banner, categories and
+products can be managed in that state. Do not place real orders or payments with the test
+account. When testing is over, Banij suspends the account or changes its password.
+
 ## Rules that apply everywhere
 
 - **Identifiers.** `{website}`, `{selection}`, `{category}`, `{order}`, `{charge}` and `{return}` are
@@ -103,6 +120,16 @@ renew your domain and hosting before they expire."
 | ------ | -------------------------------------------------- | --------------------------------------------------------------------- |
 | POST   | `/websites/{website}/settings/logo` (or `/banner`) | `multipart/form-data`, field `image`: JPEG, PNG or WebP, 2 MB at most |
 | DELETE | `/websites/{website}/settings/logo` (or `/banner`) | none                                                                  |
+
+- **No approval step.** A successful upload or removal goes live immediately; it is not sent to an
+  administrator for approval. Update the screen from the website the response returns (it carries
+  the new image address). Do not show a "pending approval" state.
+- A new picture replaces the old one, and the old file is deleted.
+- Every change is written to the audit log with who made it.
+- Errors: `403` when the person may not manage the website; `422` for a file that is not an
+  accepted picture, or when the website is closed (a closed website cannot be edited).
+- Platform staff can also change or remove a partner's logo and banner from the admin panel, so
+  always show what the server returns rather than a locally cached copy.
 
 **COD SMS verification at checkout:** `PUT /websites/{website}/settings/sms-verification` with
 `{ "enabled": true }`. If `sms_verification.locked` is true, the platform overrides the shop's
