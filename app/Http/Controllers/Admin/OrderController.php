@@ -212,6 +212,8 @@ class OrderController extends Controller
             'can_bulk' => [
                 'step' => $actor->can(PermissionCatalogue::name(PermissionModule::Order, PermissionAction::Edit)),
                 'labels' => Gate::forUser($actor)->allows('viewAny', Shipment::class),
+                // Booking the courier for orders left in Processing or Packed unbooked.
+                'book' => Gate::forUser($actor)->allows('manageShipments', Shipment::class),
             ],
             'areas' => array_map(fn (DeliveryArea $area) => ['value' => $area->value, 'label' => $area->label()], DeliveryArea::cases()),
             ...$index->options(app()->getLocale()),

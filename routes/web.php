@@ -1713,6 +1713,10 @@ Route::middleware(['auth', 'noindex', 'two-factor'])
         Route::post('orders/bulk/steps', [OrderBulkController::class, 'advance'])
             ->middleware('throttle:20,1')
             ->name('orders.bulk.steps');
+        // Orders left in Processing or Packed with no parcel: booked with the default courier.
+        Route::post('orders/bulk/booking', [OrderBulkController::class, 'book'])
+            ->middleware('throttle:20,1')
+            ->name('orders.bulk.book');
         Route::get('orders/print/invoices', [OrderBulkController::class, 'invoices'])
             ->name('orders.invoices.print');
         Route::post('orders/bulk/labels', [OrderBulkController::class, 'prepareLabels'])

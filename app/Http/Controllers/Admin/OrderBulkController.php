@@ -94,6 +94,39 @@ class OrderBulkController extends Controller
     }
 
     /**
+     * Books the selected orders that sit in Processing or Packed with no
+     * parcel, each with the default courier; the labels come with it.
+     */
+    public function book(Request $request, AdvanceOrdersInBulk $bulk): RedirectResponse
+    {
+        $actor = $this->actor($request);
+
+        Gate::forUser($actor)->authorize('viewAny', Order::class);
+        Gate::forUser($actor)->authorize('manageShipments', Shipment::class);
+
+        $validated = $request->validate([
+            'orders' => ['required', 'array', 'min:1', 'max:'.AdvanceOrdersInBulk::LIMIT],
+            'orders.*' => ['required', 'string', 'size:26'],
+        ]);
+
+        $result = $bulk->book($actor, array_values($validated['orders']));
+
+        Inertia::flash([
+            'toast' => [
+                'type' => $result['refused'] === [] ? 'success' : 'warning',
+                'message' => __('orders.admin.bulk.book_summary', [
+                    'booked' => $result['changed'],
+                    'unchanged' => $result['unchanged'],
+                    'refused' => count($result['refused']),
+                ]),
+            ],
+            'bulk_result' => $result,
+        ]);
+
+        return back();
+    }
+
+    /**
      * The selected orders' invoices, one page each, and the printing noted.
      */
     public function invoices(Request $request, OrderInvoiceDocument $document, RecordOrderPrints $prints): Response
