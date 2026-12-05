@@ -20,7 +20,8 @@
   missing and fills postcodes and divisions not yet known. It never changes what staff set, with three
   exceptions:
     - a name still spelt the old way is put right, once;
-    - every name in the list is an area of its own: a spelling another area was also found by goes to the
+    - every name in the list is an area of its own, except a wrong spelling of a place it also has (`blend_into`,
+      Bogra Sadar for Bogura Sadar), which is merged into the right one and still finds it; a spelling another area was also found by goes to the
       area of that name, and the older list's audit notes (another district, a lookalike) are cleared;
     - an area still in its `zone_was` zone moves to the list's zone. A zone staff chose stays.
 - No area id (`area:{district}:{code}`) ever changes or goes, so every address and order saved before still
