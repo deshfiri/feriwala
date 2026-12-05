@@ -194,6 +194,26 @@ class Website extends Model
     }
 
     /**
+     * How the partner arranged the home page's sections (D52).
+     *
+     * @return HasMany<WebsiteHomeSection, $this>
+     */
+    public function homeSections(): HasMany
+    {
+        return $this->hasMany(WebsiteHomeSection::class);
+    }
+
+    /**
+     * The labels the partner can put on products, in their order (D52).
+     *
+     * @return HasMany<WebsiteLabel, $this>
+     */
+    public function labels(): HasMany
+    {
+        return $this->hasMany(WebsiteLabel::class)->orderBy('position')->orderBy('id');
+    }
+
+    /**
      * The coupons the partner made for this website (D44).
      *
      * @return HasMany<WebsiteCoupon, $this>

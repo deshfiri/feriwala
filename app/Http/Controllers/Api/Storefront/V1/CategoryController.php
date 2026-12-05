@@ -2,8 +2,8 @@
 
 namespace App\Http\Controllers\Api\Storefront\V1;
 
-use App\Domain\Catalog\CatalogImageStore;
 use App\Domain\Catalog\Models\Category;
+use App\Domain\Website\Api\StorefrontCategoryPayload;
 use App\Domain\Website\Api\StorefrontError;
 use App\Domain\Website\Queries\WebsiteCategories;
 use Illuminate\Database\Eloquent\Builder;
@@ -20,7 +20,7 @@ class CategoryController extends StorefrontController
 {
     public function __construct(
         protected WebsiteCategories $categories,
-        protected CatalogImageStore $images,
+        protected StorefrontCategoryPayload $payload,
     ) {}
 
     public function index(Request $request): JsonResponse
@@ -36,7 +36,7 @@ class CategoryController extends StorefrontController
 
         return new JsonResponse($this->envelope(
             $page,
-            collect($page->items())->map(fn (Category $category) => $this->category($category))->all(),
+            collect($page->items())->map(fn (Category $category) => $this->payload->for($category))->all(),
         ));
     }
 
@@ -51,28 +51,6 @@ class CategoryController extends StorefrontController
             return StorefrontError::respond($request, 404, 'not_found', 'No such category on this website.');
         }
 
-        return new JsonResponse($this->category($record));
-    }
-
-    /**
-     * @return array<string, mixed>
-     */
-    protected function category(Category $category): array
-    {
-        return [
-            'id' => $category->public_id,
-            'slug' => $category->slug,
-            'name' => $category->name,
-            'position' => (int) $category->getAttribute('position'),
-            // Additive (v1): the category's picture, or null.
-            'image_url' => $this->images->url($category->image_path),
-            // Additive (v1): the category above it, or null.
-            'parent' => $category->parent === null ? null : [
-                'id' => $category->parent->public_id,
-                'slug' => $category->parent->slug,
-                'name' => $category->parent->name,
-            ],
-            'updated_at' => $category->updated_at?->toIso8601String(),
-        ];
+        return new JsonResponse($this->payload->for($record));
     }
 }

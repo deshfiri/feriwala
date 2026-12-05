@@ -452,6 +452,30 @@ optional, stored in UTC). While it applies, `price` is the promotional price and
 promotion applies, `null` otherwise. Each opening and closing sends one `product.price_changed`.
 Order pricing uses the same rule at the moment the order is priced.
 
+#### 5.1.4 Home page sections and product labels (additive, D52)
+
+```
+GET  /home                         scope: catalog:read
+```
+
+The home page as the partner arranged it: only the sections switched on that have something in them,
+in the partner's order.
+
+```json
+{"data": {"sections": [
+  {"key": "featured_categories", "kind": "categories", "title": "Featured categories", "limit": 8,
+   "browse": null, "categories": [ /* as GET /categories */ ]},
+  {"key": "new_arrivals", "kind": "products", "title": "New arrivals", "limit": 12,
+   "browse": {"sort": "newest"}, "products": [ /* as GET /products */ ]}
+]}}
+```
+
+`kind` is `products` or `categories`; a storefront skips a kind it does not know and draws a key it does
+not know by its kind. `browse` is the `/products` query a "View all" link can open, or `null`. Every
+product object, here and everywhere else, gains `labels: [{key, name, background, color}]`: `key` is a
+built-in label's key or `null`, and both colours are `#rrggbb`. A Banij without this endpoint answers
+`404`; the storefront then keeps the home page it had.
+
 ### 5.2 Inventory
 
 ```
