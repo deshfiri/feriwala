@@ -4,6 +4,7 @@ namespace App\Domain\Catalog\Actions;
 
 use App\Domain\Audit\Actions\RecordAuditLog;
 use App\Domain\Audit\Data\AuditEntry;
+use App\Domain\Catalog\Events\WholesalePriceChanged;
 use App\Domain\Catalog\Exceptions\CatalogRefused;
 use App\Domain\Catalog\Models\Product;
 use App\Domain\Catalog\Models\ProductPriceTier;
@@ -126,6 +127,8 @@ class SetPriceTiers
                 ])->all()],
                 module: 'catalog',
             ));
+
+            WholesalePriceChanged::announce($locked->id);
         });
     }
 
