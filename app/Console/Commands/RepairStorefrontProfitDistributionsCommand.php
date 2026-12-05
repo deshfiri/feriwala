@@ -5,6 +5,7 @@ namespace App\Console\Commands;
 use App\Domain\Order\Actions\RepairStorefrontProfitDistributions;
 use App\Domain\Order\Data\StorefrontProfitRepairOptions;
 use Illuminate\Console\Command;
+use Illuminate\Support\Arr;
 use InvalidArgumentException;
 use RuntimeException;
 
@@ -32,7 +33,8 @@ class RepairStorefrontProfitDistributionsCommand extends Command
         {--limit= : At most this many profits}
         {--resume= : Continue an interrupted --apply run, by its run id}
         {--export= : Report path inside private storage, without extension}
-        {--backfill-wholesale= : Reviewed one-time backfill, ORDER-REF:UNIT-PRICE, for a line placed before the wholesale snapshot}
+        {--backfill-wholesale=* : Reviewed backfill for a line placed before the wholesale snapshot: ORDER-REF:UNIT-PRICE, or ORDER-REF:LINE:UNIT-PRICE for an order with several such lines; repeat it for each line. A different figure for a line already recorded corrects it}
+        {--allow-loss : Accept a backfill above what the line sold for (with --backfill-wholesale)}
         {--reason= : Why the backfill figure is right (with --backfill-wholesale)}
         {--reference= : The evidence the figure was checked against (with --backfill-wholesale)}';
 
@@ -75,14 +77,24 @@ class RepairStorefrontProfitDistributionsCommand extends Command
             : 'Dry run: nothing will be written.');
 
         try {
-            $backfill = $this->stringOption('backfill-wholesale');
+            $backfills = $this->backfills();
 
-            if ($backfill !== null) {
-                [$reference, $unit] = array_pad(explode(':', $backfill, 2), 2, '');
-                $done = $repair->backfill($reference, $unit, (string) $this->stringOption('reason'), (string) $this->stringOption('reference'), $options->apply);
+            // Every figure is checked before any is recorded, so a typo in the
+            // third leaves the first two unwritten as well.
+            foreach ($backfills as [$reference, $line, $unit]) {
+                $repair->backfill($reference, $unit, (string) $this->stringOption('reason'), (string) $this->stringOption('reference'), false, $line, (bool) $this->option('allow-loss'));
+            }
+
+            foreach ($backfills as [$reference, $line, $unit]) {
+                $done = $repair->backfill($reference, $unit, (string) $this->stringOption('reason'), (string) $this->stringOption('reference'), $options->apply, $line, (bool) $this->option('allow-loss'));
                 $this->components->twoColumnDetail(
                     "Wholesale backfill {$done['order']} line {$done['line']}",
-                    $done['unit_price'].($done['recorded'] ? ' (recorded)' : ($options->apply ? ' (already recorded)' : ' (dry run: not recorded)')),
+                    $done['unit_price'].match (true) {
+                        $done['corrected'] => ' (corrected)',
+                        $done['recorded'] => ' (recorded)',
+                        $options->apply => ' (already recorded)',
+                        default => ' (dry run: not recorded)',
+                    },
                 );
             }
 
@@ -112,6 +124,28 @@ class RepairStorefrontProfitDistributionsCommand extends Command
         }
 
         return (int) $result['counts']['technical_failures'] > 0 ? self::FAILURE : self::SUCCESS;
+    }
+
+    /**
+     * @return list<array{0: string, 1: int|null, 2: string}> order reference, line number or null, unit price
+     */
+    protected function backfills(): array
+    {
+        $given = $this->option('backfill-wholesale');
+
+        return array_values(array_map(function (string $backfill): array {
+            $parts = explode(':', trim($backfill));
+
+            if (count($parts) === 3 && ctype_digit($parts[1]) && (int) $parts[1] > 0) {
+                return [$parts[0], (int) $parts[1], $parts[2]];
+            }
+
+            if (count($parts) === 2) {
+                return [$parts[0], null, $parts[1]];
+            }
+
+            throw new InvalidArgumentException("--backfill-wholesale={$backfill}: give ORDER-REF:UNIT-PRICE or ORDER-REF:LINE:UNIT-PRICE.");
+        }, array_filter(array_map('strval', Arr::wrap($given)), fn (string $value) => trim($value) !== '')));
     }
 
     protected function stringOption(string $name): ?string

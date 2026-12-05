@@ -33,7 +33,7 @@ class StoreOrderIndex
     {
         $query = Order::query()
             ->where('source', OrderSource::Website->value)
-            ->with(['businessAccount:id,public_id,name', 'website:id,public_id,name,subdomain', 'payment:id,status,gateway'])
+            ->with(['businessAccount:id,public_id,name', 'website:id,public_id,name,subdomain', 'payment:id,status,gateway', 'storefrontProfit:id,order_id,status'])
             ->when($accountId !== null, fn (Builder $q) => $q->where('business_account_id', $accountId));
 
         if ($accountId === null && $request->filled('partner')) {
@@ -129,11 +129,14 @@ class StoreOrderIndex
             'fulfilment' => $order->fulfillment_status->value,
             'courier' => $order->courier_status->value,
             'delivery' => $order->delivery_status->value,
-            // A delivered cash-on-delivery order is paid: the courier collected the cash.
             'progress' => $this->progress($order),
-            'payment' => OrderPaymentState::forOrder($order) === OrderPaymentState::Paid
-                ? PaymentStatus::Paid->value
-                : $order->payment?->status->value,
+            // A delivered cash-on-delivery order is paid: the courier collected the
+            // cash. Still awaiting payment until the Partner's profit is credited.
+            'payment' => match (OrderPaymentState::withProfit($order)) {
+                OrderPaymentState::Paid => PaymentStatus::Paid->value,
+                OrderPaymentState::forOrder($order) => $order->payment?->status->value,
+                default => 'awaiting',
+            },
             'total' => $order->total->jsonSerialize(),
             'placed_at' => $order->placed_at->toIso8601String(),
         ];

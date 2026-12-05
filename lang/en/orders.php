@@ -812,6 +812,8 @@ return [
             'refunded' => 'Refunded',
             'partially_refunded' => 'Partially refunded',
             'reconciliation_required' => 'Reconciliation required',
+            // A Storefront order until the Partner's profit is credited, 24 hours after delivery.
+            'awaiting' => 'Awaiting payment',
             // Paid to the courier at the door; shown until the order is delivered.
             'cod_pending' => 'Payment pending (cash on delivery)',
         ],
