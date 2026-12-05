@@ -103,8 +103,39 @@ step "Caches and background work"
 php artisan optimize
 php artisan queue:restart
 
+# Payments, SMS, store webhooks and tracking each go on their own queue, and a
+# worker started as a bare `queue:work` reads only `default`. So Supervisor
+# keeps one program for those queues, most urgent first, beside whatever
+# already serves `default`. Rewritten on every deploy; `update` restarts it
+# only when this file changed (`queue:restart` above restarts it either way).
+QUEUES="$(env_get PAYMENT_QUEUE payments),$(env_get SMS_QUEUE sms),$(env_get WEBSITE_WEBHOOK_QUEUE webhooks),$(env_get TRACKING_QUEUE tracking)"
+if as_root supervisorctl version >/dev/null 2>&1 && [ -d /etc/supervisor/conf.d ]; then
+    as_root tee /etc/supervisor/conf.d/banij-queues.conf >/dev/null <<CONF || echo "WARNING: could not write the Supervisor program for ${QUEUES}."
+[program:banij-queues]
+command=$(command -v php) $(pwd)/artisan queue:work redis --queue=${QUEUES} --sleep=1 --tries=3 --max-time=3600
+directory=$(pwd)
+user=www-data
+numprocs=2
+process_name=%(program_name)s_%(process_num)02d
+autostart=true
+autorestart=true
+stopwaitsecs=120
+redirect_stderr=true
+stdout_logfile=$(pwd)/storage/logs/queues-worker.log
+stdout_logfile_maxbytes=10MB
+stdout_logfile_backups=3
+CONF
+    as_root supervisorctl reread || echo "WARNING: Supervisor could not read banij-queues.conf."
+    as_root supervisorctl update banij-queues || echo "WARNING: Supervisor could not start banij-queues."
+    as_root supervisorctl start 'banij-queues:*' >/dev/null 2>&1 || true
+    as_root supervisorctl status 'banij-queues:*' || true
+else
+    echo "WARNING: Supervisor is not available, so no worker was started for ${QUEUES}."
+fi
+
 # What the background work runs on, said in the log: without a worker for a
 # queue its jobs wait for ever, and without the scheduler nothing is retried.
+sleep 2
 WORKERS="$(ps -eo args 2>/dev/null | grep '[q]ueue:work' | sort -u || true)"
 if [ -z "$WORKERS" ]; then
     echo "WARNING: no queue worker is running. Payments, SMS, store webhooks and store updates wait until one does."
