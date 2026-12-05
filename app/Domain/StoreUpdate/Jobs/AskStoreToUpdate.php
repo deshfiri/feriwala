@@ -19,7 +19,9 @@ class AskStoreToUpdate implements ShouldQueue
 
     public function __construct(public readonly int $updateId)
     {
-        $this->onQueue((string) config('website.webhooks.queue', 'webhooks'));
+        // The default queue: every worker works it, also one started without
+        // naming its queues. On a queue nobody works, a store is never asked.
+        $this->onQueue((string) config('store_updates.queue', 'default'));
     }
 
     /**
