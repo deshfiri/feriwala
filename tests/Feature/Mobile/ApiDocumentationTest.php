@@ -77,3 +77,15 @@ test('operations are filed under the module their route name gives', function (s
     ['mobile.v1.health', ['System']],
     ['storefront.v1.products.index', ['Products']],
 ]);
+
+test('the supplier dashboard documents its figures with their real types', function () {
+    $schema = $this->getJson('docs/mobile.json')->json('components.schemas.SupplierDashboardResource.properties');
+
+    expect($schema['status']['enum'])->toContain('approved', 'verification_pending')
+        ->and($schema['is_operational']['type'])->toBe('boolean')
+        ->and(collect($schema['snapshot']['properties'])
+            ->only(['active_listings', 'pending_listings', 'active_offers', 'stock_available', 'withdrawals_pending'])
+            ->map(fn (array $property) => $property['type'])
+            ->unique()
+            ->all())->toBe(['active_listings' => 'integer']);
+});
