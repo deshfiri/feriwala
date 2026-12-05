@@ -15,6 +15,7 @@ use App\Domain\Catalog\Enums\PackageScope;
 use App\Domain\Catalog\Enums\ProductStatus;
 use App\Domain\Catalog\Enums\SalesChannel;
 use App\Domain\Catalog\Enums\WholesalePricingMethod;
+use App\Domain\Catalog\Events\WholesalePriceChanged;
 use App\Domain\Catalog\ProductEligibility;
 use App\Domain\ContentLibrary\Models\ContentLibraryItem;
 use App\Domain\Package\Models\Package;
@@ -150,6 +151,19 @@ class Product extends Model
     ];
 
     protected $guarded = [];
+
+    /**
+     * A change to what the calculated wholesale price is worked out from is
+     * announced once it commits: Storefront profits not yet credited follow it.
+     */
+    protected static function booted(): void
+    {
+        static::updated(function (self $product): void {
+            if ($product->wasChanged(WholesalePriceChanged::PRICING_FIELDS)) {
+                WholesalePriceChanged::announce($product->id);
+            }
+        });
+    }
 
     /**
      * @return array<string, string>

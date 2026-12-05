@@ -16,6 +16,7 @@ use App\Domain\Tax\Enums\TaxMode;
 use App\Support\Money\Currency;
 use App\Support\Money\Money;
 use Illuminate\Support\Facades\DB;
+use InvalidArgumentException;
 
 /**
  * What a Partner earns on a Storefront order (D40, amended 2026-11-29 and
@@ -43,9 +44,14 @@ use Illuminate\Support\Facades\DB;
  * The **calculated wholesale price** — never the base cost and never today's
  * catalogue price. By where the units came from:
  *
- *   - Banij's central stock: the calculated wholesale unit price frozen on the
- *     line at placement (`order_items.calculated_wholesale_unit_price`) × the
- *     units kept, or the one reviewed backfill for a line placed before it;
+ *   - Banij's central stock: the product's **current** calculated wholesale
+ *     unit price × the units kept, until the profit is credited — a price
+ *     raised or cut after the order was placed changes what the Partner earns
+ *     (owner's decision of 2026-12-05). Once credited, the unit price it was
+ *     credited on (`partner_storefront_profit_lines.wholesale_unit_price`),
+ *     never today's. When the current price cannot be worked out, or for a
+ *     line credited before that was kept, the price frozen at placement
+ *     (`order_items.calculated_wholesale_unit_price`) or the reviewed backfill;
  *   - the Partner's own stock: the wholesale price they actually paid for those
  *     exact units, from the cost lots the sale took them from, first in, first
  *     out, or the one price they paid before cost lots existed;
@@ -99,7 +105,7 @@ class StorefrontProfitCalculator
      * So selling = profit + banij_receivable + tax, always. Null cost, profit and
      * receivable only when a line's product no longer exists at all.
      *
-     * @param  list<array{item: OrderItem, basis: string, quantity: int, returned: int, selling: Money, cost: Money|null, profit: Money|null, unproven: string|null}>  $lines
+     * @param  list<array{item: OrderItem, basis: string, quantity: int, returned: int, selling: Money, cost: Money|null, profit: Money|null, unproven: string|null, unit_cost: Money|null}>  $lines
      * @param  int|null  $formula  null: the version this order's profit is worked out under
      * @return array{selling: Money, goods: Money, delivery: Money, tax: Money, fees: Money, collection: Money, cod_charge: Money, cost: Money|null, profit: Money|null, banij_receivable: Money|null, formula: int, payment_method: string}
      */
@@ -175,20 +181,27 @@ class StorefrontProfitCalculator
     }
 
     /**
-     * @return list<array{item: OrderItem, basis: string, quantity: int, returned: int, selling: Money, cost: Money|null, profit: Money|null, unproven: string|null}>
+     * @return list<array{item: OrderItem, basis: string, quantity: int, returned: int, selling: Money, cost: Money|null, profit: Money|null, unproven: string|null, unit_cost: Money|null}>
      */
     public function lines(Order $order): array
     {
-        $order->loadMissing(['items.stockReservation']);
+        $order->loadMissing(['items.stockReservation', 'items.product', 'items.variant']);
         $returned = $this->returnedQuantities($order);
         $lines = [];
+
+        // Credited: each line stays on the unit price it was credited on.
+        $profit = PartnerStorefrontProfit::query()->where('order_id', $order->id)->first(['id', 'status']);
+        $credited = $profit !== null && ! $profit->status->isUnsettled();
+        $creditedPrices = $credited
+            ? PartnerStorefrontProfitLine::query()->where('partner_storefront_profit_id', $profit->id)->whereNotNull('wholesale_unit_price')->get(['order_item_id', 'wholesale_unit_price'])->keyBy('order_item_id')
+            : collect();
 
         foreach ($order->items as $item) {
             $back = min($item->quantity, $returned[$item->id] ?? 0);
             $kept = $item->quantity - $back;
 
             $selling = $this->lots->share($this->netSelling($item), $item->quantity, 0, $kept);
-            [$basis, $cost, $unproven] = $this->cost($order, $item, $back, $kept);
+            [$basis, $cost, $unproven, $unit] = $this->cost($order, $item, $back, $kept, $creditedPrices->get($item->id)?->wholesale_unit_price, live: ! $credited);
 
             $lines[] = [
                 'item' => $item,
@@ -199,6 +212,7 @@ class StorefrontProfitCalculator
                 'cost' => $cost,
                 'profit' => $cost === null ? null : $selling->minus($cost),
                 'unproven' => $cost === null ? ($unproven ?? 'cost_unproven') : null,
+                'unit_cost' => $unit,
             ];
         }
 
@@ -214,9 +228,9 @@ class StorefrontProfitCalculator
     }
 
     /**
-     * @return array{0: string, 1: Money|null, 2: string|null} basis, cost of the kept units, why unproven
+     * @return array{0: string, 1: Money|null, 2: string|null, 3: Money|null} basis, cost of the kept units, why unproven, the wholesale unit price a central-stock line used
      */
-    protected function cost(Order $order, OrderItem $item, int $back, int $kept): array
+    protected function cost(Order $order, OrderItem $item, int $back, int $kept, ?Money $creditedUnit = null, bool $live = false): array
     {
         $correction = DB::table('partner_storefront_profit_corrections')
             ->where('order_item_id', $item->id)
@@ -226,33 +240,57 @@ class StorefrontProfitCalculator
         if ($correction !== null) {
             $whole = Money::fromDecimal((string) $correction->cost_amount, Currency::from((string) $correction->currency_code));
 
-            return [PartnerStorefrontProfitLine::BASIS_FINANCE_CORRECTION, $this->lots->share($whole, $item->quantity, 0, $kept), null];
+            return [PartnerStorefrontProfitLine::BASIS_FINANCE_CORRECTION, $this->lots->share($whole, $item->quantity, 0, $kept), null, null];
         }
 
         if ($item->stockReservation?->isPartnerSourced() !== true) {
-            // The calculated wholesale price frozen at placement: the Product's or
-            // Variant's own (fixed, or base cost + markup), at the line's quantity
-            // tier. Only this dedicated snapshot — `product_cost` on older lines
-            // may hold a stored figure that was never the calculated price.
-            $unit = $item->calculated_wholesale_unit_price ?? $this->backfilledUnitPrice($item);
+            // The Product's or Variant's calculated wholesale price (fixed, or base
+            // cost + markup) at the line's quantity tier: the one it was credited
+            // on, else today's until it is credited, else the one frozen at
+            // placement or the reviewed backfill. Never `product_cost`, which on
+            // older lines may hold a figure that was never the calculated price.
+            $unit = $creditedUnit
+                ?? ($live ? $this->currentUnitPrice($item) : null)
+                ?? $item->calculated_wholesale_unit_price
+                ?? $this->backfilledUnitPrice($item);
 
             if ($unit !== null) {
-                return [PartnerStorefrontProfitLine::BASIS_WHOLESALE_PRICE, $this->lots->share($unit->multipliedBy($item->quantity), $item->quantity, 0, $kept), null];
+                return [PartnerStorefrontProfitLine::BASIS_WHOLESALE_PRICE, $this->lots->share($unit->multipliedBy($item->quantity), $item->quantity, 0, $kept), null, $unit];
             }
 
-            // Never the base cost, never today's mutable catalogue price.
-            return [PartnerStorefrontProfitLine::BASIS_WHOLESALE_PRICE, null, 'missing_wholesale_snapshot'];
+            // Never the base cost.
+            return [PartnerStorefrontProfitLine::BASIS_WHOLESALE_PRICE, null, 'missing_wholesale_snapshot', null];
         }
 
         $fromLots = $this->lots->keptCost($item, $back);
 
         if ($fromLots !== null) {
-            return [PartnerStorefrontProfitLine::BASIS_FIFO_LOTS, $fromLots, null];
+            return [PartnerStorefrontProfitLine::BASIS_FIFO_LOTS, $fromLots, null, null];
         }
 
         [$basis, $cost] = $this->historicalSingleCost($order, $item, $kept);
 
-        return $cost !== null ? [$basis, $cost, null] : [$basis, null, 'missing_wholesale_snapshot'];
+        return $cost !== null ? [$basis, $cost, null, null] : [$basis, null, 'missing_wholesale_snapshot', null];
+    }
+
+    /**
+     * The product's calculated wholesale price per unit today, at the line's
+     * quantity, in the line's currency; null when the product is gone or its
+     * pricing cannot be worked out.
+     */
+    protected function currentUnitPrice(OrderItem $item): ?Money
+    {
+        if ($item->product === null) {
+            return null;
+        }
+
+        try {
+            $unit = $this->wholesalePrices->calculatedUnitPrice($item->product, $item->variant, $item->quantity);
+        } catch (InvalidArgumentException) {
+            return null;
+        }
+
+        return $unit->currency->value === $item->currency_code ? $unit : null;
     }
 
     /**

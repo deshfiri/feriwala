@@ -490,6 +490,8 @@ describe('idempotency and safety', function () {
         DB::statement('ALTER TABLE order_items DISABLE TRIGGER order_items_history_guard');
         DB::table('order_items')->where('order_id', $order->id)->update(['calculated_wholesale_unit_price' => null]);
         DB::statement('ALTER TABLE order_items ENABLE TRIGGER order_items_history_guard');
+        // Credited before a profit kept the price it was paid on.
+        DB::table('partner_storefront_profit_lines')->whereIn('order_item_id', $order->items()->pluck('id'))->update(['wholesale_unit_price' => null]);
 
         $row = profitRepairRow(profitRepairRun(), $order);
 

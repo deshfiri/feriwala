@@ -551,7 +551,7 @@ class SettleStorefrontProfit
      * charge, the tax and the Partner base cost (the wholesale price) taken out
      * of it once each, what Banij keeps and the Partner's profit.
      *
-     * @param  list<array{item: OrderItem, basis: string, quantity: int, returned: int, selling: Money, cost: Money|null, profit: Money|null, unproven: string|null}>  $lines
+     * @param  list<array{item: OrderItem, basis: string, quantity: int, returned: int, selling: Money, cost: Money|null, profit: Money|null, unproven: string|null, unit_cost: Money|null}>  $lines
      * @param  array{selling: Money, goods: Money, delivery: Money, tax: Money, fees: Money, collection: Money, cod_charge: Money, cost: Money|null, profit: Money|null, banij_receivable: Money|null, formula: int, payment_method: string}  $totals
      * @return array<string, mixed>
      */
@@ -659,7 +659,7 @@ class SettleStorefrontProfit
     }
 
     /**
-     * @param  list<array{item: OrderItem, basis: string, quantity: int, returned: int, selling: Money, cost: Money|null, profit: Money|null, unproven: string|null}>  $lines
+     * @param  list<array{item: OrderItem, basis: string, quantity: int, returned: int, selling: Money, cost: Money|null, profit: Money|null, unproven: string|null, unit_cost: Money|null}>  $lines
      */
     protected function writeLines(PartnerStorefrontProfit $profit, array $lines): void
     {
@@ -674,6 +674,7 @@ class SettleStorefrontProfit
                     'returned_quantity' => $line['returned'],
                     'selling_amount' => $line['selling'],
                     'cost_amount' => $line['cost'],
+                    'wholesale_unit_price' => $line['unit_cost'],
                     'profit_amount' => $line['profit'],
                     'unproven_reason' => $line['unproven'],
                 ],
