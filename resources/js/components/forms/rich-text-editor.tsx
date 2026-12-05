@@ -33,6 +33,12 @@ export const RICH_TEXT = [
     '[&_blockquote]:my-3 [&_blockquote]:border-l-4 [&_blockquote]:border-primary/40 [&_blockquote]:bg-muted/50 [&_blockquote]:py-2 [&_blockquote]:pl-3 [&_blockquote]:pr-2',
     '[&_hr]:my-5 [&_hr]:border-border',
     '[&_a]:text-primary [&_a]:underline',
+    // Kept only in a product description (SafeHtml::cleanFormatted).
+    '[&_s]:line-through [&_del]:line-through [&_sub]:align-sub [&_sub]:text-[0.75em] [&_sup]:align-super [&_sup]:text-[0.75em]',
+    '[&_table]:my-3 [&_table]:block [&_table]:max-w-full [&_table]:w-max [&_table]:overflow-x-auto [&_table]:border-collapse',
+    '[&_th]:border [&_th]:border-border [&_th]:bg-muted [&_th]:px-2.5 [&_th]:py-1.5 [&_th]:text-left [&_th]:font-semibold [&_th]:align-top',
+    '[&_td]:border [&_td]:border-border [&_td]:px-2.5 [&_td]:py-1.5 [&_td]:align-top',
+    '[&_td_p]:my-0 [&_th_p]:my-0 [&_li_p]:my-0',
     '[&>:first-child]:mt-0 [&>:last-child]:mb-0',
 ].join(' ');
 

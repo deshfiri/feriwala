@@ -11,6 +11,7 @@ import {
 } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import ProductController from '@/actions/App/Http/Controllers/Admin/ProductController';
+import DescriptionEditor from '@/components/forms/description-editor';
 import FormField from '@/components/forms/form-field';
 import MoneyField from '@/components/forms/money-field';
 import InputError from '@/components/input-error';
@@ -522,16 +523,27 @@ export default function ProductForm({
                                                 label={t(
                                                     'catalog.products.fields.description',
                                                 )}
+                                                description={t(
+                                                    'catalog.products.fields.description_help',
+                                                )}
                                                 error={formErrors.description}
                                             >
                                                 {(field) => (
-                                                    <textarea
-                                                        {...field}
+                                                    <DescriptionEditor
                                                         name="description"
-                                                        rows={8}
-                                                        maxLength={20000}
-                                                        className={
-                                                            textareaClass
+                                                        id={field.id}
+                                                        label={t(
+                                                            'catalog.products.fields.description',
+                                                        )}
+                                                        describedBy={
+                                                            field[
+                                                                'aria-describedby'
+                                                            ]
+                                                        }
+                                                        invalid={
+                                                            field[
+                                                                'aria-invalid'
+                                                            ] === true
                                                         }
                                                         defaultValue={
                                                             product?.description ??

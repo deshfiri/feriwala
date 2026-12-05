@@ -49,7 +49,7 @@ class ProductSeo
     {
         $source = $product->meta_description
             ?? $product->short_description
-            ?? $product->description;
+            ?? ProductDescription::text($product->description);
 
         $image = $this->shareImage($product);
 

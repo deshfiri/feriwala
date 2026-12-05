@@ -6,11 +6,13 @@ use App\Domain\Catalog\Models\Product;
 use App\Domain\Catalog\Models\ProductAttributeValue;
 use App\Domain\Catalog\Models\ProductMedia;
 use App\Domain\Catalog\Models\ProductVariant;
+use App\Domain\Catalog\ProductDescription;
 use App\Domain\Catalog\ProductMediaStore;
 use App\Domain\Inventory\Queries\PartnerStockAvailability;
 use App\Domain\Website\Models\Website;
 use App\Domain\Website\Models\WebsiteProduct;
 use App\Support\Money\Money;
+use App\Support\Security\SafeHtml;
 use Carbon\CarbonImmutable;
 
 /**
@@ -65,7 +67,16 @@ class StorefrontProductPayload
             'sku' => $product->sku,
             'name' => $product->name,
             'short_description' => $product->short_description,
-            'description' => $selection->marketing_description ?? $product->description,
+            // Plain text, as it has always been: a storefront that cannot show
+            // formatting still reads every word.
+            'description' => $selection->marketing_description ?? ProductDescription::text($product->description),
+            // Additive: the same description as safe HTML — headings, lists,
+            // tables, links — for a storefront that shows it formatted. The
+            // Partner's own wording, when they wrote one, is plain text made
+            // into paragraphs.
+            'description_html' => $selection->marketing_description !== null
+                ? SafeHtml::fromPlainText($selection->marketing_description)
+                : ProductDescription::html($product->description),
             'promo_title' => $selection->promo_title,
             // Additive (C4): the window of the promotion in force, so a
             // storefront can show a flash deal's end. Null when none applies.

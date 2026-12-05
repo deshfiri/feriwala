@@ -231,6 +231,15 @@ describe('the unified product page', function () {
                 ->missing('product.base_cost'));
     });
 
+    it('shows the description formatted, as the server cleaned it', function () {
+        $this->both->update(['description' => '<h2>Specs</h2><ul><li><p>Light</p></li></ul><p onclick="x()">Strong<script>alert(1)</script></p>']);
+
+        $this->actingAs($this->account->owner)->get(route('catalog.show', $this->both->slug))
+            ->assertInertia(fn (Assert $page) => $page
+                ->where('product.description_html', '<h2>Specs</h2><ul><li><p>Light</p></li></ul><p>Strong</p>')
+                ->missing('product.description'));
+    });
+
     it('carries only the terms of the way a product is actually offered', function () {
         $this->actingAs($this->account->owner)->get(route('catalog.show', $this->wholesaleOnly->slug))
             ->assertInertia(fn (Assert $page) => $page

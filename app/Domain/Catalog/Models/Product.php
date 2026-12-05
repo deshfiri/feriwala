@@ -3,6 +3,7 @@
 namespace App\Domain\Catalog\Models;
 
 use App\Casts\MoneyCast;
+use App\Casts\ProductDescriptionCast;
 use App\Concerns\HasPublicId;
 use App\Concerns\HasSlug;
 use App\Concerns\HasStateMachine;
@@ -156,6 +157,8 @@ class Product extends Model
     protected function casts(): array
     {
         return [
+            // Formatted in the product editor, cleaned on every write.
+            'description' => ProductDescriptionCast::class,
             'base_cost' => MoneyCast::class,
             'wholesale_price' => MoneyCast::class,
             'wholesale_pricing_method' => WholesalePricingMethod::class,

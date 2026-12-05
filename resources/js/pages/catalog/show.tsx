@@ -9,6 +9,7 @@ import {
 import { useRef, useState } from 'react';
 import WholesaleCartController from '@/actions/App/Http/Controllers/Erp/WholesaleCartController';
 import WebsiteProductController from '@/actions/App/Http/Controllers/Erp/WebsiteProductController';
+import { RICH_TEXT } from '@/components/forms/rich-text-editor';
 import BlockView from '@/components/content-library/block-view';
 import InputError from '@/components/input-error';
 import MoneyAmount from '@/components/money-amount';
@@ -492,11 +493,16 @@ export default function CatalogueProduct({
                     </SectionCard>
                 )}
 
-                {product.description && (
+                {product.description_html && (
                     <SectionCard title={t('catalog.browse.details')}>
-                        <p className="text-sm whitespace-pre-line">
-                            {product.description}
-                        </p>
+                        {/* Cleaned to the description allowlist on the server. */}
+                        <div
+                            className={RICH_TEXT}
+                            data-test="product-description"
+                            dangerouslySetInnerHTML={{
+                                __html: product.description_html,
+                            }}
+                        />
                     </SectionCard>
                 )}
             </PageContainer>
