@@ -9,6 +9,12 @@ import PageHeader from '@/components/page-header';
 import WebsiteImageCard from '@/components/website-image-card';
 import WebsiteWorkspace from '@/components/website-workspace';
 import WebsiteSlidesCard from '@/components/website-slides-card';
+import WebsiteHomeSectionsCard from '@/components/website-home-sections-card';
+import type {
+    HomeProductChoice,
+    HomeSettings,
+} from '@/components/website-home-sections-card';
+import WebsiteLabelsCard from '@/components/website-labels-card';
 import WebsiteNotificationsCard from '@/components/messaging/website-notifications-card';
 import type { ReactNode } from 'react';
 import type { WebsiteNotifications } from '@/components/messaging/website-notifications-card';
@@ -19,7 +25,9 @@ import { Spinner } from '@/components/ui/spinner';
 import { useTranslation } from '@/hooks/use-translation';
 import { cn } from '@/lib/utils';
 import { SETTINGS_SECTIONS, useSection } from '@/lib/website-sections';
+import AdminWebsiteHomeController from '@/actions/App/Http/Controllers/Admin/WebsiteHomeController';
 import AdminWebsiteSettingsController from '@/actions/App/Http/Controllers/Admin/WebsiteSettingsController';
+import WebsiteHomeController from '@/actions/App/Http/Controllers/Erp/WebsiteHomeController';
 import WebsiteSettingsController from '@/actions/App/Http/Controllers/Erp/WebsiteSettingsController';
 import { index as adminWebsitesIndex } from '@/routes/admin/websites';
 import { index } from '@/routes/websites';
@@ -37,6 +45,10 @@ type Props = {
     /** The social networks a link can be given for, in display order. */
     social_networks?: string[];
     image_limits: { max_bytes: number; accepted: string[] };
+    /** The home page's sections and the product labels (D52). */
+    home?: HomeSettings;
+    /** The last product search for a home page section, when there was one. */
+    home_product_matches?: HomeProductChoice[];
     /** How many pictures the home page slider holds at most. */
     slide_limit?: number;
     slide_size?: { width: number; height: number };
@@ -80,6 +92,8 @@ export default function WebsiteSettings({
     customer_notifications: notifications,
     online_payment: onlinePayment,
     sms_verification: smsVerification,
+    home,
+    home_product_matches: homeProductMatches,
 }: Props) {
     const { t } = useTranslation();
     const admin = scope === 'admin';
@@ -87,6 +101,9 @@ export default function WebsiteSettings({
     const settings = admin
         ? AdminWebsiteSettingsController
         : WebsiteSettingsController;
+    const homeActions = admin
+        ? AdminWebsiteHomeController
+        : WebsiteHomeController;
 
     if (admin) {
         setLayoutProps({
@@ -214,6 +231,36 @@ export default function WebsiteSettings({
 
                 {section === 'home' && (
                     <>
+                        {home && (
+                            <>
+                                <WebsiteHomeSectionsCard
+                                    home={home}
+                                    matches={homeProductMatches}
+                                    saveUrl={homeActions.updateSections.url(
+                                        website.id,
+                                    )}
+                                />
+                                <WebsiteLabelsCard
+                                    labels={home.labels}
+                                    most={home.label_limits.most}
+                                    targets={{
+                                        store: homeActions.storeLabel.url(
+                                            website.id,
+                                        ),
+                                        update: (label) =>
+                                            homeActions.updateLabel.url({
+                                                website: website.id,
+                                                label,
+                                            }),
+                                        destroy: (label) =>
+                                            homeActions.destroyLabel.url({
+                                                website: website.id,
+                                                label,
+                                            }),
+                                    }}
+                                />
+                            </>
+                        )}
                         <WebsiteSlidesCard
                             slides={website.slides ?? []}
                             limit={slideLimit}

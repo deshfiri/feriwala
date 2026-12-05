@@ -10,6 +10,7 @@ use App\Domain\Catalog\ProductDescription;
 use App\Domain\Catalog\ProductMediaStore;
 use App\Domain\Inventory\Queries\PartnerStockAvailability;
 use App\Domain\Website\Models\Website;
+use App\Domain\Website\Models\WebsiteLabel;
 use App\Domain\Website\Models\WebsiteProduct;
 use App\Support\Money\Money;
 use App\Support\Security\SafeHtml;
@@ -131,6 +132,9 @@ class StorefrontProductPayload
             'min_order_quantity' => $product->min_order_quantity,
             'max_order_quantity' => $product->max_order_quantity,
             'is_featured' => $selection->is_featured,
+            // Additive (D52): the partner's labels on it — "New arrival",
+            // "Sale", their own — each with its colours, in their order.
+            'labels' => $selection->labels->map(fn (WebsiteLabel $label) => $label->payload())->values()->all(),
             'display_order' => $selection->display_order,
             'seo' => [
                 'title' => $product->meta_title ?? $product->name,

@@ -2436,3 +2436,31 @@ the update … make the auto update properly working"). The recommended options 
   times is marked Unreachable, so the next store begins. A store already on the version is closed as Updated.
 - **The page says when the scheduler or the `webhooks` worker is not running**, since stores are not
   asked without them.
+
+## D52 — The home page as the partner arranges it, and product labels (2026-12-05)
+
+**Instructed by the Project Owner on 2026-12-05** (homepage product sections, section management under My
+Website, product labels, featured categories, "configuration per partner website … through the existing
+API").
+
+- **Six sections**: Featured categories, New arrivals, Trending, Best sellers, On sale, Featured products.
+  Per website, each can be switched off, given its own title, set to show 1–12 items (two rows of six on a
+  computer), and moved. Saved whole, in the order given. Staff can do the same on a partner's behalf.
+- **What a product section shows**, without repeats and up to its limit: the products the partner picked,
+  in their order; then products with the section's label (New arrivals ← New Arrival, Trending ← Trending
+  or Hot Deal, Best sellers ← Best Seller, On sale ← Sale, Featured ← Featured), newest first; then an
+  automatic choice: newest, best selling, best selling, promotion in force, marked featured. Best selling
+  only counts products that have sold. Products filled in automatically are not repeated from an earlier
+  section. Only products on sale on the website are ever shown, so a picked product that stops being on
+  sale drops out.
+- **Featured categories**: the picked ones in their order, only categories the shop sells in; with none
+  picked, the shop's top categories in the catalogue's order.
+- **Labels**: every website starts with ten built-in labels (New Arrival, Trending, Best Seller, Sale,
+  Authentic Product, Featured, Hot Deal, Limited Stock, Premium, Exclusive). Built-in labels can be renamed
+  and recoloured but never deleted, because sections find their products by them. Partners add their own,
+  with a name and a background and text colour (`#rrggbb`). At most 40 labels a website and 5 a product.
+  Labels are assigned from the Products page.
+- **Storefront API, additive**: `GET /home` returns the enabled, non-empty sections in order, with the
+  same product and category objects as `/products` and `/categories`. Every product object gains `labels`.
+  A storefront that gets `404` from an older Banij keeps its old home page. Changes announce
+  `website.updated`; a product's labels changing also makes it new to `updated_since`.

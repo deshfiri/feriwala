@@ -35,8 +35,9 @@ use Throwable;
  */
 class ProductController extends StorefrontController
 {
-    /** What a payload reads, loaded with the page. */
-    protected const RELATIONS = [
+    /** What a payload reads, loaded with the page. Also read by {@see HomeController}. */
+    public const RELATIONS = [
+        'labels',
         'product.brand',
         'product.category',
         'product.media',

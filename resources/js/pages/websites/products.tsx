@@ -6,6 +6,9 @@ import DataTable from '@/components/data-table/data-table';
 import InputError from '@/components/input-error';
 import MoneyAmount from '@/components/money-amount';
 import PageHeader from '@/components/page-header';
+import ProductLabelPill from '@/components/product-label-pill';
+import type { ProductLabel } from '@/components/product-label-pill';
+import ProductLabelsDialog from '@/components/product-labels-dialog';
 import EmptyState from '@/components/states/empty-state';
 import StatusPill from '@/components/status-pill';
 import WebsiteWorkspace from '@/components/website-workspace';
@@ -16,7 +19,9 @@ import type { ProductCandidate } from '@/components/website-product-picker';
 import WebsiteSelectionDialog from '@/components/website-selection-dialog';
 import { useTableQuery } from '@/hooks/use-table-query';
 import { useTranslation } from '@/hooks/use-translation';
+import AdminWebsiteHomeController from '@/actions/App/Http/Controllers/Admin/WebsiteHomeController';
 import AdminWebsiteProductController from '@/actions/App/Http/Controllers/Admin/WebsiteProductController';
+import WebsiteHomeController from '@/actions/App/Http/Controllers/Erp/WebsiteHomeController';
 import WebsiteProductController from '@/actions/App/Http/Controllers/Erp/WebsiteProductController';
 import { index as adminWebsitesIndex } from '@/routes/admin/websites';
 import { index as dropshippingCatalogue } from '@/routes/catalog';
@@ -42,6 +47,8 @@ type Props = {
         category: string | null;
     };
     statuses: { value: string; label: string }[];
+    /** The shop's product labels (D52). */
+    labels?: ProductLabel[];
     publishing: {
         limit: number | null;
         used: number;
@@ -80,6 +87,7 @@ export default function WebsiteProducts({
     selections,
     filters,
     statuses,
+    labels = [],
     publishing,
 }: Props) {
     const { t, locale } = useTranslation();
@@ -101,6 +109,11 @@ export default function WebsiteProducts({
     // Looked up by id on every render, so a row that has gone from the page
     // (another page, a filter) takes its dialog with it.
     const editingRow = selections.data.find((row) => row.id === editing);
+    const [labelling, setLabelling] = useState<string | null>(null);
+    const labellingRow = selections.data.find((row) => row.id === labelling);
+    const homeActions = admin
+        ? AdminWebsiteHomeController
+        : WebsiteHomeController;
 
     const allowance =
         publishing.limit === null
@@ -216,6 +229,14 @@ export default function WebsiteProducts({
             >
                 {t('website.products.edit')}
             </Button>
+            <Button
+                size="sm"
+                variant="ghost"
+                onClick={() => setLabelling(row.id)}
+                data-test="product-labels"
+            >
+                {t('website_home.ui.assign.button')}
+            </Button>
         </div>
     );
 
@@ -280,6 +301,22 @@ export default function WebsiteProducts({
                     {row.is_featured && (
                         <div className="text-foreground font-medium">
                             {t('website.products.featured')}
+                        </div>
+                    )}
+                    {(row.labels ?? []).length > 0 && (
+                        <div className="flex flex-wrap gap-1 pt-0.5">
+                            {labels
+                                .filter((label) =>
+                                    row.labels?.includes(label.id),
+                                )
+                                .map((label) => (
+                                    <ProductLabelPill
+                                        key={label.id}
+                                        name={label.name}
+                                        background={label.background}
+                                        color={label.color}
+                                    />
+                                ))}
                         </div>
                     )}
                 </div>
@@ -396,6 +433,21 @@ export default function WebsiteProducts({
                         websiteId={website.id}
                         row={editingRow}
                         onClose={() => setEditing(null)}
+                    />
+                )}
+
+                {labellingRow && (
+                    <ProductLabelsDialog
+                        key={labellingRow.id}
+                        product={labellingRow.product.name}
+                        labels={labels}
+                        chosen={labellingRow.labels ?? []}
+                        most={5}
+                        saveUrl={homeActions.updateProductLabels.url({
+                            website: website.id,
+                            selection: labellingRow.id,
+                        })}
+                        onClose={() => setLabelling(null)}
                     />
                 )}
             </WebsiteWorkspace>
