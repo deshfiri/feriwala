@@ -2,8 +2,9 @@
 
 namespace App\Http\Controllers\Supplier;
 
-use App\Domain\Order\Models\OrderItem;
+use App\Domain\Supplier\Data\SupplierAllocatedLine;
 use App\Domain\Supplier\Models\Supplier;
+use App\Domain\Supplier\Queries\SupplierAllocatedLines;
 use App\Http\Controllers\Controller;
 use Illuminate\Http\Request;
 use Inertia\Inertia;
@@ -12,27 +13,25 @@ use Inertia\Response;
 /**
  * A Supplier's own allocated order lines (D25, P13-21).
  *
- * Scoped through the authenticated Supplier's own `offers()` relation — one
- * Supplier can never see another's allocation, another's rate, or an order
- * line that is not its own. Only what §-equivalent D25 lets a Supplier see:
+ * Read through {@see SupplierAllocatedLines}, the same query as the mobile API:
+ * lines allocated at checkout and lines staff allocated to this Supplier, each
+ * showing only this Supplier's own share — one Supplier can never see
+ * another's allocation, another's rate, or an order line that is not its own. Only what §-equivalent D25 lets a Supplier see:
  * the product and variation, the quantity, its own Supplier Rate, and the
  * line's pending or eligible payable — never the Client's identity beyond
  * what fulfilment needs, never the Platform Rate or margin.
  */
 class AllocationController extends Controller
 {
+    public function __construct(protected SupplierAllocatedLines $lines) {}
+
     public function index(Request $request): Response
     {
         /** @var Supplier $supplier */
         $supplier = $request->user('supplier');
 
-        $items = OrderItem::query()
-            ->where('supplier_id', $supplier->id)
-            ->with(['order:id,reference,status,placed_at', 'product:id,name', 'variant:id,public_id', 'supplierPayable'])
-            ->orderByDesc('id')
-            ->paginate(20)
-            ->withQueryString()
-            ->through(fn (OrderItem $item) => $this->row($item));
+        $items = $this->lines->paginate($supplier)
+            ->through(fn (SupplierAllocatedLine $line) => $this->row($line));
 
         return Inertia::render('supplier/allocations/index', ['allocations' => $items]);
     }
@@ -42,22 +41,18 @@ class AllocationController extends Controller
         /** @var Supplier $supplier */
         $supplier = $request->user('supplier');
 
-        /** @var OrderItem $model */
-        $model = OrderItem::query()
-            ->where('supplier_id', $supplier->id)
-            ->where('public_id', $item)
-            ->with(['order:id,reference,status,placed_at', 'product:id,name', 'variant:id,public_id', 'supplierPayable.reversals'])
-            ->firstOrFail();
-
-        return Inertia::render('supplier/allocations/show', ['allocation' => $this->row($model, detailed: true)]);
+        return Inertia::render('supplier/allocations/show', [
+            'allocation' => $this->row($this->lines->find($supplier, $item), detailed: true),
+        ]);
     }
 
     /**
      * @return array<string, mixed>
      */
-    protected function row(OrderItem $item, bool $detailed = false): array
+    protected function row(SupplierAllocatedLine $line, bool $detailed = false): array
     {
-        $payable = $item->supplierPayable;
+        $item = $line->item;
+        $payable = $line->payable;
 
         return [
             'id' => $item->public_id,
@@ -66,9 +61,9 @@ class AllocationController extends Controller
             'placed_at' => $item->order->placed_at->toIso8601String(),
             'product_name' => $item->product_name,
             'variant' => $item->variant?->public_id,
-            'quantity' => $item->supplier_allocated_quantity,
-            'supplier_rate' => $item->supplier_rate?->jsonSerialize(),
-            'allocated_at' => $item->supplier_allocated_at?->toIso8601String(),
+            'quantity' => $line->quantity,
+            'supplier_rate' => $line->supplierRate?->jsonSerialize(),
+            'allocated_at' => $line->allocatedAt?->toIso8601String(),
             'payable' => $payable === null ? null : [
                 'id' => $payable->public_id,
                 'reference' => $payable->reference,
