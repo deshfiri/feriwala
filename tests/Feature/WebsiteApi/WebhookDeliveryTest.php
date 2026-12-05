@@ -19,6 +19,7 @@ use App\Domain\Website\Enums\WebhookEvent;
 use App\Domain\Website\Enums\WebsiteConnectionHealth;
 use App\Domain\Website\Enums\WebsiteProductStatus;
 use App\Domain\Website\Enums\WebsiteSyncStatus;
+use App\Domain\Website\Jobs\DeliverWebhook;
 use App\Domain\Website\Models\SyncQueueFailure;
 use App\Domain\Website\Models\WebhookDelivery;
 use App\Domain\Website\Models\WebhookLog;
@@ -33,6 +34,7 @@ use Illuminate\Database\QueryException;
 use Illuminate\Http\Client\Request as HttpRequest;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\Queue;
 use Illuminate\Support\Facades\Route;
 
 /**
@@ -101,6 +103,7 @@ function webhookTestExhaust(WebhookDelivery $delivery): WebhookDelivery
     $delivery->refresh()->forceFill([
         'state' => WebhookDeliveryState::Retrying,
         'attempt' => 8,
+        'dispatched_at' => now()->subMinute(),
         'next_retry_at' => now()->subSecond(),
     ])->save();
 
@@ -405,6 +408,37 @@ describe('delivery', function () {
         expect(app(DispatchDueWebhookRetries::class)->handle())->toBe(1)
             ->and($delivery->refresh()->state)->toBe(WebhookDeliveryState::Delivered)
             ->and($delivery->attempt)->toBe(2);
+    });
+
+    it('queues a due retry once, not again every minute while it waits behind other work', function () {
+        webhookTestEndpoint($this->website);
+        $this->freezeSecond();
+        $this->answer = 500;
+
+        $delivery = app(SyncWebsiteProduct::class)->handle(webhookTestSelection($this->website), WebhookEvent::ProductUpdated)->refresh();
+
+        Queue::fake();
+        $this->travel(11)->seconds();
+
+        expect(app(DispatchDueWebhookRetries::class)->handle())->toBe(1);
+
+        // Still waiting on the queue a few minutes later: not queued again.
+        $this->travel(5)->minutes();
+        expect(app(DispatchDueWebhookRetries::class)->handle())->toBe(0);
+        Queue::assertPushed(DeliverWebhook::class, 1);
+
+        // Lost from the queue: queued again once it has waited too long.
+        $this->travel(DispatchDueWebhookRetries::REQUEUE_AFTER_MINUTES)->minutes();
+        expect(app(DispatchDueWebhookRetries::class)->handle())->toBe(1);
+        Queue::assertPushed(DeliverWebhook::class, 2);
+
+        // Its attempt runs and fails again: the next due time is queued as usual.
+        app(AttemptWebhookDelivery::class)->handle($delivery->id);
+        $this->travel(31)->seconds();
+
+        expect($delivery->refresh()->attempt)->toBe(2)
+            ->and(app(DispatchDueWebhookRetries::class)->handle())->toBe(1);
+        Queue::assertPushed(DeliverWebhook::class, 3);
     });
 
     it('dead-letters a delivery once the retries run out', function () {
