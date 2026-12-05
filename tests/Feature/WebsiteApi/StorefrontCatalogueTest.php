@@ -137,6 +137,42 @@ describe('products', function () {
         $second->assertOk()->assertJsonCount(1, 'data')->assertJsonPath('meta.has_more', false);
     });
 
+    it('pages by number when asked, saying how many pages there are, sorted or not', function () {
+        foreach (range(1, 5) as $ignored) {
+            storefrontSelection($this->website);
+        }
+
+        $second = storefrontCall($this->credential, $this->secret, 'products', ['limit' => 2, 'page' => '2']);
+
+        $second->assertOk()
+            ->assertJsonCount(2, 'data')
+            ->assertJsonPath('meta.page', 2)
+            ->assertJsonPath('meta.per_page', 2)
+            ->assertJsonPath('meta.total', 5)
+            ->assertJsonPath('meta.last_page', 3)
+            ->assertJsonPath('meta.has_more', true)
+            ->assertJsonPath('meta.next_cursor', null);
+
+        // The same pages as the cursor walks, in the same order.
+        $byCursor = storefrontCall($this->credential, $this->secret, 'products', ['limit' => 2]);
+        $byCursor = storefrontCall($this->credential, $this->secret, 'products', ['limit' => 2, 'cursor' => $byCursor->json('meta.next_cursor')]);
+        expect($second->json('data.*.id'))->toBe($byCursor->json('data.*.id'));
+
+        storefrontCall($this->credential, $this->secret, 'products', ['limit' => 2, 'page' => '3', 'sort' => 'name'])
+            ->assertOk()
+            ->assertJsonCount(1, 'data')
+            ->assertJsonPath('meta.last_page', 3)
+            ->assertJsonPath('meta.has_more', false);
+
+        storefrontCall($this->credential, $this->secret, 'products', ['limit' => 2, 'page' => '9'])
+            ->assertOk()
+            ->assertJsonCount(0, 'data');
+
+        foreach (['0', '-1', 'two'] as $bad) {
+            storefrontCall($this->credential, $this->secret, 'products', ['page' => $bad])->assertStatus(422);
+        }
+    });
+
     it('files a product under its own Banij category, whatever the shop once chose', function () {
         $old = WebsiteCategory::create(['website_id' => $this->website->id, 'name' => 'Eid collection', 'slug' => 'eid-collection', 'position' => 1]);
         $selection = storefrontSelection($this->website, ['website_category_id' => $old->id]);
