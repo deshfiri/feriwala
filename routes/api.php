@@ -6,6 +6,7 @@ use App\Http\Controllers\Api\Storefront\V1\CheckoutController;
 use App\Http\Controllers\Api\Storefront\V1\ConnectionController;
 use App\Http\Controllers\Api\Storefront\V1\CustomerController;
 use App\Http\Controllers\Api\Storefront\V1\DeliveryAreaController;
+use App\Http\Controllers\Api\Storefront\V1\HomeController;
 use App\Http\Controllers\Api\Storefront\V1\InventoryController;
 use App\Http\Controllers\Api\Storefront\V1\MessageController;
 use App\Http\Controllers\Api\Storefront\V1\OrderController;
@@ -74,6 +75,8 @@ Route::prefix('storefront/v1')
                 Route::get('products/{product}', [ProductController::class, 'show'])->name('products.show');
                 Route::get('categories', [CategoryController::class, 'index'])->name('categories.index');
                 Route::get('categories/{category}', [CategoryController::class, 'show'])->name('categories.show');
+                // The home page's sections as the partner arranged them (D52, additive).
+                Route::get('home', HomeController::class)->name('home');
             });
 
             // Where a customer can have an order delivered (P2 H4, contract §5.5).

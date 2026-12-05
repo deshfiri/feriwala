@@ -108,6 +108,7 @@ use App\Http\Controllers\Admin\WebsiteConnectionController as AdminWebsiteConnec
 use App\Http\Controllers\Admin\WebsiteContactMessageController as AdminWebsiteContactMessageController;
 use App\Http\Controllers\Admin\WebsiteController as AdminWebsiteController;
 use App\Http\Controllers\Admin\WebsiteCredentialController as AdminWebsiteCredentialController;
+use App\Http\Controllers\Admin\WebsiteHomeController as AdminWebsiteHomeController;
 use App\Http\Controllers\Admin\WebsiteMarketingController as AdminWebsiteMarketingController;
 use App\Http\Controllers\Admin\WebsitePricingController;
 use App\Http\Controllers\Admin\WebsiteProductController as AdminWebsiteProductController;
@@ -148,6 +149,7 @@ use App\Http\Controllers\Erp\WalletTopUpController;
 use App\Http\Controllers\Erp\WebsiteContactMessageController;
 use App\Http\Controllers\Erp\WebsiteController;
 use App\Http\Controllers\Erp\WebsiteCouponController;
+use App\Http\Controllers\Erp\WebsiteHomeController;
 use App\Http\Controllers\Erp\WebsiteIntegrationController;
 use App\Http\Controllers\Erp\WebsiteMarketingController;
 use App\Http\Controllers\Erp\WebsiteOrderController;
@@ -588,6 +590,17 @@ Route::middleware(['auth', 'business.activated'])->group(function () {
         Route::put('websites/{website}/settings/social', [WebsiteSettingsController::class, 'updateSocial'])
             ->name('websites.settings.social.update');
         // The home page slider: add, arrange, change, remove its pictures.
+        // The home page's sections and the product labels (D52).
+        Route::put('websites/{website}/settings/home-sections', [WebsiteHomeController::class, 'updateSections'])
+            ->name('websites.settings.home-sections.update');
+        Route::post('websites/{website}/settings/labels', [WebsiteHomeController::class, 'storeLabel'])
+            ->name('websites.settings.labels.store');
+        Route::put('websites/{website}/settings/labels/{label}', [WebsiteHomeController::class, 'updateLabel'])
+            ->name('websites.settings.labels.update');
+        Route::delete('websites/{website}/settings/labels/{label}', [WebsiteHomeController::class, 'destroyLabel'])
+            ->name('websites.settings.labels.destroy');
+        Route::put('websites/{website}/products/{selection}/labels', [WebsiteHomeController::class, 'updateProductLabels'])
+            ->name('websites.products.labels.update');
         Route::post('websites/{website}/settings/slides', [WebsiteSettingsController::class, 'storeSlide'])
             ->name('websites.settings.slides.store');
         Route::post('websites/{website}/settings/slides/order', [WebsiteSettingsController::class, 'reorderSlides'])
@@ -2202,6 +2215,17 @@ Route::middleware(['auth', 'noindex', 'two-factor'])
         Route::put('websites/{website}/settings/social', [AdminWebsiteSettingsController::class, 'updateSocial'])
             ->name('websites.settings.social.update');
         // The home page slider: add, arrange, change, remove its pictures.
+        // The home page's sections and the product labels (D52).
+        Route::put('websites/{website}/settings/home-sections', [AdminWebsiteHomeController::class, 'updateSections'])
+            ->name('websites.settings.home-sections.update');
+        Route::post('websites/{website}/settings/labels', [AdminWebsiteHomeController::class, 'storeLabel'])
+            ->name('websites.settings.labels.store');
+        Route::put('websites/{website}/settings/labels/{label}', [AdminWebsiteHomeController::class, 'updateLabel'])
+            ->name('websites.settings.labels.update');
+        Route::delete('websites/{website}/settings/labels/{label}', [AdminWebsiteHomeController::class, 'destroyLabel'])
+            ->name('websites.settings.labels.destroy');
+        Route::put('websites/{website}/products/{selection}/labels', [AdminWebsiteHomeController::class, 'updateProductLabels'])
+            ->name('websites.products.labels.update');
         Route::post('websites/{website}/settings/slides', [AdminWebsiteSettingsController::class, 'storeSlide'])
             ->name('websites.settings.slides.store');
         Route::post('websites/{website}/settings/slides/order', [AdminWebsiteSettingsController::class, 'reorderSlides'])

@@ -14,8 +14,10 @@ use App\Support\Money\Money;
 use Carbon\CarbonImmutable;
 use DateTimeInterface;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 
 /**
  * One central product, selected for one storefront (§15, §15.1, P5-2).
@@ -63,6 +65,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
  * @property-read BusinessAccount $businessAccount
  * @property-read Product $product
  * @property-read WebsiteCategory|null $websiteCategory
+ * @property-read Collection<int, WebsiteLabel> $labels
  * @property-read User|null $createdBy
  */
 class WebsiteProduct extends Model
@@ -123,6 +126,17 @@ class WebsiteProduct extends Model
     public function websiteCategory(): BelongsTo
     {
         return $this->belongsTo(WebsiteCategory::class);
+    }
+
+    /**
+     * The labels the partner put on it (D52), in the order of their label list.
+     *
+     * @return BelongsToMany<WebsiteLabel, $this>
+     */
+    public function labels(): BelongsToMany
+    {
+        return $this->belongsToMany(WebsiteLabel::class, 'website_product_label')
+            ->orderBy('website_labels.position')->orderBy('website_labels.id');
     }
 
     /**

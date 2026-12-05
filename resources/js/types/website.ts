@@ -295,6 +295,8 @@ export type WebsiteSelection = {
     marketing_description: string | null;
     is_featured: boolean;
     display_order: number;
+    /** The public ids of the labels on it (D52). */
+    labels?: string[];
     /** The product's own catalogue category. */
     category: { id: string; name: string } | null;
     terms: WebsitePricingTerms;
