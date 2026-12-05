@@ -66,6 +66,24 @@ enum StorefrontProfitStatus: string implements TransitionableState
         return $this->transitionsTo() === [];
     }
 
+    /**
+     * Whether the Partner is still owed this profit: it may yet be credited but
+     * has not been. Released, reversed, cancelled, nothing to pay and paid on the
+     * Partner's own gateway owe nothing more.
+     */
+    public function owesPartner(): bool
+    {
+        return in_array($this, self::owing(), true);
+    }
+
+    /**
+     * @return list<self>
+     */
+    public static function owing(): array
+    {
+        return [self::AwaitingFacts, self::Holding, self::Blocked, self::ReviewRequired, self::Failed];
+    }
+
     /** Whether its figures may still change before anything is credited. */
     public function isUnsettled(): bool
     {

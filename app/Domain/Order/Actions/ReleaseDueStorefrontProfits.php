@@ -20,8 +20,9 @@ use Throwable;
  *   2. looks again at every blocked profit, so one whose return or refund has
  *      been resolved goes back to holding;
  *   3. takes every owed reversal the Partner's Wallet can now carry;
- *   4. catches up a delivered Storefront order that has no profit yet — one
- *      whose after-commit update failed.
+ *   4. catches up a delivered Storefront order whose after-commit update
+ *      failed: one with no profit yet, or one whose profit still waits for a
+ *      delivery that has happened.
  *
  * Each row on its own: one that fails is logged and left for the next run.
  */
@@ -80,7 +81,13 @@ class ReleaseDueStorefrontProfits
         Order::query()
             ->where('source', OrderSource::Website->value)
             ->whereIn('delivery_status', [OrderDeliveryStatus::Delivered->value])
-            ->whereNotExists(fn ($query) => $query->from('partner_storefront_profits')->whereColumn('partner_storefront_profits.order_id', 'orders.id'))
+            ->where(fn ($query) => $query
+                ->whereNotExists(fn ($none) => $none->from('partner_storefront_profits')->whereColumn('partner_storefront_profits.order_id', 'orders.id'))
+                ->orWhereExists(fn ($stale) => $stale->from('partner_storefront_profits')
+                    ->whereColumn('partner_storefront_profits.order_id', 'orders.id')
+                    ->where('partner_storefront_profits.status', StorefrontProfitStatus::AwaitingFacts->value)
+                    ->where('partner_storefront_profits.status_reason', 'awaiting_delivery')))
+            ->orderBy('id')
             ->limit(self::BATCH)
             ->get()
             ->each(function (Order $order) use (&$counts): void {

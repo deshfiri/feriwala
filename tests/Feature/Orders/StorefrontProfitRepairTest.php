@@ -604,6 +604,71 @@ describe('ORD-261125-74K2ZD4X: ৳650 goods + ৳130 delivery = ৳780, base cos
             ->and(profitRepairRow($second, $order)['classification'])->toBe('already_correct');
     });
 
+    it('refuses a backfill above what the line sold for, and corrects a wrong one by a new row that keeps the old', function () {
+        $partner = profitRepairPartner();
+        $order = profitRepairOrder($partner, [['qty' => 1, 'unit' => '650.00', 'cost' => '350.00', 'wholesale' => null]], delivery: '130.00', deliveredDaysAgo: 0);
+        profitRepairCreditUnder(profitRepairOnBaseCost(), $order);
+        $repair = app(RepairStorefrontProfitDistributions::class);
+        $why = 'Calculated wholesale price checked against the product pricing';
+
+        expect(fn () => $repair->backfill($order->reference, '1200.00', $why, 'FIN-1', apply: true))
+            ->toThrow(InvalidArgumentException::class, 'above what');
+        expect(DB::table('order_item_wholesale_backfills')->count())->toBe(0);
+
+        // Recorded anyway, wrongly: the profit goes below zero and waits for a person.
+        $repair->backfill($order->reference, '1200.00', $why, 'FIN-1', apply: true, allowLoss: true);
+        profitRepairRun();
+        expect(profitRepairOf($order)->status)->toBe(StorefrontProfitStatus::ReviewRequired);
+
+        $done = $repair->backfill($order->reference, '480.00', 'The 1200.00 was a placeholder; 480.00 is the price list figure', 'FIN-2', apply: true);
+        profitRepairRun();
+
+        $rows = DB::table('order_item_wholesale_backfills')->orderBy('id')->get();
+        expect($done['corrected'])->toBeTrue()
+            ->and($rows)->toHaveCount(2)
+            ->and((string) $rows[0]->unit_price)->toBe('1200.00')
+            ->and($rows[1]->supersedes_id)->toBe($rows[0]->id)
+            ->and(profitRepairOf($order)->profit_amount?->toDecimal())->toBe('170.00')
+            ->and(profitRepairOf($order)->status)->toBe(StorefrontProfitStatus::Holding);
+
+        // The same figure again records nothing.
+        expect($repair->backfill($order->reference, '480.00', $why, 'FIN-2', apply: true)['recorded'])->toBeFalse()
+            ->and(DB::table('order_item_wholesale_backfills')->count())->toBe(2);
+    });
+
+    it('backfills each line of an order with several lines older than the snapshot, all or none', function () {
+        $partner = profitRepairPartner();
+        $order = profitRepairOrder($partner, [
+            ['qty' => 1, 'unit' => '650.00', 'cost' => '350.00', 'wholesale' => null],
+            ['qty' => 1, 'unit' => '300.00', 'cost' => '100.00', 'wholesale' => null],
+        ], delivery: '130.00', deliveredDaysAgo: 0);
+        profitRepairCreditUnder(profitRepairOnBaseCost(), $order);
+        $why = ['--reason' => 'Calculated wholesale prices checked against the price list', '--reference' => 'FIN-3', '--order' => $order->reference, '--apply' => true];
+
+        $this->artisan('storefront-profit:repair-distributions', ['--backfill-wholesale' => [$order->reference.':480.00'], ...$why])->assertFailed();
+        // A bad second figure leaves the good first one unwritten too.
+        $this->artisan('storefront-profit:repair-distributions', ['--backfill-wholesale' => [$order->reference.':1:480.00', $order->reference.':2:900.00'], ...$why])->assertFailed();
+        expect(DB::table('order_item_wholesale_backfills')->count())->toBe(0);
+
+        $this->artisan('storefront-profit:repair-distributions', ['--backfill-wholesale' => [$order->reference.':1:480.00', $order->reference.':2:200.00'], ...$why])->assertSuccessful();
+
+        expect(DB::table('order_item_wholesale_backfills')->count())->toBe(2)
+            ->and(profitRepairOf($order)->profit_amount?->toDecimal())->toBe('270.00')
+            ->and(profitRepairOf($order)->status)->toBe(StorefrontProfitStatus::Holding);
+    });
+
+    it('refuses to correct a backfill once the profit has been credited', function () {
+        $partner = profitRepairPartner();
+        $order = profitRepairOrder($partner, [['qty' => 1, 'unit' => '650.00', 'cost' => '350.00', 'wholesale' => null]], delivery: '130.00');
+        profitRepairCreditUnder(profitRepairOnBaseCost(), $order);
+        $repair = app(RepairStorefrontProfitDistributions::class);
+
+        $repair->backfill($order->reference, '480.00', 'Calculated wholesale price checked against the product pricing', 'FIN-1', apply: true);
+
+        expect(fn () => $repair->backfill($order->reference, '400.00', 'A different figure after the credit', 'FIN-2', apply: true))
+            ->toThrow(InvalidArgumentException::class, 'already credited');
+    });
+
     it('debits a released ৳300 by ৳130, once, and a second apply has no effect', function () {
         $partner = profitRepairPartner();
         $order = profitRepairOrder($partner, [['qty' => 1, 'unit' => '650.00', 'cost' => '350.00', 'wholesale' => null]], delivery: '130.00');

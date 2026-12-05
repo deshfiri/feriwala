@@ -57,6 +57,55 @@ enum OrderPaymentState: string
     }
 
     /**
+     * Where the order's payment stands on Banij's own screens, for staff and the
+     * Partner: a Storefront order is "Awaiting payment" until the Partner's
+     * profit on it is credited, 24 hours after delivery, and only then "Paid".
+     *
+     * The customer's own papers and pages (the invoice, the storefront's order
+     * page) keep {@see self::forOrder()}: the customer did pay.
+     */
+    public static function withProfit(Order $order): ?self
+    {
+        $state = self::forOrder($order);
+
+        if ($state === self::Paid
+            && $order->source === OrderSource::Website
+            && $order->storefrontProfit?->status->owesPartner() === true) {
+            return self::Awaiting;
+        }
+
+        return $state;
+    }
+
+    /**
+     * {@see self::withProfit()} as a SQL expression, over the same aliases as
+     * {@see self::sql()}.
+     *
+     * @param  literal-string  $order
+     * @param  literal-string  $payment
+     * @return literal-string
+     */
+    public static function sqlWithProfit(string $order = 'o', string $payment = 'p'): string
+    {
+        $state = self::sql($order, $payment);
+
+        // StorefrontProfitStatus::owing(), kept equal by its test.
+        return <<<SQL
+            CASE
+                WHEN {$order}.source = 'website'
+                    AND ({$state}) = 'paid'
+                    AND EXISTS (
+                        SELECT 1 FROM partner_storefront_profits owed_profit
+                        WHERE owed_profit.order_id = {$order}.id
+                            AND owed_profit.status IN ('awaiting_facts', 'holding', 'blocked', 'review_required', 'failed')
+                    )
+                THEN 'awaiting'
+                ELSE ({$state})
+            END
+        SQL;
+    }
+
+    /**
      * The same reading as {@see self::forOrder()}, as a SQL expression over an
      * `orders` row aliased `$order` left-joined to its `payments` row aliased
      * `$payment` — so a list can filter and count by it in the database.

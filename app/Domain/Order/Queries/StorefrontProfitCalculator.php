@@ -256,12 +256,12 @@ class StorefrontProfitCalculator
     }
 
     /**
-     * The one reviewed calculated wholesale price finance recorded for a line
-     * placed before the snapshot existed.
+     * The reviewed calculated wholesale price finance recorded for a line placed
+     * before the snapshot existed: the latest, when one was corrected.
      */
     protected function backfilledUnitPrice(OrderItem $item): ?Money
     {
-        $row = DB::table('order_item_wholesale_backfills')->where('order_item_id', $item->id)->first(['unit_price', 'currency_code']);
+        $row = DB::table('order_item_wholesale_backfills')->where('order_item_id', $item->id)->orderByDesc('id')->first(['unit_price', 'currency_code']);
 
         return $row === null ? null : Money::fromDecimal((string) $row->unit_price, Currency::from((string) $row->currency_code));
     }

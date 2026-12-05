@@ -323,6 +323,16 @@ class Order extends Model
     }
 
     /**
+     * The Partner's profit on this Storefront order, once it has one.
+     *
+     * @return HasOne<PartnerStorefrontProfit, $this>
+     */
+    public function storefrontProfit(): HasOne
+    {
+        return $this->hasOne(PartnerStorefrontProfit::class);
+    }
+
+    /**
      * Whether Banij's share of this order has been collected from the Partner's
      * Wallet — only a Store Order paid to the Partner's own gateway has one (D36).
      *
