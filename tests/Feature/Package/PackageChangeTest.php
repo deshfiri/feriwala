@@ -3,6 +3,7 @@
 use App\Domain\Account\Enums\AccountStatus;
 use App\Domain\Account\Models\BusinessAccount;
 use App\Domain\Billing\Actions\CalculatePackageChangeQuote;
+use App\Domain\Billing\Models\Payment;
 use App\Domain\Package\Actions\ActivatePackageChange;
 use App\Domain\Package\Actions\OpenPackageChange;
 use App\Domain\Package\Data\DowngradeAssessment;
@@ -16,10 +17,13 @@ use App\Domain\Package\Models\Package;
 use App\Domain\Package\Models\UserPackage;
 use App\Domain\Package\PackageChangePlanner;
 use App\Domain\Package\Queries\AccountHoldings;
+use App\Domain\Settings\Enums\SettingType;
+use App\Domain\Settings\SettingsRepository;
 use App\Notifications\Package\PackageChanged;
 use App\Support\Money\Currency;
 use App\Support\Money\Money;
 use Carbon\CarbonImmutable;
+use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Notification;
 use Illuminate\Support\Str;
 use Inertia\Testing\AssertableInertia as Assert;
@@ -430,6 +434,34 @@ describe('the change screen', function () {
                 ->where('options.0.is_allowed', false)
                 ->where('options.0.downgrade.total_to_remove', 1),
             );
+    });
+
+    it('asks for the billing address before a change is paid for, and keeps it', function () {
+        $small = changeTestPackage('5000.00');
+        $large = changeTestPackage('9000.00');
+        [$account] = changeTestAccount($small);
+        $settings = app(SettingsRepository::class);
+        $settings->define('payment.sslcommerz.mode', 'payment', SettingType::String, 'sandbox');
+        $settings->define('payment.sslcommerz.sandbox.store_id', 'payment', SettingType::String, 'store', isEncrypted: true);
+        $settings->define('payment.sslcommerz.sandbox.store_password', 'payment', SettingType::String, 'pass', isEncrypted: true);
+        Http::fake();
+
+        $this->actingAs($account->owner)
+            ->get(route('subscription.change.index'))
+            ->assertInertia(fn (Assert $page) => $page->where('payer_address.gateways', ['sslcommerz']));
+
+        $this->actingAs($account->owner)
+            ->post(route('subscription.change.store'), ['package' => $large->slug, 'gateway' => 'sslcommerz'])
+            ->assertSessionHasErrors(['address.line_1', 'address.area_id']);
+
+        Http::assertNothingSent();
+        expect(Payment::query()->where('business_account_id', $account->id)->count())->toBe(0);
+
+        testBillingAddress($account);
+
+        $this->actingAs($account->owner)
+            ->get(route('subscription.change.index'))
+            ->assertInertia(fn (Assert $page) => $page->where('payer_address', null));
     });
 
     it('counts what the account actually holds', function () {

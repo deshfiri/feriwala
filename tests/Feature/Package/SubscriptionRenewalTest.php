@@ -3,6 +3,7 @@
 use App\Domain\Account\Enums\AccountStatus;
 use App\Domain\Account\Models\BusinessAccount;
 use App\Domain\Billing\Actions\CalculateRenewalQuote;
+use App\Domain\Billing\Models\Payment;
 use App\Domain\Package\Actions\ActivateRenewal;
 use App\Domain\Package\Actions\OpenRenewal;
 use App\Domain\Package\Data\SubscriptionTerms;
@@ -18,6 +19,7 @@ use App\Models\User;
 use App\Notifications\Package\SubscriptionRenewed;
 use App\Support\Money\Currency;
 use App\Support\Money\Money;
+use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Notification;
 use Illuminate\Support\Str;
 use Inertia\Testing\AssertableInertia as Assert;
@@ -364,6 +366,26 @@ describe('the renewal screen', function () {
                 ->where('renewal.package', 'Growth')
                 ->where('quote.total.amount', '4000.00'),
             );
+    });
+
+    it('asks for the billing address before the renewal is paid for', function () {
+        [$account] = renewalTestAccount(days: 10);
+        $settings = app(SettingsRepository::class);
+        $settings->define('payment.sslcommerz.mode', 'payment', SettingType::String, 'sandbox');
+        $settings->define('payment.sslcommerz.sandbox.store_id', 'payment', SettingType::String, 'store', isEncrypted: true);
+        $settings->define('payment.sslcommerz.sandbox.store_password', 'payment', SettingType::String, 'pass', isEncrypted: true);
+        Http::fake();
+
+        $this->actingAs($account->owner)
+            ->get(route('subscription.renew.show'))
+            ->assertInertia(fn (Assert $page) => $page->where('payer_address.gateways', ['sslcommerz']));
+
+        $this->actingAs($account->owner)
+            ->post(route('subscription.renew.pay'), ['gateway' => 'sslcommerz'])
+            ->assertSessionHasErrors(['address.line_1', 'address.area_id']);
+
+        Http::assertNothingSent();
+        expect(Payment::query()->where('business_account_id', $account->id)->count())->toBe(0);
     });
 
     it('turns away a term that is not renewable yet', function () {

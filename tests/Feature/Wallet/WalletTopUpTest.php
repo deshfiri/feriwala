@@ -37,6 +37,7 @@ beforeEach(function () {
     $settings->define('payment.sslcommerz.sandbox.store_password', 'payment', SettingType::String, 'pass', isEncrypted: true);
 
     $this->account = testBusinessAccount(AccountStatus::Active);
+    testBillingAddress($this->account);
     $this->wallet = app(OpenWallet::class)->handle($this->account);
 });
 

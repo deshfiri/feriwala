@@ -1,0 +1,121 @@
+import { Head } from '@inertiajs/react';
+import BillingAddressController from '@/actions/App/Http/Controllers/Settings/BillingAddressController';
+import EditCard, { EditForm } from '@/components/edit-card';
+import type { AddressPlace } from '@/components/address-book/area-picker';
+import {
+    PayerAddressInputs,
+    type PayerAddressCurrent,
+} from '@/components/payer-address-fields';
+import { Button } from '@/components/ui/button';
+import { useTranslation } from '@/hooks/use-translation';
+import { edit } from '@/routes/subscription/billing-address';
+
+/**
+ * Settings → Billing address: the address every online payment is made with,
+ * on any payment method. The same one a payment screen asks for while it is
+ * missing; changed here, it is what every later payment uses.
+ */
+export default function BillingAddress({
+    address,
+    place,
+    complete,
+    can_edit: canEdit,
+}: {
+    address: PayerAddressCurrent;
+    place: AddressPlace | null;
+    complete: boolean;
+    can_edit: boolean;
+}) {
+    const { t } = useTranslation();
+
+    const summary = (
+        [
+            ['line_1', t('onboarding.checkout.address.line_1')],
+            ['area', t('address.fields.area')],
+            ['district', t('address.fields.district')],
+        ] as const
+    )
+        .filter(([field]) => (address[field] ?? '') !== '')
+        .map(([field, label]) => ({ label, value: address[field] }));
+
+    return (
+        <>
+            <Head title={t('common.settings.billing_address.title')} />
+
+            <h1 className="sr-only">
+                {t('common.settings.billing_address.title')}
+            </h1>
+
+            <EditCard
+                title={t('common.settings.billing_address.title')}
+                description={t('common.settings.billing_address.description')}
+                canEdit={canEdit}
+                summary={
+                    summary.length > 0
+                        ? summary
+                        : [
+                              {
+                                  value: t(
+                                      'common.settings.billing_address.not_set',
+                                  ),
+                              },
+                          ]
+                }
+                after={
+                    <>
+                        {!complete && (
+                            <p
+                                className="text-warning text-sm"
+                                role="status"
+                                data-test="billing-address-incomplete"
+                            >
+                                {t(
+                                    'common.settings.billing_address.incomplete',
+                                )}
+                            </p>
+                        )}
+                        {!canEdit && (
+                            <p className="text-muted-foreground text-sm">
+                                {t(
+                                    'common.settings.billing_address.owner_only',
+                                )}
+                            </p>
+                        )}
+                    </>
+                }
+            >
+                <EditForm
+                    {...BillingAddressController.update.form()}
+                    options={{ preserveScroll: true }}
+                    className="space-y-4"
+                >
+                    {({ processing, errors }) => (
+                        <>
+                            <PayerAddressInputs
+                                current={address}
+                                place={place}
+                                errors={errors}
+                            />
+
+                            <Button
+                                disabled={processing}
+                                data-test="save-billing-address"
+                            >
+                                {t('common.settings.billing_address.save')}
+                            </Button>
+                        </>
+                    )}
+                </EditForm>
+            </EditCard>
+        </>
+    );
+}
+
+BillingAddress.layout = {
+    breadcrumbs: [
+        {
+            title: 'common.settings.nav.billing_address',
+            href: edit(),
+        },
+    ],
+};

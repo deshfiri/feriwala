@@ -38,6 +38,7 @@ beforeEach(function () {
     Http::fake(fn () => Http::response(['status' => 'SUCCESS', 'GatewayPageURL' => $this->gatewayPage['url']]));
 
     $this->account = testBusinessAccount(AccountStatus::PackageSelectionPending);
+    testBillingAddress($this->account);
     $this->applicant = $this->account->owner;
 
     $this->package = Package::create([
@@ -82,6 +83,7 @@ describe('opening the gateway', function () use ($inertia) {
 
     it('opens the wallet top-up the same way', function () use ($inertia) {
         $account = testBusinessAccount(AccountStatus::Active);
+        testBillingAddress($account);
         app(OpenWallet::class)->handle($account);
 
         $this->actingAs($account->owner)

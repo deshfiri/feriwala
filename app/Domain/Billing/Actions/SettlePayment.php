@@ -276,13 +276,12 @@ class SettlePayment
     ): bool {
         /*
          * A gateway that issues its own per-attempt id (EPS) echoes that id
-         * rather than our reference. It counts only when it is the very id
-         * saved on this payment before the gateway was called.
+         * rather than our reference. It counts only when it is an id saved on
+         * this payment before the gateway was called (any attempt's).
          */
         if ($result->reference !== null
             && $result->reference !== ''
-            && $result->reference !== $payment->reference
-            && $result->reference !== $payment->gateway_reference) {
+            && ! $payment->isNamedBy($result->reference)) {
             $this->log->channel('payment')->critical('Gateway transaction names a different payment', [
                 'payment' => $payment->reference,
                 'reported_reference' => $result->reference,
@@ -751,7 +750,34 @@ class SettlePayment
             return;
         }
 
+        /*
+         * A storefront customer who backed out of the gateway's page, or whose
+         * card was declined, may pay again from the order page (D41) until the
+         * payment's window closes — with EPS, on a new attempt of the same
+         * payment. An attempt that did not go through is not the end of the
+         * order; the deadline is. Closing it here would also let a stale
+         * attempt's "failed" cancel the order while the customer is paying on
+         * a newer one.
+         */
+        if ($this->staysOpenToPayAgain($payment)) {
+            $this->log->channel('payment')->info('A storefront payment attempt did not go through; the order stays open to pay again', [
+                'payment' => $payment->reference,
+                'gateway' => $payment->gateway,
+                'outcome' => $result->outcome->value,
+            ]);
+
+            return;
+        }
+
         $this->markFailed($payment, $result->error ?? 'The gateway did not confirm this payment.');
+    }
+
+    protected function staysOpenToPayAgain(Payment $payment): bool
+    {
+        return $payment->website_id !== null
+            && $payment->purpose->paysForOrder()
+            && $payment->status === PaymentStatus::Initiated
+            && ($payment->expires_at === null || $payment->expires_at->isFuture());
     }
 
     protected function markFailed(Payment $payment, string $reason): void

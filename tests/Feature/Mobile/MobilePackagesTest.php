@@ -26,13 +26,18 @@ beforeEach(function () {
     $this->term = UserPackage::query()->where('business_account_id', $this->account->id)->firstOrFail();
 });
 
-function mobilePackagesGateway(): void
+function mobilePackagesGateway(bool $withBillingAddress = true): void
 {
     $settings = app(SettingsRepository::class);
     $settings->define('payment.sslcommerz.mode', 'payment', SettingType::String, 'sandbox');
     $settings->define('payment.sslcommerz.sandbox.store_id', 'payment', SettingType::String, 'store', isEncrypted: true);
     $settings->define('payment.sslcommerz.sandbox.store_password', 'payment', SettingType::String, 'pass', isEncrypted: true);
     Http::fake(['*' => Http::response(['status' => 'SUCCESS', 'GatewayPageURL' => 'https://sandbox.example/redirect'])]);
+
+    // Every online payment is made with a complete billing address.
+    if ($withBillingAddress) {
+        testBillingAddress(test()->account);
+    }
 }
 
 function mobilePackagesTarget(string $fee = '8000.00'): Package
@@ -186,6 +191,23 @@ describe('renewal', function () {
         expect($payments)->toHaveCount(1);
     });
 
+    test('asks for the billing address before paying when none is on file', function () {
+        mobilePackagesGateway(withBillingAddress: false);
+        mobilePackagesRenewable($this->term);
+        Sanctum::actingAs($this->owner);
+
+        $this->getJson(route('mobile.v1.packages.subscription.renew.show'))
+            ->assertOk()
+            ->assertJsonPath('payer_address.gateways', ['sslcommerz']);
+
+        $this->postJson(route('mobile.v1.packages.subscription.renew.pay'), ['gateway' => 'sslcommerz'])
+            ->assertUnprocessable()
+            ->assertJsonValidationErrors(['address.line_1', 'address.area_id']);
+
+        Http::assertNothingSent();
+        expect(Payment::query()->where('business_account_id', $this->account->id)->count())->toBe(0);
+    });
+
     test('a gateway that is not enabled is refused', function () {
         mobilePackagesGateway();
         mobilePackagesRenewable($this->term);
@@ -229,6 +251,22 @@ describe('package change', function () {
             ->assertJsonPath('redirect_url', 'https://sandbox.example/redirect');
 
         expect(Payment::query()->where('business_account_id', $this->account->id)->whereIn('purpose', [PaymentPurpose::PackageUpgrade, PaymentPurpose::PackageDowngrade])->count())->toBe(1);
+    });
+
+    test('asks for the billing address before the change is paid for', function () {
+        mobilePackagesGateway(withBillingAddress: false);
+        $target = mobilePackagesTarget();
+        Sanctum::actingAs($this->owner);
+
+        $this->getJson(route('mobile.v1.packages.subscription.change.index'))
+            ->assertOk()
+            ->assertJsonPath('payer_address.gateways', ['sslcommerz']);
+
+        $this->postJson(route('mobile.v1.packages.subscription.change.store'), ['package' => $target->slug, 'gateway' => 'sslcommerz'])
+            ->assertUnprocessable()
+            ->assertJsonValidationErrors('address.line_1');
+
+        Http::assertNothingSent();
     });
 
     test('an unknown package or a gateway that is not enabled is refused', function () {

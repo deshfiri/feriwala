@@ -60,8 +60,8 @@ class ResolveNotifiedPayment
     /**
      * Find a payment by the provider's own identifier.
      *
-     * Matches either the transaction we were handed at initiation or the one the
-     * provider settled under, because different providers hand back different
+     * Matches the transaction we were handed at initiation (on any attempt, not
+     * only the newest) or the one the provider settled under, because different providers hand back different
      * halves of the same payment.
      */
     protected function byGatewayReference(string $gateway, ?string $gatewayReference): ?Payment
@@ -73,7 +73,7 @@ class ResolveNotifiedPayment
         return Payment::query()
             ->where('gateway', $gateway)
             ->where(fn ($query) => $query
-                ->where('gateway_reference', $gatewayReference)
+                ->sentUnder($gatewayReference)
                 ->orWhere('gateway_settlement_reference', $gatewayReference))
             ->first();
     }

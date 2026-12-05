@@ -3,10 +3,11 @@
 use App\Domain\Account\Enums\AccountStatus;
 use App\Domain\Account\Enums\AddressType;
 use App\Domain\Account\Models\UserAddress;
-use App\Domain\Billing\Actions\CollectPayerAddress;
 use App\Domain\Address\Actions\SaveSharedAddress;
 use App\Domain\Address\Enums\AddressOwnerType;
 use App\Domain\Address\Enums\ClientAddressType;
+use App\Domain\Billing\Actions\CollectPayerAddress;
+use App\Domain\Billing\Actions\ReconcileGatewayPayments;
 use App\Domain\Billing\Actions\SettlePayment;
 use App\Domain\Billing\Enums\PaymentStatus;
 use App\Domain\Billing\Models\Payment;
@@ -79,6 +80,9 @@ beforeEach(function () {
             landmark: null,
             postcode: '1207',
         );
+
+        // The billing address every online payment is made with.
+        testBillingAddress($this->account, ['line_1' => 'House 1, Road 2', 'postcode' => '1207']);
     };
 });
 
@@ -101,8 +105,8 @@ it('saves the attempt id, the frozen address and the session before sending the 
         ->and($payment->gateway_session_reference)->toBe('sess-1')
         ->and($payment->payer_address_snapshot)->toBe([
             'line' => 'House 1, Road 2',
-            'city' => 'Test District',
-            'state' => 'Test Division',
+            'city' => 'Dhaka',
+            'state' => 'Dhaka',
             'postcode' => '1207',
             'country' => 'BD',
         ]);
@@ -118,21 +122,22 @@ it('asks a new Partner for a billing address at checkout and stops before contac
 
     $this->actingAs($this->applicant)
         ->post(route('checkout.pay'), ['gateway' => 'eps'])
-        ->assertSessionHasErrors(['address.line_1', 'address.city', 'address.district', 'address.postcode']);
+        ->assertSessionHasErrors(['address.line_1', 'address.area_id']);
 
     $this->actingAs($this->applicant)
-        ->post(route('checkout.pay'), ['gateway' => 'eps', 'address' => ['line_1' => 'House 4, Road 7', 'city' => 'Dhanmondi', 'district' => 'Dhaka', 'postcode' => '12']])
-        ->assertSessionHasErrors('address.postcode');
+        ->post(route('checkout.pay'), ['gateway' => 'eps', 'address' => ['line_1' => 'House 4, Road 7', 'area_id' => 'area:26:nowhere']])
+        ->assertSessionHasErrors('address.area_id');
 
     Http::assertNothingSent();
     expect(UserAddress::query()->where('user_id', $this->applicant->id)->exists())->toBeFalse();
 });
 
-it('pays through EPS with the billing address typed at checkout, and keeps it for next time', function () {
+it('pays through EPS with the billing address given at checkout, and keeps it for next time', function () {
     $this->actingAs($this->applicant)->post(route('packages.select', $this->package));
 
+    // The street and District → Area; the division and postcode come from the area.
     $this->actingAs($this->applicant)
-        ->post(route('checkout.pay'), ['gateway' => 'eps', 'address' => ['line_1' => 'House 4, Road 7', 'area' => 'Dhanmondi', 'city' => 'Dhanmondi', 'district' => 'Dhaka', 'postcode' => '1209']])
+        ->post(route('checkout.pay'), ['gateway' => 'eps', 'address' => ['line_1' => 'House 4, Road 7', 'area_id' => testBillingArea()->area_key]])
         ->assertRedirect('https://pg.eps.com.bd/PG?data=sess-1');
 
     $payment = Payment::query()->where('business_account_id', $this->account->id)->latest('id')->firstOrFail();
@@ -140,7 +145,7 @@ it('pays through EPS with the billing address typed at checkout, and keeps it fo
 
     expect($payment->payer_address_snapshot)->toBe([
         'line' => 'House 4, Road 7',
-        'city' => 'Dhanmondi',
+        'city' => 'Dhaka',
         'state' => 'Dhaka',
         'postcode' => '1209',
         'country' => 'BD',
@@ -153,15 +158,14 @@ it('pays through EPS with the billing address typed at checkout, and keeps it fo
         ->assertInertia(fn ($page) => $page->where('payer_address', null));
 });
 
-it('does not ask for an address when one is already on file or the gateway does not need one', function () {
+it('asks for the billing address on any gateway, and stops asking once it is on file', function () {
     $this->actingAs($this->applicant)->post(route('packages.select', $this->package));
 
-    expect(app(CollectPayerAddress::class)->isNeeded($this->account, 'sslcommerz'))->toBeFalse()
-        ->and(app(CollectPayerAddress::class)->isNeeded($this->account, 'eps'))->toBeTrue();
+    expect(app(CollectPayerAddress::class)->isNeeded($this->account))->toBeTrue();
 
     ($this->giveAddress)();
 
-    expect(app(CollectPayerAddress::class)->isNeeded($this->account, 'eps'))->toBeFalse();
+    expect(app(CollectPayerAddress::class)->isNeeded($this->account))->toBeFalse();
 
     $this->actingAs($this->applicant)->get(route('checkout.show'))
         ->assertInertia(fn ($page) => $page->where('payer_address', null));
@@ -244,4 +248,59 @@ it('refuses a verified success for a different amount', function () {
 
     expect($result->isPaid())->toBeFalse()
         ->and($payment->refresh()->status->isSettled())->toBeFalse();
+});
+
+it('credits a payment made on an earlier attempt, after the payer opened a newer one', function () {
+    ($this->giveAddress)();
+    $this->actingAs($this->applicant)->post(route('packages.select', $this->package));
+
+    $this->actingAs($this->applicant)->post(route('checkout.pay'), ['gateway' => 'eps']);
+    $payment = Payment::query()->where('business_account_id', $this->account->id)->latest('id')->firstOrFail();
+    $first = $payment->gateway_reference;
+
+    // A second attempt replaces the newest id — but the payer pays in the first tab.
+    $this->actingAs($this->applicant)->post(route('checkout.pay'), ['gateway' => 'eps']);
+    expect($payment->refresh()->gateway_reference)->not->toBe($first);
+
+    $this->statuses[$first] = ['Status' => 'Success', 'TotalAmount' => '6000.00'];
+
+    $this->actingAs($this->applicant)->get(route('checkout.return', ['MerchantTransactionId' => $first, 'Status' => 'Success']));
+
+    expect($payment->refresh()->status)->toBe(PaymentStatus::Paid)
+        ->and($payment->gateway_reference)->toBe($first)
+        ->and($payment->gatewayAttemptReferences())->toHaveCount(2);
+});
+
+it('finds an earlier attempt\'s payment when reconciling, with no return or notification at all', function () {
+    ($this->giveAddress)();
+    $this->actingAs($this->applicant)->post(route('packages.select', $this->package));
+    $this->actingAs($this->applicant)->post(route('checkout.pay'), ['gateway' => 'eps']);
+    $payment = Payment::query()->where('business_account_id', $this->account->id)->latest('id')->firstOrFail();
+    $first = $payment->gateway_reference;
+    $this->actingAs($this->applicant)->post(route('checkout.pay'), ['gateway' => 'eps']);
+
+    $this->statuses[$first] = ['Status' => 'Success', 'TotalAmount' => '6000.00'];
+
+    expect(app(ReconcileGatewayPayments::class)->check($payment->refresh()))->toBe('settled')
+        ->and($payment->refresh()->status)->toBe(PaymentStatus::Paid);
+});
+
+it('asks once more about a payment that closed after it was sent to EPS, and holds a late success for reconciliation', function () {
+    ($this->giveAddress)();
+    $this->actingAs($this->applicant)->post(route('packages.select', $this->package));
+    $this->actingAs($this->applicant)->post(route('checkout.pay'), ['gateway' => 'eps']);
+    $payment = Payment::query()->where('business_account_id', $this->account->id)->latest('id')->firstOrFail();
+
+    $payment->transitionTo(PaymentStatus::Cancelled);
+    $payment->forceFill(['cancelled_at' => now()->subMinutes(15)])->save();
+
+    $reconcile = app(ReconcileGatewayPayments::class);
+    expect(collect($reconcile->due())->pluck('id'))->toContain($payment->id);
+
+    $this->statuses[$payment->gateway_reference] = ['Status' => 'Success', 'TotalAmount' => '6000.00'];
+    $reconcile->check($payment->refresh());
+
+    expect($payment->refresh()->status)->toBe(PaymentStatus::ReconciliationRequired)
+        // Asked once: not due again.
+        ->and(collect($reconcile->due())->pluck('id'))->not->toContain($payment->id);
 });

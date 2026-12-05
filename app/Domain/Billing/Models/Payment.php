@@ -23,6 +23,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Relations\HasOne;
 use Illuminate\Database\Eloquent\Relations\MorphTo;
+use Illuminate\Support\Facades\DB;
 
 /**
  * One payment, with its components (§9, §26).
@@ -147,6 +148,62 @@ class Payment extends Model
     public function businessAccount(): BelongsTo
     {
         return $this->belongsTo(BusinessAccount::class);
+    }
+
+    /**
+     * Every transaction id this payment was sent to its gateway under, newest
+     * first: the current attempt, then each earlier one (EPS takes a new id per
+     * attempt). A customer may still pay on an attempt that is no longer the
+     * newest, so a return, notification or status check is matched against all.
+     *
+     * @return list<string>
+     */
+    public function gatewayAttemptReferences(): array
+    {
+        $earlier = $this->exists
+            ? DB::table('payment_attempt_references')->where('payment_id', $this->id)->orderByDesc('id')->pluck('reference')->all()
+            : [];
+
+        return array_values(array_unique(array_filter(
+            [$this->gateway_reference, ...$earlier],
+            fn ($reference) => is_string($reference) && $reference !== '',
+        )));
+    }
+
+    /**
+     * Whether a gateway names this payment: by Banij's own reference or by any
+     * attempt it was sent under.
+     */
+    public function isNamedBy(?string $reference): bool
+    {
+        return is_string($reference) && $reference !== ''
+            && ($reference === $this->reference || in_array($reference, $this->gatewayAttemptReferences(), true));
+    }
+
+    /**
+     * Keep an attempt's transaction id for good, before the gateway is called.
+     */
+    public function rememberAttemptReference(string $reference): void
+    {
+        DB::table('payment_attempt_references')->insertOrIgnore([
+            'payment_id' => $this->id,
+            'gateway' => (string) $this->gateway,
+            'reference' => $reference,
+            'created_at' => now(),
+        ]);
+    }
+
+    /**
+     * Payments sent to a gateway under this transaction id, now or on an earlier attempt.
+     *
+     * @param  Builder<Payment>  $query
+     * @return Builder<Payment>
+     */
+    public function scopeSentUnder(Builder $query, string $reference): Builder
+    {
+        return $query->where(fn (Builder $inner) => $inner
+            ->where('gateway_reference', $reference)
+            ->orWhereIn('id', DB::table('payment_attempt_references')->select('payment_id')->where('reference', $reference)));
     }
 
     /**

@@ -240,11 +240,7 @@ class PaymentWebhookController extends Controller
      */
     protected function namesPayment(Payment $payment, GatewayResult $result): bool
     {
-        $named = $result->reference;
-
-        return is_string($named)
-            && $named !== ''
-            && in_array($named, array_filter([$payment->reference, $payment->gateway_reference]), true);
+        return $payment->isNamedBy($result->reference);
     }
 
     /**

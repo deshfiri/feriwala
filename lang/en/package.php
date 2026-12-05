@@ -161,6 +161,7 @@ return [
     ],
 
     'change' => [
+        'billing_address_needed' => 'Add your billing address before paying for a package change: every online payment is made with it.',
         'title' => 'Change your package',
         'description' => 'Move to another plan. Upgrades apply now; smaller plans start when your current term ends.',
         'action' => 'Change package',

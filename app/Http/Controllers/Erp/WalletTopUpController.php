@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Erp;
 
 use App\Concerns\ResolvesBusinessAccount;
 use App\Domain\Account\Models\BusinessAccount;
+use App\Domain\Billing\Actions\CollectPayerAddress;
 use App\Domain\Billing\Actions\RecordPaymentLog;
 use App\Domain\Billing\Actions\SettlePayment;
 use App\Domain\Billing\Models\PaymentLog;
@@ -55,7 +56,7 @@ class WalletTopUpController extends Controller
     /**
      * The top-up screen: what is required, and what a payment would do.
      */
-    public function create(Request $request, PaymentGatewayManager $gateways): Response
+    public function create(Request $request, PaymentGatewayManager $gateways, CollectPayerAddress $payerAddress): Response
     {
         $account = $this->businessAccountFor($request);
         $wallet = $this->walletFor($account);
@@ -76,13 +77,17 @@ class WalletTopUpController extends Controller
                 'label' => $gateway,
                 'fx' => $gateways->conversionNotice($gateway, Currency::base()),
             ], $gateways->availableFor(Currency::base())),
+
+            // A complete billing address is required before any payment: asked
+            // here when none is on file, and never again once it is.
+            'payer_address' => $payerAddress->forCheckout($account, array_values($gateways->availableFor(Currency::base()))),
         ]);
     }
 
     /**
      * Take the amount, decide what it does, and hand off to the gateway.
      */
-    public function store(Request $request, PaymentGatewayManager $gateways): SymfonyResponse
+    public function store(Request $request, PaymentGatewayManager $gateways, CollectPayerAddress $payerAddress): SymfonyResponse
     {
         $account = $this->businessAccountFor($request);
         $wallet = $this->walletFor($account);
@@ -94,6 +99,9 @@ class WalletTopUpController extends Controller
             'amount' => ['required', new DecimalAmountRule],
             'gateway' => ['required', 'string', Rule::in($gateways->availableFor(Currency::base()))],
         ]);
+
+        // Every payment is made with a complete billing address, asked for once and kept.
+        $payerAddress->requireFrom($account, $request);
 
         $amount = DecimalAmount::parse($validated['amount']);
 

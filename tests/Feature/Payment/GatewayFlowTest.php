@@ -72,6 +72,7 @@ beforeEach(function () {
     gatewayFlowSettings();
 
     $this->account = testBusinessAccount(AccountStatus::PackageSelectionPending);
+    testBillingAddress($this->account);
     $this->applicant = $this->account->owner;
 
     $this->package = Package::create([

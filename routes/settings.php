@@ -7,6 +7,7 @@ use App\Http\Controllers\Erp\RenewalController;
 use App\Http\Controllers\Erp\StaffController;
 use App\Http\Controllers\Erp\SubscriptionController;
 use App\Http\Controllers\Settings\AccountDeletionController;
+use App\Http\Controllers\Settings\BillingAddressController;
 use App\Http\Controllers\Settings\ProfileController;
 use App\Http\Controllers\Settings\SecurityController;
 use Illuminate\Auth\Middleware\RequirePassword;
@@ -96,6 +97,17 @@ Route::middleware(['auth', 'business.activated'])->group(function () {
         ->name('subscription.change.index');
     Route::post('settings/subscription/change', [PackageChangeController::class, 'store'])
         ->name('subscription.change.store');
+
+    /*
+     * The billing address every online payment is made with, on any gateway.
+     * Named under `subscription.` so the §5.4 allow-list carries it: a new
+     * Partner pays for their package before activation, and may want to see
+     * or correct the address they pay with.
+     */
+    Route::get('settings/billing-address', [BillingAddressController::class, 'edit'])
+        ->name('subscription.billing-address.edit');
+    Route::put('settings/billing-address', [BillingAddressController::class, 'update'])
+        ->name('subscription.billing-address.update');
 
     Route::get('settings/profile', [ProfileController::class, 'edit'])->name('profile.edit');
     Route::patch('settings/profile', [ProfileController::class, 'update'])->name('profile.update');

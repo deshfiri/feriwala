@@ -105,3 +105,28 @@ it('names exactly what is missing', function () {
     expect(app(ResolvePayerAddress::class)->missing($account))->toBe(['postcode'])
         ->and(app(ResolvePayerAddress::class)->missing(testBusinessAccount()))->toBe(['street address', 'city', 'division or district', 'postcode', 'country']);
 });
+
+it('reads the street line a storefront checkout sends as line1', function () {
+    $order = new Order(['shipping_address' => [
+        'line1' => '9 Storefront Road',
+        'city' => 'Khulna',
+        'district' => 'Khulna',
+        'postcode' => '9100',
+        'country' => 'BD',
+    ]]);
+
+    $address = app(ResolvePayerAddress::class)->handle(null, $order);
+
+    expect($address)->not->toBeNull()
+        ->and($address->line)->toBe('9 Storefront Road');
+});
+
+it('names what is missing from the address closest to complete, not the first one found', function () {
+    $account = testBusinessAccount();
+    payerAddressSaveShared($account->id, null);
+
+    // The order's own address is first in line, but lacks far more.
+    $order = new Order(['billing_address' => ['city' => 'Sylhet']]);
+
+    expect(app(ResolvePayerAddress::class)->missing($account, $order))->toBe(['postcode']);
+});

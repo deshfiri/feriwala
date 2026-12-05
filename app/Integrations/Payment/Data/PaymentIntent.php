@@ -5,6 +5,8 @@ namespace App\Integrations\Payment\Data;
 use App\Domain\Billing\Actions\PreparePaymentAttempt;
 use App\Domain\Billing\Actions\QuoteGatewayCharge;
 use App\Domain\Billing\Models\Payment;
+use App\Domain\Order\Enums\OrderSource;
+use App\Domain\Order\Models\Order;
 use App\Support\Money\Money;
 
 /**
@@ -56,6 +58,11 @@ class PaymentIntent
     ): self {
         $user = $payment->businessAccount?->owner;
 
+        // A storefront customer pays for their own order (D12): the gateway is
+        // told who they are, not who runs the shop.
+        $order = Order::query()->where('payment_id', $payment->id)->first();
+        $customer = $order?->source === OrderSource::Website ? $order->customer : null;
+
         $attempt = app(PreparePaymentAttempt::class)->handle($payment);
 
         // What this gateway is asked for: the Taka amount, or its equivalent at
@@ -65,9 +72,11 @@ class PaymentIntent
         return new self(
             reference: $payment->reference,
             amount: $charge,
-            customerName: (string) $user?->name,
-            customerEmail: (string) $user?->email,
-            customerMobile: $user?->mobile,
+            customerName: $customer !== null ? (string) ($customer['name'] ?? '') : (string) $user?->name,
+            // A customer who gave no email is not given the shop owner's: the
+            // gateway gets Banij's own sending address instead.
+            customerEmail: $customer !== null ? (string) (($customer['email'] ?? null) ?: config('mail.from.address')) : (string) $user?->email,
+            customerMobile: $customer !== null ? ($customer['mobile'] ?? null) : $user?->mobile,
             successUrl: $successUrl,
             failUrl: $failUrl,
             cancelUrl: $cancelUrl,

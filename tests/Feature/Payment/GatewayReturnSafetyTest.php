@@ -58,6 +58,7 @@ beforeEach(function () {
     $settings->define('payment.sslcommerz.sandbox.store_password', 'payment', SettingType::String, 'pass', isEncrypted: true);
 
     $this->account = testBusinessAccount(AccountStatus::PackageSelectionPending);
+    testBillingAddress($this->account);
     $this->applicant = $this->account->owner;
     $this->package = Package::create(['name' => 'Growth', 'slug' => 'growth', 'fee' => Money::fromDecimal('5000.00', Currency::BDT), 'validity_days' => 365]);
 
@@ -263,6 +264,7 @@ describe('a gateway posting the payer back (SSLCommerz, signed)', function () {
         $mine = ($this->start)();
 
         $other = testBusinessAccount(AccountStatus::PackageSelectionPending);
+        testBillingAddress($other);
         $this->actingAs($other->owner)->post(route('packages.select', $this->package));
         $this->actingAs($other->owner)->post(route('checkout.pay'), ['gateway' => 'sslcommerz']);
         $theirs = Payment::query()->where('business_account_id', $other->id)->sole();

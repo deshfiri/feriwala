@@ -154,11 +154,9 @@ class CheckoutController extends Controller
             'gateway' => ['required', 'string', Rule::in($gateways->availableFor(Currency::base()))],
         ]);
 
-        // EPS needs the payer's address, and a new Partner pays before
-        // onboarding asks for it (D39), so the checkout asks instead.
-        if ($payerAddress->isNeeded($account, $validated['gateway'])) {
-            $payerAddress->save($account, $request->validate(CollectPayerAddress::rules(), [], CollectPayerAddress::attributes())['address']);
-        }
+        // Every payment is made with a complete billing address; a new Partner
+        // pays before onboarding asks where they live (D39), so it is asked here.
+        $payerAddress->requireFrom($account, $request);
 
         $subscription = $this->pendingSubscription($account);
         $package = $subscription?->package;

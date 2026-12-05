@@ -162,6 +162,7 @@ return [
         'cart_full' => 'A cart holds up to :max products. Remove one first.',
         'cart_not_ready' => 'Your cart needs attention before checkout.',
         'addresses_missing' => 'Add a billing and a shipping address before confirming.',
+        'billing_address_incomplete' => 'Complete your billing address — street, city, district and 4-digit postcode — before paying online.',
         'payment_method_unavailable' => 'Choose one of the payment methods offered.',
         'checkout_changed' => 'Your order changed while this page was open. Review the updated summary and confirm again.',
     ],
