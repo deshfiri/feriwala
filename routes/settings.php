@@ -6,8 +6,8 @@ use App\Http\Controllers\Erp\ReceiptController;
 use App\Http\Controllers\Erp\RenewalController;
 use App\Http\Controllers\Erp\StaffController;
 use App\Http\Controllers\Erp\SubscriptionController;
-use App\Http\Controllers\Settings\AccountDeletionController;
 use App\Http\Controllers\Settings\BillingAddressController;
+use App\Http\Controllers\Settings\BusinessLogoController;
 use App\Http\Controllers\Settings\ProfileController;
 use App\Http\Controllers\Settings\SecurityController;
 use Illuminate\Auth\Middleware\RequirePassword;
@@ -111,14 +111,14 @@ Route::middleware(['auth', 'business.activated'])->group(function () {
 
     Route::get('settings/profile', [ProfileController::class, 'edit'])->name('profile.edit');
     Route::patch('settings/profile', [ProfileController::class, 'update'])->name('profile.update');
+    Route::post('settings/profile/photo', [ProfileController::class, 'updatePhoto'])->middleware('throttle:10,1')->name('profile.photo.update');
+    Route::delete('settings/profile/photo', [ProfileController::class, 'destroyPhoto'])->name('profile.photo.destroy');
+    Route::post('settings/profile/business-logo', [BusinessLogoController::class, 'update'])->middleware('throttle:10,1')->name('profile.business-logo.update');
+    Route::delete('settings/profile/business-logo', [BusinessLogoController::class, 'destroy'])->name('profile.business-logo.destroy');
 
-    // Nobody deletes their own account: they ask, and an authorised member of
-    // staff decides. There is deliberately no DELETE settings/profile.
-    Route::post('settings/account-deletion', [AccountDeletionController::class, 'store'])
-        ->middleware('throttle:5,1')
-        ->name('account-deletion.store');
-    Route::delete('settings/account-deletion', [AccountDeletionController::class, 'destroy'])
-        ->name('account-deletion.destroy');
+    // Nobody deletes or erases their own account, and there is no request to
+    // do so either: an account is only ever deactivated, by authorised staff
+    // (config/accounts.php). There is deliberately no DELETE settings/profile.
 });
 
 Route::middleware(['auth', 'verified', 'business.activated'])->group(function () {

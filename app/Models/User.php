@@ -13,6 +13,8 @@ use App\Domain\Account\Models\AccountMembership;
 use App\Domain\Account\Models\AuthenticatedSession;
 use App\Domain\Account\Models\BusinessAccount;
 use App\Domain\Account\Models\UserAddress;
+use App\Domain\Storage\ManagedStorage;
+use App\Domain\Storage\Models\StoredFile;
 use Carbon\CarbonImmutable;
 use Database\Factories\UserFactory;
 use Illuminate\Contracts\Auth\MustVerifyEmail;
@@ -47,6 +49,7 @@ use Spatie\Permission\Traits\HasRoles;
  * @property int $id
  * @property string $public_id
  * @property UserStatus $identity_status
+ * @property int|null $avatar_stored_file_id
  * @property CarbonImmutable|null $identity_status_changed_at
  * @property string $name
  * @property string $email
@@ -310,6 +313,30 @@ class User extends Authenticatable implements MustVerifyEmail, PasskeyUser
      * question of a person, and answering it from `users` is what made staff
      * complete KYC and pay an activation fee to open the admin panel.
      */
+    /**
+     * This person's profile photo, if they set one.
+     *
+     * @return BelongsTo<StoredFile, $this>
+     */
+    public function avatarFile(): BelongsTo
+    {
+        return $this->belongsTo(StoredFile::class, 'avatar_stored_file_id');
+    }
+
+    /**
+     * The address of this person's profile photo, or null to show initials.
+     */
+    public function avatarUrl(): ?string
+    {
+        if ($this->avatar_stored_file_id === null) {
+            return null;
+        }
+
+        $file = $this->avatarFile;
+
+        return $file === null ? null : app(ManagedStorage::class)->url($file);
+    }
+
     /**
      * Whether any role this person holds makes a second factor mandatory (§36).
      *

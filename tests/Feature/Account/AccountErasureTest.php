@@ -24,7 +24,6 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
-use Inertia\Testing\AssertableInertia as Assert;
 
 /*
  * Erasing an account (§5.3).
@@ -41,6 +40,9 @@ use Inertia\Testing\AssertableInertia as Assert;
  */
 
 beforeEach(function () {
+    // Erasure is switched off in Banij (config/accounts.php); these keep its
+    // safeguards tested should the owner ever decide to turn it back on.
+    config(['accounts.erasure_enabled' => true]);
     $this->seed(RolesAndPermissionsSeeder::class);
     Storage::fake('kyc');
 
@@ -94,7 +96,7 @@ describe('erasing a partner', function () {
 
         expect($user->erased_at)->not->toBeNull()
             ->and($user->tombstone_reference)->toStartWith('ERASED-')->toBe($result->tombstone)
-            ->and($user->name)->toBe('Deleted account')
+            ->and($user->name)->toBe('Closed account')
             ->and($user->email)->toMatch('/^erased-[a-z0-9]{8}@deleted\.invalid$/')
             ->and($user->mobile)->toBeNull()
             ->and($user->date_of_birth)->toBeNull()
@@ -116,7 +118,7 @@ describe('erasing a partner', function () {
             ->and(DB::table('kyc_documents')->where('original_name', 'passport.jpg')->count())->toBe(0);
 
         expect($account->refresh()->tombstone_reference)->toStartWith('ERASED-')
-            ->and($account->name)->toStartWith('Deleted account ERASED-');
+            ->and($account->name)->toStartWith('Closed account ERASED-');
     });
 
     it('keeps the orders, and removes the customer\'s details from them where the database allows', function () {
@@ -174,10 +176,7 @@ describe('erasing a partner', function () {
         ['user' => $user] = erasureTestPartner();
         $request = AccountDeletionRequest::create(['user_id' => $user->id, 'reason' => 'Closing the business.', 'requested_at' => now()]);
 
-        $this->actingAs($this->admin)
-            ->withSession(['auth.password_confirmed_at' => time()])
-            ->post(route('admin.deletions.approve', $request->public_id), ['reason' => 'Verified with the owner.', 'confirmation' => $user->email])
-            ->assertSessionHasNoErrors();
+        app(EraseAccount::class)->handle($user, $this->admin, 'Verified with the owner.', $user->email, $request);
 
         $request->refresh();
 
@@ -193,11 +192,7 @@ describe('erasing a partner with a live storefront', function () {
         DB::table('website_webhook_endpoints')->insert(['public_id' => (string) Str::ulid(), 'website_id' => $website->id, 'url' => 'https://shop.example/hook', 'secret' => 's', 'secret_hint' => 'abcd', 'is_active' => true, 'created_at' => now(), 'updated_at' => now()]);
         $request = AccountDeletionRequest::create(['user_id' => $user->id, 'reason' => 'Closing the business.', 'requested_at' => now()]);
 
-        $this->actingAs($this->admin)
-            ->withSession(['auth.password_confirmed_at' => time()])
-            ->post(route('admin.deletions.approve', $request->public_id), ['reason' => 'Verified with the owner.', 'confirmation' => $user->email])
-            ->assertSessionHasNoErrors()
-            ->assertRedirect(route('admin.deletions.index'));
+        app(EraseAccount::class)->handle($user, $this->admin, 'Verified with the owner.', $user->email, $request);
 
         expect($request->refresh()->status)->toBe(DeletionRequestStatus::Approved)
             ->and($website->refresh()->status)->toBe(WebsiteStatus::Closed);
@@ -276,28 +271,12 @@ describe('who may erase, and what they must confirm', function () {
             ->and(DB::table('user_addresses')->where('user_id', $user->id)->count())->toBe(1);
     });
 
-    it('shows the reviewer the impact, and asks for the confirmation to be typed back', function () {
+    it('is off unless switched on in code, for everyone', function () {
         ['user' => $user] = erasureTestPartner();
-        $request = AccountDeletionRequest::create(['user_id' => $user->id, 'reason' => 'Closing the business.', 'requested_at' => now()]);
+        config(['accounts.erasure_enabled' => false]);
 
-        $this->actingAs($this->admin)->get(route('admin.deletions.show', $request->public_id))
-            ->assertInertia(fn (Assert $page) => $page
-                ->where('can_decide', true)
-                ->where('confirmation', $user->email)
-                ->where('tombstone', app(EraseAccount::class)->tombstone($user))
-                ->has('impact.deleted')
-                ->has('impact.anonymized'));
-
-        // Without a recent password confirmation the approval is not even attempted.
-        $this->actingAs($this->admin)
-            ->post(route('admin.deletions.approve', $request->public_id), ['reason' => 'Verified.', 'confirmation' => $user->email])
-            ->assertRedirect(route('password.confirm'));
-        expect($user->fresh()->erased_at)->toBeNull();
-
-        $this->actingAs($this->admin)
-            ->withSession(['auth.password_confirmed_at' => time()])
-            ->post(route('admin.deletions.approve', $request->public_id), ['reason' => 'Verified.', 'confirmation' => 'wrong'])
-            ->assertSessionHasErrors('confirmation');
+        expect(fn () => app(EraseAccount::class)->handle($user, testPlatformStaff(PlatformRole::SuperAdmin), 'Requested by the owner.', $user->email))
+            ->toThrow(AuthorizationException::class);
 
         expect($user->fresh()->erased_at)->toBeNull();
     });
@@ -325,8 +304,8 @@ describe('erasing a Supplier', function () {
             ->and($supplier->email)->toBe($email)
             ->and($result->retained)->toHaveKey('suppliers.email')
             ->and($supplier->mobile)->toStartWith('+999')
-            ->and($supplier->business_name)->toStartWith('Deleted supplier ERASED-')
-            ->and($supplier->contact_person_name)->toBe('Deleted')
+            ->and($supplier->business_name)->toStartWith('Closed supplier ERASED-')
+            ->and($supplier->contact_person_name)->toBe('Closed')
             ->and($supplier->trade_licence_number)->toBeNull()
             ->and($supplier->status)->toBe(SupplierStatus::Closed)
             ->and(Hash::check('password', $supplier->password))->toBeFalse()

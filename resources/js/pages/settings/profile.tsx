@@ -1,26 +1,25 @@
 import EditCard, { EditForm } from '@/components/edit-card';
 import { Head, usePage } from '@inertiajs/react';
 import ProfileController from '@/actions/App/Http/Controllers/Settings/ProfileController';
-import RequestAccountDeletion from '@/components/request-account-deletion';
+import BusinessLogoCard from '@/components/business-logo-card';
 import InputError from '@/components/input-error';
+import ProfilePhotoCard, {
+    type ProfileIdentity,
+} from '@/components/profile-photo-card';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { useTranslation } from '@/hooks/use-translation';
-import * as accountDeletion from '@/routes/account-deletion';
 import { edit } from '@/routes/profile';
-import type { Auth, OwnDeletionRequest } from '@/types';
+import type { AccountContext, Auth } from '@/types';
 
 type PageProps = {
     auth: Auth;
+    account: AccountContext | null;
 };
 
-export default function Profile({
-    deletionRequest,
-}: {
-    deletionRequest: OwnDeletionRequest | null;
-}) {
-    const { auth } = usePage<PageProps>().props;
+export default function Profile({ identity }: { identity: ProfileIdentity }) {
+    const { auth, account } = usePage<PageProps>().props;
     const { t } = useTranslation();
 
     return (
@@ -29,8 +28,22 @@ export default function Profile({
 
             <h1 className="sr-only">{t('common.settings.profile.title')}</h1>
 
+            <ProfilePhotoCard
+                name={auth.user.name}
+                email={auth.user.email}
+                avatar={auth.user.avatar}
+                identity={identity}
+            />
+
+            {account?.editsBusiness && (
+                <BusinessLogoCard
+                    businessName={account.name}
+                    logoUrl={account.logoUrl}
+                />
+            )}
+
             <EditCard
-                title={t('common.settings.profile.title')}
+                title={t('common.settings.profile.details_title')}
                 summary={[
                     {
                         label: t('common.settings.profile.name'),
@@ -110,12 +123,6 @@ export default function Profile({
                     )}
                 </EditForm>
             </EditCard>
-
-            <RequestAccountDeletion
-                request={deletionRequest}
-                requestForm={accountDeletion.store.form()}
-                withdrawForm={accountDeletion.destroy.form()}
-            />
         </>
     );
 }

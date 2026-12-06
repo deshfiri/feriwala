@@ -28,35 +28,68 @@ export function AccountBadge({ inHeader = false }: { inHeader?: boolean }) {
     if (inHeader) {
         return (
             <div className="flex items-center gap-2 text-sm">
-                <Building2 className="text-muted-foreground size-4 shrink-0" />
+                <BusinessMark
+                    logoUrl={account.logoUrl}
+                    name={account.name}
+                    small
+                />
                 <span className="truncate font-medium">{account.name}</span>
-                <span className="text-muted-foreground truncate text-xs">
-                    {account.roleLabel}
-                </span>
             </div>
         );
     }
 
     return (
         <SidebarMenuButton
-            size="lg"
-            tooltip={{ children: `${account.name} · ${account.roleLabel}` }}
+            tooltip={{ children: account.name }}
             // Not a button in behaviour: there is nowhere for it to go.
-            className="bg-surface-subtle hover:bg-surface-subtle active:bg-surface-subtle h-12 cursor-default gap-2.5 rounded-lg border px-2 group-data-[collapsible=icon]:border-0 group-data-[collapsible=icon]:bg-transparent"
+            className="bg-card hover:bg-card active:bg-card h-11 cursor-default gap-2.5 rounded-lg border px-1.5 shadow-xs group-data-[collapsible=icon]:size-8! group-data-[collapsible=icon]:rounded-md group-data-[collapsible=icon]:border-0 group-data-[collapsible=icon]:bg-transparent group-data-[collapsible=icon]:p-0 group-data-[collapsible=icon]:shadow-none"
         >
-            <div className="bg-brand-subtle text-brand flex aspect-square size-8 shrink-0 items-center justify-center rounded-md">
-                <Building2 aria-hidden="true" className="size-4" />
-            </div>
+            <BusinessMark logoUrl={account.logoUrl} name={account.name} />
             {state === 'expanded' || isMobile ? (
-                <div className="grid flex-1 text-left text-sm leading-tight">
-                    <span className="text-foreground truncate font-semibold">
-                        {account.name}
-                    </span>
-                    <span className="text-muted-foreground truncate text-xs">
-                        {account.roleLabel}
-                    </span>
-                </div>
+                <span className="text-foreground min-w-0 flex-1 truncate text-left text-sm font-semibold tracking-tight">
+                    {account.name}
+                </span>
             ) : null}
         </SidebarMenuButton>
+    );
+}
+
+/**
+ * The business's logo when it has one, the plain building mark when not. A
+ * logo is shown whole on a light tile (most are wider than tall), never cropped.
+ */
+function BusinessMark({
+    logoUrl,
+    name,
+    small = false,
+}: {
+    logoUrl: string | null;
+    name: string;
+    small?: boolean;
+}) {
+    if (small) {
+        return logoUrl ? (
+            <img
+                src={logoUrl}
+                alt={name}
+                className="size-5 shrink-0 rounded object-contain"
+            />
+        ) : (
+            <Building2 className="text-muted-foreground size-4 shrink-0" />
+        );
+    }
+
+    return (
+        <div className="bg-background flex size-8 shrink-0 items-center justify-center overflow-hidden rounded-md border">
+            {logoUrl ? (
+                <img
+                    src={logoUrl}
+                    alt={name}
+                    className="size-full object-contain p-0.5"
+                />
+            ) : (
+                <Building2 aria-hidden="true" className="text-brand size-4" />
+            )}
+        </div>
     );
 }
