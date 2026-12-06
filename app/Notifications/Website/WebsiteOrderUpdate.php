@@ -50,6 +50,8 @@ class WebsiteOrderUpdate extends Notification
         $line = fn (string $key): string => (string) __('messaging.website.'.$this->event->value.'.'.$key, $this->replace(), $this->language->value);
 
         $mail = (new MailMessage)
+            // In the shop's name only: no Banij header or footer (D53).
+            ->markdown('mail.storefront', ['shop' => $this->shop])
             ->from((string) config('mail.from.address'), $this->shop)
             ->subject($line('subject'))
             ->greeting((string) __('messaging.website.greeting', ['name' => $this->customerName], $this->language->value))

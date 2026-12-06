@@ -109,6 +109,8 @@ Route::prefix('storefront/v1')
             Route::middleware(['storefront.rate:read', 'storefront.scope:orders:read'])->group(function () {
                 Route::get('orders', [OrderController::class, 'index'])->name('orders.index');
                 Route::get('orders/{order}', [OrderController::class, 'show'])->name('orders.show');
+                // The orders in a customer's account on this website (D53).
+                Route::get('customers/{customer}/orders', [CustomerController::class, 'orders'])->name('customers.orders');
                 // An online payment's status, for a storefront that missed a webhook (D41).
                 Route::get('payments/{payment}', [PaymentController::class, 'show'])->name('payments.show');
             });
@@ -161,6 +163,9 @@ Route::prefix('storefront/v1')
             Route::middleware(['storefront.rate:write', 'storefront.scope:customers:write', 'storefront.idempotent'])->group(function () {
                 Route::post('customers', [CustomerController::class, 'store'])->name('customers.store');
                 Route::patch('customers/{customer}', [CustomerController::class, 'update'])->name('customers.update');
+                // A code that proves the customer owns a number or email (D53).
+                Route::post('customers/verification-codes', [CustomerController::class, 'verificationCode'])->name('customers.verification-codes');
+                Route::post('customers/verification-codes/check', [CustomerController::class, 'checkVerificationCode'])->name('customers.verification-codes.check');
 
                 /*
                  * Email and SMS the website sends through the ERP: a password

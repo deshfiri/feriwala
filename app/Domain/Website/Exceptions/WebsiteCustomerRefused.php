@@ -27,6 +27,16 @@ class WebsiteCustomerRefused extends RuntimeException
         return new self(409, 'customer_mobile_taken', 'Another customer of this website has that mobile number.');
     }
 
+    public static function emailTaken(): self
+    {
+        return new self(409, 'customer_email_taken', 'Another account on this website has proven that email.');
+    }
+
+    public static function verificationFailed(): self
+    {
+        return new self(422, 'verification_failed', 'The code is wrong or has expired.');
+    }
+
     public static function referenceTaken(): self
     {
         return new self(409, 'customer_reference_taken', 'Another customer of this website has that storefront reference.');

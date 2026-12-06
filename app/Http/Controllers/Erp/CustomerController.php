@@ -32,11 +32,14 @@ class CustomerController extends Controller
         $search = trim($request->string('search')->toString());
         $source = $request->string('source')->toString();
         $store = trim($request->string('store')->toString());
+        $audience = $request->string('audience')->toString();
 
         $filters = [
             'search' => $search === '' ? null : mb_substr($search, 0, 120),
             'source' => in_array($source, ['website', 'external'], true) ? $source : null,
             'store' => $store === '' ? null : mb_substr($store, 0, 64),
+            // Registered customers first (D53); guests and everyone on request.
+            'audience' => in_array($audience, ['registered', 'guests', 'all'], true) ? $audience : 'registered',
         ];
 
         return Inertia::render('customers/index', [

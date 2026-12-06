@@ -1,5 +1,6 @@
 <?php
 
+use App\Domain\Account\Enums\AccountRole;
 use App\Domain\Account\Enums\AccountType;
 use App\Domain\Account\Models\BusinessAccount;
 use App\Domain\Billing\Actions\ManageDeliveryCharges;
@@ -50,16 +51,20 @@ use App\Domain\Website\Models\WebsiteDomain;
 use App\Domain\Website\Models\WebsiteProduct;
 use App\Models\User;
 use App\Notifications\Orders\WebsiteOrderPaid;
+use App\Notifications\Website\StorefrontVerificationCode;
 use App\Support\Money\Currency;
 use App\Support\Money\Money;
+use Database\Seeders\RolesAndPermissionsSeeder;
 use Illuminate\Database\QueryException;
 use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Http\Client\Request as ClientRequest;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Notification;
+use Illuminate\Support\Facades\Route;
 use Illuminate\Support\Str;
 use Illuminate\Testing\TestResponse;
+use Inertia\Testing\AssertableInertia as Assert;
 
 /**
  * Orders arriving from a partner website (contract §6.1, §6.1.1, §6.1.2, §6.2,
@@ -843,6 +848,279 @@ describe('when nobody pays (§19.1, P5-23)', function () {
 
         expect(collect($body->json('timeline'))->pluck('note')->last())
             ->toBe('Cancelled because the time to pay ran out. The stock held for it was released.');
+    });
+});
+
+/** A signed JSON call to this website's API (or another's), with a fresh idempotency key. */
+function accountCall(string $path, string $method = 'POST', array $body = [], ?array $credential = null, array $query = []): TestResponse
+{
+    [$record, $secret] = $credential ?? [test()->credential, test()->secret];
+
+    return storefrontCall($record, $secret, $path, $query, method: $method, body: $method === 'GET' ? '' : (string) json_encode($body), overrides: [
+        'headers' => ['Idempotency-Key' => (string) Str::uuid(), 'Content-Type' => 'application/json'],
+    ]);
+}
+
+/** Ask Banij for a code to `$to` and read it the way the customer would: from the message sent. */
+function accountCode(string $channel, string $to, ?array $credential = null): string
+{
+    accountCall('customers/verification-codes', body: ['channel' => $channel, 'to' => $to], credential: $credential)->assertStatus(202);
+
+    $sent = null;
+    Notification::assertSentOnDemand(StorefrontVerificationCode::class, function (StorefrontVerificationCode $notification) use (&$sent) {
+        $sent = $notification->code;
+
+        return true;
+    });
+
+    return (string) $sent;
+}
+
+describe('customer accounts (D53)', function () {
+    beforeEach(fn () => Notification::fake());
+
+    it('sends a code to a number in the shop\'s name, charged to the shop, and makes the customer wait before another', function () {
+        accountCall('customers/verification-codes', body: ['channel' => 'mobile', 'to' => '01812-000111'])
+            ->assertStatus(202)
+            ->assertJsonPath('sent', true);
+
+        Notification::assertSentOnDemand(StorefrontVerificationCode::class, fn (StorefrontVerificationCode $sent, array $channels, object $notifiable) => $channels === ['sms']
+            && $notifiable->routes['sms'] === '+8801812000111'
+            && $sent->shop === $this->website->name
+            && $sent->smsBilling() === ['business_account_id' => $this->account->id, 'website_id' => $this->website->id]);
+
+        accountCall('customers/verification-codes', body: ['channel' => 'mobile', 'to' => '+8801812000111'])
+            ->assertStatus(429)
+            ->assertJsonPath('error.code', 'code_too_soon')
+            ->assertHeader('Retry-After');
+
+        accountCall('customers/verification-codes', body: ['channel' => 'mobile', 'to' => 'not-a-number'])->assertStatus(422);
+        accountCall('customers/verification-codes', body: ['channel' => 'email', 'to' => 'nope'])->assertStatus(422);
+    });
+
+    it('brings earlier guest orders into an account only once the number is proven', function () {
+        websiteOrderSubmit(['storefront_order_reference' => 'SF-GUEST-1'])->assertCreated();
+        websiteOrderSubmit(['storefront_order_reference' => 'SF-GUEST-2'])->assertCreated();
+
+        // An account opened without a code is registered but sees none of them.
+        $unproven = accountCall('customers', body: [
+            'name' => 'Ayesha Rahman', 'phone' => '01712345678', 'is_guest' => false, 'storefront_customer_reference' => 'sf-customer-7',
+        ])->assertCreated()->assertJsonPath('mobile_verified', false);
+
+        $id = (string) $unproven->json('id');
+        expect($unproven->json('registered_at'))->not->toBeNull();
+        accountCall("customers/{$id}/orders", 'GET')->assertOk()->assertJsonCount(0, 'data')->assertJsonPath('meta.verified.mobile', false);
+
+        // A wrong code proves nothing and changes nothing.
+        accountCode('mobile', '01712345678');
+        accountCall('customers', body: [
+            'name' => 'Ayesha Rahman', 'phone' => '01712345678', 'is_guest' => false, 'verification' => ['channel' => 'mobile', 'code' => '000000'],
+        ])->assertStatus(422)->assertJsonPath('error.code', 'verification_failed');
+        expect(WebsiteCustomer::query()->where('mobile', '+8801712345678')->sole()->mobile_verified_at)->toBeNull();
+
+        $this->travel(2)->minutes();
+        $code = accountCode('mobile', '01712345678');
+        accountCall('customers', body: [
+            'name' => 'Ayesha R.', 'phone' => '+8801712345678', 'email' => 'Ayesha@Example.TEST ', 'is_guest' => false,
+            'storefront_customer_reference' => 'sf-customer-7', 'verification' => ['channel' => 'mobile', 'code' => $code],
+        ])->assertCreated()->assertJsonPath('id', $id)->assertJsonPath('mobile_verified', true);
+
+        // An order placed while signed in is the account's at once, whatever number was typed.
+        websiteOrderSubmit(['storefront_order_reference' => 'SF-SIGNED-IN', 'customer' => [
+            'phone' => '01999-000111', 'is_guest' => false, 'storefront_customer_reference' => 'sf-customer-7',
+        ]])->assertCreated();
+
+        $customer = WebsiteCustomer::query()->where('mobile', '+8801712345678')->sole();
+        expect($customer->name)->toBe('Ayesha R.')
+            ->and($customer->email_normalized)->toBe('ayesha@example.test')
+            ->and($customer->email_verified_at)->toBeNull();
+
+        $orders = accountCall("customers/{$id}/orders", 'GET', query: ['limit' => 1])->assertOk();
+        expect($orders->json('meta.total'))->toBe(3)
+            ->and($orders->json('meta.last_page'))->toBe(3)
+            ->and($orders->json('meta.verified'))->toBe(['mobile' => true, 'email' => false])
+            ->and($orders->json('data.0.storefront_order_reference'))->toBe('SF-SIGNED-IN');
+    });
+
+    it('brings in orders placed with the customer\'s email under another number once the email is proven', function () {
+        websiteOrderSubmit(['storefront_order_reference' => 'SF-OTHER-NUMBER', 'customer' => ['phone' => '01912-777888', 'email' => 'mina@example.test']])->assertCreated();
+
+        $code = accountCode('mobile', '01712345678');
+        $id = (string) accountCall('customers', body: [
+            'name' => 'Mina', 'phone' => '01712345678', 'is_guest' => false, 'verification' => ['channel' => 'mobile', 'code' => $code],
+        ])->assertCreated()->json('id');
+
+        accountCall("customers/{$id}/orders", 'GET')->assertOk()->assertJsonCount(0, 'data');
+
+        // An email typed but not proven brings in nothing.
+        accountCall("customers/{$id}", 'PATCH', ['email' => 'MINA@example.test'])->assertOk()->assertJsonPath('email_verified', false);
+        accountCall("customers/{$id}/orders", 'GET')->assertJsonCount(0, 'data');
+
+        $code = accountCode('email', 'mina@example.test');
+        accountCall("customers/{$id}", 'PATCH', ['verification' => ['channel' => 'email', 'code' => $code]])
+            ->assertOk()->assertJsonPath('email_verified', true);
+
+        accountCall("customers/{$id}/orders", 'GET')->assertOk()
+            ->assertJsonCount(1, 'data')
+            ->assertJsonPath('data.0.storefront_order_reference', 'SF-OTHER-NUMBER');
+
+        // Changing the number or email without a code un-proves it.
+        accountCall("customers/{$id}", 'PATCH', ['phone' => '01712000999', 'email' => 'other@example.test'])
+            ->assertOk()->assertJsonPath('mobile_verified', false)->assertJsonPath('email_verified', false);
+    });
+
+    it('keeps accounts on two websites apart, and a proven email unique on one website only', function () {
+        websiteOrderSubmit(['storefront_order_reference' => 'SF-SITE-ONE'])->assertCreated();
+
+        $other = Website::factory()->forAccount(websiteTestAccount())->active()->create();
+        $there = storefrontCredential($other, [CredentialScope::OrdersRead, CredentialScope::CustomersWrite]);
+
+        $code = accountCode('mobile', '01712345678', $there);
+        $id = (string) accountCall('customers', body: [
+            'name' => 'Ayesha Rahman', 'phone' => '01712345678', 'email' => 'ayesha@example.test', 'is_guest' => false,
+            'verification' => ['channel' => 'mobile', 'code' => $code],
+        ], credential: $there)->assertCreated()->assertJsonPath('mobile_verified', true)->json('id');
+
+        // The same number on the other shop is its own account, with none of this shop's orders.
+        expect(WebsiteCustomer::query()->count())->toBe(2);
+        accountCall("customers/{$id}/orders", 'GET', credential: $there)->assertOk()->assertJsonCount(0, 'data');
+
+        // And neither shop can reach the other's customer.
+        $here = WebsiteCustomer::query()->where('website_id', $this->website->id)->sole();
+        accountCall("customers/{$here->public_id}/orders", 'GET', credential: $there)->assertNotFound();
+        accountCall("customers/{$id}", 'PATCH', ['name' => 'X'])->assertNotFound();
+
+        // A code from one shop proves nothing on the other.
+        Notification::fake();
+        $codeThere = accountCode('email', 'ayesha@example.test', $there);
+        accountCall("customers/{$here->public_id}", 'PATCH', ['verification' => ['channel' => 'email', 'code' => $codeThere]])
+            ->assertStatus(422)->assertJsonPath('error.code', 'verification_failed');
+
+        // The same email proven on both shops: allowed, one account each.
+        accountCall("customers/{$id}", 'PATCH', ['verification' => ['channel' => 'email', 'code' => $codeThere]], credential: $there)->assertOk();
+        Notification::fake();
+        $codeHere = accountCode('email', 'ayesha@example.test');
+        accountCall("customers/{$here->public_id}", 'PATCH', ['verification' => ['channel' => 'email', 'code' => $codeHere]])
+            ->assertOk()->assertJsonPath('email_verified', true);
+
+        // But on one shop, a proven email belongs to one account.
+        $code = accountCode('mobile', '01555000111');
+        $second = (string) accountCall('customers', body: [
+            'name' => 'Someone', 'phone' => '01555000111', 'email' => 'ayesha@example.test', 'is_guest' => false,
+            'verification' => ['channel' => 'mobile', 'code' => $code],
+        ])->assertCreated()->json('id');
+        Notification::fake();
+        $code = accountCode('email', 'ayesha@example.test');
+        accountCall("customers/{$second}", 'PATCH', ['verification' => ['channel' => 'email', 'code' => $code]])
+            ->assertStatus(409)->assertJsonPath('error.code', 'customer_email_taken');
+    });
+
+    it('shows the partner their registered customers with registration date, spending and verification, guests on a filter', function () {
+        $this->seed(RolesAndPermissionsSeeder::class);
+        websiteOrderSubmit(['storefront_order_reference' => 'SF-P-1'])->assertCreated();
+        websiteOrderSubmit(['storefront_order_reference' => 'SF-P-2'])->assertCreated();
+        websiteOrderSubmit(['storefront_order_reference' => 'SF-GUEST', 'customer' => ['phone' => '01888-123456']])->assertCreated();
+
+        $code = accountCode('mobile', '01712345678');
+        accountCall('customers', body: [
+            'name' => 'Ayesha Rahman', 'phone' => '01712345678', 'is_guest' => false, 'verification' => ['channel' => 'mobile', 'code' => $code],
+        ])->assertCreated();
+        $customer = WebsiteCustomer::query()->where('mobile', '+8801712345678')->sole();
+        $spent = websiteTestOrders()->where('website_customer_id', $customer->id)->get()->sum(fn ($order) => (float) $order->total->toDecimal());
+
+        $owner = $this->account->owner;
+
+        $this->actingAs($owner)->get(route('customers.index'))
+            ->assertOk()
+            ->assertInertia(fn (Assert $page) => $page
+                ->component('customers/index')
+                ->where('filters.audience', 'registered')
+                ->has('customers.data', 1)
+                ->where('customers.data.0.id', $customer->public_id)
+                ->where('customers.data.0.orders_count', 2)
+                ->where('customers.data.0.total_spent.amount', number_format($spent, 2, '.', ''))
+                ->whereNot('customers.data.0.registered_at', null));
+
+        $this->actingAs($owner)->get(route('customers.index', ['audience' => 'guests']))
+            ->assertInertia(fn (Assert $page) => $page->has('customers.data', 1)->where('customers.data.0.registered_at', null));
+
+        $this->actingAs($owner)->get(route('customers.show', ['website', $customer->public_id]))
+            ->assertOk()
+            ->assertInertia(fn (Assert $page) => $page
+                ->component('customers/show')
+                ->where('customer.mobile_verified', true)
+                ->where('customer.email_verified', false)
+                ->where('customer.stats.total', 2)
+                ->has('customer.orders', 2));
+
+        // Another partner cannot open this customer, or see it in their list.
+        $other = websiteTestAccount();
+        $this->actingAs($other->owner)->get(route('customers.show', ['website', $customer->public_id]))->assertNotFound();
+        $this->actingAs($other->owner)->get(route('customers.index', ['audience' => 'all']))
+            ->assertInertia(fn (Assert $page) => $page->has('customers.data', 0));
+    });
+
+    it('lets partner staff whose role may follow orders open Customers, and nobody else', function () {
+        $this->seed(RolesAndPermissionsSeeder::class);
+        websiteOrderSubmit(['storefront_order_reference' => 'SF-STAFF-1'])->assertCreated();
+
+        $manager = User::factory()->staffOf($this->account, AccountRole::Manager)->create();
+        $staff = User::factory()->staffOf($this->account, AccountRole::Staff)->create();
+
+        $this->actingAs($manager)->get(route('customers.index', ['audience' => 'all']))
+            ->assertOk()
+            ->assertInertia(fn (Assert $page) => $page->component('customers/index')->has('customers.data', 1));
+
+        $this->actingAs($staff)->get(route('customers.index'))->assertForbidden();
+
+        // There is no Banij-wide customer list any more: customers live in each Partner's panel.
+        expect(Route::has('admin.customers.index'))->toBeFalse();
+    });
+
+    it('checks a code before a password is reset, uses it up, and proves the number of the customer who holds it', function () {
+        accountCall('customers', body: ['name' => 'Ayesha Rahman', 'phone' => '01712345678', 'is_guest' => false])->assertCreated();
+        $customer = WebsiteCustomer::query()->where('mobile', '+8801712345678')->sole();
+        expect($customer->mobile_verified_at)->toBeNull();
+
+        $code = accountCode('mobile', '01712345678');
+
+        accountCall('customers/verification-codes/check', body: ['channel' => 'mobile', 'to' => '01712345678', 'code' => $code === '000000' ? '111111' : '000000'])
+            ->assertStatus(422)
+            ->assertJsonPath('error.code', 'verification_failed');
+
+        accountCall('customers/verification-codes/check', body: ['channel' => 'mobile', 'to' => '+8801712345678', 'code' => $code])
+            ->assertOk()
+            ->assertJsonPath('verified', true)
+            ->assertJsonPath('customer.id', $customer->public_id)
+            ->assertJsonPath('customer.mobile_verified', true);
+
+        expect($customer->refresh()->mobile_verified_at)->not->toBeNull();
+
+        // Used up.
+        accountCall('customers/verification-codes/check', body: ['channel' => 'mobile', 'to' => '01712345678', 'code' => $code])->assertStatus(422);
+
+        // A number with no customer on this website: proven, nobody to mark.
+        Notification::fake();
+        $other = accountCode('mobile', '01912000999');
+        accountCall('customers/verification-codes/check', body: ['channel' => 'mobile', 'to' => '01912000999', 'code' => $other])
+            ->assertOk()
+            ->assertJsonPath('customer', null);
+
+        // An emailed code works the same way, for an account that has an email; it marks nothing.
+        Notification::fake();
+        $emailed = accountCode('email', 'Ayesha@Example.test');
+        accountCall('customers/verification-codes/check', body: ['channel' => 'email', 'to' => 'ayesha@example.test', 'code' => $emailed])
+            ->assertOk()
+            ->assertJsonPath('verified', true)
+            ->assertJsonPath('customer', null);
+        accountCall('customers/verification-codes/check', body: ['channel' => 'email', 'to' => 'ayesha@example.test', 'code' => $emailed])->assertStatus(422);
+
+        // A code sent by one shop proves nothing on another.
+        $otherSite = Website::factory()->forAccount(websiteTestAccount())->active()->create();
+        $there = storefrontCredential($otherSite, [CredentialScope::OrdersRead, CredentialScope::CustomersWrite]);
+        Notification::fake();
+        $code = accountCode('mobile', '01712345678');
+        accountCall('customers/verification-codes/check', body: ['channel' => 'mobile', 'to' => '01712345678', 'code' => $code], credential: $there)->assertStatus(422);
     });
 });
 

@@ -307,6 +307,8 @@ return [
             'store' => 'Store',
             'orders' => 'Orders',
             'last_order' => 'Last order',
+            'spent' => 'Total spent',
+            'registered' => 'Registered',
         ],
         'contact' => 'Contact information',
         'stats' => [
@@ -314,11 +316,24 @@ return [
             'delivered' => 'Delivered',
             'cancelled' => 'Cancelled',
             'returned' => 'Returned',
+            'spent' => 'Total spent',
         ],
         'orders' => 'Orders in this store',
         'no_orders' => 'No orders yet.',
         'unnamed' => 'Unnamed customer',
         'separate_note' => 'Customers are kept per store. Someone who also bought from another of your stores appears there separately.',
+        'guest' => 'Guest',
+        'audience' => 'Who to show',
+        'verified' => 'Verified',
+        'mobile_verified' => 'Mobile verified',
+        'mobile_unverified' => 'Mobile not verified',
+        'email_verified' => 'Email verified',
+        'email_unverified' => 'Email not verified',
+        'audiences' => [
+            'registered' => 'Registered customers',
+            'guests' => 'Guest buyers',
+            'all' => 'Everyone',
+        ],
     ],
 
     // An order one of the business's own stores took (D29).

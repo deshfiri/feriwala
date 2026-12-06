@@ -163,6 +163,10 @@ export type BusinessCustomerRow = {
     email: string | null;
     store: string;
     orders_count: number;
+    /** What they spent at this store, cancelled and returned orders left out (D53). */
+    total_spent: Money | null;
+    /** When they opened an account on the website; null for a guest (D53). */
+    registered_at: string | null;
     last_order_at: string | null;
     href: string;
 };
@@ -175,6 +179,10 @@ export type BusinessCustomerDetail = {
     phone: string | null;
     email: string | null;
     store: string;
+    registered_at: string | null;
+    mobile_verified: boolean;
+    email_verified: boolean;
+    total_spent: Money | null;
     stats: {
         total: number;
         delivered: number;

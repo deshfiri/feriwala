@@ -6,9 +6,11 @@ use App\Domain\Account\Models\BusinessAccount;
 use App\Domain\ExternalStore\ExternalOrderStatusDisplay;
 use App\Domain\ExternalStore\Models\ExternalCustomer;
 use App\Domain\ExternalStore\Models\ExternalOrder;
-use App\Domain\Order\Enums\OrderSource;
 use App\Domain\Order\Models\Order;
 use App\Domain\Website\Models\WebsiteCustomer;
+use App\Domain\Website\Queries\CustomerAccountOrders;
+use App\Support\Money\Currency;
+use App\Support\Money\Money;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Query\Builder;
 use Illuminate\Pagination\LengthAwarePaginator;
@@ -23,9 +25,17 @@ use stdClass;
  * store's customer — two records with the same phone number in two stores stay
  * two records, because nothing proves they are one person. Every row is reached
  * through this account's own websites and stores.
+ *
+ * Website customers who opened an account there are listed first (D53):
+ * `audience` registered (the default), guests, or all — all also brings in
+ * the external stores' customers, who have no accounts here.
  */
 class CustomerDirectory
 {
+    public function __construct(
+        protected CustomerAccountOrders $accountOrders,
+    ) {}
+
     /** Order statuses that count as delivered, cancelled or returned. */
     private const WEBSITE_DELIVERED = ['delivered', 'completed'];
 
@@ -40,7 +50,7 @@ class CustomerDirectory
     private const EXTERNAL_RETURNED = ['returned', 'refunded'];
 
     /**
-     * @param  array{search: string|null, source: string|null, store: string|null}  $filters
+     * @param  array{search: string|null, source: string|null, store: string|null, audience?: string|null}  $filters
      * @return LengthAwarePaginator<int, array<string, mixed>>
      */
     public function paginate(BusinessAccount $account, array $filters, int $perPage = 25): LengthAwarePaginator
@@ -49,6 +59,8 @@ class CustomerDirectory
 
         return DB::query()
             ->fromSub($this->union($account), 'business_customers')
+            ->when(($filters['audience'] ?? 'registered') === 'registered', fn (Builder $query) => $query->where('kind', 'website')->whereNotNull('registered_at'))
+            ->when(($filters['audience'] ?? 'registered') === 'guests', fn (Builder $query) => $query->where('kind', 'website')->whereNull('registered_at'))
             ->when($filters['source'] !== null, fn (Builder $query) => $query->where('kind', $filters['source']))
             ->when($filters['store'] !== null, fn (Builder $query) => $query->where('store_key', $filters['store']))
             ->when($term !== null, fn (Builder $query) => $query->where(fn (Builder $inner) => $inner
@@ -76,6 +88,8 @@ class CustomerDirectory
             'email' => $row->email === null ? null : (string) $row->email,
             'store' => (string) $row->store_name,
             'orders_count' => (int) $row->orders_count,
+            'total_spent' => $row->total_spent === null ? null : Money::fromDecimal(number_format((float) $row->total_spent, 2, '.', ''), Currency::BDT)->jsonSerialize(),
+            'registered_at' => $row->registered_at === null ? null : CarbonImmutable::parse((string) $row->registered_at)->toIso8601String(),
             'last_order_at' => $row->last_order_at === null ? null : CarbonImmutable::parse((string) $row->last_order_at)->toIso8601String(),
             'href' => route('customers.show', [(string) $row->kind, (string) $row->public_id]),
         ];
@@ -118,6 +132,8 @@ class CustomerDirectory
             ->selectRaw("'website' as kind, c.public_id, c.name, c.mobile as phone, c.email")
             ->selectRaw("'website:' || w.public_id as store_key, w.name as store_name")
             ->selectRaw('(SELECT count(*) FROM orders o WHERE o.website_customer_id = c.id AND o.business_account_id = ?) as orders_count', [$account->id])
+            ->selectRaw("(SELECT COALESCE(sum(o.total), 0) FROM orders o WHERE o.website_customer_id = c.id AND o.business_account_id = ? AND o.stage NOT IN ('cancelled', 'returned')) as total_spent", [$account->id])
+            ->addSelect('c.registered_at')
             ->addSelect('c.last_order_at');
 
         $external = DB::table('external_customers as c')
@@ -127,6 +143,8 @@ class CustomerDirectory
             ->selectRaw("'external' as kind, c.public_id, c.name, c.phone, c.email")
             ->selectRaw("'external:' || s.public_id as store_key, s.name as store_name")
             ->selectRaw('(SELECT count(*) FROM external_orders eo WHERE eo.external_customer_id = c.id) as orders_count')
+            ->selectRaw('NULL::numeric as total_spent')
+            ->selectRaw('NULL::timestamptz as registered_at')
             ->addSelect('c.last_order_at');
 
         return $website->unionAll($external);
@@ -148,12 +166,9 @@ class CustomerDirectory
             return null;
         }
 
-        $orders = Order::query()
-            ->where('business_account_id', $account->id)
-            ->where('source', OrderSource::Website)
-            ->where('website_customer_id', $customer->id)
-            ->orderByDesc('placed_at')
-            ->get();
+        // The customer record's orders, and those placed under an email they proved.
+        $query = $this->accountOrders->forOwner($customer)->where('business_account_id', $account->id);
+        $orders = (clone $query)->get();
 
         $statuses = $orders->map(fn (Order $order) => $order->status->value);
 
@@ -165,6 +180,10 @@ class CustomerDirectory
             'phone' => $customer->mobile,
             'email' => $customer->email,
             'store' => $customer->website->name,
+            'registered_at' => $customer->registered_at?->toIso8601String(),
+            'mobile_verified' => $customer->mobile_verified_at !== null,
+            'email_verified' => $customer->email_verified_at !== null,
+            'total_spent' => $this->accountOrders->spent($query)->jsonSerialize(),
             'stats' => [
                 'total' => $orders->count(),
                 'delivered' => $statuses->intersect(self::WEBSITE_DELIVERED)->count(),
@@ -215,6 +234,10 @@ class CustomerDirectory
             'phone' => $customer->phone,
             'email' => $customer->email,
             'store' => $customer->store->name,
+            'registered_at' => null,
+            'mobile_verified' => false,
+            'email_verified' => false,
+            'total_spent' => null,
             'stats' => [
                 'total' => $orders->count(),
                 'delivered' => $statuses->intersect(self::EXTERNAL_DELIVERED)->count(),
