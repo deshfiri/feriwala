@@ -194,6 +194,13 @@ class SettingsController extends Controller
                         'permission' => PermissionCatalogue::name(PermissionModule::Sms, PermissionAction::View),
                     ],
                     [
+                        'key' => 'company_profile',
+                        'title' => __('nav.company_profile'),
+                        'description' => __('settings.hub.items.company_profile'),
+                        'route' => 'admin.company-profile.edit',
+                        'permission' => PermissionCatalogue::name(PermissionModule::System, PermissionAction::ManageSettings),
+                    ],
+                    [
                         'key' => 'branding',
                         'title' => __('nav.branding'),
                         'description' => __('settings.hub.items.branding'),

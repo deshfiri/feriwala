@@ -1,10 +1,15 @@
 import { Head, Link } from '@inertiajs/react';
+import { Download } from 'lucide-react';
 import EmptyState from '@/components/states/empty-state';
 import Heading from '@/components/heading';
 import MoneyAmount from '@/components/money-amount';
 import StatusPill from '@/components/status-pill';
+import { Button } from '@/components/ui/button';
 import { useTranslation } from '@/hooks/use-translation';
-import { show as receiptShow } from '@/routes/subscription/receipts';
+import {
+    pdf as receiptPdf,
+    show as receiptShow,
+} from '@/routes/subscription/receipts';
 import type { Money } from '@/lib/money';
 
 export type ReceiptRow = {
@@ -57,10 +62,13 @@ export default function Receipts({ receipts }: Props) {
                 ) : (
                     <ul className="bg-card divide-border divide-y overflow-hidden rounded-xl border">
                         {receipts.data.map((receipt) => (
-                            <li key={receipt.id}>
+                            <li
+                                key={receipt.id}
+                                className="hover:bg-muted/50 flex items-center gap-2 pr-3 transition-colors"
+                            >
                                 <Link
                                     href={receiptShow(receipt.id)}
-                                    className="hover:bg-muted/50 flex flex-wrap items-center justify-between gap-3 px-4 py-3 transition-colors"
+                                    className="flex min-w-0 flex-1 flex-wrap items-center justify-between gap-3 px-4 py-3"
                                 >
                                     <div className="min-w-0 space-y-0.5">
                                         <p className="font-mono text-xs">
@@ -99,6 +107,24 @@ export default function Receipts({ receipts }: Props) {
                                         <MoneyAmount amount={receipt.amount} />
                                     </div>
                                 </Link>
+
+                                <Button
+                                    asChild
+                                    variant="outline"
+                                    size="icon"
+                                    className="size-8 shrink-0"
+                                >
+                                    <a
+                                        href={receiptPdf(receipt.id).url}
+                                        download
+                                        aria-label={`${t('package.document.download_pdf')} ${receipt.number}`}
+                                        title={t(
+                                            'package.document.download_pdf',
+                                        )}
+                                    >
+                                        <Download aria-hidden="true" />
+                                    </a>
+                                </Button>
                             </li>
                         ))}
                     </ul>
