@@ -2488,12 +2488,11 @@ by default, guests on a filter.
   (`VerificationCodes`). SMS event `storefront_customer_verification`, charged to the partner; only Banij's
   own SMS switch (the platform's, not the partner's) can stop it.
   A code from one website proves nothing on another.
-- **Storefront API, additive**: `POST /customers/verification-codes`, `POST
-  /customers/verification-codes/check`; `verification` on `POST`/`PATCH
-  /customers`, whose answers add `registered_at`, `mobile_verified`, `email_verified`; `GET
-  /customers/{id}/orders` (numbered pages). A proven number may set its record's name, email and account
-  reference; without a code a known number still grants nothing. Changing the number or email without a
-  code un-proves it.
+- **Storefront API, additive**: `POST /customers/verification-codes`,
+  `POST /customers/verification-codes/check`, `verification` on `POST`/`PATCH /customers` (whose
+  answers add `registered_at`, `mobile_verified`, `email_verified`), and `GET /customers/{id}/orders`
+  (numbered pages). A proven number may set its record's name, email and account reference; without a
+  code a known number still grants nothing. Changing the number or email without a code un-proves it.
 - **Partner panel**: Customers lists registered customers (guests and everyone on a filter) with
   registration date, orders and total spent (cancelled and returned left out); a customer's page shows
   verification and every order in their account. Only the partner's own websites, as before.
