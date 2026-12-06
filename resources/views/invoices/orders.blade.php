@@ -282,6 +282,9 @@
                     @endif
                     <div>
                         <div class="seller">{{ $invoice['seller']['name'] }}</div>
+                        @if ($invoice['seller']['trading_as'] ?? null)
+                            <div class="muted">{{ __('package.document.trading_as', ['name' => $invoice['seller']['trading_as']]) }}</div>
+                        @endif
                         @if ($invoice['seller']['address'])
                             <div class="muted">{{ $invoice['seller']['address'] }}</div>
                         @endif
