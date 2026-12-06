@@ -207,6 +207,15 @@ class RecentNotifications
                     : null),
 
             // Background work stuck or working again: where the figures are.
+            // A change one Super Admin asked of another: the subject's page,
+            // where it is approved, rejected or withdrawn.
+            'access.change_requested',
+            'access.change_approved',
+            'access.change_rejected',
+            'access.change_withdrawn' => is_string($data['staff'] ?? null)
+                ? route('admin.staff.show', $data['staff'])
+                : route('admin.staff.index'),
+
             'health.workers_quiet',
             'health.backlog',
             'health.failing',

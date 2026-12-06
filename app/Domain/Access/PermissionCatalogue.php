@@ -205,7 +205,7 @@ class PermissionCatalogue
 
             Module::Access->value => [
                 ...self::crud(),
-                Action::ManageSettings,
+                Action::ManageSettings, Action::ManageStaff,
             ],
 
             Module::Seo->value => [

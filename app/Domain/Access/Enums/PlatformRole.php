@@ -206,6 +206,14 @@ enum PlatformRole: string
                 Module::Audit->value => [Action::ViewAuditLogs],
 
                 /*
+                 * Running the team below them: inviting, re-roling, suspending
+                 * and closing staff logins. Not `access.edit` -- what a role may
+                 * do stays with the System Administrator and Super Admin -- and
+                 * never an Admin or a Super Admin (StaffAuthority).
+                 */
+                Module::Access->value => [Action::View, Action::ManageStaff],
+
+                /*
                  * The one piece of money handling an Admin holds: seeing a
                  * payment and marking it paid by hand when the gateway's
                  * confirmation never landed. Sensitive, so it still needs a
@@ -395,7 +403,7 @@ enum PlatformRole: string
             self::SystemAdministrator => [
                 Module::System->value => [Action::View, Action::ManageSettings, Action::ManageIntegrations],
                 Module::Integration->value => [Action::View, Action::ManageIntegrations, Action::ManageSettings],
-                Module::Access->value => [...$manage, Action::ManageSettings],
+                Module::Access->value => [...$manage, Action::ManageSettings, Action::ManageStaff],
                 Module::Audit->value => [Action::ViewAuditLogs, Action::Export],
             ],
 
