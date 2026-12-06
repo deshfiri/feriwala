@@ -1,12 +1,15 @@
 import { Head, Link } from '@inertiajs/react';
-import { ReceiptText } from 'lucide-react';
+import { Download, ReceiptText } from 'lucide-react';
 import Heading from '@/components/heading';
 import MoneyAmount from '@/components/money-amount';
 import EmptyState from '@/components/states/empty-state';
 import StatusPill from '@/components/status-pill';
 import { Button } from '@/components/ui/button';
 import { useTranslation } from '@/hooks/use-translation';
-import { show as invoiceShow } from '@/routes/subscription/invoices';
+import {
+    pdf as invoicePdf,
+    show as invoiceShow,
+} from '@/routes/subscription/invoices';
 import type { Money } from '@/lib/money';
 
 export type InvoiceRow = {
@@ -99,6 +102,24 @@ export default function Invoices({ invoices }: Props) {
                                         <Link href={invoiceShow(invoice.id)}>
                                             {t('package.invoices.view')}
                                         </Link>
+                                    </Button>
+
+                                    <Button
+                                        asChild
+                                        variant="outline"
+                                        size="icon"
+                                        className="size-8"
+                                    >
+                                        <a
+                                            href={invoicePdf(invoice.id).url}
+                                            download
+                                            aria-label={`${t('package.document.download_pdf')} ${invoice.number}`}
+                                            title={t(
+                                                'package.document.download_pdf',
+                                            )}
+                                        >
+                                            <Download aria-hidden="true" />
+                                        </a>
                                     </Button>
                                 </div>
                             </li>

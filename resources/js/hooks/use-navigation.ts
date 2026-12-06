@@ -57,6 +57,7 @@ import { index as contentLibrary } from '@/routes/admin/content-library';
 import { index as productDeletionSettings } from '@/routes/admin/product-deletion-settings';
 import { index as accountWithdrawals } from '@/routes/admin/account-withdrawals';
 import { edit as brandingSettings } from '@/routes/admin/branding';
+import { edit as companyProfileSettings } from '@/routes/admin/company-profile';
 import { index as systemHealth } from '@/routes/admin/system-health';
 import { index as billingRules } from '@/routes/admin/billing';
 import { index as productAttributes } from '@/routes/admin/catalog/attributes';
@@ -1144,6 +1145,11 @@ export function useNavigation(): {
                           {
                               title: t('nav.branding'),
                               href: brandingSettings(),
+                              icon: Settings,
+                          },
+                          {
+                              title: t('nav.company_profile'),
+                              href: companyProfileSettings(),
                               icon: Settings,
                           },
                           {
