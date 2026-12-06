@@ -2,7 +2,6 @@
 
 use App\Domain\Account\Actions\SendMobileVerificationCode;
 use App\Domain\Account\Enums\AccountStatus;
-use App\Domain\Account\Models\AccountDeletionRequest;
 use App\Domain\Account\Models\AuthenticatedSession;
 use App\Domain\Account\VerificationCodes;
 use App\Models\User;
@@ -306,28 +305,12 @@ test('web sessions are listed and ended only through the caller\'s own', functio
     expect($mine->fresh()->hasEnded())->toBeTrue();
 });
 
-test('an account deletion is asked for with the password, shown, and withdrawn', function () {
-    $user = mobileAccountUnactivated();
-    Sanctum::actingAs($user);
+test('the app offers no way to delete the account or ask to', function () {
+    Sanctum::actingAs(testBusinessAccount()->owner);
 
-    $this->postJson(route('mobile.v1.account-deletion.store'), ['current_password' => 'wrong', 'reason' => 'No longer trading'])
-        ->assertUnprocessable()
-        ->assertJsonValidationErrors('current_password');
-
-    $this->postJson(route('mobile.v1.account-deletion.store'), ['current_password' => 'password', 'reason' => 'abc'])
-        ->assertUnprocessable()
-        ->assertJsonValidationErrors('reason');
-
-    $this->postJson(route('mobile.v1.account-deletion.store'), ['current_password' => 'password', 'reason' => 'No longer trading'])
-        ->assertCreated()
-        ->assertJsonPath('data.status', 'pending')
-        ->assertJsonMissingPath('data.user_id');
-
-    $this->getJson(route('mobile.v1.account-deletion.show'))->assertJsonPath('data.reason', 'No longer trading');
-
-    $this->deleteJson(route('mobile.v1.account-deletion.destroy'))->assertNoContent();
-
-    expect(AccountDeletionRequest::query()->where('user_id', $user->id)->sole()->status->value)->toBe('withdrawn');
+    $this->postJson('/api/mobile/v1/account-deletion', ['current_password' => 'password', 'reason' => 'No longer trading'])->assertNotFound();
+    $this->getJson('/api/mobile/v1/account-deletion')->assertNotFound();
+    $this->deleteJson('/api/mobile/v1/account-deletion')->assertNotFound();
 });
 
 test('notifications list with an unread count and are read only by their owner', function () {

@@ -99,6 +99,11 @@ class EraseAccount
         string $confirmation,
         ?AccountDeletionRequest $request = null,
     ): ErasureResult {
+        // Banij does not erase accounts (config/accounts.php): deactivate instead.
+        if (! (bool) config('accounts.erasure_enabled', false)) {
+            throw new AuthorizationException(__('deletion.disabled'));
+        }
+
         if (($refusal = $this->authority->refusal($actor, $subject)) !== null) {
             throw new AuthorizationException($refusal);
         }
@@ -230,7 +235,7 @@ class EraseAccount
 
         // 4. The login itself becomes the tombstone.
         $run->update('users', fn (Builder $q) => $q->where('id', $id), [
-            'name' => 'Deleted account',
+            'name' => 'Closed account',
             'email' => strtolower($tombstone).'@deleted.invalid',
             'email_verified_at' => null,
             'password' => $run->isPreview() ? '' : Hash::make(Str::random(64)),
@@ -294,7 +299,7 @@ class EraseAccount
 
         // What each website was called, and the address it was served from.
         $run->update('websites', fn (Builder $q) => $q->whereIn('business_account_id', $accountIds), [
-            'name' => 'Deleted website',
+            'name' => 'Closed website',
             'slug' => DB::raw("'erased-' || id"),
             'subdomain' => DB::raw("'erased-' || id"),
         ]);
@@ -306,7 +311,7 @@ class EraseAccount
             $tomb = 'ERASED-'.strtoupper(substr($public, -8));
 
             $run->update('business_accounts', fn (Builder $q) => $q->where('id', $accountId), [
-                'name' => 'Deleted account '.$tomb,
+                'name' => 'Closed account '.$tomb,
                 'slug' => strtolower($tomb),
                 'erased_at' => now(),
                 'tombstone_reference' => $tomb,
@@ -411,8 +416,8 @@ class EraseAccount
             'mobile_verified_at' => null,
             'password' => $run->isPreview() ? '' : Hash::make(Str::random(64)),
             'remember_token' => null,
-            'business_name' => 'Deleted supplier '.$tombstone,
-            'contact_person_name' => 'Deleted',
+            'business_name' => 'Closed supplier '.$tombstone,
+            'contact_person_name' => 'Closed',
             'business_address' => 'Deleted',
             'trade_licence_number' => null,
             'tax_identification_number' => null,

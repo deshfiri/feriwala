@@ -1,6 +1,7 @@
 <?php
 
 return [
+    'disabled' => 'Banij does not delete or erase accounts. Deactivate the account instead; every record is kept.',
     'title' => 'Delete your account',
     'description' => 'You cannot delete your account yourself. Ask us, and an authorised member of our team will review the request.',
     'warning_title' => 'What deleting an account means',
@@ -33,8 +34,11 @@ return [
     ],
 
     'admin' => [
+        'all_statuses' => 'All requests',
+        'history_title' => 'Kept as history',
+        'history_only' => 'Banij no longer deletes or erases accounts. This request is kept as a record only. If the account should stop, deactivate (suspend) it from the account\'s page; all of its information, transactions and history stay.',
         'title' => 'Deletion requests',
-        'description' => 'People and Suppliers asking to have their account erased, oldest first.',
+        'description' => 'Past requests to have an account erased, kept as history. Banij no longer deletes accounts.',
         'caption' => 'Requests to erase an account',
         'search' => 'Search by name, email or reference…',
         'columns' => [

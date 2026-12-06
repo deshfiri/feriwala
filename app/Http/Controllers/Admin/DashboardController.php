@@ -73,8 +73,7 @@ class DashboardController extends Controller
         StaffQueue::OrderReturn,
         StaffQueue::RefundRequest,
         StaffQueue::WebsiteRequest,
-        StaffQueue::AccountDeletion,
-        StaffQueue::SupplierDeletion,
+        // No deletion cards: Banij no longer deletes accounts (config/accounts.php).
     ];
 
     public function __invoke(

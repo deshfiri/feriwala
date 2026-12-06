@@ -25,8 +25,10 @@ let sidebarTitles: string[] = [];
 function Harness() {
     const navigation = useNavigation();
 
+    // Every page reachable from the sidebar, inside a section or not.
     sidebarTitles = navigation.sidebarGroups
         .flatMap((group) => group.items)
+        .flatMap((item) => [item, ...(item.items ?? [])])
         .map((item) => item.title);
     titles = navigation.searchGroups
         .flatMap((group) => group.items)

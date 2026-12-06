@@ -107,6 +107,12 @@ readonly class AccountContext
          * help is needed most.
          */
         public bool $managesSupport = false,
+
+        /** The business's logo, or null for the plain building mark. */
+        public ?string $logoUrl = null,
+
+        /** Whether this person may change the business itself (its logo, its details). */
+        public bool $editsBusiness = false,
     ) {}
 
     public static function forUser(User $user, StaffAllowance $allowance, ?Entitlements $entitlements = null): ?self
@@ -169,6 +175,8 @@ readonly class AccountContext
                 ),
             viewsOrders: $account->status->isActivated() && $role->hasPermission(AccountPermission::ViewOrders),
             managesSupport: $role->hasPermission(AccountPermission::ManageSupport),
+            logoUrl: $account->logoUrl(),
+            editsBusiness: $role->hasPermission(AccountPermission::UpdateAccount),
         );
     }
 }
