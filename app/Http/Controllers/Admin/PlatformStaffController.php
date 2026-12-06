@@ -19,6 +19,7 @@ use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Validation\Rule;
+use Illuminate\Validation\Rules\Password;
 use Illuminate\Validation\ValidationException;
 use Inertia\Inertia;
 use Inertia\Response;
@@ -87,7 +88,7 @@ class PlatformStaffController extends Controller
 
         abort_unless($actor->can(PermissionCatalogue::name(PermissionModule::Access, PermissionAction::Edit)), 403);
 
-        /** @var array{name: string, email: string, mobile: ?string, roles: list<string>, reason: string} $validated */
+        /** @var array{name: string, email: string, mobile: ?string, roles: list<string>, reason: string, sign_in?: string, password?: ?string} $validated */
         $validated = $request->validate([
             'name' => ['required', 'string', 'max:255'],
             'email' => ['required', 'string', 'email', 'max:255', Rule::unique(User::class, 'email')],
@@ -95,7 +96,11 @@ class PlatformStaffController extends Controller
             'roles' => ['required', 'array', 'min:1'],
             'roles.*' => ['string', Rule::in($this->assignableRoleNames())],
             'reason' => ['required', 'string', 'min:5', 'max:1000'],
+            'sign_in' => ['nullable', 'string', Rule::in(['invite', 'password'])],
+            'password' => ['exclude_unless:sign_in,password', 'required', 'string', Password::default(), 'confirmed'],
         ]);
+
+        $password = $validated['password'] ?? null;
 
         try {
             $user = $action->handle(
@@ -105,6 +110,7 @@ class PlatformStaffController extends Controller
                 mobile: $validated['mobile'] ?? null,
                 roleNames: $validated['roles'],
                 reason: $validated['reason'],
+                password: $password,
             );
         } catch (InvalidArgumentException $exception) {
             throw ValidationException::withMessages(['roles' => $exception->getMessage()]);
@@ -112,7 +118,7 @@ class PlatformStaffController extends Controller
 
         return redirect()
             ->route('admin.staff.show', $user->public_id)
-            ->with('success', __('access.staff.invited'));
+            ->with('success', __($password === null ? 'access.staff.invited' : 'access.staff.created_with_password'));
     }
 
     public function show(Request $request, User $user): Response
