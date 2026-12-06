@@ -32,6 +32,7 @@ type RoleSummary = {
     description?: string | null;
     is_protected: boolean;
     is_archived: boolean;
+    is_customized: boolean;
     requires_two_factor: boolean;
     permission_count: number;
     holder_count: number;
@@ -60,19 +61,19 @@ type Props = {
     role: RoleSummary;
     permissionGroups: PermissionGroup[];
     holders: Holder[];
-    editablePermissionGroups?: EditablePermissionGroup[];
-    assignedPermissionNames?: string[];
-    can: { manage: boolean; clone: boolean };
+    editablePermissionGroups?: EditablePermissionGroup[] | null;
+    assignedPermissionNames?: string[] | null;
+    can: { manage: boolean; clone: boolean; customize: boolean };
 };
 
 const controlClass =
     'border-input bg-background focus-visible:ring-ring w-full rounded-lg border px-3 py-2 text-sm focus-visible:ring-2 focus-visible:outline-none';
 
 /**
- * One role's detail: the twenty-one fixed PlatformRole cases stay exactly
- * the read-only view they always were, while a custom role additionally
- * gets an editable permission set, a clone action, and an archive action
- * (Role and Permission management).
+ * One role's detail. A custom role gets an editable permission set, a clone
+ * action and an archive action (Role and Permission management). A fixed
+ * PlatformRole is read-only, except to a Super Admin, who may choose exactly
+ * which permissions it carries and reset it to the platform default.
  */
 export default function RoleShow({
     role,
@@ -85,6 +86,7 @@ export default function RoleShow({
     const { t } = useTranslation();
     const [cloning, setCloning] = useState(false);
     const [archiving, setArchiving] = useState(false);
+    const [resetting, setResetting] = useState(false);
 
     return (
         <>
@@ -109,6 +111,12 @@ export default function RoleShow({
                                 <StatusPill
                                     tone="neutral"
                                     label={t('access.roles.custom')}
+                                />
+                            )}
+                            {role.is_customized && (
+                                <StatusPill
+                                    tone="warning"
+                                    label={t('access.roles.customized_pill')}
                                 />
                             )}
                             {role.is_archived && (
@@ -153,9 +161,19 @@ export default function RoleShow({
                     </SectionCard>
                 )}
 
-                {can.manage &&
+                {can.customize &&
                 editablePermissionGroups &&
                 assignedPermissionNames ? (
+                    <CustomizeSystemRole
+                        roleKey={role.key}
+                        isCustomized={role.is_customized}
+                        groups={editablePermissionGroups}
+                        assigned={assignedPermissionNames}
+                        onReset={() => setResetting(true)}
+                    />
+                ) : can.manage &&
+                  editablePermissionGroups &&
+                  assignedPermissionNames ? (
                     <SectionCard title={t('access.roles.edit_permissions')}>
                         <Form
                             {...RolesController.update.form(role.key)}
@@ -437,6 +455,19 @@ export default function RoleShow({
                 </Dialog>
             )}
 
+            {can.customize && role.is_customized && (
+                <ReasonDialog
+                    context="role_change"
+                    open={resetting}
+                    onClose={() => setResetting(false)}
+                    title={t('access.roles.reset_title')}
+                    description={t('access.roles.reset_description')}
+                    form={RolesController.resetPermissions.form(role.key)}
+                    confirmLabel={t('access.roles.reset')}
+                    destructive
+                />
+            )}
+
             <ReasonDialog
                 context="role_change"
                 open={archiving}
@@ -448,6 +479,183 @@ export default function RoleShow({
                 destructive
             />
         </>
+    );
+}
+
+/**
+ * A Super Admin's checklist for a fixed role: every permission, ticked where
+ * the role carries it now. Saving replaces the role's set; the server marks it
+ * customised so a deploy leaves it alone.
+ */
+function CustomizeSystemRole({
+    roleKey,
+    isCustomized,
+    groups,
+    assigned,
+    onReset,
+}: {
+    roleKey: string;
+    isCustomized: boolean;
+    groups: EditablePermissionGroup[];
+    assigned: string[];
+    onReset: () => void;
+}) {
+    const { t } = useTranslation();
+    const [selected, setSelected] = useState<Set<string>>(
+        () => new Set(assigned),
+    );
+
+    const toggle = (names: string[], on: boolean) =>
+        setSelected((current) => {
+            const next = new Set(current);
+            names.forEach((name) => (on ? next.add(name) : next.delete(name)));
+
+            return next;
+        });
+
+    const allNames = groups.flatMap((group) =>
+        group.permissions.map((permission) => permission.name),
+    );
+
+    return (
+        <SectionCard
+            title={t('access.roles.customize_title')}
+            description={t('access.roles.customize_description')}
+        >
+            {isCustomized && (
+                <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
+                    <p className="text-muted-foreground text-sm">
+                        {t('access.roles.customize_notice')}
+                    </p>
+                    <Button variant="outline" size="sm" onClick={onReset}>
+                        {t('access.roles.reset')}
+                    </Button>
+                </div>
+            )}
+
+            <Form
+                {...RolesController.updatePermissions.form(roleKey)}
+                options={{ preserveScroll: true }}
+                className="grid gap-4"
+            >
+                {({ errors, processing }) => (
+                    <>
+                        <div className="flex flex-wrap gap-2">
+                            <Button
+                                type="button"
+                                variant="outline"
+                                size="sm"
+                                onClick={() => toggle(allNames, true)}
+                            >
+                                {t('access.roles.select_all')}
+                            </Button>
+                            <Button
+                                type="button"
+                                variant="outline"
+                                size="sm"
+                                onClick={() => toggle(allNames, false)}
+                            >
+                                {t('access.roles.clear_all')}
+                            </Button>
+                            <span className="text-muted-foreground self-center text-xs">
+                                {t('access.roles.permission_count', {
+                                    count: selected.size,
+                                })}
+                            </span>
+                        </div>
+
+                        <fieldset className="grid gap-4 sm:grid-cols-2">
+                            <legend className="sr-only">
+                                {t('access.roles.permissions_heading')}
+                            </legend>
+                            {groups.map((group) => {
+                                const names = group.permissions.map(
+                                    (permission) => permission.name,
+                                );
+                                const allOn = names.every((name) =>
+                                    selected.has(name),
+                                );
+
+                                return (
+                                    <div
+                                        key={group.module}
+                                        className="grid content-start gap-1.5 rounded-lg border p-3"
+                                    >
+                                        <label className="flex items-center gap-2 text-xs font-semibold">
+                                            <input
+                                                type="checkbox"
+                                                checked={allOn}
+                                                onChange={(event) =>
+                                                    toggle(
+                                                        names,
+                                                        event.target.checked,
+                                                    )
+                                                }
+                                                className="accent-brand"
+                                            />
+                                            {group.module}
+                                        </label>
+                                        {group.permissions.map((permission) => (
+                                            <label
+                                                key={permission.name}
+                                                className="flex items-center gap-2 pl-5 text-sm"
+                                            >
+                                                <input
+                                                    type="checkbox"
+                                                    name="permissions[]"
+                                                    value={permission.name}
+                                                    checked={selected.has(
+                                                        permission.name,
+                                                    )}
+                                                    onChange={(event) =>
+                                                        toggle(
+                                                            [permission.name],
+                                                            event.target
+                                                                .checked,
+                                                        )
+                                                    }
+                                                    className="accent-brand"
+                                                />
+                                                {permission.label}
+                                            </label>
+                                        ))}
+                                    </div>
+                                );
+                            })}
+                        </fieldset>
+                        <InputError message={errors.permissions} />
+
+                        <div className="grid gap-2">
+                            <Label htmlFor="role-customize-reason">
+                                {t('access.roles.reason')}
+                            </Label>
+                            <ReasonTextarea
+                                context="role_change"
+                                id="role-customize-reason"
+                                name="reason"
+                                rows={2}
+                                required
+                                minLength={5}
+                                className={controlClass}
+                            />
+                            <p className="text-muted-foreground text-xs">
+                                {t('access.roles.reason_help')}
+                            </p>
+                            <InputError message={errors.reason} />
+                        </div>
+
+                        <Button
+                            type="submit"
+                            disabled={processing}
+                            className="w-fit"
+                        >
+                            {processing && <Spinner />}
+                            {t('access.roles.customize_submit')}
+                        </Button>
+                    </>
+                )}
+            </Form>
+        </SectionCard>
     );
 }
 

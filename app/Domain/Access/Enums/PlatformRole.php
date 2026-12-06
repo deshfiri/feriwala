@@ -111,7 +111,19 @@ enum PlatformRole: string
          * and an Order Manager granted `delete` on a module with no delete
          * permission does not, in fact, delete anything.
          */
-        foreach ($this->permissions() as $permission) {
+        return self::permissionsRequireTwoFactor($this->permissions());
+    }
+
+    /**
+     * Whether a set of permissions carries a sensitive verb (§32.2), and so
+     * makes a second factor mandatory for whoever holds it. Shared with a
+     * Super-Admin-customised role, whose permissions live in the database.
+     *
+     * @param  iterable<int, string>  $permissions
+     */
+    public static function permissionsRequireTwoFactor(iterable $permissions): bool
+    {
+        foreach ($permissions as $permission) {
             if (Action::tryFrom(Str::after($permission, '.'))?->isSensitive() ?? false) {
                 return true;
             }

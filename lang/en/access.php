@@ -45,6 +45,20 @@ return [
         'archive_title' => 'Archive this role',
         'archive_description' => 'This role can no longer be assigned to anyone once archived. This cannot be undone.',
         'archived_flash' => 'Role archived.',
+
+        // A Super Admin choosing a fixed role's permissions.
+        'customized_pill' => 'Customised',
+        'customize_title' => 'Choose permissions',
+        'customize_description' => 'Tick what this role may do. Everyone holding it gets the change straight away. Deploys keep your choice until you reset it.',
+        'customize_notice' => 'This role\'s permissions were changed by a Super Admin and differ from the platform default.',
+        'customize_submit' => 'Save permissions',
+        'customized' => 'Role permissions saved.',
+        'select_all' => 'Select all',
+        'clear_all' => 'Clear all',
+        'reset' => 'Reset to default',
+        'reset_title' => 'Reset this role to its default permissions?',
+        'reset_description' => 'Every permission you added or removed is undone, and the role follows the platform default again.',
+        'reset_done' => 'Role reset to its default permissions.',
     ],
 
     /*
