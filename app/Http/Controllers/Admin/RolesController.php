@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Admin;
 
 use App\Domain\Access\Actions\ManageCustomRole;
+use App\Domain\Access\Actions\ManageSystemRolePermissions;
 use App\Domain\Access\Enums\PermissionAction;
 use App\Domain\Access\Enums\PermissionModule;
 use App\Domain\Access\Enums\PlatformRole;
@@ -40,7 +41,7 @@ class RolesController extends Controller
         $this->authorizeView($request);
 
         $fixed = collect(PlatformRole::cases())
-            ->map(fn (PlatformRole $role) => $this->summary($role));
+            ->map(fn (PlatformRole $role) => $this->summary($role, $this->systemRole($role)));
 
         $custom = Role::query()
             ->where('guard_name', 'web')
@@ -106,15 +107,19 @@ class RolesController extends Controller
         $canEdit = $actor->can(PermissionCatalogue::name(PermissionModule::Access, PermissionAction::Edit));
 
         if ($platformRole !== null) {
-            $permissionGroups = $platformRole->grantsEverything()
-                ? []
-                : PermissionCatalogue::groupedByModule($platformRole->permissions());
+            $systemRole = $this->systemRole($platformRole);
+            $effective = $systemRole?->effectivePermissionNames() ?? array_values($platformRole->permissions());
+            $canCustomize = $actor->hasRole(PlatformRole::SuperAdmin->value)
+                && ! $platformRole->grantsEverything()
+                && $systemRole !== null;
 
             return Inertia::render('admin/roles/show', [
-                'role' => $this->summary($platformRole),
-                'permissionGroups' => $permissionGroups,
+                'role' => $this->summary($platformRole, $systemRole),
+                'permissionGroups' => $platformRole->grantsEverything() ? [] : PermissionCatalogue::groupedByModule($effective),
                 'holders' => $this->holders($platformRole->value),
-                'can' => ['manage' => false, 'clone' => $canEdit],
+                'editablePermissionGroups' => $canCustomize ? $this->permissionOptions($this->assignablePermissionNames($actor)) : null,
+                'assignedPermissionNames' => $canCustomize ? $effective : null,
+                'can' => ['manage' => false, 'clone' => $canEdit, 'customize' => $canCustomize],
             ]);
         }
 
@@ -130,8 +135,63 @@ class RolesController extends Controller
             'holders' => $this->holders($customRole->name),
             'editablePermissionGroups' => $this->permissionOptions($this->assignablePermissionNames($actor)),
             'assignedPermissionNames' => $customRole->permissions->pluck('name')->values(),
-            'can' => ['manage' => $canManage, 'clone' => $canEdit],
+            'can' => ['manage' => $canManage, 'clone' => $canEdit, 'customize' => false],
         ]);
+    }
+
+    /**
+     * A Super Admin choosing exactly which permissions a fixed role carries.
+     * Everything is decided in {@see ManageSystemRolePermissions}.
+     */
+    public function updatePermissions(Request $request, string $role, ManageSystemRolePermissions $action): RedirectResponse
+    {
+        $actor = $this->actor($request);
+        $platformRole = PlatformRole::tryFrom($role);
+        abort_if($platformRole === null, 404);
+        abort_unless($actor->hasRole(PlatformRole::SuperAdmin->value), 403);
+
+        /** @var array{permissions?: list<string>, reason: string} $validated */
+        $validated = $request->validate([
+            'permissions' => ['array'],
+            'permissions.*' => ['string', Rule::in($this->assignablePermissionNames($actor))],
+            'reason' => ['required', 'string', 'min:5', 'max:1000'],
+        ]);
+
+        try {
+            $action->update($actor, $platformRole, $validated['permissions'] ?? [], $validated['reason']);
+        } catch (InvalidArgumentException $exception) {
+            throw ValidationException::withMessages(['permissions' => $exception->getMessage()]);
+        }
+
+        return redirect()
+            ->route('admin.roles.show', $platformRole->value)
+            ->with('success', __('access.roles.customized'));
+    }
+
+    /**
+     * A Super Admin putting a customised fixed role back to its defaults.
+     */
+    public function resetPermissions(Request $request, string $role, ManageSystemRolePermissions $action): RedirectResponse
+    {
+        $actor = $this->actor($request);
+        $platformRole = PlatformRole::tryFrom($role);
+        abort_if($platformRole === null, 404);
+        abort_unless($actor->hasRole(PlatformRole::SuperAdmin->value), 403);
+
+        /** @var array{reason: string} $validated */
+        $validated = $request->validate([
+            'reason' => ['required', 'string', 'min:5', 'max:1000'],
+        ]);
+
+        try {
+            $action->reset($actor, $platformRole, $validated['reason']);
+        } catch (InvalidArgumentException $exception) {
+            throw ValidationException::withMessages(['reason' => $exception->getMessage()]);
+        }
+
+        return redirect()
+            ->route('admin.roles.show', $platformRole->value)
+            ->with('success', __('access.roles.reset_done'));
     }
 
     public function update(Request $request, string $role, ManageCustomRole $action): RedirectResponse
@@ -228,9 +288,9 @@ class RolesController extends Controller
     /**
      * A fixed {@see PlatformRole} enum case, one entry per role summary.
      *
-     * @return array{key: string, label: string, type: string, is_protected: bool, is_archived: bool, requires_two_factor: bool, permission_count: int, holder_count: int}
+     * @return array{key: string, label: string, type: string, is_protected: bool, is_archived: bool, is_customized: bool, requires_two_factor: bool, permission_count: int, holder_count: int}
      */
-    protected function summary(PlatformRole $role): array
+    protected function summary(PlatformRole $role, ?Role $row): array
     {
         return [
             'key' => $role->value,
@@ -238,14 +298,27 @@ class RolesController extends Controller
             'type' => 'system',
             'is_protected' => $role->grantsEverything(),
             'is_archived' => false,
-            'requires_two_factor' => $role->requiresTwoFactor(),
-            'permission_count' => $role->grantsEverything() ? count(PermissionCatalogue::all()) : count($role->permissions()),
+            'is_customized' => ! $role->grantsEverything() && $row?->permissions_customized_at !== null,
+            'requires_two_factor' => $row?->requiresTwoFactor() ?? $role->requiresTwoFactor(),
+            'permission_count' => $role->grantsEverything()
+                ? count(PermissionCatalogue::all())
+                : count($row?->effectivePermissionNames() ?? $role->permissions()),
             'holder_count' => User::role($role->value)->count(),
         ];
     }
 
+    protected function systemRole(PlatformRole $role): ?Role
+    {
+        return Role::query()
+            ->where('name', $role->value)
+            ->where('guard_name', 'web')
+            ->where('is_system', true)
+            ->whereNull('account_id')
+            ->first();
+    }
+
     /**
-     * @return array{key: string, label: string, type: string, description: ?string, is_protected: bool, is_archived: bool, requires_two_factor: bool, permission_count: int, holder_count: int}
+     * @return array{key: string, label: string, type: string, description: ?string, is_protected: bool, is_archived: bool, is_customized: bool, requires_two_factor: bool, permission_count: int, holder_count: int}
      */
     protected function customSummary(Role $role): array
     {
@@ -256,6 +329,7 @@ class RolesController extends Controller
             'description' => $role->description,
             'is_protected' => false,
             'is_archived' => $role->archived_at !== null,
+            'is_customized' => false,
             'requires_two_factor' => false,
             'permission_count' => $role->permissions->count(),
             'holder_count' => User::role($role->name)->count(),

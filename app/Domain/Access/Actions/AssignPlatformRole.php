@@ -148,13 +148,11 @@ class AssignPlatformRole
      */
     protected function permissionsFor(string $roleName): array
     {
-        $platformRole = PlatformRole::tryFrom($roleName);
+        /** @var Role $role */
+        $role = Role::findByName($roleName);
 
-        if ($platformRole !== null) {
-            return array_values($platformRole->permissions());
-        }
-
-        /** @var list<string> */
-        return Role::findByName($roleName)->permissions->pluck('name')->values()->all();
+        // What the role carries now, so a fixed role a Super Admin customised
+        // is checked against its current permissions, not its defaults.
+        return $role->effectivePermissionNames();
     }
 }

@@ -60,6 +60,8 @@ class RolesAndPermissionsSeeder extends Seeder
 
     protected function seedRoles(): void
     {
+        $customized = 0;
+
         foreach (PlatformRole::cases() as $platformRole) {
             /** @var Role $role */
             $role = Role::findOrCreate($platformRole->value, 'web');
@@ -71,11 +73,19 @@ class RolesAndPermissionsSeeder extends Seeder
             // permissions above.
             $role->forceFill(['account_id' => null, 'is_system' => true])->save();
 
+            // A Super Admin has chosen this role's permissions by hand
+            // (ManageSystemRolePermissions): a deploy must not undo that.
+            if ($role->getAttribute('permissions_customized_at') !== null) {
+                $customized++;
+
+                continue;
+            }
+
             // syncPermissions rather than givePermissionTo, so a grant removed
             // from the catalogue is actually revoked on the next seed.
             $role->syncPermissions($platformRole->permissions());
         }
 
-        $this->command->info(sprintf('Roles: %d seeded.', count(PlatformRole::cases())));
+        $this->command->info(sprintf('Roles: %d seeded, %d customised by a Super Admin and left as they are.', count(PlatformRole::cases()) - $customized, $customized));
     }
 }

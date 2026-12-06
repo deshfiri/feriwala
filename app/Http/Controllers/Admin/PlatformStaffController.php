@@ -329,7 +329,7 @@ class PlatformStaffController extends Controller
             'email' => $user->email,
             'mobile' => $user->mobile,
             'role_label' => $roleLabel,
-            'requires_two_factor' => $role?->requiresTwoFactor() ?? false,
+            'requires_two_factor' => $user->requiresTwoFactorAuthentication(),
             'two_factor_enabled' => $user->hasEnabledTwoFactorAuthentication(),
             'identity_status' => $user->identity_status->value,
             'identity_status_label' => $user->identity_status->label(),
