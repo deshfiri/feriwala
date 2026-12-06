@@ -31,6 +31,9 @@ class StorefrontPasswordReset extends Notification implements ShouldQueue
         public readonly Locale $language,
         /** Unique per request, so a second reset link is a second SMS. */
         public readonly string $requestId,
+        /** The shop's owner, who pays for the SMS like the shop's other SMS (D53). */
+        public readonly ?int $businessAccountId = null,
+        public readonly ?int $websiteId = null,
     ) {}
 
     /**
@@ -47,6 +50,8 @@ class StorefrontPasswordReset extends Notification implements ShouldQueue
         $line = fn (string $key, array $replace = []): string => (string) __('website.storefront_messages.reset.'.$key, ['shop' => $this->shop, ...$replace], $lang);
 
         return (new MailMessage)
+            // In the shop's name only: no Banij header or footer (D53).
+            ->markdown('mail.storefront', ['shop' => $this->shop])
             ->from((string) config('mail.from.address'), $this->shop)
             ->subject($line('subject'))
             ->greeting($this->name !== null && $this->name !== '' ? $line('greeting', ['name' => $this->name]) : $line('greeting_plain'))
@@ -74,5 +79,20 @@ class StorefrontPasswordReset extends Notification implements ShouldQueue
     public function smsDedupeKey(): string
     {
         return SmsEvent::StorefrontPasswordReset->value.'|'.$this->requestId;
+    }
+
+    /**
+     * Who pays for the SMS: the website's owner (read by SmsChannel). A
+     * message queued before this existed has nobody to charge.
+     *
+     * @return array{business_account_id: int, website_id: int}|null
+     */
+    public function smsBilling(): ?array
+    {
+        if (! isset($this->businessAccountId, $this->websiteId)) {
+            return null;
+        }
+
+        return ['business_account_id' => $this->businessAccountId, 'website_id' => $this->websiteId];
     }
 }

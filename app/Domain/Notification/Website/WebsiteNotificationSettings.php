@@ -4,6 +4,7 @@ namespace App\Domain\Notification\Website;
 
 use App\Domain\Audit\Actions\RecordAuditLog;
 use App\Domain\Audit\Data\AuditEntry;
+use App\Domain\Notification\Enums\SmsEvent;
 use App\Domain\Notification\Enums\WebsiteNotificationEvent;
 use App\Domain\Notification\Models\SmsMessageRecord;
 use App\Domain\Website\Models\Website;
@@ -80,7 +81,40 @@ class WebsiteNotificationSettings
             'sms_price' => app(SmsPricing::class)->perSms()->jsonSerialize(),
             'owed' => ['count' => $owed->count(), 'amount' => $sum($owed)->jsonSerialize()],
             'this_month' => ['count' => $month->count(), 'amount' => $sum($month)->jsonSerialize()],
+            'history' => $this->history($website),
         ];
+    }
+
+    /**
+     * The website's latest charged SMS, one line each: paid from the wallet or
+     * still waiting for money (D42, D53).
+     *
+     * @return list<array{id: int, kind: string, recipient: string, sent_at: string|null, segments: int, amount: array<string, mixed>, status: string}>
+     */
+    public function history(Website $website, int $limit = 15): array
+    {
+        $kinds = [
+            SmsEvent::WebsiteOrderUpdate->value => 'order_update',
+            SmsEvent::StorefrontCustomerVerification->value => 'customer_code',
+            SmsEvent::StorefrontPasswordReset->value => 'password_reset',
+        ];
+
+        return array_values(SmsMessageRecord::query()
+            ->where('website_id', $website->id)
+            ->whereIn('charge_status', [RecordSmsCharge::PENDING, RecordSmsCharge::COLLECTED])
+            ->orderByDesc('id')
+            ->limit($limit)
+            ->get(['id', 'event', 'recipient', 'sent_at', 'segments', 'charge_amount', 'charge_status'])
+            ->map(fn (SmsMessageRecord $sms) => [
+                'id' => $sms->id,
+                'kind' => $kinds[$sms->event] ?? 'other',
+                'recipient' => (string) $sms->recipient,
+                'sent_at' => $sms->sent_at?->toIso8601String(),
+                'segments' => (int) $sms->segments,
+                'amount' => Money::fromDecimal((string) ($sms->charge_amount ?? '0'), Currency::BDT)->jsonSerialize(),
+                'status' => $sms->charge_status === RecordSmsCharge::COLLECTED ? 'paid' : 'pending',
+            ])
+            ->all());
     }
 
     public function wants(Website $website, string $channel, WebsiteNotificationEvent $event): bool

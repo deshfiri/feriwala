@@ -38,6 +38,18 @@ export default function CustomerShow({ customer }: Props) {
                         label={t('orders.customers.stats.total')}
                         value={count(customer.stats.total)}
                     />
+                    {customer.total_spent && (
+                        <StatCard
+                            size="compact"
+                            label={t('orders.customers.stats.spent')}
+                            value={
+                                <MoneyAmount
+                                    amount={customer.total_spent}
+                                    direction="neutral"
+                                />
+                            }
+                        />
+                    )}
                     <StatCard
                         size="compact"
                         tone="success"
@@ -81,6 +93,51 @@ export default function CustomerShow({ customer }: Props) {
                             >
                                 {customer.store}
                             </DetailItem>
+                            {customer.kind === 'website' && (
+                                <>
+                                    <DetailItem
+                                        label={t(
+                                            'orders.customers.columns.registered',
+                                        )}
+                                    >
+                                        {customer.registered_at
+                                            ? new Date(
+                                                  customer.registered_at,
+                                              ).toLocaleDateString(locale)
+                                            : t('orders.customers.guest')}
+                                    </DetailItem>
+                                    <DetailItem
+                                        label={t('orders.customers.verified')}
+                                    >
+                                        <div className="flex flex-wrap gap-1.5">
+                                            <StatusPill
+                                                tone={
+                                                    customer.mobile_verified
+                                                        ? 'success'
+                                                        : 'neutral'
+                                                }
+                                                label={t(
+                                                    customer.mobile_verified
+                                                        ? 'orders.customers.mobile_verified'
+                                                        : 'orders.customers.mobile_unverified',
+                                                )}
+                                            />
+                                            <StatusPill
+                                                tone={
+                                                    customer.email_verified
+                                                        ? 'success'
+                                                        : 'neutral'
+                                                }
+                                                label={t(
+                                                    customer.email_verified
+                                                        ? 'orders.customers.email_verified'
+                                                        : 'orders.customers.email_unverified',
+                                                )}
+                                            />
+                                        </div>
+                                    </DetailItem>
+                                </>
+                            )}
                         </DetailList>
                         <p className="text-muted-foreground mt-3 text-xs">
                             {t('orders.customers.separate_note')}
