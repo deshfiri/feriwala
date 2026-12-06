@@ -4,9 +4,12 @@ namespace App\Http\Controllers;
 
 use App\Concerns\ResolvesBusinessAccount;
 use App\Domain\Account\Actions\ActivateAccount;
+use App\Domain\Account\Enums\AccountPermission;
 use App\Domain\Account\Enums\AccountStatus;
 use App\Domain\Account\Models\BusinessAccount;
 use App\Domain\Billing\Queries\AccountSpendSummary;
+use App\Domain\Reporting\Data\DashboardFilters;
+use App\Domain\Reporting\Queries\PartnerOverview;
 use App\Domain\Wallet\Models\Wallet;
 use App\Http\Controllers\Erp\WalletController;
 use App\Models\User;
@@ -14,6 +17,7 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
 use Inertia\Inertia;
 use Inertia\Response;
+use Throwable;
 
 /**
  * The business ERP's home screen (§33.3).
@@ -40,9 +44,15 @@ class DashboardController extends Controller
 {
     use ResolvesBusinessAccount;
 
-    public function __invoke(Request $request, AccountSpendSummary $spend): Response
+    public function __invoke(Request $request, AccountSpendSummary $spend, PartnerOverview $overview): Response
     {
         $account = $this->businessAccountFor($request);
+
+        // The business overview below the fold: always this business only.
+        $filters = DashboardFilters::forAccount($request, $account);
+        $role = $request->user('web')?->accountRole();
+        $viewsOrders = $role?->hasPermission(AccountPermission::ViewOrders) ?? false;
+        $managesSupport = $role?->hasPermission(AccountPermission::ManageSupport) ?? false;
 
         return Inertia::render('dashboard', [
             'greeting' => $this->greeting($request->user('web')),
@@ -56,7 +66,37 @@ class DashboardController extends Controller
              * the whole screen.
              */
             'spend' => Inertia::defer(fn () => $spend->forAccount($account)),
+
+            /*
+             * The whole business at a glance, like the admin's dashboard but
+             * only ever this account: one set of filters, each block loaded on
+             * its own so a slow or failing one never holds up the rest.
+             */
+            'filters' => $filters->toArray(),
+            'websiteOptions' => $viewsOrders ? $overview->websiteOptions($account) : [],
+            'kpis' => Inertia::defer(fn () => $this->safely(fn () => $overview->kpis($filters, $viewsOrders)), 'overview'),
+            'charts' => Inertia::defer(fn () => $this->safely(fn () => $overview->charts($filters, $viewsOrders)), 'overview'),
+            'panels' => Inertia::defer(fn () => $overview->panels($filters, $viewsOrders, $managesSupport, fn (callable $widget) => $this->safely($widget)), 'panels'),
+            'lists' => Inertia::defer(fn () => $this->safely(fn () => $overview->lists($filters, $viewsOrders)), 'lists'),
+            'generatedAt' => $overview->generatedAt(),
         ]);
+    }
+
+    /**
+     * Run one widget; if it fails, report it and send an error state instead.
+     *
+     * @param  callable(): array<string, mixed>  $widget
+     * @return array<string, mixed>
+     */
+    protected function safely(callable $widget): array
+    {
+        try {
+            return $widget();
+        } catch (Throwable $exception) {
+            report($exception);
+
+            return ['error' => true];
+        }
     }
 
     /**

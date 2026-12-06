@@ -1,9 +1,10 @@
 import type { LucideIcon } from 'lucide-react';
 import { cn } from '@/lib/utils';
-import { statusIcons, statusToneClasses, type StatusTone } from '@/lib/status';
+import { statusToneClasses, type StatusTone } from '@/lib/status';
 
 /**
- * A status indicator carrying colour, icon, and label together.
+ * A status tag: a dot in the tone's colour and the label, on a soft rounded tag
+ * that matches the rest of the UI.
  *
  * The label is required on purpose. A bare coloured dot forces the reader to
  * remember what each colour means, and fails outright for a colour-blind user
@@ -21,18 +22,30 @@ export default function StatusPill({
     icon?: LucideIcon;
     className?: string;
 }) {
-    const Icon = icon ?? statusIcons[tone];
+    const Icon = icon;
 
     return (
         <span
             className={cn(
-                'inline-flex w-fit items-center gap-1 rounded-full border py-0.5 pr-2 pl-1.5',
+                'inline-flex w-fit items-center gap-1.5 rounded-md border px-2 py-0.5',
                 'text-xs font-medium whitespace-nowrap',
                 statusToneClasses[tone],
                 className,
             )}
         >
-            <Icon aria-hidden="true" className="size-3 shrink-0" />
+            {/*
+             * A dot in the tone's own colour; the label is what carries the
+             * meaning, so colour is never the only signal (§33.9). A caller
+             * that passes its own icon keeps it.
+             */}
+            {Icon ? (
+                <Icon aria-hidden="true" className="size-3 shrink-0" />
+            ) : (
+                <span
+                    aria-hidden="true"
+                    className="size-1.5 shrink-0 rounded-full bg-current"
+                />
+            )}
             {label}
         </span>
     );
