@@ -47,6 +47,21 @@ return [
         'saved' => 'নোটিফিকেশন সেটিং সংরক্ষণ হয়েছে।',
         'owed' => 'বাকি SMS চার্জ: :countটি SMS, :amount — ওয়ালেটে পরের টাকা আসলে কাটা হবে।',
         'charged_month' => 'এই মাসে SMS: :countটি, :amount',
+        // Customer codes are always sent and charged to the shop (D53).
+        'mandatory' => 'গ্রাহকের সাইন-আপ ও পাসওয়ার্ড রিসেটের কোড সবসময় SMS-এ যায়, ওয়ালেট খালি থাকলেও, এবং অন্য SMS-এর মতোই চার্জ হয়। এগুলো বন্ধ করা যায় না।',
+        'history' => [
+            'title' => 'সাম্প্রতিক SMS চার্জ',
+            'empty' => 'এখনও কোনো SMS চার্জ হয়নি।',
+            'parts' => ':countটি SMS অংশ',
+            'paid' => 'পরিশোধিত',
+            'pending' => 'ব্যালেন্সের অপেক্ষায়',
+            'kinds' => [
+                'order_update' => 'অর্ডারের আপডেট',
+                'customer_code' => 'গ্রাহকের কোড',
+                'password_reset' => 'পাসওয়ার্ড রিসেট',
+                'other' => 'SMS',
+            ],
+        ],
         'events' => [
             'order_confirmed' => 'অর্ডার নিশ্চিত',
             'payment_received' => 'পেমেন্ট পাওয়া গেছে',

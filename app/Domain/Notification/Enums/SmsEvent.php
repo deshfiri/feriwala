@@ -28,6 +28,9 @@ enum SmsEvent: string
     case CodConfirmation = 'cod_confirmation';
     case StorefrontPasswordReset = 'storefront_password_reset';
 
+    /** A website's customer proving their number with a code — charged to the shop owner (D53). */
+    case StorefrontCustomerVerification = 'storefront_customer_verification';
+
     /** A website telling its customer where their order stands — charged to the shop owner (D42). */
     case WebsiteOrderUpdate = 'website_order_update';
 
@@ -40,7 +43,8 @@ enum SmsEvent: string
         return match ($this) {
             self::MobileVerification,
             self::SupplierMobileVerification,
-            self::CodConfirmation => true,
+            self::CodConfirmation,
+            self::StorefrontCustomerVerification => true,
             default => false,
         };
     }

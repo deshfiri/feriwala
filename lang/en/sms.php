@@ -65,6 +65,7 @@ return [
         'mobile_verification' => 'Your Banij verification code is :code. It expires in 5 minutes. Do not share it with anyone.',
         'cod_confirmation' => 'Your code to confirm order :reference is :code. It expires in 5 minutes. Do not share it with anyone.',
         'storefront_password_reset' => ':shop: reset your password here: :url (valid :minutes minutes). Ignore this if you did not ask.',
+        'storefront_customer_verification' => ':shop: your code is :code. It expires in :minutes minutes. Do not share it.',
         'kyc_deadline_missed' => 'Your Banij verification deadline has passed. Send your documents to restore your account.',
         'account_activated' => 'Your Banij account is now active. You can sign in and start trading.',
         'payment_received' => 'Banij received your payment of :amount. Reference :reference.',
@@ -111,6 +112,10 @@ return [
         'storefront_password_reset' => [
             'title' => 'Website password reset link',
             'description' => 'The link a partner website\'s customer opens to choose a new password, when they ask by mobile number.',
+        ],
+        'storefront_customer_verification' => [
+            'title' => 'Website account verification code',
+            'description' => 'The one-time code a partner website\'s customer enters to prove their mobile number when opening or using their account. Charged to the shop owner\'s wallet.',
         ],
     ],
 

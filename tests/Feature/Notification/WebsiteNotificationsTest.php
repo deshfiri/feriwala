@@ -8,6 +8,7 @@ use App\Domain\Notification\Enums\SmsStatus;
 use App\Domain\Notification\Enums\WebsiteNotificationEvent;
 use App\Domain\Notification\MailSettings;
 use App\Domain\Notification\Models\SmsMessageRecord;
+use App\Domain\Notification\Website\CollectSmsCharges;
 use App\Domain\Notification\Website\SendWebsiteOrderNotification;
 use App\Domain\Notification\Website\SmsPricing;
 use App\Domain\Notification\Website\WebsiteNotificationSettings;
@@ -21,18 +22,22 @@ use App\Domain\Wallet\Models\LedgerEntry;
 use App\Domain\Wallet\Models\Wallet;
 use App\Domain\Wallet\Models\WalletTransaction;
 use App\Domain\Wallet\WalletService;
+use App\Domain\Website\Customers\CustomerVerificationCodes;
 use App\Domain\Website\Models\Website;
 use App\Domain\Website\Models\WebsiteCustomer;
 use App\Domain\Website\WebsiteAddresses;
 use App\Integrations\Sms\Contracts\SmsProvider;
 use App\Integrations\Sms\Data\SmsMessage;
 use App\Integrations\Sms\Data\SmsResult;
+use App\Notifications\Website\StorefrontPasswordReset;
+use App\Support\Localization\Locale;
 use App\Support\Localization\MobileNumber;
 use App\Support\Money\Currency;
 use App\Support\Money\Money;
 use App\Support\StatusHistory\StatusChange;
 use Database\Seeders\RolesAndPermissionsSeeder;
 use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\Notification;
 use Illuminate\Support\Str;
 
 /**
@@ -226,6 +231,83 @@ it('takes as many of the oldest charges as the money covers, and leaves the rest
     app(WalletService::class)->credit($wallet, LedgerTransactionType::TopUpCredit, Money::fromDecimal('5.00', Currency::BDT), new PostingContext(source: 'test', description: 'Top-up'));
     expect(SmsMessageRecord::query()->where('charge_status', 'pending')->count())->toBe(0)
         ->and(notifyBalance())->toBe('4.00');
+});
+
+it('always sends a customer\'s code, even with an empty wallet and the shop\'s SMS off, charges the shop and lists it', function () {
+    $this->pricing->set($this->account->owner, Money::fromDecimal('0.50', Currency::BDT));
+    $wallet = websiteTestWallet($this->account, '0.00');
+    notifySms(false);
+
+    $codes = app(CustomerVerificationCodes::class);
+    $codes->send($this->website, 'mobile', '+8801712345678', Locale::English);
+    $this->travel(2)->minutes();
+    $codes->send($this->website, 'mobile', '+8801712345678', Locale::English);
+
+    // Both went, nothing could be taken yet: owed, one line each.
+    $sms = SmsMessageRecord::query()->orderBy('id')->get();
+    expect($this->sent)->toHaveCount(2)
+        ->and($this->sent[0]->body)->toContain('Nasrin Fashion')
+        ->and($sms->pluck('event')->unique()->all())->toBe(['storefront_customer_verification'])
+        ->and($sms->pluck('charge_status')->all())->toBe(['pending', 'pending'])
+        ->and(notifyBalance())->toBe('0.00');
+
+    $shown = app(WebsiteNotificationSettings::class)->present($this->website);
+    expect($shown['owed'])->toBe(['count' => 2, 'amount' => Money::fromDecimal('1.00', Currency::BDT)->jsonSerialize()])
+        ->and($shown['history'])->toHaveCount(2)
+        ->and($shown['history'][0]['kind'])->toBe('customer_code')
+        ->and($shown['history'][0]['status'])->toBe('pending');
+
+    // Money arrives: both are taken together, once, and the list says so.
+    app(WalletService::class)->credit($wallet, LedgerTransactionType::TopUpCredit, Money::fromDecimal('10.00', Currency::BDT), new PostingContext(source: 'test', description: 'Top-up'));
+    app(CollectSmsCharges::class)->sweep();
+
+    expect(notifyBalance())->toBe('9.00')
+        ->and(LedgerEntry::query()->where('type', LedgerTransactionType::SmsChargeDebit->value)->distinct()->count('wallet_transaction_id'))->toBe(1)
+        ->and(collect(app(WebsiteNotificationSettings::class)->present($this->website)['history'])->pluck('status')->all())->toBe(['paid', 'paid']);
+
+    // With money in the wallet, the next code is paid for at once.
+    $this->travel(2)->minutes();
+    $codes->send($this->website, 'mobile', '+8801712345678', Locale::English);
+    expect(SmsMessageRecord::query()->latest('id')->first()->charge_status)->toBe('collected')
+        ->and(notifyBalance())->toBe('8.50');
+});
+
+it('charges the shop for a password-reset SMS from an older storefront too', function () {
+    $this->pricing->set($this->account->owner, Money::fromDecimal('0.50', Currency::BDT));
+    websiteTestWallet($this->account, '5.00');
+
+    Notification::route('sms', '+8801712345678')->notify(new StorefrontPasswordReset(
+        channel: 'sms', shop: 'Nasrin Fashion', url: 'https://shop.test/reset', minutes: 60, name: null,
+        language: Locale::English, requestId: (string) Str::uuid(),
+        businessAccountId: $this->account->id, websiteId: $this->website->id,
+    ));
+
+    $sms = SmsMessageRecord::query()->sole();
+    expect($sms->website_id)->toBe($this->website->id)
+        ->and($sms->charge_status)->toBe('collected')
+        ->and(notifyBalance())->toBe('4.50');
+});
+
+it('writes every email to a website\'s customer in the shop\'s name, never Banij\'s', function () {
+    config(['app.name' => 'Banij']);
+    websiteTestWallet($this->account, '100.00');
+
+    notifyMoment('order_dispatched');
+    $codes = app(CustomerVerificationCodes::class);
+    $codes->send($this->website, 'email', 'ayesha@example.test', Locale::English);
+    Notification::route('mail', 'ayesha@example.test')->notify(new StorefrontPasswordReset(
+        channel: 'mail', shop: 'Nasrin Fashion', url: 'https://shop.test/reset', minutes: 60, name: null,
+        language: Locale::English, requestId: (string) Str::uuid(),
+    ));
+
+    expect(sentMails())->toHaveCount(3);
+
+    foreach (sentMails() as $mail) {
+        $message = $mail->getOriginalMessage();
+        expect($message->getFrom()[0]->getName())->toBe('Nasrin Fashion')
+            ->and($message->getHtmlBody())->toContain('Nasrin Fashion')->not->toContain('Banij')
+            ->and($message->getTextBody())->toContain('© '.date('Y').' Nasrin Fashion')->not->toContain('Banij');
+    }
 });
 
 it('charges nothing for an SMS the provider refused', function () {

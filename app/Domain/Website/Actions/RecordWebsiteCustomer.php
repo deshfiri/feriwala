@@ -22,6 +22,13 @@ use Illuminate\Database\UniqueConstraintViolationException;
  *
  * Concurrent first orders from one number meet at the unique index; the loser
  * reads the winner's row.
+ *
+ * Accounts (D53): `is_guest` false marks the customer registered on this
+ * website. A number or email the customer proved with a code is recorded as
+ * verified ({@see self::confirm()}), and only then do their earlier guest orders
+ * come into the account. A proven number also lets the submission set the name
+ * and email of the record it owns. Everything stays per website: the same
+ * number or email on another partner's shop is another customer.
  */
 class RecordWebsiteCustomer
 {
@@ -50,8 +57,10 @@ class RecordWebsiteCustomer
                 'mobile' => $details->mobile,
                 'name' => $details->name,
                 'email' => $details->email,
+                'email_normalized' => WebsiteCustomer::normaliseEmail($details->email),
                 'storefront_customer_reference' => $reference,
                 'is_guest' => $details->isGuest,
+                'registered_at' => $details->isGuest ? null : CarbonImmutable::now(),
             ]));
         } catch (UniqueConstraintViolationException $exception) {
             $existing = $this->byMobile($website, $details->mobile);
@@ -93,6 +102,21 @@ class RecordWebsiteCustomer
 
         if (array_key_exists('email', $changes)) {
             $attributes['email'] = $changes['email'];
+            $attributes['email_normalized'] = WebsiteCustomer::normaliseEmail($changes['email']);
+
+            // A different email is not the one they proved.
+            if ($attributes['email_normalized'] !== $customer->email_normalized) {
+                $attributes['email_verified_at'] = null;
+            }
+        }
+
+        // A different number is not the one they proved.
+        if (isset($changes['mobile']) && $changes['mobile'] !== $customer->mobile) {
+            $attributes['mobile_verified_at'] = null;
+        }
+
+        if (($changes['is_guest'] ?? null) === false && $customer->registered_at === null) {
+            $attributes['registered_at'] = CarbonImmutable::now();
         }
 
         if (array_key_exists('reference', $changes)) {
@@ -106,6 +130,70 @@ class RecordWebsiteCustomer
         }
 
         return $customer;
+    }
+
+    /**
+     * The customer proved they own their number (`mobile`) or email (`email`)
+     * with a code: recorded as verified, which brings their earlier guest orders
+     * on this website into the account. A proven email belongs to one account
+     * per website.
+     *
+     * @param  'mobile'|'email'  $channel
+     *
+     * @throws WebsiteCustomerRefused
+     */
+    public function confirm(WebsiteCustomer $customer, string $channel): WebsiteCustomer
+    {
+        $column = $channel === 'email' ? 'email_verified_at' : 'mobile_verified_at';
+
+        if ($channel === 'email') {
+            if ($customer->email_normalized === null) {
+                throw WebsiteCustomerRefused::verificationFailed();
+            }
+
+            $taken = WebsiteCustomer::query()
+                ->where('website_id', $customer->website_id)
+                ->where('email_normalized', $customer->email_normalized)
+                ->whereNotNull('email_verified_at')
+                ->whereKeyNot($customer->id)
+                ->exists();
+
+            if ($taken) {
+                throw WebsiteCustomerRefused::emailTaken();
+            }
+        }
+
+        try {
+            $this->database->transaction(fn () => $customer->forceFill([$column => CarbonImmutable::now()])->save());
+        } catch (UniqueConstraintViolationException) {
+            throw WebsiteCustomerRefused::emailTaken();
+        }
+
+        return $customer;
+    }
+
+    /**
+     * The number's owner, proven by a code, opening or updating their account
+     * from a submission: unlike an unproven one, it may set the name and email
+     * of the record their number owns.
+     */
+    public function claim(Website $website, WebsiteCustomerDetails $details): WebsiteCustomer
+    {
+        $customer = $this->findOrRecord($website, $details);
+        $changes = ['name' => $details->name, 'is_guest' => $details->isGuest ? $customer->is_guest : false];
+
+        if ($details->email !== null) {
+            $changes['email'] = $details->email;
+        }
+
+        // The account's own reference replaces whatever an earlier guest checkout left.
+        if ($details->reference !== null && $details->reference !== $customer->storefront_customer_reference) {
+            $changes['reference'] = $details->reference;
+        }
+
+        $this->update($customer, $changes);
+
+        return $this->confirm($customer->refresh(), 'mobile');
     }
 
     /**
@@ -143,6 +231,10 @@ class RecordWebsiteCustomer
 
         if ($customer->is_guest && ! $details->isGuest) {
             $changes['is_guest'] = false;
+        }
+
+        if (! $details->isGuest && $customer->registered_at === null) {
+            $changes['registered_at'] = CarbonImmutable::now();
         }
 
         if ($changes !== []) {

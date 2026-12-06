@@ -64,6 +64,7 @@ return [
         'mobile_verification' => 'আপনার Banij কোড :code। ৫ মিনিটে মেয়াদ শেষ। কাউকে জানাবেন না।',
         'cod_confirmation' => ':reference অর্ডার নিশ্চিত করার কোড :code। ৫ মিনিটে মেয়াদ শেষ। কাউকে জানাবেন না।',
         'storefront_password_reset' => ':shop: পাসওয়ার্ড রিসেট করুন: :url (:minutes মিনিট বৈধ)। আপনি না চাইলে উপেক্ষা করুন।',
+        'storefront_customer_verification' => ':shop: আপনার কোড :code। :minutes মিনিট বৈধ। কাউকে জানাবেন না।',
         'kyc_deadline_missed' => 'কেওয়াইসির সময়সীমা শেষ। অ্যাকাউন্ট ফিরে পেতে কাগজপত্র পাঠান।',
         'account_activated' => 'আপনার Banij অ্যাকাউন্ট সক্রিয় হয়েছে।',
         'payment_received' => 'Banij আপনার :amount পেমেন্ট পেয়েছে। রেফারেন্স :reference।',
@@ -106,6 +107,10 @@ return [
         'storefront_password_reset' => [
             'title' => 'ওয়েবসাইটের পাসওয়ার্ড রিসেট লিংক',
             'description' => 'পার্টনার ওয়েবসাইটের গ্রাহক মোবাইল নম্বর দিয়ে চাইলে নতুন পাসওয়ার্ড বেছে নেওয়ার লিংক।',
+        ],
+        'storefront_customer_verification' => [
+            'title' => 'ওয়েবসাইট অ্যাকাউন্ট যাচাইয়ের কোড',
+            'description' => 'পার্টনার ওয়েবসাইটের গ্রাহক অ্যাকাউন্ট খোলা বা ব্যবহারের সময় মোবাইল নম্বর প্রমাণ করতে যে এককালীন কোড দেন। খরচ দোকান মালিকের ওয়ালেট থেকে কাটা হয়।',
         ],
     ],
 

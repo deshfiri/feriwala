@@ -25,8 +25,9 @@ it('keeps the same phone number in two stores as two customers', function () {
 
     expect(ExternalCustomer::query()->count())->toBe(2);
 
+    // External stores' customers have no accounts here: they show under everyone (D53).
     $this->actingAs($this->owner)
-        ->get(route('customers.index'))
+        ->get(route('customers.index', ['audience' => 'all']))
         ->assertOk()
         ->assertInertia(fn (Assert $page) => $page
             ->component('customers/index')
