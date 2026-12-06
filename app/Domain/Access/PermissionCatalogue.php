@@ -340,6 +340,13 @@ class PermissionCatalogue
                 Action::View, Action::Inspect, Action::AssignLiability, Action::Finalize, Action::Dispatch,
                 Action::ViewSelf, Action::RequestDelivery,
             ],
+
+            // Partner support tickets. `create` writes replies and internal notes,
+            // `edit` changes status and priority, `assign` routes tickets and sees
+            // every one, `manage_settings` runs departments and categories.
+            Module::Support->value => [
+                Action::View, Action::Create, Action::Edit, Action::Assign, Action::ManageSettings,
+            ],
         ];
     }
 

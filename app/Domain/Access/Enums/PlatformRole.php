@@ -243,6 +243,7 @@ enum PlatformRole: string
 
                 Module::ProductSupplier->value => [Action::View, Action::Create, Action::Edit],
                 Module::ContentLibrary->value => [Action::View, Action::Create, Action::Edit, Action::Delete],
+                Module::Support->value => [Action::View, Action::Create, Action::Edit, Action::Assign, Action::ManageSettings],
             ],
 
             self::ContentManager => [
@@ -294,6 +295,7 @@ enum PlatformRole: string
             ],
 
             self::InventoryManager => [
+                Module::Support->value => [Action::View, Action::Create, Action::Edit],
                 Module::Inventory->value => [Action::View, Action::Edit, Action::Approve, Action::Export],
                 Module::Catalog->value => [Action::View],
                 Module::Fulfillment->value => [Action::View],
@@ -308,6 +310,7 @@ enum PlatformRole: string
             ],
 
             self::OrderManager => [
+                Module::Support->value => [Action::View, Action::Create, Action::Edit],
                 Module::Order->value => [...$manage, ...$review, Action::Archive, Action::ManageSettings],
                 Module::FraudProtection->value => [Action::View, Action::Edit],
                 Module::ReturnCase->value => [
@@ -343,6 +346,7 @@ enum PlatformRole: string
             // payout is a separate role so the person who books an amount is not
             // the person who pays it out.
             self::FinanceManager => [
+                Module::Support->value => [Action::View, Action::Create, Action::Edit],
                 // The money of a case (D35): charges, refunds and who bears a loss.
                 Module::ReturnCase->value => [Action::View, Action::Refund, Action::Export],
                 Module::Exchange->value => [Action::View],
@@ -375,6 +379,7 @@ enum PlatformRole: string
             ],
 
             self::PaymentManager => [
+                Module::Support->value => [Action::View, Action::Create, Action::Edit],
                 Module::Payment->value => [
                     Action::View, Action::Create, Action::Verify, Action::Export,
                     ...$review, Action::ManageSettings, Action::ManageIntegrations,
@@ -413,6 +418,7 @@ enum PlatformRole: string
             ],
 
             self::SystemAdministrator => [
+                Module::Support->value => [Action::View, Action::Create, Action::Edit, Action::Assign],
                 Module::System->value => [Action::View, Action::ManageSettings, Action::ManageIntegrations],
                 Module::Integration->value => [Action::View, Action::ManageIntegrations, Action::ManageSettings],
                 Module::Access->value => [...$manage, Action::ManageSettings, Action::ManageStaff],

@@ -72,6 +72,9 @@ class EnsureBusinessAccountIsActivated
          */
         'locations.',
 
+        // Support tickets with Banij: a partner still onboarding needs help most.
+        'support.',
+
         ...self::PENDING_ROUTE_PREFIXES,
     ];
 
@@ -85,9 +88,7 @@ class EnsureBusinessAccountIsActivated
      *
      * @var array<int, string>
      */
-    public const PENDING_ROUTE_PREFIXES = [
-        'support.',         // not built — Phase 8
-    ];
+    public const PENDING_ROUTE_PREFIXES = [];
 
     public function __construct(
         protected HomeRoute $home,

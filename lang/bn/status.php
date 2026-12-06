@@ -524,4 +524,17 @@ return [
         'failed' => 'রিফান্ড ব্যর্থ',
         'manual_review' => 'হাতে নিষ্পত্তি দরকার',
     ],
+    'support_ticket' => [
+        'open' => 'খোলা',
+        'in_progress' => 'কাজ চলছে',
+        'awaiting_reply' => 'আপনার উত্তরের অপেক্ষায়',
+        'resolved' => 'সমাধান হয়েছে',
+        'closed' => 'বন্ধ',
+    ],
+    'support_priority' => [
+        'low' => 'কম',
+        'normal' => 'সাধারণ',
+        'high' => 'বেশি',
+        'urgent' => 'জরুরি',
+    ],
 ];

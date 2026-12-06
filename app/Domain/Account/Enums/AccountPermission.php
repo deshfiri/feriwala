@@ -44,4 +44,10 @@ enum AccountPermission: string
      * Read the business's orders and customers, from every source (D29).
      */
     case ViewOrders = 'order:view';
+
+    /**
+     * Open, follow, reply to, close and reopen the business's support tickets
+     * with Banij. The owner's and a manager's by default.
+     */
+    case ManageSupport = 'support:manage';
 }

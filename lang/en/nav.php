@@ -3,6 +3,9 @@
 return [
     'store_orders' => 'Store Orders',
     'cases' => 'Returns, Exchanges & Damages',
+    'support' => 'Support',
+    'support_tickets' => 'Support tickets',
+    'support_settings' => 'Support settings',
     'returns_exchanges' => 'Returns & Exchanges',
     'my_damages' => 'My Damages',
     /*
