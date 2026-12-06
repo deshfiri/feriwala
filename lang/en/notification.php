@@ -15,6 +15,16 @@ return [
      * words say what to do, this line only says what happened.
      */
     'events' => [
+        'support.ticket.opened' => ['title' => 'New support ticket', 'description' => 'A partner opened a ticket for your team.'],
+        'support.ticket.received' => ['title' => 'Support ticket received', 'description' => 'We have your ticket and will reply here.'],
+        'support.ticket.partner_replied' => ['title' => 'Partner replied', 'description' => 'There is a new reply on a support ticket.'],
+        'support.ticket.agent_replied' => ['title' => 'Banij support replied', 'description' => 'There is a new reply on your support ticket.'],
+        'support.ticket.awaiting_reply' => ['title' => 'Support needs your reply', 'description' => 'Banij support asked for more information on your ticket.'],
+        'support.ticket.resolved' => ['title' => 'Support ticket resolved', 'description' => 'Your ticket was resolved. Reopen it if the problem is not fixed.'],
+        'support.ticket.closed' => ['title' => 'Support ticket closed', 'description' => 'Your support ticket was closed.'],
+        'support.ticket.closed_by_partner' => ['title' => 'Support ticket closed', 'description' => 'The support ticket was closed.'],
+        'support.ticket.reopened' => ['title' => 'Support ticket reopened', 'description' => 'A support ticket was reopened and needs attention.'],
+        'support.ticket.assigned' => ['title' => 'Support ticket assigned', 'description' => 'A support ticket is now with you or your team.'],
         'payment.received' => [
             'title' => 'Payment received',
             'description' => 'Your payment went through. Open it to see where it went.',

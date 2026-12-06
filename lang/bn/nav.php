@@ -3,6 +3,9 @@
 return [
     'store_orders' => 'স্টোর অর্ডার',
     'cases' => 'ফেরত, বদল ও ক্ষতি',
+    'support' => 'সাপোর্ট',
+    'support_tickets' => 'সাপোর্ট টিকিট',
+    'support_settings' => 'সাপোর্ট সেটিংস',
     'returns_exchanges' => 'ফেরত ও বদল',
     'my_damages' => 'আমার ক্ষতিগ্রস্ত পণ্য',
     'groups' => [

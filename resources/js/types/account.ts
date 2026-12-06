@@ -40,6 +40,8 @@ export interface AccountContext {
     managesStores: boolean;
     /** May read the business's orders and customers from every source (D29). */
     viewsOrders: boolean;
+    /** May open and follow the business's support tickets with Banij. */
+    managesSupport: boolean;
 }
 
 export interface StaffMember {
