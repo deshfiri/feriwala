@@ -84,6 +84,12 @@ enum PermissionModule: string
     /** Risky orders, the blacklist and whitelist, and what stops an order (D47). Platform staff only. */
     case FraudProtection = 'fraud_protection';
 
+    /**
+     * Partner support tickets. `view` sees tickets in one's own departments or
+     * assigned to one; `assign` (supervisors) sees every ticket and routes them.
+     */
+    case Support = 'support';
+
     public function label(): string
     {
         return match ($this) {
@@ -130,6 +136,7 @@ enum PermissionModule: string
             self::Exchange => 'Exchanges',
             self::Damage => 'Damages',
             self::FraudProtection => 'Fraud protection',
+            self::Support => 'Support tickets',
         };
     }
 }

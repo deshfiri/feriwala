@@ -540,4 +540,17 @@ return [
         'failed' => 'Refund failed',
         'manual_review' => 'Needs manual settlement',
     ],
+    'support_ticket' => [
+        'open' => 'Open',
+        'in_progress' => 'In progress',
+        'awaiting_reply' => 'Awaiting reply',
+        'resolved' => 'Resolved',
+        'closed' => 'Closed',
+    ],
+    'support_priority' => [
+        'low' => 'Low',
+        'normal' => 'Normal',
+        'high' => 'High',
+        'urgent' => 'Urgent',
+    ],
 ];

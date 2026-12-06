@@ -57,6 +57,9 @@ return [
 
         // Order
         'customer_request' => 'Requested by the customer.',
+        'support_solved_myself' => 'I solved it myself.',
+        'support_no_longer_needed' => 'I no longer need help with this.',
+        'support_opened_by_mistake' => 'Opened by mistake.',
         'out_of_stock' => 'Item is out of stock.',
         'payment_issue' => 'Payment problem on the order.',
         'address_issue' => 'Delivery address problem.',

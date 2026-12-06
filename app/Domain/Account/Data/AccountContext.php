@@ -100,6 +100,13 @@ readonly class AccountContext
          * from every source (D29).
          */
         public bool $viewsOrders = false,
+
+        /*
+         * Whether this person may open and follow the business's support
+         * tickets with Banij. Not tied to activation: onboarding is when
+         * help is needed most.
+         */
+        public bool $managesSupport = false,
     ) {}
 
     public static function forUser(User $user, StaffAllowance $allowance, ?Entitlements $entitlements = null): ?self
@@ -161,6 +168,7 @@ readonly class AccountContext
                     || ExternalStore::query()->where('business_account_id', $account->id)->exists()
                 ),
             viewsOrders: $account->status->isActivated() && $role->hasPermission(AccountPermission::ViewOrders),
+            managesSupport: $role->hasPermission(AccountPermission::ManageSupport),
         );
     }
 }

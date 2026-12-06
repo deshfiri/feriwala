@@ -1,8 +1,12 @@
 import { index as storeOrders } from '@/routes/store-orders';
+import { index as partnerSupport } from '@/routes/support';
+import { index as adminSupport } from '@/routes/admin/support';
+import { index as adminSupportSettings } from '@/routes/admin/support/settings';
 import { usePage } from '@inertiajs/react';
 import {
     Activity,
     Banknote,
+    LifeBuoy,
     Boxes,
     Building2,
     ClipboardList,
@@ -368,6 +372,16 @@ export function useNavigation(): {
                               href: appearanceSettings(),
                               icon: Palette,
                           },
+                          // One Support entry: the partner's tickets with Banij.
+                          ...(account.managesSupport
+                              ? [
+                                    {
+                                        title: t('nav.support'),
+                                        href: partnerSupport(),
+                                        icon: LifeBuoy,
+                                    },
+                                ]
+                              : []),
                       ],
                   },
               ];
@@ -586,6 +600,33 @@ export function useNavigation(): {
                                         ]
                                       : []),
                               ],
+                          },
+                      ]
+                    : []),
+
+                // Partner support tickets, and (for supervisors) their settings.
+                ...(permissions['support.view']
+                    ? [
+                          {
+                              title: t('nav.support_tickets'),
+                              href: adminSupport(),
+                              icon: LifeBuoy,
+                              ...(permissions['support.manage_settings']
+                                  ? {
+                                        items: [
+                                            {
+                                                title: t('nav.support_tickets'),
+                                                href: adminSupport(),
+                                            },
+                                            {
+                                                title: t(
+                                                    'nav.support_settings',
+                                                ),
+                                                href: adminSupportSettings(),
+                                            },
+                                        ],
+                                    }
+                                  : {}),
                           },
                       ]
                     : []),

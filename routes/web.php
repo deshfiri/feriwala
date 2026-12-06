@@ -99,6 +99,8 @@ use App\Http\Controllers\Admin\SupplierStockController;
 use App\Http\Controllers\Admin\SupplierWalletAdjustmentController;
 use App\Http\Controllers\Admin\SupplierWalletController;
 use App\Http\Controllers\Admin\SupplierWithdrawalController;
+use App\Http\Controllers\Admin\SupportSettingsController;
+use App\Http\Controllers\Admin\SupportTicketController as AdminSupportTicketController;
 use App\Http\Controllers\Admin\SystemHealthController;
 use App\Http\Controllers\Admin\TrackingMonitorController;
 use App\Http\Controllers\Admin\WalletAdjustmentController;
@@ -146,6 +148,7 @@ use App\Http\Controllers\Erp\ReferralController;
 use App\Http\Controllers\Erp\StaffInvitationController;
 use App\Http\Controllers\Erp\StoreOrderController as ErpStoreOrderController;
 use App\Http\Controllers\Erp\StoreOrderLabelController;
+use App\Http\Controllers\Erp\SupportTicketController as PartnerSupportTicketController;
 use App\Http\Controllers\Erp\WalletController;
 use App\Http\Controllers\Erp\WalletTopUpController;
 use App\Http\Controllers\Erp\WebsiteContactMessageController;
@@ -249,6 +252,23 @@ Route::middleware(['auth', 'noindex'])->group(function () {
         ->name('staff.invitation.show');
     Route::post('staff/invitation/{token}', [StaffInvitationController::class, 'accept'])
         ->name('staff.invitation.accept');
+});
+
+/*
+ * Support tickets with Banij. Open before activation (§5.4): a partner still
+ * onboarding is exactly who needs help. Everything is scoped to the signed-in
+ * person's own account and needs `support:manage`.
+ */
+Route::middleware(['auth', 'business.activated'])->prefix('support')->name('support.')->group(function () {
+    Route::get('/', [PartnerSupportTicketController::class, 'index'])->name('index');
+    Route::get('create', [PartnerSupportTicketController::class, 'create'])->name('create');
+    Route::post('/', [PartnerSupportTicketController::class, 'store'])->middleware('throttle:10,1')->name('store');
+    Route::get('{ticket}', [PartnerSupportTicketController::class, 'show'])->name('show');
+    Route::post('{ticket}/replies', [PartnerSupportTicketController::class, 'reply'])->middleware('throttle:20,1')->name('replies.store');
+    Route::post('{ticket}/close', [PartnerSupportTicketController::class, 'close'])->name('close');
+    Route::post('{ticket}/reopen', [PartnerSupportTicketController::class, 'reopen'])->name('reopen');
+    Route::post('{ticket}/rating', [PartnerSupportTicketController::class, 'rate'])->name('rating.store');
+    Route::get('{ticket}/attachments/{attachment}', [PartnerSupportTicketController::class, 'attachment'])->name('attachments.show');
 });
 
 Route::middleware(['auth', 'business.activated'])->group(function () {
@@ -2031,6 +2051,19 @@ Route::middleware(['auth', 'noindex', 'two-factor'])
         Route::post('orders/{order}/cases', [OrderCaseRequestController::class, 'store'])
             ->middleware('throttle:20,1')
             ->name('orders.cases.store');
+        // Partner support tickets: the queue, one conversation, and its settings.
+        Route::get('support', [AdminSupportTicketController::class, 'index'])->name('support.index');
+        Route::get('support/settings', [SupportSettingsController::class, 'index'])->name('support.settings.index');
+        Route::post('support/settings/departments', [SupportSettingsController::class, 'storeDepartment'])->name('support.settings.departments.store');
+        Route::put('support/settings/departments/{department}', [SupportSettingsController::class, 'updateDepartment'])->name('support.settings.departments.update');
+        Route::put('support/settings/categories/{category}', [SupportSettingsController::class, 'updateCategory'])->name('support.settings.categories.update');
+        Route::get('support/{ticket}', [AdminSupportTicketController::class, 'show'])->name('support.show');
+        Route::post('support/{ticket}/replies', [AdminSupportTicketController::class, 'reply'])->name('support.replies.store');
+        Route::put('support/{ticket}/status', [AdminSupportTicketController::class, 'status'])->name('support.status.update');
+        Route::put('support/{ticket}/assignment', [AdminSupportTicketController::class, 'assign'])->name('support.assignment.update');
+        Route::put('support/{ticket}/priority', [AdminSupportTicketController::class, 'priority'])->name('support.priority.update');
+        Route::get('support/{ticket}/attachments/{attachment}', [AdminSupportTicketController::class, 'attachment'])->name('support.attachments.show');
+
         Route::get('cases', [AdminCaseController::class, 'index'])->name('cases.index');
         Route::get('cases/returns/{return}', [AdminCaseController::class, 'showReturn'])->name('cases.returns.show');
         Route::get('cases/damages/{damage}', [AdminCaseController::class, 'showDamage'])->name('cases.damages.show');
