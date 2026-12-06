@@ -501,7 +501,7 @@ function OwnershipPanel({
                     <table className="mt-2 w-full text-left">
                         <thead className="text-muted-foreground">
                             <tr>
-                                <th className="pr-2 font-normal">SKU</th>
+                                <th className="pr-2 font-normal">BPC</th>
                                 <th className="pr-2 text-right font-normal">
                                     {t('partner_products.ownership.available')}
                                 </th>

@@ -14,10 +14,6 @@ use App\Domain\Catalog\ProductMediaStore;
 use App\Domain\Courier\Models\Shipment;
 use App\Domain\Courier\Queries\ShipmentLabelPanel;
 use App\Domain\Courier\Queries\StoreOrderCourierPanel;
-use App\Domain\Location\Enums\BdLocationType;
-use App\Domain\Location\Models\AddressArea;
-use App\Domain\Location\Models\BdLocation;
-use App\Domain\Location\Queries\DeliveryAreas;
 use App\Domain\Order\Actions\AdvanceOrderCourierStatus;
 use App\Domain\Order\Actions\AdvanceOrderDeliveryStatus;
 use App\Domain\Order\Actions\AdvanceOrderFulfilmentStatus;
@@ -58,6 +54,7 @@ use App\Domain\Order\Models\PartnerStorefrontProfit;
 use App\Domain\Order\Queries\AdminOrderIndex;
 use App\Domain\Order\Queries\AllocationSourceCandidates;
 use App\Domain\Order\Queries\CodConfirmationState;
+use App\Domain\Order\Queries\OrderAddressPlace;
 use App\Domain\Order\Queries\OrderCustomerDetails;
 use App\Domain\Order\Queries\OrderRevisionEligibility;
 use App\Domain\Order\Queries\OrderSteps;
@@ -724,37 +721,7 @@ class OrderController extends Controller
      */
     protected function placeOf(?array $address): ?array
     {
-        $key = $address[ReviseOrderDetails::AREA] ?? null;
-        $place = is_string($key) && $key !== '' ? app(DeliveryAreas::class)->find($key) : null;
-        $option = fn (?BdLocation $location) => $location === null ? null : [
-            'id' => $location->id,
-            'source_id' => $location->source_id,
-            'name_en' => $location->name_en,
-            'name_bn' => $location->name_bn,
-        ];
-
-        if ($place instanceof AddressArea) {
-            return ['district' => $option($place->district), 'upazila' => null, 'area' => $place->toOption()];
-        }
-
-        if ($place instanceof BdLocation) {
-            $district = null;
-            $upazila = null;
-
-            for ($node = $place; $node !== null; $node = $node->parentLocation) {
-                if ($node->type === BdLocationType::Upazila) {
-                    $upazila = $node;
-                }
-
-                if ($node->type === BdLocationType::District) {
-                    $district = $node;
-                }
-            }
-
-            return $district === null ? null : ['district' => $option($district), 'upazila' => $option($upazila), 'area' => null];
-        }
-
-        return null;
+        return app(OrderAddressPlace::class)->of($address);
     }
 
     /**

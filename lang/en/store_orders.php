@@ -77,7 +77,7 @@ return [
         'delivery_weight' => 'Includes :amount for :kg kg',
         'items' => 'Products',
         'product' => 'Product',
-        'product_search' => 'Search by name or SKU',
+        'product_search' => 'Search by name or BPC',
         'product_placeholder' => 'Choose a product',
         'quantity' => 'Quantity',
         'add_line' => 'Add a product',

@@ -77,7 +77,7 @@ return [
         'delivery_weight' => ':kg কেজির জন্য :amount সহ',
         'items' => 'পণ্য',
         'product' => 'পণ্য',
-        'product_search' => 'নাম বা SKU দিয়ে খুঁজুন',
+        'product_search' => 'নাম বা BPC দিয়ে খুঁজুন',
         'product_placeholder' => 'একটি পণ্য বেছে নিন',
         'quantity' => 'পরিমাণ',
         'add_line' => 'আরেকটি পণ্য যোগ করুন',

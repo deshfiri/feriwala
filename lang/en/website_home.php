@@ -57,7 +57,7 @@ return [
             'picked_categories' => 'Picked categories',
             'products_hint' => 'Your picks show first, in this order. The rest fill in from products labelled :labels, then automatically.',
             'categories_hint' => 'Shown in this order. With none picked, your top categories show.',
-            'search_placeholder' => 'Search your products by name or SKU',
+            'search_placeholder' => 'Search your products by name or BPC',
             'search' => 'Search',
             'no_matches' => 'None of your products match.',
             'add' => 'Add',

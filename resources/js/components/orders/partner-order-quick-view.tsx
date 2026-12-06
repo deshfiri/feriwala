@@ -1,0 +1,384 @@
+import { Link, router } from '@inertiajs/react';
+import { ExternalLink } from 'lucide-react';
+import { useEffect, useState, type ReactNode } from 'react';
+import MoneyAmount from '@/components/money-amount';
+import PartnerEditOrderDialog, {
+    type PartnerOrderEditorData,
+} from '@/components/orders/partner-edit-order-dialog';
+import StatusPill from '@/components/status-pill';
+import { Button } from '@/components/ui/button';
+import {
+    Sheet,
+    SheetContent,
+    SheetDescription,
+    SheetHeader,
+    SheetTitle,
+} from '@/components/ui/sheet';
+import { Spinner } from '@/components/ui/spinner';
+import { useTranslation } from '@/hooks/use-translation';
+import type { Money } from '@/lib/money';
+import type { StatusTone } from '@/lib/status';
+import { quickView } from '@/routes/orders';
+
+export type PartnerOrderKind = 'website' | 'wholesale' | 'external';
+
+/** App\Domain\Order\Queries\PartnerOrderQuickView: one shape for every kind. */
+type QuickViewData = {
+    id: string;
+    kind: PartnerOrderKind;
+    kind_label: string;
+    number: string;
+    secondary_number: string | null;
+    store: string | null;
+    stage: { label: string; tone: StatusTone };
+    status_detail: string | null;
+    placed_at: string;
+    customer: {
+        name: string | null;
+        phone: string | null;
+        email: string | null;
+    };
+    address: string[];
+    note: string | null;
+    lines: {
+        name: string;
+        variant: string | null;
+        sku: string | null;
+        quantity: number;
+        total: Money;
+    }[];
+    totals: { label: string; amount: Money; grand: boolean }[];
+    payment: { label: string; method: string | null } | null;
+    href: string;
+    editor: PartnerOrderEditorData | null;
+};
+
+/**
+ * The "View" drawer on a business's order list, laid out like Banij staff's
+ * quick view: the stage and exact status, the customer and where it goes, the
+ * products and charges, and — for a store order not yet processing — "Edit
+ * order". Read from the server each time it opens; after an edit it reads the
+ * order again so it shows what the order now is.
+ */
+export default function PartnerOrderQuickView({
+    order,
+    onClose,
+}: {
+    order: { kind: PartnerOrderKind; id: string } | null;
+    onClose: () => void;
+}) {
+    const { t, locale } = useTranslation();
+    const [data, setData] = useState<QuickViewData | null>(null);
+    const [failed, setFailed] = useState(false);
+    const [attempt, setAttempt] = useState(0);
+    const [refresh, setRefresh] = useState(0);
+    // Keyed on what the order is, not the object holding it, so a parent that
+    // builds a fresh object each render does not reload the drawer.
+    const kind = order?.kind ?? null;
+    const id = order?.id ?? null;
+
+    useEffect(() => {
+        if (kind === null || id === null) {
+            return;
+        }
+
+        const controller = new AbortController();
+        const quiet = refresh > 0;
+
+        const load = async () => {
+            if (!quiet) {
+                setData(null);
+            }
+
+            setFailed(false);
+
+            try {
+                const response = await fetch(
+                    quickView.url({ kind, order: id }),
+                    {
+                        headers: {
+                            Accept: 'application/json',
+                            'X-Requested-With': 'XMLHttpRequest',
+                        },
+                        credentials: 'same-origin',
+                        signal: controller.signal,
+                    },
+                );
+
+                if (!response.ok) {
+                    throw new Error(String(response.status));
+                }
+
+                setData(
+                    ((await response.json()) as { data: QuickViewData }).data,
+                );
+            } catch {
+                if (!controller.signal.aborted && !quiet) {
+                    setFailed(true);
+                }
+            }
+        };
+
+        void load();
+
+        return () => controller.abort();
+    }, [kind, id, attempt, refresh]);
+
+    // An edit made from inside the drawer lands through Inertia; read again.
+    useEffect(() => {
+        if (id === null) {
+            return;
+        }
+
+        return router.on('success', () => setRefresh((n) => n + 1));
+    }, [id]);
+
+    useEffect(() => {
+        setRefresh(0);
+    }, [kind, id]);
+
+    const placed = (value: string) =>
+        new Date(value).toLocaleString(locale, {
+            dateStyle: 'medium',
+            timeStyle: 'short',
+        });
+
+    return (
+        <Sheet
+            open={order !== null}
+            onOpenChange={(open) => !open && onClose()}
+        >
+            <SheetContent
+                side="right"
+                className="w-full gap-0 sm:max-w-xl"
+                data-test="partner-order-quick-view"
+            >
+                <SheetHeader className="border-b">
+                    <SheetTitle className="flex flex-wrap items-center gap-2">
+                        <span className="font-mono">
+                            {data
+                                ? t('orders.partner_view.title', {
+                                      reference: data.number,
+                                  })
+                                : '—'}
+                        </span>
+                        {data && (
+                            <StatusPill
+                                tone={data.stage.tone}
+                                label={data.stage.label}
+                            />
+                        )}
+                    </SheetTitle>
+                    <SheetDescription>
+                        {data
+                            ? [data.kind_label, data.store, data.status_detail]
+                                  .filter(Boolean)
+                                  .join(' · ')
+                            : failed
+                              ? '—'
+                              : t('orders.partner_view.loading')}
+                    </SheetDescription>
+                </SheetHeader>
+
+                <div className="flex-1 space-y-6 overflow-y-auto p-4 sm:p-6">
+                    {data === null && !failed && (
+                        <div className="text-muted-foreground flex items-center gap-2 text-sm">
+                            <Spinner />
+                            {t('orders.partner_view.loading')}
+                        </div>
+                    )}
+
+                    {failed && (
+                        <div className="space-y-3 text-sm">
+                            <p className="text-danger">
+                                {t('orders.partner_view.failed')}
+                            </p>
+                            <Button
+                                variant="outline"
+                                size="sm"
+                                onClick={() => setAttempt((n) => n + 1)}
+                            >
+                                {t('orders.partner_view.retry')}
+                            </Button>
+                        </div>
+                    )}
+
+                    {data && (
+                        <>
+                            <div className="flex flex-wrap items-center gap-2">
+                                <Button asChild size="sm">
+                                    <Link href={data.href}>
+                                        <ExternalLink aria-hidden="true" />
+                                        {t('orders.partner_view.open_page')}
+                                    </Link>
+                                </Button>
+                                {data.editor?.can_edit && (
+                                    <PartnerEditOrderDialog
+                                        key={`${data.id}-${data.editor.number}`}
+                                        editor={data.editor}
+                                        reference={data.number}
+                                        size="sm"
+                                    />
+                                )}
+                            </div>
+
+                            {data.editor &&
+                                !data.editor.can_edit &&
+                                data.editor.closed_message && (
+                                    <p className="text-muted-foreground text-xs">
+                                        {t('orders.partner_view.edit_closed')}
+                                    </p>
+                                )}
+
+                            <dl className="grid gap-3 text-sm sm:grid-cols-2">
+                                <Fact label={t('orders.partner_view.placed')}>
+                                    {placed(data.placed_at)}
+                                </Fact>
+                                {data.secondary_number && (
+                                    <Fact
+                                        label={t(
+                                            'orders.admin.quick_view.shop_reference',
+                                        )}
+                                    >
+                                        <span className="font-mono text-xs">
+                                            {data.secondary_number}
+                                        </span>
+                                    </Fact>
+                                )}
+                            </dl>
+
+                            <Block title={t('orders.partner_view.customer')}>
+                                <div className="space-y-0.5 text-sm">
+                                    <p className="font-medium">
+                                        {data.customer.name ?? '—'}
+                                    </p>
+                                    {data.customer.phone && (
+                                        <p className="font-mono">
+                                            {data.customer.phone}
+                                        </p>
+                                    )}
+                                    {data.customer.email && (
+                                        <p className="text-muted-foreground">
+                                            {data.customer.email}
+                                        </p>
+                                    )}
+                                    {data.address.length > 0 ? (
+                                        <div className="pt-2">
+                                            {data.address.map((line) => (
+                                                <p key={line}>{line}</p>
+                                            ))}
+                                        </div>
+                                    ) : (
+                                        <p className="text-muted-foreground pt-2">
+                                            {t(
+                                                'orders.partner_view.no_address',
+                                            )}
+                                        </p>
+                                    )}
+                                    {data.note && (
+                                        <p className="text-muted-foreground pt-2 whitespace-pre-line">
+                                            <span className="text-foreground font-medium">
+                                                {t(
+                                                    'orders.partner_view.customer_note',
+                                                )}
+                                                :{' '}
+                                            </span>
+                                            {data.note}
+                                        </p>
+                                    )}
+                                </div>
+                            </Block>
+
+                            <Block title={t('orders.partner_view.items')}>
+                                <ul className="divide-y rounded-lg border">
+                                    {data.lines.map((line, index) => (
+                                        <li
+                                            key={`${line.sku}-${index}`}
+                                            className="flex items-start justify-between gap-3 px-3 py-2.5 text-sm"
+                                        >
+                                            <div className="min-w-0">
+                                                <p className="font-medium break-words">
+                                                    {line.name}
+                                                    {line.variant &&
+                                                        ` — ${line.variant}`}
+                                                </p>
+                                                <p className="text-muted-foreground text-xs">
+                                                    {t(
+                                                        'orders.partner_view.quantity',
+                                                        {
+                                                            quantity:
+                                                                line.quantity,
+                                                        },
+                                                    )}
+                                                    {line.sku &&
+                                                        ` · ${line.sku}`}
+                                                </p>
+                                            </div>
+                                            <MoneyAmount amount={line.total} />
+                                        </li>
+                                    ))}
+                                </ul>
+                            </Block>
+
+                            <Block title={t('orders.partner_view.totals')}>
+                                <dl className="divide-y rounded-lg border text-sm">
+                                    {data.totals.map((total) => (
+                                        <div
+                                            key={total.label}
+                                            className={
+                                                total.grand
+                                                    ? 'bg-muted flex items-center justify-between gap-3 px-3 py-2.5 font-semibold'
+                                                    : 'flex items-center justify-between gap-3 px-3 py-2'
+                                            }
+                                        >
+                                            <dt>{total.label}</dt>
+                                            <dd>
+                                                <MoneyAmount
+                                                    amount={total.amount}
+                                                />
+                                            </dd>
+                                        </div>
+                                    ))}
+                                </dl>
+                            </Block>
+
+                            <Block title={t('orders.partner_view.payment')}>
+                                {data.payment ? (
+                                    <p className="text-sm">
+                                        {data.payment.label}
+                                        {data.payment.method &&
+                                            ` · ${data.payment.method}`}
+                                    </p>
+                                ) : (
+                                    <p className="text-muted-foreground text-sm">
+                                        {t('orders.partner_view.no_payment')}
+                                    </p>
+                                )}
+                            </Block>
+                        </>
+                    )}
+                </div>
+            </SheetContent>
+        </Sheet>
+    );
+}
+
+function Fact({ label, children }: { label: string; children: ReactNode }) {
+    return (
+        <div>
+            <dt className="text-muted-foreground text-xs">{label}</dt>
+            <dd>{children}</dd>
+        </div>
+    );
+}
+
+function Block({ title, children }: { title: string; children: ReactNode }) {
+    return (
+        <section className="space-y-2">
+            <h3 className="text-muted-foreground text-xs font-medium tracking-wide uppercase">
+                {title}
+            </h3>
+            {children}
+        </section>
+    );
+}
