@@ -216,6 +216,11 @@ class RecentNotifications
                 ? route('admin.staff.show', $data['staff'])
                 : route('admin.staff.index'),
 
+            // A wallet top-up that went through: its own result page.
+            'payment.received.wallet' => is_string($data['payment'] ?? null)
+                ? route('wallet.top-up.result', $data['payment'])
+                : route('wallet.show'),
+
             'health.workers_quiet',
             'health.backlog',
             'health.failing',

@@ -65,8 +65,8 @@ class PaymentReturnController extends Controller
         }
 
         if ($payment->isSettled()) {
-            return to_route('onboarding.status')
-                ->with('success', __('payment.return.received'));
+            return $this->landing($payment, 'paid', to_route('onboarding.status')
+                ->with('success', __('payment.return.received')));
         }
 
         $callback = $this->callbackFor($payment, $request);
@@ -80,7 +80,7 @@ class PaymentReturnController extends Controller
          * as "we genuinely could not ask" and goes to the status page instead
          * of back to checkout.
          */
-        $unresolved = fn () => to_route('checkout.show')->with('info', __('payment.return.checking'));
+        $unresolved = fn () => $this->landing($payment, 'checking', to_route('checkout.show')->with('info', __('payment.return.checking')));
 
         if ($callback !== null && $callback->gatewayReference !== null) {
             try {
@@ -91,7 +91,7 @@ class PaymentReturnController extends Controller
                     'error' => $e->getMessage(),
                 ]);
 
-                $unresolved = fn () => to_route('onboarding.status')->with('info', __('payment.return.checking'));
+                $unresolved = fn () => $this->landing($payment, 'checking', to_route('onboarding.status')->with('info', __('payment.return.checking')));
             }
         }
 
@@ -115,15 +115,34 @@ class PaymentReturnController extends Controller
         $status = $payment->refresh()->status;
 
         return match (true) {
-            $status->isSettled() => to_route('onboarding.status')
-                ->with('success', __('payment.return.received')),
+            $status->isSettled() => $this->landing($payment, 'paid', to_route('onboarding.status')
+                ->with('success', __('payment.return.received'))),
 
-            $status->needsReconciliation() => to_route('checkout.show')
-                ->with('info', __('payment.return.reconciling')),
+            $status->needsReconciliation() => $this->landing($payment, 'reconciling', to_route('checkout.show')
+                ->with('info', __('payment.return.reconciling'))),
 
             in_array($status, PaymentStatus::open(), true) => $unresolved(),
-            default => to_route('checkout.show')->with('error', __('payment.return.failed')),
+            default => $this->landing($payment, 'failed', to_route('checkout.show')->with('error', __('payment.return.failed'))),
         };
+    }
+
+    /**
+     * Where the person lands: a wallet top-up's own result page, or the
+     * activation screens every other payment from here has always used.
+     *
+     * The activation pages mean nothing to an account that is already trading
+     * -- the checklist is finished and the checkout sends them on to packages,
+     * losing any message on the way -- so a top-up came back to a page that did
+     * not mention it. The result page reads the payment itself; `outcome` only
+     * says what the gateway's redirect claimed, and never decides anything.
+     */
+    protected function landing(?Payment $payment, string $outcome, RedirectResponse $otherwise): RedirectResponse
+    {
+        if ($payment === null || ! $payment->purpose->fundsWallet()) {
+            return $otherwise;
+        }
+
+        return to_route('wallet.top-up.result', ['payment' => $payment->public_id, 'outcome' => $outcome]);
     }
 
     /**
@@ -180,9 +199,9 @@ class PaymentReturnController extends Controller
      */
     public function cancelled(Request $request, VerifyGatewayReturn $verify): RedirectResponse
     {
-        $this->acknowledge($request, 'cancel', $verify);
+        $payment = $this->acknowledge($request, 'cancel', $verify);
 
-        return to_route('checkout.show')->with('info', __('payment.return.cancelled'));
+        return $this->landing($payment, 'cancelled', to_route('checkout.show')->with('info', __('payment.return.cancelled')));
     }
 
     /**
@@ -190,9 +209,9 @@ class PaymentReturnController extends Controller
      */
     public function failed(Request $request, VerifyGatewayReturn $verify): RedirectResponse
     {
-        $this->acknowledge($request, 'fail', $verify);
+        $payment = $this->acknowledge($request, 'fail', $verify);
 
-        return to_route('checkout.show')->with('error', __('payment.return.failed'));
+        return $this->landing($payment, 'failed', to_route('checkout.show')->with('error', __('payment.return.failed')));
     }
 
     /**
@@ -207,7 +226,7 @@ class PaymentReturnController extends Controller
      * When the return carries something that can be checked, the gateway is
      * asked — and its answer, not this request, decides.
      */
-    protected function acknowledge(Request $request, string $event, VerifyGatewayReturn $verify): void
+    protected function acknowledge(Request $request, string $event, VerifyGatewayReturn $verify): ?Payment
     {
         $payment = $this->paymentFor($request);
 
@@ -218,6 +237,8 @@ class PaymentReturnController extends Controller
         if ($payment !== null && $result !== null) {
             $verify->handle($payment, $request, $result, $event);
         }
+
+        return $payment;
     }
 
     /**
@@ -296,9 +317,9 @@ class PaymentReturnController extends Controller
         /*
          * The most recent payment this account started and has not finished.
          * A settled one is excluded so a fresh attempt is never confused with
-         * the one before it, and the fallback keeps the old behaviour for an
-         * account whose only payment has already closed — which is what a
-         * cancel URL routinely arrives against.
+         * the one before it, and the fallback covers an account whose latest
+         * payment has already closed — which is what a cancel URL routinely
+         * arrives against, and a top-up the IPN beat the browser to.
          *
          * Never an order's payment. Those return to addresses that
          * name their order, and closing one here would leave the order's stock
@@ -315,9 +336,16 @@ class PaymentReturnController extends Controller
             return $open;
         }
 
+        /*
+         * Nothing open: the newest of this account's own payments, whatever it
+         * was for. A top-up the IPN settled before the browser got back is
+         * already closed by the time it returns, and looking only for the
+         * activation payment found that instead -- a finished payment from the
+         * account's first day, reported as the one just made.
+         */
         return Payment::query()
             ->where('business_account_id', $accountId)
-            ->where('purpose', PaymentPurpose::Activation)
+            ->whereNotIn('purpose', [PaymentPurpose::WholesaleOrder, PaymentPurpose::WebsiteOrder])
             ->latest('id')
             ->first();
     }
