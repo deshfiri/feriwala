@@ -19,6 +19,7 @@ type RoleSummary = {
     description?: string | null;
     is_protected: boolean;
     is_archived: boolean;
+    is_customized: boolean;
     requires_two_factor: boolean;
     permission_count: number;
     holder_count: number;
@@ -93,6 +94,14 @@ export default function RolesIndex({ roles, can }: Props) {
                                                 label={t('access.roles.custom')}
                                             />
                                         )}
+                                    {role.is_customized && (
+                                        <StatusPill
+                                            tone="warning"
+                                            label={t(
+                                                'access.roles.customized_pill',
+                                            )}
+                                        />
+                                    )}
                                     {role.is_archived && (
                                         <StatusPill
                                             tone="neutral"

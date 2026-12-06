@@ -873,6 +873,13 @@ Route::middleware(['auth', 'noindex', 'two-factor'])
         Route::put('roles/{role}', [RolesController::class, 'update'])
             ->middleware(RequirePassword::class)
             ->name('roles.update');
+        // A Super Admin choosing a fixed role's permissions, or resetting them.
+        Route::put('roles/{role}/permissions', [RolesController::class, 'updatePermissions'])
+            ->middleware(RequirePassword::class)
+            ->name('roles.permissions.update');
+        Route::post('roles/{role}/permissions/reset', [RolesController::class, 'resetPermissions'])
+            ->middleware(RequirePassword::class)
+            ->name('roles.permissions.reset');
         Route::post('roles/{role}/clone', [RolesController::class, 'clone'])
             ->middleware(RequirePassword::class)
             ->name('roles.clone');
