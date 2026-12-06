@@ -1,0 +1,73 @@
+import type { StatusTone } from '@/lib/status';
+
+export type SupportOption = {
+    value: string;
+    label: string;
+    note?: string | null;
+    email?: string;
+};
+
+export type SupportTicketRow = {
+    id: string;
+    reference: string;
+    subject: string;
+    category: string;
+    status: string;
+    status_label: string;
+    status_tone: StatusTone;
+    assignee: string | null;
+    created_at: string;
+    last_activity_at: string;
+    unread: boolean;
+    partner?: string;
+    department?: string | null;
+    priority?: string;
+    priority_label?: string;
+    priority_tone?: StatusTone;
+};
+
+export type SupportAttachment = {
+    id: string;
+    name: string;
+    mime_type: string;
+    size_bytes: number;
+    url: string;
+};
+
+export type SupportMessage = {
+    id: string;
+    author: string;
+    from: 'partner' | 'staff';
+    internal: boolean;
+    body: string;
+    created_at: string;
+    attachments: SupportAttachment[];
+};
+
+export type SupportHistoryEntry = {
+    type: 'status' | 'assigned' | 'transferred' | 'priority';
+    from: string | null;
+    to: string | null;
+    reason: string | null;
+    actor: string | null;
+    at: string;
+};
+
+export type SupportTicketSummary = {
+    id: string;
+    reference: string;
+    subject: string;
+    status: string;
+    status_label: string;
+    status_tone: StatusTone;
+    category: string;
+    website: string | null;
+    related: { kind: string; label: string | null } | null;
+    assignee: string | null;
+    resolution_summary: string | null;
+    resolved_at: string | null;
+    closed_at: string | null;
+    created_at: string;
+};
+
+export type SupportLimits = { max_files: number; accept: string };

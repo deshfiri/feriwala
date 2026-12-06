@@ -216,6 +216,21 @@ class RecentNotifications
                 ? route('admin.staff.show', $data['staff'])
                 : route('admin.staff.index'),
 
+            // A support ticket: staff events open the admin conversation, the
+            // partner's their own. Who may open it is checked again on the page.
+            'support.ticket.opened',
+            'support.ticket.partner_replied',
+            'support.ticket.reopened',
+            'support.ticket.assigned',
+            'support.ticket.closed_by_partner' => is_string($data['ticket'] ?? null) && ($user?->can('support.view') ?? false)
+                ? route('admin.support.show', $data['ticket'])
+                : (is_string($data['ticket'] ?? null) ? route('support.show', $data['ticket']) : null),
+            'support.ticket.received',
+            'support.ticket.agent_replied',
+            'support.ticket.awaiting_reply',
+            'support.ticket.resolved',
+            'support.ticket.closed' => is_string($data['ticket'] ?? null) ? route('support.show', $data['ticket']) : null,
+
             // A wallet top-up that went through: its own result page.
             'payment.received.wallet' => is_string($data['payment'] ?? null)
                 ? route('wallet.top-up.result', $data['payment'])

@@ -50,6 +50,9 @@ return [
         'warehouse_transfer' => 'গুদামগুলোর মধ্যে স্থানান্তর।',
 
         'customer_request' => 'গ্রাহকের অনুরোধে।',
+        'support_solved_myself' => 'আমি নিজেই সমাধান করেছি।',
+        'support_no_longer_needed' => 'এ বিষয়ে আর সাহায্য দরকার নেই।',
+        'support_opened_by_mistake' => 'ভুল করে খোলা হয়েছিল।',
         'out_of_stock' => 'পণ্য স্টকে নেই।',
         'payment_issue' => 'অর্ডারের পেমেন্টে সমস্যা।',
         'address_issue' => 'ডেলিভারি ঠিকানায় সমস্যা।',

@@ -37,6 +37,7 @@ export type ReasonContext =
     | 'order'
     | 'order_allocation'
     | 'order_cancel'
+    | 'support_close'
     | 'return'
     | 'payment_manual'
     | 'wallet'
@@ -320,6 +321,12 @@ export const REASON_PRESETS: Record<ReasonContext, string[]> = {
         'duplicate_order',
         'price_error',
         'customer_unreachable',
+    ],
+    support_close: [
+        'support_solved_myself',
+        'support_no_longer_needed',
+        'duplicate',
+        'support_opened_by_mistake',
     ],
     return: [
         'wrong_item',

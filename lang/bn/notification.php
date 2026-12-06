@@ -2,6 +2,16 @@
 
 return [
     'events' => [
+        'support.ticket.opened' => ['title' => 'নতুন সাপোর্ট টিকিট', 'description' => 'একজন পার্টনার আপনার টিমের জন্য টিকিট খুলেছেন।'],
+        'support.ticket.received' => ['title' => 'সাপোর্ট টিকিট পাওয়া গেছে', 'description' => 'আমরা আপনার টিকিট পেয়েছি, এখানেই উত্তর দেব।'],
+        'support.ticket.partner_replied' => ['title' => 'পার্টনার উত্তর দিয়েছেন', 'description' => 'একটি সাপোর্ট টিকিটে নতুন উত্তর এসেছে।'],
+        'support.ticket.agent_replied' => ['title' => 'বণিজ সাপোর্ট উত্তর দিয়েছে', 'description' => 'আপনার সাপোর্ট টিকিটে নতুন উত্তর এসেছে।'],
+        'support.ticket.awaiting_reply' => ['title' => 'সাপোর্ট আপনার উত্তর চায়', 'description' => 'বণিজ সাপোর্ট আপনার টিকিটে আরও তথ্য চেয়েছে।'],
+        'support.ticket.resolved' => ['title' => 'সাপোর্ট টিকিট সমাধান হয়েছে', 'description' => 'আপনার টিকিট সমাধান হয়েছে। সমস্যা না মিটলে আবার খুলুন।'],
+        'support.ticket.closed' => ['title' => 'সাপোর্ট টিকিট বন্ধ', 'description' => 'আপনার সাপোর্ট টিকিট বন্ধ করা হয়েছে।'],
+        'support.ticket.closed_by_partner' => ['title' => 'সাপোর্ট টিকিট বন্ধ', 'description' => 'সাপোর্ট টিকিটটি বন্ধ করা হয়েছে।'],
+        'support.ticket.reopened' => ['title' => 'সাপোর্ট টিকিট আবার খোলা হয়েছে', 'description' => 'একটি সাপোর্ট টিকিট আবার খোলা হয়েছে, মনোযোগ দরকার।'],
+        'support.ticket.assigned' => ['title' => 'সাপোর্ট টিকিট দেওয়া হয়েছে', 'description' => 'একটি সাপোর্ট টিকিট এখন আপনার বা আপনার টিমের কাছে।'],
         'payment.received' => [
             'title' => 'পেমেন্ট পাওয়া গেছে',
             'description' => 'আপনার পেমেন্ট সম্পন্ন হয়েছে। বিস্তারিত দেখতে খুলুন।',

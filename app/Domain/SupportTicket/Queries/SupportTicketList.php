@@ -1,0 +1,185 @@
+<?php
+
+namespace App\Domain\SupportTicket\Queries;
+
+use App\Domain\Account\Models\BusinessAccount;
+use App\Domain\SupportTicket\Enums\SupportTicketPriority;
+use App\Domain\SupportTicket\Enums\SupportTicketStatus;
+use App\Domain\SupportTicket\Models\SupportTicket;
+use App\Domain\SupportTicket\SupportTicketAccess;
+use App\Models\User;
+use Carbon\CarbonImmutable;
+use Illuminate\Contracts\Pagination\LengthAwarePaginator;
+use Illuminate\Database\Eloquent\Builder;
+
+/**
+ * The ticket lists. A partner's starts from their own account; staff's starts
+ * from {@see SupportTicketAccess::scopeForStaff()}. Unread is per reader: the
+ * other side wrote after this person last opened it.
+ */
+class SupportTicketList
+{
+    public const PER_PAGE = 20;
+
+    public function __construct(protected SupportTicketAccess $access) {}
+
+    /**
+     * @param  array{search?: string|null, status?: string|null}  $filters
+     * @return LengthAwarePaginator<int, array<string, mixed>>
+     */
+    public function forPartner(BusinessAccount $account, User $reader, array $filters): LengthAwarePaginator
+    {
+        $query = SupportTicket::query()->where('business_account_id', $account->id);
+
+        return $this->filtered($query, $filters, $reader, 'last_agent_message_at')
+            ->paginate(self::PER_PAGE)
+            ->withQueryString()
+            ->through(fn (SupportTicket $ticket) => $this->row($ticket, staff: false));
+    }
+
+    /**
+     * Counts per status for the partner's summary, across their whole account.
+     *
+     * @return array<string, int>
+     */
+    public function partnerCounts(BusinessAccount $account): array
+    {
+        $counts = SupportTicket::query()
+            ->where('business_account_id', $account->id)
+            ->toBase()
+            ->selectRaw('status, count(*) as total')
+            ->groupBy('status')
+            ->pluck('total', 'status');
+
+        return collect(SupportTicketStatus::cases())
+            ->mapWithKeys(fn (SupportTicketStatus $status) => [$status->value => (int) ($counts[$status->value] ?? 0)])
+            ->all();
+    }
+
+    /**
+     * @param  array{search?: string|null, status?: string|null, category?: string|null, department?: string|null, assignee?: string|null, priority?: string|null, unread?: bool, from?: string|null, to?: string|null, sort?: string|null}  $filters
+     * @return LengthAwarePaginator<int, array<string, mixed>>
+     */
+    public function forStaff(User $reader, array $filters): LengthAwarePaginator
+    {
+        $query = $this->access->scopeForStaff(SupportTicket::query(), $reader);
+
+        $query
+            ->when($filters['category'] ?? null, fn (Builder $q, string $category) => $q->whereHas('category', fn ($c) => $c->where('public_id', $category)))
+            ->when($filters['department'] ?? null, fn (Builder $q, string $department) => $department === 'none'
+                ? $q->whereNull('support_department_id')
+                : $q->whereHas('department', fn ($d) => $d->where('public_id', $department)))
+            ->when($filters['assignee'] ?? null, fn (Builder $q, string $assignee) => match ($assignee) {
+                'me' => $q->where('assigned_to', $reader->id),
+                'none' => $q->whereNull('assigned_to'),
+                default => $q->whereHas('assignee', fn ($u) => $u->where('public_id', $assignee)),
+            })
+            ->when(SupportTicketPriority::tryFrom((string) ($filters['priority'] ?? '')), fn (Builder $q, SupportTicketPriority $priority) => $q->where('priority', $priority))
+            ->when($filters['from'] ?? null, fn (Builder $q, string $from) => $q->whereDate('created_at', '>=', $from))
+            ->when($filters['to'] ?? null, fn (Builder $q, string $to) => $q->whereDate('created_at', '<=', $to));
+
+        $sort = ($filters['sort'] ?? null) === 'created' ? 'created_at' : 'last_activity_at';
+
+        return $this->filtered($query, $filters, $reader, 'last_partner_message_at', $sort)
+            ->with(['account:id,public_id,name', 'category', 'department', 'assignee:id,public_id,name'])
+            ->paginate(self::PER_PAGE)
+            ->withQueryString()
+            ->through(fn (SupportTicket $ticket) => $this->row($ticket, staff: true));
+    }
+
+    /**
+     * @return array<string, int>
+     */
+    public function staffCounts(User $reader): array
+    {
+        $base = fn () => $this->access->scopeForStaff(SupportTicket::query(), $reader);
+
+        $counts = $base()->toBase()->selectRaw('status, count(*) as total')->groupBy('status')->pluck('total', 'status');
+
+        return [
+            ...collect(SupportTicketStatus::cases())
+                ->mapWithKeys(fn (SupportTicketStatus $status) => [$status->value => (int) ($counts[$status->value] ?? 0)])
+                ->all(),
+            'unassigned' => $base()->whereNull('assigned_to')->whereIn('status', $this->activeValues())->count(),
+            'mine' => $base()->where('assigned_to', $reader->id)->whereIn('status', $this->activeValues())->count(),
+        ];
+    }
+
+    /**
+     * @param  Builder<SupportTicket>  $query
+     * @param  array<string, mixed>  $filters
+     * @return Builder<SupportTicket>
+     */
+    protected function filtered(Builder $query, array $filters, User $reader, string $otherSideColumn, string $sort = 'last_activity_at'): Builder
+    {
+        $search = trim((string) ($filters['search'] ?? ''));
+        $status = (string) ($filters['status'] ?? '');
+
+        return $query
+            ->select('support_tickets.*')
+            ->selectSub(
+                fn ($sub) => $sub->from('support_ticket_reads')
+                    ->select('last_read_at')
+                    ->whereColumn('support_ticket_reads.support_ticket_id', 'support_tickets.id')
+                    ->where('support_ticket_reads.user_id', $reader->id)
+                    ->limit(1),
+                'reader_last_read_at',
+            )
+            ->with(['category', 'assignee:id,public_id,name'])
+            ->when($search !== '', fn (Builder $q) => $q->where(fn (Builder $inner) => $inner
+                ->where('reference', 'ilike', '%'.mb_substr($search, 0, 60).'%')
+                ->orWhere('subject', 'ilike', '%'.mb_substr($search, 0, 60).'%')
+                ->orWhereHas('account', fn ($a) => $a->where('name', 'ilike', '%'.mb_substr($search, 0, 60).'%'))))
+            ->when($status === 'active', fn (Builder $q) => $q->whereIn('status', $this->activeValues()))
+            ->when(SupportTicketStatus::tryFrom($status), fn (Builder $q, SupportTicketStatus $s) => $q->where('status', $s))
+            ->when(($filters['unread'] ?? false) === true, fn (Builder $q) => $q->whereNotNull($otherSideColumn)
+                ->where(fn (Builder $inner) => $inner
+                    ->whereNotExists(fn ($r) => $r->from('support_ticket_reads')
+                        ->whereColumn('support_ticket_reads.support_ticket_id', 'support_tickets.id')
+                        ->where('support_ticket_reads.user_id', $reader->id))
+                    ->orWhereExists(fn ($r) => $r->from('support_ticket_reads')
+                        ->whereColumn('support_ticket_reads.support_ticket_id', 'support_tickets.id')
+                        ->where('support_ticket_reads.user_id', $reader->id)
+                        ->whereColumn('support_ticket_reads.last_read_at', '<', 'support_tickets.'.$otherSideColumn))))
+            ->orderByDesc($sort)
+            ->orderByDesc('id');
+    }
+
+    /**
+     * @return list<string>
+     */
+    protected function activeValues(): array
+    {
+        return [SupportTicketStatus::Open->value, SupportTicketStatus::InProgress->value, SupportTicketStatus::AwaitingReply->value];
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    protected function row(SupportTicket $ticket, bool $staff): array
+    {
+        $other = $staff ? $ticket->last_partner_message_at : $ticket->last_agent_message_at;
+        $readAt = $ticket->getAttribute('reader_last_read_at');
+
+        return [
+            'id' => $ticket->public_id,
+            'reference' => $ticket->reference,
+            'subject' => $ticket->subject,
+            'category' => $ticket->category->displayName(),
+            'status' => $ticket->status->value,
+            'status_label' => $ticket->status->label(),
+            'status_tone' => $ticket->status->tone(),
+            'assignee' => $ticket->assignee?->name,
+            'created_at' => $ticket->created_at->toIso8601String(),
+            'last_activity_at' => $ticket->last_activity_at->toIso8601String(),
+            'unread' => $other !== null && ($readAt === null || $other->greaterThan(CarbonImmutable::parse((string) $readAt))),
+            ...($staff ? [
+                'partner' => $ticket->account->name,
+                'department' => $ticket->department?->name,
+                'priority' => $ticket->priority->value,
+                'priority_label' => $ticket->priority->label(),
+                'priority_tone' => $ticket->priority->tone(),
+            ] : []),
+        ];
+    }
+}
