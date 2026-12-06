@@ -6,6 +6,7 @@ use App\Domain\Billing\Events\PartnerGatewayPaymentVerified;
 use App\Domain\Billing\Models\RefundRequest;
 use App\Domain\Catalog\Events\WholesalePriceChanged;
 use App\Domain\Courier\Events\SteadfastStatusNeedsReview;
+use App\Domain\Health\Listeners\RecordWorkerHeartbeat;
 use App\Domain\Notification\Listeners\BroadcastStoredNotification;
 use App\Domain\Notification\MailSettings;
 use App\Domain\Order\Actions\SyncReturnRefund;
@@ -23,6 +24,7 @@ use Carbon\CarbonImmutable;
 use Illuminate\Auth\Events\PasswordReset;
 use Illuminate\Auth\Events\Verified;
 use Illuminate\Notifications\Events\NotificationSent;
+use Illuminate\Queue\Events\Looping;
 use Illuminate\Support\Facades\Date;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Event;
@@ -72,6 +74,9 @@ class AppServiceProvider extends ServiceProvider
 
         // Every stored notification reaches its recipient's open tabs live.
         Event::listen(NotificationSent::class, BroadcastStoredNotification::class);
+
+        // Every queue worker says it is alive, so Banij notices when none is.
+        Event::listen(Looping::class, RecordWorkerHeartbeat::class);
 
         // A Steadfast parcel flagged for a person to look at is told to staff, once.
         Event::listen(SteadfastStatusNeedsReview::class, AnnounceSteadfastReview::class);

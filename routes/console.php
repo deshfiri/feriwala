@@ -6,6 +6,8 @@ use App\Domain\Billing\Actions\ReconcileGatewayPayments;
 use App\Domain\Billing\Actions\SettleRefund;
 use App\Domain\Billing\Models\PaymentLinkToken;
 use App\Domain\ExternalStore\Actions\DispatchExternalStoreSyncs;
+use App\Domain\Health\Actions\CheckBackgroundWork;
+use App\Domain\Health\Queries\BackgroundWorkHealth;
 use App\Domain\Inventory\Actions\ReleaseExpiredReservations;
 use App\Domain\Kyc\Actions\SweepKycDeadlines;
 use App\Domain\Notification\Website\CollectSmsCharges;
@@ -368,6 +370,32 @@ Schedule::call(fn () => app(SweepWebsiteLifecycle::class)->handle())
     ->onOneServer()
     ->withoutOverlapping()
     ->description('Move websites through grace, expiry, renewal and low balance (§16.4, §24.3)');
+
+/*
+ * Banij watching its own background work (Admin → System health). Every
+ * minute: note that the scheduler ran, and tell the Super Admin and System
+ * staff when no worker is reading the queues, a queue is backing up, or jobs
+ * keep failing — and again when it is over.
+ */
+Schedule::call(fn () => app(CheckBackgroundWork::class)->handle())
+    ->name('background-work-health')
+    ->everyMinute()
+    ->onOneServer()
+    ->withoutOverlapping()
+    ->description('Check the queues, workers and failed jobs, and tell staff when something is stuck');
+
+/*
+ * And while no worker is reading the queues, the scheduler works them itself,
+ * a minute at a time, so payments, SMS and webhooks keep moving until
+ * Supervisor is back. Does nothing while a worker is running.
+ */
+Schedule::command('health:drain-queues')
+    ->everyMinute()
+    ->onOneServer()
+    ->withoutOverlapping(5)
+    ->runInBackground()
+    ->when(fn () => config('health.fallback.enabled') === true && app(BackgroundWorkHealth::class)->workersNeeded())
+    ->description('Work the queues while no queue worker is running');
 
 /*
  * Webhook retries that have come due (contract §7.3, P5-26).

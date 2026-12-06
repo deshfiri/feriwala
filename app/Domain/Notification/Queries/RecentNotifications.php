@@ -206,6 +206,12 @@ class RecentNotifications
                     ? route('subscription.receipts.show', $data['payment'])
                     : null),
 
+            // Background work stuck or working again: where the figures are.
+            'health.workers_quiet',
+            'health.backlog',
+            'health.failing',
+            'health.resolved' => route('admin.system-health.index'),
+
             default => StaffQueue::fromEvent($event)?->route()
                 ?? $this->courierHref($event, $data, $user)
                 ?? $this->caseHref($event, $data, $user),
