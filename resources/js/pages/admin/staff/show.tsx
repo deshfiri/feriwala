@@ -1,6 +1,7 @@
 import { Form, Head, Link } from '@inertiajs/react';
 import { useState } from 'react';
 import InputError from '@/components/input-error';
+import Notice from '@/components/notice';
 import PageContainer from '@/components/page-container';
 import PageHeader from '@/components/page-header';
 import SectionCard from '@/components/section-card';
@@ -11,6 +12,7 @@ import { Spinner } from '@/components/ui/spinner';
 import { useTranslation } from '@/hooks/use-translation';
 import { confirm as confirmPassword } from '@/routes/password';
 import PlatformStaffController from '@/actions/App/Http/Controllers/Admin/PlatformStaffController';
+import StaffChangeRequestController from '@/actions/App/Http/Controllers/Admin/StaffChangeRequestController';
 import { index as staffIndex } from '@/routes/admin/staff';
 import type { StatusTone } from '@/lib/status';
 import ReasonTextarea from '@/components/forms/reason-textarea';
@@ -39,13 +41,30 @@ type RoleOption = {
     label: string;
 };
 
+type ChangeRequest = {
+    id: string;
+    change: 'suspend' | 'deactivate' | 'change_roles';
+    change_label: string;
+    roles: string[] | null;
+    reason: string;
+    requested_by: string;
+    requested_at: string;
+    expires_at: string;
+    can_decide: boolean;
+    can_withdraw: boolean;
+};
+
 type Props = {
     staffMember: StaffMember;
     permissionGroups: PermissionGroup[];
     roles: RoleOption[];
     assignedRoles: string[];
-    can: { manageRoles: boolean; manageStatus: boolean };
+    can: { manageRoles: boolean; manageStatus: boolean; resendInvite: boolean };
+    needsApproval: boolean;
+    protection: string | null;
+    requests: ChangeRequest[];
     password_confirmed: boolean;
+    approval_password_fresh: boolean;
 };
 
 type StatusAction = 'activate' | 'suspend' | 'deactivate';
@@ -62,6 +81,11 @@ const controlClass =
  * decided server-side; a role missing from the `roles` list (Super Admin,
  * unless the viewer already holds it) is not offered here because granting
  * it would itself be the escalation the backend refuses.
+ *
+ * When the viewer is a Super Admin looking at another Super Admin
+ * (`needsApproval`), suspending, closing and re-roling file a request that
+ * person must approve; their open requests are listed here, where the person
+ * they are about approves or rejects them and the requester may withdraw.
  */
 export default function PlatformStaffShow({
     staffMember,
@@ -69,7 +93,11 @@ export default function PlatformStaffShow({
     roles,
     assignedRoles,
     can,
+    needsApproval,
+    protection,
+    requests,
     password_confirmed: passwordConfirmed,
+    approval_password_fresh: approvalPasswordFresh,
 }: Props) {
     const { t } = useTranslation();
     const [statusAction, setStatusAction] = useState<StatusAction | null>(null);
@@ -99,7 +127,7 @@ export default function PlatformStaffShow({
                         />
                     }
                     actions={
-                        can.manageRoles && (
+                        can.resendInvite && (
                             <Form
                                 {...PlatformStaffController.resendInvite.form(
                                     staffMember.public_id,
@@ -121,6 +149,23 @@ export default function PlatformStaffShow({
                         )
                     }
                 />
+
+                {requests.length > 0 && (
+                    <ChangeRequests
+                        requests={requests}
+                        approvalPasswordFresh={approvalPasswordFresh}
+                    />
+                )}
+
+                {protection !== null && requests.length === 0 && (
+                    <Notice tone="neutral">{protection}</Notice>
+                )}
+
+                {needsApproval && (can.manageRoles || can.manageStatus) && (
+                    <Notice tone="info">
+                        {t('access.staff.approval_explainer')}
+                    </Notice>
+                )}
 
                 {!passwordConfirmed &&
                     (can.manageRoles || can.manageStatus) && (
@@ -229,9 +274,14 @@ export default function PlatformStaffShow({
                                                 disabled={processing}
                                             >
                                                 {processing && <Spinner />}
-                                                {t(
-                                                    `access.staff.${statusAction}`,
-                                                )}
+                                                {needsApproval &&
+                                                statusAction !== 'activate'
+                                                    ? t(
+                                                          'access.staff.request_approval',
+                                                      )
+                                                    : t(
+                                                          `access.staff.${statusAction}`,
+                                                      )}
                                             </Button>
                                         </div>
                                     </>
@@ -301,7 +351,9 @@ export default function PlatformStaffShow({
                                         className="w-fit"
                                     >
                                         {processing && <Spinner />}
-                                        {t('access.staff.submit')}
+                                        {needsApproval
+                                            ? t('access.staff.request_approval')
+                                            : t('access.staff.submit')}
                                     </Button>
                                 </>
                             )}
@@ -328,6 +380,195 @@ export default function PlatformStaffShow({
                 </SectionCard>
             </PageContainer>
         </>
+    );
+}
+
+function when(iso: string): string {
+    return new Date(iso).toLocaleString();
+}
+
+/**
+ * Changes another Super Admin asked to make to this login. The person they
+ * are about approves (with a freshly confirmed password) or rejects; the one
+ * who asked may withdraw. Everyone else only sees that they are waiting.
+ */
+function ChangeRequests({
+    requests,
+    approvalPasswordFresh,
+}: {
+    requests: ChangeRequest[];
+    approvalPasswordFresh: boolean;
+}) {
+    const { t } = useTranslation();
+
+    return (
+        <SectionCard title={t('access.requests.title')}>
+            <ul className="divide-border divide-y">
+                {requests.map((request) => (
+                    <li
+                        key={request.id}
+                        className="grid gap-3 py-4 first:pt-0 last:pb-0"
+                    >
+                        <div className="grid gap-1">
+                            <div className="flex flex-wrap items-center gap-2">
+                                <span className="text-sm font-medium">
+                                    {request.change_label}
+                                </span>
+                                <StatusPill
+                                    tone="warning"
+                                    label={t('access.requests.status.pending')}
+                                />
+                            </div>
+                            <p className="text-muted-foreground text-xs">
+                                {t('access.requests.requested_by', {
+                                    name: request.requested_by,
+                                })}
+                                {' · '}
+                                {when(request.requested_at)}
+                                {' · '}
+                                {t('access.requests.expires', {
+                                    date: when(request.expires_at),
+                                })}
+                            </p>
+                            {request.roles !== null && (
+                                <p className="text-sm">
+                                    {t('access.requests.roles')}:{' '}
+                                    {request.roles.join(', ')}
+                                </p>
+                            )}
+                            <p className="text-sm">
+                                <span className="text-muted-foreground">
+                                    {t('access.requests.reason')}:{' '}
+                                </span>
+                                {request.reason}
+                            </p>
+                        </div>
+
+                        {request.can_decide && (
+                            <div className="grid gap-3">
+                                <p className="text-muted-foreground text-xs">
+                                    {t('access.requests.approve_help')}
+                                </p>
+                                {approvalPasswordFresh ? (
+                                    <Form
+                                        {...StaffChangeRequestController.approve.form(
+                                            request.id,
+                                        )}
+                                        options={{ preserveScroll: true }}
+                                        className="grid gap-2"
+                                    >
+                                        {({ errors, processing }) => (
+                                            <>
+                                                <Label
+                                                    htmlFor={`approve-note-${request.id}`}
+                                                >
+                                                    {t('access.requests.note')}
+                                                </Label>
+                                                <textarea
+                                                    id={`approve-note-${request.id}`}
+                                                    name="note"
+                                                    rows={2}
+                                                    className={controlClass}
+                                                />
+                                                <InputError
+                                                    message={errors.request}
+                                                />
+                                                <Button
+                                                    type="submit"
+                                                    variant="destructive"
+                                                    disabled={processing}
+                                                    className="w-fit"
+                                                >
+                                                    {processing && <Spinner />}
+                                                    {t(
+                                                        'access.requests.approve',
+                                                    )}
+                                                </Button>
+                                            </>
+                                        )}
+                                    </Form>
+                                ) : (
+                                    <Button
+                                        variant="outline"
+                                        asChild
+                                        className="w-fit"
+                                    >
+                                        <Link href={confirmPassword()}>
+                                            {t(
+                                                'access.requests.confirm_password',
+                                            )}
+                                        </Link>
+                                    </Button>
+                                )}
+                                <ReasonForm
+                                    form={StaffChangeRequestController.reject.form(
+                                        request.id,
+                                    )}
+                                    id={`reject-${request.id}`}
+                                    label={t('access.requests.reject_reason')}
+                                    submit={t('access.requests.reject')}
+                                />
+                            </div>
+                        )}
+
+                        {request.can_withdraw && (
+                            <ReasonForm
+                                form={StaffChangeRequestController.withdraw.form(
+                                    request.id,
+                                )}
+                                id={`withdraw-${request.id}`}
+                                label={t('access.requests.withdraw_reason')}
+                                submit={t('access.requests.withdraw')}
+                            />
+                        )}
+                    </li>
+                ))}
+            </ul>
+        </SectionCard>
+    );
+}
+
+function ReasonForm({
+    form,
+    id,
+    label,
+    submit,
+}: {
+    form: ReturnType<typeof StaffChangeRequestController.reject.form>;
+    id: string;
+    label: string;
+    submit: string;
+}) {
+    return (
+        <Form
+            {...form}
+            options={{ preserveScroll: true }}
+            className="grid gap-2"
+        >
+            {({ errors, processing }) => (
+                <>
+                    <Label htmlFor={id}>{label}</Label>
+                    <textarea
+                        id={id}
+                        name="reason"
+                        rows={2}
+                        required
+                        minLength={5}
+                        className={controlClass}
+                    />
+                    <InputError message={errors.reason ?? errors.request} />
+                    <Button
+                        type="submit"
+                        variant="outline"
+                        disabled={processing}
+                        className="w-fit"
+                    >
+                        {processing && <Spinner />}
+                        {submit}
+                    </Button>
+                </>
+            )}
+        </Form>
     );
 }
 
