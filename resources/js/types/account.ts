@@ -42,6 +42,10 @@ export interface AccountContext {
     viewsOrders: boolean;
     /** May open and follow the business's support tickets with Banij. */
     managesSupport: boolean;
+    /** The business's logo, or null for the plain building mark. */
+    logoUrl: string | null;
+    /** May change the business itself: its logo, its details. */
+    editsBusiness: boolean;
 }
 
 export interface StaffMember {

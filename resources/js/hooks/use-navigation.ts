@@ -170,84 +170,158 @@ export function useNavigation(): {
     );
 
     /*
-     * The Partner sidebar: one entry per real, authorised destination, grouped
-     * by what the person is doing. The cart is not here — it sits in the top
-     * bar beside the wallet quick view.
+     * The Partner sidebar, laid out like the admin panel's: a few sections,
+     * each with its icon, opening onto the pages inside it. Every page is still
+     * one real, authorised destination; a section with nothing in it is not
+     * shown, and a section with one page is a plain link to it. The cart is
+     * not here — it sits in the top bar beside the wallet quick view.
      */
+    const section = (
+        title: string,
+        icon: NavItem['icon'],
+        items: NavItem[],
+    ): NavItem[] => {
+        if (items.length === 0) {
+            return [];
+        }
+
+        // One page: a plain link that keeps the page's own, more specific name.
+        if (items.length === 1) {
+            return [{ ...items[0], icon: items[0].icon ?? icon }];
+        }
+
+        return [
+            {
+                title,
+                href: items[0].href,
+                icon,
+                items: items.map(({ title: label, href }) => ({
+                    title: label,
+                    href,
+                })),
+            },
+        ];
+    };
+
+    const partnerItems = (from: NavItem[], drop: string[] = []): NavItem[] =>
+        from.filter((item) => !drop.includes(item.title));
+
     const partnerGroups: NavGroup[] =
         account === null || account === undefined
             ? []
             : [
                   {
-                      label: t('nav.groups.products'),
+                      label: t('nav.groups.workspace'),
                       items: [
-                          ...(buys
-                              ? [
-                                    {
-                                        title: t('nav.products'),
-                                        href: productsIndex(),
-                                        icon: ShoppingBag,
-                                    },
-                                    {
-                                        title: t('nav.my_products'),
-                                        href: myProducts(),
-                                        icon: Package,
-                                    },
-                                ]
-                              : []),
-                          // The damaged items this Partner bears the loss for (D35).
-                          ...(account.viewsOrders &&
-                          (account.allowsWebsites || account.hasWebsites)
-                              ? [
-                                    {
-                                        title: t('nav.my_damages'),
-                                        href: myDamages(),
-                                        icon: PackageX,
-                                    },
-                                ]
-                              : []),
-                          ...(account.holdsAllocatedStock
-                              ? [
-                                    {
-                                        title: t('nav.allocated_stock'),
-                                        href: allocatedStock(),
-                                        icon: PackageCheck,
-                                    },
-                                ]
-                              : []),
-                      ],
-                  },
-                  {
-                      label: t('nav.groups.sales'),
-                      items: [
-                          // Every order from every source, and the people who
-                          // placed them (D29).
-                          ...(account.viewsOrders
-                              ? [
-                                    {
-                                        title: t('nav.all_orders'),
-                                        href: businessOrders(),
-                                        icon: ListOrdered,
-                                    },
-                                    {
-                                        title: t('nav.customers'),
-                                        href: businessCustomers(),
-                                        icon: Contact,
-                                    },
-                                ]
-                              : []),
-                          ...(account.allowsWholesale ||
-                          account.hasWholesaleOrders
-                              ? [
-                                    // Store orders and wholesale orders stay apart:
-                                    // each has its own list and its own brand.
-                                    {
-                                        title: t('nav.wholesale_orders'),
-                                        href: wholesaleOrders(),
-                                        icon: ClipboardList,
-                                    },
-                                ]
-                              : []),
+                          ...section(t('nav.groups.products'), ShoppingBag, [
+                              ...(buys
+                                  ? [
+                                        {
+                                            title: t('nav.products'),
+                                            href: productsIndex(),
+                                            icon: ShoppingBag,
+                                        },
+                                        {
+                                            title: t('nav.my_products'),
+                                            href: myProducts(),
+                                            icon: Package,
+                                        },
+                                    ]
+                                  : []),
+                              // The damaged items this Partner bears the loss for (D35).
+                              ...(account.viewsOrders &&
+                              (account.allowsWebsites || account.hasWebsites)
+                                  ? [
+                                        {
+                                            title: t('nav.my_damages'),
+                                            href: myDamages(),
+                                            icon: PackageX,
+                                        },
+                                    ]
+                                  : []),
+                              ...(account.holdsAllocatedStock
+                                  ? [
+                                        {
+                                            title: t('nav.allocated_stock'),
+                                            href: allocatedStock(),
+                                            icon: PackageCheck,
+                                        },
+                                    ]
+                                  : []),
+                          ]),
+                          ...section(
+                              t('nav.groups.orders'),
+                              ClipboardList,
+                              partnerItems(
+                                  [
+                                      // Every order from every source, and the people who
+                                      // placed them (D29).
+                                      ...(account.viewsOrders
+                                          ? [
+                                                {
+                                                    title: t('nav.all_orders'),
+                                                    href: businessOrders(),
+                                                    icon: ListOrdered,
+                                                },
+                                                {
+                                                    title: t('nav.customers'),
+                                                    href: businessCustomers(),
+                                                    icon: Contact,
+                                                },
+                                            ]
+                                          : []),
+                                      ...(account.allowsWholesale ||
+                                      account.hasWholesaleOrders
+                                          ? [
+                                                // Store orders and wholesale orders stay apart:
+                                                // each has its own list and its own brand.
+                                                {
+                                                    title: t(
+                                                        'nav.wholesale_orders',
+                                                    ),
+                                                    href: wholesaleOrders(),
+                                                    icon: ClipboardList,
+                                                },
+                                            ]
+                                          : []),
+                                      ...(account.allowsWebsites ||
+                                      account.hasWebsites
+                                          ? [
+                                                {
+                                                    title: t('nav.websites'),
+                                                    href: websites(),
+                                                    icon: Globe,
+                                                },
+                                                {
+                                                    title: t(
+                                                        'nav.store_orders',
+                                                    ),
+                                                    href: storeOrders(),
+                                                    icon: ClipboardList,
+                                                },
+                                            ]
+                                          : []),
+                                      // Returns and exchanges the Partner asked for (D35).
+                                      ...(account.viewsOrders &&
+                                      (account.allowsWebsites ||
+                                          account.hasWebsites)
+                                          ? [
+                                                {
+                                                    title: t(
+                                                        'nav.returns_exchanges',
+                                                    ),
+                                                    href: partnerCases(),
+                                                    icon: Undo2,
+                                                },
+                                            ]
+                                          : []),
+                                      // No Connected stores entry: owners no longer connect
+                                      // stores themselves (D30). My Websites is the one
+                                      // place they manage websites.
+                                  ],
+                                  [t('nav.websites')],
+                              ),
+                          ),
                           ...(account.allowsWebsites || account.hasWebsites
                               ? [
                                     {
@@ -255,124 +329,80 @@ export function useNavigation(): {
                                         href: websites(),
                                         icon: Globe,
                                     },
-                                    {
-                                        title: t('nav.store_orders'),
-                                        href: storeOrders(),
-                                        icon: ClipboardList,
-                                    },
                                 ]
                               : []),
-                          // Returns and exchanges the Partner asked for (D35).
-                          ...(account.viewsOrders &&
-                          (account.allowsWebsites || account.hasWebsites)
-                              ? [
-                                    {
-                                        title: t('nav.returns_exchanges'),
-                                        href: partnerCases(),
-                                        icon: Undo2,
-                                    },
-                                ]
-                              : []),
-                          // No Connected stores entry: owners no longer connect
-                          // stores themselves (D30). My Websites is the one
-                          // place they manage websites.
-                      ],
-                  },
-                  {
-                      label: t('nav.groups.finance'),
-                      items: [
-                          ...(active
-                              ? [
-                                    {
-                                        title: t('nav.wallet'),
-                                        href: wallet(),
-                                        icon: WalletIcon,
-                                    },
-                                    {
-                                        title: t('withdrawal.erp.title'),
-                                        href: clientWithdrawals(),
-                                        icon: Banknote,
-                                    },
-                                    {
-                                        title: t('payout.nav.payout_methods'),
-                                        href: payoutMethods(),
-                                        icon: CreditCard,
-                                    },
-                                ]
-                              : []),
-                          {
-                              title: t('common.settings.nav.invoices'),
-                              href: invoices(),
-                              icon: Receipt,
-                          },
-                          {
-                              title: t('common.settings.nav.receipts'),
-                              href: receipts(),
-                              icon: ReceiptText,
-                          },
-                      ],
-                  },
-                  {
-                      label: t('nav.groups.business'),
-                      items: [
-                          {
-                              title: t('nav.verification'),
-                              href: kycHistory(),
-                              icon: ShieldCheck,
-                          },
-                          {
-                              title: t('nav.subscription'),
-                              href: subscription(),
-                              icon: CreditCard,
-                          },
-                          ...(account.viewsReferrals
-                              ? [
-                                    {
-                                        title: t('nav.referrals'),
-                                        href: referrals(),
-                                        icon: Share2,
-                                    },
-                                ]
-                              : []),
-                          ...(account.managesStaff
-                              ? [
-                                    {
-                                        title: t('nav.staff'),
-                                        href: staffDirectory(),
-                                        icon: Users,
-                                    },
-                                ]
-                              : []),
-                          ...(active
-                              ? [
-                                    {
-                                        title: t('nav.addresses'),
-                                        href: addresses(),
-                                        icon: MapPin,
-                                    },
-                                ]
-                              : []),
-                      ],
-                  },
-                  {
-                      label: t('nav.groups.account'),
-                      items: [
-                          {
-                              title: t('nav.profile'),
-                              href: profileSettings(),
-                              icon: UserRound,
-                          },
-                          {
-                              title: t('nav.security'),
-                              href: securitySettings(),
-                              icon: ShieldCheck,
-                          },
-                          {
-                              title: t('nav.appearance'),
-                              href: appearanceSettings(),
-                              icon: Palette,
-                          },
-                          // One Support entry: the partner's tickets with Banij.
+                          ...section(t('nav.groups.finance'), WalletIcon, [
+                              ...(active
+                                  ? [
+                                        {
+                                            title: t('nav.wallet'),
+                                            href: wallet(),
+                                            icon: WalletIcon,
+                                        },
+                                        {
+                                            title: t('withdrawal.erp.title'),
+                                            href: clientWithdrawals(),
+                                            icon: Banknote,
+                                        },
+                                        {
+                                            title: t(
+                                                'payout.nav.payout_methods',
+                                            ),
+                                            href: payoutMethods(),
+                                            icon: CreditCard,
+                                        },
+                                    ]
+                                  : []),
+                              {
+                                  title: t('common.settings.nav.invoices'),
+                                  href: invoices(),
+                                  icon: Receipt,
+                              },
+                              {
+                                  title: t('common.settings.nav.receipts'),
+                                  href: receipts(),
+                                  icon: ReceiptText,
+                              },
+                          ]),
+                          ...section(t('nav.groups.business'), Building2, [
+                              {
+                                  title: t('nav.verification'),
+                                  href: kycHistory(),
+                                  icon: ShieldCheck,
+                              },
+                              {
+                                  title: t('nav.subscription'),
+                                  href: subscription(),
+                                  icon: CreditCard,
+                              },
+                              ...(account.viewsReferrals
+                                  ? [
+                                        {
+                                            title: t('nav.referrals'),
+                                            href: referrals(),
+                                            icon: Share2,
+                                        },
+                                    ]
+                                  : []),
+                              ...(account.managesStaff
+                                  ? [
+                                        {
+                                            title: t('nav.staff'),
+                                            href: staffDirectory(),
+                                            icon: Users,
+                                        },
+                                    ]
+                                  : []),
+                              ...(active
+                                  ? [
+                                        {
+                                            title: t('nav.addresses'),
+                                            href: addresses(),
+                                            icon: MapPin,
+                                        },
+                                    ]
+                                  : []),
+                          ]),
                           ...(account.managesSupport
                               ? [
                                     {
@@ -382,6 +412,40 @@ export function useNavigation(): {
                                     },
                                 ]
                               : []),
+                          ...section(
+                              t('nav.groups.settings'),
+                              Settings,
+                              partnerItems(
+                                  [
+                                      {
+                                          title: t('nav.profile'),
+                                          href: profileSettings(),
+                                          icon: UserRound,
+                                      },
+                                      {
+                                          title: t('nav.security'),
+                                          href: securitySettings(),
+                                          icon: ShieldCheck,
+                                      },
+                                      {
+                                          title: t('nav.appearance'),
+                                          href: appearanceSettings(),
+                                          icon: Palette,
+                                      },
+                                      // One Support entry: the partner's tickets with Banij.
+                                      ...(account.managesSupport
+                                          ? [
+                                                {
+                                                    title: t('nav.support'),
+                                                    href: partnerSupport(),
+                                                    icon: LifeBuoy,
+                                                },
+                                            ]
+                                          : []),
+                                  ],
+                                  [t('nav.support')],
+                              ),
+                          ),
                       ],
                   },
               ];

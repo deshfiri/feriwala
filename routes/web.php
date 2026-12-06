@@ -1023,17 +1023,12 @@ Route::middleware(['auth', 'noindex', 'two-factor'])
         Route::get('kyc/{submission}/evidence-value', [KycReviewController::class, 'revealValue'])->name('kyc.evidence-value');
 
         /*
-         * Requests to have an account erased (§5.3). Nobody erases their own
-         * account: they ask, and someone holding ccount.delete (or
-         * supplier.delete) decides. Approving erases it, so that one is behind a
-         * confirmed password as well as the typed confirmation.
+         * Past requests to have an account erased (§5.3), kept as history only.
+         * Banij no longer erases or deletes accounts (config/accounts.php), so
+         * there is nothing left to approve or reject here.
          */
         Route::get('deletions', [DeletionRequestController::class, 'index'])->name('deletions.index');
         Route::get('deletions/{deletionRequest}', [DeletionRequestController::class, 'show'])->name('deletions.show');
-        Route::post('deletions/{deletionRequest}/approve', [DeletionRequestController::class, 'approve'])
-            ->middleware(RequirePassword::class)
-            ->name('deletions.approve');
-        Route::post('deletions/{deletionRequest}/reject', [DeletionRequestController::class, 'reject'])->name('deletions.reject');
 
         /*
          * The Supplier account domain (D25, P13-1, P13-7, P13-9, P13-13). A

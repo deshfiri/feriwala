@@ -1,6 +1,5 @@
 <?php
 
-use App\Http\Controllers\Api\Mobile\V1\Account\AccountDeletionController;
 use App\Http\Controllers\Api\Mobile\V1\Account\EmailVerificationController;
 use App\Http\Controllers\Api\Mobile\V1\Account\LocaleController;
 use App\Http\Controllers\Api\Mobile\V1\Account\MobileVerificationController;
@@ -53,11 +52,8 @@ Route::prefix('security')->name('security.')->group(function () {
     });
 });
 
-Route::prefix('account-deletion')->name('account-deletion.')->group(function () {
-    Route::get('/', [AccountDeletionController::class, 'show'])->name('show');
-    Route::post('/', [AccountDeletionController::class, 'store'])->middleware('throttle:5,1,mobile-account-deletion')->name('store');
-    Route::delete('/', [AccountDeletionController::class, 'destroy'])->name('destroy');
-});
+// No account-deletion routes: Banij never deletes an account, and nobody asks
+// to have their own removed (config/accounts.php).
 
 Route::prefix('notifications')->name('notifications.')->group(function () {
     Route::get('/', [NotificationController::class, 'index'])->name('index');

@@ -15,6 +15,8 @@ return [
      * do not work in software, and the shortened form is jargon to them.
      */
     'groups' => [
+        'workspace' => 'Workspace',
+        'orders' => 'Orders',
         'overview' => 'Overview',
         'products' => 'Products',
         'sales' => 'Sales & Orders',

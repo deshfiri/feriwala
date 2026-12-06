@@ -5,8 +5,6 @@ namespace App\Http\Controllers\Admin;
 use App\Domain\Access\Enums\PermissionAction;
 use App\Domain\Access\Enums\PermissionModule;
 use App\Domain\Access\PermissionCatalogue;
-use App\Domain\Account\Actions\EraseAccount;
-use App\Domain\Account\Actions\RejectAccountDeletion;
 use App\Domain\Account\DeletionAuthority;
 use App\Domain\Account\Enums\DeletionRequestStatus;
 use App\Domain\Account\Models\AccountDeletionRequest;
@@ -14,28 +12,22 @@ use App\Domain\Account\Models\BusinessAccount;
 use App\Domain\Supplier\Models\Supplier;
 use App\Http\Controllers\Controller;
 use App\Models\User;
-use Illuminate\Auth\Access\AuthorizationException;
-use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
-use Illuminate\Validation\ValidationException;
 use Inertia\Inertia;
 use Inertia\Response;
-use InvalidArgumentException;
 
 /**
- * Requests to have an account erased, and the decision on each (§5.3).
+ * Past requests to have an account erased (§5.3), kept as history.
  *
- * Who sees what follows who may decide it: `account.delete` opens the requests
- * from people and partners, `supplier.delete` those from Suppliers. Approving
- * erases the account — password-confirmed, with the reason and the account's own
- * email or reference typed back — and nobody decides their own.
+ * Banij no longer erases or deletes accounts (config/accounts.php): an account
+ * that should stop is deactivated by authorised staff, keeping every record.
+ * These screens only show what was asked before that rule, to the same people
+ * as before — `account.delete` for people and partners, `supplier.delete` for
+ * Suppliers.
  */
 class DeletionRequestController extends Controller
 {
-    public function __construct(
-        protected DeletionAuthority $authority,
-        protected EraseAccount $erase,
-    ) {}
+    public function __construct(protected DeletionAuthority $authority) {}
 
     public function index(Request $request): Response
     {
@@ -54,8 +46,8 @@ class DeletionRequestController extends Controller
                 $mayPeople && $query->orWhereNotNull('user_id');
                 $maySuppliers && $query->orWhereNotNull('supplier_id');
             })
-            // Pending by default: the queue is what is waiting.
-            ->where('status', in_array($status, array_map(fn (DeletionRequestStatus $s) => $s->value, DeletionRequestStatus::cases()), true) ? $status : DeletionRequestStatus::Pending->value)
+            // Every request by default: this is history now, not a queue.
+            ->when(in_array($status, array_map(fn (DeletionRequestStatus $s) => $s->value, DeletionRequestStatus::cases()), true), fn ($query) => $query->where('status', $status))
             ->when($search !== '', fn ($query) => $query->where(fn ($q) => $q
                 ->whereHas('user', fn ($u) => $u->where('name', 'ilike', "%{$search}%")->orWhere('email', 'ilike', "%{$search}%"))
                 ->orWhereHas('supplier', fn ($s) => $s->where('business_name', 'ilike', "%{$search}%")->orWhere('reference', 'ilike', "%{$search}%"))))
@@ -78,73 +70,14 @@ class DeletionRequestController extends Controller
         $subject = $deletionRequest->subject();
         abort_if($subject === null, 404);
 
-        $refusal = $deletionRequest->isPending() ? $this->authority->refusal($actor, $subject) : __('deletion.admin.already_decided');
-        $impact = $deletionRequest->isPending() && $refusal === null ? $this->erase->preview($subject) : null;
-
         return Inertia::render('admin/deletions/show', [
             'request' => $this->row($deletionRequest) + [
                 'reason' => $deletionRequest->reason,
                 'decision_note' => $deletionRequest->decision_note,
             ],
-            // What the reviewer is asked to type back. It is shown, because the
-            // point is to make them look at which account this is.
-            'confirmation' => $this->erase->confirmationFor($subject),
-            'tombstone' => $this->erase->tombstone($subject),
-            'can_decide' => $refusal === null,
-            'refusal' => $refusal,
-            'impact' => $impact === null ? null : [
-                'deleted' => $impact->deleted,
-                'anonymized' => $impact->anonymized,
-                'files' => count($impact->files),
-                'notes' => $impact->notes,
-            ],
+            // History only: Banij no longer erases or deletes accounts.
+            'notice' => __('deletion.admin.history_only'),
         ]);
-    }
-
-    public function approve(Request $request, AccountDeletionRequest $deletionRequest): RedirectResponse
-    {
-        $actor = $this->actor($request);
-        $this->authoriseView($actor, $deletionRequest);
-
-        $subject = $deletionRequest->subject();
-        abort_if($subject === null, 404);
-
-        $validated = $request->validate([
-            'reason' => ['required', 'string', 'min:'.EraseAccount::MINIMUM_REASON, 'max:1000'],
-            'confirmation' => ['required', 'string', 'max:255'],
-        ]);
-
-        if (! $deletionRequest->isPending()) {
-            throw ValidationException::withMessages(['confirmation' => __('deletion.admin.already_decided')]);
-        }
-
-        try {
-            $this->erase->handle($subject, $actor, $validated['reason'], $validated['confirmation'], $deletionRequest);
-        } catch (AuthorizationException $exception) {
-            abort(403, $exception->getMessage());
-        } catch (InvalidArgumentException $exception) {
-            throw ValidationException::withMessages(['confirmation' => $exception->getMessage()]);
-        }
-
-        return to_route('admin.deletions.index')->with('success', __('deletion.admin.erased'));
-    }
-
-    public function reject(Request $request, AccountDeletionRequest $deletionRequest, RejectAccountDeletion $reject): RedirectResponse
-    {
-        $actor = $this->actor($request);
-        $this->authoriseView($actor, $deletionRequest);
-
-        $validated = $request->validate(['note' => ['required', 'string', 'max:1000']]);
-
-        try {
-            $reject->handle($deletionRequest, $actor, $validated['note']);
-        } catch (AuthorizationException $exception) {
-            abort(403, $exception->getMessage());
-        } catch (InvalidArgumentException $exception) {
-            throw ValidationException::withMessages(['note' => $exception->getMessage()]);
-        }
-
-        return to_route('admin.deletions.index')->with('success', __('deletion.admin.rejected'));
     }
 
     /**

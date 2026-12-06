@@ -14,6 +14,8 @@ use App\Domain\Kyc\Models\KycSubmission;
 use App\Domain\Package\Entitlements;
 use App\Domain\Package\Models\UserPackage;
 use App\Domain\Referral\Models\AccountReferral;
+use App\Domain\Storage\ManagedStorage;
+use App\Domain\Storage\Models\StoredFile;
 use App\Models\User;
 use Carbon\CarbonImmutable;
 use Database\Factories\BusinessAccountFactory;
@@ -335,5 +337,29 @@ class BusinessAccount extends Model
     public function isSolo(): bool
     {
         return $this->memberships()->count() <= 1;
+    }
+
+    /**
+     * The business's own logo, if it set one.
+     *
+     * @return BelongsTo<StoredFile, $this>
+     */
+    public function logoFile(): BelongsTo
+    {
+        return $this->belongsTo(StoredFile::class, 'logo_stored_file_id');
+    }
+
+    /**
+     * The address of the business's logo, or null to show the plain mark.
+     */
+    public function logoUrl(): ?string
+    {
+        if ($this->logo_stored_file_id === null) {
+            return null;
+        }
+
+        $file = $this->logoFile;
+
+        return $file === null ? null : app(ManagedStorage::class)->url($file);
     }
 }
