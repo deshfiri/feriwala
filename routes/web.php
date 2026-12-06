@@ -98,6 +98,7 @@ use App\Http\Controllers\Admin\SupplierStockController;
 use App\Http\Controllers\Admin\SupplierWalletAdjustmentController;
 use App\Http\Controllers\Admin\SupplierWalletController;
 use App\Http\Controllers\Admin\SupplierWithdrawalController;
+use App\Http\Controllers\Admin\SystemHealthController;
 use App\Http\Controllers\Admin\TrackingMonitorController;
 use App\Http\Controllers\Admin\WalletAdjustmentController;
 use App\Http\Controllers\Admin\WalletController as AdminWalletController;
@@ -1309,6 +1310,9 @@ Route::middleware(['auth', 'noindex', 'two-factor'])
          * The platform's logo, browser icon and accent colour, behind `system.manage_settings`.
          * Uploads are POST because a browser cannot send a file with PUT.
          */
+        // Queues, workers, scheduler and failed jobs, live (Admin → System health).
+        Route::get('system-health', [SystemHealthController::class, 'index'])->name('system-health.index');
+
         Route::get('settings/branding', [BrandingController::class, 'edit'])->name('branding.edit');
         Route::put('settings/branding/accent', [BrandingController::class, 'updateAccent'])
             ->name('branding.accent.update');
