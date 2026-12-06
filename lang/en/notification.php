@@ -282,6 +282,22 @@ return [
             'title' => 'Background jobs are failing',
             'description' => 'Many jobs failed in the last hour. Open System health to see which ones.',
         ],
+        'access.change_requested' => [
+            'title' => 'A Super Admin asks to change your sign-in',
+            'description' => 'Nothing changes unless you approve it. Open it to approve or reject.',
+        ],
+        'access.change_approved' => [
+            'title' => 'Your request was approved',
+            'description' => 'The Super Admin approved it and the change has been made.',
+        ],
+        'access.change_rejected' => [
+            'title' => 'Your request was rejected',
+            'description' => 'The Super Admin rejected it. Nothing was changed.',
+        ],
+        'access.change_withdrawn' => [
+            'title' => 'A request about your sign-in was withdrawn',
+            'description' => 'There is nothing left for you to decide.',
+        ],
         'health.resolved' => [
             'title' => 'Background work is back to normal',
             'description' => 'The problem reported earlier is over.',

@@ -3,8 +3,10 @@
 namespace App\Domain\Access\Actions;
 
 use App\Domain\Access\Enums\PlatformRole;
+use App\Domain\Access\Enums\StaffChange;
 use App\Domain\Access\Models\Role;
-use App\Domain\Account\Enums\UserStatus;
+use App\Domain\Access\Models\StaffChangeRequest;
+use App\Domain\Access\StaffAuthority;
 use App\Domain\Audit\Actions\RecordAuditLog;
 use App\Domain\Audit\Data\AuditEntry;
 use App\Models\User;
@@ -39,21 +41,28 @@ use InvalidArgumentException;
  * bundle a sensitive permission into a role they invent and grant it to a
  * third party (or themselves).
  *
- * **The platform's last active Super Admin may never lose the role** —
- * self-change included. If theirs were the only active login holding it,
- * the recovery from that mistake is a database console.
+ * **The platform's last active Super Admin may never lose the role.** If
+ * theirs were the only active login holding it, the recovery from that
+ * mistake is a database console.
+ *
+ * **Whose roles the actor may change at all** is {@see StaffAuthority}'s:
+ * nobody changes their own, only a Super Admin changes an Admin's or grants
+ * the Admin role, and one Super Admin changes another's only once that
+ * person has approved the exact role set ({@see StaffChangeRequest}).
  */
 class AssignPlatformRole
 {
     public function __construct(
         protected RecordAuditLog $audit,
         protected DatabaseManager $database,
+        protected StaffAuthority $authority,
     ) {}
 
     /**
      * @param  list<string>  $roleNames  every role this subject should hold afterward
+     * @param  ?StaffChangeRequest  $approval  the subject's approval, when one Super Admin changes another
      */
-    public function handle(User $subject, User $actor, array $roleNames, string $reason): void
+    public function handle(User $subject, User $actor, array $roleNames, string $reason, ?StaffChangeRequest $approval = null): void
     {
         if (trim($reason) === '') {
             throw new InvalidArgumentException('Assigning a role requires a recorded reason.');
@@ -69,18 +78,20 @@ class AssignPlatformRole
 
         $this->assertWithinActorAuthority($actor, $roleNames);
 
-        $this->database->transaction(function () use ($subject, $roleNames, $actor, $reason) {
+        $this->database->transaction(function () use ($subject, $roleNames, $actor, $reason, $approval) {
             /** @var User $locked */
             $locked = User::query()->lockForUpdate()->findOrFail($subject->id);
+
+            $this->authority->authorize($actor, $locked, StaffChange::ChangeRoles, $approval, $roleNames);
+            $this->authority->assertMayGrant($actor, $roleNames, $locked);
 
             $before = $locked->getRoleNames()->all();
 
             if (
                 in_array(PlatformRole::SuperAdmin->value, $before, true)
                 && ! in_array(PlatformRole::SuperAdmin->value, $roleNames, true)
-                && ! $this->anotherActiveSuperAdminExists($locked)
             ) {
-                throw new InvalidArgumentException('The platform must always have at least one active Super Admin.');
+                $this->authority->assertNotLastActiveSuperAdmin($locked);
             }
 
             $locked->syncRoles($roleNames);
@@ -91,7 +102,10 @@ class AssignPlatformRole
                 auditableType: User::class,
                 auditableId: $subject->id,
                 before: ['roles' => $before],
-                after: ['roles' => $roleNames],
+                after: array_filter([
+                    'roles' => $roleNames,
+                    'approved_request' => $approval?->public_id,
+                ]),
                 reason: $reason,
                 module: 'access',
                 isSensitive: true,
@@ -142,21 +156,5 @@ class AssignPlatformRole
 
         /** @var list<string> */
         return Role::findByName($roleName)->permissions->pluck('name')->values()->all();
-    }
-
-    /**
-     * Whether some *other* login, not this one, currently holds Super Admin
-     * and can actually sign in with it right now.
-     *
-     * A locked or suspended Super Admin cannot exercise the role today, so
-     * counting them would let the platform down to zero usable Super Admins
-     * regardless — precisely the outcome this guard exists to prevent.
-     */
-    protected function anotherActiveSuperAdminExists(User $subject): bool
-    {
-        return User::role(PlatformRole::SuperAdmin->value)
-            ->where('id', '!=', $subject->id)
-            ->where('identity_status', UserStatus::Active->value)
-            ->exists();
     }
 }

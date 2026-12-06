@@ -77,6 +77,7 @@ use App\Http\Controllers\Admin\ShipmentController;
 use App\Http\Controllers\Admin\ShipmentLabelController;
 use App\Http\Controllers\Admin\SmsController;
 use App\Http\Controllers\Admin\SourcingGroupController;
+use App\Http\Controllers\Admin\StaffChangeRequestController;
 use App\Http\Controllers\Admin\SteadfastBookingController;
 use App\Http\Controllers\Admin\SteadfastSettingsController;
 use App\Http\Controllers\Admin\StockAdjustmentController;
@@ -920,6 +921,19 @@ Route::middleware(['auth', 'noindex', 'two-factor'])
         Route::post('staff/{user}/deactivate', [PlatformStaffController::class, 'deactivate'])
             ->middleware(RequirePassword::class)
             ->name('staff.deactivate');
+
+        /*
+         * A change one Super Admin asked to make to another's login. Approving
+         * makes it, so it needs a password confirmed in the last five minutes,
+         * not merely this session.
+         */
+        Route::post('staff-requests/{staffChangeRequest}/approve', [StaffChangeRequestController::class, 'approve'])
+            ->middleware(RequirePassword::using(null, PlatformStaffController::APPROVAL_PASSWORD_SECONDS))
+            ->name('staff.requests.approve');
+        Route::post('staff-requests/{staffChangeRequest}/reject', [StaffChangeRequestController::class, 'reject'])
+            ->name('staff.requests.reject');
+        Route::post('staff-requests/{staffChangeRequest}/withdraw', [StaffChangeRequestController::class, 'withdraw'])
+            ->name('staff.requests.withdraw');
 
         /*
          * The requirement catalogue (§7.2).

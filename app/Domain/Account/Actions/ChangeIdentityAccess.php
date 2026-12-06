@@ -2,8 +2,9 @@
 
 namespace App\Domain\Account\Actions;
 
-use App\Domain\Access\Actions\AssignPlatformRole;
-use App\Domain\Access\Enums\PlatformRole;
+use App\Domain\Access\Enums\StaffChange;
+use App\Domain\Access\Models\StaffChangeRequest;
+use App\Domain\Access\StaffAuthority;
 use App\Domain\Account\Enums\UserStatus;
 use App\Domain\Account\Models\AuthenticatedSession;
 use App\Domain\Audit\Actions\RecordAuditLog;
@@ -37,6 +38,12 @@ use InvalidArgumentException;
  * undo it, an outage — so it is refused here rather than in the policy, where
  * Super Admin's `Gate::before` would pass straight over it.
  *
+ * Whose login the actor may change is {@see StaffAuthority}'s to say, and it
+ * is asked here for every move: only a Super Admin changes an Admin, nobody
+ * but a Super Admin touches a Super Admin, one Super Admin suspends or closes
+ * another only with that person's approval ({@see StaffChangeRequest}), and
+ * the platform's last active Super Admin is never locked, suspended or closed.
+ *
  * `Closed` is terminal ({@see UserStatus::isTerminal()}) — there is no move
  * back to `Active` once closed, by design.
  */
@@ -46,6 +53,7 @@ class ChangeIdentityAccess
         protected EndAuthenticatedSessions $endSessions,
         protected RecordAuditLog $audit,
         protected DatabaseManager $database,
+        protected StaffAuthority $authority,
     ) {}
 
     /**
@@ -57,6 +65,8 @@ class ChangeIdentityAccess
     public function lock(User $subject, User $actor, string $reason): void
     {
         $this->guard($subject, $actor, $reason);
+        $this->authority->authorize($actor, $subject, StaffChange::Lock);
+        $this->authority->assertNotLastActiveSuperAdmin($subject);
 
         $from = $this->move($subject, UserStatus::Locked);
 
@@ -83,6 +93,7 @@ class ChangeIdentityAccess
     public function unlock(User $subject, User $actor, string $reason): void
     {
         $this->guard($subject, $actor, $reason);
+        $this->authority->authorize($actor, $subject, StaffChange::Activate);
 
         $from = $this->move($subject, UserStatus::Active);
 
@@ -100,12 +111,15 @@ class ChangeIdentityAccess
      * administrator's own audit trail preserves which of the two a given
      * moment actually was.
      *
+     * @param  ?StaffChangeRequest  $approval  the subject's approval, when one Super Admin suspends another
+     *
      * @throws IllegalStateTransition when the identity is closed
      */
-    public function suspend(User $subject, User $actor, string $reason): void
+    public function suspend(User $subject, User $actor, string $reason, ?StaffChangeRequest $approval = null): void
     {
         $this->guard($subject, $actor, $reason);
-        $this->guardLastActiveSuperAdmin($subject);
+        $this->authority->authorize($actor, $subject, StaffChange::Suspend, $approval);
+        $this->authority->assertNotLastActiveSuperAdmin($subject);
 
         $from = $this->move($subject, UserStatus::Suspended);
 
@@ -122,12 +136,15 @@ class ChangeIdentityAccess
      * change that cannot be undone by a later action, only by a fresh
      * account.
      *
+     * @param  ?StaffChangeRequest  $approval  the subject's approval, when one Super Admin closes another
+     *
      * @throws IllegalStateTransition when the identity is already closed
      */
-    public function deactivate(User $subject, User $actor, string $reason): void
+    public function deactivate(User $subject, User $actor, string $reason, ?StaffChangeRequest $approval = null): void
     {
         $this->guard($subject, $actor, $reason);
-        $this->guardLastActiveSuperAdmin($subject);
+        $this->authority->authorize($actor, $subject, StaffChange::Deactivate, $approval);
+        $this->authority->assertNotLastActiveSuperAdmin($subject);
 
         $from = $this->move($subject, UserStatus::Closed);
 
@@ -136,28 +153,6 @@ class ChangeIdentityAccess
         $subject->notify(new IdentityClosed);
 
         $this->record('identity.closed', $subject, $actor, $from, UserStatus::Closed, $reason);
-    }
-
-    /**
-     * Refuses to take away the platform's last *active* Super Admin, the
-     * same invariant {@see AssignPlatformRole}
-     * protects for a role change — losing access has the identical effect
-     * as losing the role.
-     */
-    protected function guardLastActiveSuperAdmin(User $subject): void
-    {
-        if (! $subject->hasRole(PlatformRole::SuperAdmin->value)) {
-            return;
-        }
-
-        $anotherActiveSuperAdminExists = User::role(PlatformRole::SuperAdmin->value)
-            ->where('id', '!=', $subject->id)
-            ->where('identity_status', UserStatus::Active->value)
-            ->exists();
-
-        if (! $anotherActiveSuperAdminExists) {
-            throw new InvalidArgumentException('The platform must always have at least one active Super Admin.');
-        }
     }
 
     protected function guard(User $subject, User $actor, string $reason): void

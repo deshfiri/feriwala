@@ -43,6 +43,14 @@ enum PermissionAction: string
     case ManageBackups = 'manage_backups';
     case ManageIntegrations = 'manage_integrations';
 
+    /**
+     * Inviting, re-roling, suspending and closing platform staff logins --
+     * kept apart from `access.edit`, which also edits role and permission
+     * definitions, so an Admin can run their team without redefining what a
+     * role may do. Whose login may be touched is StaffAuthority's.
+     */
+    case ManageStaff = 'manage_staff';
+
     /** Seeing a configuration without the right to change it (§32.2 as amended by D24). */
     case ViewSettings = 'view_settings';
 
@@ -171,6 +179,7 @@ enum PermissionAction: string
             self::ViewAuditLogs => 'View audit logs',
             self::ManageBackups => 'Manage backups',
             self::ManageIntegrations => 'Manage integrations',
+            self::ManageStaff => 'Manage staff',
             self::ViewSettings => 'View settings',
             self::Suspend => 'Suspend',
             self::Review => 'Review',

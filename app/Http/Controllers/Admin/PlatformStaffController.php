@@ -4,12 +4,17 @@ namespace App\Http\Controllers\Admin;
 
 use App\Domain\Access\Actions\AssignPlatformRole;
 use App\Domain\Access\Actions\InvitePlatformStaff;
+use App\Domain\Access\Actions\ManageStaffChangeRequest;
 use App\Domain\Access\Enums\PermissionAction;
 use App\Domain\Access\Enums\PermissionModule;
 use App\Domain\Access\Enums\PlatformRole;
+use App\Domain\Access\Enums\StaffChange;
+use App\Domain\Access\Enums\StaffDecision;
 use App\Domain\Access\Models\Role;
+use App\Domain\Access\Models\StaffChangeRequest;
 use App\Domain\Access\PermissionCatalogue;
 use App\Domain\Access\Queries\PlatformStaffDirectory;
+use App\Domain\Access\StaffAuthority;
 use App\Domain\Account\Actions\ChangeIdentityAccess;
 use App\Domain\Account\Enums\UserStatus;
 use App\Domain\Account\Policies\UserPolicy;
@@ -46,12 +51,24 @@ use InvalidArgumentException;
  * {@see UserStatus} states is the target. It is
  * deliberately not `UserPolicy::lock()` -- that ability governs a
  * *business owner's* identity, gated on `account.edit`, and reusing it here
- * would mean holding `access.edit` (Platform Staff management) accidentally
+ * would mean holding `access.manage_staff` (Platform Staff management) accidentally
  * also granted the power to lock a business owner's login.
+ *
+ * Whose login the actor may change is {@see StaffAuthority}'s. One Super
+ * Admin suspending, closing or re-roling another does not change anything
+ * here: it files a {@see StaffChangeRequest} for that person to approve.
  */
 class PlatformStaffController extends Controller
 {
     public const PER_PAGE = 25;
+
+    /** How recently a password must have been confirmed to approve a change to your own login. */
+    public const APPROVAL_PASSWORD_SECONDS = 300;
+
+    public function __construct(
+        protected StaffAuthority $authority,
+        protected ManageStaffChangeRequest $requests,
+    ) {}
 
     public function index(Request $request, PlatformStaffDirectory $directory): Response
     {
@@ -67,7 +84,7 @@ class PlatformStaffController extends Controller
         return Inertia::render('admin/staff/index', [
             'staff' => $staff,
             'filters' => ['search' => $search],
-            'can' => ['invite' => $this->actor($request)->can(PermissionCatalogue::name(PermissionModule::Access, PermissionAction::Edit))],
+            'can' => ['invite' => $this->actor($request)->can(PermissionCatalogue::name(PermissionModule::Access, PermissionAction::ManageStaff))],
         ]);
     }
 
@@ -75,7 +92,7 @@ class PlatformStaffController extends Controller
     {
         $actor = $this->actor($request);
 
-        abort_unless($actor->can(PermissionCatalogue::name(PermissionModule::Access, PermissionAction::Edit)), 403);
+        abort_unless($actor->can(PermissionCatalogue::name(PermissionModule::Access, PermissionAction::ManageStaff)), 403);
 
         return Inertia::render('admin/staff/create', [
             'roles' => $this->availableRoles($actor),
@@ -86,7 +103,7 @@ class PlatformStaffController extends Controller
     {
         $actor = $this->actor($request);
 
-        abort_unless($actor->can(PermissionCatalogue::name(PermissionModule::Access, PermissionAction::Edit)), 403);
+        abort_unless($actor->can(PermissionCatalogue::name(PermissionModule::Access, PermissionAction::ManageStaff)), 403);
 
         /** @var array{name: string, email: string, mobile: ?string, roles: list<string>, reason: string, sign_in?: string, password?: ?string} $validated */
         $validated = $request->validate([
@@ -127,6 +144,9 @@ class PlatformStaffController extends Controller
         $this->abortIfNotPlatformStaff($user);
 
         $actor = $this->actor($request);
+        $mayManageStaff = $actor->can(PermissionCatalogue::name(PermissionModule::Access, PermissionAction::ManageStaff));
+        $roleDecision = $this->authority->decide($actor, $user, StaffChange::ChangeRoles);
+        $statusDecision = $this->authority->decide($actor, $user, StaffChange::Suspend);
 
         return Inertia::render('admin/staff/show', [
             'staffMember' => $this->summary($user),
@@ -134,10 +154,16 @@ class PlatformStaffController extends Controller
             'roles' => $this->availableRoles($actor),
             'assignedRoles' => $user->getRoleNames()->values(),
             'can' => [
-                'manageRoles' => $actor->can('assignRole', $user),
-                'manageStatus' => $actor->can('manageStaffAccess', $user),
+                'manageRoles' => $mayManageStaff && $roleDecision !== StaffDecision::Refused,
+                'manageStatus' => $mayManageStaff && $statusDecision !== StaffDecision::Refused,
+                'resendInvite' => $mayManageStaff && $roleDecision === StaffDecision::Allowed,
             ],
+            // One Super Admin changing another: the forms file a request instead.
+            'needsApproval' => $statusDecision === StaffDecision::NeedsApproval,
+            'protection' => $this->authority->refusal($actor, $user, StaffChange::Suspend),
+            'requests' => $this->openRequests($user, $actor),
             'password_confirmed' => $this->passwordRecentlyConfirmed($request),
+            'approval_password_fresh' => $this->passwordRecentlyConfirmed($request, self::APPROVAL_PASSWORD_SECONDS),
         ]);
     }
 
@@ -147,6 +173,7 @@ class PlatformStaffController extends Controller
         $this->abortIfNotPlatformStaff($user);
 
         Gate::authorize('assignRole', $user);
+        $decision = $this->decisionOrAbort($actor, $user, StaffChange::ChangeRoles);
 
         /** @var array{roles: list<string>, reason: string} $validated */
         $validated = $request->validate([
@@ -154,6 +181,10 @@ class PlatformStaffController extends Controller
             'roles.*' => ['string', Rule::in($this->assignableRoleNames())],
             'reason' => ['required', 'string', 'min:5', 'max:1000'],
         ]);
+
+        if ($decision === StaffDecision::NeedsApproval) {
+            return $this->fileRequest($actor, $user, StaffChange::ChangeRoles, $validated['reason'], 'roles', $validated['roles']);
+        }
 
         try {
             $action->handle(
@@ -174,7 +205,9 @@ class PlatformStaffController extends Controller
         $actor = $this->actor($request);
         $this->abortIfNotPlatformStaff($user);
 
-        abort_unless($actor->can(PermissionCatalogue::name(PermissionModule::Access, PermissionAction::Edit)), 403);
+        abort_unless($actor->can(PermissionCatalogue::name(PermissionModule::Access, PermissionAction::ManageStaff)), 403);
+        // A reset link is a way into the login; only someone who may change it sends one.
+        abort_unless($this->authority->decide($actor, $user, StaffChange::ChangeRoles) === StaffDecision::Allowed, 403);
 
         $action->sendInvite($user);
 
@@ -183,7 +216,7 @@ class PlatformStaffController extends Controller
 
     public function activate(Request $request, User $user, ChangeIdentityAccess $action): RedirectResponse
     {
-        return $this->applyStatusChange($request, $user, function (string $reason) use ($request, $user, $action) {
+        return $this->applyStatusChange($request, $user, StaffChange::Activate, function (string $reason) use ($request, $user, $action) {
             $user->identity_status->isTerminal()
                 ? throw new InvalidArgumentException(__('access.staff.cannot_reactivate_closed'))
                 : $action->unlock($user, $this->actor($request), $reason);
@@ -192,27 +225,32 @@ class PlatformStaffController extends Controller
 
     public function suspend(Request $request, User $user, ChangeIdentityAccess $action): RedirectResponse
     {
-        return $this->applyStatusChange($request, $user, fn (string $reason) => $action->suspend($user, $this->actor($request), $reason), __('access.staff.suspended'));
+        return $this->applyStatusChange($request, $user, StaffChange::Suspend, fn (string $reason) => $action->suspend($user, $this->actor($request), $reason), __('access.staff.suspended'));
     }
 
     public function deactivate(Request $request, User $user, ChangeIdentityAccess $action): RedirectResponse
     {
-        return $this->applyStatusChange($request, $user, fn (string $reason) => $action->deactivate($user, $this->actor($request), $reason), __('access.staff.deactivated'));
+        return $this->applyStatusChange($request, $user, StaffChange::Deactivate, fn (string $reason) => $action->deactivate($user, $this->actor($request), $reason), __('access.staff.deactivated'));
     }
 
     /**
      * @param  callable(string): void  $change
      */
-    protected function applyStatusChange(Request $request, User $user, callable $change, string $message): RedirectResponse
+    protected function applyStatusChange(Request $request, User $user, StaffChange $kind, callable $change, string $message): RedirectResponse
     {
         $this->abortIfNotPlatformStaff($user);
 
         Gate::authorize('manageStaffAccess', $user);
+        $decision = $this->decisionOrAbort($this->actor($request), $user, $kind);
 
         /** @var array{reason: string} $validated */
         $validated = $request->validate([
             'reason' => ['required', 'string', 'min:5', 'max:1000'],
         ]);
+
+        if ($decision === StaffDecision::NeedsApproval) {
+            return $this->fileRequest($this->actor($request), $user, $kind, $validated['reason'], 'reason');
+        }
 
         try {
             $change($validated['reason']);
@@ -237,13 +275,13 @@ class PlatformStaffController extends Controller
     {
         $fixed = collect(PlatformRole::cases())
             /*
-             * Super Admin is offered only to an actor who already holds it
+             * Super Admin and Admin are offered only to an actor who holds Super Admin
              * -- granting it is how a lesser role would make itself
              * unrestricted, so AssignPlatformRole refuses this at the
              * point of assignment regardless; leaving it out of the list
              * here is the UI half of the same rule, not the guard itself.
              */
-            ->reject(fn (PlatformRole $role) => $role->grantsEverything() && ! $actor->hasRole(PlatformRole::SuperAdmin->value))
+            ->reject(fn (PlatformRole $role) => in_array($role, [PlatformRole::SuperAdmin, PlatformRole::Admin], true) && ! $actor->hasRole(PlatformRole::SuperAdmin->value))
             ->map(fn (PlatformRole $role) => ['key' => $role->value, 'label' => $role->label()]);
 
         $custom = Role::query()
@@ -300,14 +338,80 @@ class PlatformStaffController extends Controller
         ];
     }
 
+    /**
+     * {@see StaffAuthority}'s answer, refusing with 403 when it refuses. The
+     * policy already did this for everyone but a Super Admin, whom
+     * `Gate::before` lets through.
+     */
+    protected function decisionOrAbort(User $actor, User $subject, StaffChange $change): StaffDecision
+    {
+        $decision = $this->authority->decide($actor, $subject, $change);
+
+        abort_if($decision === StaffDecision::Refused, 403, (string) $this->authority->refusal($actor, $subject, $change));
+
+        return $decision;
+    }
+
+    /**
+     * @param  list<string>|null  $roles
+     */
+    protected function fileRequest(User $actor, User $subject, StaffChange $change, string $reason, string $errorField, ?array $roles = null): RedirectResponse
+    {
+        try {
+            $this->requests->request($actor, $subject, $change, $reason, $roles);
+        } catch (InvalidArgumentException $exception) {
+            throw ValidationException::withMessages([$errorField => $exception->getMessage()]);
+        }
+
+        return back()->with('success', __('access.requests.sent', ['name' => $subject->name]));
+    }
+
+    /**
+     * The changes waiting for this login's own approval, and what the viewer
+     * may do about each.
+     *
+     * @return list<array<string, mixed>>
+     */
+    protected function openRequests(User $subject, User $viewer): array
+    {
+        return array_values(StaffChangeRequest::query()
+            ->where('subject_id', $subject->id)
+            ->open()
+            ->with('requester:id,name')
+            ->oldest()
+            ->get()
+            ->map(fn (StaffChangeRequest $request) => [
+                'id' => $request->public_id,
+                'change' => $request->change->value,
+                'change_label' => __('access.requests.change.'.$request->change->value),
+                'roles' => $request->roles === null ? null : $this->roleLabels($request->roles),
+                'reason' => $request->reason,
+                'requested_by' => $request->requester->name,
+                'requested_at' => $request->created_at->toIso8601String(),
+                'expires_at' => $request->expires_at->toIso8601String(),
+                'can_decide' => $request->subject_id === $viewer->id,
+                'can_withdraw' => $request->requester_id === $viewer->id,
+            ])
+            ->all());
+    }
+
+    /**
+     * @param  list<string>  $roleNames
+     * @return list<string>
+     */
+    protected function roleLabels(array $roleNames): array
+    {
+        return array_map(fn (string $name) => PlatformRole::tryFrom($name)?->label() ?? $name, $roleNames);
+    }
+
     protected function abortIfNotPlatformStaff(User $user): void
     {
         abort_if($user->accountMembership()->exists(), 404);
     }
 
-    protected function passwordRecentlyConfirmed(Request $request): bool
+    protected function passwordRecentlyConfirmed(Request $request, ?int $withinSeconds = null): bool
     {
-        return time() - (int) $request->session()->get('auth.password_confirmed_at', 0) < (int) config('auth.password_timeout', 10800);
+        return time() - (int) $request->session()->get('auth.password_confirmed_at', 0) < ($withinSeconds ?? (int) config('auth.password_timeout', 10800));
     }
 
     protected function actor(Request $request): User
