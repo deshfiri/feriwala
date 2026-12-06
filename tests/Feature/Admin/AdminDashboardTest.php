@@ -89,9 +89,11 @@ it('shows every card and the trend to a super admin', function () {
         ->assertOk()
         ->assertInertia(fn (Assert $page) => $page
             ->component('admin/dashboard')
-            // The five original cards plus the nine queue cards.
-            ->has('cards', 14)
-            ->has('breakdown', 14)
+            // The five original cards, the nine queue cards, and the six
+            // operational ones (processing orders, low stock, reconciliation,
+            // failed store updates, unassigned tickets, failed jobs).
+            ->has('cards', 20)
+            ->has('breakdown', 20)
             ->has('trend', 2)
             ->where('trend.0.key', 'orders')
             ->where('trend.1.key', 'submissions')
