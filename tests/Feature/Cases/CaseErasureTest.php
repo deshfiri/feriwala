@@ -32,6 +32,8 @@ use Inertia\Testing\AssertableInertia;
  * to, and every evidence file. Another account's records are never touched.
  */
 beforeEach(function () {
+    // Erasure is switched off in Banij (config/accounts.php); kept tested only.
+    config(['accounts.erasure_enabled' => true]);
     caseTestSetUp();
 
     $this->admin = testPlatformStaff(PlatformRole::Admin);

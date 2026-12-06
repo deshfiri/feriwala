@@ -51,7 +51,7 @@ export function AppSidebar() {
                 </div>
 
                 {account && (
-                    <div className="border-b p-3 group-data-[collapsible=icon]:px-2">
+                    <div className="border-b px-3 py-2.5 group-data-[collapsible=icon]:px-2">
                         <SidebarMenu>
                             <SidebarMenuItem>
                                 <AccountBadge />

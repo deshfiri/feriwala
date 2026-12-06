@@ -1,6 +1,5 @@
 <?php
 
-use App\Http\Controllers\Api\Mobile\V1\Supplier\Account\AccountDeletionController;
 use App\Http\Controllers\Api\Mobile\V1\Supplier\Account\DashboardController;
 use App\Http\Controllers\Api\Mobile\V1\Supplier\Account\NotificationController;
 use App\Http\Controllers\Api\Mobile\V1\Supplier\Account\ProfileController;
@@ -26,9 +25,7 @@ Route::get('profile', [ProfileController::class, 'show'])->name('profile.show');
 Route::patch('profile', [ProfileController::class, 'update'])->name('profile.update');
 Route::put('security/password', [SecurityController::class, 'updatePassword'])->name('security.password.update');
 
-// A Supplier cannot delete itself: it asks, and an authorised member of staff decides.
-Route::post('account-deletion', [AccountDeletionController::class, 'store'])->middleware('throttle:5,1')->name('account-deletion.store');
-Route::delete('account-deletion', [AccountDeletionController::class, 'destroy'])->name('account-deletion.destroy');
+// No account-deletion routes: a Supplier cannot remove itself (config/accounts.php).
 
 // Email and mobile verification. The signed link in the email stays web-only.
 Route::get('verification', [SupplierEmailVerificationController::class, 'show'])->name('verification.show');

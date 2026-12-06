@@ -1,23 +1,26 @@
 <?php
 
 use App\Domain\Access\Enums\PlatformRole;
+use App\Domain\Account\Actions\EraseAccount;
 use App\Domain\Account\Enums\AccountStatus;
 use App\Domain\Account\Enums\DeletionRequestStatus;
 use App\Domain\Account\Models\AccountDeletionRequest;
-use App\Domain\Notification\Enums\StaffQueue;
 use App\Domain\Supplier\Models\Supplier;
 use App\Models\User;
 use Database\Seeders\RolesAndPermissionsSeeder;
+use Illuminate\Auth\Access\AuthorizationException;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Route;
 use Inertia\Testing\AssertableInertia as Assert;
 
 /*
- * Nobody deletes their own account: they ask, and an authorised member of staff
- * decides (§5.3).
+ * Banij never deletes an account (2026-12-06, config/accounts.php).
  *
- * What these hold: the self-delete routes are gone; a request is self-scoped,
- * password-confirmed and made once; staff who may decide it — and only they —
- * are told, can see it, and can refuse it; nobody decides their own.
+ * Nobody deletes or erases their own account, and nobody can ask to either —
+ * partner, staff or Supplier, on the web or in the app. Admin and Super Admin
+ * accounts are never removed. Erasure is switched off for everyone. Past
+ * requests stay readable to the staff who saw them before, as history only,
+ * and anything erased before this rule reads as Closed, never "Deleted".
  *
  * Helpers are prefixed because Pest loads every test file into one global
  * function namespace.
@@ -32,8 +35,8 @@ function deletionTestPartner(): User
     return testBusinessAccount(AccountStatus::Active)->owner;
 }
 
-/** Somebody who may decide requests from people, but is not Super Admin, so the permission is observable. */
-function deletionTestDecider(string ...$permissions): User
+/** Staff who saw requests from people before the rule, but not a Super Admin. */
+function deletionTestViewer(string ...$permissions): User
 {
     $staff = testPlatformStaff(PlatformRole::SmsManager);
     $staff->givePermissionTo($permissions ?: ['account.delete']);
@@ -41,219 +44,120 @@ function deletionTestDecider(string ...$permissions): User
     return $staff;
 }
 
-describe('self-deletion is switched off', function () {
-    it('has no route that deletes the signed-in account', function () {
+describe('nobody deletes their own account, or asks to', function () {
+    it('has no route that deletes, erases or asks to delete a partner\'s account', function () {
         $user = deletionTestPartner();
 
-        expect(Route::has('profile.destroy'))->toBeFalse();
+        expect(Route::has('profile.destroy'))->toBeFalse()
+            ->and(Route::has('account-deletion.store'))->toBeFalse()
+            ->and(Route::has('account-deletion.destroy'))->toBeFalse()
+            ->and(Route::has('mobile.v1.account-deletion.store'))->toBeFalse();
 
         $this->actingAs($user)->delete('/settings/profile', ['password' => 'password'])->assertStatus(405);
+        $this->actingAs($user)->post('/settings/account-deletion', ['reason' => 'Closing the business.', 'current_password' => 'password'])->assertNotFound();
+        $this->actingAs($user)->postJson('/api/mobile/v1/account-deletion', ['reason' => 'Closing the business.', 'current_password' => 'password'])->assertNotFound();
 
-        expect($user->fresh())->not->toBeNull()->and($user->fresh()->erased_at)->toBeNull();
+        expect(AccountDeletionRequest::query()->count())->toBe(0)
+            ->and($user->fresh()->erased_at)->toBeNull();
     });
 
-    it('offers a Supplier no way to delete itself either', function () {
+    it('offers a Supplier no way to delete itself or ask to', function () {
         $supplier = Supplier::factory()->create();
         supplierTestSignIn($supplier);
 
+        expect(Route::has('supplier.account-deletion.store'))->toBeFalse()
+            ->and(Route::has('mobile.v1.supplier.account-deletion.store'))->toBeFalse();
+
         $this->delete('/supplier/profile')->assertStatus(405);
+        $this->post('/supplier/account-deletion', ['reason' => 'We have stopped trading.', 'current_password' => 'password'])->assertNotFound();
 
-        expect($supplier->fresh())->not->toBeNull();
-    });
-});
-
-describe('asking to be deleted', function () {
-    it('records a request, once, for a person who confirms their password', function () {
-        $user = deletionTestPartner();
-
-        $this->actingAs($user)
-            ->post(route('account-deletion.store'), ['reason' => 'I am closing my business.', 'current_password' => 'password'])
-            ->assertSessionHasNoErrors();
-
-        // Asking again is the same ask.
-        $this->actingAs($user)
-            ->post(route('account-deletion.store'), ['reason' => 'I am closing my business.', 'current_password' => 'password']);
-
-        $request = AccountDeletionRequest::query()->sole();
-
-        expect($request->user_id)->toBe($user->id)
-            ->and($request->status)->toBe(DeletionRequestStatus::Pending)
-            ->and($request->reason)->toBe('I am closing my business.');
+        expect(AccountDeletionRequest::query()->count())->toBe(0)
+            ->and($supplier->fresh())->not->toBeNull();
     });
 
-    it('refuses a wrong password and a missing reason, and records nothing', function () {
-        $user = deletionTestPartner();
-
-        $this->actingAs($user)
-            ->post(route('account-deletion.store'), ['reason' => 'Closing.', 'current_password' => 'not-my-password'])
-            ->assertSessionHasErrors('current_password');
-
-        $this->actingAs($user)
-            ->post(route('account-deletion.store'), ['reason' => '', 'current_password' => 'password'])
-            ->assertSessionHasErrors('reason');
-
-        expect(AccountDeletionRequest::query()->count())->toBe(0);
-    });
-
-    it('lets a Supplier ask on its own guard', function () {
-        $supplier = supplierTestSignIn(Supplier::factory()->create());
-
-        $this->post(route('supplier.account-deletion.store'), ['reason' => 'We have stopped trading.', 'current_password' => 'password'])
-            ->assertSessionHasNoErrors();
-
-        $request = AccountDeletionRequest::query()->sole();
-
-        expect($request->supplier_id)->toBe($supplier->id)->and($request->user_id)->toBeNull();
-    });
-
-    it('shows a person only their own request', function () {
-        $mine = deletionTestPartner();
-        $theirs = deletionTestPartner();
-
-        $this->actingAs($theirs)->post(route('account-deletion.store'), ['reason' => 'Theirs, not mine.', 'current_password' => 'password']);
-
-        $this->actingAs($mine)->get(route('profile.edit'))
-            ->assertInertia(fn (Assert $page) => $page->where('deletionRequest', null));
-
-        $this->actingAs($theirs)->get(route('profile.edit'))
-            ->assertInertia(fn (Assert $page) => $page->where('deletionRequest.status', 'pending')->where('deletionRequest.reason', 'Theirs, not mine.'));
-    });
-
-    it('lets a person withdraw their own request, and nobody else\'s', function () {
-        $user = deletionTestPartner();
-        $other = deletionTestPartner();
-
-        $this->actingAs($user)->post(route('account-deletion.store'), ['reason' => 'Changed my mind soon.', 'current_password' => 'password']);
-        $this->actingAs($other)->post(route('account-deletion.store'), ['reason' => 'Not withdrawn by user.', 'current_password' => 'password']);
-
-        $this->actingAs($user)->delete(route('account-deletion.destroy'))->assertSessionHasNoErrors();
-
-        expect(AccountDeletionRequest::query()->where('user_id', $user->id)->sole()->status)->toBe(DeletionRequestStatus::Withdrawn)
-            ->and(AccountDeletionRequest::query()->where('user_id', $other->id)->sole()->status)->toBe(DeletionRequestStatus::Pending);
-    });
-});
-
-describe('the staff queue', function () {
-    it('tells the staff who may decide it, and nobody else', function () {
-        $decider = deletionTestDecider('account.delete');
-        $supplierDecider = deletionTestDecider('supplier.delete');
-        $unrelated = testPlatformStaff(PlatformRole::SmsManager);
-        $superAdmin = testPlatformStaff(PlatformRole::SuperAdmin);
-
+    it('shows no request panel on the partner\'s profile', function () {
         $this->actingAs(deletionTestPartner())
-            ->post(route('account-deletion.store'), ['reason' => 'Closing the business.', 'current_password' => 'password']);
+            ->get(route('profile.edit'))
+            ->assertOk()
+            ->assertInertia(fn (Assert $page) => $page->missing('deletionRequest'));
+    });
+});
 
-        expect($decider->notifications()->sole()->data['event'])->toBe('queue.account_deletion')
-            ->and($superAdmin->notifications()->count())->toBe(1)
-            // The right permission for a different kind of request is not this one.
-            ->and($supplierDecider->notifications()->count())->toBe(0)
-            ->and($unrelated->notifications()->count())->toBe(0);
+describe('nothing erases an account', function () {
+    it('refuses erasure to everyone, a Super Admin included, and leaves the account whole', function () {
+        $partner = deletionTestPartner();
+        $superAdmin = testPlatformStaff(PlatformRole::SuperAdmin);
+        $admin = testPlatformStaff(PlatformRole::Admin);
+
+        expect(fn () => app(EraseAccount::class)->handle($partner, $superAdmin, 'Requested by the owner.', $partner->email))
+            ->toThrow(AuthorizationException::class)
+            ->and(fn () => app(EraseAccount::class)->handle($admin, $superAdmin, 'No longer with us.', $admin->email))
+            ->toThrow(AuthorizationException::class);
+
+        expect($partner->fresh()->erased_at)->toBeNull()
+            ->and($partner->fresh()->name)->not->toBe('Closed account')
+            ->and($admin->fresh()->erased_at)->toBeNull();
     });
 
-    it('tells the Supplier deciders about a Supplier\'s request, with no personal detail', function () {
-        $decider = deletionTestDecider('supplier.delete');
-        $supplier = supplierTestSignIn(Supplier::factory()->create());
-
-        $this->post(route('supplier.account-deletion.store'), ['reason' => 'We have stopped trading.', 'current_password' => 'password']);
-
-        $notification = $decider->notifications()->sole();
-
-        expect($notification->data['event'])->toBe('queue.supplier_deletion')
-            ->and(array_keys($notification->data))->toBe(['event', 'reference'])
-            ->and(json_encode($notification->data))->not->toContain($supplier->email)->not->toContain('stopped trading');
+    it('has no route left to approve an erasure', function () {
+        expect(Route::has('admin.deletions.approve'))->toBeFalse()
+            ->and(Route::has('admin.deletions.reject'))->toBeFalse();
     });
+});
 
-    it('counts a request on the dashboard card of the people who may decide it', function () {
-        $decider = deletionTestDecider('account.delete');
-        $this->actingAs(deletionTestPartner())->post(route('account-deletion.store'), ['reason' => 'Closing the business.', 'current_password' => 'password']);
+describe('past requests, as history', function () {
+    it('lists them to the staff who could see them before, and only those', function () {
+        AccountDeletionRequest::create(['user_id' => deletionTestPartner()->id, 'reason' => 'Closing the business.', 'requested_at' => now(), 'status' => DeletionRequestStatus::Rejected]);
+        AccountDeletionRequest::create(['supplier_id' => Supplier::factory()->create()->id, 'reason' => 'We have stopped trading.', 'requested_at' => now(), 'status' => DeletionRequestStatus::Rejected]);
 
-        $this->actingAs($decider)->get(route('admin.dashboard'))->assertInertia(function (Assert $page) {
-            $cards = collect($page->toArray()['props']['cards'])->pluck('value', 'key');
-
-            expect($cards->get('account_deletions'))->toBe(1)->and($cards->has('supplier_deletions'))->toBeFalse();
-        });
-
-        expect(StaffQueue::AccountDeletion->waiting()->count())->toBe(1)
-            ->and(StaffQueue::SupplierDeletion->waiting()->count())->toBe(0);
-    });
-
-    it('lists only the kinds of request the viewer may decide', function () {
-        $this->actingAs(deletionTestPartner())->post(route('account-deletion.store'), ['reason' => 'Closing the business.', 'current_password' => 'password']);
-        AccountDeletionRequest::create(['supplier_id' => Supplier::factory()->create()->id, 'reason' => 'We have stopped trading.', 'requested_at' => now()]);
-
-        $this->actingAs(deletionTestDecider('account.delete'))->get(route('admin.deletions.index'))
+        $this->actingAs(deletionTestViewer('account.delete'))->get(route('admin.deletions.index'))
             ->assertInertia(fn (Assert $page) => $page->has('requests.data', 1)->where('requests.data.0.kind', 'partner'));
 
-        $this->actingAs(deletionTestDecider('supplier.delete'))->get(route('admin.deletions.index'))
+        $this->actingAs(deletionTestViewer('supplier.delete'))->get(route('admin.deletions.index'))
             ->assertInertia(fn (Assert $page) => $page->has('requests.data', 1)->where('requests.data.0.kind', 'supplier'));
 
-        $this->actingAs(testPlatformStaff(PlatformRole::SuperAdmin))->get(route('admin.deletions.index'))
-            ->assertInertia(fn (Assert $page) => $page->has('requests.data', 2));
-    });
-
-    it('is closed to staff without the permission, and to partners', function () {
-        $this->actingAs(deletionTestPartner())->post(route('account-deletion.store'), ['reason' => 'Closing the business.', 'current_password' => 'password']);
-        $request = AccountDeletionRequest::query()->sole();
-
         $this->actingAs(testPlatformStaff(PlatformRole::SmsManager))->get(route('admin.deletions.index'))->assertForbidden();
-        $this->actingAs(testPlatformStaff(PlatformRole::SmsManager))->get(route('admin.deletions.show', $request->public_id))->assertForbidden();
         $this->actingAs(deletionTestPartner())->get(route('admin.deletions.index'))->assertForbidden();
-        // The right permission for the wrong kind of request.
-        $this->actingAs(deletionTestDecider('supplier.delete'))->get(route('admin.deletions.show', $request->public_id))->assertForbidden();
     });
 
-    it('gives Admin and Super Admin the permissions by default', function () {
-        expect(testPlatformStaff(PlatformRole::Admin)->can('account.delete'))->toBeTrue()
-            ->and(testPlatformStaff(PlatformRole::Admin)->can('supplier.delete'))->toBeTrue()
-            ->and(testPlatformStaff(PlatformRole::SuperAdmin)->can('account.delete'))->toBeTrue()
-            ->and(testPlatformStaff(PlatformRole::KycManager)->can('account.delete'))->toBeFalse();
+    it('shows one as a record, with nothing to decide', function () {
+        $request = AccountDeletionRequest::create(['user_id' => deletionTestPartner()->id, 'reason' => 'Closing the business.', 'requested_at' => now(), 'status' => DeletionRequestStatus::Rejected]);
+
+        $this->actingAs(deletionTestViewer('account.delete'))
+            ->get(route('admin.deletions.show', $request->public_id))
+            ->assertOk()
+            ->assertInertia(fn (Assert $page) => $page
+                ->component('admin/deletions/show')
+                ->where('notice', __('deletion.admin.history_only'))
+                ->missing('can_decide')
+                ->missing('impact'));
+    });
+
+    it('puts no deletion card on the admin dashboard', function () {
+        $this->actingAs(testPlatformStaff(PlatformRole::SuperAdmin))->get(route('admin.dashboard'))->assertInertia(function (Assert $page) {
+            $keys = collect($page->toArray()['props']['cards'])->pluck('key');
+
+            expect($keys)->not->toContain('account_deletions')->not->toContain('supplier_deletions');
+        });
     });
 });
 
-describe('refusing a request', function () {
-    it('needs a note, records the decision and tells the person', function () {
-        $user = deletionTestPartner();
-        $this->actingAs($user)->post(route('account-deletion.store'), ['reason' => 'Closing the business.', 'current_password' => 'password']);
-        $request = AccountDeletionRequest::query()->sole();
-        $decider = deletionTestDecider('account.delete');
+describe('the switch-over', function () {
+    it('closes requests still waiting, and turns "Deleted" placeholders into Closed ones', function () {
+        $waiting = AccountDeletionRequest::create(['user_id' => deletionTestPartner()->id, 'reason' => 'Closing the business.', 'requested_at' => now()]);
+        $erased = User::factory()->create(['name' => 'Deleted account', 'erased_at' => now()]);
+        $account = testBusinessAccount();
+        DB::table('business_accounts')->where('id', $account->id)->update(['name' => 'Deleted account ERASED-ABCD1234', 'erased_at' => now()]);
+        $supplier = Supplier::factory()->create();
+        DB::table('suppliers')->where('id', $supplier->id)->update(['business_name' => 'Deleted supplier ERASED-EFGH5678', 'contact_person_name' => 'Deleted', 'erased_at' => now()]);
 
-        $this->actingAs($decider)->post(route('admin.deletions.reject', $request->public_id), ['note' => ''])->assertSessionHasErrors('note');
+        (require database_path('migrations/2026_12_28_100000_stop_deleting_accounts.php'))->up();
 
-        $this->actingAs($decider)->post(route('admin.deletions.reject', $request->public_id), ['note' => 'Please settle your pending withdrawal first.'])
-            ->assertSessionHasNoErrors();
-
-        $request->refresh();
-
-        expect($request->status)->toBe(DeletionRequestStatus::Rejected)
-            ->and($request->decided_by)->toBe($decider->id);
-
-        $told = $user->notifications()->where('data', 'like', '%decision.deletion.rejected%')->sole();
-
-        // What they are told is the note's outcome, never the reviewer.
-        expect(json_encode($told->data))->not->toContain((string) $decider->email);
-
-        $this->actingAs($user)->get(route('profile.edit'))
-            ->assertInertia(fn (Assert $page) => $page
-                ->where('deletionRequest.status', 'rejected')
-                ->where('deletionRequest.decision_note', 'Please settle your pending withdrawal first.'));
-    });
-
-    it('cannot be decided twice', function () {
-        $this->actingAs(deletionTestPartner())->post(route('account-deletion.store'), ['reason' => 'Closing the business.', 'current_password' => 'password']);
-        $request = AccountDeletionRequest::query()->sole();
-        $decider = deletionTestDecider('account.delete');
-
-        $this->actingAs($decider)->post(route('admin.deletions.reject', $request->public_id), ['note' => 'Not now.']);
-        $this->actingAs($decider)->post(route('admin.deletions.reject', $request->public_id), ['note' => 'Still not.'])->assertSessionHasErrors('note');
-    });
-
-    it('never lets somebody decide their own request', function () {
-        $decider = deletionTestDecider('account.delete');
-
-        $request = AccountDeletionRequest::create(['user_id' => $decider->id, 'reason' => 'I am leaving the company.', 'requested_at' => now()]);
-
-        $this->actingAs($decider)->post(route('admin.deletions.reject', $request->public_id), ['note' => 'Refusing myself.'])->assertForbidden();
-        $this->actingAs($decider)->get(route('admin.deletions.show', $request->public_id))
-            ->assertInertia(fn (Assert $page) => $page->where('can_decide', false)->where('impact', null));
+        $waiting->refresh();
+        expect($waiting->status)->toBe(DeletionRequestStatus::Rejected)
+            ->and($waiting->decision_note)->toContain('no longer deletes accounts')
+            ->and($erased->fresh()->name)->toBe('Closed account')
+            ->and(DB::table('business_accounts')->where('id', $account->id)->value('name'))->toBe('Closed account ERASED-ABCD1234')
+            ->and(DB::table('suppliers')->where('id', $supplier->id)->value('business_name'))->toBe('Closed supplier ERASED-EFGH5678');
     });
 });

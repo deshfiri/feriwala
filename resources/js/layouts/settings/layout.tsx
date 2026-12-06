@@ -1,9 +1,17 @@
 import { Link, usePage } from '@inertiajs/react';
+import {
+    FileText,
+    MapPin,
+    Package,
+    Palette,
+    Receipt,
+    ShieldCheck,
+    UserRound,
+    Users,
+} from 'lucide-react';
 import type { PropsWithChildren } from 'react';
 import PageContainer from '@/components/page-container';
 import PageHeader from '@/components/page-header';
-import { Button } from '@/components/ui/button';
-import { Separator } from '@/components/ui/separator';
 import { useCurrentUrl } from '@/hooks/use-current-url';
 import { useTranslation } from '@/hooks/use-translation';
 import { cn, toUrl } from '@/lib/utils';
@@ -32,12 +40,12 @@ export default function SettingsLayout({ children }: PropsWithChildren) {
         {
             title: t('common.settings.nav.profile'),
             href: edit(),
-            icon: null,
+            icon: UserRound,
         },
         {
             title: t('common.settings.nav.security'),
             href: editSecurity(),
-            icon: null,
+            icon: ShieldCheck,
         },
 
         /*
@@ -50,7 +58,7 @@ export default function SettingsLayout({ children }: PropsWithChildren) {
                   {
                       title: t('common.settings.nav.package'),
                       href: subscription(),
-                      icon: null,
+                      icon: Package,
                   },
                   /*
                    * Beside the package, and on the same terms. The activation
@@ -62,7 +70,7 @@ export default function SettingsLayout({ children }: PropsWithChildren) {
                   {
                       title: t('common.settings.nav.invoices'),
                       href: invoices(),
-                      icon: null,
+                      icon: FileText,
                   },
                   /*
                    * And the receipts beside them: an invoice is what somebody
@@ -73,7 +81,7 @@ export default function SettingsLayout({ children }: PropsWithChildren) {
                   {
                       title: t('common.settings.nav.receipts'),
                       href: receipts(),
-                      icon: null,
+                      icon: Receipt,
                   },
                   /*
                    * The address every online payment is made with: kept once,
@@ -82,7 +90,7 @@ export default function SettingsLayout({ children }: PropsWithChildren) {
                   {
                       title: t('common.settings.nav.billing_address'),
                       href: billingAddress(),
-                      icon: null,
+                      icon: MapPin,
                   },
               ]
             : []),
@@ -91,16 +99,70 @@ export default function SettingsLayout({ children }: PropsWithChildren) {
                   {
                       title: t('common.settings.nav.staff'),
                       href: staff(),
-                      icon: null,
+                      icon: Users,
                   },
               ]
             : []),
         {
             title: t('common.settings.nav.appearance'),
             href: editAppearance(),
-            icon: null,
+            icon: Palette,
         },
     ];
+
+    /*
+     * The same entries, in three plain groups so a long list reads at a glance:
+     * who you are, what you pay, who you work with.
+     */
+    const groupOf = (item: NavItem) => {
+        const url = toUrl(item.href);
+
+        if (
+            [
+                toUrl(subscription()),
+                toUrl(invoices()),
+                toUrl(receipts()),
+                toUrl(billingAddress()),
+            ].includes(url)
+        ) {
+            return 'billing';
+        }
+
+        return url === toUrl(staff()) ? 'team' : 'account';
+    };
+
+    const groups = (['account', 'billing', 'team'] as const)
+        .map((group) => ({
+            group,
+            items: sidebarNavItems.filter((item) => groupOf(item) === group),
+        }))
+        .filter(({ items }) => items.length > 0);
+
+    const navLink = (item: NavItem, index: number) => {
+        const current = isCurrentOrParentUrl(item.href);
+
+        return (
+            <Link
+                key={`${toUrl(item.href)}-${index}`}
+                href={item.href}
+                // Marks the page you are on for a screen reader, which a
+                // background colour alone does not (§33.9).
+                aria-current={current ? 'page' : undefined}
+                className={cn(
+                    'focus-visible:ring-ring flex items-center gap-2.5 rounded-lg text-sm transition-colors focus-visible:ring-2 focus-visible:outline-none',
+                    'shrink-0 px-3 py-2 whitespace-nowrap lg:whitespace-normal',
+                    current
+                        ? 'bg-nav-active text-nav-active-foreground font-medium'
+                        : 'text-muted-foreground hover:bg-accent hover:text-foreground',
+                )}
+            >
+                {item.icon && (
+                    <item.icon className="size-4 shrink-0" aria-hidden />
+                )}
+                {item.title}
+            </Link>
+        );
+    };
 
     return (
         <PageContainer>
@@ -109,48 +171,32 @@ export default function SettingsLayout({ children }: PropsWithChildren) {
                 description={t('common.settings.description')}
             />
 
-            <div className="flex flex-col gap-6 lg:flex-row lg:gap-10">
-                <aside className="w-full lg:w-52 lg:shrink-0">
+            <div className="flex flex-col gap-6 lg:flex-row lg:items-start lg:gap-8">
+                {/*
+                 * One menu that changes shape: a scrolling row of tabs on a
+                 * phone, a grouped list in a card on a desktop. One list, so a
+                 * screen reader hears each entry once.
+                 */}
+                <aside className="w-full lg:sticky lg:top-6 lg:w-60 lg:shrink-0">
                     <nav
-                        className="flex flex-col space-y-1"
+                        className="lg:bg-card lg:text-card-foreground -mx-4 flex gap-1 overflow-x-auto border-b px-4 pb-3 lg:mx-0 lg:grid lg:gap-4 lg:overflow-visible lg:rounded-xl lg:border lg:p-3 lg:shadow-sm"
                         aria-label={t('common.settings.nav.label')}
                     >
-                        {sidebarNavItems.map((item, index) => {
-                            const current = isCurrentOrParentUrl(item.href);
-
-                            return (
-                                <Button
-                                    key={`${toUrl(item.href)}-${index}`}
-                                    size="sm"
-                                    variant="ghost"
-                                    asChild
-                                    className={cn(
-                                        'w-full justify-start font-normal',
-                                        current &&
-                                            'bg-nav-active text-nav-active-foreground hover:bg-nav-active hover:text-nav-active-foreground font-medium',
-                                    )}
-                                >
-                                    <Link
-                                        href={item.href}
-                                        // Marks the page you are on for a screen
-                                        // reader, which a background colour
-                                        // alone does not (§33.9).
-                                        aria-current={
-                                            current ? 'page' : undefined
-                                        }
-                                    >
-                                        {item.icon && (
-                                            <item.icon className="size-4" />
-                                        )}
-                                        {item.title}
-                                    </Link>
-                                </Button>
-                            );
-                        })}
+                        {groups.map(({ group, items }) => (
+                            <div
+                                key={group}
+                                className="contents lg:grid lg:gap-0.5"
+                            >
+                                <p className="text-muted-foreground hidden px-3 pb-1 text-[11px] font-semibold tracking-wider uppercase lg:block">
+                                    {t(`common.settings.nav.groups.${group}`)}
+                                </p>
+                                {items.map((item, index) =>
+                                    navLink(item, index),
+                                )}
+                            </div>
+                        ))}
                     </nav>
                 </aside>
-
-                <Separator className="lg:hidden" />
 
                 {/*
                  * Capped rather than full-width: a settings form is mostly text

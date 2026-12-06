@@ -22,11 +22,10 @@ import type { Column, DeletionQueueRow, Paginator } from '@/types';
 const RELOAD_PROPS = ['requests'];
 
 /**
- * Requests to have an account erased (§5.3).
+ * Past requests to have an account erased (§5.3), kept as history.
  *
- * Oldest first, with how long each has waited: an erasure request is a person's
- * right to be forgotten, and the ones left longest are the ones to answer first.
- * Pending is what the queue shows by default; the filter reaches the rest.
+ * Banij no longer deletes or erases accounts, so nothing here waits for a
+ * decision: every request is shown by default, and the filter narrows them.
  */
 export default function AdminDeletionsIndex({
     requests,
@@ -120,9 +119,12 @@ export default function AdminDeletionsIndex({
                     onlyReload={RELOAD_PROPS}
                     filters={
                         <Select
-                            value={getFilter('status') ?? 'pending'}
+                            value={getFilter('status') ?? 'all'}
                             onValueChange={(value) =>
-                                setFilter('status', value)
+                                setFilter(
+                                    'status',
+                                    value === 'all' ? undefined : value,
+                                )
                             }
                         >
                             <SelectTrigger
@@ -133,6 +135,9 @@ export default function AdminDeletionsIndex({
                                 <SelectValue />
                             </SelectTrigger>
                             <SelectContent>
+                                <SelectItem value="all">
+                                    {t('deletion.admin.all_statuses')}
+                                </SelectItem>
                                 {statuses.map((status) => (
                                     <SelectItem
                                         key={status.value}

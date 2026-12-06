@@ -9,6 +9,8 @@ return [
     'returns_exchanges' => 'ফেরত ও বদল',
     'my_damages' => 'আমার ক্ষতিগ্রস্ত পণ্য',
     'groups' => [
+        'workspace' => 'কাজের জায়গা',
+        'orders' => 'অর্ডার',
         'overview' => 'সংক্ষিপ্ত চিত্র',
         'products' => 'পণ্য',
         'sales' => 'বিক্রি ও অর্ডার',

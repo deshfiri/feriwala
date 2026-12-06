@@ -292,7 +292,8 @@ class HandleInertiaRequests extends Middleware
             'branding' => fn () => $this->branding->toArray(),
 
             'auth' => [
-                'user' => $user,
+                // The person, plus the address of their profile photo (null shows initials).
+                'user' => $user === null ? null : [...$user->toArray(), 'avatar' => $user->avatarUrl()],
             ],
 
             /*
