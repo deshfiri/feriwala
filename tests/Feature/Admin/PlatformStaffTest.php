@@ -2,6 +2,7 @@
 
 use App\Domain\Access\Actions\ManageCustomRole;
 use App\Domain\Access\Enums\PlatformRole;
+use App\Domain\Access\Models\StaffChangeRequest;
 use App\Domain\Account\Enums\AccountRole;
 use App\Domain\Audit\Models\AuditLog;
 use App\Models\User;
@@ -331,19 +332,19 @@ describe('assigning roles', function () {
         expect($subject->fresh()->hasRole('regional_manager'))->toBeTrue();
     });
 
-    it('lets an actor change their own roles, unlike a sign-in status change', function () {
+    it('refuses an actor changing their own roles, like a sign-in status change', function () {
         $this->actingAs($this->actor)
             ->withSession(['auth.password_confirmed_at' => time()])
             ->put(route('admin.staff.roles.update', $this->actor->public_id), [
                 'roles' => [PlatformRole::SystemAdministrator->value, PlatformRole::ReportViewer->value],
                 'reason' => 'Taking on reporting too.',
             ])
-            ->assertRedirect();
+            ->assertForbidden();
 
-        expect($this->actor->fresh()->hasRole(PlatformRole::ReportViewer->value))->toBeTrue();
+        expect($this->actor->fresh()->hasRole(PlatformRole::ReportViewer->value))->toBeFalse();
     });
 
-    it('lets a Super Admin demote another Super Admin while one still remains', function () {
+    it('only asks for approval when a Super Admin demotes another Super Admin', function () {
         $rootAdmin = testPlatformStaff(PlatformRole::SuperAdmin);
         $otherAdmin = testPlatformStaff(PlatformRole::SuperAdmin);
 
@@ -355,7 +356,8 @@ describe('assigning roles', function () {
             ])
             ->assertRedirect();
 
-        expect($otherAdmin->fresh()->hasRole(PlatformRole::SuperAdmin->value))->toBeFalse();
+        expect($otherAdmin->fresh()->hasRole(PlatformRole::SuperAdmin->value))->toBeTrue()
+            ->and(StaffChangeRequest::query()->where('subject_id', $otherAdmin->id)->open()->exists())->toBeTrue();
     });
 
     it('refuses anyone but a Super Admin acting on a Super Admin, by direct URL', function () {

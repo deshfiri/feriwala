@@ -1,7 +1,9 @@
 <?php
 
 use App\Domain\Access\Actions\AssignPlatformRole;
+use App\Domain\Access\Actions\ManageStaffChangeRequest;
 use App\Domain\Access\Enums\PlatformRole;
+use App\Domain\Access\Enums\StaffChange;
 use App\Domain\Account\Enums\AccountRole;
 use App\Domain\Audit\Models\AuditLog;
 use App\Models\User;
@@ -107,15 +109,15 @@ it('refuses to hand a platform role to a business account member', function () {
 });
 
 describe('self-change', function () {
-    it('lets an actor add a role they already have full authority over, to themselves', function () {
-        app(AssignPlatformRole::class)->handle(
+    it('refuses even a role the actor could grant anyone else -- nobody re-roles themselves', function () {
+        expect(fn () => app(AssignPlatformRole::class)->handle(
             subject: $this->actor,
             actor: $this->actor,
             roleNames: [PlatformRole::SystemAdministrator->value, PlatformRole::ReportViewer->value],
             reason: 'Taking on reporting too.',
-        );
+        ))->toThrow(InvalidArgumentException::class, 'your own');
 
-        expect($this->actor->fresh()->hasRole(PlatformRole::ReportViewer->value))->toBeTrue();
+        expect($this->actor->fresh()->hasRole(PlatformRole::ReportViewer->value))->toBeFalse();
     });
 
     it('still refuses self-demotion when it would remove the last active Super Admin', function () {
@@ -182,16 +184,18 @@ describe('the last Super Admin', function () {
         expect($lastAdmin->fresh()->hasRole(PlatformRole::SuperAdmin->value))->toBeTrue();
     });
 
-    it('can be demoted once another active Super Admin exists', function () {
+    it('can be demoted once another active Super Admin exists, with their approval', function () {
         $firstAdmin = testPlatformStaff(PlatformRole::SuperAdmin);
-        testPlatformStaff(PlatformRole::SuperAdmin);
+        $secondAdmin = testPlatformStaff(PlatformRole::SuperAdmin);
 
-        app(AssignPlatformRole::class)->handle(
-            subject: $firstAdmin,
-            actor: $this->actor,
-            roleNames: [PlatformRole::SeoManager->value],
-            reason: 'A second Super Admin now exists.',
+        $request = app(ManageStaffChangeRequest::class)->request(
+            $secondAdmin,
+            $firstAdmin,
+            StaffChange::ChangeRoles,
+            'A second Super Admin now exists.',
+            [PlatformRole::SeoManager->value],
         );
+        app(ManageStaffChangeRequest::class)->approve($request, $firstAdmin);
 
         expect($firstAdmin->fresh()->hasRole(PlatformRole::SuperAdmin->value))->toBeFalse();
     });
@@ -250,8 +254,8 @@ describe('the assignRole policy', function () {
         expect($rootAdmin->can('assignRole', $otherAdmin))->toBeTrue();
     });
 
-    it('lets an actor holding access.edit change their own role, unlike lock()', function () {
-        expect($this->actor->can('assignRole', $this->actor))->toBeTrue();
+    it('refuses an actor changing their own role', function () {
+        expect($this->actor->can('assignRole', $this->actor))->toBeFalse();
     });
 });
 
