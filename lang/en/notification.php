@@ -270,6 +270,22 @@ return [
             'title' => 'Shipping label needs review',
             'description' => 'A parcel\'s label could not be issued. Open the order to see what is missing.',
         ],
+        'health.workers_quiet' => [
+            'title' => 'No queue worker is running',
+            'description' => 'Jobs are waiting and no worker is picking them up. Banij is draining the queues itself for now; restart the queue workers.',
+        ],
+        'health.backlog' => [
+            'title' => 'A queue is backing up',
+            'description' => 'More jobs are waiting than the workers are getting through. Open System health to see which queue.',
+        ],
+        'health.failing' => [
+            'title' => 'Background jobs are failing',
+            'description' => 'Many jobs failed in the last hour. Open System health to see which ones.',
+        ],
+        'health.resolved' => [
+            'title' => 'Background work is back to normal',
+            'description' => 'The problem reported earlier is over.',
+        ],
         'courier.partner.booked' => [
             'title' => 'Courier booked',
             'description' => 'A courier has been booked for your order.',
