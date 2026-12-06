@@ -38,6 +38,7 @@ class PrintBrand
     public function __construct(
         protected Branding $branding,
         protected ManagedStorage $storage,
+        protected CompanyProfile $company,
     ) {}
 
     /**
@@ -51,7 +52,7 @@ class PrintBrand
     /**
      * The brand at the head of an order's invoice.
      *
-     * @return array{kind: 'store'|'banij', name: string, logo: string|null, address: string|null, phone: string|null, email: string|null, website: string|null}
+     * @return array{kind: 'store'|'banij', name: string, logo: string|null, address: string|null, phone: string|null, email: string|null, website: string|null, trading_as: string|null}
      */
     public function forOrder(Order $order): array
     {
@@ -65,7 +66,7 @@ class PrintBrand
     /**
      * A Partner's shop as its own settings describe it.
      *
-     * @return array{kind: 'store', name: string, logo: string|null, address: string|null, phone: string|null, email: string|null, website: string|null}
+     * @return array{kind: 'store', name: string, logo: string|null, address: string|null, phone: string|null, email: string|null, website: string|null, trading_as: string|null}
      */
     public function store(Website $website): array
     {
@@ -77,25 +78,31 @@ class PrintBrand
             'phone' => $this->clean($website->contact_phone),
             'email' => $this->clean($website->contact_email),
             'website' => null,
+            'trading_as' => null,
         ];
     }
 
     /**
-     * Banij itself: the app's name, the logo from Admin → Branding (or the
-     * shipped one), and the contact lines from `config/company.php`.
+     * Banij itself: its registered company name ("Trading as" the brand when
+     * the two differ), the logo from Admin → Branding (or the shipped one), and
+     * the contact lines from Admin → Settings → Company details
+     * ({@see CompanyProfile}, which falls back to `config/company.php`).
      *
-     * @return array{kind: 'banij', name: string, logo: string|null, address: string|null, phone: string|null, email: string|null, website: string|null}
+     * @return array{kind: 'banij', name: string, logo: string|null, address: string|null, phone: string|null, email: string|null, website: string|null, trading_as: string|null}
      */
     public function banij(): array
     {
+        $company = $this->company->details();
+
         return [
             'kind' => 'banij',
-            'name' => (string) config('app.name'),
+            'name' => $company['legal_name'],
             'logo' => $this->banijLogo(),
-            'address' => $this->clean(config('company.address')),
-            'phone' => $this->clean(config('company.phone')),
-            'email' => $this->clean(config('company.email')),
-            'website' => $this->clean(config('company.website')),
+            'address' => $company['address'],
+            'phone' => $company['phone'],
+            'email' => $company['email'],
+            'website' => $company['website'],
+            'trading_as' => strcasecmp($company['trading_name'], $company['legal_name']) === 0 ? null : $company['trading_name'],
         ];
     }
 

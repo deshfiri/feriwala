@@ -3,12 +3,16 @@
 namespace App\Http\Controllers\Erp;
 
 use App\Concerns\ResolvesBusinessAccount;
+use App\Domain\Account\Models\BusinessAccount;
 use App\Domain\Billing\Data\PaymentReceipt;
+use App\Domain\Billing\Documents\BillingDocument;
+use App\Domain\Billing\Documents\BillingPdf;
 use App\Domain\Billing\Models\Payment;
 use App\Http\Controllers\Controller;
 use Illuminate\Http\Request;
 use Inertia\Inertia;
 use Inertia\Response;
+use Symfony\Component\HttpFoundation\Response as DownloadResponse;
 
 /**
  * An account's own payment receipts (§26.4).
@@ -28,6 +32,11 @@ class ReceiptController extends Controller
 
     /** How many receipts the list shows before paging. */
     public const PER_PAGE = 20;
+
+    public function __construct(
+        protected BillingDocument $document,
+        protected BillingPdf $pdf,
+    ) {}
 
     public function index(Request $request): Response
     {
@@ -64,7 +73,38 @@ class ReceiptController extends Controller
     public function show(Request $request, string $payment): Response
     {
         $account = $this->businessAccountFor($request);
+        [$record, $receipt] = $this->find($account, $payment);
 
+        return Inertia::render('settings/receipt', [
+            'receipt' => [...$receipt->toArray(), 'id' => $record->public_id],
+            'document' => $this->document->receipt($receipt, $account),
+        ]);
+    }
+
+    /**
+     * The same receipt as an A4 PDF, for the customer's own records.
+     */
+    public function download(Request $request, string $payment): DownloadResponse
+    {
+        $account = $this->businessAccountFor($request);
+        [$record, $receipt] = $this->find($account, $payment);
+
+        return $this->pdf->download(
+            // Built again inside the PDF's English locale, so labels such as
+            // the payment's purpose come out in English too.
+            fn () => $this->document->receipt(PaymentReceipt::forPayment($record) ?? $receipt, $account, embedLogo: true),
+            $receipt->number,
+        );
+    }
+
+    /**
+     * One of this account's payments with its receipt, or a 404: somebody
+     * else's payment, or one that never settled, has no receipt to show.
+     *
+     * @return array{0: Payment, 1: PaymentReceipt}
+     */
+    protected function find(BusinessAccount $account, string $payment): array
+    {
         $record = Payment::query()
             ->where('business_account_id', $account->id)
             ->where('public_id', $payment)
@@ -73,12 +113,9 @@ class ReceiptController extends Controller
 
         $receipt = PaymentReceipt::forPayment($record);
 
-        // Found, but not something a receipt can be issued for.
         abort_if($receipt === null, 404);
 
-        return Inertia::render('settings/receipt', [
-            'receipt' => [...$receipt->toArray(), 'id' => $record->public_id],
-        ]);
+        return [$record, $receipt];
     }
 
     /**

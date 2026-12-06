@@ -103,6 +103,7 @@ return [
     'steadfast' => 'Steadfast Courier',
     'couriers' => 'Couriers',
     'branding' => 'Branding',
+    'company_profile' => 'Company details',
     'storage_settings' => 'Storage (R2)',
     'account_verification_settings' => 'Account verification',
     'product_deletion_settings' => 'Product deletion',
