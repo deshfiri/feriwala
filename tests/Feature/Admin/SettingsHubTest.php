@@ -72,8 +72,8 @@ it('shows only the sms item, never branding, to an SMS Manager', function () {
 });
 
 it('shows the storage item under its own integrations section to a System Administrator', function () {
-    // System::ManageSettings is also granted to this role, so branding
-    // (communication) shows too -- the assertion here is only that
+    // System::ManageSettings is also granted to this role, so company details
+    // and branding (communication) show too -- the assertion here is only that
     // integrations/storage exists and needs nothing else to appear.
     $staff = testPlatformStaff(PlatformRole::SystemAdministrator);
 
@@ -87,8 +87,10 @@ it('shows the storage item under its own integrations section to a System Admini
             ->has('sections.0.items', 1)
             ->where('sections.0.items.0.key', 'activity_log_retention')
             ->where('sections.1.key', 'communication')
-            ->has('sections.1.items', 1)
-            ->where('sections.1.items.0.key', 'branding')
+            ->has('sections.1.items', 2)
+            ->where('sections.1.items.0.key', 'company_profile')
+            ->where('sections.1.items.0.href', route('admin.company-profile.edit'))
+            ->where('sections.1.items.1.key', 'branding')
             ->where('sections.2.key', 'integrations')
             ->has('sections.2.items', 1)
             ->where('sections.2.items.0.key', 'storage')
@@ -145,7 +147,7 @@ it('shows every section and every item to a Super Admin', function () {
             ->has('sections.0.items', 6)
             ->has('sections.1.items', 9)
             ->where('sections.1.items.1.key', 'storefront_policies')
-            ->has('sections.2.items', 2)
+            ->has('sections.2.items', 3)
             ->where('sections.3.key', 'integrations')
             ->has('sections.3.items', 3)
             ->where('sections.3.items.0.key', 'marketing_tracking')

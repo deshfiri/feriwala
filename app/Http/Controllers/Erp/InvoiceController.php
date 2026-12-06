@@ -3,12 +3,16 @@
 namespace App\Http\Controllers\Erp;
 
 use App\Concerns\ResolvesBusinessAccount;
+use App\Domain\Account\Models\BusinessAccount;
+use App\Domain\Billing\Documents\BillingDocument;
+use App\Domain\Billing\Documents\BillingPdf;
 use App\Domain\Billing\Models\Invoice;
 use App\Domain\Billing\Queries\InvoicePayload;
 use App\Http\Controllers\Controller;
 use Illuminate\Http\Request;
 use Inertia\Inertia;
 use Inertia\Response;
+use Symfony\Component\HttpFoundation\Response as DownloadResponse;
 
 /**
  * An account's own invoices and payment history (§8.2).
@@ -29,6 +33,8 @@ class InvoiceController extends Controller
 
     public function __construct(
         protected InvoicePayload $payload,
+        protected BillingDocument $document,
+        protected BillingPdf $pdf,
     ) {}
 
     public function index(Request $request): Response
@@ -60,15 +66,37 @@ class InvoiceController extends Controller
     public function show(Request $request, string $invoice): Response
     {
         $account = $this->businessAccountFor($request);
+        $detail = $this->payload->detail($this->find($account, $invoice), $account);
 
-        $record = Invoice::query()
+        return Inertia::render('settings/invoice', [
+            'invoice' => $detail,
+            'document' => $this->document->invoice($detail, $account),
+        ]);
+    }
+
+    /**
+     * The same invoice as an A4 PDF, for the customer's own records.
+     */
+    public function download(Request $request, string $invoice): DownloadResponse
+    {
+        $account = $this->businessAccountFor($request);
+        $record = $this->find($account, $invoice);
+
+        return $this->pdf->download(
+            fn () => $this->document->invoice($this->payload->detail($record, $account), $account, embedLogo: true),
+            $record->number,
+        );
+    }
+
+    /**
+     * One of this account's invoices, or a 404 — never somebody else's.
+     */
+    protected function find(BusinessAccount $account, string $invoice): Invoice
+    {
+        return Invoice::query()
             ->where('business_account_id', $account->id)
             ->where('public_id', $invoice)
             ->with(['lines', 'payment.taxLines', 'payment.payable'])
             ->firstOrFail();
-
-        return Inertia::render('settings/invoice', [
-            'invoice' => $this->payload->detail($record, $account),
-        ]);
     }
 }
