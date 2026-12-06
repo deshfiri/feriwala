@@ -1,0 +1,221 @@
+<?php
+
+use App\Domain\Access\Enums\PlatformRole;
+use App\Domain\Account\Enums\AccountStatus;
+use App\Domain\Billing\Actions\RecordPaymentFromQuote;
+use App\Domain\Billing\Data\ActivationQuote;
+use App\Domain\Billing\Data\PaymentReceipt;
+use App\Domain\Billing\Data\QuoteLine;
+use App\Domain\Billing\Documents\BillingDocument;
+use App\Domain\Billing\Documents\BillingPdf;
+use App\Domain\Billing\Enums\AllocationType;
+use App\Domain\Billing\Enums\PaymentPurpose;
+use App\Domain\Billing\Enums\PaymentStatus;
+use App\Domain\Billing\Models\Invoice;
+use App\Domain\Billing\Models\Payment;
+use App\Domain\Billing\Models\PaymentAllocation;
+use App\Domain\Billing\Queries\InvoicePayload;
+use App\Domain\Settings\CompanyProfile;
+use App\Support\Money\Currency;
+use App\Support\Money\Money;
+use Database\Seeders\RolesAndPermissionsSeeder;
+use Illuminate\Support\Facades\App;
+use Inertia\Testing\AssertableInertia as Assert;
+
+/*
+ * Premium invoices and receipts: issued under Banij's registered company,
+ * addressed to the account, shown on screen and downloadable as a PDF — and,
+ * like the pages they copy, only ever the account's own.
+ */
+
+function billingDocumentPayment(array $attributes = []): Payment
+{
+    $payment = Payment::create([
+        'business_account_id' => test()->account->id,
+        'purpose' => PaymentPurpose::WalletTopUp,
+        'status' => PaymentStatus::Paid,
+        'currency_code' => 'BDT',
+        'amount' => Money::fromDecimal('2500.00', Currency::BDT),
+        'gateway' => 'sslcommerz',
+        'gateway_reference' => 'val-77',
+        'gateway_mode' => 'live',
+        'completed_at' => now(),
+        ...$attributes,
+    ]);
+
+    PaymentAllocation::create([
+        'payment_id' => $payment->id,
+        'type' => AllocationType::WalletDeposit,
+        'currency_code' => 'BDT',
+        'amount' => Money::fromDecimal('2500.00', Currency::BDT),
+        'description' => 'Wallet top-up',
+        'sort_order' => 1,
+    ]);
+
+    return $payment;
+}
+
+function billingDocumentInvoice(): Invoice
+{
+    $payment = app(RecordPaymentFromQuote::class)->handle(
+        account: test()->account,
+        quote: new ActivationQuote([
+            new QuoteLine(AllocationType::RenewalFee, Money::fromDecimal('4000.00', Currency::BDT), 'Growth package renewal'),
+            new QuoteLine(AllocationType::Tax, Money::fromDecimal('600.00', Currency::BDT), 'VAT (15%)'),
+        ], Currency::BDT),
+        purpose: PaymentPurpose::PackageRenewal,
+    );
+
+    return Invoice::query()->where('payment_id', $payment->id)->firstOrFail();
+}
+
+beforeEach(function () {
+    $this->seed(RolesAndPermissionsSeeder::class);
+
+    $this->account = testBusinessAccount(AccountStatus::Active);
+    $this->owner = $this->account->owner;
+
+    app(CompanyProfile::class)->update([
+        'legal_name' => 'Winter Technologies Limited',
+        'trading_name' => 'Banij',
+        'address' => 'House 12, Road 5, Dhanmondi, Dhaka 1205',
+        'phone' => '+8809600000000',
+        'email' => 'accounts@banij.test',
+        'bin' => '004567891-0101',
+        'tin' => '123456789012',
+        'trade_licence' => 'TRAD/DNCC/012345/2026',
+        'document_note' => 'Payment is due on receipt.',
+    ], testPlatformStaff(PlatformRole::SuperAdmin));
+});
+
+describe('the invoice', function () {
+    it('shows the document on screen, issued by the registered company', function () {
+        $invoice = billingDocumentInvoice();
+
+        $this->actingAs($this->owner)
+            ->get(route('subscription.invoices.show', $invoice->public_id))
+            ->assertOk()
+            ->assertInertia(fn (Assert $page) => $page
+                ->component('settings/invoice')
+                ->where('document.kind', 'invoice')
+                ->where('document.number', $invoice->number)
+                ->where('document.issuer.legal_name', 'Winter Technologies Limited')
+                ->where('document.issuer.trading_as', 'Banij')
+                ->where('document.issuer.bin', '004567891-0101')
+                ->where('document.customer.name', $this->account->name)
+                ->has('document.lines', 2));
+    });
+
+    it('downloads as a PDF named after the invoice', function () {
+        $invoice = billingDocumentInvoice();
+
+        $response = $this->actingAs($this->owner)
+            ->get(route('subscription.invoices.pdf', $invoice->public_id))
+            ->assertOk()
+            ->assertHeader('content-type', 'application/pdf');
+
+        expect($response->headers->get('content-disposition'))->toContain($invoice->number.'.pdf')
+            ->and(substr((string) $response->getContent(), 0, 5))->toBe('%PDF-');
+    });
+
+    it('prints the company, the customer, the lines and the totals', function () {
+        $invoice = billingDocumentInvoice()->load(['lines', 'payment.taxLines', 'payment.payable']);
+
+        $html = app(BillingPdf::class)->html(fn () => app(BillingDocument::class)->invoice(
+            app(InvoicePayload::class)->detail($invoice, $this->account),
+            $this->account,
+        ));
+
+        expect($html)
+            ->toContain('Winter Technologies Limited')
+            ->toContain('Trading as Banij')
+            ->toContain('VAT BIN: 004567891-0101')
+            ->toContain('TRAD/DNCC/012345/2026')
+            ->toContain(e($this->account->name))
+            ->toContain('Growth package renewal')
+            ->toContain('৳4,600.00')
+            ->toContain('Payment is due on receipt.')
+            ->toContain('computer-generated');
+    });
+
+    it('is never another account\'s to download', function () {
+        $invoice = billingDocumentInvoice();
+        $stranger = testBusinessAccount(AccountStatus::Active)->owner;
+
+        $this->actingAs($stranger)
+            ->get(route('subscription.invoices.pdf', $invoice->public_id))
+            ->assertNotFound();
+    });
+});
+
+describe('the receipt', function () {
+    it('downloads as a PDF named after the receipt', function () {
+        $payment = billingDocumentPayment();
+
+        $response = $this->actingAs($this->owner)
+            ->get(route('subscription.receipts.pdf', $payment->public_id))
+            ->assertOk()
+            ->assertHeader('content-type', 'application/pdf');
+
+        expect($response->headers->get('content-disposition'))
+            ->toContain(BillingPdf::filename(PaymentReceipt::numberFor($payment)));
+    });
+
+    it('has no PDF for money that never arrived', function () {
+        $payment = billingDocumentPayment(['status' => PaymentStatus::Pending, 'completed_at' => null]);
+
+        $this->actingAs($this->owner)
+            ->get(route('subscription.receipts.pdf', $payment->public_id))
+            ->assertNotFound();
+    });
+
+    it('is never another account\'s to download', function () {
+        $payment = billingDocumentPayment();
+        $stranger = testBusinessAccount(AccountStatus::Active)->owner;
+
+        $this->actingAs($stranger)
+            ->get(route('subscription.receipts.pdf', $payment->public_id))
+            ->assertNotFound();
+    });
+
+    it('lists the payment itself when it was recorded without any lines', function () {
+        $payment = billingDocumentPayment();
+        $payment->allocations()->delete();
+
+        $document = app(BillingDocument::class)->receipt(
+            PaymentReceipt::forPayment($payment->load('allocations')),
+            $this->account,
+        );
+
+        expect($document['lines'])->toHaveCount(1)
+            ->and($document['lines'][0]['label'])->toBe(PaymentPurpose::WalletTopUp->label())
+            ->and($document['lines'][0]['value'])->toBe('৳2,500.00');
+    });
+
+    it('marks a sandbox payment as a test on every page', function () {
+        $payment = billingDocumentPayment(['gateway_mode' => 'sandbox'])->load('allocations');
+
+        $html = app(BillingPdf::class)->html(fn () => app(BillingDocument::class)->receipt(
+            PaymentReceipt::forPayment($payment),
+            $this->account,
+        ));
+
+        expect($html)->toContain('TEST PAYMENT')
+            ->toContain('not proof of payment');
+    });
+
+    it('is drawn in English whatever language the screen is in', function () {
+        $payment = billingDocumentPayment()->load('allocations');
+        App::setLocale('bn');
+
+        $html = app(BillingPdf::class)->html(fn () => app(BillingDocument::class)->receipt(
+            PaymentReceipt::forPayment($payment),
+            $this->account,
+        ));
+
+        expect($html)->toContain('PAYMENT RECEIPT')
+            ->toContain('Amount received')
+            ->toContain('SSLCommerz')
+            ->and(App::getLocale())->toBe('bn');
+    });
+});

@@ -92,6 +92,7 @@ return [
     'steadfast' => 'স্টেডফাস্ট কুরিয়ার',
     'couriers' => 'কুরিয়ার',
     'branding' => 'ব্র্যান্ডিং',
+    'company_profile' => 'কোম্পানির তথ্য',
     'storage_settings' => 'স্টোরেজ (R2)',
     'account_verification_settings' => 'অ্যাকাউন্ট ভেরিফিকেশন',
     'product_deletion_settings' => 'পণ্য মুছে ফেলা',

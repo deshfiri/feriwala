@@ -12,6 +12,7 @@ use App\Http\Controllers\Admin\BrandController;
 use App\Http\Controllers\Admin\BrandingController;
 use App\Http\Controllers\Admin\CaseController as AdminCaseController;
 use App\Http\Controllers\Admin\CategoryController;
+use App\Http\Controllers\Admin\CompanyProfileController;
 use App\Http\Controllers\Admin\ContentLibraryController;
 use App\Http\Controllers\Admin\CourierBookingController;
 use App\Http\Controllers\Admin\CourierSettingsController;
@@ -1358,6 +1359,14 @@ Route::middleware(['auth', 'noindex', 'two-factor'])
          */
         // Queues, workers, scheduler and failed jobs, live (Admin → System health).
         Route::get('system-health', [SystemHealthController::class, 'index'])->name('system-health.index');
+
+        /*
+         * Banij's legal company details, printed on every invoice and receipt:
+         * legal and trading names, office contact lines, VAT BIN, TIN and trade
+         * licence. Same permission as Branding (`system.manage_settings`).
+         */
+        Route::get('settings/company', [CompanyProfileController::class, 'edit'])->name('company-profile.edit');
+        Route::put('settings/company', [CompanyProfileController::class, 'update'])->name('company-profile.update');
 
         Route::get('settings/branding', [BrandingController::class, 'edit'])->name('branding.edit');
         Route::put('settings/branding/accent', [BrandingController::class, 'updateAccent'])
