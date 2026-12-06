@@ -89,10 +89,12 @@ it('shows every card and the trend to a super admin', function () {
         ->assertOk()
         ->assertInertia(fn (Assert $page) => $page
             ->component('admin/dashboard')
-            // The five original cards plus the seven queue cards (no deletion
-            // cards: Banij no longer deletes accounts).
-            ->has('cards', 12)
-            ->has('breakdown', 12)
+            // The five original cards, the seven queue cards (no deletion
+            // cards: Banij no longer deletes accounts), and the six
+            // operational ones (processing orders, low stock, reconciliation,
+            // failed store updates, unassigned tickets, failed jobs).
+            ->has('cards', 18)
+            ->has('breakdown', 18)
             ->has('trend', 2)
             ->where('trend.0.key', 'orders')
             ->where('trend.1.key', 'submissions')
