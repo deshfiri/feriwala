@@ -121,11 +121,15 @@ class SupplierOffer extends Model
     }
 
     /**
+     * The Product this offer supplies, archived or not. An offer outlives its
+     * Product being archived (soft-deleted), and every screen that lists offers
+     * still has to name it, as OrderItem and StockItem already do.
+     *
      * @return BelongsTo<Product, $this>
      */
     public function product(): BelongsTo
     {
-        return $this->belongsTo(Product::class);
+        return $this->belongsTo(Product::class)->withTrashed();
     }
 
     /**
