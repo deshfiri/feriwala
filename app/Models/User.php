@@ -4,7 +4,7 @@ namespace App\Models;
 
 use App\Concerns\HasPublicId;
 use App\Concerns\HasStateMachine;
-use App\Domain\Access\Enums\PlatformRole;
+use App\Domain\Access\Models\Role;
 use App\Domain\Account\Enums\AccountPermission;
 use App\Domain\Account\Enums\AccountRole;
 use App\Domain\Account\Enums\AccountStatus;
@@ -318,8 +318,10 @@ class User extends Authenticatable implements MustVerifyEmail, PasskeyUser
      */
     public function requiresTwoFactorAuthentication(): bool
     {
-        foreach (PlatformRole::cases() as $role) {
-            if ($role->requiresTwoFactor() && $this->hasRole($role->value)) {
+        // Judged on each held role as it stands: a fixed role a Super Admin has
+        // customised is judged on the permissions it now carries.
+        foreach ($this->roles as $role) {
+            if ($role instanceof Role && $role->requiresTwoFactor()) {
                 return true;
             }
         }
