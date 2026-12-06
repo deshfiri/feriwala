@@ -7,6 +7,7 @@ use App\Domain\Audit\Models\AuditLog;
 use App\Models\User;
 use App\Notifications\Access\PlatformStaffInvited;
 use Database\Seeders\RolesAndPermissionsSeeder;
+use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Notification;
 use Inertia\Testing\AssertableInertia as Assert;
 
@@ -192,6 +193,75 @@ describe('inviting a new staff member', function () {
             ->assertSessionHasErrors('roles');
 
         expect(User::query()->where('email', 'karim4@example.test')->exists())->toBeFalse();
+    });
+});
+
+describe('creating a staff member with a password the admin sets', function () {
+    it('creates a login that signs in with that password, without emailing an invite', function () {
+        Notification::fake();
+
+        $this->actingAs($this->actor)
+            ->withSession(['auth.password_confirmed_at' => time()])
+            ->post(route('admin.staff.store'), [
+                'name' => 'Karim Ahmed',
+                'email' => 'karim5@example.test',
+                'roles' => [PlatformRole::SmsManager->value],
+                'reason' => 'Invite emails are not arriving.',
+                'sign_in' => 'password',
+                'password' => 'Correct-Horse-42',
+                'password_confirmation' => 'Correct-Horse-42',
+            ])
+            ->assertRedirect()
+            ->assertSessionHas('success', __('access.staff.created_with_password'));
+
+        $user = User::query()->where('email', 'karim5@example.test')->firstOrFail();
+
+        expect(Hash::check('Correct-Horse-42', $user->password))->toBeTrue()
+            ->and($user->hasRole(PlatformRole::SmsManager->value))->toBeTrue();
+        Notification::assertNothingSent();
+    });
+
+    it('refuses a password that is missing or not confirmed, and creates nobody', function (array $password) {
+        Notification::fake();
+
+        $this->actingAs($this->actor)
+            ->withSession(['auth.password_confirmed_at' => time()])
+            ->post(route('admin.staff.store'), [
+                'name' => 'Karim Ahmed',
+                'email' => 'karim6@example.test',
+                'roles' => [PlatformRole::SmsManager->value],
+                'reason' => 'Invite emails are not arriving.',
+                'sign_in' => 'password',
+                ...$password,
+            ])
+            ->assertSessionHasErrors('password');
+
+        expect(User::query()->where('email', 'karim6@example.test')->exists())->toBeFalse();
+    })->with([
+        'missing' => [[]],
+        'not confirmed' => [['password' => 'Correct-Horse-42', 'password_confirmation' => 'Something-Else-42']],
+    ]);
+
+    it('ignores a password sent with the invite-link choice, and emails the invite', function () {
+        Notification::fake();
+
+        $this->actingAs($this->actor)
+            ->withSession(['auth.password_confirmed_at' => time()])
+            ->post(route('admin.staff.store'), [
+                'name' => 'Karim Ahmed',
+                'email' => 'karim7@example.test',
+                'roles' => [PlatformRole::SmsManager->value],
+                'reason' => 'Joining the SMS team.',
+                'sign_in' => 'invite',
+                'password' => 'Correct-Horse-42',
+                'password_confirmation' => 'Correct-Horse-42',
+            ])
+            ->assertRedirect();
+
+        $user = User::query()->where('email', 'karim7@example.test')->firstOrFail();
+
+        expect(Hash::check('Correct-Horse-42', $user->password))->toBeFalse();
+        Notification::assertSentTo($user, PlatformStaffInvited::class);
     });
 });
 

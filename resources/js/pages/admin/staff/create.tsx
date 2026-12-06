@@ -1,5 +1,7 @@
 import { Form, Head } from '@inertiajs/react';
+import { useState } from 'react';
 import InputError from '@/components/input-error';
+import PasswordInput from '@/components/password-input';
 import PageContainer from '@/components/page-container';
 import PageHeader from '@/components/page-header';
 import SectionCard from '@/components/section-card';
@@ -24,16 +26,23 @@ type Props = {
 const controlClass =
     'border-input bg-background focus-visible:ring-ring w-full rounded-lg border px-3 py-2 text-sm focus-visible:ring-2 focus-visible:outline-none';
 
+type SignInMethod = 'invite' | 'password';
+
 /**
- * Invite a brand-new platform staff member (Platform Staff management).
+ * Add a brand-new platform staff member (Platform Staff management).
  *
- * No password field exists on purpose: an administrator never chooses or
- * views this person's password (§6). Submitting creates the login and
- * emails them a link to set their own, through the same password-reset
- * mechanism a "forgot password" flow already uses.
+ * By default the person is emailed a link to set their own password, through
+ * the same password-reset mechanism a "forgot password" flow already uses.
+ * When email cannot be relied on, the admin may set the password instead and
+ * hand it over privately; no email is sent then.
  */
 export default function PlatformStaffCreate({ roles }: Props) {
     const { t } = useTranslation();
+    const [signIn, setSignIn] = useState<SignInMethod>('invite');
+    const submitLabel =
+        signIn === 'password'
+            ? t('access.staff.create')
+            : t('access.staff.invite');
 
     return (
         <>
@@ -117,6 +126,77 @@ export default function PlatformStaffCreate({ roles }: Props) {
                                     <InputError message={errors.roles} />
                                 </fieldset>
 
+                                <fieldset className="grid gap-2">
+                                    <legend className="text-xs font-medium">
+                                        {t('access.staff.sign_in_method')}
+                                    </legend>
+                                    {(
+                                        [
+                                            ['invite', 'sign_in_invite'],
+                                            ['password', 'sign_in_password'],
+                                        ] as const
+                                    ).map(([method, line]) => (
+                                        <label
+                                            key={method}
+                                            className="flex items-start gap-2 text-sm"
+                                        >
+                                            <input
+                                                type="radio"
+                                                name="sign_in"
+                                                value={method}
+                                                checked={signIn === method}
+                                                onChange={() =>
+                                                    setSignIn(method)
+                                                }
+                                                className="accent-brand mt-1"
+                                            />
+                                            <span className="grid gap-0.5">
+                                                <span>
+                                                    {t(`access.staff.${line}`)}
+                                                </span>
+                                                <span className="text-muted-foreground text-xs">
+                                                    {t(
+                                                        `access.staff.${line}_help`,
+                                                    )}
+                                                </span>
+                                            </span>
+                                        </label>
+                                    ))}
+                                </fieldset>
+
+                                {signIn === 'password' && (
+                                    <>
+                                        <div className="grid gap-2">
+                                            <Label htmlFor="staff-password">
+                                                {t('access.staff.password')}
+                                            </Label>
+                                            <PasswordInput
+                                                id="staff-password"
+                                                name="password"
+                                                required
+                                                autoComplete="new-password"
+                                            />
+                                            <InputError
+                                                message={errors.password}
+                                            />
+                                        </div>
+
+                                        <div className="grid gap-2">
+                                            <Label htmlFor="staff-password-confirmation">
+                                                {t(
+                                                    'access.staff.password_confirmation',
+                                                )}
+                                            </Label>
+                                            <PasswordInput
+                                                id="staff-password-confirmation"
+                                                name="password_confirmation"
+                                                required
+                                                autoComplete="new-password"
+                                            />
+                                        </div>
+                                    </>
+                                )}
+
                                 <div className="grid gap-2">
                                     <Label htmlFor="staff-reason">
                                         {t('access.staff.reason')}
@@ -142,7 +222,7 @@ export default function PlatformStaffCreate({ roles }: Props) {
                                     className="w-fit"
                                 >
                                     {processing && <Spinner />}
-                                    {t('access.staff.invite')}
+                                    {submitLabel}
                                 </Button>
                             </>
                         )}

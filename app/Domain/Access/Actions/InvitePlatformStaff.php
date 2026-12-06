@@ -2,6 +2,7 @@
 
 namespace App\Domain\Access\Actions;
 
+use App\Domain\Account\Actions\SetPasswordByStaff;
 use App\Domain\Audit\Actions\RecordAuditLog;
 use App\Domain\Audit\Data\AuditEntry;
 use App\Models\User;
@@ -15,12 +16,17 @@ use InvalidArgumentException;
 /**
  * Creates a brand-new platform staff login and hands it a role, all in one
  * step -- the "invite" half of Platform Staff management (commit-order item
- * 5). An administrator never chooses or views this person's password (§6):
- * a random, unusable one is stored so the `users.password` column's
- * not-null constraint is satisfied, and the real one is only ever set by
- * the invitee themselves, through the platform's own existing `web`-guard
- * password-reset broker and token table -- the same mechanism a "forgot
- * password" link already uses, not a bespoke invitation token.
+ * 5). It signs in one of two ways:
+ *
+ * - **Invite link (the default).** A random, unusable password is stored so
+ *   the `users.password` column's not-null constraint is satisfied, and the
+ *   real one is set by the invitee themselves, through the platform's own
+ *   `web`-guard password-reset broker -- the same mechanism a "forgot
+ *   password" link already uses, not a bespoke invitation token.
+ * - **Password set by the admin.** For when the email cannot be relied on:
+ *   the admin chooses the password and hands it over privately, the same
+ *   fallback {@see SetPasswordByStaff} gives a business owner. It is stored
+ *   only as a hash, never written to the audit log, and no email is sent.
  *
  * Role assignment itself is delegated whole to
  * {@see AssignPlatformRole}, so every one of its guards (the actor's own
@@ -37,6 +43,7 @@ class InvitePlatformStaff
 
     /**
      * @param  list<string>  $roleNames
+     * @param  ?string  $password  The admin's chosen password, or null to email an invite link instead.
      */
     public function handle(
         User $actor,
@@ -45,6 +52,7 @@ class InvitePlatformStaff
         ?string $mobile,
         array $roleNames,
         string $reason,
+        ?string $password = null,
     ): User {
         if ($roleNames === []) {
             throw new InvalidArgumentException('A new platform staff member needs at least one role.');
@@ -54,12 +62,12 @@ class InvitePlatformStaff
         // above the inviting actor's own authority, or any other guard
         // AssignPlatformRole enforces, must leave no stray, roleless user
         // behind -- not a half-finished invite nobody remembers exists.
-        $user = $this->database->transaction(function () use ($actor, $name, $email, $mobile, $roleNames, $reason) {
+        $user = $this->database->transaction(function () use ($actor, $name, $email, $mobile, $roleNames, $reason, $password) {
             $user = User::create([
                 'name' => $name,
                 'email' => $email,
                 'mobile' => $mobile,
-                'password' => Hash::make(Str::random(40)),
+                'password' => $password ?? Hash::make(Str::random(40)),
             ]);
 
             /*
@@ -84,7 +92,12 @@ class InvitePlatformStaff
                 actorId: $actor->id,
                 auditableType: User::class,
                 auditableId: $user->id,
-                after: ['name' => $name, 'email' => $email, 'roles' => $roleNames],
+                after: [
+                    'name' => $name,
+                    'email' => $email,
+                    'roles' => $roleNames,
+                    'sign_in' => $password === null ? 'invite_link' : 'password_set_by_staff',
+                ],
                 reason: $reason,
                 module: 'access',
                 isSensitive: true,
@@ -93,7 +106,9 @@ class InvitePlatformStaff
             return $user;
         });
 
-        $this->sendInvite($user);
+        if ($password === null) {
+            $this->sendInvite($user);
+        }
 
         return $user;
     }

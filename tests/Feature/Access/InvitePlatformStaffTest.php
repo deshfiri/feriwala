@@ -12,8 +12,8 @@ use Illuminate\Support\Facades\Password;
 
 /*
  * Creating a brand-new platform staff login (Platform Staff management).
- * An administrator never chooses or sees this person's password (§6) --
- * the real one is only ever set by the invitee themselves.
+ * By default the invitee sets their own password from an emailed link; an
+ * admin may instead set one for them when email cannot be relied on.
  */
 
 beforeEach(function () {
@@ -61,7 +61,7 @@ it('pre-verifies the email -- there is no self-registration step to verify it ag
     expect($user->hasVerifiedEmail())->toBeTrue();
 });
 
-it('never lets the admin see or choose a password -- it is random and unusable', function () {
+it('stores a random, unusable password when the admin sets none', function () {
     Notification::fake();
 
     $first = app(InvitePlatformStaff::class)->handle(
@@ -166,4 +166,27 @@ it('refuses to invite someone as Super Admin unless the inviting actor already h
     ))->toThrow(InvalidArgumentException::class);
 
     expect(User::query()->where('email', 'karim6@example.test')->exists())->toBeFalse();
+});
+
+it('signs in with a password the admin set, sends no invite, and keeps the password out of the audit trail', function () {
+    Notification::fake();
+
+    $user = app(InvitePlatformStaff::class)->handle(
+        actor: $this->actor,
+        name: 'Karim Ahmed',
+        email: 'karim6@example.test',
+        mobile: null,
+        roleNames: [PlatformRole::SmsManager->value],
+        reason: 'Invite emails are not arriving.',
+        password: 'Correct-Horse-42',
+    );
+
+    $audit = AuditLog::query()->where('action', 'access.staff_invited')->where('auditable_id', $user->id)->firstOrFail();
+
+    expect(Hash::check('Correct-Horse-42', $user->password))->toBeTrue()
+        ->and($user->hasRole(PlatformRole::SmsManager->value))->toBeTrue()
+        ->and($audit->after['sign_in'] ?? null)->toBe('password_set_by_staff')
+        ->and(json_encode($audit->getAttributes()))->not->toContain('Correct-Horse-42');
+
+    Notification::assertNothingSent();
 });
