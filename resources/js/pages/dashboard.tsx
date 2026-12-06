@@ -1,13 +1,12 @@
-import { Deferred, Head } from '@inertiajs/react';
-import AreaTrend from '@/components/charts/area-trend';
-import RadialBreakdown from '@/components/charts/radial-breakdown';
-import ChartSkeleton, {
-    FigureSkeleton,
-} from '@/components/dashboard/chart-skeleton';
-import HeroCard from '@/components/dashboard/hero-card';
-import Panel from '@/components/dashboard/panel';
-import MoneyAmount from '@/components/money-amount';
+import { Head, Link } from '@inertiajs/react';
+import { ArrowRight } from 'lucide-react';
+import PartnerOverview, {
+    type PartnerKpis,
+    type PartnerLists,
+} from '@/components/admin-dashboard/partner-overview';
 import PageContainer from '@/components/page-container';
+import StatusPill from '@/components/status-pill';
+import { Button } from '@/components/ui/button';
 import { useTranslation } from '@/hooks/use-translation';
 import type { Money } from '@/lib/money';
 import { dashboard } from '@/routes';
@@ -16,6 +15,12 @@ import type {
     DashboardSpend,
     DashboardStanding,
 } from '@/types';
+import type {
+    DashboardCharts,
+    DashboardFilterState,
+    DashboardOption,
+    DashboardPanels,
+} from '@/types/admin-dashboard';
 
 type Props = {
     greeting: DashboardGreeting;
@@ -24,6 +29,14 @@ type Props = {
     walletUsable: Money | null;
     /** Deferred — undefined until the follow-up request lands. */
     spend?: DashboardSpend;
+    filters: DashboardFilterState;
+    websiteOptions: DashboardOption[];
+    generatedAt: string;
+    /** Deferred: the business overview below the fold. */
+    kpis?: PartnerKpis;
+    charts?: DashboardCharts;
+    panels?: DashboardPanels;
+    lists?: PartnerLists;
 };
 
 /**
@@ -41,106 +54,90 @@ export default function Dashboard({
     greeting,
     standing,
     walletUsable,
-    spend,
+    filters,
+    websiteOptions,
+    generatedAt,
+    kpis,
+    charts,
+    panels,
+    lists,
 }: Props) {
-    const { t } = useTranslation();
-
-    const monthsCovered = spend?.months ?? 6;
-    const period = t('dashboard.spend.description', { months: monthsCovered });
+    const { t, locale } = useTranslation();
 
     return (
         <>
             <Head title={t('dashboard.title')} />
 
             <PageContainer>
-                <div className="grid gap-4 md:gap-6 lg:grid-cols-3">
-                    <div className="lg:col-span-2">
-                        <HeroCard greeting={greeting} standing={standing} />
-                    </div>
+                <DashboardHeader greeting={greeting} standing={standing} />
 
-                    <div className="grid gap-4 md:gap-6">
-                        <Panel title={t('dashboard.wallet.usable')}>
-                            {walletUsable ? (
-                                <MoneyAmount
-                                    amount={walletUsable}
-                                    size="large"
-                                />
-                            ) : (
-                                <span className="text-muted-foreground text-sm">
-                                    —
-                                </span>
-                            )}
-                        </Panel>
+                <PartnerOverview
+                    walletUsable={walletUsable}
+                    filters={filters}
+                    websiteOptions={websiteOptions}
+                    kpis={kpis}
+                    charts={charts}
+                    panels={panels}
+                    lists={lists}
+                />
 
-                        <Panel
-                            title={t('dashboard.spend.total')}
-                            description={period}
-                        >
-                            <Deferred
-                                data="spend"
-                                fallback={<FigureSkeleton />}
-                            >
-                                {() =>
-                                    spend ? (
-                                        <MoneyAmount
-                                            amount={spend.total}
-                                            size="large"
-                                        />
-                                    ) : null
-                                }
-                            </Deferred>
-                        </Panel>
-                    </div>
-                </div>
-
-                <div className="grid gap-4 md:gap-6 lg:grid-cols-3">
-                    <Panel
-                        className="lg:col-span-2"
-                        title={t('dashboard.spend.title')}
-                        description={period}
-                    >
-                        <Deferred
-                            data="spend"
-                            fallback={<ChartSkeleton height={260} />}
-                        >
-                            {() =>
-                                spend ? (
-                                    <AreaTrend
-                                        series={spend.series}
-                                        ticks={spend.ticks}
-                                        height={260}
-                                        emptyMessage={t(
-                                            'dashboard.spend.empty',
-                                        )}
-                                    />
-                                ) : null
-                            }
-                        </Deferred>
-                    </Panel>
-
-                    <Panel title={t('dashboard.spend.breakdown_title')}>
-                        <Deferred
-                            data="spend"
-                            fallback={<ChartSkeleton height={180} />}
-                        >
-                            {() =>
-                                spend ? (
-                                    <RadialBreakdown
-                                        // Past five the rings stop ranking
-                                        // anything and a table does it better.
-                                        slices={spend.breakdown.slice(0, 5)}
-                                        size={150}
-                                        emptyMessage={t(
-                                            'dashboard.spend.breakdown_empty',
-                                        )}
-                                    />
-                                ) : null
-                            }
-                        </Deferred>
-                    </Panel>
-                </div>
+                <p className="text-muted-foreground border-t pt-4 text-xs text-pretty">
+                    {t('dashboard.admin.generated', {
+                        at: new Date(generatedAt).toLocaleString(locale, {
+                            dateStyle: 'medium',
+                            timeStyle: 'short',
+                        }),
+                    })}{' '}
+                    {t('dashboard.partner.basis')}
+                </p>
             </PageContainer>
         </>
+    );
+}
+
+/**
+ * The top of the page, kept slim: who this is, how the account stands, and the
+ * one thing to do about it when there is something to do. Everything else is
+ * the business overview below.
+ */
+function DashboardHeader({
+    greeting,
+    standing,
+}: {
+    greeting: DashboardGreeting;
+    standing: DashboardStanding;
+}) {
+    const { t } = useTranslation();
+
+    return (
+        <header className="flex flex-wrap items-center justify-between gap-x-6 gap-y-3">
+            <div className="min-w-0 space-y-1">
+                <h1 className="text-2xl font-semibold tracking-tight text-balance">
+                    {greeting.name === ''
+                        ? t('dashboard.greeting.fallback')
+                        : t(`dashboard.greeting.${greeting.period}`, {
+                              name: greeting.name,
+                          })}
+                </h1>
+                <p className="text-muted-foreground text-sm text-balance">
+                    {standing.needsAttention
+                        ? t('dashboard.hero.needs_attention')
+                        : t('dashboard.partner.subtitle')}
+                </p>
+            </div>
+
+            <div className="flex flex-wrap items-center gap-3">
+                <StatusPill tone={standing.tone} label={standing.label} />
+                {standing.action && (
+                    <Button asChild size="sm">
+                        <Link href={standing.action.href} prefetch>
+                            {standing.action.label}
+                            <ArrowRight aria-hidden="true" className="size-4" />
+                        </Link>
+                    </Button>
+                )}
+            </div>
+        </header>
     );
 }
 
