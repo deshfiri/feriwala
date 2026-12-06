@@ -15,6 +15,14 @@ return [
      * words say what to do, this line only says what happened.
      */
     'events' => [
+        'payment.received' => [
+            'title' => 'Payment received',
+            'description' => 'Your payment went through. Open it to see where it went.',
+        ],
+        'payment.received.wallet' => [
+            'title' => 'Wallet topped up',
+            'description' => 'Your top-up payment went through and the money is in your wallet.',
+        ],
         'kyc.deadline_approaching' => [
             'title' => 'Your verification is due soon',
             'description' => 'Finish your verification before the deadline to keep your account active.',

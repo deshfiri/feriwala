@@ -2,6 +2,7 @@
 
 namespace App\Notifications\Billing;
 
+use App\Domain\Billing\Enums\PaymentPurpose;
 use App\Integrations\Sms\Data\SmsMessage;
 use App\Support\Localization\Locale;
 use App\Support\Money\Money;
@@ -24,9 +25,15 @@ class PaymentReceived extends Notification implements ShouldQueue
 {
     use Queueable;
 
+    /**
+     * @param  ?PaymentPurpose  $purpose  what the payment was for, so the bell can say and link to it
+     * @param  ?string  $paymentId  the payment's public id, for that link
+     */
     public function __construct(
         public readonly string $reference,
         public readonly Money $amount,
+        public readonly ?PaymentPurpose $purpose = null,
+        public readonly ?string $paymentId = null,
     ) {}
 
     /**
@@ -76,11 +83,14 @@ class PaymentReceived extends Notification implements ShouldQueue
      */
     public function toArray(object $notifiable): array
     {
-        return [
-            'event' => 'payment.received',
+        return array_filter([
+            // A top-up says so in the bell and opens its own result page.
+            'event' => $this->purpose?->fundsWallet() === true ? 'payment.received.wallet' : 'payment.received',
             'reference' => $this->reference,
             'amount' => $this->amount->toDecimal(),
             'currency' => $this->amount->currency->value,
-        ];
+            'purpose' => $this->purpose?->value,
+            'payment' => $this->paymentId,
+        ], fn (mixed $value) => $value !== null);
     }
 }
