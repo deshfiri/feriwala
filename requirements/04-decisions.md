@@ -2248,7 +2248,7 @@ above. The wholesale base cost and the top-up mechanism from that amendment stan
   free. The partner sees the price where SMS is switched on.
 - **Charged after sending.** An SMS is never held back for money: it goes out with an empty wallet.
   Once it is sent its charge is recorded; codes, password resets and other platform SMS are not
-  charged. Owed charges are taken together, oldest first, from the next money that reaches the
+  charged (a website customer's codes and password resets are, since D53). Owed charges are taken together, oldest first, from the next money that reaches the
   wallet (top-up, profit, sale), and an hourly sweep catches anything missed. The debit is
   `sms_charge_debit` in the ledger.
 - **No limit.** There is no cap on what a partner may owe (decided by the owner).
@@ -2464,3 +2464,56 @@ API").
   same product and category objects as `/products` and `/categories`. Every product object gains `labels`.
   A storefront that gets `404` from an older Banij keeps its old home page. Changes announce
   `website.updated`; a product's labels changing also makes it new to `updated_since`.
+
+## D53 — Customer accounts on each partner website, never merged across websites (2026-12-06)
+
+**Instructed by the Project Owner on 2026-12-06** (unified customer account and order history; accounts
+independent and specific to each partner website). Decided with them: mobile proven by an SMS code, email by
+an emailed code; the SMS charged to the partner like the website's other SMS (D42); existing accounts keep
+working and are asked once to verify their mobile; the partner's Customers page lists registered customers
+by default, guests on a filter.
+
+- **One account per website.** A customer is still the website's record for a mobile number (contract §6.2).
+  The same number or email on two partners' websites is two customers and two accounts — own sign-in,
+  profile, addresses and orders — never merged. Mobile and email are unique per website, not across Banij:
+  a proven email belongs to one account per website (partial unique index).
+- **Registered and verified** are recorded on the record: `registered_at` (the storefront sent
+  `is_guest:false`), `mobile_verified_at`, `email_verified_at`. Emails are matched trimmed and lowercased
+  (`email_normalized`); numbers in E.164 as before.
+- **Ownership before history.** An account always holds the orders placed while signed in to it. Once the
+  mobile is proven, every order on that website placed with the number joins it; once the email is proven,
+  every order on that website placed with the email, under any number. Nothing is moved — orders stay on the
+  record they were placed under (`website_customer_id` stays locked) and the account reads across them.
+- **Codes**: six digits, five minutes, five tries, one a minute, bound to the website, channel and value
+  (`VerificationCodes`). SMS event `storefront_customer_verification`, charged to the partner; only Banij's
+  own SMS switch (the platform's, not the partner's) can stop it.
+  A code from one website proves nothing on another.
+- **Storefront API, additive**: `POST /customers/verification-codes`, `POST
+  /customers/verification-codes/check`; `verification` on `POST`/`PATCH
+  /customers`, whose answers add `registered_at`, `mobile_verified`, `email_verified`; `GET
+  /customers/{id}/orders` (numbered pages). A proven number may set its record's name, email and account
+  reference; without a code a known number still grants nothing. Changing the number or email without a
+  code un-proves it.
+- **Partner panel**: Customers lists registered customers (guests and everyone on a filter) with
+  registration date, orders and total spent (cancelled and returned left out); a customer's page shows
+  verification and every order in their account. Only the partner's own websites, as before.
+- **No Banij-wide customer list.** Customers are managed only in each partner's panel (Customers, behind
+  `order:view`: the owner and managers; plain staff do not see it). Customers never visit Banij: they
+  sign up, sign in and see their orders on the partner's own website, and every message they get is in the
+  shop's name: emails to them use `mail.storefront` (the shop's name in the header, footer and title, no
+  Banij), as do the order updates and reset links that already went out. (An Admin list across websites was built and dropped the same day, on the owner's word.)
+- **Mandatory codes (owner, 2026-12-06).** On the storefront the mobile number is the first field and
+  sign-up cannot finish without the SMS code; the email comes after it and is optional. A forgotten
+  password is reset only with a code: by SMS to the account's number, or — when the account has an email,
+  given at sign-up or added later — by email (`POST /customers/verification-codes/check`); reset links
+  are retired from 1.4.7. A partner cannot switch these
+  SMS off (they are not among the shop's notification moments).
+- **Mandatory SMS are always sent and charged to the partner (amends D42).** Customer codes and storefront
+  password-reset SMS go out whatever the wallet holds, and are charged like the shop's other SMS: taken at
+  once when the wallet covers it, otherwise owed, all owed charges taken together (oldest first) from the
+  next money in and by the hourly sweep, each SMS charged once. The shop's notification settings list
+  the latest charged SMS, paid or waiting for balance.
+- **Existing data**: emails normalised; customers already holding a storefront account (`is_guest` false)
+  count as registered from when they were first recorded; nobody is verified by the migration. Storefronts
+  (1.4.7) register their existing accounts in Banij (`storefront:sync-customers`) and repair their own order
+  contacts.

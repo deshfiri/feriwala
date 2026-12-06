@@ -5,6 +5,7 @@ import DataTable from '@/components/data-table/data-table';
 import NativeSelect from '@/components/forms/native-select';
 import PageContainer from '@/components/page-container';
 import PageHeader from '@/components/page-header';
+import MoneyAmount from '@/components/money-amount';
 import EmptyState from '@/components/states/empty-state';
 import { Button } from '@/components/ui/button';
 import { useTableQuery } from '@/hooks/use-table-query';
@@ -19,6 +20,7 @@ type Props = {
         search: string | null;
         source: string | null;
         store: string | null;
+        audience: 'registered' | 'guests' | 'all';
     };
     stores: { value: string; label: string }[];
 };
@@ -88,6 +90,28 @@ export default function CustomersIndex({ customers, filters, stores }: Props) {
             ),
         },
         {
+            key: 'spent',
+            header: t('orders.customers.columns.spent'),
+            align: 'end',
+            cell: (row) =>
+                row.total_spent ? (
+                    <MoneyAmount amount={row.total_spent} direction="neutral" />
+                ) : (
+                    <span className="text-muted-foreground text-sm">—</span>
+                ),
+        },
+        {
+            key: 'registered',
+            header: t('orders.customers.columns.registered'),
+            cell: (row) => (
+                <span className="text-sm whitespace-nowrap">
+                    {row.registered_at
+                        ? when(row.registered_at)
+                        : t('orders.customers.guest')}
+                </span>
+            ),
+        },
+        {
             key: 'last_order',
             header: t('orders.customers.columns.last_order'),
             cell: (row) => (
@@ -128,6 +152,25 @@ export default function CustomersIndex({ customers, filters, stores }: Props) {
                     onlyReload={['customers', 'filters']}
                     filters={
                         <div className="flex flex-wrap gap-2">
+                            <NativeSelect
+                                size="sm"
+                                className="w-44"
+                                aria-label={t('orders.customers.audience')}
+                                value={filters.audience}
+                                onChange={(event) =>
+                                    setFilter('audience', event.target.value)
+                                }
+                            >
+                                <option value="registered">
+                                    {t('orders.customers.audiences.registered')}
+                                </option>
+                                <option value="guests">
+                                    {t('orders.customers.audiences.guests')}
+                                </option>
+                                <option value="all">
+                                    {t('orders.customers.audiences.all')}
+                                </option>
+                            </NativeSelect>
                             <NativeSelect
                                 size="sm"
                                 className="w-44"
@@ -195,6 +238,20 @@ export default function CustomersIndex({ customers, filters, stores }: Props) {
                                 {t('orders.customers.columns.orders')}:{' '}
                                 {row.orders_count.toLocaleString(locale)} ·{' '}
                                 {when(row.last_order_at)}
+                            </div>
+                            <div className="text-muted-foreground text-xs">
+                                {row.registered_at
+                                    ? `${t('orders.customers.columns.registered')}: ${when(row.registered_at)}`
+                                    : t('orders.customers.guest')}
+                                {row.total_spent && (
+                                    <>
+                                        {' · '}
+                                        <MoneyAmount
+                                            amount={row.total_spent}
+                                            direction="neutral"
+                                        />
+                                    </>
+                                )}
                             </div>
                         </div>
                     )}

@@ -963,6 +963,13 @@ return [
      * `POST messages`), written in the shop's own name.
      */
     'storefront_messages' => [
+        'verify' => [
+            'subject' => 'Your :shop code',
+            'intro' => 'Here is your code for your :shop account. Enter it where you asked for it.',
+            'code' => 'Your code: :code',
+            'expires' => 'It works for :minutes minutes.',
+            'ignore' => 'If you did not ask for this, you can ignore this email.',
+        ],
         'reset' => [
             'subject' => 'Reset your :shop password',
             'greeting' => 'Hello :name,',

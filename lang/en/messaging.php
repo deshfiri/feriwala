@@ -47,6 +47,21 @@ return [
         'saved' => 'Notification settings saved.',
         'owed' => 'SMS charges owed: :count SMS, :amount — taken from the next money in your wallet.',
         'charged_month' => 'SMS this month: :count, :amount',
+        // Customer codes are always sent and charged to the shop (D53).
+        'mandatory' => 'Sign-up and password-reset codes for your customers are always sent by SMS, even when your wallet is empty, and charged like your other SMS. They cannot be switched off.',
+        'history' => [
+            'title' => 'Recent SMS charges',
+            'empty' => 'No SMS charged yet.',
+            'parts' => ':count SMS parts',
+            'paid' => 'Paid',
+            'pending' => 'Waiting for balance',
+            'kinds' => [
+                'order_update' => 'Order update',
+                'customer_code' => 'Customer code',
+                'password_reset' => 'Password reset',
+                'other' => 'SMS',
+            ],
+        ],
         'events' => [
             'order_confirmed' => 'Order confirmed',
             'payment_received' => 'Payment received',

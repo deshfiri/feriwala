@@ -122,6 +122,8 @@ class MessageController extends StorefrontController
             name: $request->filled('name') ? trim((string) $request->input('name')) : null,
             language: $locale,
             requestId: (string) Str::uuid(),
+            businessAccountId: (int) $website->business_account_id,
+            websiteId: (int) $website->id,
         ));
 
         return new JsonResponse(['status' => 'accepted', 'channel' => $channel === 'mail' ? 'email' : 'sms'], 202);
