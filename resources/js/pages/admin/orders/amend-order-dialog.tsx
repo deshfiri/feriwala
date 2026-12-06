@@ -32,7 +32,7 @@ import type { Money } from '@/lib/money';
 import type { OrderRevisionPanel } from '@/pages/admin/orders/editable-order-details';
 import OrderAddressFields, {
     OrderPhoneField,
-} from '@/pages/admin/orders/order-address-fields';
+} from '@/components/orders/order-address-fields';
 import ReasonTextarea from '@/components/forms/reason-textarea';
 
 type Fields = Record<string, string | null>;

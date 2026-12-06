@@ -570,7 +570,7 @@ return [
             'per_customer' => 'Uses per customer',
             'per_customer_help' => 'Counted by mobile number. Empty: no limit.',
             'active' => 'Switched on',
-            'search' => 'Search your products by name or SKU',
+            'search' => 'Search your products by name or BPC',
         ],
         'type' => ['percent' => 'Percentage', 'fixed' => 'Fixed amount'],
         'scope' => [

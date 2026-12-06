@@ -22,9 +22,12 @@ use App\Domain\Order\Models\OrderItem;
 use App\Domain\Order\Models\OrderReturn;
 use App\Domain\Order\Models\OrderStatusChange;
 use App\Domain\Order\Queries\CodConfirmationState;
+use App\Domain\Order\Queries\OrderCustomerDetails;
 use App\Domain\Order\Queries\OrderTimeline;
+use App\Domain\Order\Queries\PartnerOrderEditor;
 use App\Domain\Order\Queries\ReturnEligibility;
 use App\Domain\Order\Queries\ReturnPayload;
+use App\Domain\Order\Queries\StoreOrderTimeline;
 use App\Domain\Website\Models\Website;
 use App\Domain\Website\Queries\WebsiteOverview;
 use App\Http\Controllers\Controller;
@@ -133,6 +136,18 @@ class WebsiteOrderController extends Controller
                 ->values()
                 ->all(),
             'reasons' => ReturnReason::values(),
+            // The stage the order is at, shown as admin shows it, with the exact status beneath.
+            'stage' => ['label' => $found->stage->label(), 'tone' => $found->stage->tone()],
+            /*
+             * The same Progress steps Banij staff see — each stage with when it
+             * was reached and who moved it — read by the one query the store
+             * order page uses. The Partner gets no next-action button.
+             */
+            'progress' => ['next_action' => null] + app(StoreOrderTimeline::class)->for($found),
+            // Who the order is for, read once for every screen (the shared customer card).
+            'customer_card' => OrderCustomerDetails::of($found),
+            // "Edit order": the customer's details and address, before processing.
+            'editor' => app(PartnerOrderEditor::class)->for($found, $manages),
             'can' => [
                 'cancel' => $this->cancellable($found) && $manages,
                 'request_return' => $manages && $returnable['eligible'],
@@ -252,6 +267,9 @@ class WebsiteOrderController extends Controller
             'status' => $order->status->value,
             'status_label' => $order->status->label(),
             'status_tone' => $order->status->tone(),
+            // The stage first, as Banij staff's list shows it; the exact status beneath.
+            'stage_label' => $order->stage->label(),
+            'stage_tone' => $order->stage->tone(),
             'payment_state' => OrderPaymentState::withProfit($order)?->value,
             'payment_method' => $order->isCashOnDelivery() ? 'cod' : 'online',
             'total' => $order->total->jsonSerialize(),
