@@ -658,7 +658,7 @@ class SettlePayment
 
         try {
             $payment->businessAccount()->with('owner')->first()?->owner?->notify(
-                new PaymentReceived($payment->reference, $payment->amount),
+                new PaymentReceived($payment->reference, $payment->amount, $payment->purpose, $payment->public_id),
             );
         } catch (Throwable $throwable) {
             $this->log->channel('payment')->error('Could not announce a settled payment', [

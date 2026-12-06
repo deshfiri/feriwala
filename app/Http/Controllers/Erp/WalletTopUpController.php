@@ -7,6 +7,8 @@ use App\Domain\Account\Models\BusinessAccount;
 use App\Domain\Billing\Actions\CollectPayerAddress;
 use App\Domain\Billing\Actions\RecordPaymentLog;
 use App\Domain\Billing\Actions\SettlePayment;
+use App\Domain\Billing\Enums\PaymentStatus;
+use App\Domain\Billing\Models\Payment;
 use App\Domain\Billing\Models\PaymentLog;
 use App\Domain\Wallet\Actions\PlanWalletTopUp;
 use App\Domain\Wallet\Actions\RecordTopUpPayment;
@@ -155,6 +157,61 @@ class WalletTopUpController extends Controller
 
         // Another origin: the browser goes there itself (§26.4).
         return GatewayNavigation::to($redirect->url, $validated['gateway']);
+    }
+
+    /** What the gateway's redirect may claim; display only, never a decision. */
+    public const OUTCOMES = ['paid', 'checking', 'reconciling', 'failed', 'cancelled'];
+
+    /**
+     * The top-up's result, where the gateway's return lands.
+     *
+     * The payment decides what is shown. The `outcome` the return controller
+     * passes along is only what the redirect claimed, and is used for one
+     * thing: telling a payment that is still open because the person backed
+     * out ("cancelled") from one still waiting on the gateway ("checking").
+     * A redirect cannot make this page say a payment was made.
+     *
+     * Only the account's own wallet payments: anybody else's, or a payment for
+     * something else, is not found (§31.3).
+     */
+    public function result(Request $request, Payment $payment): Response
+    {
+        $account = $this->businessAccountFor($request);
+
+        abort_unless($payment->business_account_id === $account->id && $payment->purpose->fundsWallet(), 404);
+
+        $claimed = $request->string('outcome')->toString();
+
+        return Inertia::render('wallet/top-up-result', [
+            'payment' => [
+                'id' => $payment->public_id,
+                'reference' => $payment->reference,
+                'amount' => $payment->amount->jsonSerialize(),
+                'gateway' => $payment->gateway,
+                'state' => $this->resultState($payment, in_array($claimed, self::OUTCOMES, true) ? $claimed : null),
+                'paid_at' => $payment->completed_at?->toIso8601String(),
+            ],
+            'balances' => $this->walletFor($account)->toBalances(),
+        ]);
+    }
+
+    /**
+     * paid · reconciling · checking · cancelled · failed, from the payment.
+     */
+    protected function resultState(Payment $payment, ?string $claimed): string
+    {
+        $status = $payment->status;
+
+        return match (true) {
+            $status->isSettled() => 'paid',
+            $status->needsReconciliation() => 'reconciling',
+            in_array($status, PaymentStatus::open(), true) => match ($claimed) {
+                'cancelled' => 'cancelled',
+                'failed' => 'failed',
+                default => 'checking',
+            },
+            default => 'failed',
+        };
     }
 
     /**

@@ -15,11 +15,13 @@ use App\Domain\Settings\Branding;
 use App\Domain\Supplier\Models\Supplier;
 use App\Models\User;
 use App\Support\Localization\Locale;
+use Closure;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\App;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\File;
 use Inertia\Middleware;
+use Inertia\Support\SessionKey;
 
 class HandleInertiaRequests extends Middleware
 {
@@ -192,6 +194,50 @@ class HandleInertiaRequests extends Middleware
         [PermissionModule::Account, PermissionAction::Create],
         [PermissionModule::Supplier, PermissionAction::Create],
     ];
+
+    /**
+     * The session messages a controller flashes, in the toast every page already shows.
+     *
+     * {@see self::TOAST_KEYS} are what the controllers here write --
+     * `back()->with('success', ...)` and the like, some 170 of them -- and
+     * nothing on the page read them, so every one of those confirmations was
+     * silently dropped. They are handed to the page as the `toast` flash the
+     * frontend listens for (`use-flash-toast`), for this request only. A
+     * controller that sets a toast of its own keeps it.
+     */
+    public function handle(Request $request, Closure $next)
+    {
+        $this->surfaceFlashedMessage($request);
+
+        return parent::handle($request, $next);
+    }
+
+    /** Session keys turned into a toast, most urgent first; the toast's type is the key. */
+    public const TOAST_KEYS = ['error', 'warning', 'success', 'info'];
+
+    protected function surfaceFlashedMessage(Request $request): void
+    {
+        if (! $request->hasSession()) {
+            return;
+        }
+
+        $session = $request->session();
+        $flash = $session->get(SessionKey::FLASH_DATA, []);
+
+        if (! is_array($flash) || array_key_exists('toast', $flash)) {
+            return;
+        }
+
+        foreach (self::TOAST_KEYS as $type) {
+            $message = $session->get($type);
+
+            if (is_string($message) && trim($message) !== '') {
+                $session->now(SessionKey::FLASH_DATA, [...$flash, 'toast' => ['type' => $type, 'message' => $message]]);
+
+                return;
+            }
+        }
+    }
 
     /**
      * Determines the current asset version.
