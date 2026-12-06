@@ -88,6 +88,16 @@ enum PaymentPurpose: string
     }
 
     /**
+     * Whether settling this payment puts money into the account's own wallet
+     * (§23.1) -- the two purposes the wallet top-up screen starts, and the ones
+     * that come back to its result page rather than to activation.
+     */
+    public function fundsWallet(): bool
+    {
+        return $this === self::WalletDeposit || $this === self::WalletTopUp;
+    }
+
+    /**
      * Whether the invoice is issued when the payment is recorded (§8.2).
      *
      * An activation, renewal or top-up invoice is what somebody is asked to pay,

@@ -387,6 +387,10 @@ Route::middleware(['auth', 'business.activated'])->group(function () {
             ->name('wallet.top-up.create');
         Route::post('wallet/top-up', [WalletTopUpController::class, 'store'])
             ->name('wallet.top-up.store');
+        // Where the gateway's return lands for a top-up: what happened to this
+        // payment, read from the payment itself. Self-scoped in the controller.
+        Route::get('wallet/top-up/{payment}', [WalletTopUpController::class, 'result'])
+            ->name('wallet.top-up.result');
 
         // `download` rather than `export`: the generated TypeScript helper takes
         // its name from the last segment, and `export` is a reserved word there.
