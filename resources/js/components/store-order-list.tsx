@@ -1,10 +1,13 @@
 import { Link } from '@inertiajs/react';
-import { Store } from 'lucide-react';
+import { Eye, Store } from 'lucide-react';
+import { useState } from 'react';
 import CustomerHistoryButton from '@/components/customer-history/customer-history-button';
 import DataTable from '@/components/data-table/data-table';
 import MoneyAmount from '@/components/money-amount';
+import PartnerOrderQuickView from '@/components/orders/partner-order-quick-view';
 import EmptyState from '@/components/states/empty-state';
 import StatusPill from '@/components/status-pill';
+import { Button } from '@/components/ui/button';
 import { useTableQuery } from '@/hooks/use-table-query';
 import { useTranslation } from '@/hooks/use-translation';
 import type { Money } from '@/lib/money';
@@ -76,6 +79,8 @@ export default function StoreOrderList({
     showUrl,
 }: Props) {
     const { t, locale } = useTranslation();
+    // The order open in the Partner's "View" drawer.
+    const [viewing, setViewing] = useState<string | null>(null);
     const { setFilter } = useTableQuery({ only: ['orders', 'filters'] });
     const filtered = Object.values(filters).some(Boolean);
 
@@ -214,101 +219,141 @@ export default function StoreOrderList({
             header: '',
             alwaysVisible: true,
             align: 'end',
-            cell: history,
+            cell: (row) => (
+                <div className="flex justify-end gap-1">
+                    {history(row)}
+                    {/* The Partner's "View" drawer; staff have their own order screens. */}
+                    {!forStaff && (
+                        <Button
+                            type="button"
+                            size="sm"
+                            variant="outline"
+                            className="whitespace-nowrap"
+                            onClick={() => setViewing(row.id)}
+                            aria-label={t('orders.partner_view.open', {
+                                reference: row.reference,
+                            })}
+                        >
+                            <Eye className="size-4" aria-hidden="true" />
+                            {t('orders.partner_view.view')}
+                        </Button>
+                    )}
+                </div>
+            ),
         },
     ];
 
     return (
-        <DataTable
-            columns={columns}
-            paginator={orders}
-            rowKey={(row) => row.id}
-            caption={t('store_orders.title')}
-            searchPlaceholder={t('store_orders.search')}
-            onlyReload={['orders', 'filters']}
-            filters={
-                <>
-                    {forStaff &&
-                        partners &&
-                        select(
-                            'partner',
-                            t('store_orders.filters.partner'),
-                            partners,
+        <>
+            <DataTable
+                columns={columns}
+                paginator={orders}
+                rowKey={(row) => row.id}
+                caption={t('store_orders.title')}
+                searchPlaceholder={t('store_orders.search')}
+                onlyReload={['orders', 'filters']}
+                filters={
+                    <>
+                        {forStaff &&
+                            partners &&
+                            select(
+                                'partner',
+                                t('store_orders.filters.partner'),
+                                partners,
+                            )}
+                        {select(
+                            'storefront',
+                            t('store_orders.filters.storefront'),
+                            storefronts,
                         )}
-                    {select(
-                        'storefront',
-                        t('store_orders.filters.storefront'),
-                        storefronts,
-                    )}
-                    {select('step', t('store_orders.filters.status'), steps)}
-                    {forStaff &&
-                        payments &&
-                        select(
-                            'payment',
-                            t('store_orders.filters.payment'),
-                            payments.map((value) => ({
-                                value,
-                                label: t(
-                                    `orders.admin.payment_statuses.${value}`,
-                                ),
-                            })),
+                        {select(
+                            'step',
+                            t('store_orders.filters.status'),
+                            steps,
                         )}
-                    <input
-                        type="date"
-                        aria-label={t('store_orders.filters.from')}
-                        value={filters.from ?? ''}
-                        onChange={(event) =>
-                            setFilter('from', event.target.value || undefined)
-                        }
-                        className={selectClass}
-                    />
-                    <input
-                        type="date"
-                        aria-label={t('store_orders.filters.to')}
-                        value={filters.to ?? ''}
-                        onChange={(event) =>
-                            setFilter('to', event.target.value || undefined)
-                        }
-                        className={selectClass}
-                    />
-                </>
-            }
-            renderCard={(row) => (
-                <div className="space-y-2">
-                    <div className="flex items-start justify-between gap-3">
-                        <div className="min-w-0">
-                            <Link
-                                href={showUrl(row.id)}
-                                className="block truncate font-mono text-sm font-medium underline-offset-4 hover:underline"
-                            >
-                                {row.reference}
-                            </Link>
-                            <div className="text-muted-foreground truncate text-xs">
-                                {forStaff ? `${row.partner?.name} · ` : ''}
-                                {row.storefront.name}
+                        {forStaff &&
+                            payments &&
+                            select(
+                                'payment',
+                                t('store_orders.filters.payment'),
+                                payments.map((value) => ({
+                                    value,
+                                    label: t(
+                                        `orders.admin.payment_statuses.${value}`,
+                                    ),
+                                })),
+                            )}
+                        <input
+                            type="date"
+                            aria-label={t('store_orders.filters.from')}
+                            value={filters.from ?? ''}
+                            onChange={(event) =>
+                                setFilter(
+                                    'from',
+                                    event.target.value || undefined,
+                                )
+                            }
+                            className={selectClass}
+                        />
+                        <input
+                            type="date"
+                            aria-label={t('store_orders.filters.to')}
+                            value={filters.to ?? ''}
+                            onChange={(event) =>
+                                setFilter('to', event.target.value || undefined)
+                            }
+                            className={selectClass}
+                        />
+                    </>
+                }
+                renderCard={(row) => (
+                    <div className="space-y-2">
+                        <div className="flex items-start justify-between gap-3">
+                            <div className="min-w-0">
+                                <Link
+                                    href={showUrl(row.id)}
+                                    className="block truncate font-mono text-sm font-medium underline-offset-4 hover:underline"
+                                >
+                                    {row.reference}
+                                </Link>
+                                <div className="text-muted-foreground truncate text-xs">
+                                    {forStaff ? `${row.partner?.name} · ` : ''}
+                                    {row.storefront.name}
+                                </div>
                             </div>
+                            <MoneyAmount amount={row.total} />
                         </div>
-                        <MoneyAmount amount={row.total} />
+                        {badges(row)}
+                        {history(row)}
                     </div>
-                    {badges(row)}
-                    {history(row)}
-                </div>
-            )}
-            emptyState={
-                <EmptyState
-                    icon={Store}
-                    title={t(
-                        filtered
-                            ? 'store_orders.no_matches'
-                            : 'store_orders.empty',
-                    )}
-                    description={t(
-                        filtered
-                            ? 'store_orders.no_matches_help'
-                            : 'store_orders.empty_help',
-                    )}
+                )}
+                emptyState={
+                    <EmptyState
+                        icon={Store}
+                        title={t(
+                            filtered
+                                ? 'store_orders.no_matches'
+                                : 'store_orders.empty',
+                        )}
+                        description={t(
+                            filtered
+                                ? 'store_orders.no_matches_help'
+                                : 'store_orders.empty_help',
+                        )}
+                    />
+                }
+            />
+
+            {!forStaff && (
+                <PartnerOrderQuickView
+                    order={
+                        viewing === null
+                            ? null
+                            : { kind: 'website', id: viewing }
+                    }
+                    onClose={() => setViewing(null)}
                 />
-            }
-        />
+            )}
+        </>
     );
 }

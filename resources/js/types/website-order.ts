@@ -10,6 +10,9 @@ export type WebsiteOrderRow = {
     status: string;
     status_label: string;
     status_tone: StatusTone;
+    /** The order's stage (D50), shown first as on Banij staff's list. */
+    stage_label: string;
+    stage_tone: StatusTone;
     payment_state: string | null;
     /** `cod` or `online` — how the customer pays, decided by the ERP. */
     payment_method: string;

@@ -56,6 +56,8 @@ const order: WebsiteOrderDetail = {
     status: 'payment_pending',
     status_label: 'Payment pending',
     status_tone: 'warning',
+    stage_label: 'Pending',
+    stage_tone: 'warning',
     payment_state: 'awaiting',
     payment_method: 'online',
     total: money('5260.00'),
@@ -125,6 +127,57 @@ const order: WebsiteOrderDetail = {
 
 const website = { id: '01WEBSITE', name: 'Ayesha Fashion' };
 
+// The stage, and an editor that is closed (no Edit button), unless a test says otherwise.
+const headerProps = {
+    stage: { label: 'Pending', tone: 'warning' as const },
+    // The same Progress steps Banij staff see.
+    progress: {
+        steps: [
+            {
+                key: 'pending',
+                label: 'Pending',
+                state: 'current' as const,
+                at: '2026-09-20T10:00:00+06:00',
+                by: 'System',
+            },
+            {
+                key: 'confirmed',
+                label: 'Confirmed',
+                state: 'upcoming' as const,
+                at: null,
+                by: null,
+            },
+        ],
+        next_action: null,
+        exception: null,
+        cancelled: false,
+        payment: null,
+    },
+    // The shared customer card's reading of the order.
+    customer_card: {
+        name: 'Ayesha Rahman',
+        phone: '+8801712345678',
+        email: null,
+        business_name: null,
+        is_guest: true,
+        address: ['House 12, Road 5', 'Dhaka 1216'],
+    },
+    editor: {
+        url: '/store-orders/01ORDER/details',
+        number: 0,
+        can_edit: false,
+        closed_message: null,
+        form: {
+            customer: null,
+            shipping_address: null,
+            billing_address: null,
+            customer_note: null,
+        },
+        places: { shipping_address: null, billing_address: null },
+        dialling_codes: [],
+    },
+};
+
 // Nothing returnable and nothing returned, unless a test says otherwise.
 const returnProps = {
     returnable: {
@@ -143,6 +196,7 @@ describe('one website order', function () {
             <WebsiteOrder
                 website={website}
                 order={order}
+                {...headerProps}
                 {...returnProps}
                 can={{ cancel: false, request_return: false }}
             />,
@@ -152,21 +206,20 @@ describe('one website order', function () {
             screen.getByText('FW-1043-NVY-M · Navy / M'),
         ).toBeInTheDocument();
         expect(screen.getByText('Ayesha Rahman')).toBeInTheDocument();
-        expect(
-            screen.getByText(/House 12, Road 5, Dhaka, Dhaka, 1216, BD/),
-        ).toBeInTheDocument();
+        // Where it goes, on the same customer card as every other order page.
+        expect(screen.getByText('House 12, Road 5')).toBeInTheDocument();
         expect(screen.getAllByText(/৳5,?260\.00/).length).toBeGreaterThan(0);
+        // The same Progress steps Banij staff see, with who moved it.
         expect(
-            screen.getByText(
-                'Order placed on the website. Waiting for the customer’s payment.',
-            ),
-        ).toBeInTheDocument();
+            screen.getByRole('list', { name: 'store_orders.timeline' }),
+        ).toHaveTextContent('Confirmed');
+        expect(screen.getByText(/System/)).toBeInTheDocument();
         expect(
             screen.getByText('website.orders.stock:', { exact: false }),
         ).toBeInTheDocument();
         // Statuses read in the reader's language, not the server's English.
         expect(
-            screen.getAllByText('orders.statuses.payment_pending').length,
+            screen.getAllByText(/orders\.statuses\.payment_pending/).length,
         ).toBeGreaterThan(0);
     });
 
@@ -174,6 +227,7 @@ describe('one website order', function () {
         const { container } = render(
             <WebsiteOrder
                 website={website}
+                {...headerProps}
                 order={{
                     ...order,
                     status: 'customer_verification_pending',
@@ -211,6 +265,7 @@ describe('one website order', function () {
             <WebsiteOrder
                 website={website}
                 order={order}
+                {...headerProps}
                 {...returnProps}
                 can={{ cancel: false, request_return: false }}
             />,
@@ -225,6 +280,7 @@ describe('one website order', function () {
             <WebsiteOrder
                 website={website}
                 order={order}
+                {...headerProps}
                 {...returnProps}
                 can={{ cancel: true, request_return: false }}
             />,
@@ -255,6 +311,7 @@ describe('one website order', function () {
             <WebsiteOrder
                 website={website}
                 order={order}
+                {...headerProps}
                 returnable={{
                     eligible: true,
                     refusal: null,
@@ -329,6 +386,7 @@ describe('one website order', function () {
             <WebsiteOrder
                 website={website}
                 order={order}
+                {...headerProps}
                 {...returnProps}
                 can={{ cancel: false, request_return: false }}
             />,

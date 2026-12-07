@@ -1,0 +1,155 @@
+<?php
+
+namespace App\Domain\Order\Queries;
+
+use App\Domain\ExternalStore\ExternalOrderStatusDisplay;
+use App\Domain\ExternalStore\Models\ExternalOrder;
+use App\Domain\ExternalStore\Models\ExternalOrderItem;
+use App\Domain\Order\Enums\OrderPaymentState;
+use App\Domain\Order\Enums\OrderSource;
+use App\Domain\Order\Models\Order;
+use App\Domain\Order\Models\OrderItem;
+
+/**
+ * One order at a glance, for the "View" drawer on a business's order list —
+ * the same shape whichever kind it is (a store order, a wholesale purchase or
+ * an external store's order), so the drawer draws them all alike.
+ *
+ * Every figure is the server's own; nothing is added up in the drawer. The
+ * caller has already found the order through the reader's own account.
+ */
+class PartnerOrderQuickView
+{
+    /**
+     * A store order or a wholesale purchase: an order Banij keeps.
+     *
+     * @param  array<string, mixed>|null  $editor  {@see PartnerOrderEditor}, for a store order
+     * @return array<string, mixed>
+     */
+    public function order(Order $order, ?array $editor = null): array
+    {
+        $order->loadMissing(['items', 'payment', 'website:id,public_id,name']);
+
+        $store = in_array($order->source, [OrderSource::Website, OrderSource::Exchange], true);
+        $payment = OrderPaymentState::withProfit($order)?->value;
+
+        return [
+            'id' => $order->public_id,
+            'kind' => $store ? 'website' : 'wholesale',
+            'kind_label' => __('orders.unified.sources.'.($store ? 'website' : 'wholesale')),
+            'number' => $order->reference,
+            'secondary_number' => $order->storefront_order_reference,
+            'store' => $order->website?->name,
+            'stage' => ['label' => $order->stage->label(), 'tone' => $order->stage->tone()],
+            // The exact status beneath the stage, as the admin list shows it.
+            'status_detail' => $order->status->label(),
+            'placed_at' => $order->placed_at->toIso8601String(),
+            'customer' => [
+                'name' => $order->customer['name'] ?? $order->customer['contact_name'] ?? null,
+                'phone' => $order->customer['mobile'] ?? $order->customer['phone'] ?? null,
+                'email' => $order->customer['email'] ?? null,
+            ],
+            'address' => self::addressLines($order->shipping_address),
+            'note' => $order->customer_note,
+            'lines' => $order->items->map(fn (OrderItem $item) => [
+                'name' => $item->product_name,
+                'variant' => $item->variant_label,
+                'sku' => $item->sku,
+                'quantity' => $item->quantity,
+                'total' => $item->line_total->jsonSerialize(),
+            ])->values()->all(),
+            'totals' => [
+                ['label' => __('orders.partner_view.subtotal'), 'amount' => $order->subtotal->jsonSerialize(), 'grand' => false],
+                ['label' => __('orders.partner_view.discount'), 'amount' => $order->discount->jsonSerialize(), 'grand' => false],
+                ['label' => __('orders.partner_view.delivery'), 'amount' => $order->delivery->jsonSerialize(), 'grand' => false],
+                ['label' => __('orders.partner_view.total'), 'amount' => $order->total->jsonSerialize(), 'grand' => true],
+            ],
+            'payment' => $payment === null ? null : [
+                'label' => __('orders.unified.payment_states.'.$payment),
+                'method' => $order->isCashOnDelivery() ? __('orders.partner_view.cod') : __('orders.partner_view.online'),
+            ],
+            'href' => $store && $order->website !== null
+                ? route('websites.orders.show', [$order->website->public_id, $order->public_id])
+                : route('wholesale.orders.show', $order->public_id),
+            'editor' => $editor,
+        ];
+    }
+
+    /**
+     * An external store's order: read-only, in the store's own status words.
+     *
+     * @return array<string, mixed>
+     */
+    public function external(ExternalOrder $order): array
+    {
+        $order->loadMissing(['store', 'items']);
+
+        return [
+            'id' => $order->public_id,
+            'kind' => 'external',
+            'kind_label' => __('orders.unified.sources.external'),
+            'number' => $order->order_number,
+            'secondary_number' => null,
+            'store' => $order->store->name,
+            'stage' => [
+                'label' => (string) ExternalOrderStatusDisplay::label($order->source_status),
+                'tone' => ExternalOrderStatusDisplay::tone($order->source_status),
+            ],
+            'status_detail' => null,
+            'placed_at' => $order->placed_at->toIso8601String(),
+            'customer' => [
+                'name' => $order->customer['name'] ?? null,
+                'phone' => $order->customer['phone'] ?? null,
+                'email' => $order->customer['email'] ?? null,
+            ],
+            'address' => self::addressLines($order->shipping_address),
+            'note' => $order->note,
+            'lines' => $order->items->map(fn (ExternalOrderItem $item) => [
+                'name' => $item->name,
+                'variant' => $item->variant_label,
+                'sku' => $item->sku,
+                'quantity' => $item->quantity,
+                'total' => $item->line_total->jsonSerialize(),
+            ])->values()->all(),
+            'totals' => [
+                ['label' => __('orders.partner_view.subtotal'), 'amount' => $order->subtotal->jsonSerialize(), 'grand' => false],
+                ['label' => __('orders.partner_view.discount'), 'amount' => $order->discount->jsonSerialize(), 'grand' => false],
+                ['label' => __('orders.partner_view.delivery'), 'amount' => $order->shipping_total->jsonSerialize(), 'grand' => false],
+                ['label' => __('orders.partner_view.total'), 'amount' => $order->total->jsonSerialize(), 'grand' => true],
+            ],
+            'payment' => $order->payment_status === null ? null : [
+                'label' => (string) ExternalOrderStatusDisplay::label($order->payment_status),
+                'method' => $order->payment_method,
+            ],
+            'href' => route('orders.external.show', $order->public_id),
+            'editor' => null,
+        ];
+    }
+
+    /**
+     * An address as the lines a person reads, whichever shape it was saved in.
+     *
+     * @param  array<string, mixed>|null  $address
+     * @return list<string>
+     */
+    public static function addressLines(?array $address): array
+    {
+        if ($address === null) {
+            return [];
+        }
+
+        $text = fn (string ...$keys) => collect($keys)
+            ->map(fn (string $key) => $address[$key] ?? null)
+            ->filter(fn (mixed $value) => is_string($value) && trim($value) !== '')
+            ->map(fn (string $value) => trim($value))
+            ->unique()
+            ->implode(', ');
+
+        return array_values(array_filter([
+            $text('line1', 'line_1', 'detailed_address', 'address'),
+            $text('line2', 'line_2', 'landmark'),
+            $text('area', 'union', 'upazila'),
+            $text('city', 'district', 'postcode'),
+        ], fn (string $line) => $line !== ''));
+    }
+}

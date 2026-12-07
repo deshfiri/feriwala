@@ -9,6 +9,7 @@ use App\Domain\Order\Enums\OrderFulfillmentStatus;
 use App\Domain\Order\Enums\OrderPaymentState;
 use App\Domain\Order\Enums\OrderSource;
 use App\Domain\Order\Enums\OrderStage;
+use App\Domain\Order\Enums\OrderStatus;
 use App\Support\Money\Currency;
 use App\Support\Money\Money;
 use Carbon\CarbonImmutable;
@@ -255,6 +256,8 @@ class BusinessOrderIndex
             // What the list says: the stage of an order of Banij's (D50), an external store's own status.
             'stage' => $kind === 'external' ? null : (string) $row->stage_key,
             'status_label' => $this->statusLabel($kind, (string) $row->stage_key),
+            // The exact status beneath the stage, as Banij staff's list shows it.
+            'status_detail' => $kind === 'external' ? null : OrderStatus::tryFrom($status)?->label(),
             'status_tone' => $kind === 'external'
                 ? ExternalOrderStatusDisplay::tone($status)
                 : (OrderStage::tryFrom((string) $row->stage_key)?->tone() ?? 'neutral'),

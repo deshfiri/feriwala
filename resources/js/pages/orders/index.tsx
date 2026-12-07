@@ -1,11 +1,12 @@
 import { Head, Link } from '@inertiajs/react';
-import { Download, Plus, ShoppingBag } from 'lucide-react';
+import { Download, Eye, Plus, ShoppingBag } from 'lucide-react';
 import { useState } from 'react';
 import CustomerHistoryButton from '@/components/customer-history/customer-history-button';
 import DataTable from '@/components/data-table/data-table';
 import NativeSelect from '@/components/forms/native-select';
 import MoneyAmount from '@/components/money-amount';
 import NewStoreOrderDialog from '@/components/new-store-order-dialog';
+import PartnerOrderQuickView from '@/components/orders/partner-order-quick-view';
 import type { NewStoreOrderUrls } from '@/components/new-store-order-dialog';
 import PageContainer from '@/components/page-container';
 import PageHeader from '@/components/page-header';
@@ -80,6 +81,11 @@ export default function OrdersIndex({
 }: Props) {
     const { t, locale } = useTranslation();
     const [creating, setCreating] = useState(false);
+    // The order open in the "View" drawer beside the list.
+    const [viewing, setViewing] = useState<{
+        kind: BusinessOrderRow['kind'];
+        id: string;
+    } | null>(null);
     const { setFilter, setFilters } = useTableQuery({
         only: ['orders', 'filters', 'section_counts'],
     });
@@ -218,7 +224,21 @@ export default function OrdersIndex({
             header: t('orders.unified.columns.status'),
             priority: 'primary',
             cell: (row) => (
-                <StatusPill tone={row.status_tone} label={row.status_label} />
+                <div className="min-w-0 space-y-1 whitespace-nowrap">
+                    <StatusPill
+                        tone={row.status_tone}
+                        label={row.status_label}
+                    />
+                    {/* The exact status behind the stage, as Banij staff see it. */}
+                    {row.status_detail && (
+                        <div
+                            className="text-muted-foreground text-xs"
+                            data-test="order-detail-status"
+                        >
+                            {row.status_detail}
+                        </div>
+                    )}
+                </div>
             ),
         },
         {
@@ -266,8 +286,21 @@ export default function OrdersIndex({
             cell: (row) => (
                 <div className="flex justify-end gap-1">
                     {history(row)}
-                    <Button variant="ghost" size="sm" asChild>
-                        <Link href={row.href}>{t('orders.unified.open')}</Link>
+                    <Button
+                        type="button"
+                        size="sm"
+                        variant="outline"
+                        className="whitespace-nowrap"
+                        onClick={() =>
+                            setViewing({ kind: row.kind, id: row.id })
+                        }
+                        aria-label={t('orders.partner_view.open', {
+                            reference: row.number,
+                        })}
+                        data-test="order-quick-view-open"
+                    >
+                        <Eye className="size-4" aria-hidden="true" />
+                        {t('orders.partner_view.view')}
                     </Button>
                 </div>
             ),
@@ -497,6 +530,11 @@ export default function OrdersIndex({
                     }
                 />
             </PageContainer>
+
+            <PartnerOrderQuickView
+                order={viewing}
+                onClose={() => setViewing(null)}
+            />
         </>
     );
 }

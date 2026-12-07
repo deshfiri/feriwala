@@ -18,7 +18,6 @@ import {
 } from '@/components/admin-dashboard/overview-blocks';
 import ChartSkeleton from '@/components/dashboard/chart-skeleton';
 import Panel from '@/components/dashboard/panel';
-import MoneyAmount from '@/components/money-amount';
 import Notice from '@/components/notice';
 import StatCard, {
     StatCardGrid,
@@ -305,7 +304,9 @@ function Headline({
             {walletUsable && (
                 <StatCard
                     label={t('dashboard.wallet.usable')}
-                    value={<MoneyAmount amount={walletUsable} />}
+                    // The server's formatted figure, as the cards beside it
+                    // show theirs, so all four read at the same size.
+                    value={walletUsable.formatted}
                     icon={Wallet}
                     tone="warning"
                 />

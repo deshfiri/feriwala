@@ -8,12 +8,19 @@ use App\Domain\Account\Models\BusinessAccount;
 use App\Domain\ExternalStore\ExternalOrderStatusDisplay;
 use App\Domain\ExternalStore\Models\ExternalOrder;
 use App\Domain\ExternalStore\Models\ExternalOrderItem;
+use App\Domain\Order\Enums\OrderSource;
+use App\Domain\Order\Models\Order;
 use App\Domain\Order\Queries\BusinessOrderIndex;
 use App\Domain\Order\Queries\CreatableStorefronts;
 use App\Domain\Order\Queries\OrderTimeline;
+use App\Domain\Order\Queries\PartnerOrderEditor;
+use App\Domain\Order\Queries\PartnerOrderQuickView;
+use App\Domain\Website\Models\Website;
 use App\Http\Controllers\Controller;
 use App\Models\User;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Gate;
 use Inertia\Inertia;
 use Inertia\Response;
 use Symfony\Component\HttpFoundation\StreamedResponse;
@@ -104,6 +111,43 @@ class OrderController extends Controller
 
             fclose($out);
         }, 'orders-'.now()->format('Y-m-d').'.csv', ['Content-Type' => 'text/csv; charset=UTF-8']);
+    }
+
+    /**
+     * One order for the list's "View" drawer: the same shape for a store
+     * order, a wholesale purchase and an external store's order. Found only
+     * through the reader's own account; anything else is a 404.
+     */
+    public function quickView(Request $request, string $kind, string $order, PartnerOrderQuickView $view, PartnerOrderEditor $editor): JsonResponse
+    {
+        $account = $this->readerAccount($request);
+
+        if ($kind === 'external') {
+            $found = ExternalOrder::query()
+                ->where('business_account_id', $account->id)
+                ->where('public_id', $order)
+                ->firstOrFail();
+
+            return new JsonResponse(['data' => $view->external($found)]);
+        }
+
+        $found = Order::query()
+            ->where('business_account_id', $account->id)
+            ->where('public_id', $order)
+            ->whereIn('source', $kind === 'website'
+                ? [OrderSource::Website->value, OrderSource::Exchange->value]
+                : [OrderSource::ErpWholesale->value])
+            ->firstOrFail();
+
+        $website = $kind === 'website' && $found->website_id !== null ? Website::query()->find($found->website_id) : null;
+        $user = $request->user();
+
+        return new JsonResponse(['data' => $view->order(
+            $found,
+            $kind === 'website'
+                ? $editor->for($found, $user instanceof User && $website !== null && Gate::forUser($user)->allows('manage', $website))
+                : null,
+        )]);
     }
 
     public function showExternal(Request $request, string $order): Response

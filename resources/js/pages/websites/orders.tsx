@@ -1,8 +1,10 @@
 import { Head, Link } from '@inertiajs/react';
-import { ShoppingBag } from 'lucide-react';
+import { Eye, ShoppingBag } from 'lucide-react';
+import { useState } from 'react';
 import CustomerHistoryButton from '@/components/customer-history/customer-history-button';
 import DataTable from '@/components/data-table/data-table';
 import MoneyAmount from '@/components/money-amount';
+import PartnerOrderQuickView from '@/components/orders/partner-order-quick-view';
 import PageHeader from '@/components/page-header';
 import EmptyState from '@/components/states/empty-state';
 import StatusPill from '@/components/status-pill';
@@ -44,6 +46,8 @@ export default function WebsiteOrders({
     statuses,
 }: Props) {
     const { t, locale } = useTranslation();
+    // The order open in the "View" drawer beside the list.
+    const [viewing, setViewing] = useState<string | null>(null);
     const { setFilter } = useTableQuery({ only: ['orders', 'filters'] });
 
     const when = (value: string) => new Date(value).toLocaleString(locale);
@@ -86,10 +90,16 @@ export default function WebsiteOrders({
             key: 'status',
             header: t('website.orders.status'),
             cell: (row) => (
-                <StatusPill
-                    tone={row.status_tone}
-                    label={t(`orders.statuses.${row.status}`)}
-                />
+                <div className="min-w-0 space-y-1 whitespace-nowrap">
+                    <StatusPill tone={row.stage_tone} label={row.stage_label} />
+                    {/* The exact status behind the stage, as Banij staff see it. */}
+                    <div
+                        className="text-muted-foreground text-xs"
+                        data-test="order-detail-status"
+                    >
+                        {t(`orders.statuses.${row.status}`)}
+                    </div>
+                </div>
             ),
         },
         {
@@ -132,10 +142,18 @@ export default function WebsiteOrders({
                         url={showCustomerHistory.url(['website', row.id])}
                         compact
                     />
-                    <Button variant="ghost" size="sm" asChild>
-                        <Link href={orderShow([website.id, row.id])}>
-                            {t('website.orders.open')}
-                        </Link>
+                    <Button
+                        type="button"
+                        size="sm"
+                        variant="outline"
+                        className="whitespace-nowrap"
+                        onClick={() => setViewing(row.id)}
+                        aria-label={t('orders.partner_view.open', {
+                            reference: row.reference,
+                        })}
+                    >
+                        <Eye className="size-4" aria-hidden="true" />
+                        {t('orders.partner_view.view')}
                     </Button>
                 </div>
             ),
@@ -226,6 +244,13 @@ export default function WebsiteOrders({
                     }
                 />
             </WebsiteWorkspace>
+
+            <PartnerOrderQuickView
+                order={
+                    viewing === null ? null : { kind: 'website', id: viewing }
+                }
+                onClose={() => setViewing(null)}
+            />
         </>
     );
 }
