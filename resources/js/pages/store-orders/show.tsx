@@ -6,6 +6,9 @@ import InputError from '@/components/input-error';
 import MoneyAmount from '@/components/money-amount';
 import CustomerHistoryButton from '@/components/customer-history/customer-history-button';
 import OrderCustomerCard from '@/components/order-customer-card';
+import PartnerEditOrderDialog, {
+    type PartnerOrderEditorData,
+} from '@/components/orders/partner-edit-order-dialog';
 import type { OrderCustomerDetails } from '@/components/order-customer-card';
 import PageContainer from '@/components/page-container';
 import PageHeader from '@/components/page-header';
@@ -84,6 +87,8 @@ type Props = {
     shipping_labels?: PartnerShippingLabel[];
     /** The Partner's profit on this order, as the server worked it out; null before it has one. */
     profit?: StorefrontProfitSummary | null;
+    /** "Edit order" for the Partner: the customer's details and address, before processing. */
+    editor?: PartnerOrderEditorData | null;
 };
 
 /**
@@ -103,6 +108,7 @@ export default function StoreOrderShow({
     courier,
     shipping_labels,
     profit,
+    editor,
 }: Props) {
     const { t } = useTranslation();
     const cancelForm = useForm({ reason: '' });
@@ -156,14 +162,29 @@ export default function StoreOrderShow({
                         order.partner ? ` · ${order.partner.name}` : ''
                     }`}
                     actions={
-                        <Button asChild variant="outline" size="sm">
-                            <Link href={urls.back}>
-                                <ArrowLeft aria-hidden="true" />
-                                {t('store_orders.back')}
-                            </Link>
-                        </Button>
+                        <div className="flex flex-wrap items-center gap-2">
+                            <Button asChild variant="outline" size="sm">
+                                <Link href={urls.back}>
+                                    <ArrowLeft aria-hidden="true" />
+                                    {t('store_orders.back')}
+                                </Link>
+                            </Button>
+                            {editor?.can_edit && (
+                                <PartnerEditOrderDialog
+                                    editor={editor}
+                                    reference={order.reference}
+                                    size="sm"
+                                />
+                            )}
+                        </div>
                     }
                 />
+
+                {editor && !editor.can_edit && editor.closed_message && (
+                    <p className="text-muted-foreground -mt-2 text-xs">
+                        {t('orders.partner_view.edit_closed')}
+                    </p>
+                )}
 
                 <ExchangeOriginNotice origin={exchange_origin} />
 

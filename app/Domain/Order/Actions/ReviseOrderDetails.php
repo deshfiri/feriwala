@@ -12,8 +12,11 @@ use App\Domain\Order\Data\OrderDetailsRevision;
 use App\Domain\Order\Data\RevisableOrderState;
 use App\Domain\Order\Enums\OrderRevisionSection;
 use App\Domain\Order\Enums\OrderRevisionStatus;
+use App\Domain\Order\Enums\OrderSource;
+use App\Domain\Order\Enums\OrderStatus;
 use App\Domain\Order\Enums\RevisionCourierConsequence;
 use App\Domain\Order\Enums\RevisionPaymentConsequence;
+use App\Domain\Order\Enums\StoreOrderStep;
 use App\Domain\Order\Exceptions\OrderRevisionRefused;
 use App\Domain\Order\Models\Order;
 use App\Domain\Order\Models\OrderItem;
@@ -92,6 +95,43 @@ class ReviseOrderDetails
      */
     public function handle(User $actor, Order $order, OrderDetailsRevision $request): OrderRevision
     {
+        return $this->run($actor, $order, $request, byAccount: false);
+    }
+
+    /**
+     * The same correction made by the business that owns the order, from its
+     * own panel: only before the order reaches processing, and only the
+     * customer's details, the addresses and the note — never what it costs.
+     *
+     * The caller has already found the order through the actor's own account;
+     * nothing here looks one up. Staff permissions are not consulted (a
+     * business identity holds none); the window is the rule instead, checked
+     * again under the lock so an order that moved on meanwhile is refused.
+     *
+     * @throws OrderRevisionRefused
+     */
+    public function handleForAccount(User $actor, Order $order, OrderDetailsRevision $request): OrderRevision
+    {
+        return $this->run($actor, $order, $request, byAccount: true);
+    }
+
+    /**
+     * Whether the business that owns `$order` may still correct its details:
+     * a Storefront order that has not reached processing.
+     */
+    public static function accountMayRevise(Order $order): bool
+    {
+        return in_array($order->source, [OrderSource::Website, OrderSource::Exchange], true)
+            && in_array(StoreOrderStep::for($order->status), [StoreOrderStep::Pending, StoreOrderStep::Confirmed], true)
+            && $order->status !== OrderStatus::Draft;
+    }
+
+    /**
+     * @throws AuthorizationException
+     * @throws OrderRevisionRefused
+     */
+    protected function run(User $actor, Order $order, OrderDetailsRevision $request, bool $byAccount): OrderRevision
+    {
         if (mb_strlen(trim($request->reason)) < self::MINIMUM_REASON) {
             throw OrderRevisionRefused::because('reason_required', 'reason');
         }
@@ -99,7 +139,7 @@ class ReviseOrderDetails
         try {
             return $this->lock->run(
                 key: 'order-revision:'.$order->id,
-                callback: fn () => $this->apply($actor, $order, $request),
+                callback: fn () => $this->apply($actor, $order, $request, $byAccount),
                 ttlSeconds: 30,
                 waitSeconds: 10,
             );
@@ -113,9 +153,9 @@ class ReviseOrderDetails
         }
     }
 
-    protected function apply(User $actor, Order $order, OrderDetailsRevision $request): OrderRevision
+    protected function apply(User $actor, Order $order, OrderDetailsRevision $request, bool $byAccount): OrderRevision
     {
-        return $this->database->transaction(function () use ($actor, $order, $request): OrderRevision {
+        return $this->database->transaction(function () use ($actor, $order, $request, $byAccount): OrderRevision {
             /** @var Order $locked */
             $locked = Order::query()->whereKey($order->id)->lockForUpdate()->firstOrFail();
 
@@ -133,6 +173,10 @@ class ReviseOrderDetails
 
             if ($blocker !== null) {
                 throw OrderRevisionRefused::because($blocker);
+            }
+
+            if ($byAccount && ! self::accountMayRevise($locked)) {
+                throw OrderRevisionRefused::because('account_window_closed');
             }
 
             $before = RevisableOrderState::current($locked);
@@ -153,7 +197,10 @@ class ReviseOrderDetails
             }
 
             $sections = $this->sections($changed, $noteChanged);
-            $this->authorize($actor, $sections);
+
+            if (! $byAccount) {
+                $this->authorize($actor, $sections);
+            }
 
             $now = CarbonImmutable::now();
             $total = $locked->total;
@@ -166,7 +213,8 @@ class ReviseOrderDetails
                 'requested_by' => $actor->id,
                 'applied_by' => $actor->id,
                 'reason' => trim($request->reason),
-                'internal_note' => $this->clean($request->internalNote),
+                // A note for staff, written by staff: never by the business.
+                'internal_note' => $byAccount ? null : $this->clean($request->internalNote),
                 'before_snapshot' => ['order' => $before, 'customer_note' => $noteBefore, 'lines' => $this->lines($locked)],
                 'requested_snapshot' => $request->toSnapshot(),
                 'final_snapshot' => ['order' => $after, 'customer_note' => $noteAfter, 'lines' => $this->lines($locked)],

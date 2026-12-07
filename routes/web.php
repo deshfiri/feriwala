@@ -764,6 +764,8 @@ Route::middleware(['auth', 'business.activated'])->group(function () {
         Route::post('store-orders/{order}/confirmation', [ErpStoreOrderController::class, 'confirm'])->name('store-orders.confirm');
         Route::post('store-orders/{order}/confirmation-code', [ErpStoreOrderController::class, 'resendCode'])->name('store-orders.resend-code');
         Route::post('store-orders/{order}/cancellation', [ErpStoreOrderController::class, 'cancel'])->name('store-orders.cancel');
+        // Correct the customer's details or address before processing (never items or money).
+        Route::post('store-orders/{order}/details', [ErpStoreOrderController::class, 'revise'])->name('store-orders.details');
 
         /*
          * Returns & Exchanges, and My Damages (D35). Self-scoped from the account:
@@ -796,6 +798,10 @@ Route::middleware(['auth', 'business.activated'])->group(function () {
             ->middleware('throttle:store-actions')
             ->name('orders.export');
         Route::get('orders/external/{order}', [BusinessOrderController::class, 'showExternal'])->name('orders.external.show');
+        // One order for the list's "View" drawer, of any kind, from the reader's own account.
+        Route::get('orders/{kind}/{order}/quick-view', [BusinessOrderController::class, 'quickView'])
+            ->whereIn('kind', ['website', 'wholesale', 'external'])
+            ->name('orders.quick-view');
 
         // A customer's history in this business's own shops, opened from their order (D47).
         Route::prefix('orders/{kind}/{order}/customer-history')->whereIn('kind', ['website', 'external'])->name('orders.customer-history.')->group(function () {

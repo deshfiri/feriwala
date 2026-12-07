@@ -78,6 +78,8 @@ export type BusinessOrderRow = {
     stage: string | null;
     status_label: string;
     status_tone: StatusTone;
+    /** The exact status beneath the stage; null for an external store's order. */
+    status_detail: string | null;
     fulfillment: { label: string; tone: StatusTone } | null;
     delivery: { label: string; tone: StatusTone } | null;
     placed_at: string;

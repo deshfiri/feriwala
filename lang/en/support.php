@@ -75,7 +75,7 @@ return [
         'product' => 'Product',
         'website' => 'Website',
         'payment' => 'Payment',
-        'product_help' => 'The product\'s BPC (SKU).',
+        'product_help' => 'The product\'s BPC.',
     ],
 
     'history' => [
