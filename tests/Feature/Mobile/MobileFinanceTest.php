@@ -99,7 +99,8 @@ describe('wallet top-up and statement export', function () {
             ->assertJsonPath('plan.to_usable.amount', '5000.00')
             ->assertJsonPath('plan.purpose', 'wallet_top_up');
 
-        expect(Payment::query()->firstOrFail()->amount->toDecimal())->toBe('5000.00');
+        // The Partner pays the 3% gateway fee on top by default (D54); the ৳5,000 asked for is credited.
+        expect(Payment::query()->firstOrFail()->amount->toDecimal())->toBe('5150.00');
     });
 
     test('an amount with excess precision or a gateway that is not enabled is refused', function () {
