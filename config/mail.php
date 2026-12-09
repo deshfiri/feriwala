@@ -37,6 +37,23 @@ return [
 
     'mailers' => [
 
+        /*
+         * Email a partner's storefront sends its shoppers (D53). Pointed at its
+         * own SMTP server once one is saved in Settings → Messaging
+         * (App\Domain\Notification\MailSettings); until then it sends exactly
+         * as the default mailer does (MailSettings copies it at boot).
+         */
+        'storefront' => [
+            'transport' => env('MAIL_MAILER', 'log'),
+            'scheme' => env('MAIL_SCHEME'),
+            'url' => env('MAIL_URL'),
+            'host' => env('MAIL_HOST', '127.0.0.1'),
+            'port' => env('MAIL_PORT', 2525),
+            'username' => env('MAIL_USERNAME'),
+            'password' => env('MAIL_PASSWORD'),
+            'timeout' => null,
+        ],
+
         'smtp' => [
             'transport' => 'smtp',
             'scheme' => env('MAIL_SCHEME'),

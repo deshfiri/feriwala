@@ -3,8 +3,11 @@
 namespace App\Notifications\Website;
 
 use App\Domain\Notification\Channels\SmsChannel;
+use App\Domain\Notification\Enums\MailServer;
 use App\Domain\Notification\Enums\SmsEvent;
 use App\Domain\Notification\Enums\WebsiteNotificationEvent;
+use App\Domain\Notification\MailSettings;
+use App\Domain\Notification\Website\StorefrontMailBrand;
 use App\Integrations\Sms\Data\SmsMessage;
 use App\Support\Localization\Locale;
 use Illuminate\Notifications\Messages\MailMessage;
@@ -32,6 +35,13 @@ class WebsiteOrderUpdate extends Notification
         public readonly int $businessAccountId,
         public readonly int $websiteId,
         public readonly Locale $language,
+        /**
+         * The order as the email lists it — lines, charges, address, payment —
+         * already formatted ({@see SendWebsiteOrderNotification::summary()}).
+         *
+         * @var array<string, mixed>|null
+         */
+        public readonly ?array $summary = null,
     ) {}
 
     /**
@@ -50,9 +60,23 @@ class WebsiteOrderUpdate extends Notification
         $line = fn (string $key): string => (string) __('messaging.website.'.$this->event->value.'.'.$key, $this->replace(), $this->language->value);
 
         $mail = (new MailMessage)
-            // In the shop's name only: no Banij header or footer (D53).
-            ->markdown('mail.storefront', ['shop' => $this->shop])
-            ->from((string) config('mail.from.address'), $this->shop)
+            // In the shop's name, logo and colours only: no Banij header or
+            // footer (D53), sent through the storefront mail server.
+            ->mailer(MailServer::Storefront->mailer())
+            ->view(['html' => 'mail.storefront', 'text' => 'mail.storefront-text'], [
+                'brand' => StorefrontMailBrand::forWebsiteId($this->websiteId, $this->shop),
+                'badge' => [
+                    'label' => (string) __('messaging.storefront_mail.badges.'.$this->event->value, [], $this->language->value),
+                    'tone' => match ($this->event) {
+                        WebsiteNotificationEvent::PaymentReceived, WebsiteNotificationEvent::OrderDelivered => 'success',
+                        WebsiteNotificationEvent::OrderCancelled => 'danger',
+                        default => 'info',
+                    },
+                ],
+                'summary' => $this->summary,
+                'lang' => $this->language->value,
+            ])
+            ->from(MailSettings::storefrontFromAddress(), $this->shop)
             ->subject($line('subject'))
             ->greeting((string) __('messaging.website.greeting', ['name' => $this->customerName], $this->language->value))
             ->line($line('body'));

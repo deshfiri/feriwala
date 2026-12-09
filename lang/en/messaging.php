@@ -4,8 +4,10 @@ return [
     'title' => 'Messaging',
 
     'mail' => [
-        'title' => 'Email (SMTP)',
-        'description' => 'The mail server every email from Banij goes out through: account emails, website customer notifications, contact-form messages. Until it is switched on, mail is sent as the server configuration says.',
+        'title' => 'Banij email server (SMTP)',
+        'description' => 'For Banij\'s own email: account emails, staff alerts, partner updates and contact-form messages. Until it is switched on, mail is sent as the server configuration says.',
+        'storefront_title' => 'Storefront email server (SMTP)',
+        'storefront_description' => 'For what partners\' storefronts send their shoppers: order updates, password resets and verification codes, in each shop\'s own name and design. Until it is switched on, storefront email goes out through the Banij email server.',
         'enabled' => 'Send email through this SMTP server',
         'host' => 'SMTP host',
         'port' => 'Port',
@@ -103,4 +105,32 @@ return [
         ],
     ],
 
+    /*
+     * The storefront email design (resources/views/mail/storefront.blade.php):
+     * the labels around an order, in the shop's name.
+     */
+    'storefront_mail' => [
+        'items' => 'Your order',
+        'quantity' => 'Qty :quantity',
+        'totals' => [
+            'subtotal' => 'Subtotal',
+            'discount' => 'Discount',
+            'delivery' => 'Delivery',
+            'total' => 'Total',
+        ],
+        'deliver_to' => 'Delivering to',
+        'payment' => 'Payment',
+        'payments' => [
+            'cod' => 'Cash on delivery',
+            'online' => 'Paid online',
+        ],
+        'visit_shop' => 'Visit our shop',
+        'badges' => [
+            'order_confirmed' => 'Order confirmed',
+            'payment_received' => 'Payment received',
+            'order_dispatched' => 'On its way',
+            'order_delivered' => 'Delivered',
+            'order_cancelled' => 'Order cancelled',
+        ],
+    ],
 ];

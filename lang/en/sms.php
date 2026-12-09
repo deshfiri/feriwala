@@ -109,6 +109,10 @@ return [
             'title' => 'Website order updates',
             'description' => 'What a partner website tells its customer about their order (confirmed, paid, dispatched, delivered, cancelled), when the shop has switched SMS on. Charged to the shop owner\'s wallet.',
         ],
+        'partner_announcement' => [
+            'title' => 'Partner updates',
+            'description' => 'Updates Banij sends its partners from Admin → Partner updates, to verified Bangladeshi mobiles only.',
+        ],
         'storefront_password_reset' => [
             'title' => 'Website password reset link',
             'description' => 'The link a partner website\'s customer opens to choose a new password, when they ask by mobile number.',

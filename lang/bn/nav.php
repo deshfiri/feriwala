@@ -89,6 +89,7 @@ return [
     'platform_staff' => 'প্ল্যাটফর্ম স্টাফ',
     'activity_log' => 'কার্যকলাপের লগ',
     'sms' => 'এসএমএস ও ইমেইল',
+    'partner_updates' => 'পার্টনার আপডেট',
     'steadfast' => 'স্টেডফাস্ট কুরিয়ার',
     'couriers' => 'কুরিয়ার',
     'branding' => 'ব্র্যান্ডিং',

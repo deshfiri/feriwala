@@ -2,6 +2,7 @@
 
 return [
     'events' => [
+        'announcement.published' => ['title' => 'বণিক থেকে আপডেট'],
         'support.ticket.opened' => ['title' => 'নতুন সাপোর্ট টিকিট', 'description' => 'একজন পার্টনার আপনার টিমের জন্য টিকিট খুলেছেন।'],
         'support.ticket.received' => ['title' => 'সাপোর্ট টিকিট পাওয়া গেছে', 'description' => 'আমরা আপনার টিকিট পেয়েছি, এখানেই উত্তর দেব।'],
         'support.ticket.partner_replied' => ['title' => 'পার্টনার উত্তর দিয়েছেন', 'description' => 'একটি সাপোর্ট টিকিটে নতুন উত্তর এসেছে।'],

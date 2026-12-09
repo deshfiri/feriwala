@@ -1,0 +1,258 @@
+<?php
+
+use App\Domain\Access\Enums\PlatformRole;
+use App\Domain\Account\Enums\AccountStatus;
+use App\Domain\Account\Models\BusinessAccount;
+use App\Domain\Notification\Enums\MailServer;
+use App\Domain\Notification\Enums\WebsiteNotificationEvent;
+use App\Domain\Notification\Jobs\DeliverPartnerAnnouncement;
+use App\Domain\Notification\MailSettings;
+use App\Domain\Notification\Models\PartnerAnnouncement;
+use App\Domain\Notification\Models\PartnerAnnouncementDelivery;
+use App\Domain\Notification\Models\SmsMessageRecord;
+use App\Domain\Settings\CompanyProfile;
+use App\Domain\Website\Models\Website;
+use App\Notifications\Announcements\PartnerUpdate;
+use App\Notifications\Website\WebsiteOrderUpdate;
+use App\Support\Localization\Locale;
+use Database\Seeders\RolesAndPermissionsSeeder;
+use Illuminate\Notifications\AnonymousNotifiable;
+use Inertia\Testing\AssertableInertia as Assert;
+
+/*
+ * Two mail servers (Banij's own, and storefronts'), the two email designs
+ * (Banij-branded, and each shop's own), and Admin → Partner updates.
+ */
+
+beforeEach(function () {
+    $this->seed(RolesAndPermissionsSeeder::class);
+    $this->admin = testPlatformStaff(PlatformRole::SuperAdmin);
+});
+
+function mailServersPayload(array $overrides = []): array
+{
+    return [
+        'enabled' => '1', 'host' => 'smtp.platform.test', 'port' => 587, 'encryption' => 'tls',
+        'username' => 'banij', 'password' => 'platform-secret', 'from_address' => 'no-reply@banij.test', 'from_name' => 'Banij',
+        ...$overrides,
+    ];
+}
+
+function partnerUpdatesAccount(string $mobile): BusinessAccount
+{
+    $account = testBusinessAccount(AccountStatus::Active);
+    $account->owner->forceFill(['mobile' => $mobile, 'mobile_verified_at' => now()])->save();
+
+    return $account;
+}
+
+describe('two mail servers', function () {
+    it('keeps the storefront server apart from Banij\'s own, each with its own secret', function () {
+        $this->actingAs($this->admin)->put(route('admin.sms.mail.update'), mailServersPayload())->assertSessionHasNoErrors();
+        $this->actingAs($this->admin)->put(route('admin.sms.mail.update'), mailServersPayload([
+            'server' => 'storefront', 'host' => 'smtp.shops.test', 'password' => 'storefront-secret', 'from_address' => 'orders@shops.test',
+        ]))->assertSessionHasNoErrors();
+
+        $settings = app(MailSettings::class);
+        $settings->apply();
+
+        expect($settings->summary(MailServer::Platform)['host'])->toBe('smtp.platform.test')
+            ->and($settings->summary(MailServer::Storefront)['host'])->toBe('smtp.shops.test')
+            ->and(json_encode($settings->summary(MailServer::Storefront)))->not->toContain('storefront-secret')
+            ->and(config('mail.mailers.smtp.host'))->toBe('smtp.platform.test')
+            ->and(config('mail.mailers.storefront.host'))->toBe('smtp.shops.test')
+            ->and(MailSettings::storefrontFromAddress())->toBe('orders@shops.test');
+
+        $this->actingAs($this->admin)->get(route('admin.sms.index'))
+            ->assertInertia(fn (Assert $page) => $page
+                ->where('mail.host', 'smtp.platform.test')
+                ->where('storefront_mail.host', 'smtp.shops.test'));
+    });
+
+    it('sends storefront mail through Banij\'s server until its own is switched on', function () {
+        $this->actingAs($this->admin)->put(route('admin.sms.mail.update'), mailServersPayload())->assertSessionHasNoErrors();
+
+        app(MailSettings::class)->apply();
+
+        expect(config('mail.mailers.storefront.host'))->toBe('smtp.platform.test')
+            ->and(MailSettings::storefrontFromAddress())->toBe('no-reply@banij.test');
+    });
+});
+
+describe('a broken .env', function () {
+    it('writes mail to the log instead of crashing when MAIL_MAILER names no mailer', function () {
+        config(['mail.default' => 'smpt']);
+
+        MailSettings::mirrorDefaultForStorefront();
+
+        expect(config('mail.default'))->toBe('log')
+            ->and(config('mail.mailers.storefront.transport'))->toBe('log');
+    });
+
+    it('keeps storefront mail working when the database cannot be read at boot', function () {
+        config(['mail.default' => 'array', 'mail.mailers.storefront' => ['transport' => 'failover']]);
+
+        // What boot does before it reads any setting.
+        MailSettings::mirrorDefaultForStorefront();
+
+        expect(config('mail.mailers.storefront'))->toBe(config('mail.mailers.array'));
+    });
+});
+
+describe('the storefront email design', function () {
+    it('dresses an order update in the shop\'s own logo colour, contact lines and order', function () {
+        $account = testBusinessAccount(AccountStatus::Active);
+        $website = Website::factory()->forAccount($account)->active()->create([
+            'name' => 'Nasrin Fashion',
+            'primary_color' => '#0f766e',
+            'contact_address' => 'House 5, Road 2, Dhanmondi, Dhaka',
+            'contact_phone' => '01711000000',
+            'contact_email' => 'hello@nasrin.test',
+        ]);
+
+        $mail = (new WebsiteOrderUpdate(
+            event: WebsiteNotificationEvent::OrderConfirmed,
+            shop: 'Nasrin Fashion',
+            orderReference: 'SF-1001',
+            orderPublicId: '01ORDER',
+            customerName: 'Ayesha',
+            trackingUrl: 'https://nasrin.test/track',
+            channels: ['mail'],
+            businessAccountId: $account->id,
+            websiteId: $website->id,
+            language: Locale::English,
+            summary: [
+                'lines' => [['name' => 'Silk Saree', 'variant' => 'Red', 'quantity' => 2, 'total' => '৳5,200.00']],
+                'totals' => [
+                    ['label' => 'subtotal', 'value' => '৳5,200.00', 'grand' => false],
+                    ['label' => 'delivery', 'value' => '৳60.00', 'grand' => false],
+                    ['label' => 'total', 'value' => '৳5,260.00', 'grand' => true],
+                ],
+                'address' => ['House 12, Road 5', 'Dhanmondi, Dhaka'],
+                'payment' => 'cod',
+            ],
+        ))->toMail(new AnonymousNotifiable);
+
+        $html = (string) $mail->render();
+
+        expect($mail->mailer)->toBe('storefront')
+            ->and($html)
+            ->toContain('#0f766e')
+            ->toContain('House 5, Road 2, Dhanmondi, Dhaka')
+            ->toContain('hello@nasrin.test')
+            ->toContain('Silk Saree')
+            ->toContain('৳5,260.00')
+            ->toContain('Order confirmed')
+            ->toContain('Cash on delivery')
+            ->not->toContain('Banij');
+    });
+});
+
+describe('the Banij email design', function () {
+    it('heads Banij\'s email with its logo and signs it with the company\'s details, never trusting HTML in the text', function () {
+        app(CompanyProfile::class)->update([
+            'legal_name' => 'Winter Technologies Limited',
+            'trading_name' => 'Banij',
+            'address' => 'House 12, Road 5, Dhanmondi',
+            'phone' => '+8809600000000',
+            'email' => 'hello@banij.test',
+        ], $this->admin);
+
+        $html = (string) (new PartnerUpdate(
+            announcementId: '01ANN',
+            channel: 'mail',
+            subject: 'New courier rates',
+            body: "Rates change on Monday.\n\n<script>alert(1)</script>",
+            smsBody: null,
+        ))->toMail($this->admin)->render();
+
+        expect($html)
+            ->toContain('New courier rates')
+            ->toContain('Winter Technologies Limited')
+            ->toContain('Trading as Banij')
+            ->toContain('hello@banij.test')
+            ->toContain('logo')
+            ->not->toContain('<script>alert(1)</script>');
+    });
+});
+
+describe('partner updates', function () {
+    it('sends an update by email, SMS and the bell, texting only Bangladeshi mobiles', function () {
+        $local = partnerUpdatesAccount('+8801712345678');
+        $abroad = partnerUpdatesAccount('+447700900123');
+
+        $this->actingAs($this->admin)
+            ->post(route('admin.partner-updates.store'), [
+                'channels' => ['email', 'sms', 'bell'],
+                'audience' => 'selected',
+                'account_ids' => [$local->public_id, $abroad->public_id],
+                'email_subject' => 'New courier rates',
+                'email_body' => 'Courier rates change on Monday.',
+                'sms_body' => 'Banij: courier rates change on Monday.',
+            ])
+            ->assertSessionHasNoErrors()
+            ->assertRedirect();
+
+        $announcement = PartnerAnnouncement::query()->sole();
+        $status = fn ($account, string $channel) => PartnerAnnouncementDelivery::query()
+            ->where('partner_announcement_id', $announcement->id)
+            ->where('business_account_id', $account->id)
+            ->where('channel', $channel)
+            ->value('status');
+
+        expect($announcement->recipients)->toBe(2)
+            ->and($status($local, 'email'))->toBe('sent')
+            ->and($status($local, 'sms'))->toBe('sent')
+            ->and($status($local, 'bell'))->toBe('sent')
+            ->and($status($abroad, 'email'))->toBe('sent')
+            ->and($status($abroad, 'sms'))->toBe('skipped')
+            ->and(SmsMessageRecord::query()->where('event', 'partner_announcement')->pluck('recipient')->all())->toBe(['+8801712345678'])
+            ->and($local->owner->notifications()->get()->filter(fn ($notification) => ($notification->data['event'] ?? null) === 'announcement.published')->count())->toBe(1);
+    });
+
+    it('never sends the same partner the same update twice when a batch is retried', function () {
+        $local = partnerUpdatesAccount('+8801712345678');
+
+        $this->actingAs($this->admin)->post(route('admin.partner-updates.store'), [
+            'channels' => ['bell'], 'audience' => 'selected', 'account_ids' => [$local->public_id], 'email_subject' => 'Hello',
+        ]);
+
+        (new DeliverPartnerAnnouncement(PartnerAnnouncement::query()->sole()->id, [$local->id]))->handle();
+
+        expect($local->owner->notifications()->count())->toBe(1);
+    });
+
+    it('needs the wording for every channel chosen', function () {
+        $this->actingAs($this->admin)
+            ->post(route('admin.partner-updates.store'), ['channels' => ['email', 'sms'], 'audience' => 'all'])
+            ->assertSessionHasErrors(['email_subject', 'email_body', 'sms_body']);
+
+        expect(PartnerAnnouncement::query()->count())->toBe(0);
+    });
+
+    it('refuses staff who may not send notifications', function () {
+        $orders = testPlatformStaff(PlatformRole::OrderManager);
+
+        $this->actingAs($orders)->get(route('admin.partner-updates.index'))->assertForbidden();
+        $this->actingAs($orders)->post(route('admin.partner-updates.store'), [
+            'channels' => ['bell'], 'audience' => 'all', 'email_subject' => 'Hello',
+        ])->assertForbidden();
+    });
+
+    it('lists what was sent and how it went', function () {
+        $local = partnerUpdatesAccount('+8801712345678');
+
+        $this->actingAs($this->admin)->post(route('admin.partner-updates.store'), [
+            'channels' => ['bell'], 'audience' => 'selected', 'account_ids' => [$local->public_id], 'email_subject' => 'Eid holiday hours',
+        ]);
+
+        $this->actingAs($this->admin)
+            ->get(route('admin.partner-updates.index'))
+            ->assertOk()
+            ->assertInertia(fn (Assert $page) => $page
+                ->component('admin/partner-updates')
+                ->where('announcements.0.subject', 'Eid holiday hours')
+                ->where('announcements.0.results.bell.sent', 1)
+                ->where('can.send', true));
+    });
+});
