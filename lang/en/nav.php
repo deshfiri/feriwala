@@ -100,6 +100,7 @@ return [
     'platform_staff' => 'Platform Staff',
     'activity_log' => 'Activity log',
     'sms' => 'SMS & Email',
+    'partner_updates' => 'Partner updates',
     'steadfast' => 'Steadfast Courier',
     'couriers' => 'Couriers',
     'branding' => 'Branding',

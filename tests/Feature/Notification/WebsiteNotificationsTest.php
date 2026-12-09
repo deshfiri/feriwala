@@ -147,7 +147,11 @@ function notifyBalance(): string
 
 function sentMails(): array
 {
-    return app('mailer')->getSymfonyTransport()->messages()->all();
+    // Platform mail and storefront mail go through separate mailers.
+    return [
+        ...app('mail.manager')->mailer()->getSymfonyTransport()->messages()->all(),
+        ...app('mail.manager')->mailer('storefront')->getSymfonyTransport()->messages()->all(),
+    ];
 }
 
 it('emails the customer for free, and sends no SMS until the shop turns SMS on', function () {

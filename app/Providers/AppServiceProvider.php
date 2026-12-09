@@ -95,6 +95,11 @@ class AppServiceProvider extends ServiceProvider
 
         // Banij's own SMTP server, when an administrator has set it up (D42). Not
         // before the database exists: a fresh install has no settings yet.
+        // Storefront mail sends as the default mailer does until told otherwise —
+        // set before the database is read, so a database that is down cannot
+        // leave the storefront mailer half-configured.
+        MailSettings::mirrorDefaultForStorefront();
+
         try {
             app(MailSettings::class)->apply();
         } catch (Throwable) {

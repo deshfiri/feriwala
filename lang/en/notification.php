@@ -15,6 +15,7 @@ return [
      * words say what to do, this line only says what happened.
      */
     'events' => [
+        'announcement.published' => ['title' => 'Update from Banij'],
         'support.ticket.opened' => ['title' => 'New support ticket', 'description' => 'A partner opened a ticket for your team.'],
         'support.ticket.received' => ['title' => 'Support ticket received', 'description' => 'We have your ticket and will reply here.'],
         'support.ticket.partner_replied' => ['title' => 'Partner replied', 'description' => 'There is a new reply on a support ticket.'],

@@ -4,22 +4,30 @@ namespace App\Domain\Notification;
 
 use App\Domain\Audit\Actions\RecordAuditLog;
 use App\Domain\Audit\Data\AuditEntry;
+use App\Domain\Notification\Enums\MailServer;
 use App\Domain\Settings\Enums\SettingType;
 use App\Domain\Settings\SettingsRepository;
 use App\Models\User;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Mail;
 use Throwable;
 
 /**
- * Banij's own SMTP server (D42), set by an administrator on the Messaging
- * page beside SMS — for every email the platform sends: account emails,
- * website customer notifications, contact-form messages, staff alerts.
+ * Banij's two outgoing mail servers (D42), set by an administrator on the
+ * Messaging page beside SMS:
  *
- * Stored in settings with the password encrypted; never shown again, never
- * logged. Until it is switched on, mail goes out exactly as `.env` says.
+ *  - the platform server, for Banij's own mail — account emails, staff
+ *    alerts, partner updates;
+ *  - the storefront server, for what a partner's shop sends its shoppers —
+ *    order updates, password resets, verification codes.
+ *
+ * Stored in settings with the passwords encrypted; never shown again, never
+ * logged. The storefront server borrows the platform's until it is switched
+ * on, and the platform's falls back to `.env` until it is.
  */
 class MailSettings
 {
+    /** The platform server's keys, kept as they always were. */
     public const PREFIX = 'mail.smtp.';
 
     public const ENCRYPTIONS = ['tls', 'ssl', 'none'];
@@ -29,61 +37,120 @@ class MailSettings
         protected RecordAuditLog $audit,
     ) {}
 
-    public function enabled(): bool
+    public function enabled(MailServer $server = MailServer::Platform): bool
     {
-        return (bool) $this->settings->get(self::PREFIX.'enabled', false)
-            && $this->value('host') !== ''
-            && $this->value('from_address') !== '';
+        return (bool) $this->settings->get($server->prefix().'enabled', false)
+            && $this->value('host', $server) !== ''
+            && $this->value('from_address', $server) !== '';
     }
 
-    /** Point Laravel's mailer at these settings, when they are switched on. */
+    /**
+     * Point Laravel's mailers at these settings: the platform server as the
+     * default mailer when it is on, and the `storefront` mailer at its own
+     * server when that is on — else at whatever the default now is.
+     */
     public function apply(): void
     {
-        if (! $this->enabled()) {
-            return;
+        if ($this->enabled(MailServer::Platform)) {
+            config([
+                'mail.default' => 'smtp',
+                'mail.mailers.smtp' => [...(array) config('mail.mailers.smtp'), ...$this->transport(MailServer::Platform)],
+                'mail.from.address' => $this->value('from_address', MailServer::Platform),
+                'mail.from.name' => $this->value('from_name', MailServer::Platform) ?: config('app.name'),
+            ]);
         }
 
-        $encryption = $this->value('encryption');
-
-        config([
-            'mail.default' => 'smtp',
-            'mail.mailers.smtp.host' => $this->value('host'),
-            'mail.mailers.smtp.port' => (int) ($this->value('port') ?: 587),
-            'mail.mailers.smtp.scheme' => $encryption === 'ssl' ? 'smtps' : 'smtp',
-            'mail.mailers.smtp.username' => $this->value('username') ?: null,
-            'mail.mailers.smtp.password' => $this->value('password') ?: null,
-            'mail.from.address' => $this->value('from_address'),
-            'mail.from.name' => $this->value('from_name') ?: config('app.name'),
-        ]);
+        if ($this->enabled(MailServer::Storefront)) {
+            // Its own server (below); otherwise the platform's, set in the else.
+            config([
+                'mail.mailers.storefront' => ['transport' => 'smtp', 'timeout' => null, ...$this->transport(MailServer::Storefront)],
+                'mail.storefront_from.address' => $this->value('from_address', MailServer::Storefront),
+            ]);
+        } else {
+            self::mirrorDefaultForStorefront();
+        }
 
         // A mailer resolved before this ran keeps the old transport.
         Mail::forgetMailers();
     }
 
     /**
+     * Point the storefront mailer at whatever the default mailer is, with the
+     * same sender address. Reads no settings and touches no database, so it is
+     * safe to run at boot even when the database is unreachable — storefront
+     * mail then simply goes out exactly as `.env` sends everything else.
+     *
+     * A default that names no configured mailer (a typo in MAIL_MAILER) falls
+     * back to the log mailer rather than leaving storefront mail undefined.
+     */
+    public static function mirrorDefaultForStorefront(): void
+    {
+        self::guardDefaultMailer();
+
+        $default = config('mail.mailers.'.config('mail.default'));
+
+        config([
+            'mail.mailers.storefront' => is_array($default) && isset($default['transport']) ? $default : ['transport' => 'log', 'channel' => env('MAIL_LOG_CHANNEL')],
+            'mail.storefront_from.address' => config('mail.from.address'),
+        ]);
+    }
+
+    /**
+     * A blank or misspelt MAIL_MAILER in `.env` would make every email throw.
+     * Mail goes to the log instead, with one warning saying why, so a bad
+     * line in `.env` costs emails nobody saw rather than a crashed request.
+     */
+    protected static function guardDefaultMailer(): void
+    {
+        $name = config('mail.default');
+
+        if (is_string($name) && $name !== '' && is_array(config('mail.mailers.'.$name))) {
+            return;
+        }
+
+        config(['mail.default' => 'log']);
+
+        try {
+            Log::warning('MAIL_MAILER names no configured mailer; email is being written to the log instead.', ['mailer' => $name]);
+        } catch (Throwable) {
+            // Logging is not available yet: the fallback still holds.
+        }
+    }
+
+    /**
+     * The address a storefront email is sent from. The shop's own name goes
+     * beside it; the address is the storefront server's, or the platform's.
+     */
+    public static function storefrontFromAddress(): string
+    {
+        return (string) (config('mail.storefront_from.address') ?: config('mail.from.address'));
+    }
+
+    /**
      * @param  array{enabled: bool, host: string, port: int, encryption: string, username: string|null, password: string|null, from_address: string, from_name: string|null}  $input
      */
-    public function save(User $actor, array $input): void
+    public function save(User $actor, array $input, MailServer $server = MailServer::Platform): void
     {
-        $this->define();
+        $this->define($server);
+        $prefix = $server->prefix();
 
         foreach (['host', 'port', 'encryption', 'username', 'from_address', 'from_name'] as $key) {
-            $this->settings->set(self::PREFIX.$key, (string) ($input[$key] ?? ''), $actor->id);
+            $this->settings->set($prefix.$key, (string) ($input[$key] ?? ''), $actor->id);
         }
 
         // An empty password field keeps the one already saved.
         if (is_string($input['password'] ?? null) && $input['password'] !== '') {
-            $this->settings->set(self::PREFIX.'password', $input['password'], $actor->id);
+            $this->settings->set($prefix.'password', $input['password'], $actor->id);
         }
 
-        $this->settings->set(self::PREFIX.'enabled', (bool) $input['enabled'], $actor->id);
+        $this->settings->set($prefix.'enabled', (bool) $input['enabled'], $actor->id);
 
         $this->audit->handle(new AuditEntry(
-            action: 'mail.smtp_updated',
+            action: $server === MailServer::Platform ? 'mail.smtp_updated' : 'mail.storefront_smtp_updated',
             actorId: $actor->id,
             auditableType: User::class,
             auditableId: $actor->id,
-            after: ['enabled' => (bool) $input['enabled'], 'host' => $input['host'], 'port' => $input['port'], 'from_address' => $input['from_address']],
+            after: ['server' => $server->value, 'enabled' => (bool) $input['enabled'], 'host' => $input['host'], 'port' => $input['port'], 'from_address' => $input['from_address']],
             module: 'notification',
         ));
     }
@@ -93,55 +160,78 @@ class MailSettings
      *
      * @return array{enabled: bool, host: string, port: int, encryption: string, username: string, from_address: string, from_name: string, password_set: bool}
      */
-    public function summary(): array
+    public function summary(MailServer $server = MailServer::Platform): array
     {
         return [
-            'enabled' => (bool) $this->settings->get(self::PREFIX.'enabled', false),
-            'host' => $this->value('host'),
-            'port' => (int) ($this->value('port') ?: 587),
-            'encryption' => in_array($this->value('encryption'), self::ENCRYPTIONS, true) ? $this->value('encryption') : 'tls',
-            'username' => $this->value('username'),
-            'from_address' => $this->value('from_address'),
-            'from_name' => $this->value('from_name'),
-            'password_set' => $this->value('password') !== '',
+            'enabled' => (bool) $this->settings->get($server->prefix().'enabled', false),
+            'host' => $this->value('host', $server),
+            'port' => (int) ($this->value('port', $server) ?: 587),
+            'encryption' => in_array($this->value('encryption', $server), self::ENCRYPTIONS, true) ? $this->value('encryption', $server) : 'tls',
+            'username' => $this->value('username', $server),
+            'from_address' => $this->value('from_address', $server),
+            'from_name' => $this->value('from_name', $server),
+            'password_set' => $this->value('password', $server) !== '',
         ];
     }
 
     /**
-     * Send one test email through the saved settings.
+     * Send one test email through a server's saved settings.
      *
      * @return string|null null when it was sent, otherwise what went wrong (no secrets)
      */
-    public function sendTest(string $to): ?string
+    public function sendTest(string $to, MailServer $server = MailServer::Platform): ?string
     {
         $this->apply();
 
         try {
-            Mail::raw((string) __('messaging.mail.test_body'), function ($message) use ($to): void {
+            Mail::mailer($server->mailer())->raw((string) __('messaging.mail.test_body'), function ($message) use ($to, $server): void {
                 $message->to($to)->subject((string) __('messaging.mail.test_subject'));
+
+                if ($server === MailServer::Storefront) {
+                    $message->from(self::storefrontFromAddress());
+                }
             });
         } catch (Throwable $throwable) {
-            return mb_substr(str_replace((string) $this->value('password'), '***', $throwable->getMessage()), 0, 300);
+            return mb_substr(str_replace((string) $this->value('password', $server), '***', $throwable->getMessage()), 0, 300);
         }
 
         return null;
     }
 
-    protected function value(string $key): string
+    /**
+     * The SMTP connection details Laravel's mailer reads.
+     *
+     * @return array{host: string, port: int, scheme: string, username: string|null, password: string|null}
+     */
+    protected function transport(MailServer $server): array
     {
-        $value = $this->settings->get(self::PREFIX.$key);
+        return [
+            'host' => $this->value('host', $server),
+            'port' => (int) ($this->value('port', $server) ?: 587),
+            'scheme' => $this->value('encryption', $server) === 'ssl' ? 'smtps' : 'smtp',
+            'username' => $this->value('username', $server) ?: null,
+            'password' => $this->value('password', $server) ?: null,
+        ];
+    }
+
+    protected function value(string $key, MailServer $server = MailServer::Platform): string
+    {
+        $value = $this->settings->get($server->prefix().$key);
 
         return is_scalar($value) ? trim((string) $value) : '';
     }
 
-    protected function define(): void
+    protected function define(MailServer $server): void
     {
-        $this->settings->define(self::PREFIX.'enabled', 'mail', SettingType::Boolean, false, label: 'SMTP enabled');
+        $prefix = $server->prefix();
+        $label = $server === MailServer::Platform ? 'SMTP' : 'Storefront SMTP';
 
-        foreach (['host' => 'SMTP host', 'port' => 'SMTP port', 'encryption' => 'SMTP encryption', 'username' => 'SMTP username', 'from_address' => 'From address', 'from_name' => 'From name'] as $key => $label) {
-            $this->settings->define(self::PREFIX.$key, 'mail', SettingType::String, null, label: $label);
+        $this->settings->define($prefix.'enabled', 'mail', SettingType::Boolean, false, label: "{$label} enabled");
+
+        foreach (['host' => 'host', 'port' => 'port', 'encryption' => 'encryption', 'username' => 'username', 'from_address' => 'from address', 'from_name' => 'from name'] as $key => $name) {
+            $this->settings->define($prefix.$key, 'mail', SettingType::String, null, label: "{$label} {$name}");
         }
 
-        $this->settings->define(self::PREFIX.'password', 'mail', SettingType::String, null, isEncrypted: true, label: 'SMTP password');
+        $this->settings->define($prefix.'password', 'mail', SettingType::String, null, isEncrypted: true, label: "{$label} password");
     }
 }
