@@ -63,8 +63,10 @@ type Props = {
     events: SmsEventRow[];
     /** What one website SMS (per part) costs its owner (D42). */
     website_sms_price?: Money;
-    /** Banij's SMTP server for every email (D42); never the password. */
+    /** Banij's own SMTP server (D42); never the password. */
     mail?: MailSettingsSummary;
+    /** The storefronts' SMTP server, for what shops send their shoppers. */
+    storefront_mail?: MailSettingsSummary;
     can: { manage: boolean };
 };
 
@@ -83,6 +85,7 @@ export default function AdminSms({
     events,
     website_sms_price: websiteSmsPrice,
     mail,
+    storefront_mail,
     can,
 }: Props) {
     const { t, locale } = useTranslation();
@@ -155,6 +158,16 @@ export default function AdminSms({
                 {mail && (
                     <MailSettingsCard
                         mail={mail}
+                        canManage={can.manage}
+                        saveForm={SmsController.updateMail.form()}
+                        testForm={SmsController.testMail.form()}
+                    />
+                )}
+
+                {storefront_mail && (
+                    <MailSettingsCard
+                        server="storefront"
+                        mail={storefront_mail}
                         canManage={can.manage}
                         saveForm={SmsController.updateMail.form()}
                         testForm={SmsController.testMail.form()}

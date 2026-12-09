@@ -1,0 +1,68 @@
+<?php
+
+namespace App\Domain\Notification;
+
+use App\Domain\Settings\Branding;
+use App\Domain\Settings\CompanyProfile;
+use App\Domain\Settings\Enums\BrandingAsset;
+use Throwable;
+
+/**
+ * How Banij dresses its own email: the logo and accent colour from Admin →
+ * Branding at the top, and the company's registered details from Admin →
+ * Settings → Company details at the foot. Read by the mail layout, so every
+ * platform email — account, staff, partner updates — looks the same.
+ */
+class BanijMailBrand
+{
+    public function __construct(
+        protected Branding $branding,
+        protected CompanyProfile $company,
+    ) {}
+
+    /**
+     * @return array{name: string, logo_url: string|null, accent: string, legal_name: string, trading_as: string|null, address: string|null, contact: string|null, website: string|null}
+     */
+    public function details(): array
+    {
+        try {
+            $company = $this->company->details();
+        } catch (Throwable) {
+            $company = [
+                'legal_name' => (string) config('app.name'), 'trading_name' => (string) config('app.name'),
+                'address' => null, 'phone' => null, 'email' => null, 'website' => null,
+            ];
+        }
+
+        try {
+            $accent = $this->branding->accent()->hex();
+            $logo = $this->absolute($this->branding->url(BrandingAsset::Logo));
+        } catch (Throwable) {
+            $accent = '#ea7a30';
+            $logo = null;
+        }
+
+        $contact = implode('  ·  ', array_filter([$company['phone'], $company['email']]));
+
+        return [
+            'name' => $company['trading_name'],
+            'logo_url' => $logo,
+            'accent' => $accent,
+            'legal_name' => $company['legal_name'],
+            'trading_as' => strcasecmp($company['trading_name'], $company['legal_name']) === 0 ? null : $company['trading_name'],
+            'address' => $company['address'],
+            'contact' => $contact === '' ? null : $contact,
+            'website' => $company['website'],
+        ];
+    }
+
+    /** A logo email clients can load: an absolute http(s) address. */
+    protected function absolute(?string $url): ?string
+    {
+        if ($url === null || $url === '') {
+            return null;
+        }
+
+        return str_starts_with($url, 'http://') || str_starts_with($url, 'https://') ? $url : url($url);
+    }
+}

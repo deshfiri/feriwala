@@ -5,6 +5,8 @@ namespace App\Domain\Notification\Website;
 use App\Domain\Notification\Enums\WebsiteNotificationEvent;
 use App\Domain\Order\Enums\OrderSource;
 use App\Domain\Order\Models\Order;
+use App\Domain\Order\Models\OrderItem;
+use App\Domain\Order\Queries\PartnerOrderQuickView;
 use App\Domain\Website\Models\Website;
 use App\Domain\Website\WebsiteAddresses;
 use App\Notifications\Website\WebsiteOrderUpdate;
@@ -92,6 +94,39 @@ class SendWebsiteOrderNotification implements ShouldQueue
             businessAccountId: (int) $website->business_account_id,
             websiteId: (int) $website->id,
             language: Locale::default(),
+            summary: $this->summary($order),
         ));
+    }
+
+    /**
+     * What the email lists: the products, the charges, where it goes and how
+     * it is paid — every figure the server's own, formatted, never worked out
+     * in the template.
+     *
+     * @return array{lines: list<array{name: string, variant: string|null, quantity: int, total: string}>, totals: list<array{label: string, value: string, grand: bool}>, address: list<string>, payment: string}
+     */
+    protected function summary(Order $order): array
+    {
+        $order->loadMissing('items');
+        $totals = [['label' => 'subtotal', 'value' => $order->subtotal->format(), 'grand' => false]];
+
+        if (! $order->discount->isZero()) {
+            $totals[] = ['label' => 'discount', 'value' => '−'.$order->discount->format(), 'grand' => false];
+        }
+
+        $totals[] = ['label' => 'delivery', 'value' => $order->delivery->format(), 'grand' => false];
+        $totals[] = ['label' => 'total', 'value' => $order->total->format(), 'grand' => true];
+
+        return [
+            'lines' => array_values($order->items->map(fn (OrderItem $item) => [
+                'name' => (string) $item->product_name,
+                'variant' => $item->variant_label,
+                'quantity' => (int) $item->quantity,
+                'total' => $item->line_total->format(),
+            ])->all()),
+            'totals' => $totals,
+            'address' => PartnerOrderQuickView::addressLines($order->shipping_address),
+            'payment' => $order->isCashOnDelivery() ? 'cod' : 'online',
+        ];
     }
 }

@@ -34,6 +34,9 @@ enum SmsEvent: string
     /** A website telling its customer where their order stands — charged to the shop owner (D42). */
     case WebsiteOrderUpdate = 'website_order_update';
 
+    /** An update Banij sends its partners from Admin → Partner updates. */
+    case PartnerAnnouncement = 'partner_announcement';
+
     /**
      * Whether this event carries a one-time code somebody has to type in —
      * switching it off blocks the flow that waits for the code.

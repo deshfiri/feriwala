@@ -2,7 +2,10 @@
 
 namespace App\Notifications\Website;
 
+use App\Domain\Notification\Enums\MailServer;
 use App\Domain\Notification\Enums\SmsEvent;
+use App\Domain\Notification\MailSettings;
+use App\Domain\Notification\Website\StorefrontMailBrand;
 use App\Integrations\Sms\Data\SmsMessage;
 use App\Support\Localization\Locale;
 use Illuminate\Bus\Queueable;
@@ -44,12 +47,18 @@ class StorefrontVerificationCode extends Notification implements ShouldQueue
         $line = fn (string $key): string => (string) __('website.storefront_messages.verify.'.$key, ['shop' => $this->shop, 'code' => $this->code, 'minutes' => $this->minutes], $this->language->value);
 
         return (new MailMessage)
-            // In the shop's name only: no Banij header or footer (D53).
-            ->markdown('mail.storefront', ['shop' => $this->shop])
-            ->from((string) config('mail.from.address'), $this->shop)
+            // In the shop's name, logo and colours only (D53), through the storefront server.
+            ->mailer(MailServer::Storefront->mailer())
+            ->view(['html' => 'mail.storefront', 'text' => 'mail.storefront-text'], [
+                'brand' => StorefrontMailBrand::forWebsiteId($this->websiteId, $this->shop),
+                'badge' => null,
+                'code' => $this->code,
+                'summary' => null,
+                'lang' => $this->language->value,
+            ])
+            ->from(MailSettings::storefrontFromAddress(), $this->shop)
             ->subject($line('subject'))
             ->line($line('intro'))
-            ->line($line('code'))
             ->line($line('expires'))
             ->line($line('ignore'))
             ->salutation($this->shop);
