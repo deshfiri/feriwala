@@ -465,163 +465,14 @@ export function useNavigation(): {
             ],
         },
         ...partnerGroups,
+        /*
+         * Administration, in sections a person scans by what they are doing:
+         * selling, products, partners, support, money, suppliers, the system.
+         * A section with nothing this person may open is left out.
+         */
         {
-            label: t('nav.groups.administration'),
+            label: t('nav.groups.sales'),
             items: [
-                // Every configuration screen lives behind this one entry (and is
-                // searchable from the command palette), so none of them is
-                // repeated in a group below. Gated on every permission the hub
-                // itself filters its cards by.
-                ...(permissions['payment.view'] ||
-                permissions['wallet.view'] ||
-                permissions['withdrawal.view'] ||
-                permissions['website.manage_settings'] ||
-                permissions['referral.view_settings'] ||
-                permissions['package.view'] ||
-                permissions['kyc.manage_settings'] ||
-                permissions['account.manage_settings'] ||
-                permissions['catalog.view'] ||
-                permissions['sms.view'] ||
-                permissions['notification.view'] ||
-                permissions['courier.manage_integrations'] ||
-                permissions['system.manage_settings'] ||
-                permissions['integration.view'] ||
-                permissions['audit.view_audit_logs'] ||
-                permissions['fraud_protection.view'] ||
-                permissions['order.view']
-                    ? [
-                          {
-                              title: t('nav.settings_hub'),
-                              href: settingsHub(),
-                              icon: Settings,
-                          },
-                      ]
-                    : []),
-
-                // Who can do what on the platform. KYC review is an account
-                // queue and lives under Accounts; packages and KYC
-                // requirements are settings and live in the Settings hub.
-                // The activity log (§36.2) is read with its own permission, so
-                // it can be granted without the right to manage roles.
-                ...(permissions['access.view'] ||
-                permissions['audit.view_audit_logs']
-                    ? [
-                          {
-                              title: t('nav.sections.access'),
-                              href: permissions['access.view']
-                                  ? roles()
-                                  : activityLog(),
-                              icon: ShieldCheck,
-                              items: [
-                                  ...(permissions['access.view']
-                                      ? [
-                                            {
-                                                title: t('nav.roles'),
-                                                href: roles(),
-                                            },
-                                            {
-                                                title: t('nav.platform_staff'),
-                                                href: platformStaffIndex(),
-                                            },
-                                        ]
-                                      : []),
-                                  ...(permissions['audit.view_audit_logs']
-                                      ? [
-                                            {
-                                                title: t('nav.activity_log'),
-                                                href: activityLog(),
-                                            },
-                                        ]
-                                      : []),
-                              ],
-                          },
-                      ]
-                    : []),
-
-                // Subscription packages are sold and assigned day to day, so
-                // they keep a door of their own beside the Settings hub.
-                ...(permissions['package.view']
-                    ? [
-                          {
-                              title: t('nav.packages'),
-                              href: packageCatalogue(),
-                              icon: Boxes,
-                          },
-                      ]
-                    : []),
-
-                ...(permissions['catalog.view']
-                    ? [
-                          {
-                              title: t('nav.sections.catalogue'),
-                              href: productCatalogue(),
-                              icon: ShoppingBag,
-                              items: [
-                                  {
-                                      title: t('nav.products'),
-                                      href: productCatalogue(),
-                                  },
-                                  {
-                                      title: t('nav.product_categories'),
-                                      href: productCategories(),
-                                  },
-                                  {
-                                      title: t('nav.brands'),
-                                      href: productBrands(),
-                                  },
-                                  {
-                                      title: t('nav.attributes'),
-                                      href: productAttributes(),
-                                  },
-                              ],
-                          },
-                      ]
-                    : []),
-
-                // Its own entry: content is released to Products from here, but
-                // it is a library of its own, not part of the catalogue.
-                ...(permissions['content_library.view']
-                    ? [
-                          {
-                              title: t('nav.content_library'),
-                              href: contentLibrary(),
-                              icon: Library,
-                          },
-                      ]
-                    : []),
-
-                ...(permissions['inventory.view']
-                    ? [
-                          {
-                              title: t('nav.sections.inventory'),
-                              href: stockLevels(),
-                              icon: Boxes,
-                              items: [
-                                  {
-                                      title: t('nav.stock'),
-                                      href: stockLevels(),
-                                  },
-                                  {
-                                      title: t('nav.warehouses'),
-                                      href: warehouses(),
-                                  },
-                                  {
-                                      title: t('nav.reservations'),
-                                      href: stockReservations(),
-                                  },
-                                  {
-                                      title: t('nav.availability'),
-                                      href: stockAvailability(),
-                                  },
-                                  {
-                                      title: t('nav.allocations'),
-                                      href: stockAllocations(),
-                                  },
-                              ],
-                          },
-                      ]
-                    : []),
-
                 ...(permissions['order.view'] || canWorkCases
                     ? [
                           {
@@ -672,29 +523,35 @@ export function useNavigation(): {
                       ]
                     : []),
 
-                // Partner support tickets, and (for supervisors) their settings.
-                ...(permissions['support.view']
+                ...(permissions['courier.view'] || canSeeDelivery
                     ? [
                           {
-                              title: t('nav.support_tickets'),
-                              href: adminSupport(),
-                              icon: LifeBuoy,
-                              ...(permissions['support.manage_settings']
-                                  ? {
-                                        items: [
+                              title: t('nav.sections.shipments_delivery'),
+                              href: permissions['courier.view']
+                                  ? shipments()
+                                  : deliverySettings(),
+                              icon: PackageCheck,
+                              items: [
+                                  ...(permissions['courier.view']
+                                      ? [
                                             {
-                                                title: t('nav.support_tickets'),
-                                                href: adminSupport(),
+                                                title: t('nav.shipments'),
+                                                href: shipments(),
                                             },
+                                        ]
+                                      : []),
+                                  ...(canSeeDelivery
+                                      ? [
                                             {
                                                 title: t(
-                                                    'nav.support_settings',
+                                                    'nav.delivery_settings',
                                                 ),
-                                                href: adminSupportSettings(),
+                                                href: deliverySettings(),
+                                                icon: Weight,
                                             },
-                                        ],
-                                    }
-                                  : {}),
+                                        ]
+                                      : []),
+                              ],
                           },
                       ]
                     : []),
@@ -718,23 +575,87 @@ export function useNavigation(): {
                           },
                       ]
                     : []),
-
-                ...(permissions['referral.view']
+            ],
+        },
+        {
+            label: t('nav.groups.products_stock'),
+            items: [
+                ...(permissions['catalog.view']
                     ? [
                           {
-                              title: t('nav.sections.partner_network'),
-                              href: referralCommissions(),
-                              icon: Network,
+                              title: t('nav.sections.catalogue'),
+                              href: productCatalogue(),
+                              icon: ShoppingBag,
                               items: [
                                   {
-                                      title: t('nav.referral_commissions'),
-                                      href: referralCommissions(),
+                                      title: t('nav.products'),
+                                      href: productCatalogue(),
+                                  },
+                                  {
+                                      title: t('nav.product_categories'),
+                                      href: productCategories(),
+                                  },
+                                  {
+                                      title: t('nav.brands'),
+                                      href: productBrands(),
+                                  },
+                                  {
+                                      title: t('nav.attributes'),
+                                      href: productAttributes(),
                                   },
                               ],
                           },
                       ]
                     : []),
 
+                ...(permissions['inventory.view']
+                    ? [
+                          {
+                              title: t('nav.sections.inventory'),
+                              href: stockLevels(),
+                              icon: Boxes,
+                              items: [
+                                  {
+                                      title: t('nav.stock'),
+                                      href: stockLevels(),
+                                  },
+                                  {
+                                      title: t('nav.warehouses'),
+                                      href: warehouses(),
+                                  },
+                                  {
+                                      title: t('nav.reservations'),
+                                      href: stockReservations(),
+                                  },
+                                  {
+                                      title: t('nav.availability'),
+                                      href: stockAvailability(),
+                                  },
+                                  {
+                                      title: t('nav.allocations'),
+                                      href: stockAllocations(),
+                                  },
+                              ],
+                          },
+                      ]
+                    : []),
+
+                // Its own entry: content is released to Products from here, but
+                // it is a library of its own, not part of the catalogue.
+                ...(permissions['content_library.view']
+                    ? [
+                          {
+                              title: t('nav.content_library'),
+                              href: contentLibrary(),
+                              icon: Library,
+                          },
+                      ]
+                    : []),
+            ],
+        },
+        {
+            label: t('nav.groups.partners'),
+            items: [
                 // The account queues: the directory, new accounts, activation
                 // approvals and KYC review. Verification rules are settings.
                 ...(permissions['account.view'] ||
@@ -814,9 +735,81 @@ export function useNavigation(): {
                       ]
                     : []),
 
-                // Money in motion. Billing rules, gateways and deposit rules
-                // are settings and live in the Settings hub.
-                ...(permissions['payment.view'] ||
+                // Subscription packages are sold and assigned day to day, so
+                // they keep a door of their own beside the Settings hub.
+                ...(permissions['package.view']
+                    ? [
+                          {
+                              title: t('nav.packages'),
+                              href: packageCatalogue(),
+                              icon: Boxes,
+                          },
+                      ]
+                    : []),
+
+                ...(permissions['referral.view']
+                    ? [
+                          {
+                              title: t('nav.sections.partner_network'),
+                              href: referralCommissions(),
+                              icon: Network,
+                              items: [
+                                  {
+                                      title: t('nav.referral_commissions'),
+                                      href: referralCommissions(),
+                                  },
+                              ],
+                          },
+                      ]
+                    : []),
+            ],
+        },
+        {
+            label: t('nav.groups.support'),
+            items: [
+                // Partner support tickets, and (for supervisors) their settings.
+                ...(permissions['support.view']
+                    ? [
+                          {
+                              title: t('nav.support_tickets'),
+                              href: adminSupport(),
+                              icon: LifeBuoy,
+                              ...(permissions['support.manage_settings']
+                                  ? {
+                                        items: [
+                                            {
+                                                title: t('nav.support_tickets'),
+                                                href: adminSupport(),
+                                            },
+                                            {
+                                                title: t(
+                                                    'nav.support_settings',
+                                                ),
+                                                href: adminSupportSettings(),
+                                            },
+                                        ],
+                                    }
+                                  : {}),
+                          },
+                      ]
+                    : []),
+
+                // News Banij sends its partners by email, SMS and the bell.
+                ...(permissions['notification.view']
+                    ? [
+                          {
+                              title: t('nav.partner_updates'),
+                              href: partnerUpdates(),
+                              icon: Megaphone,
+                          },
+                      ]
+                    : []),
+            ],
+        },
+        {
+            label: t('nav.groups.finance'),
+            items:
+                permissions['payment.view'] ||
                 permissions['wallet.view'] ||
                 permissions['withdrawal.view']
                     ? [
@@ -858,8 +851,11 @@ export function useNavigation(): {
                               ],
                           },
                       ]
-                    : []),
-
+                    : [],
+        },
+        {
+            label: t('nav.groups.suppliers'),
+            items: [
                 ...(permissions['supplier.view'] ||
                 permissions['supplier_listing.view']
                     ? [
@@ -976,32 +972,72 @@ export function useNavigation(): {
                           },
                       ]
                     : []),
-
-                ...(permissions['courier.view'] || canSeeDelivery
+            ],
+        },
+        {
+            label: t('nav.groups.system'),
+            items: [
+                // Every configuration screen lives behind this one entry (and is
+                // searchable from the command palette), so none of them is
+                // repeated in a group below. Gated on every permission the hub
+                // itself filters its cards by.
+                ...(permissions['payment.view'] ||
+                permissions['wallet.view'] ||
+                permissions['withdrawal.view'] ||
+                permissions['website.manage_settings'] ||
+                permissions['referral.view_settings'] ||
+                permissions['package.view'] ||
+                permissions['kyc.manage_settings'] ||
+                permissions['account.manage_settings'] ||
+                permissions['catalog.view'] ||
+                permissions['sms.view'] ||
+                permissions['courier.manage_integrations'] ||
+                permissions['system.manage_settings'] ||
+                permissions['integration.view'] ||
+                permissions['audit.view_audit_logs'] ||
+                permissions['fraud_protection.view'] ||
+                permissions['order.view']
                     ? [
                           {
-                              title: t('nav.sections.shipments_delivery'),
-                              href: permissions['courier.view']
-                                  ? shipments()
-                                  : deliverySettings(),
-                              icon: PackageCheck,
+                              title: t('nav.settings_hub'),
+                              href: settingsHub(),
+                              icon: Settings,
+                          },
+                      ]
+                    : []),
+
+                // Who can do what on the platform. KYC review is an account
+                // queue and lives under Accounts; packages and KYC
+                // requirements are settings and live in the Settings hub.
+                // The activity log (§36.2) is read with its own permission, so
+                // it can be granted without the right to manage roles.
+                ...(permissions['access.view'] ||
+                permissions['audit.view_audit_logs']
+                    ? [
+                          {
+                              title: t('nav.sections.access'),
+                              href: permissions['access.view']
+                                  ? roles()
+                                  : activityLog(),
+                              icon: ShieldCheck,
                               items: [
-                                  ...(permissions['courier.view']
+                                  ...(permissions['access.view']
                                       ? [
                                             {
-                                                title: t('nav.shipments'),
-                                                href: shipments(),
+                                                title: t('nav.roles'),
+                                                href: roles(),
+                                            },
+                                            {
+                                                title: t('nav.platform_staff'),
+                                                href: platformStaffIndex(),
                                             },
                                         ]
                                       : []),
-                                  ...(canSeeDelivery
+                                  ...(permissions['audit.view_audit_logs']
                                       ? [
                                             {
-                                                title: t(
-                                                    'nav.delivery_settings',
-                                                ),
-                                                href: deliverySettings(),
-                                                icon: Weight,
+                                                title: t('nav.activity_log'),
+                                                href: activityLog(),
                                             },
                                         ]
                                       : []),
@@ -1131,15 +1167,6 @@ export function useNavigation(): {
                               title: t('nav.sms'),
                               href: smsSettings(),
                               icon: Settings,
-                          },
-                      ]
-                    : []),
-                ...(permissions['notification.view']
-                    ? [
-                          {
-                              title: t('nav.partner_updates'),
-                              href: partnerUpdates(),
-                              icon: Megaphone,
                           },
                       ]
                     : []),

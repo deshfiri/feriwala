@@ -1,23 +1,22 @@
 {{--
     An update Banij sends its partners, inside Banij's own email design
     (resources/views/vendor/mail/html/message.blade.php: logo, accent band,
-    company details). The text is escaped before Markdown sees it, so a
-    message can use **bold** or a bare link but never carry HTML.
+    company details). The subject is the email's subject line only, not
+    repeated here. The message is the editor's HTML, cleaned through
+    App\Support\Security\SafeHtml before it was stored and again here, and
+    flattened onto lines of its own so Markdown passes it through untouched.
 
-    @var string $subject
-    @var string $body
+    @var string $body  cleaned HTML
     @var string|null $name
 --}}
+@php($html = trim((string) preg_replace(['/^\s+/m', '/\n{2,}/'], ['', "\n"], \App\Support\Security\SafeHtml::clean($body))))
 <x-mail::message>
-# {{ $subject }}
-
 @if ($name)
 {{ __('announcements.mail.greeting', ['name' => $name]) }}
 
 @endif
-{!! e($body) !!}
+{!! $html !!}
 
-<x-mail::subcopy>
-{{ __('announcements.mail.why') }}
-</x-mail::subcopy>
+{{ __('announcements.mail.regards') }}<br>
+**{{ app(\App\Domain\Notification\BanijMailBrand::class)->details()['name'] }}**
 </x-mail::message>

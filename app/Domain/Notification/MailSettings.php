@@ -51,6 +51,12 @@ class MailSettings
      */
     public function apply(): void
     {
+        $before = self::fingerprint();
+
+        // Start from what `.env` gave, so a server switched off since the last
+        // apply (in a long-running queue worker) really is off again.
+        $this->restoreBaseline();
+
         if ($this->enabled(MailServer::Platform)) {
             config([
                 'mail.default' => 'smtp',
@@ -70,8 +76,63 @@ class MailSettings
             self::mirrorDefaultForStorefront();
         }
 
-        // A mailer resolved before this ran keeps the old transport.
-        Mail::forgetMailers();
+        /*
+         * A mailer resolved before this ran keeps the old transport, so drop
+         * it — but only when something changed. Queue workers run this before
+         * every job; reconnecting each time for nothing would be waste.
+         */
+        if (self::fingerprint() !== $before) {
+            Mail::forgetMailers();
+        }
+    }
+
+    /** Everything about outgoing mail that apply() may change. */
+    protected static function fingerprint(): string
+    {
+        return hash('sha256', serialize([
+            config('mail.default'),
+            config('mail.mailers.smtp'),
+            config('mail.mailers.storefront'),
+            config('mail.from'),
+            config('mail.storefront_from'),
+        ]));
+    }
+
+    /**
+     * Whether mail through a server actually leaves the building, and how.
+     * `log` and `array` only write it down: nobody receives it.
+     *
+     * @return array{transport: string, delivers: bool, from_settings: bool}
+     */
+    public function delivery(MailServer $server): array
+    {
+        $mailer = $server === MailServer::Platform ? (string) config('mail.default') : MailServer::Storefront->mailer();
+        $transport = (string) (config('mail.mailers.'.$mailer.'.transport') ?? 'log');
+
+        return [
+            'transport' => $transport,
+            'delivers' => ! in_array($transport, ['log', 'array'], true),
+            'from_settings' => $this->enabled($server),
+        ];
+    }
+
+    /**
+     * Remember the mail configuration `.env` gave the first time this runs in
+     * an application, and put it back on every later run.
+     */
+    protected function restoreBaseline(): void
+    {
+        $key = 'mail.settings.baseline';
+
+        if (! app()->bound($key)) {
+            app()->instance($key, [
+                'mail.default' => config('mail.default'),
+                'mail.mailers.smtp' => config('mail.mailers.smtp'),
+                'mail.from' => config('mail.from'),
+            ]);
+        }
+
+        config((array) app($key));
     }
 
     /**
@@ -90,7 +151,7 @@ class MailSettings
         $default = config('mail.mailers.'.config('mail.default'));
 
         config([
-            'mail.mailers.storefront' => is_array($default) && isset($default['transport']) ? $default : ['transport' => 'log', 'channel' => env('MAIL_LOG_CHANNEL')],
+            'mail.mailers.storefront' => is_array($default) && isset($default['transport']) ? $default : ['transport' => 'log', 'channel' => config('mail.mailers.log.channel')],
             'mail.storefront_from.address' => config('mail.from.address'),
         ]);
     }
@@ -181,6 +242,11 @@ class MailSettings
      */
     public function sendTest(string $to, MailServer $server = MailServer::Platform): ?string
     {
+        if (! $this->enabled($server)) {
+            // Testing a server that is off would quietly test `.env` instead.
+            return (string) __('messaging.mail.enable_first');
+        }
+
         $this->apply();
 
         try {

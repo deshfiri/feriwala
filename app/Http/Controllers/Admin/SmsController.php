@@ -114,6 +114,11 @@ class SmsController extends Controller
             'mail' => app(MailSettings::class)->summary(MailServer::Platform),
             // The second server: what partners' storefronts send their shoppers.
             'storefront_mail' => app(MailSettings::class)->summary(MailServer::Storefront),
+            // Whether each server's mail actually reaches anybody right now.
+            'mail_delivery' => [
+                'platform' => app(MailSettings::class)->delivery(MailServer::Platform),
+                'storefront' => app(MailSettings::class)->delivery(MailServer::Storefront),
+            ],
 
             'can' => ['manage' => SmsSettingsPolicy::canManage($actor)],
         ]);

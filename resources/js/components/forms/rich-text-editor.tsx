@@ -51,6 +51,8 @@ type Props = {
     invalid?: boolean;
     'aria-labelledby'?: string;
     maxLength?: number;
+    /** Told the tidied HTML whenever it changes, for a form that is not a plain HTML form. */
+    onChange?: (html: string) => void;
 };
 
 type Action = {
@@ -77,6 +79,7 @@ export default function RichTextEditor({
     invalid,
     maxLength,
     'aria-labelledby': labelledBy,
+    onChange,
 }: Props) {
     const { t } = useTranslation();
     const editor = useRef<HTMLDivElement>(null);
@@ -97,7 +100,11 @@ export default function RichTextEditor({
     }, []);
 
     // What is sent: the editor's HTML, tidied (lines as paragraphs, bold kept).
-    const sync = () => setHtml(cleanRichText(editor.current?.innerHTML ?? ''));
+    const sync = () => {
+        const next = cleanRichText(editor.current?.innerHTML ?? '');
+        setHtml(next);
+        onChange?.(next);
+    };
 
     const command = (name: string, value?: string) => {
         editor.current?.focus();

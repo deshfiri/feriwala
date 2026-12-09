@@ -1,7 +1,9 @@
 import { Head, useForm } from '@inertiajs/react';
 import { Megaphone, Send, X } from 'lucide-react';
 import { useEffect, useState, type FormEvent } from 'react';
+import RichTextEditor from '@/components/forms/rich-text-editor';
 import Textarea from '@/components/forms/textarea';
+import Notice from '@/components/notice';
 import InputError from '@/components/input-error';
 import PageContainer from '@/components/page-container';
 import PageHeader from '@/components/page-header';
@@ -52,6 +54,8 @@ type Props = {
     /** How many partners each audience reaches right now. */
     audiences: Record<'all' | 'activated' | 'onboarding', number>;
     sms_max: number;
+    /** Whether an emailed update actually reaches anybody right now. */
+    email_delivery: { transport: string; delivers: boolean };
     can: { send: boolean };
 };
 
@@ -117,6 +121,7 @@ export default function PartnerUpdates({
     announcements,
     audiences,
     sms_max,
+    email_delivery,
     can,
 }: Props) {
     const { t, locale } = useTranslation();
@@ -126,6 +131,8 @@ export default function PartnerUpdates({
     const [picked, setPicked] = useState<Partner[]>([]);
     const [search, setSearch] = useState('');
     const [found, setFound] = useState<Partner[]>([]);
+    // Bumped after a send, so the editor starts empty again.
+    const [editorKey, setEditorKey] = useState(0);
 
     const form = useForm<{
         channels: Channel[];
@@ -238,6 +245,7 @@ export default function PartnerUpdates({
                 form.reset();
                 setPicked([]);
                 setSearch('');
+                setEditorKey((key) => key + 1);
             },
         });
     };
@@ -253,6 +261,12 @@ export default function PartnerUpdates({
                     title={t('announcements.title')}
                     description={t('announcements.description')}
                 />
+
+                {!email_delivery.delivers && (
+                    <Notice tone="warning">
+                        {t('announcements.not_delivering')}
+                    </Notice>
+                )}
 
                 <div className="grid gap-6 xl:grid-cols-[minmax(0,1fr)_24rem] xl:items-start">
                     {can.send && (
@@ -481,21 +495,19 @@ export default function PartnerUpdates({
                                                         'announcements.email_body',
                                                     )}
                                                 </Label>
-                                                <Textarea
+                                                <RichTextEditor
+                                                    key={editorKey}
                                                     id="update-body"
-                                                    rows={8}
-                                                    value={form.data.email_body}
-                                                    maxLength={10000}
-                                                    onChange={(event) =>
+                                                    name="email_body"
+                                                    maxLength={50000}
+                                                    invalid={Boolean(
+                                                        form.errors.email_body,
+                                                    )}
+                                                    onChange={(html) =>
                                                         form.setData(
                                                             'email_body',
-                                                            event.target.value,
+                                                            html,
                                                         )
-                                                    }
-                                                    aria-invalid={
-                                                        form.errors.email_body
-                                                            ? true
-                                                            : undefined
                                                     }
                                                 />
                                                 <p className="text-muted-foreground text-xs">
