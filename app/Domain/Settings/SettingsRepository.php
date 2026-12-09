@@ -185,6 +185,17 @@ class SettingsRepository
             ->all();
     }
 
+    /**
+     * Forget this process's own copy, so the next read sees what is stored now.
+     *
+     * A queue worker lives for days; without this it would keep whatever the
+     * settings were when it started (a mail server saved since, say).
+     */
+    public function refresh(): void
+    {
+        $this->resolved = null;
+    }
+
     public function flush(): void
     {
         $this->resolved = null;

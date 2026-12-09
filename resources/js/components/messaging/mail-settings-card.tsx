@@ -2,10 +2,18 @@ import EditCard, { EditForm } from '@/components/edit-card';
 import { Form } from '@inertiajs/react';
 import FormField from '@/components/forms/form-field';
 import InputError from '@/components/input-error';
+import Notice from '@/components/notice';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Spinner } from '@/components/ui/spinner';
 import { useTranslation } from '@/hooks/use-translation';
+
+/** Whether mail through a server actually reaches anybody right now. */
+export type MailDelivery = {
+    transport: string;
+    delivers: boolean;
+    from_settings: boolean;
+};
 
 export type MailSettingsSummary = {
     enabled: boolean;
@@ -37,6 +45,7 @@ export default function MailSettingsCard({
     saveForm,
     testForm,
     server = 'platform',
+    delivery,
 }: {
     mail: MailSettingsSummary;
     canManage: boolean;
@@ -44,6 +53,7 @@ export default function MailSettingsCard({
     testForm: FormTarget;
     /** Which of the two servers this card sets: Banij's own, or storefronts'. */
     server?: 'platform' | 'storefront';
+    delivery?: MailDelivery;
 }) {
     const { t } = useTranslation();
 
@@ -69,6 +79,29 @@ export default function MailSettingsCard({
             ]}
             after={
                 <>
+                    {delivery && (
+                        <Notice
+                            tone={
+                                !delivery.delivers
+                                    ? 'warning'
+                                    : delivery.from_settings
+                                      ? 'success'
+                                      : 'info'
+                            }
+                            className="mt-4"
+                        >
+                            {!delivery.delivers
+                                ? t('messaging.mail.not_delivering', {
+                                      transport: delivery.transport,
+                                  })
+                                : server === 'storefront' &&
+                                    !delivery.from_settings
+                                  ? t('messaging.mail.borrowing')
+                                  : t('messaging.mail.delivering', {
+                                        transport: delivery.transport,
+                                    })}
+                        </Notice>
+                    )}
                     {canManage && (
                         <Form
                             {...testForm}

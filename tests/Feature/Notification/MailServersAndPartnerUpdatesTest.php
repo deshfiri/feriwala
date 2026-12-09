@@ -11,12 +11,15 @@ use App\Domain\Notification\Models\PartnerAnnouncement;
 use App\Domain\Notification\Models\PartnerAnnouncementDelivery;
 use App\Domain\Notification\Models\SmsMessageRecord;
 use App\Domain\Settings\CompanyProfile;
+use App\Domain\Settings\SettingsRepository;
 use App\Domain\Website\Models\Website;
 use App\Notifications\Announcements\PartnerUpdate;
 use App\Notifications\Website\WebsiteOrderUpdate;
 use App\Support\Localization\Locale;
 use Database\Seeders\RolesAndPermissionsSeeder;
+use Illuminate\Contracts\Queue\Job;
 use Illuminate\Notifications\AnonymousNotifiable;
+use Illuminate\Queue\Events\JobProcessing;
 use Inertia\Testing\AssertableInertia as Assert;
 
 /*
@@ -99,6 +102,62 @@ describe('a broken .env', function () {
     });
 });
 
+describe('mail that actually goes out', function () {
+    it('lets a long-running queue worker use a mail server saved after it started', function () {
+        $settings = app(MailSettings::class);
+        $settings->apply();
+        // The worker has read the settings once, before any server was saved.
+        app(SettingsRepository::class)->all();
+
+        // Saved by an admin in another process: this one's copy is now stale.
+        $settings->save($this->admin, [
+            'enabled' => true, 'host' => 'smtp.later.test', 'port' => 587, 'encryption' => 'tls',
+            'username' => null, 'password' => null, 'from_address' => 'no-reply@banij.test', 'from_name' => null,
+        ]);
+        app()->forgetInstance(SettingsRepository::class);
+
+        $job = Mockery::mock(Job::class);
+        $job->shouldReceive('payload')->andReturn(['uuid' => 'test', 'displayName' => 'Test', 'data' => []]);
+        $job->shouldIgnoreMissing();
+
+        event(new JobProcessing('redis', $job));
+
+        expect(config('mail.default'))->toBe('smtp')
+            ->and(config('mail.mailers.smtp.host'))->toBe('smtp.later.test')
+            ->and(config('mail.mailers.storefront.host'))->toBe('smtp.later.test');
+    });
+
+    it('goes back to .env when a server is switched off again', function () {
+        $settings = app(MailSettings::class);
+        $settings->apply();
+        $before = config('mail.default');
+
+        $this->actingAs($this->admin)->put(route('admin.sms.mail.update'), mailServersPayload())->assertSessionHasNoErrors();
+        $settings->apply();
+        expect(config('mail.default'))->toBe('smtp');
+
+        $this->actingAs($this->admin)->put(route('admin.sms.mail.update'), mailServersPayload(['enabled' => '0']))->assertSessionHasNoErrors();
+        $settings->apply();
+        expect(config('mail.default'))->toBe($before);
+    });
+
+    it('says plainly when email is only being written down, not delivered', function () {
+        $this->actingAs($this->admin)->get(route('admin.sms.index'))
+            ->assertInertia(fn (Assert $page) => $page
+                ->where('mail_delivery.platform.delivers', false)
+                ->where('mail_delivery.storefront.delivers', false));
+
+        $this->actingAs($this->admin)->get(route('admin.partner-updates.index'))
+            ->assertInertia(fn (Assert $page) => $page->where('email_delivery.delivers', false));
+    });
+
+    it('will not test a server that is switched off', function () {
+        $this->actingAs($this->admin)
+            ->post(route('admin.sms.mail.test'), ['test_email' => 'me@banij.test', 'server' => 'storefront'])
+            ->assertSessionHasErrors('mail');
+    });
+});
+
 describe('the storefront email design', function () {
     it('dresses an order update in the shop\'s own logo colour, contact lines and order', function () {
         $account = testBusinessAccount(AccountStatus::Active);
@@ -167,7 +226,10 @@ describe('the Banij email design', function () {
         ))->toMail($this->admin)->render();
 
         expect($html)
-            ->toContain('New courier rates')
+            // The subject is the email's subject line, not repeated in the body.
+            ->not->toContain('New courier rates')
+            ->toContain('Rates change on Monday.')
+            ->toContain('Best regards,')
             ->toContain('Winter Technologies Limited')
             ->toContain('Trading as Banij')
             ->toContain('hello@banij.test')
@@ -220,6 +282,28 @@ describe('partner updates', function () {
         (new DeliverPartnerAnnouncement(PartnerAnnouncement::query()->sole()->id, [$local->id]))->handle();
 
         expect($local->owner->notifications()->count())->toBe(1);
+    });
+
+    it('keeps the editor\'s formatting but never its scripts', function () {
+        $local = partnerUpdatesAccount('+8801712345678');
+
+        $this->actingAs($this->admin)->post(route('admin.partner-updates.store'), [
+            'channels' => ['email'], 'audience' => 'selected', 'account_ids' => [$local->public_id],
+            'email_subject' => 'Eid hours',
+            'email_body' => '<h2>Eid hours</h2><p>We are <strong>closed</strong> on Monday.</p><script>alert(1)</script>',
+        ])->assertSessionHasNoErrors();
+
+        $body = (string) PartnerAnnouncement::query()->sole()->email_body;
+
+        expect($body)->toContain('<strong>closed</strong>')->toContain('<h2>')->not->toContain('<script');
+    });
+
+    it('refuses an email that is only empty formatting', function () {
+        $this->actingAs($this->admin)
+            ->post(route('admin.partner-updates.store'), [
+                'channels' => ['email'], 'audience' => 'all', 'email_subject' => 'Hello', 'email_body' => '<p><br></p>',
+            ])
+            ->assertSessionHasErrors('email_body');
     });
 
     it('needs the wording for every channel chosen', function () {

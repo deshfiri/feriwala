@@ -9,14 +9,18 @@ use App\Domain\Account\Models\BusinessAccount;
 use App\Domain\Catalog\Policies\CatalogPolicy;
 use App\Domain\Notification\Actions\SendPartnerAnnouncement;
 use App\Domain\Notification\Enums\AnnouncementAudience;
+use App\Domain\Notification\Enums\MailServer;
+use App\Domain\Notification\MailSettings;
 use App\Domain\Notification\Models\PartnerAnnouncement;
 use App\Domain\Notification\Models\PartnerAnnouncementDelivery;
 use App\Http\Controllers\Controller;
 use App\Models\User;
+use App\Support\Security\SafeHtml;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
+use Illuminate\Validation\ValidationException;
 use Inertia\Inertia;
 use Inertia\Response;
 
@@ -69,6 +73,8 @@ class PartnerAnnouncementController extends Controller
                 ->mapWithKeys(fn (AnnouncementAudience $audience) => [$audience->value => count($send->recipients($audience))])
                 ->all(),
             'sms_max' => self::SMS_MAX,
+            // Whether an emailed update actually reaches anybody right now.
+            'email_delivery' => app(MailSettings::class)->delivery(MailServer::Platform),
             'can' => ['send' => $actor->can(PermissionCatalogue::name(PermissionModule::Notification, PermissionAction::Create))],
         ]);
     }
@@ -117,9 +123,16 @@ class PartnerAnnouncementController extends Controller
             'account_ids.*' => ['string', 'max:40'],
             // The bell shows the email's subject, so it needs one too.
             'email_subject' => ['nullable', 'string', 'max:200', Rule::requiredIf(fn () => $this->wants($request, 'email') || $this->wants($request, 'bell'))],
-            'email_body' => ['nullable', 'string', 'max:10000', Rule::requiredIf(fn () => $this->wants($request, 'email'))],
+            'email_body' => ['nullable', 'string', 'max:50000', Rule::requiredIf(fn () => $this->wants($request, 'email'))],
             'sms_body' => ['nullable', 'string', 'max:'.self::SMS_MAX, Rule::requiredIf(fn () => $this->wants($request, 'sms'))],
         ]);
+
+        // The editor's HTML, kept only in the tags an email may carry.
+        $body = SafeHtml::clean($validated['email_body'] ?? null);
+
+        if ($this->wants($request, 'email') && trim(SafeHtml::toPlainText($body)) === '') {
+            throw ValidationException::withMessages(['email_body' => __('validation.required', ['attribute' => __('announcements.email_body')])]);
+        }
 
         $audience = AnnouncementAudience::from((string) $validated['audience']);
 
@@ -132,7 +145,7 @@ class PartnerAnnouncementController extends Controller
             'audience' => $audience,
             'account_ids' => $accountIds,
             'email_subject' => $this->clean($validated['email_subject'] ?? null),
-            'email_body' => $this->clean($validated['email_body'] ?? null),
+            'email_body' => $body === '' ? null : $body,
             'sms_body' => $this->wants($request, 'sms') ? $this->clean($validated['sms_body'] ?? null) : null,
         ]);
 

@@ -7,6 +7,7 @@
 return [
     'title' => 'Partner updates',
     'description' => 'Send your partners news, changes and reminders by email, SMS or the notification bell.',
+    'not_delivering' => 'Emailed updates are not being delivered: the Banij email server is not set up, so email is only written to the server log. Set it up in Settings → Messaging first.',
     'compose' => 'New update',
     'compose_help' => 'Choose who it goes to and how. Email and SMS have their own wording, because an SMS has to be short.',
     'audience' => 'Send to',
@@ -34,7 +35,7 @@ return [
     'email_section' => 'Email',
     'email_subject' => 'Subject',
     'email_body' => 'Message',
-    'email_body_help' => 'Plain text. A blank line starts a new paragraph; **bold** and links work.',
+    'email_body_help' => 'Format with the toolbar: headings, bold, lists, quotes and links. It arrives in Banij\'s email design, signed "Best regards, Banij".',
     'sms_section' => 'SMS',
     'sms_body' => 'SMS text',
     'sms_counter' => ':count / :max characters · :parts SMS',
@@ -54,6 +55,6 @@ return [
     ],
     'mail' => [
         'greeting' => 'Hello :name,',
-        'why' => 'You are receiving this because you are a Banij partner.',
+        'regards' => 'Best regards,',
     ],
 ];

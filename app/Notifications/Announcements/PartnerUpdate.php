@@ -7,6 +7,7 @@ use App\Domain\Notification\Enums\SmsEvent;
 use App\Integrations\Sms\Data\SmsMessage;
 use App\Models\User;
 use App\Support\Localization\Locale;
+use App\Support\Security\SafeHtml;
 use Illuminate\Notifications\Messages\MailMessage;
 use Illuminate\Notifications\Notification;
 
@@ -44,8 +45,8 @@ class PartnerUpdate extends Notification
         return (new MailMessage)
             ->subject((string) $this->subject)
             ->markdown('mail.partner-update', [
-                'subject' => (string) $this->subject,
-                'body' => (string) $this->body,
+                // An update written before the editor arrived is plain text.
+                'body' => SafeHtml::looksLikeHtml($this->body) ? (string) $this->body : SafeHtml::fromPlainText($this->body),
                 'name' => $notifiable instanceof User ? $notifiable->name : null,
             ]);
     }
