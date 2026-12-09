@@ -2,6 +2,8 @@
 
 namespace App\Domain\Order\Queries;
 
+use App\Domain\Billing\Enums\GatewayOwnership;
+use App\Domain\Billing\PaymentGatewayFee;
 use App\Domain\Catalog\WholesalePriceResolver;
 use App\Domain\Inventory\Enums\PartnerStockMovementType;
 use App\Domain\Inventory\Models\PartnerStockMovement;
@@ -63,7 +65,7 @@ use InvalidArgumentException;
 class StorefrontProfitCalculator
 {
     /** The formula a profit not yet credited is worked out under. */
-    public const CURRENT_FORMULA = 2;
+    public const CURRENT_FORMULA = 3;
 
     /** The cash-on-delivery charge, in percent of the customer collection (from formula 2). */
     public const COD_CHARGE_PERCENT = '1';
@@ -99,15 +101,21 @@ class StorefrontProfitCalculator
      *     the goods plus the delivery charge;
      *   - `cod_charge` — 1% of the collection on a cash-on-delivery order under
      *     formula 2, rounded to the paisa; zero otherwise;
-     *   - `profit` = selling − delivery − cost − tax − fees − cod_charge;
-     *   - `banij_receivable` = cost + delivery + fees + cod_charge.
+     *   - `gateway_fee` — on an order paid online through Banij's gateway whose
+     *     Partner covers the payment gateway fee (formula 3, D54): the frozen
+     *     rate of the goods + delivery + tax kept, rounded to the paisa; zero
+     *     otherwise. A fee the customer covered is in `selling` and, on Banij's
+     *     gateway, in `fees` (Banij's); on the Partner's own gateway (D36) it is
+     *     the Partner's;
+     *   - `profit` = selling − delivery − cost − tax − fees − cod_charge − gateway_fee;
+     *   - `banij_receivable` = cost + delivery + fees + cod_charge + gateway_fee.
      *
      * So selling = profit + banij_receivable + tax, always. Null cost, profit and
      * receivable only when a line's product no longer exists at all.
      *
      * @param  list<array{item: OrderItem, basis: string, quantity: int, returned: int, selling: Money, cost: Money|null, profit: Money|null, unproven: string|null, unit_cost: Money|null}>  $lines
      * @param  int|null  $formula  null: the version this order's profit is worked out under
-     * @return array{selling: Money, goods: Money, delivery: Money, tax: Money, fees: Money, collection: Money, cod_charge: Money, cost: Money|null, profit: Money|null, banij_receivable: Money|null, formula: int, payment_method: string}
+     * @return array{selling: Money, goods: Money, delivery: Money, tax: Money, fees: Money, collection: Money, cod_charge: Money, gateway_fee: Money, gateway_fee_percent: string|null, gateway_fee_payer: string|null, customer_gateway_fee: Money, cost: Money|null, profit: Money|null, banij_receivable: Money|null, formula: int, payment_method: string}
      */
     public function totals(Order $order, array $lines, ?int $formula = null): array
     {
@@ -153,7 +161,20 @@ class StorefrontProfitCalculator
         // the final selling price and is Banij's, like the delivery charge.
         $fees = $kept > 0 && $order->cod_fee->isPositive() ? $order->cod_fee : Money::zero($currency);
 
-        $selling = $goods->plus($delivery)->plus($tax)->plus($fees);
+        /*
+         * The payment gateway fee (D54), on orders placed under it only — older
+         * orders carry no terms and settle as before. A fee the customer paid on
+         * top is in what they paid: Banij's on Banij's gateway, the Partner's
+         * own when their own gateway took the money (D36).
+         */
+        $partnerGateway = $order->payment?->gateway_ownership === GatewayOwnership::Partner;
+        $customerFee = $kept > 0 && $order->payment_fee->isPositive() ? $order->payment_fee : Money::zero($currency);
+
+        $selling = $goods->plus($delivery)->plus($tax)->plus($fees)->plus($customerFee);
+
+        if (! $partnerGateway) {
+            $fees = $fees->plus($customerFee);
+        }
 
         // The customer collection: the product selling price plus the delivery
         // charge. 1% of it on a cash-on-delivery order (formula 2) — never on an
@@ -164,6 +185,13 @@ class StorefrontProfitCalculator
             ? $collection->percentage(self::COD_CHARGE_PERCENT)
             : Money::zero($currency);
 
+        // The Partner covers the fee on an online order through Banij's gateway:
+        // the rate frozen at placement, of what the customer paid for what was kept.
+        $gatewayFee = $formula >= 3 && ! $cod && $kept > 0 && ! $partnerGateway
+            && $order->payment_fee_payer === PaymentGatewayFee::PAYER_PARTNER && $order->payment_fee_percent !== null
+            ? $goods->plus($delivery)->plus($tax)->percentage($order->payment_fee_percent)
+            : Money::zero($currency);
+
         return [
             'selling' => $selling,
             'goods' => $goods,
@@ -172,9 +200,13 @@ class StorefrontProfitCalculator
             'fees' => $fees,
             'collection' => $collection,
             'cod_charge' => $codCharge,
+            'gateway_fee' => $gatewayFee,
+            'gateway_fee_percent' => $cod ? null : $order->payment_fee_percent,
+            'gateway_fee_payer' => $cod ? null : $order->payment_fee_payer,
+            'customer_gateway_fee' => $customerFee,
             'cost' => $proven ? $cost : null,
-            'profit' => $proven ? $selling->minus($delivery)->minus($cost)->minus($tax)->minus($fees)->minus($codCharge) : null,
-            'banij_receivable' => $proven ? $cost->plus($delivery)->plus($fees)->plus($codCharge) : null,
+            'profit' => $proven ? $selling->minus($delivery)->minus($cost)->minus($tax)->minus($fees)->minus($codCharge)->minus($gatewayFee) : null,
+            'banij_receivable' => $proven ? $cost->plus($delivery)->plus($fees)->plus($codCharge)->plus($gatewayFee) : null,
             'formula' => $formula,
             'payment_method' => $cod ? 'cod' : 'online',
         ];

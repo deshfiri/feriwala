@@ -89,6 +89,9 @@ use LogicException;
  * @property Money $tax
  * @property Money $tax_included
  * @property Money $cod_fee
+ * @property Money $payment_fee the payment gateway fee the customer paid on top (D54); zero unless they covered it
+ * @property string|null $payment_fee_percent the gateway fee rate frozen at placement; null on COD and before D54
+ * @property string|null $payment_fee_payer `partner` or `customer`, frozen at placement; null on COD and before D54
  * @property Money $total
  * @property string|null $coupon_code
  * @property OrderFulfillmentStatus $fulfillment_status
@@ -158,6 +161,7 @@ class Order extends Model
             'tax' => MoneyCast::class,
             'tax_included' => MoneyCast::class,
             'cod_fee' => MoneyCast::class,
+            'payment_fee' => MoneyCast::class,
             'total' => MoneyCast::class,
             'placed_at' => 'immutable_datetime',
             'paid_at' => 'immutable_datetime',

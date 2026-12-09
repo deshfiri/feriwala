@@ -48,6 +48,7 @@ use App\Http\Controllers\Admin\PackageAssignmentController;
 use App\Http\Controllers\Admin\PackageController;
 use App\Http\Controllers\Admin\PartnerAnnouncementController;
 use App\Http\Controllers\Admin\PaymentGatewayController;
+use App\Http\Controllers\Admin\PaymentGatewayFeeController;
 use App\Http\Controllers\Admin\PaymentLogController;
 use App\Http\Controllers\Admin\PaymentManualSettlementController;
 use App\Http\Controllers\Admin\PaymentRefundController;
@@ -615,6 +616,9 @@ Route::middleware(['auth', 'business.activated'])->group(function () {
             ->name('websites.settings.notifications.update');
         Route::put('websites/{website}/settings/online-payment', [WebsiteSettingsController::class, 'updateOnlinePayment'])
             ->name('websites.settings.online-payment.update');
+        // Who covers the payment gateway fee on this storefront's online orders (D54).
+        Route::put('websites/{website}/settings/gateway-fee', [WebsiteSettingsController::class, 'updateGatewayFee'])
+            ->name('websites.settings.gateway-fee.update');
         Route::put('websites/{website}/settings/social', [WebsiteSettingsController::class, 'updateSocial'])
             ->name('websites.settings.social.update');
         // The home page slider: add, arrange, change, remove its pictures.
@@ -1288,6 +1292,10 @@ Route::middleware(['auth', 'noindex', 'two-factor'])
         // The gateway every new payment goes through, like the default courier.
         Route::put('settings/payments/default', [PaymentGatewayController::class, 'makeDefault'])
             ->name('gateways.default');
+
+        // The payment gateway fee (D54): its rate, and who covers it on top-ups.
+        Route::put('settings/payments/gateway-fee', [PaymentGatewayFeeController::class, 'update'])
+            ->name('gateways.fee.update');
 
         // The partner storefront payment hub: its default gateway and its switch (D41).
         Route::put('settings/payments/storefront-hub', [StorefrontPaymentHubController::class, 'update'])

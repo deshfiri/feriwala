@@ -552,7 +552,7 @@ class SettleStorefrontProfit
      * of it once each, what Banij keeps and the Partner's profit.
      *
      * @param  list<array{item: OrderItem, basis: string, quantity: int, returned: int, selling: Money, cost: Money|null, profit: Money|null, unproven: string|null, unit_cost: Money|null}>  $lines
-     * @param  array{selling: Money, goods: Money, delivery: Money, tax: Money, fees: Money, collection: Money, cod_charge: Money, cost: Money|null, profit: Money|null, banij_receivable: Money|null, formula: int, payment_method: string}  $totals
+     * @param  array{selling: Money, goods: Money, delivery: Money, tax: Money, fees: Money, collection: Money, cod_charge: Money, gateway_fee: Money, gateway_fee_percent: string|null, gateway_fee_payer: string|null, customer_gateway_fee: Money, cost: Money|null, profit: Money|null, banij_receivable: Money|null, formula: int, payment_method: string}  $totals
      * @return array<string, mixed>
      */
     protected function breakdown(Order $order, array $lines, array $totals): array
@@ -568,6 +568,11 @@ class SettleStorefrontProfit
             'customer_collection' => $totals['collection']->toDecimal(),
             'cod_charge' => $totals['cod_charge']->toDecimal(),
             'cod_charge_percent' => $totals['formula'] >= 2 && $totals['payment_method'] === 'cod' ? StorefrontProfitCalculator::COD_CHARGE_PERCENT : '0',
+            // The payment gateway fee instead, on an order paid online (D54).
+            'gateway_fee' => $totals['gateway_fee']->toDecimal(),
+            'gateway_fee_percent' => $totals['gateway_fee_percent'],
+            'gateway_fee_payer' => $totals['gateway_fee_payer'],
+            'customer_gateway_fee' => $totals['customer_gateway_fee']->toDecimal(),
             'customer_total' => $order->total->toDecimal(),
             'discount' => $order->discount->toDecimal(),
             'product_tax_added' => $order->tax->toDecimal(),
@@ -833,6 +838,7 @@ class SettleStorefrontProfit
                 'payment_method' => $profit->breakdown['payment_method'] ?? null,
                 'delivery_charge' => $profit->breakdown['delivery_charge'] ?? null,
                 'cod_charge' => $profit->breakdown['cod_charge'] ?? null,
+                'gateway_fee' => $profit->breakdown['gateway_fee'] ?? null,
                 'formula_version' => $profit->formula_version,
                 'wallet_transaction_id' => $transaction->id,
             ],

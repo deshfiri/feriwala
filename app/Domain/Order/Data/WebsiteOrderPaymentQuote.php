@@ -54,6 +54,12 @@ readonly class WebsiteOrderPaymentQuote implements PaymentQuote
             $lines[] = new QuoteLine(AllocationType::Tax, $added);
         }
 
+        // The payment gateway fee the customer covers (D54): on the payment as
+        // the gateway charge it is, so the payment still comes to the total.
+        if ($quote->paymentFee !== null && $quote->paymentFee->isPositive()) {
+            $lines[] = new QuoteLine(AllocationType::GatewayCharge, $quote->paymentFee);
+        }
+
         return new self($lines, $quote->currency, $quote->tax);
     }
 

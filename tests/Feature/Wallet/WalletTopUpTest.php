@@ -145,7 +145,8 @@ describe('starting one', function () {
         $payment = Payment::query()->firstOrFail();
 
         expect($payment->purpose)->toBe(PaymentPurpose::WalletDeposit)
-            ->and($payment->amount->toDecimal())->toBe('5000.00')
+            // The Partner pays the 3% gateway fee on top by default (D54); the ৳5,000 asked for is credited.
+            ->and($payment->amount->toDecimal())->toBe('5150.00')
             // Banij keeps nothing: the money becomes the account's balance.
             ->and($payment->revenue->toDecimal())->toBe('0.00')
             ->and($payment->gateway)->toBe('sslcommerz');
@@ -194,7 +195,8 @@ describe('when the gateway posts the payer back', function () {
     it('credits the wallet once the gateway confirms, with no session or form token, and writes no cookie', function () {
         topUpRule();
 
-        $answers = new ArrayObject(['status' => 'VALID', 'currency_amount' => '5000.00', 'currency_type' => 'BDT']);
+        // The gateway charges the ৳5,000 plus the 3% fee the Partner pays on top (D54).
+        $answers = new ArrayObject(['status' => 'VALID', 'currency_amount' => '5150.00', 'currency_type' => 'BDT']);
 
         Http::fake(fn ($request) => str_contains($request->url(), 'gwprocess')
             ? Http::response(['status' => 'SUCCESS', 'GatewayPageURL' => 'https://sandbox.example/redirect'])
