@@ -134,14 +134,26 @@ export default function StorefrontProfitShow({
                 '—'
             ),
         ],
-        [
-            t('storefront_profit.partner.fields.cod_charge'),
-            profit.cod_charge ? (
-                <MoneyAmount amount={profit.cod_charge} />
-            ) : (
-                '—'
-            ),
-        ],
+        // Cash on delivery: the COD charge. Online: the payment gateway fee (D54).
+        profit.payment_method === 'online'
+            ? [
+                  t('storefront_profit.partner.fields.gateway_fee'),
+                  profit.gateway_fee_payer === 'customer' ? (
+                      t('storefront_profit.partner.gateway_fee_customer')
+                  ) : profit.gateway_fee ? (
+                      <MoneyAmount amount={profit.gateway_fee} />
+                  ) : (
+                      '—'
+                  ),
+              ]
+            : [
+                  t('storefront_profit.partner.fields.cod_charge'),
+                  profit.cod_charge ? (
+                      <MoneyAmount amount={profit.cod_charge} />
+                  ) : (
+                      '—'
+                  ),
+              ],
         [
             t('storefront_profit.partner.fields.payment_method'),
             profit.payment_method

@@ -2,6 +2,7 @@
 
 namespace App\Domain\Order;
 
+use App\Domain\Billing\PaymentGatewayFee;
 use App\Domain\Catalog\Models\Category;
 use App\Domain\Catalog\WholesalePriceResolver;
 use App\Domain\Order\Data\WebsiteCouponClaim;
@@ -124,9 +125,13 @@ class WebsiteCouponDiscount
             $left = $left->plus($net)->minus($line->includedTax())->minus($cost);
         }
 
+        $goods = $quote->subtotal->minus($quote->discount)->minus($quote->tax->includedTotal());
+
         if ($claim->paymentMethod === 'cod') {
-            $goods = $quote->subtotal->minus($quote->discount)->minus($quote->tax->includedTotal());
             $left = $left->minus($goods->plus($quote->delivery)->percentage(StorefrontProfitCalculator::COD_CHARGE_PERCENT));
+        } elseif (! PaymentGatewayFee::customerPays($website)) {
+            // Online, the Partner covers the payment gateway fee instead (D54).
+            $left = $left->minus(app(PaymentGatewayFee::class)->on($quote->total));
         }
 
         if ($left->isNegative()) {

@@ -103,7 +103,7 @@ class CheckoutController extends StorefrontController
                 $input['coupon_code'] ?? null,
                 $input['payment_method'],
                 $this->mobiles->normalise((string) ($input['customer_mobile'] ?? '')),
-            ));
+            ), $input['payment_method']);
         } catch (WebsiteOrderRefused $refused) {
             return $this->noStore(StorefrontError::respond($request, $refused->status, $refused->errorCode, $refused->getMessage(), $refused->details));
         }

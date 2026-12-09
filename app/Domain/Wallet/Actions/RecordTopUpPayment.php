@@ -4,8 +4,10 @@ namespace App\Domain\Wallet\Actions;
 
 use App\Domain\Account\Models\BusinessAccount;
 use App\Domain\Billing\Actions\SettlePayment;
+use App\Domain\Billing\Enums\AllocationType;
 use App\Domain\Billing\Enums\PaymentStatus;
 use App\Domain\Billing\Models\Payment;
+use App\Domain\Billing\PaymentGatewayFee;
 use App\Domain\Wallet\Data\TopUpPlan;
 use App\Support\Money\Money;
 use Illuminate\Database\DatabaseManager;
@@ -33,24 +35,55 @@ class RecordTopUpPayment
 {
     public function __construct(
         protected DatabaseManager $database,
+        protected PaymentGatewayFee $fees,
     ) {}
 
     public function handle(BusinessAccount $account, TopUpPlan $plan): Payment
     {
-        $key = $this->keyFor($account, $plan->amount);
+        /*
+         * The payment gateway fee (D54): when the Partner covers it (Banij's
+         * setting, on by default) it is added on top, so they pay the amount
+         * plus the fee and are credited the amount. When Banij covers it, they
+         * pay and are credited the amount.
+         */
+        $fee = $this->fees->topUpPartnerPays() ? $this->fees->on($plan->amount) : Money::zero($plan->amount->currency);
+        $payable = $plan->amount->plus($fee);
+        $key = $this->keyFor($account, $payable);
 
         try {
-            return $this->database->transaction(fn () => Payment::create([
-                'business_account_id' => $account->id,
-                'purpose' => $plan->purpose,
-                'status' => PaymentStatus::Draft,
-                'amount' => $plan->amount,
+            return $this->database->transaction(function () use ($account, $plan, $fee, $payable, $key): Payment {
+                $payment = Payment::create([
+                    'business_account_id' => $account->id,
+                    'purpose' => $plan->purpose,
+                    'status' => PaymentStatus::Draft,
+                    'amount' => $payable,
 
-                // Nothing is earned. The money becomes the account's balance.
-                'revenue' => Money::zero($plan->amount->currency),
-                'currency_code' => $plan->amount->currency->value,
-                'idempotency_key' => $key,
-            ]));
+                    // Nothing is earned. The money becomes the account's balance.
+                    'revenue' => Money::zero($plan->amount->currency),
+                    'currency_code' => $plan->amount->currency->value,
+                    'idempotency_key' => $key,
+                ]);
+
+                $payment->allocations()->create([
+                    'type' => AllocationType::WalletDeposit,
+                    'currency_code' => $plan->amount->currency->value,
+                    'amount' => $plan->amount,
+                    'description' => AllocationType::WalletDeposit->label(),
+                    'sort_order' => 1,
+                ]);
+
+                if ($fee->isPositive()) {
+                    $payment->allocations()->create([
+                        'type' => AllocationType::GatewayCharge,
+                        'currency_code' => $fee->currency->value,
+                        'amount' => $fee,
+                        'description' => (string) __('wallet.top_up.gateway_fee_line', ['percent' => $this->fees->percent()]),
+                        'sort_order' => 2,
+                    ]);
+                }
+
+                return $payment;
+            });
         } catch (UniqueConstraintViolationException $exception) {
             $existing = Payment::query()->where('idempotency_key', $key)->first();
 

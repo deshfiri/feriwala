@@ -68,7 +68,7 @@ const MONEY_COLUMN_INVENTORY = [
     'order_revision_adjustments' => ['amount'],
     'order_revision_lines' => ['unit_price_before', 'unit_price_after', 'line_total_before', 'line_total_after'],
     'order_revisions' => ['total_before', 'total_after', 'total_difference'],
-    'orders' => ['subtotal', 'discount', 'delivery', 'delivery_tax', 'tax', 'tax_included', 'cod_fee', 'total'],
+    'orders' => ['subtotal', 'discount', 'delivery', 'delivery_tax', 'tax', 'tax_included', 'cod_fee', 'payment_fee', 'total'],
     'package_charges' => ['amount'],
     // A Partner's Storefront profit topped up to the formula of 2026-11-28 (D40).
     // Only the columns that change added are registered; the profit tables'

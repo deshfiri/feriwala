@@ -8,6 +8,7 @@ use App\Domain\Billing\Actions\ConfigureGateway;
 use App\Domain\Billing\Actions\TestGatewayConnection;
 use App\Domain\Billing\ExchangeRates;
 use App\Domain\Billing\Models\PaymentLog;
+use App\Domain\Billing\PaymentGatewayFee;
 use App\Domain\Billing\Policies\BillingSettingsPolicy;
 use App\Domain\Billing\Queries\GatewayPaymentTotals;
 use App\Domain\Billing\StorefrontPaymentHub;
@@ -97,6 +98,13 @@ class PaymentGatewayController extends Controller
             'modes' => ConfigureGateway::MODES,
             // The partner storefront payment hub (D41): its default and its switch.
             'storefront_hub' => $hub->summary(),
+            // The payment gateway fee (D54): its rate and who covers it on top-ups.
+            'gateway_fee' => [
+                'percent' => app(PaymentGatewayFee::class)->percent(),
+                'topup_partner_pays' => app(PaymentGatewayFee::class)->topUpPartnerPays(),
+                'max' => PaymentGatewayFee::MAX_PERCENT,
+                'examples' => app(PaymentGatewayFee::class)->examples(),
+            ],
             'can' => ['manage' => BillingSettingsPolicy::canManageGateways($actor)],
         ]);
     }

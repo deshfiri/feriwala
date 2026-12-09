@@ -34,7 +34,40 @@ readonly class WebsiteOrderQuote
         public ?DeliveryChargeResolution $deliveryCharge = null,
         /** The partner's coupon the discount comes from, when it comes from one (D44). */
         public ?WebsiteCoupon $coupon = null,
+        /** The gateway fee the customer pays on top, inside `total` (D54); null when they pay none. */
+        public ?Money $paymentFee = null,
+        /** The gateway fee rate frozen for an online order (D54); null on cash on delivery. */
+        public ?string $paymentFeePercent = null,
+        /** Who covers it: `partner` or `customer` (D54); null on cash on delivery. */
+        public ?string $paymentFeePayer = null,
     ) {}
+
+    /**
+     * The same quote for an order paid online (D54): the gateway fee's rate and
+     * payer frozen on it, and — when the customer covers the fee — the fee on
+     * the order total added to what they pay. Never shown as a line of its own:
+     * it is simply in the total.
+     */
+    public function withPaymentFee(string $percent, bool $customerPays): self
+    {
+        $fee = $customerPays ? $this->total->percentage($percent) : null;
+
+        return new self(
+            lines: $this->lines,
+            currency: $this->currency,
+            subtotal: $this->subtotal,
+            discount: $this->discount,
+            delivery: $this->delivery,
+            deliveryTax: $this->deliveryTax,
+            tax: $this->tax,
+            total: $fee === null ? $this->total : $this->total->plus($fee),
+            deliveryCharge: $this->deliveryCharge,
+            coupon: $this->coupon,
+            paymentFee: $fee,
+            paymentFeePercent: is_numeric($percent) ? bcadd($percent, '0', 2) : null,
+            paymentFeePayer: $customerPays ? 'customer' : 'partner',
+        );
+    }
 
     /**
      * Whether the delivery charge is in these figures. Without a delivery

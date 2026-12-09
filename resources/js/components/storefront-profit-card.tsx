@@ -12,6 +12,11 @@ export type StorefrontProfitBreakdown = {
     cost: Money | null;
     cod_charge: Money | null;
     cod_charge_percent: string;
+    /** On an order paid online: the payment gateway fee the Partner covered (D54). */
+    gateway_fee?: Money | null;
+    gateway_fee_percent?: string | null;
+    /** `partner` or `customer`; null on cash on delivery and before D54. */
+    gateway_fee_payer?: 'partner' | 'customer' | null;
     formula_version: number;
 };
 
@@ -88,24 +93,54 @@ export function StorefrontProfitBreakdownList({
                 b.delivery,
                 'debit',
             )}
-            {cod && b.cod_charge ? (
-                row(
-                    b.customer_collection
-                        ? t('storefront_profit.partner.fields.cod_charge_of', {
-                              percent: b.cod_charge_percent,
-                              amount: b.customer_collection.formatted,
-                          })
-                        : t('storefront_profit.partner.fields.cod_charge'),
-                    b.cod_charge,
-                    'debit',
-                )
-            ) : (
+            {/* Cash on delivery carries the COD charge; an order paid online the
+                payment gateway fee instead (D54), and never a COD line. */}
+            {cod &&
+                (b.cod_charge ? (
+                    row(
+                        b.customer_collection
+                            ? t(
+                                  'storefront_profit.partner.fields.cod_charge_of',
+                                  {
+                                      percent: b.cod_charge_percent,
+                                      amount: b.customer_collection.formatted,
+                                  },
+                              )
+                            : t('storefront_profit.partner.fields.cod_charge'),
+                        b.cod_charge,
+                        'debit',
+                    )
+                ) : (
+                    <div className="flex justify-between gap-4">
+                        <dt className="text-muted-foreground">
+                            {t('storefront_profit.partner.fields.cod_charge')}
+                        </dt>
+                        <dd className="text-muted-foreground">
+                            {t('storefront_profit.partner.not_applicable')}
+                        </dd>
+                    </div>
+                ))}
+            {!cod && b.gateway_fee_payer === 'partner' && b.gateway_fee
+                ? row(
+                      b.gateway_fee_percent
+                          ? t(
+                                'storefront_profit.partner.fields.gateway_fee_of',
+                                {
+                                    percent: b.gateway_fee_percent,
+                                },
+                            )
+                          : t('storefront_profit.partner.fields.gateway_fee'),
+                      b.gateway_fee,
+                      'debit',
+                  )
+                : null}
+            {!cod && b.gateway_fee_payer === 'customer' && (
                 <div className="flex justify-between gap-4">
                     <dt className="text-muted-foreground">
-                        {t('storefront_profit.partner.fields.cod_charge')}
+                        {t('storefront_profit.partner.fields.gateway_fee')}
                     </dt>
                     <dd className="text-muted-foreground">
-                        {t('storefront_profit.partner.not_applicable')}
+                        {t('storefront_profit.partner.gateway_fee_customer')}
                     </dd>
                 </div>
             )}

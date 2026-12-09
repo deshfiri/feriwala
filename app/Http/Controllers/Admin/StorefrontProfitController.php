@@ -286,6 +286,9 @@ class StorefrontProfitController extends Controller
             'payment_method' => $profit->breakdown['payment_method'] ?? null,
             'delivery_charge' => isset($profit->breakdown['delivery_charge']) ? Money::fromDecimal((string) $profit->breakdown['delivery_charge'], Currency::from($profit->currency_code))->jsonSerialize() : null,
             'cod_charge' => isset($profit->breakdown['cod_charge']) ? Money::fromDecimal((string) $profit->breakdown['cod_charge'], Currency::from($profit->currency_code))->jsonSerialize() : null,
+            'gateway_fee' => isset($profit->breakdown['gateway_fee']) ? Money::fromDecimal((string) $profit->breakdown['gateway_fee'], Currency::from($profit->currency_code))->jsonSerialize() : null,
+            'gateway_fee_percent' => $profit->breakdown['gateway_fee_percent'] ?? null,
+            'gateway_fee_payer' => $profit->breakdown['gateway_fee_payer'] ?? null,
             'formula_version' => $profit->formula_version,
             // The first credit and any top-up since.
             'released' => $profit->creditedTotal()->jsonSerialize(),

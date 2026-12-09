@@ -316,7 +316,14 @@ it('refuses, never trims, a coupon that would lose money on the sale', function 
     $coupon->forceFill(['amount_off' => Money::fromDecimal('2170', Currency::BDT)])->save();
     shopCouponRefused(shopCouponQuote(), 'too_large');
 
-    // Paid online there is no 1% charge, so a little more fits.
+    // Paid online there is no 1% charge, but the Partner carries the 3% gateway fee by default (D54), so less fits.
+    shopCouponQuote(['payment_method' => 'online'])->assertUnprocessable();
+    $coupon->forceFill(['amount_off' => Money::fromDecimal('2000', Currency::BDT)])->save();
+    shopCouponQuote(['payment_method' => 'online'])->assertOk()->assertJsonPath('data.discount.amount', '2000.00');
+
+    // When the shop has its customers cover the fee, neither charge comes off the Partner, so a little more fits.
+    $this->website->forceFill(['payment_config' => [...(array) $this->website->payment_config, 'gateway_fee' => ['customer_pays' => true]]])->save();
+    $coupon->forceFill(['amount_off' => Money::fromDecimal('2170', Currency::BDT)])->save();
     shopCouponQuote(['payment_method' => 'online'])->assertOk()->assertJsonPath('data.discount.amount', '2170.00');
 
     $coupon->forceFill(['amount_off' => Money::fromDecimal('9000', Currency::BDT)])->save();
