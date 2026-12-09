@@ -28,6 +28,7 @@ use Illuminate\Queue\Events\Looping;
 use Illuminate\Support\Facades\Date;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Event;
+use Illuminate\Support\Facades\Queue;
 use Illuminate\Support\ServiceProvider;
 use Illuminate\Validation\Rules\Password;
 use Throwable;
@@ -105,6 +106,21 @@ class AppServiceProvider extends ServiceProvider
         } catch (Throwable) {
             // No settings table yet, or the database is not reachable: mail as .env says.
         }
+
+        /*
+         * Queued mail (partner updates, storefront order emails) is sent by
+         * workers that run for days. Before each job, read the mail servers
+         * again, so one saved in Settings is used straight away rather than
+         * after the next worker restart.
+         */
+        Queue::before(function (): void {
+            try {
+                app(SettingsRepository::class)->refresh();
+                app(MailSettings::class)->apply();
+            } catch (Throwable) {
+                // Keep sending as before; the job itself decides what to do.
+            }
+        });
 
         /*
          * A refund for returned goods tells its return what happened to the
