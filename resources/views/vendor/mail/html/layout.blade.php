@@ -1,4 +1,4 @@
-{{-- Laravel's mail layout, unchanged but for the title: an email sent in a partner shop's name passes its own (D53); every other email keeps the app's name. --}}
+{{-- Laravel's mail layout, but for the title (a caller may pass its own) and Banij's accent band across the top of the card (`band`, a hex colour, from message.blade.php). --}}
 <!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Transitional//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-transitional.dtd">
 <html xmlns="http://www.w3.org/1999/xhtml" lang="{{ str_replace('_', '-', app()->getLocale()) }}">
 <head>
@@ -38,6 +38,11 @@ width: 100% !important;
 <tr>
 <td class="body" width="100%" cellpadding="0" cellspacing="0" style="border: hidden !important;">
 <table class="inner-body" align="center" width="570" cellpadding="0" cellspacing="0" role="presentation">
+@isset($band)
+<tr>
+<td class="banij-band" style="background-color: {{ $band }}; height: 6px; line-height: 6px; font-size: 0;">&nbsp;</td>
+</tr>
+@endisset
 <!-- Body content -->
 <tr>
 <td class="content-cell">

@@ -8,6 +8,7 @@ use App\Domain\Notification\Actions\ConfigureSms;
 use App\Domain\Notification\Actions\ConfigureSmsCredentials;
 use App\Domain\Notification\Actions\SendTestSms;
 use App\Domain\Notification\Actions\ToggleSmsEvent;
+use App\Domain\Notification\Enums\MailServer;
 use App\Domain\Notification\Enums\SmsEvent;
 use App\Domain\Notification\Enums\SmsStatus;
 use App\Domain\Notification\MailSettings;
@@ -110,7 +111,9 @@ class SmsController extends Controller
 
             // What one website SMS costs its owner, and Banij's SMTP server (D42).
             'website_sms_price' => app(SmsPricing::class)->perSms()->jsonSerialize(),
-            'mail' => app(MailSettings::class)->summary(),
+            'mail' => app(MailSettings::class)->summary(MailServer::Platform),
+            // The second server: what partners' storefronts send their shoppers.
+            'storefront_mail' => app(MailSettings::class)->summary(MailServer::Storefront),
 
             'can' => ['manage' => SmsSettingsPolicy::canManage($actor)],
         ]);
@@ -147,6 +150,7 @@ class SmsController extends Controller
         abort_unless(SmsSettingsPolicy::canManage($actor), 403);
 
         $validated = $request->validate([
+            'server' => ['nullable', Rule::enum(MailServer::class)],
             'enabled' => ['required', 'boolean'],
             'host' => ['required_if_accepted:enabled', 'nullable', 'string', 'max:255', 'regex:/^[A-Za-z0-9.-]+$/'],
             'port' => ['required_if_accepted:enabled', 'nullable', 'integer', 'between:1,65535'],
@@ -166,7 +170,7 @@ class SmsController extends Controller
             'password' => $validated['password'] ?? null,
             'from_address' => (string) ($validated['from_address'] ?? ''),
             'from_name' => $validated['from_name'] ?? null,
-        ]);
+        ], MailServer::tryFrom((string) ($validated['server'] ?? '')) ?? MailServer::Platform);
 
         Inertia::flash('toast', ['type' => 'success', 'message' => __('messaging.mail.saved')]);
 
@@ -180,9 +184,15 @@ class SmsController extends Controller
 
         abort_unless(SmsSettingsPolicy::canManage($actor), 403);
 
-        $validated = $request->validate(['test_email' => ['required', 'email', 'max:255']]);
+        $validated = $request->validate([
+            'test_email' => ['required', 'email', 'max:255'],
+            'server' => ['nullable', Rule::enum(MailServer::class)],
+        ]);
 
-        $error = $mail->sendTest((string) $validated['test_email']);
+        $error = $mail->sendTest(
+            (string) $validated['test_email'],
+            MailServer::tryFrom((string) ($validated['server'] ?? '')) ?? MailServer::Platform,
+        );
 
         if ($error !== null) {
             throw ValidationException::withMessages(['mail' => __('messaging.mail.test_failed', ['error' => $error])]);
@@ -273,6 +283,7 @@ class SmsController extends Controller
         abort_unless(SmsSettingsPolicy::canManage($actor), 403);
 
         $validated = $request->validate([
+            'server' => ['nullable', Rule::enum(MailServer::class)],
             'enabled' => ['required', 'boolean'],
             'provider' => ['nullable', 'string', 'max:40'],
         ]);

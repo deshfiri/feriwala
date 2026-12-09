@@ -36,11 +36,14 @@ export default function MailSettingsCard({
     canManage,
     saveForm,
     testForm,
+    server = 'platform',
 }: {
     mail: MailSettingsSummary;
     canManage: boolean;
     saveForm: FormTarget;
     testForm: FormTarget;
+    /** Which of the two servers this card sets: Banij's own, or storefronts'. */
+    server?: 'platform' | 'storefront';
 }) {
     const { t } = useTranslation();
 
@@ -74,6 +77,11 @@ export default function MailSettingsCard({
                         >
                             {({ processing, errors }) => (
                                 <>
+                                    <input
+                                        type="hidden"
+                                        name="server"
+                                        value={server}
+                                    />
                                     <FormField
                                         label={t('messaging.mail.test_to')}
                                         error={errors.test_email}
@@ -104,8 +112,16 @@ export default function MailSettingsCard({
                     )}
                 </>
             }
-            title={t('messaging.mail.title')}
-            description={t('messaging.mail.description')}
+            title={t(
+                server === 'storefront'
+                    ? 'messaging.mail.storefront_title'
+                    : 'messaging.mail.title',
+            )}
+            description={t(
+                server === 'storefront'
+                    ? 'messaging.mail.storefront_description'
+                    : 'messaging.mail.description',
+            )}
         >
             <EditForm
                 {...saveForm}
@@ -114,6 +130,7 @@ export default function MailSettingsCard({
             >
                 {({ processing, errors }) => (
                     <>
+                        <input type="hidden" name="server" value={server} />
                         <input type="hidden" name="enabled" value="0" />
                         <label className="flex items-center gap-2 text-sm">
                             <input
