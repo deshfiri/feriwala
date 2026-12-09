@@ -28,6 +28,10 @@ export type StorefrontProfitRow = {
     payment_method?: string | null;
     delivery_charge?: Money | null;
     cod_charge?: Money | null;
+    /** On an order paid online: the payment gateway fee (D54). */
+    gateway_fee?: Money | null;
+    gateway_fee_percent?: string | null;
+    gateway_fee_payer?: 'partner' | 'customer' | null;
     formula_version?: number;
     released: Money;
     reversed: Money;

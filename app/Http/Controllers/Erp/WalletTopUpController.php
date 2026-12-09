@@ -10,6 +10,7 @@ use App\Domain\Billing\Actions\SettlePayment;
 use App\Domain\Billing\Enums\PaymentStatus;
 use App\Domain\Billing\Models\Payment;
 use App\Domain\Billing\Models\PaymentLog;
+use App\Domain\Wallet\Actions\CreditSettledPayment;
 use App\Domain\Wallet\Actions\PlanWalletTopUp;
 use App\Domain\Wallet\Actions\RecordTopUpPayment;
 use App\Domain\Wallet\Models\Wallet;
@@ -83,6 +84,7 @@ class WalletTopUpController extends Controller
             // A complete billing address is required before any payment: asked
             // here when none is on file, and never again once it is.
             'payer_address' => $payerAddress->forCheckout($account, array_values($gateways->availableFor(Currency::base()))),
+
         ]);
     }
 
@@ -187,6 +189,8 @@ class WalletTopUpController extends Controller
                 'id' => $payment->public_id,
                 'reference' => $payment->reference,
                 'amount' => $payment->amount->jsonSerialize(),
+                // What reaches the wallet: the amount asked for (D54).
+                'credited' => CreditSettledPayment::creditedAmount($payment)->jsonSerialize(),
                 'gateway' => $payment->gateway,
                 'state' => $this->resultState($payment, in_array($claimed, self::OUTCOMES, true) ? $claimed : null),
                 'paid_at' => $payment->completed_at?->toIso8601String(),

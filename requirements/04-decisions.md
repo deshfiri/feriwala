@@ -2516,3 +2516,39 @@ by default, guests on a filter.
   count as registered from when they were first recorded; nobody is verified by the migration. Storefronts
   (1.4.7) register their existing accounts in Banij (`storefront:sync-customers`) and repair their own order
   contacts.
+
+## D54 — Payment gateway fee on storefront online orders and Banij Hub top-ups (2026-12-09) — **amends D41**
+
+Approved by the owner on 2026-12-09. Banij's payment gateway costs money; from now on that cost is
+charged as a **payment gateway fee**, a percentage of what is paid through Banij's gateway, instead of
+Banij silently absorbing it (D41's "gateway fees are recorded, not deducted").
+
+- **Rate**: one percentage, default **3%**, set by the administrator in Admin → Settings → Payments
+  (`payment.gateway_fee_percent`, 0–20%, exact to the paisa through bcmath, D26).
+- **Storefront orders paid online** carry the gateway fee **instead of** the 1% cash-on-delivery charge
+  (D40, amended 2026-12-03). The COD charge stays on cash-on-delivery orders only. An online order never
+  shows or carries a COD charge.
+- **Who pays, per storefront** (`websites.payment_config.gateway_fee.customer_pays`), chosen by the
+  partner, **default OFF**:
+  - **OFF — partner pays.** The customer pays the order total; the fee (rate × the kept goods +
+    delivery + tax) is taken from the partner's settlement and added to Banij's receivable, exactly as
+    the COD charge is on a COD order.
+  - **ON — customer pays.** The fee (rate × the order total) is added to what the customer pays. It is
+    part of the total the storefront shows and is **never shown as a separate line** at checkout; on the
+    payment it is a `GatewayCharge` allocation, on the order `orders.payment_fee`, and it is Banij's, not
+    the partner's profit.
+- **Frozen per order**: the rate and who pays are written on the order when it is placed
+  (`payment_fee_percent`, `payment_fee_payer`), so a later change of rate or switch never rewrites an order
+  already placed. Orders placed before this decision carry neither and settle exactly as before. Profit
+  formula version **3**.
+- **A partner's own gateway (D36)**: the gateway is the partner's, so Banij takes no fee from the
+  partner; a fee the customer paid stays with the partner.
+- **Amendments**: products and prices cannot be amended on an order whose customer paid the fee (it would
+  leave the fee out of step with the total); customer and address edits still work.
+- **Banij Hub balance top-ups** (`payment.topup_gateway_fee_partner_pays`), chosen by the administrator
+  only, **default ON**:
+  - **ON — partner pays.** The fee is added on top of the requested amount; the partner pays both; the
+    **requested amount** is credited (`WalletDeposit` + `GatewayCharge` allocations).
+  - **OFF — Banij pays.** The partner pays and is credited the requested amount; Banij absorbs the fee as
+    a benefit.
+- The storefront setting and the top-up setting are independent.

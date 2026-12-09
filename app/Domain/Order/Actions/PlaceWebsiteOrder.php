@@ -252,6 +252,8 @@ class PlaceWebsiteOrder
             $submission->sellerDiscount,
             $submission->deliveryLocation,
             WebsiteCouponClaim::from($submission->couponCode, $submission->paymentMethod, $submission->customer->mobile, lock: true),
+            // Online: the gateway fee's terms frozen on it, and in the total when the customer covers it (D54).
+            $submission->paymentMethod,
         );
 
         if (! $quote->isDeliveryPriced()) {
@@ -424,6 +426,12 @@ class PlaceWebsiteOrder
             'tax' => $quote->tax->addedTotal(),
             'tax_included' => $quote->tax->includedTotal(),
             'cod_fee' => Money::zero($quote->currency),
+            // The payment gateway fee's terms, frozen now (D54): what the
+            // customer paid for it (zero unless they cover it), its rate and
+            // who covers it. Null on cash on delivery.
+            'payment_fee' => $quote->paymentFee ?? Money::zero($quote->currency),
+            'payment_fee_percent' => $quote->paymentFeePercent,
+            'payment_fee_payer' => $quote->paymentFeePayer,
             'total' => $quote->total,
             'customer_note' => $note === '' ? null : $note,
             'placed_at' => CarbonImmutable::now(),

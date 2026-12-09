@@ -5,6 +5,7 @@ namespace App\Domain\Order\Queries;
 use App\Domain\Billing\DeliveryWeightSettings;
 use App\Domain\Billing\Exceptions\DeliveryChargeRefused;
 use App\Domain\Billing\OrderDeliveryCharges;
+use App\Domain\Billing\PaymentGatewayFee;
 use App\Domain\Catalog\Enums\SalesChannel;
 use App\Domain\Catalog\Models\Product;
 use App\Domain\Catalog\Models\ProductVariant;
@@ -69,7 +70,7 @@ class PriceWebsiteOrder
      *
      * @throws WebsiteOrderRefused
      */
-    public function quote(Website $website, array $items, ?CarbonImmutable $at = null, ?Money $discount = null, BdLocation|AddressArea|null $deliveryLocation = null, ?WebsiteCouponClaim $coupon = null): WebsiteOrderQuote
+    public function quote(Website $website, array $items, ?CarbonImmutable $at = null, ?Money $discount = null, BdLocation|AddressArea|null $deliveryLocation = null, ?WebsiteCouponClaim $coupon = null, ?string $paymentMethod = null): WebsiteOrderQuote
     {
         $at ??= CarbonImmutable::now();
         $currency = Currency::tryFrom($website->currency_code) ?? Currency::BDT;
@@ -155,6 +156,16 @@ class PriceWebsiteOrder
 
         if ($coupon !== null) {
             $this->coupons->assertAffordable($website, $coupon, $quote);
+        }
+
+        /*
+         * Paid online, the order carries the payment gateway fee instead of the
+         * cash-on-delivery charge (D54): its rate and payer are frozen on the
+         * quote, and when this storefront has its customers cover it, it is in
+         * the total they pay. Cash on delivery (or no method yet) carries none.
+         */
+        if ($paymentMethod !== null && $paymentMethod !== 'cod') {
+            $quote = $quote->withPaymentFee(app(PaymentGatewayFee::class)->percent(), PaymentGatewayFee::customerPays($website));
         }
 
         return $quote;

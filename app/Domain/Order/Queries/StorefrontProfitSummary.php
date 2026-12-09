@@ -80,6 +80,10 @@ class StorefrontProfitSummary
                 'cost' => $money($breakdown['calculated_wholesale_price_total'] ?? null),
                 'cod_charge' => $money($breakdown['cod_charge'] ?? '0'),
                 'cod_charge_percent' => (string) ($breakdown['cod_charge_percent'] ?? '0'),
+                // Online orders carry the payment gateway fee instead (D54).
+                'gateway_fee' => $money($breakdown['gateway_fee'] ?? '0'),
+                'gateway_fee_percent' => isset($breakdown['gateway_fee_percent']) ? (string) $breakdown['gateway_fee_percent'] : null,
+                'gateway_fee_payer' => isset($breakdown['gateway_fee_payer']) ? (string) $breakdown['gateway_fee_payer'] : null,
                 'formula_version' => $profit->formula_version,
             ],
         ];

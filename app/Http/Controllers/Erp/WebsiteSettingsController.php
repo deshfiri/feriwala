@@ -6,6 +6,7 @@ use App\Concerns\ResolvesBusinessAccount;
 use App\Concerns\ScopesWebsiteRoutes;
 use App\Domain\Audit\Actions\RecordAuditLog;
 use App\Domain\Audit\Data\AuditEntry;
+use App\Domain\Billing\PaymentGatewayFee;
 use App\Domain\Billing\StorefrontPaymentHub;
 use App\Domain\Notification\Website\WebsiteNotificationSettings;
 use App\Domain\Order\WebsiteCheckoutRules;
@@ -92,6 +93,12 @@ class WebsiteSettingsController extends Controller
             'online_payment' => [
                 'enabled' => app(StorefrontPaymentHub::class)->onlineEnabledFor($record),
                 'available' => app(WebsiteCheckoutRules::class)->canTakeOnline(Currency::BDT),
+            ],
+            // Who covers the payment gateway fee on online orders (D54), and its rate.
+            'gateway_fee' => [
+                'customer_pays' => PaymentGatewayFee::customerPays($record),
+                'percent' => app(PaymentGatewayFee::class)->percent(),
+                'example' => app(PaymentGatewayFee::class)->examples()['order'],
             ],
             // The customer's SMS code at checkout: this shop's own choice, and
             // whether the platform's policy overrides it.
@@ -229,6 +236,50 @@ class WebsiteSettingsController extends Controller
         }
 
         Inertia::flash('toast', ['type' => 'success', 'message' => __('payment_hub.website.saved')]);
+
+        return $this->toSection($request, 'websites.settings.edit', $record->public_id);
+    }
+
+    /**
+     * Who covers the payment gateway fee on this storefront's online orders
+     * (D54): off — the Partner, from the order's settlement (the default); on
+     * — the customer, inside the total they pay. The Partner's own choice.
+     */
+    public function updateGatewayFee(Request $request, string $website): RedirectResponse
+    {
+        $record = $this->websiteFor($request, $website);
+
+        Gate::authorize('manage', $record);
+
+        $validated = $request->validate([
+            'customer_pays' => ['required', 'boolean'],
+        ]);
+
+        if ($record->status->isTerminal()) {
+            throw ValidationException::withMessages(['website' => __('website.refused.not_editable')]);
+        }
+
+        $customerPays = (bool) $validated['customer_pays'];
+        $before = PaymentGatewayFee::customerPays($record);
+        $config = $record->payment_config;
+        $config['gateway_fee'] = ['customer_pays' => $customerPays];
+
+        $record->forceFill(['payment_config' => $config])->save();
+
+        if ($before !== $customerPays) {
+            app(RecordAuditLog::class)->handle(new AuditEntry(
+                action: 'website.gateway_fee_payer_changed',
+                actorId: $this->person($request)->id,
+                auditableType: Website::class,
+                auditableId: $record->id,
+                before: ['customer_pays' => $before],
+                after: ['customer_pays' => $customerPays],
+                accountId: $record->business_account_id,
+                module: 'website',
+            ));
+        }
+
+        Inertia::flash('toast', ['type' => 'success', 'message' => __('payments.gateway_fee.website_saved')]);
 
         return $this->toSection($request, 'websites.settings.edit', $record->public_id);
     }

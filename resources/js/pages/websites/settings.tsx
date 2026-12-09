@@ -22,6 +22,7 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Spinner } from '@/components/ui/spinner';
+import type { Money } from '@/lib/money';
 import { useTranslation } from '@/hooks/use-translation';
 import { cn } from '@/lib/utils';
 import { SETTINGS_SECTIONS, useSection } from '@/lib/website-sections';
@@ -60,6 +61,17 @@ type Props = {
         /** Banij can take an online payment at all right now. */
         available: boolean;
     };
+    /** Who covers the payment gateway fee on online orders (D54), and its rate. */
+    gateway_fee?: {
+        customer_pays: boolean;
+        percent: string;
+        /** A ৳1,000 order both ways, worked out by the server at the current rate. */
+        example: {
+            amount: Money;
+            partner_pays: { customer: Money; partner: Money };
+            customer_pays: { customer: Money; partner: Money };
+        };
+    };
     sms_verification: {
         enabled: boolean;
         locked: boolean;
@@ -91,6 +103,7 @@ export default function WebsiteSettings({
     slide_size: slideSize = { width: 1280, height: 400 },
     customer_notifications: notifications,
     online_payment: onlinePayment,
+    gateway_fee: gatewayFee,
     sms_verification: smsVerification,
     home,
     home_product_matches: homeProductMatches,
@@ -724,6 +737,124 @@ export default function WebsiteSettings({
                                             <InputError
                                                 message={
                                                     errors.enabled ??
+                                                    errors.website
+                                                }
+                                            />
+                                            <Button
+                                                type="submit"
+                                                size="sm"
+                                                disabled={processing}
+                                            >
+                                                {processing && <Spinner />}
+                                                {t('website.settings.save')}
+                                            </Button>
+                                        </>
+                                    )}
+                                </EditForm>
+                            </EditCard>
+                        )}
+
+                        {gatewayFee && (
+                            // The Partner's own choice (D54): an administrator sees it, never sets it.
+                            <EditCard
+                                canEdit={!admin}
+                                summary={[
+                                    {
+                                        label: t(
+                                            'payments.gateway_fee.website_label',
+                                        ),
+                                        value: t(
+                                            gatewayFee.customer_pays
+                                                ? 'payments.gateway_fee.website_on'
+                                                : 'payments.gateway_fee.website_off',
+                                            { percent: gatewayFee.percent },
+                                        ),
+                                        wide: true,
+                                    },
+                                ]}
+                                title={t('payments.gateway_fee.website_title')}
+                                description={t(
+                                    'payments.gateway_fee.website_description',
+                                    { percent: gatewayFee.percent },
+                                )}
+                            >
+                                <EditForm
+                                    {...WebsiteSettingsController.updateGatewayFee.form(
+                                        website.id,
+                                    )}
+                                    options={{ preserveScroll: true }}
+                                    className="space-y-3"
+                                >
+                                    {({ processing, errors }) => (
+                                        <>
+                                            {/* Two choices, each with what it means on a real order (D54). */}
+                                            <fieldset className="grid gap-2 sm:grid-cols-2">
+                                                <legend className="sr-only">
+                                                    {t(
+                                                        'payments.gateway_fee.website_label',
+                                                    )}
+                                                </legend>
+                                                {(
+                                                    [
+                                                        ['0', 'partner_pays'],
+                                                        ['1', 'customer_pays'],
+                                                    ] as const
+                                                ).map(([value, key]) => (
+                                                    <label
+                                                        key={value}
+                                                        className="has-[:checked]:border-brand has-[:checked]:bg-brand-subtle flex cursor-pointer items-start gap-2 rounded-lg border px-3 py-2.5 text-sm transition-colors"
+                                                    >
+                                                        <input
+                                                            type="radio"
+                                                            name="customer_pays"
+                                                            value={value}
+                                                            defaultChecked={
+                                                                (value ===
+                                                                    '1') ===
+                                                                gatewayFee.customer_pays
+                                                            }
+                                                            className="mt-0.5"
+                                                        />
+                                                        <span>
+                                                            <span className="block font-medium">
+                                                                {t(
+                                                                    `payments.gateway_fee.website_${key}`,
+                                                                )}
+                                                            </span>
+                                                            <span className="text-muted-foreground block text-xs">
+                                                                {t(
+                                                                    `payments.gateway_fee.website_${key}_help`,
+                                                                    {
+                                                                        percent:
+                                                                            gatewayFee.percent,
+                                                                        amount: gatewayFee
+                                                                            .example
+                                                                            .amount
+                                                                            .formatted,
+                                                                        customer:
+                                                                            gatewayFee
+                                                                                .example[
+                                                                                key
+                                                                            ]
+                                                                                .customer
+                                                                                .formatted,
+                                                                        partner:
+                                                                            gatewayFee
+                                                                                .example[
+                                                                                key
+                                                                            ]
+                                                                                .partner
+                                                                                .formatted,
+                                                                    },
+                                                                )}
+                                                            </span>
+                                                        </span>
+                                                    </label>
+                                                ))}
+                                            </fieldset>
+                                            <InputError
+                                                message={
+                                                    errors.customer_pays ??
                                                     errors.website
                                                 }
                                             />

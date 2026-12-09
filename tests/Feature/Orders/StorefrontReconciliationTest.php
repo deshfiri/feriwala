@@ -277,7 +277,8 @@ describe('historical Partner profit', function () {
 
         reconcileRun();
 
-        expect(reconcileCredited($account))->toBe('2200.00');
+        // Less the 3% gateway fee on ৳5,200 the Partner carries by default (D54).
+        expect(reconcileCredited($account))->toBe('2044.00');
     });
 
     it('reports a Partner-gateway order and never credits it', function () {

@@ -83,12 +83,77 @@ describe('storefront profit card', () => {
             />,
         );
 
+        // Online, never a COD line at all (D54).
+        const breakdown = document.querySelector(
+            '[data-test="profit-breakdown"]',
+        )!;
+        expect(breakdown.textContent).not.toContain(
+            'storefront_profit.partner.fields.cod_charge',
+        );
+        expect(breakdown.textContent).not.toContain('−৳0.00');
+    });
+
+    it('takes the payment gateway fee off an online order the Partner covers it on (D54)', () => {
+        render(
+            <StorefrontProfitCard
+                profit={{
+                    ...base,
+                    profit: money('367.60'),
+                    payment_method: 'online',
+                    breakdown: {
+                        selling: money('1000.00'),
+                        delivery: money('80.00'),
+                        customer_collection: money('1080.00'),
+                        cost: money('600.00'),
+                        cod_charge: money('0.00'),
+                        cod_charge_percent: '0',
+                        gateway_fee: money('32.40'),
+                        gateway_fee_percent: '3.00',
+                        gateway_fee_payer: 'partner',
+                        formula_version: 3,
+                    },
+                }}
+            />,
+        );
+
         const breakdown = document.querySelector(
             '[data-test="profit-breakdown"]',
         )!;
         expect(breakdown.textContent).toContain(
-            'storefront_profit.partner.not_applicable',
+            'storefront_profit.partner.fields.gateway_fee_of',
         );
-        expect(breakdown.textContent).not.toContain('−৳0.00');
+        expect(breakdown.textContent).toContain('−৳32.40');
+        expect(breakdown.textContent).not.toContain(
+            'storefront_profit.partner.fields.cod_charge',
+        );
+    });
+
+    it('says the customer paid the fee when they covered it', () => {
+        render(
+            <StorefrontProfitCard
+                profit={{
+                    ...base,
+                    profit: money('400.00'),
+                    payment_method: 'online',
+                    breakdown: {
+                        selling: money('1000.00'),
+                        delivery: money('80.00'),
+                        customer_collection: money('1080.00'),
+                        cost: money('600.00'),
+                        cod_charge: money('0.00'),
+                        cod_charge_percent: '0',
+                        gateway_fee: money('0.00'),
+                        gateway_fee_percent: '3.00',
+                        gateway_fee_payer: 'customer',
+                        formula_version: 3,
+                    },
+                }}
+            />,
+        );
+
+        expect(
+            document.querySelector('[data-test="profit-breakdown"]')!
+                .textContent,
+        ).toContain('storefront_profit.partner.gateway_fee_customer');
     });
 });

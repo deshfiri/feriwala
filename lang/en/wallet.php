@@ -138,6 +138,7 @@ return [
     ],
 
     'top_up' => [
+        'gateway_fee_line' => 'Payment gateway fee (:percent%)',
         'title' => 'Top up your wallet',
         'description' => 'Add money to your wallet. Your account keeps what it is required to hold; the rest is yours to spend.',
         'platform_credit_note' => 'Money you top up is platform credit: you can spend it inside Banij on products, orders and fees, but it cannot be withdrawn.',

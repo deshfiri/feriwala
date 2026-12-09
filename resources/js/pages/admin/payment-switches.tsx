@@ -9,6 +9,9 @@ import {
 } from 'lucide-react';
 import { useState } from 'react';
 import PaymentGatewayController from '@/actions/App/Http/Controllers/Admin/PaymentGatewayController';
+import PaymentGatewayFeeController from '@/actions/App/Http/Controllers/Admin/PaymentGatewayFeeController';
+import GatewayFeeCard from '@/components/payment/gateway-fee-card';
+import type { GatewayFeeSettings } from '@/components/payment/gateway-fee-card';
 import StorefrontPaymentHubController from '@/actions/App/Http/Controllers/Admin/StorefrontPaymentHubController';
 import SubmitButton from '@/components/forms/submit-button';
 import GatewayName from '@/components/gateway-name';
@@ -71,6 +74,8 @@ type Props = {
     default_gateway?: string | null;
     /** The partner storefront payment hub (D41). */
     storefront_hub?: StorefrontPaymentHub;
+    /** The payment gateway fee (D54): its rate and who covers it on top-ups. */
+    gateway_fee?: GatewayFeeSettings;
 };
 
 /**
@@ -114,6 +119,7 @@ export default function PaymentSwitches({
     default_gateway: defaultGateway = null,
     modes = ['sandbox', 'live'],
     storefront_hub: storefrontHub,
+    gateway_fee: gatewayFee,
 }: Props) {
     const { t } = useTranslation();
     const confirm = useConfirm();
@@ -296,6 +302,14 @@ export default function PaymentSwitches({
                     chosen={defaultGateway}
                     canManage={can.manage}
                 />
+
+                {gatewayFee && (
+                    <GatewayFeeCard
+                        fee={gatewayFee}
+                        canManage={can.manage}
+                        form={PaymentGatewayFeeController.update.form()}
+                    />
+                )}
 
                 {storefrontHub && (
                     <StorefrontPaymentHubCard
