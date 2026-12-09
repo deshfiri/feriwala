@@ -48,6 +48,11 @@ const itemClasses = cn(
  * colour, so it reads at a glance while scanning a long sidebar. The text is
  * bolder as well, so colour is not the only carrier of "current".
  */
+/*
+ * Every sidebar label, top level and nested, is shown with each word
+ * capitalised ("Support Tickets"). Done in CSS, so the same lines read
+ * normally where else they appear, and Bangla (which has no case) is untouched.
+ */
 const activeItemClasses = cn(
     'data-[active=true]:bg-nav-active data-[active=true]:text-nav-active-foreground data-[active=true]:[&>svg]:text-nav-active-foreground data-[active=true]:hover:bg-nav-active data-[active=true]:hover:text-nav-active-foreground relative data-[active=true]:font-semibold',
 );
@@ -92,7 +97,7 @@ function NavLink({
                     aria-current={isActive ? 'page' : undefined}
                 >
                     {item.icon && <item.icon aria-hidden="true" />}
-                    <span>{item.title}</span>
+                    <span className="capitalize">{item.title}</span>
                     {item.badge && <NavBadgePill badge={item.badge} />}
                 </Link>
             </SidebarMenuButton>
@@ -135,7 +140,7 @@ function NavBranch({
                         tooltip={{ children: item.title }}
                     >
                         {item.icon && <item.icon aria-hidden="true" />}
-                        <span>{item.title}</span>
+                        <span className="capitalize">{item.title}</span>
                         {item.badge && <NavBadgePill badge={item.badge} />}
                         <ChevronRight
                             aria-hidden="true"
@@ -168,7 +173,9 @@ function NavBranch({
                                                 childActive ? 'page' : undefined
                                             }
                                         >
-                                            <span>{child.title}</span>
+                                            <span className="capitalize">
+                                                {child.title}
+                                            </span>
                                             {child.badge && (
                                                 <NavBadgePill
                                                     badge={child.badge}

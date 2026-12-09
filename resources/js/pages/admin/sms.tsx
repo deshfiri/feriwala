@@ -4,7 +4,10 @@ import { useState } from 'react';
 import SmsController from '@/actions/App/Http/Controllers/Admin/SmsController';
 import InputError from '@/components/input-error';
 import MailSettingsCard from '@/components/messaging/mail-settings-card';
-import type { MailSettingsSummary } from '@/components/messaging/mail-settings-card';
+import type {
+    MailDelivery,
+    MailSettingsSummary,
+} from '@/components/messaging/mail-settings-card';
 import SmsPriceCard from '@/components/messaging/sms-price-card';
 import type { Money } from '@/lib/money';
 import PageContainer from '@/components/page-container';
@@ -67,6 +70,8 @@ type Props = {
     mail?: MailSettingsSummary;
     /** The storefronts' SMTP server, for what shops send their shoppers. */
     storefront_mail?: MailSettingsSummary;
+    /** Whether each server's mail actually reaches anybody right now. */
+    mail_delivery?: { platform: MailDelivery; storefront: MailDelivery };
     can: { manage: boolean };
 };
 
@@ -86,6 +91,7 @@ export default function AdminSms({
     website_sms_price: websiteSmsPrice,
     mail,
     storefront_mail,
+    mail_delivery,
     can,
 }: Props) {
     const { t, locale } = useTranslation();
@@ -158,6 +164,7 @@ export default function AdminSms({
                 {mail && (
                     <MailSettingsCard
                         mail={mail}
+                        delivery={mail_delivery?.platform}
                         canManage={can.manage}
                         saveForm={SmsController.updateMail.form()}
                         testForm={SmsController.testMail.form()}
@@ -168,6 +175,7 @@ export default function AdminSms({
                     <MailSettingsCard
                         server="storefront"
                         mail={storefront_mail}
+                        delivery={mail_delivery?.storefront}
                         canManage={can.manage}
                         saveForm={SmsController.updateMail.form()}
                         testForm={SmsController.testMail.form()}

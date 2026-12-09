@@ -132,6 +132,8 @@ class HandleInertiaRequests extends Middleware
         // Whether customers hear about their own payments is its own decision,
         // and its own permission (§30).
         [PermissionModule::Sms, PermissionAction::View],
+        // Admin → Partner updates: news Banij sends its partners by email, SMS and the bell.
+        [PermissionModule::Notification, PermissionAction::View],
 
         // Account wallets and their ledgers (§23, §33.7). Separate from
         // `payment.view`: reconciling what a gateway sent and reading what a
