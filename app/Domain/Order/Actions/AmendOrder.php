@@ -339,6 +339,12 @@ class AmendOrder
             throw OrderRevisionRefused::because('items_unsupported', 'lines');
         }
 
+        // The customer paid the payment gateway fee on this total (D54): changing
+        // what the order costs would leave the fee out of step with it.
+        if ($order->payment_fee->isPositive()) {
+            throw OrderRevisionRefused::because('gateway_fee', 'lines');
+        }
+
         $payment = $order->payment;
 
         if ($payment?->isPartnerOwned() === true
@@ -874,6 +880,7 @@ class AmendOrder
                 'delivery_charge' => $totals['delivery']->jsonSerialize(),
                 // 1% of the customer's payment on a cash-on-delivery order (D40).
                 'cod_charge' => $totals['cod_charge']->jsonSerialize(),
+                'gateway_fee' => $totals['gateway_fee']->jsonSerialize(),
                 'partner_profit' => $totals['profit']?->jsonSerialize(),
                 'banij_receivable' => $totals['banij_receivable']?->jsonSerialize(),
                 'unproven' => $totals['profit'] === null,

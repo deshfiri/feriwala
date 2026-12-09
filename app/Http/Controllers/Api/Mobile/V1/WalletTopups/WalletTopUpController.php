@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Api\Mobile\V1\WalletTopups;
 
 use App\Concerns\ResolvesBusinessAccount;
 use App\Domain\Billing\Actions\CollectPayerAddress;
+use App\Domain\Billing\PaymentGatewayFee;
 use App\Domain\Wallet\Actions\ExportWalletStatement;
 use App\Domain\Wallet\Actions\PlanWalletTopUp;
 use App\Domain\Wallet\Actions\StartWalletTopUp;
@@ -60,6 +61,12 @@ class WalletTopUpController extends MobileController
                 'conversion_notice' => $gateways->conversionNotice($gateway, Currency::base()),
             ], $gateways->availableFor(Currency::base())),
             'payer_address' => $payerAddress->forCheckout($this->businessAccountFor($request), array_values($gateways->availableFor(Currency::base()))),
+            // Who covers the payment gateway fee, and at what rate (D54): when the
+            // partner does, it is added on top and the amount asked for is credited.
+            'gateway_fee' => [
+                'percent' => app(PaymentGatewayFee::class)->percent(),
+                'partner_pays' => app(PaymentGatewayFee::class)->topUpPartnerPays(),
+            ],
         ]);
     }
 

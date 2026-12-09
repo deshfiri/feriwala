@@ -1144,6 +1144,7 @@ return [
             'closed' => 'This order is closed and cannot be edited. Place a replacement order instead.',
             'items_unsupported' => 'Lines and prices can be edited only on a Storefront order.',
             'partner_gateway' => 'This order was paid through the Partner\'s own gateway, so its amounts cannot be changed here (D36).',
+            'gateway_fee' => 'The customer paid the payment gateway fee on this order\'s total, so its products and prices cannot be changed here. Cancel it and place a new order instead.',
             'quantity_invalid' => 'Every line needs a quantity of at least 1.',
             'line_unknown' => 'A line is not part of this order any more. Reload the page and try again.',
             'no_lines' => 'An order needs at least one line. Cancel the order instead.',

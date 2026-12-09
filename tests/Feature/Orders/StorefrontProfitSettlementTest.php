@@ -3,12 +3,14 @@
 use App\Domain\Access\Enums\PlatformRole;
 use App\Domain\Account\Enums\AccountType;
 use App\Domain\Account\Models\BusinessAccount;
+use App\Domain\Billing\Enums\AllocationType;
 use App\Domain\Billing\Enums\FeeType;
 use App\Domain\Billing\Enums\GatewayOwnership;
 use App\Domain\Billing\Enums\PaymentStatus;
 use App\Domain\Billing\Models\FeeRule;
 use App\Domain\Billing\Models\PartnerGatewayConfiguration;
 use App\Domain\Billing\Models\PartnerGatewayConfigurationVersion;
+use App\Domain\Billing\PaymentGatewayFee;
 use App\Domain\Catalog\Actions\ResolveWholesalePricing;
 use App\Domain\Catalog\Actions\SetPriceTiers;
 use App\Domain\Catalog\Enums\WholesalePricingMethod;
@@ -27,6 +29,7 @@ use App\Domain\Order\Enums\OrderDeliveryStatus;
 use App\Domain\Order\Enums\OrderPaymentState;
 use App\Domain\Order\Enums\OrderStatusChangeSource;
 use App\Domain\Order\Enums\StorefrontProfitStatus;
+use App\Domain\Order\Exceptions\WebsiteOrderRefused;
 use App\Domain\Order\Models\Order;
 use App\Domain\Order\Models\OrderItem;
 use App\Domain\Order\Models\PartnerStorefrontProfit;
@@ -56,6 +59,7 @@ use App\Support\Money\Money;
 use App\Support\StatusHistory\StatusChange;
 use Carbon\CarbonImmutable;
 use Database\Seeders\RolesAndPermissionsSeeder;
+use Illuminate\Database\QueryException;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Notification;
@@ -324,18 +328,20 @@ describe('who earns, and how much', function () {
         $delivered = CarbonImmutable::parse('2026-11-01 10:00:00');
         storefrontProfitDeliver($order, $delivered);
 
-        // Paid online: no 1% cash-on-delivery charge (D40), and nothing credited before delivery + 24 h.
+        // Paid online: no 1% cash-on-delivery charge (D40) but the 3% gateway fee on ৳5,200,
+        // which the Partner carries by default (D54); nothing credited before delivery + 24 h.
         expect(storefrontProfitOf($order)->status)->toBe(StorefrontProfitStatus::Holding)
             ->and(storefrontProfitOf($order)->breakdown['cod_charge'] ?? null)->toBe('0.00')
+            ->and(storefrontProfitOf($order)->breakdown['gateway_fee'] ?? null)->toBe('156.00')
             ->and(storefrontProfitOf($order)->breakdown['payment_method'] ?? null)->toBe('online');
 
         storefrontProfitSweep($delivered->addHours(24));
 
-        expect(storefrontProfitCredited($account))->toBe('2200.00');
+        expect(storefrontProfitCredited($account))->toBe('2044.00');
 
         // The settlement job running again credits nothing twice.
         storefrontProfitSweep($delivered->addHours(25));
-        expect(storefrontProfitCredited($account))->toBe('2200.00');
+        expect(storefrontProfitCredited($account))->toBe('2044.00');
     });
 
     it('credits a Conditional Partner selling their own stock on cash on delivery: selling price less the FIFO purchase cost', function () {
@@ -367,7 +373,8 @@ describe('who earns, and how much', function () {
         storefrontProfitDeliver($order, $delivered);
         storefrontProfitSweep($delivered->addHours(24));
 
-        expect(storefrontProfitCredited($account))->toBe('700.00');
+        // ৳700 less the 3% gateway fee on the ৳2,200 the customer paid (D54).
+        expect(storefrontProfitCredited($account))->toBe('634.00');
     });
 
     it('takes the oldest purchase lots first and keeps each lot\'s exact cost', function () {
@@ -1204,7 +1211,7 @@ describe('the 1% cash-on-delivery charge', function () {
 
         $profit = storefrontProfitOf($order);
         expect($profit->status)->toBe(StorefrontProfitStatus::Holding)
-            ->and($profit->formula_version)->toBe(2)
+            ->and($profit->formula_version)->toBe(3)
             ->and($profit->breakdown['payment_method'])->toBe('cod')
             ->and($profit->breakdown['customer_collection'])->toBe('1080.00')
             ->and($profit->breakdown['cod_charge'])->toBe('10.80')
@@ -1230,19 +1237,23 @@ describe('the 1% cash-on-delivery charge', function () {
             ->and(WalletTransaction::query()->where('idempotency_key', 'partner-storefront-profit:'.$order->public_id)->count())->toBe(1);
     });
 
-    it('takes no COD charge off an order paid online', function () {
+    it('takes no COD charge off an order paid online: the payment gateway fee instead (D54)', function () {
         [$account, $order] = codChargeOrder('online');
         storefrontProfitPay($order);
         $delivered = CarbonImmutable::parse('2026-11-01 10:00:00');
         storefrontProfitDeliver($order, $delivered);
 
+        // The Partner covers it by default: 3% of the ৳1,080 the customer paid.
         $profit = storefrontProfitOf($order);
         expect($profit->breakdown['payment_method'])->toBe('online')
             ->and($profit->breakdown['cod_charge'])->toBe('0.00')
-            ->and($profit->profit_amount->toDecimal())->toBe('400.00');
+            ->and($profit->breakdown['gateway_fee'])->toBe('32.40')
+            ->and($profit->breakdown['gateway_fee_payer'])->toBe('partner')
+            ->and($profit->breakdown['banij_receivable'])->toBe('712.40')
+            ->and($profit->profit_amount->toDecimal())->toBe('367.60');
 
         storefrontProfitSweep($delivered->addHours(24));
-        expect(storefrontProfitCredited($account))->toBe('400.00');
+        expect(storefrontProfitCredited($account))->toBe('367.60');
     });
 
     it('works out the charge on the calculator alone: 1% of selling plus delivery, nothing online', function () {
@@ -1310,5 +1321,114 @@ describe('the 1% cash-on-delivery charge', function () {
 
         $this->actingAs($other->owner)->get(route('wallet.show'))
             ->assertInertia(fn ($page) => $page->where('storefront_profits.data', []));
+    });
+});
+
+describe('the payment gateway fee (D54)', function () {
+    /**
+     * A ৳1,000 product with ৳80 delivery, the Partner's own unit bought at ৳600,
+     * on a storefront whose customers do (or do not) cover the gateway fee.
+     */
+    function gatewayFeeOrder(string $method, bool $customerPays, string $grandTotal): array
+    {
+        FeeRule::query()->where('fee_type', FeeType::WebsiteDelivery->value)->delete();
+        websiteTestFee(FeeType::WebsiteDelivery, 8000);
+        [$account, $website] = storefrontProfitPartner(AccountType::Conditional, '1000.00');
+        storefrontProfitPurchase($account, test()->product, 1, '600.00');
+        $website->forceFill(['payment_config' => [...(array) $website->payment_config, 'gateway_fee' => ['customer_pays' => $customerPays]]])->save();
+
+        $money = fn (string $amount) => Money::fromDecimal($amount, Currency::BDT);
+        $address = ['line1' => 'House 12', 'city' => 'Dhaka', 'country' => 'BD'];
+        [$order] = app(PlaceWebsiteOrder::class)->handle($website->refresh(), new WebsiteOrderSubmission(
+            deliveryLocation: deliveryTestLocation(), reference: 'SF-GF-'.Str::upper(Str::random(6)), idempotencyKey: (string) Str::uuid(),
+            customer: new WebsiteCustomerDetails(name: 'Ayesha Rahman', mobile: '+88017'.random_int(10000000, 99999999)),
+            shippingAddress: $address, billingAddress: $address,
+            items: [['sku' => test()->product->sku, 'quantity' => 1]], claimedUnitPrices: [$money('1000.00')],
+            claimedTotals: ['subtotal' => $money('1000.00'), 'discount' => $money('0.00'), 'shipping' => $money('80.00'), 'tax' => $money('0.00'), 'grand_total' => $money($grandTotal)],
+            paymentMethod: $method,
+        ));
+
+        return [$account, $order->refresh()];
+    }
+
+    it('adds the fee to what the customer pays when the storefront has them cover it, and leaves the Partner\'s profit whole', function () {
+        [$account, $order] = gatewayFeeOrder('online', true, '1112.40');
+
+        // In the total, never as a line the customer sees; on the payment as the gateway charge.
+        expect($order->total->toDecimal())->toBe('1112.40')
+            ->and($order->payment_fee->toDecimal())->toBe('32.40')
+            ->and($order->payment_fee_payer)->toBe('customer')
+            ->and($order->payment_fee_percent)->toBe('3.00')
+            ->and($order->payment->amount->toDecimal())->toBe('1112.40')
+            ->and($order->payment->allocations()->where('type', AllocationType::GatewayCharge->value)->sole()->amount->toDecimal())->toBe('32.40');
+
+        storefrontProfitPay($order);
+        $delivered = CarbonImmutable::parse('2026-11-01 10:00:00');
+        storefrontProfitDeliver($order, $delivered);
+
+        $profit = storefrontProfitOf($order);
+        expect($profit->breakdown['gateway_fee'])->toBe('0.00')
+            ->and($profit->breakdown['customer_gateway_fee'])->toBe('32.40')
+            ->and($profit->breakdown['gateway_fee_payer'])->toBe('customer')
+            ->and($profit->breakdown['banij_receivable'])->toBe('712.40')
+            ->and($profit->profit_amount->toDecimal())->toBe('400.00');
+
+        storefrontProfitSweep($delivered->addHours(24));
+        expect(storefrontProfitCredited($account))->toBe('400.00');
+    });
+
+    it('refuses an online order whose claimed total leaves out the fee the customer covers', function () {
+        expect(fn () => gatewayFeeOrder('online', true, '1080.00'))->toThrow(WebsiteOrderRefused::class);
+    });
+
+    it('takes nothing on the Partner\'s own gateway: their gateway, their cost (D36)', function () {
+        [, $order] = gatewayFeeOrder('online', false, '1080.00');
+        storefrontProfitPay($order, GatewayOwnership::Partner);
+        storefrontProfitDeliver($order, CarbonImmutable::parse('2026-11-01 10:00:00'));
+
+        $profit = storefrontProfitOf($order);
+        expect($profit->breakdown['gateway_fee'])->toBe('0.00')
+            ->and($profit->profit_amount->toDecimal())->toBe('400.00');
+    });
+
+    it('keeps the rate agreed when the order was placed, whatever it is changed to later', function () {
+        [, $order] = gatewayFeeOrder('online', false, '1080.00');
+        app(PaymentGatewayFee::class)->configure(testPlatformStaff(PlatformRole::SuperAdmin), '5', true);
+
+        storefrontProfitPay($order);
+        storefrontProfitDeliver($order, CarbonImmutable::parse('2026-11-01 10:00:00'));
+
+        expect(storefrontProfitOf($order)->breakdown['gateway_fee'])->toBe('32.40')
+            ->and(storefrontProfitOf($order)->breakdown['gateway_fee_percent'])->toBe('3.00');
+    });
+
+    it('charges nothing on an online order placed before the fee existed', function () {
+        [, $order] = gatewayFeeOrder('online', false, '1080.00');
+
+        // An order placed before D54 carries no terms: set past the fixed-fee guard, as only a test may.
+        DB::statement('ALTER TABLE orders DISABLE TRIGGER orders_payment_fee_is_fixed');
+        DB::table('orders')->where('id', $order->id)->update(['payment_fee_percent' => null, 'payment_fee_payer' => null]);
+        DB::statement('ALTER TABLE orders ENABLE TRIGGER orders_payment_fee_is_fixed');
+
+        storefrontProfitPay($order->refresh());
+        storefrontProfitDeliver($order, CarbonImmutable::parse('2026-11-01 10:00:00'));
+
+        expect(storefrontProfitOf($order)->breakdown['gateway_fee'])->toBe('0.00')
+            ->and(storefrontProfitOf($order)->profit_amount->toDecimal())->toBe('400.00');
+    });
+
+    it('leaves cash on delivery to the 1% COD charge, even where customers cover the gateway fee', function () {
+        [, $order] = gatewayFeeOrder('cod', true, '1080.00');
+
+        expect($order->total->toDecimal())->toBe('1080.00')
+            ->and($order->payment_fee_payer)->toBeNull()
+            ->and($order->payment_fee->toDecimal())->toBe('0.00');
+    });
+
+    it('never lets the agreed fee change once the order is placed', function () {
+        [, $order] = gatewayFeeOrder('online', true, '1112.40');
+
+        expect(fn () => DB::table('orders')->where('id', $order->id)->update(['payment_fee_percent' => '1.00']))
+            ->toThrow(QueryException::class);
     });
 });

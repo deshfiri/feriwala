@@ -20,6 +20,8 @@ type Props = {
         id: string;
         reference: string;
         amount: Money;
+        /** What reaches the wallet: the amount asked for (D54). */
+        credited?: Money;
         gateway: string | null;
         state: ResultState;
         paid_at: string | null;
@@ -110,7 +112,7 @@ export default function WalletTopUpResult({ payment, balances }: Props) {
                             </dt>
                             <dd>
                                 <MoneyAmount
-                                    amount={payment.amount}
+                                    amount={payment.credited ?? payment.amount}
                                     direction={
                                         state === 'paid' ? 'credit' : 'neutral'
                                     }

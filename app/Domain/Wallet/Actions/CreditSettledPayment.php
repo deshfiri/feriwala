@@ -2,6 +2,7 @@
 
 namespace App\Domain\Wallet\Actions;
 
+use App\Domain\Billing\Enums\AllocationType;
 use App\Domain\Billing\Enums\PaymentPurpose;
 use App\Domain\Billing\Models\Payment;
 use App\Domain\Wallet\Data\PostingContext;
@@ -9,6 +10,7 @@ use App\Domain\Wallet\Enums\LedgerTransactionType;
 use App\Domain\Wallet\Models\Wallet;
 use App\Domain\Wallet\Models\WalletTransaction;
 use App\Domain\Wallet\WalletService;
+use App\Support\Money\Money;
 use Illuminate\Log\LogManager;
 
 /**
@@ -94,7 +96,7 @@ class CreditSettledPayment
             return null;
         }
 
-        $transaction = $this->wallet->credit($wallet, $type, $payment->amount, new PostingContext(
+        $transaction = $this->wallet->credit($wallet, $type, self::creditedAmount($payment), new PostingContext(
             source: 'payment',
             description: $payment->purpose->label().' — '.$payment->reference,
 
@@ -110,6 +112,23 @@ class CreditSettledPayment
         $this->markApplied($payment);
 
         return $transaction;
+    }
+
+    /**
+     * What a settled payment puts in the wallet: everything paid, less the
+     * payment gateway fee the Partner paid on top of a top-up (D54) — they are
+     * credited the amount they asked for. A payment without that line (Banij
+     * covered the fee, or one made before D54) credits all of it.
+     */
+    public static function creditedAmount(Payment $payment): Money
+    {
+        $fee = Money::zero($payment->amount->currency);
+
+        foreach ($payment->allocations()->where('type', AllocationType::GatewayCharge->value)->get() as $allocation) {
+            $fee = $fee->plus($allocation->amount);
+        }
+
+        return $payment->amount->minus($fee);
     }
 
     /**
