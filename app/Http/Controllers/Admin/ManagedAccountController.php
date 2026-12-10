@@ -9,6 +9,7 @@ use App\Domain\Account\Actions\ManagePasswordSetup;
 use App\Domain\Account\Actions\SetPasswordByStaff;
 use App\Domain\Account\Actions\UpdatePartnerDetailsByStaff;
 use App\Domain\Account\Actions\VerifyContactManually;
+use App\Domain\Account\ContactVerification\ManualCheckMethod;
 use App\Domain\Account\Enums\AccountType;
 use App\Domain\Account\Models\BusinessAccount;
 use App\Http\Controllers\Controller;
@@ -140,14 +141,28 @@ class ManagedAccountController extends Controller
 
     public function verifyContact(Request $request, BusinessAccount $account, VerifyContactManually $verify): RedirectResponse
     {
-        Gate::authorize('verifyContact', $account);
+        Gate::authorize('verifyContactChannel', [$account, (string) $request->input('channel')]);
 
         $validated = $request->validate([
             'channel' => ['required', Rule::in([VerifyContactManually::EMAIL, VerifyContactManually::MOBILE])],
             'reason' => ['required', 'string', 'max:1000'],
+            // How the person was checked instead of a code. Optional for older
+            // screens; the new verification dialog always sends it.
+            'check_method' => ['nullable', Rule::enum(ManualCheckMethod::class)],
+            'remarks' => ['nullable', 'string', 'max:2000'],
+            'evidence' => ['nullable', 'file', 'max:10240', 'mimes:jpg,jpeg,png,webp,pdf'],
+            'confirm' => ['sometimes', 'accepted'],
         ]);
 
-        $this->guard(fn () => $verify->handle($this->actor($request), $account->owner()->firstOrFail(), $validated['channel'], $validated['reason']));
+        $this->guard(fn () => $verify->handle(
+            $this->actor($request),
+            $account->owner()->firstOrFail(),
+            $validated['channel'],
+            $validated['reason'],
+            isset($validated['check_method']) ? ManualCheckMethod::from($validated['check_method']) : null,
+            $validated['remarks'] ?? null,
+            $request->file('evidence'),
+        ));
 
         return back()->with('success', __('managed_accounts.verified'));
     }

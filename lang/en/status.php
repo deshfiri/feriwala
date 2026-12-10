@@ -164,14 +164,15 @@ return [
 
     'supplier' => [
         'draft' => 'Draft',
-        'verification_pending' => 'Verification pending',
-        'kyc_pending' => 'KYC pending',
+        'verification_pending' => 'Pending contact verification',
+        'kyc_pending' => 'Pending KYC',
         'under_review' => 'Under review',
-        'correction_required' => 'Correction required',
-        'approved' => 'Approved',
+        'correction_required' => 'Resubmission required',
+        'awaiting_approval' => 'Awaiting approval',
+        'approved' => 'Active',
         'rejected' => 'Rejected',
         'suspended' => 'Suspended',
-        'closed' => 'Closed',
+        'closed' => 'Deactivated',
     ],
 
     'listing' => [

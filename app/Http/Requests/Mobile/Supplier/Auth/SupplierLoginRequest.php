@@ -12,8 +12,8 @@ class SupplierLoginRequest extends FormRequest
     public function rules(): array
     {
         return [
-            /** The supplier login email address. */
-            'email' => ['required', 'string', 'email'],
+            /** The email address or mobile number on the supplier account. */
+            'email' => ['required', 'string', 'max:255'],
             'password' => ['required', 'string'],
             /** A label for this phone, shown in the signed-in devices list. */
             'device_name' => ['required', 'string', 'max:100'],

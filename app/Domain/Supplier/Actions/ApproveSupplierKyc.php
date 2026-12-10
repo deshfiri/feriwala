@@ -54,9 +54,11 @@ class ApproveSupplierKyc
             /** @var Supplier $locked */
             $locked = Supplier::query()->lockForUpdate()->findOrFail($submission->supplier_id);
 
-            if ($locked->status !== SupplierStatus::UnderReview) {
+            if (! $locked->status->awaitsDecision()) {
                 throw new InvalidArgumentException('This Supplier is not awaiting a KYC decision.');
             }
+
+            $before = $locked->status;
 
             $submission->transitionTo(SupplierKycStatus::Approved)->save();
             $submission->forceFill([
@@ -76,7 +78,7 @@ class ApproveSupplierKyc
                 actorId: $reviewerId,
                 auditableType: Supplier::class,
                 auditableId: $locked->id,
-                before: ['status' => SupplierStatus::UnderReview->value],
+                before: ['status' => $before->value],
                 after: ['status' => SupplierStatus::Approved->value],
                 reason: $decisionNote,
                 module: PermissionModule::Supplier->value,

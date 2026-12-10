@@ -27,6 +27,7 @@ const TONES: Record<string, StatusTone> = {
     closed: 'danger',
     correction_required: 'warning',
     under_review: 'info',
+    awaiting_approval: 'info',
     kyc_pending: 'info',
     verification_pending: 'info',
     draft: 'neutral',
@@ -96,6 +97,7 @@ export default function SupplierDashboard({
                                 'kyc_pending',
                                 'correction_required',
                                 'under_review',
+                                'awaiting_approval',
                                 'rejected',
                             ].includes(status) && (
                                 <Button asChild>

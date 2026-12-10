@@ -6,57 +6,109 @@ use App\Domain\Account\Actions\ManagePasswordSetup;
 use App\Domain\Audit\Actions\RecordAuditLog;
 use App\Domain\Audit\Data\AuditEntry;
 use App\Domain\Supplier\Models\Supplier;
+use App\Domain\Supplier\Models\SupplierDraft;
+use App\Domain\Supplier\SupplierProfile;
 use App\Models\User;
+use App\Notifications\Supplier\SupplierAccountCreated;
+use Illuminate\Database\DatabaseManager;
 use Illuminate\Support\Str;
+use Illuminate\Validation\Rule;
+use Illuminate\Validation\Rules\Password;
 use Illuminate\Validation\ValidationException;
 
 /**
- * Opens a Supplier account on someone's behalf (staff-created).
+ * Opens a Supplier account on someone's behalf. Suppliers cannot register
+ * themselves; this is the only way an account comes to exist.
  *
- * Goes through {@see RegisterSupplier} -- the same validation, E.164 mobile
- * normalisation, uniqueness and status history as self-registration -- on the
- * Supplier guard's own table, never the Client/Partner one. The login secret is
- * random and never shown; the Supplier receives a password-setup link
- * ({@see ManagePasswordSetup}) against the `suppliers` broker. Email and
- * mobile start unverified.
+ * Goes through {@see RegisterSupplier} -- the same E.164 mobile handling,
+ * uniqueness and status history -- on the Supplier guard's own table, never
+ * the Client/Partner one. The account starts "pending contact verification":
+ * nothing here verifies a contact, passes KYC or activates anything.
+ *
+ * The first password is either
+ * - set by staff (typed, or generated in the browser and handed over in
+ *   person), optionally to be changed at first sign-in; it is hashed at once
+ *   and never written to a log, an audit entry, an email or an SMS; or
+ * - left to the Supplier, through a set-password link ({@see ManagePasswordSetup}).
  */
 class CreateManagedSupplier
 {
+    public const PASSWORD_SET = 'set';
+
+    public const PASSWORD_LINK = 'link';
+
     public function __construct(
         protected RegisterSupplier $register,
         protected ManagePasswordSetup $passwordSetup,
         protected RecordAuditLog $audit,
+        protected SupplierProfile $profile,
+        protected DatabaseManager $database,
     ) {}
 
     /**
-     * @param  array<string, mixed>  $input  business_name, contact_person_name, business_address, email, mobile, reason; optionally trade_licence_number, tax_identification_number
+     * @param  array<string, mixed>  $input  the profile ({@see SupplierProfile::FIELDS}), phone countries, password_mode, password(+_confirmation), must_change_password, reason
      *
      * @throws ValidationException
      */
-    public function handle(User $actor, array $input): Supplier
+    public function handle(User $actor, array $input, ?SupplierDraft $draft = null): Supplier
     {
-        validator($input, ['reason' => ['required', 'string', 'max:1000']])->validate();
+        $input = $this->profile->normalise($input);
+        $input['password_mode'] ??= self::PASSWORD_LINK;
+        $input['country_code'] ??= 'BD';
 
-        $secret = Str::password(40);
+        $validated = validator($input, [
+            ...$this->profile->rules(),
+            'password_mode' => ['required', Rule::in([self::PASSWORD_SET, self::PASSWORD_LINK])],
+            'password' => ['exclude_unless:password_mode,'.self::PASSWORD_SET, 'required', 'string', 'confirmed', Password::defaults()],
+            'must_change_password' => ['boolean'],
+            'reason' => ['required', 'string', 'max:1000'],
+        ], $this->profile->messages())->validate();
 
-        $supplier = $this->register->handle([
-            ...collect($input)->except('reason')->all(),
-            'password' => $secret,
-            'password_confirmation' => $secret,
-        ]);
+        $setsPassword = $validated['password_mode'] === self::PASSWORD_SET;
+        $secret = $setsPassword ? (string) $validated['password'] : Str::password(40);
 
-        $this->audit->handle(new AuditEntry(
-            action: 'supplier.created_by_staff',
-            actorId: $actor->id,
-            auditableType: Supplier::class,
-            auditableId: $supplier->id,
-            after: ['business_name' => $supplier->business_name, 'status' => $supplier->status->value],
-            reason: (string) $input['reason'],
-            module: 'supplier',
-            isSensitive: true,
-        ));
+        $supplier = $this->database->transaction(function () use ($actor, $validated, $secret, $setsPassword, $draft) {
+            $supplier = $this->register->handle([
+                ...$this->profile->columns($validated),
+                'password' => $secret,
+                'password_confirmation' => $secret,
+            ]);
 
-        $this->passwordSetup->issue($supplier, ManagePasswordSetup::SUPPLIERS, $actor, 'Account opened by staff: '.$input['reason']);
+            $supplier->forceFill([
+                'created_by' => $actor->id,
+                // A password staff know is one the Supplier should replace.
+                'must_change_password' => $setsPassword && (bool) ($validated['must_change_password'] ?? true),
+            ])->save();
+
+            $this->audit->handle(new AuditEntry(
+                action: 'supplier.created_by_staff',
+                actorId: $actor->id,
+                auditableType: Supplier::class,
+                auditableId: $supplier->id,
+                after: [
+                    'business_name' => $supplier->business_name,
+                    'business_type' => $supplier->business_type,
+                    'status' => $supplier->status->value,
+                    // How the first password was handled; never the password.
+                    'sign_in_setup' => $setsPassword ? 'set_by_staff' : 'setup_link',
+                    'must_change_password' => $supplier->must_change_password,
+                    'from_draft' => $draft?->public_id,
+                ],
+                reason: (string) $validated['reason'],
+                module: 'supplier',
+                isSensitive: true,
+            ));
+
+            $draft?->delete();
+
+            return $supplier;
+        });
+
+        if ($setsPassword) {
+            $supplier->notify((new SupplierAccountCreated)->locale($supplier->locale));
+        } else {
+            $this->passwordSetup->issue($supplier, ManagePasswordSetup::SUPPLIERS, $actor, 'Account opened by staff: '.$validated['reason']);
+        }
 
         return $supplier;
     }

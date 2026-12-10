@@ -112,9 +112,15 @@ class AccountController extends Controller
         return back()->with('success', 'Profile updated.');
     }
 
-    public function security(): Response
+    public function security(Request $request): Response
     {
-        return Inertia::render('supplier/security');
+        /** @var Supplier $supplier */
+        $supplier = $request->user('supplier');
+
+        return Inertia::render('supplier/security', [
+            // A password staff set for the first sign-in must be replaced first.
+            'must_change_password' => $supplier->must_change_password,
+        ]);
     }
 
     public function updatePassword(Request $request): RedirectResponse
@@ -124,11 +130,20 @@ class AccountController extends Controller
 
         $validated = $request->validate([
             'current_password' => ['required', 'string', 'current_password:supplier'],
-            'password' => ['required', 'string', 'confirmed', Password::default()],
+            // A new password, not the one staff handed over typed again.
+            'password' => ['required', 'string', 'confirmed', 'different:current_password', Password::default()],
         ]);
 
-        $supplier->update(['password' => $validated['password']]);
+        $wasRequired = $supplier->must_change_password;
 
-        return back()->with('success', 'Password updated.');
+        $supplier->forceFill([
+            'password' => $validated['password'],
+            'must_change_password' => false,
+            'password_changed_at' => now(),
+        ])->save();
+
+        // After the change a first sign-in asked for, carry on to the panel.
+        return ($wasRequired ? redirect()->route('supplier.dashboard') : back())
+            ->with('success', __('supplier.security.password_updated'));
     }
 }

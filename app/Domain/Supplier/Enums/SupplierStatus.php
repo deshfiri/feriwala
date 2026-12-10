@@ -22,6 +22,11 @@ enum SupplierStatus: string implements TransitionableState
     case KycPending = 'kyc_pending';
     case UnderReview = 'under_review';
     case CorrectionRequired = 'correction_required';
+
+    /** Every KYC document is verified; the account waits for someone to activate it. */
+    case AwaitingApproval = 'awaiting_approval';
+
+    /** Shown as "Active": approved and operating. */
     case Approved = 'approved';
     case Rejected = 'rejected';
     case Suspended = 'suspended';
@@ -38,7 +43,13 @@ enum SupplierStatus: string implements TransitionableState
             self::KycPending => [self::UnderReview, self::Closed],
 
             self::UnderReview => [
-                self::Approved, self::Rejected, self::CorrectionRequired, self::Closed,
+                self::AwaitingApproval, self::Approved, self::Rejected, self::CorrectionRequired, self::Closed,
+            ],
+
+            // KYC is verified; activation is a separate decision, by someone
+            // who may approve Suppliers. It can still be sent back or refused.
+            self::AwaitingApproval => [
+                self::Approved, self::Rejected, self::CorrectionRequired, self::UnderReview, self::Closed,
             ],
 
             // Correction is not the end — the applicant resubmits into review.
@@ -73,7 +84,7 @@ enum SupplierStatus: string implements TransitionableState
             self::Approved => 'success',
             self::Rejected, self::Suspended, self::Closed => 'danger',
             self::CorrectionRequired => 'warning',
-            self::UnderReview, self::VerificationPending, self::KycPending => 'info',
+            self::UnderReview, self::VerificationPending, self::KycPending, self::AwaitingApproval => 'info',
             default => 'neutral',
         };
     }
@@ -83,6 +94,12 @@ enum SupplierStatus: string implements TransitionableState
      * Supplier screens (§18.4-equivalent gate). The one question every
      * server-side guard in this domain asks.
      */
+    /** Under KYC review, or verified and waiting to be activated: either can still be decided. */
+    public function awaitsDecision(): bool
+    {
+        return $this === self::UnderReview || $this === self::AwaitingApproval;
+    }
+
     public function isOperational(): bool
     {
         return $this === self::Approved;

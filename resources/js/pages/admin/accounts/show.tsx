@@ -19,8 +19,10 @@ import MoneyAmount from '@/components/money-amount';
 import PageContainer from '@/components/page-container';
 import PageHeader from '@/components/page-header';
 import ContactVerificationCard, {
+    type VerificationHistoryEntry,
     type ContactState,
 } from '@/components/contact-verification-card';
+import ContactVerificationController from '@/actions/App/Http/Controllers/Admin/ContactVerificationController';
 import SectionCard from '@/components/section-card';
 import SectionTabs, { SectionTabPanel } from '@/components/section-tabs';
 import StatusPill from '@/components/status-pill';
@@ -156,10 +158,16 @@ type Props = {
         upload_kyc_document: boolean;
         verify_kyc_on_the_spot: boolean;
         verify_contact: boolean;
+        verify_email?: boolean;
+        verify_mobile?: boolean;
+        send_verification_code?: boolean;
         manage_identity: boolean;
     };
     /** Email/mobile standing, including what staff confirmed by hand. */
     contact: ContactState | null;
+    verification_history?: VerificationHistoryEntry[];
+    verification_links?: { email: string | null; mobile: string | null } | null;
+    check_methods?: { value: string; label: string }[];
     /** What "Edit details" starts from; null for someone who may not edit. */
     editable_details: EditableDetails | null;
     blockers: string[];
@@ -191,6 +199,9 @@ export default function AdminAccountShow({
     kyc_consequences: kycConsequences,
     kyc_batches: kycBatches,
     contact,
+    verification_history = [],
+    verification_links = null,
+    check_methods,
     editable_details: editableDetails,
     can,
     blockers,
@@ -731,6 +742,31 @@ export default function AdminAccountShow({
                         <ContactVerificationCard
                             contact={contact}
                             canVerify={can.verify_contact}
+                            canVerifyEmail={
+                                can.verify_email ?? can.verify_contact
+                            }
+                            canVerifyMobile={
+                                can.verify_mobile ?? can.verify_contact
+                            }
+                            canSendCode={can.send_verification_code ?? false}
+                            sendCodeForm={(channel) =>
+                                ContactVerificationController.sendForAccount.form(
+                                    { account: business.id, channel },
+                                )
+                            }
+                            resetForm={(channel) =>
+                                ContactVerificationController.resetForAccount.form(
+                                    { account: business.id, channel },
+                                )
+                            }
+                            links={verification_links}
+                            checkMethods={check_methods}
+                            history={verification_history}
+                            evidenceUrl={(event) =>
+                                ContactVerificationController.evidenceForAccount.url(
+                                    { account: business.id, event },
+                                )
+                            }
                             canManageSetup={can.manage_identity}
                             verifyForm={ManagedAccountController.verifyContact.form(
                                 business.id,

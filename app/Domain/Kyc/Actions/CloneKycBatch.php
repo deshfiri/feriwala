@@ -53,6 +53,7 @@ class CloneKycBatch
                 $copy->scopes()->create([
                     'package_public_id' => $scope->package_public_id,
                     'country_code' => $scope->country_code,
+                    'business_type' => $scope->business_type,
                 ]);
             }
 

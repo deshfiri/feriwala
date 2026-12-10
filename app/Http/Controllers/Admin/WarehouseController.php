@@ -8,6 +8,8 @@ use App\Domain\Inventory\Models\Warehouse;
 use App\Domain\Inventory\Policies\InventoryPolicy;
 use App\Http\Controllers\Controller;
 use App\Models\User;
+use App\Support\Localization\InternationalMobile;
+use App\Support\Localization\PhoneInput;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
@@ -35,6 +37,7 @@ class WarehouseController extends Controller
         abort_unless(InventoryPolicy::canViewAny($actor), 403);
 
         return Inertia::render('admin/inventory/warehouses', [
+            'dialling_codes' => app(InternationalMobile::class)->options(),
             'warehouses' => Warehouse::query()
                 ->withCount('stockItems')
                 ->inPriorityOrder()
@@ -74,6 +77,8 @@ class WarehouseController extends Controller
             $request->merge(['code' => mb_strtoupper(trim($request->input('code')))]);
         }
 
+        PhoneInput::normalise($request, ['courier_phone' => 'courier_phone_country']);
+
         $validated = $request->validate([
             'code' => ['required', 'string', 'max:20', 'regex:/^[A-Z0-9][A-Z0-9-]*$/', Rule::unique(Warehouse::class, 'code')],
             ...$this->rules(),
@@ -93,6 +98,8 @@ class WarehouseController extends Controller
         abort_unless(InventoryPolicy::canEdit($actor), 403);
 
         $record = $this->warehouse($warehouse);
+
+        PhoneInput::normalise($request, ['courier_phone' => 'courier_phone_country']);
 
         $validated = $request->validate([
             // Printed on labels and pick lists, so fixed once saved — refused

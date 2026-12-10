@@ -29,9 +29,22 @@ class MobileNumber
 
     /**
      * The E.164 form, or null when the input cannot be resolved.
+     *
+     * Asks the one phone service every Banij form uses first
+     * ({@see InternationalMobile}), so a national number of any country it
+     * knows resolves the same way here as in the panels. What that service
+     * does not take is then read as before — a number already written in
+     * E.164 is kept — so a storefront checkout that worked never starts
+     * refusing a customer.
      */
     public function normalise(string $input, string $country = 'BD'): ?string
     {
+        $resolved = app(InternationalMobile::class)->normalise($country, $input);
+
+        if ($resolved !== null) {
+            return $resolved;
+        }
+
         $digits = preg_replace('/[\s\-.()]/u', '', trim($input)) ?? '';
 
         if ($digits === '') {

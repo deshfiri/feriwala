@@ -292,6 +292,8 @@ export type KycDocumentTypeScopeRow = {
 export type KycBatchRule = {
     package: string | null;
     country: string | null;
+    /** A Supplier's business type; only used for batches Suppliers complete. */
+    business_type?: string | null;
 };
 
 /**

@@ -35,6 +35,8 @@ class NewSupplierPasswordController extends MobileController
             function (Supplier $supplier, string $password) {
                 $supplier->forceFill([
                     'password' => $password,
+                    'must_change_password' => false,
+                    'password_changed_at' => now(),
                     'remember_token' => Str::random(60),
                 ])->save();
 

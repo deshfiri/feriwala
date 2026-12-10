@@ -6,6 +6,7 @@ use App\Domain\Account\Models\BusinessAccount;
 use App\Domain\Kyc\Actions\UploadKycDocumentOnBehalf;
 use App\Domain\Kyc\Exceptions\KycIncomplete;
 use App\Domain\Kyc\Exceptions\KycUploadRefused;
+use App\Domain\Supplier\Actions\MarkSupplierKycVerified;
 use App\Domain\Supplier\Models\Supplier;
 use App\Http\Controllers\Controller;
 use App\Models\User;
@@ -88,6 +89,12 @@ class KycUploadOnBehalfController extends Controller
             $this->upload->forSupplierMany($supplier, $this->actor($request), $input['files'], $input['reason'], $input['submit'], $input['verify'], $input['values']);
         } catch (InvalidArgumentException $refused) {
             throw $this->refusal($input, $refused);
+        }
+
+        // Uploaded and verified on the Supplier's behalf: when that completes
+        // the round, the account moves on to awaiting activation.
+        if ($input['verify']) {
+            app(MarkSupplierKycVerified::class)->handle($supplier->refresh(), $this->actor($request)->id);
         }
 
         return back()->with('success', __($input['verify'] ? 'kyc.upload_on_behalf.verified' : 'kyc.upload_on_behalf.done'));

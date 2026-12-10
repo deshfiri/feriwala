@@ -27,7 +27,14 @@ type Verdict = {
     slot: string;
     status: 'accepted' | 'rejected';
     note?: string;
+    /** Supplier review only: when an accepted document stops being valid. */
+    expires_on?: string;
+    /** Supplier review only: a note staff read, never the applicant. */
+    internal_note?: string;
 };
+
+/** Whether this review asks for an expiry date and a staff note per document. */
+const DetailsContext = createContext(false);
 
 /**
  * How a typed value is read in full, for those allowed to. The ordinary payload
@@ -64,8 +71,11 @@ export default function BatchReview({
     verdictUrl,
     documentUrl,
     revealUrl,
+    withExpiry = false,
 }: {
     batch: KycBatchForReview;
+    /** Ask for an expiry date and a staff-only note with each verdict (Suppliers). */
+    withExpiry?: boolean;
     /** Where verdicts are posted (the Partner or the Supplier endpoint). */
     verdictUrl: string;
     /** The authorised route that serves one document. */
@@ -96,135 +106,142 @@ export default function BatchReview({
     );
 
     return (
-        <RevealContext.Provider
-            value={{ allowed: review.can_view_sensitive, url: revealUrl }}
-        >
-            <div className="space-y-6">
-                <SectionCard
-                    title={batch.name}
-                    description={t('kyc.review_ui.subtitle', {
-                        version: batch.version,
-                    })}
-                    actions={
-                        review.can_judge && pending.length > 0 ? (
-                            <Button
-                                type="button"
-                                variant="outline"
-                                size="sm"
-                                disabled={busy}
-                                onClick={() =>
-                                    send(
-                                        pending.map((entry) => ({
-                                            requirement:
-                                                entry.current.requirement,
-                                            slot: entry.current.slot,
-                                            status: 'accepted' as const,
-                                        })),
-                                    )
-                                }
-                            >
-                                {busy ? (
-                                    <Spinner className="size-4" />
-                                ) : (
-                                    <CheckCheck
+        <DetailsContext.Provider value={withExpiry}>
+            <RevealContext.Provider
+                value={{ allowed: review.can_view_sensitive, url: revealUrl }}
+            >
+                <div className="space-y-6">
+                    <SectionCard
+                        title={batch.name}
+                        description={t('kyc.review_ui.subtitle', {
+                            version: batch.version,
+                        })}
+                        actions={
+                            review.can_judge && pending.length > 0 ? (
+                                <Button
+                                    type="button"
+                                    variant="outline"
+                                    size="sm"
+                                    disabled={busy}
+                                    onClick={() =>
+                                        send(
+                                            pending.map((entry) => ({
+                                                requirement:
+                                                    entry.current.requirement,
+                                                slot: entry.current.slot,
+                                                status: 'accepted' as const,
+                                            })),
+                                        )
+                                    }
+                                >
+                                    {busy ? (
+                                        <Spinner className="size-4" />
+                                    ) : (
+                                        <CheckCheck
+                                            className="size-4"
+                                            aria-hidden="true"
+                                        />
+                                    )}
+                                    {t('kyc.review_ui.accept_all', {
+                                        count: pending.length,
+                                    })}
+                                </Button>
+                            ) : undefined
+                        }
+                    >
+                        <div aria-live="polite" className="space-y-2">
+                            {review.problems.length === 0 ? (
+                                <p className="text-success flex items-center gap-2 text-sm font-medium">
+                                    <Check
                                         className="size-4"
                                         aria-hidden="true"
                                     />
-                                )}
-                                {t('kyc.review_ui.accept_all', {
-                                    count: pending.length,
-                                })}
-                            </Button>
-                        ) : undefined
-                    }
-                >
-                    <div aria-live="polite" className="space-y-2">
-                        {review.problems.length === 0 ? (
-                            <p className="text-success flex items-center gap-2 text-sm font-medium">
-                                <Check className="size-4" aria-hidden="true" />
-                                {t('kyc.review_ui.ready')}
-                            </p>
-                        ) : (
-                            <>
-                                <p className="text-sm font-medium">
-                                    {t('kyc.review_ui.before_approval')}
+                                    {t('kyc.review_ui.ready')}
                                 </p>
-                                <ul className="text-muted-foreground list-disc space-y-0.5 pl-5 text-xs">
-                                    {review.problems.map((line) => (
-                                        <li key={line}>{line}</li>
-                                    ))}
-                                </ul>
-                            </>
-                        )}
+                            ) : (
+                                <>
+                                    <p className="text-sm font-medium">
+                                        {t('kyc.review_ui.before_approval')}
+                                    </p>
+                                    <ul className="text-muted-foreground list-disc space-y-0.5 pl-5 text-xs">
+                                        {review.problems.map((line) => (
+                                            <li key={line}>{line}</li>
+                                        ))}
+                                    </ul>
+                                </>
+                            )}
 
-                        {review.corrections.length > 0 && (
-                            <div className="bg-warning-subtle mt-3 space-y-1 rounded-md p-3">
-                                <p className="text-sm font-medium">
-                                    {t('kyc.review_ui.corrections_title')}
+                            {review.corrections.length > 0 && (
+                                <div className="bg-warning-subtle mt-3 space-y-1 rounded-md p-3">
+                                    <p className="text-sm font-medium">
+                                        {t('kyc.review_ui.corrections_title')}
+                                    </p>
+                                    <p className="text-muted-foreground text-xs">
+                                        {t('kyc.review_ui.corrections_help')}
+                                    </p>
+                                    <ul className="list-disc space-y-0.5 pl-5 text-xs">
+                                        {review.corrections.map((line) => (
+                                            <li key={line}>{line}</li>
+                                        ))}
+                                    </ul>
+                                </div>
+                            )}
+
+                            {error && (
+                                <p
+                                    role="alert"
+                                    className="text-danger text-sm font-medium"
+                                >
+                                    {error}
                                 </p>
-                                <p className="text-muted-foreground text-xs">
-                                    {t('kyc.review_ui.corrections_help')}
-                                </p>
-                                <ul className="list-disc space-y-0.5 pl-5 text-xs">
-                                    {review.corrections.map((line) => (
-                                        <li key={line}>{line}</li>
-                                    ))}
-                                </ul>
-                            </div>
-                        )}
+                            )}
+                        </div>
+                    </SectionCard>
 
-                        {error && (
-                            <p
-                                role="alert"
-                                className="text-danger text-sm font-medium"
-                            >
-                                {error}
-                            </p>
-                        )}
-                    </div>
-                </SectionCard>
-
-                {batch.groups.map((group) => (
-                    <ReviewGroup
-                        key={group.key}
-                        group={group}
-                        canJudge={review.can_judge}
-                        canOpen={review.can_open_documents}
-                        busy={busy}
-                        send={send}
-                        documentUrl={documentUrl}
-                    />
-                ))}
-
-                {batch.selfie && (
-                    <SectionCard
-                        title={t('kyc.review_ui.selfie')}
-                        actions={
-                            <StatusPill
-                                tone={
-                                    batch.selfie.required ? 'info' : 'neutral'
-                                }
-                                label={t(
-                                    batch.selfie.required
-                                        ? 'kyc.batch_form.required'
-                                        : 'kyc.batch_form.optional',
-                                )}
-                            />
-                        }
-                    >
-                        <SlotReview
-                            requirement={batch.selfie.requirement}
-                            slot={batch.selfie.slot}
+                    {batch.groups.map((group) => (
+                        <ReviewGroup
+                            key={group.key}
+                            group={group}
                             canJudge={review.can_judge}
                             canOpen={review.can_open_documents}
                             busy={busy}
                             send={send}
                             documentUrl={documentUrl}
                         />
-                    </SectionCard>
-                )}
-            </div>
-        </RevealContext.Provider>
+                    ))}
+
+                    {batch.selfie && (
+                        <SectionCard
+                            title={t('kyc.review_ui.selfie')}
+                            actions={
+                                <StatusPill
+                                    tone={
+                                        batch.selfie.required
+                                            ? 'info'
+                                            : 'neutral'
+                                    }
+                                    label={t(
+                                        batch.selfie.required
+                                            ? 'kyc.batch_form.required'
+                                            : 'kyc.batch_form.optional',
+                                    )}
+                                />
+                            }
+                        >
+                            <SlotReview
+                                requirement={batch.selfie.requirement}
+                                slot={batch.selfie.slot}
+                                canJudge={review.can_judge}
+                                canOpen={review.can_open_documents}
+                                busy={busy}
+                                send={send}
+                                documentUrl={documentUrl}
+                            />
+                        </SectionCard>
+                    )}
+                </div>
+            </RevealContext.Provider>
+        </DetailsContext.Provider>
     );
 }
 
@@ -480,8 +497,20 @@ function SlotReview({
     const { t } = useTranslation();
     const [rejecting, setRejecting] = useState(false);
     const [note, setNote] = useState('');
+    const withDetails = useContext(DetailsContext);
+    const [expiresOn, setExpiresOn] = useState('');
+    const [internalNote, setInternalNote] = useState('');
     const current = slot.current;
     const noteId = `reject-note-${requirement}-${slot.key}`;
+    const details = withDetails
+        ? {
+              ...(expiresOn ? { expires_on: expiresOn } : {}),
+              ...(internalNote.trim() ? { internal_note: internalNote } : {}),
+          }
+        : {};
+    const tomorrow = new Date(Date.now() + 86_400_000)
+        .toISOString()
+        .slice(0, 10);
 
     return (
         <div className="space-y-2">
@@ -590,6 +619,39 @@ function SlotReview({
                 </p>
             )}
 
+            {withDetails && canJudge && current !== null && (
+                <div className="grid gap-2 sm:grid-cols-2">
+                    <label className="grid gap-1 text-xs">
+                        <span className="font-medium">
+                            {t('supplier.documents.expires_on')}
+                        </span>
+                        <input
+                            type="date"
+                            min={tomorrow}
+                            value={expiresOn}
+                            onChange={(event) =>
+                                setExpiresOn(event.target.value)
+                            }
+                            className="border-input h-8 rounded-md border bg-transparent px-2 text-sm"
+                        />
+                    </label>
+                    <label className="grid gap-1 text-xs">
+                        <span className="font-medium">
+                            {t('supplier.documents.internal_note')}
+                        </span>
+                        <input
+                            type="text"
+                            maxLength={1000}
+                            value={internalNote}
+                            onChange={(event) =>
+                                setInternalNote(event.target.value)
+                            }
+                            className="border-input h-8 rounded-md border bg-transparent px-2 text-sm"
+                        />
+                    </label>
+                </div>
+            )}
+
             {canJudge && current !== null && !rejecting && (
                 <div className="flex flex-wrap gap-2">
                     {current.verdict !== 'accepted' && (
@@ -604,6 +666,7 @@ function SlotReview({
                                         requirement,
                                         slot: slot.key,
                                         status: 'accepted',
+                                        ...details,
                                     },
                                 ])
                             }
@@ -654,6 +717,13 @@ function SlotReview({
                                             slot: slot.key,
                                             status: 'rejected',
                                             note,
+                                            ...(withDetails &&
+                                            internalNote.trim()
+                                                ? {
+                                                      internal_note:
+                                                          internalNote,
+                                                  }
+                                                : {}),
                                         },
                                     ],
                                     () => {

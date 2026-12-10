@@ -5,7 +5,27 @@ import StaffKycUploadDialog from '@/components/kyc/staff-kyc-upload-dialog';
 import * as kycUpload from '@/routes/admin/suppliers/kyc-upload';
 import ContactVerificationCard, {
     type ContactState,
+    type VerificationHistoryEntry,
 } from '@/components/contact-verification-card';
+import ContactVerificationController from '@/actions/App/Http/Controllers/Admin/ContactVerificationController';
+import type {
+    SupplierFormOptions,
+    SupplierProfileValues,
+} from '@/components/suppliers/supplier-profile-fields';
+import {
+    AuditSection,
+    DeactivateSection,
+    DocumentStatusSection,
+    NotesSection,
+    ProfileSection,
+    SecuritySection,
+} from './onboarding-sections';
+import type {
+    AuditRow,
+    DocumentStatusRow,
+    SupplierNoteRow,
+    SupplierProfile,
+} from './onboarding-sections';
 import ConfirmButton from '@/components/confirm/confirm-button';
 import FormField from '@/components/forms/form-field';
 import SubmitButton from '@/components/forms/submit-button';
@@ -40,26 +60,31 @@ type Props = {
      * Supplier, or null when this administrator may not.
      */
     dashboard_url: string | null;
-    supplier: {
-        id: string;
+    supplier: SupplierProfile & {
         reference: string;
-        business_name: string;
-        contact_person_name: string;
-        business_address: string;
-        email: string;
-        mobile: string;
-        trade_licence_number: string | null;
-        tax_identification_number: string | null;
         status: string;
         status_label: string;
         status_tone: StatusTone;
         can_decide: boolean;
+        can_reject?: boolean;
         can_verify_contact: boolean;
+        can_verify_email?: boolean;
+        can_verify_mobile?: boolean;
+        can_send_code?: boolean;
         can_manage_setup: boolean;
         can_upload_kyc_document: boolean;
         can_suspend: boolean;
         can_reactivate: boolean;
     };
+    documents?: DocumentStatusRow[];
+    profile_form?: SupplierProfileValues | null;
+    form_options?: SupplierFormOptions & {
+        check_methods: { value: string; label: string }[];
+    };
+    verification_links?: { email: string | null; mobile: string | null } | null;
+    verification_history?: VerificationHistoryEntry[];
+    notes?: SupplierNoteRow[];
+    audit?: AuditRow[];
     round: {
         id: string;
         status_label: string;
@@ -114,6 +139,13 @@ export default function AdminSupplierShow({
     contact,
     assigned_products,
     status_history,
+    documents = [],
+    profile_form = null,
+    form_options,
+    verification_links = null,
+    verification_history = [],
+    notes = [],
+    audit = [],
 }: Props) {
     const { t, locale } = useTranslation();
     const [uploading, setUploading] = useState(false);
@@ -244,57 +276,44 @@ export default function AdminSupplierShow({
 
                 <div className="grid gap-6 lg:grid-cols-3">
                     <div className="space-y-6 lg:col-span-2">
-                        <SectionCard
-                            title={t('supplier.admin.suppliers.details')}
-                        >
-                            <dl className="grid gap-x-6 gap-y-2 text-sm sm:grid-cols-2">
-                                {[
-                                    [
-                                        t(
-                                            'supplier.fields.contact_person_name',
-                                        ),
-                                        supplier.contact_person_name,
-                                    ],
-                                    [
-                                        t('supplier.fields.email'),
-                                        supplier.email,
-                                    ],
-                                    [
-                                        t('supplier.fields.mobile'),
-                                        supplier.mobile,
-                                    ],
-                                    [
-                                        t('supplier.fields.business_address'),
-                                        supplier.business_address,
-                                    ],
-                                    [
-                                        t(
-                                            'supplier.fields.trade_licence_number',
-                                        ),
-                                        supplier.trade_licence_number,
-                                    ],
-                                    [
-                                        t(
-                                            'supplier.fields.tax_identification_number',
-                                        ),
-                                        supplier.tax_identification_number,
-                                    ],
-                                ].map(([label, value]) => (
-                                    <div key={label}>
-                                        <dt className="text-muted-foreground text-xs">
-                                            {label}
-                                        </dt>
-                                        <dd className="font-medium break-words">
-                                            {value ?? '—'}
-                                        </dd>
-                                    </div>
-                                ))}
-                            </dl>
-                        </SectionCard>
+                        {form_options ? (
+                            <ProfileSection
+                                supplier={supplier}
+                                form={profile_form}
+                                options={form_options}
+                            />
+                        ) : null}
 
                         <ContactVerificationCard
                             contact={contact}
                             canVerify={supplier.can_verify_contact}
+                            canVerifyEmail={
+                                supplier.can_verify_email ??
+                                supplier.can_verify_contact
+                            }
+                            canVerifyMobile={
+                                supplier.can_verify_mobile ??
+                                supplier.can_verify_contact
+                            }
+                            canSendCode={supplier.can_send_code ?? false}
+                            sendCodeForm={(channel) =>
+                                ContactVerificationController.sendForSupplier.form(
+                                    { supplier: supplier.id, channel },
+                                )
+                            }
+                            resetForm={(channel) =>
+                                ContactVerificationController.resetForSupplier.form(
+                                    { supplier: supplier.id, channel },
+                                )
+                            }
+                            links={verification_links}
+                            checkMethods={form_options?.check_methods}
+                            history={verification_history}
+                            evidenceUrl={(event) =>
+                                ContactVerificationController.evidenceForSupplier.url(
+                                    { supplier: supplier.id, event },
+                                )
+                            }
                             canManageSetup={supplier.can_manage_setup}
                             verifyForm={ManagedSupplierController.verifyContact.form(
                                 supplier.id,
@@ -307,9 +326,12 @@ export default function AdminSupplierShow({
                             )}
                         />
 
+                        <DocumentStatusSection documents={documents} />
+
                         {batch && (
                             <BatchReview
                                 batch={batch}
+                                withExpiry
                                 verdictUrl={evidenceReview.url(supplier.id)}
                                 documentUrl={(id) =>
                                     documentShow.url([supplier.id, id])
@@ -456,6 +478,20 @@ export default function AdminSupplierShow({
                                 ))}
                             </ol>
                         </SectionCard>
+
+                        <SecuritySection supplier={supplier} />
+
+                        <NotesSection
+                            supplierId={supplier.id}
+                            notes={notes}
+                            canAdd={supplier.can_edit}
+                        />
+
+                        <AuditSection entries={audit} />
+
+                        {supplier.can_deactivate && (
+                            <DeactivateSection supplierId={supplier.id} />
+                        )}
                     </div>
 
                     <aside className="space-y-6 lg:col-span-1">

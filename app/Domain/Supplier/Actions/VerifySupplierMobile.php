@@ -3,6 +3,8 @@
 namespace App\Domain\Supplier\Actions;
 
 use App\Domain\Account\Actions\VerifyMobile;
+use App\Domain\Account\ContactVerification\ContactMethod;
+use App\Domain\Account\ContactVerification\ContactVerificationLog;
 use App\Domain\Account\VerificationCodes;
 use App\Domain\Supplier\Models\Supplier;
 use Illuminate\Database\DatabaseManager;
@@ -19,6 +21,7 @@ class VerifySupplierMobile
     public function __construct(
         protected VerificationCodes $codes,
         protected DatabaseManager $database,
+        protected ContactVerificationLog $log,
         protected AdvanceSupplierPastVerification $advance,
     ) {}
 
@@ -38,6 +41,8 @@ class VerifySupplierMobile
 
             $this->advance->handle($supplier);
         });
+
+        $this->log->verified($supplier, 'mobile', ContactMethod::MobileOtp);
 
         return true;
     }

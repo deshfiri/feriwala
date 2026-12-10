@@ -8,6 +8,7 @@ use App\Domain\Kyc\Models\KycBatchScope;
 use App\Domain\Kyc\Models\KycDocumentType;
 use App\Domain\Kyc\Models\KycDocumentTypeScope;
 use App\Domain\Package\Models\Package;
+use App\Domain\Supplier\Enums\SupplierBusinessType;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Kyc\SaveKycDocumentTypeRequest;
 use App\Models\User;
@@ -125,6 +126,7 @@ class KycDocumentTypeController extends Controller
                     'rules' => $batch->scopes->map(fn (KycBatchScope $scope) => [
                         'package' => $scope->package_public_id,
                         'country' => $scope->country_code,
+                        'business_type' => $scope->business_type,
                     ])->values(),
 
                     'can' => [
@@ -132,6 +134,7 @@ class KycDocumentTypeController extends Controller
                         'delete' => ! $batch->isReferenced() && $actor->can('create', KycDocumentType::class),
                     ],
                 ]),
+            'business_types' => SupplierBusinessType::options(),
             'packages' => Package::query()
                 ->orderBy('name')
                 ->get(['public_id', 'name'])

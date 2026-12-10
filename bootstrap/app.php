@@ -8,6 +8,7 @@ use App\Http\Middleware\EnsureAccountIsEntitled;
 use App\Http\Middleware\EnsureBusinessAccountIsActivated;
 use App\Http\Middleware\EnsureIdentityHasPlatformAccess;
 use App\Http\Middleware\EnsureSupplierIsOperational;
+use App\Http\Middleware\EnsureSupplierPasswordIsFresh;
 use App\Http\Middleware\HandleAppearance;
 use App\Http\Middleware\HandleInertiaRequests;
 use App\Http\Middleware\Mobile\DefaultMobileReasonUnlessSecurity;
@@ -145,6 +146,7 @@ return Application::configure(basePath: dirname(__DIR__))
              * still needs `supplier.dashboard` to see their own status.
              */
             'supplier.operational' => EnsureSupplierIsOperational::class,
+            'supplier.password-fresh' => EnsureSupplierPasswordIsFresh::class,
 
             /*
              * The storefront API's own gates (contract §3, §4.6, §9). Named so
