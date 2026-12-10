@@ -49,12 +49,17 @@ const MONEY_COLUMN_INVENTORY = [
     // The one reviewed calculated wholesale price for a line placed before the snapshot (D40).
     'order_item_wholesale_backfills' => ['unit_price'],
     'order_damage_charges' => ['amount'],
+    // What a delivery attempt collected and charged, and who bears it (D55).
+    'order_delivery_charges' => ['amount'],
+    'order_delivery_outcomes' => ['original_cod_amount', 'collected_cod_amount', 'cod_adjustment_amount', 'original_delivery_charge', 'delivery_charge_collected', 'return_charge_amount'],
     'order_damage_dispatches' => ['delivery_charge'],
     'order_damages' => ['valuation_unit_price', 'max_recoverable_value', 'approved_loss_amount'],
     // What Banij is owed on a Partner-gateway Store Order, frozen at placement (D36).
     'order_platform_receivable_lines' => ['unit_amount', 'line_amount', 'assessed_amount'],
     'order_platform_receivables' => ['total'],
     // Whether that receivable has been collected from the Partner's Wallet (D36).
+    // Sending an undelivered order again, and refunding one on request (D56).
+    'order_redeliveries' => ['charge_amount'],
     'order_receivable_collections' => ['amount'],
     'order_proceeds_settlements' => ['resale_amount', 'recovered_amount', 'cod_amount_collected', 'reseller_earning', 'reversed_amount', 'payment_collected_amount'],
     'order_return_items' => ['refund_amount'],
@@ -69,6 +74,7 @@ const MONEY_COLUMN_INVENTORY = [
     'order_revision_adjustments' => ['amount'],
     'order_revision_lines' => ['unit_price_before', 'unit_price_after', 'line_total_before', 'line_total_after'],
     'order_revisions' => ['total_before', 'total_after', 'total_difference'],
+    'order_undelivered_refunds' => ['amount'],
     'orders' => ['subtotal', 'discount', 'delivery', 'delivery_tax', 'tax', 'tax_included', 'cod_fee', 'payment_fee', 'total'],
     'package_charges' => ['amount'],
     // A Conditional Partner's own stock, at the exact cost of each purchase lot (FIFO).
