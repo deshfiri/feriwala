@@ -4,10 +4,11 @@ import Heading from '@/components/heading';
 import MoneyAmount from '@/components/money-amount';
 import EmptyState from '@/components/states/empty-state';
 import StatusPill from '@/components/status-pill';
-import { DocumentPdfLinks } from '@/components/billing-document';
+import { DocumentActions } from '@/components/billing-document';
 import { useTranslation } from '@/hooks/use-translation';
 import {
     pdf as invoicePdf,
+    print as invoicePrint,
     show as invoiceShow,
 } from '@/routes/subscription/invoices';
 import type { Money } from '@/lib/money';
@@ -106,8 +107,11 @@ export default function Invoices({ invoices }: Props) {
                                     </div>
                                 </Link>
 
-                                <DocumentPdfLinks
+                                <DocumentActions
                                     compact
+                                    printUrl={invoicePrint.url(invoice.id, {
+                                        query: { autoprint: 1 },
+                                    })}
                                     pdfUrl={invoicePdf(invoice.id).url}
                                     number={invoice.number}
                                 />
