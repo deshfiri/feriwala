@@ -14,6 +14,8 @@ use App\Domain\Address\Queries\SharedAddressesForOwner;
 use App\Domain\Location\AddressPlaceInput;
 use App\Domain\Location\Models\BdLocation;
 use App\Http\Controllers\Controller;
+use App\Support\Localization\InternationalMobile;
+use App\Support\Localization\PhoneInput;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Gate;
@@ -50,6 +52,7 @@ class AddressController extends Controller
                 ->map(fn (SharedAddress $address) => $this->row($address))
                 ->values(),
             'types' => $this->typeOptions(),
+            'dialling_codes' => app(InternationalMobile::class)->options(),
             'can' => [
                 'create' => $request->user()?->can('create', SharedAddress::class) ?? false,
             ],
@@ -152,6 +155,9 @@ class AddressController extends Controller
      */
     protected function validated(Request $request): array
     {
+        // A country and a number from the phone field, read into E.164.
+        PhoneInput::normalise($request, ['contact_mobile' => 'contact_mobile_country']);
+
         $validated = $request->validate([
             'type' => ['required', Rule::in(AddressOwnerType::BusinessAccount->allowedAddressTypes())],
             'contact_name' => ['required', 'string', 'max:150'],

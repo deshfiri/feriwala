@@ -26,7 +26,11 @@ class SecurityController extends MobileController
         /** @var Supplier $supplier */
         $supplier = $request->user();
 
-        $supplier->update(['password' => $request->validated('password')]);
+        $supplier->forceFill([
+            'password' => $request->validated('password'),
+            'must_change_password' => false,
+            'password_changed_at' => now(),
+        ])->save();
 
         $current = $supplier->currentAccessToken();
         $others = $supplier->tokens();

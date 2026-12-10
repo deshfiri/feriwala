@@ -3,9 +3,13 @@
 namespace App\Http\Controllers\Admin;
 
 use App\Domain\Access\Enums\PermissionModule;
+use App\Domain\Account\ContactVerification\ContactVerificationLog;
+use App\Domain\Account\ContactVerification\ContactVerifications;
+use App\Domain\Account\ContactVerification\ManualCheckMethod;
 use App\Domain\Account\Queries\ContactVerificationState;
 use App\Domain\Audit\Actions\RecordAuditLog;
 use App\Domain\Audit\Data\AuditEntry;
+use App\Domain\Audit\Models\AuditLog;
 use App\Domain\Kyc\Batch\AssignKycBatch;
 use App\Domain\Kyc\Batch\KycApprovalReadiness;
 use App\Domain\Kyc\Batch\KycReviewRefused;
@@ -16,19 +20,27 @@ use App\Domain\Kyc\Exceptions\InvalidKycBatch;
 use App\Domain\Kyc\Models\KycBatch;
 use App\Domain\Sourcing\Queries\ProductSuppliersSection;
 use App\Domain\Supplier\Actions\ApproveSupplierKyc;
+use App\Domain\Supplier\Actions\MarkSupplierKycVerified;
 use App\Domain\Supplier\Actions\OpenSupplierKycRound;
 use App\Domain\Supplier\Actions\ReactivateSupplier;
 use App\Domain\Supplier\Actions\RejectSupplierKyc;
 use App\Domain\Supplier\Actions\RequestSupplierKycCorrection;
 use App\Domain\Supplier\Actions\SuspendSupplier;
+use App\Domain\Supplier\Enums\SupplierBusinessType;
 use App\Domain\Supplier\Enums\SupplierKycStatus;
 use App\Domain\Supplier\Enums\SupplierStatus;
 use App\Domain\Supplier\Models\Supplier;
+use App\Domain\Supplier\Models\SupplierDraft;
 use App\Domain\Supplier\Models\SupplierKycDocument;
 use App\Domain\Supplier\Models\SupplierKycSubmission;
+use App\Domain\Supplier\Models\SupplierNote;
+use App\Domain\Supplier\Queries\SupplierDocumentStatuses;
 use App\Domain\Supplier\SupplierKycDocumentStore;
+use App\Domain\Supplier\SupplierProfile;
 use App\Http\Controllers\Controller;
 use App\Models\User;
+use App\Support\Localization\InternationalMobile;
+use Illuminate\Database\Query\Builder;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -52,31 +64,56 @@ class SupplierController extends Controller
 {
     protected const SORTABLE = ['submitted_at', 'created_at'];
 
-    public function index(Request $request): Response
+    public function index(Request $request, InternationalMobile $mobiles): Response
     {
         Gate::authorize('viewAny', Supplier::class);
 
         $status = $request->string('status')->toString();
+        $kyc = $request->string('kyc')->toString();
+        $latestKyc = '(select s.status from supplier_kyc_submissions s where s.supplier_id = suppliers.id order by s.round desc limit 1)';
 
         $suppliers = Supplier::query()
             ->when(
                 SupplierStatus::tryFrom($status) !== null,
                 fn ($query) => $query->where('status', $status),
             )
-            ->when($request->string('search')->toString(), fn ($query, string $search) => $query
-                ->where(fn ($inner) => $inner
+            ->when($request->string('search')->toString(), function ($query, string $search) use ($mobiles) {
+                $search = trim($search);
+                // A mobile typed any way (01712…, +8801712…) finds the stored E.164.
+                $mobile = preg_match('/^[+0-9\s\-()]{6,}$/', $search) === 1 ? $mobiles->read($search, null, 'BD') : null;
+
+                $query->where(fn ($inner) => $inner
                     ->where('business_name', 'ilike', "%{$search}%")
+                    ->orWhere('contact_person_name', 'ilike', "%{$search}%")
+                    ->orWhere('reference', 'ilike', "%{$search}%")
+                    ->orWhere('public_id', $search)
                     ->orWhere('email', 'ilike', "%{$search}%")
-                    ->orWhere('mobile', 'ilike', "%{$search}%")))
+                    ->orWhere('mobile', 'ilike', '%'.preg_replace('/[^0-9+]/', '', $search).'%')
+                    ->when($mobile !== null, fn ($q) => $q->orWhere('mobile', $mobile)));
+            })
+            ->when(in_array($request->string('mobile_verified')->toString(), ['yes', 'no'], true), fn ($query) => $request->string('mobile_verified')->toString() === 'yes'
+                ? $query->whereNotNull('mobile_verified_at')
+                : $query->whereNull('mobile_verified_at'))
+            ->when(in_array($request->string('email_verified')->toString(), ['yes', 'no'], true), fn ($query) => $request->string('email_verified')->toString() === 'yes'
+                ? $query->whereNotNull('email_verified_at')
+                : $query->whereNull('email_verified_at'))
+            ->when($kyc === 'none', fn ($query) => $query->whereRaw("{$latestKyc} is null"))
+            ->when(SupplierKycStatus::tryFrom($kyc) !== null, fn ($query) => $query->whereRaw("{$latestKyc} = ?", [$kyc]))
+            ->when(SupplierBusinessType::tryFrom($request->string('business_type')->toString()) !== null, fn ($query) => $query->where('business_type', $request->string('business_type')->toString()))
+            ->when($request->boolean('expiring'), fn ($query) => $query->whereIn('id', $this->expiringDocuments()->select('k.supplier_id')))
+            ->when($request->filled('created_from'), fn ($query) => $query->where('created_at', '>=', $request->date('created_from')?->startOfDay()))
+            ->when($request->filled('created_to'), fn ($query) => $query->where('created_at', '<=', $request->date('created_to')?->endOfDay()))
             ->when($request->filled('submitted_from'), fn ($query) => $query->where('submitted_at', '>=', $request->date('submitted_from')))
             ->when($request->filled('submitted_to'), fn ($query) => $query->where('submitted_at', '<=', $request->date('submitted_to')))
+            ->select('suppliers.*')
+            ->selectRaw("{$latestKyc} as kyc_status")
             ->when(
                 in_array($request->string('sort')->toString(), self::SORTABLE, true),
                 fn ($query) => $query->orderBy(
                     $request->string('sort')->toString(),
                     $request->string('direction')->toString() === 'desc' ? 'desc' : 'asc',
                 ),
-                fn ($query) => $query->orderByDesc('submitted_at'),
+                fn ($query) => $query->orderByDesc('created_at')->orderByDesc('id'),
             )
             ->paginate(25)
             ->withQueryString()
@@ -84,21 +121,91 @@ class SupplierController extends Controller
                 'id' => $supplier->public_id,
                 'reference' => $supplier->reference,
                 'business_name' => $supplier->business_name,
+                'business_type' => $supplier->business_type === null ? null : SupplierBusinessType::tryFrom($supplier->business_type)?->label(),
                 'contact_person_name' => $supplier->contact_person_name,
                 'email' => $supplier->email,
+                'mobile' => $supplier->mobile,
+                'email_verified' => $supplier->email_verified_at !== null,
+                'mobile_verified' => $supplier->mobile_verified_at !== null,
+                'kyc_status' => $supplier->getAttribute('kyc_status'),
+                'kyc_status_label' => ($kycStatus = SupplierKycStatus::tryFrom((string) $supplier->getAttribute('kyc_status'))) === null ? null : $kycStatus->label(),
                 'status' => $supplier->status->value,
                 'status_label' => $supplier->status->label(),
                 'status_tone' => $supplier->status->tone(),
                 'submitted_at' => $supplier->submitted_at?->toIso8601String(),
+                'created_at' => $supplier->created_at?->toIso8601String(),
             ]);
 
         return Inertia::render('admin/suppliers/index', [
             'suppliers' => $suppliers,
+            'stats' => $this->stats(),
+            'drafts' => Gate::allows('create', Supplier::class)
+                ? SupplierDraft::query()->with('updatedBy:id,name')->orderByDesc('updated_at')->limit(50)->get()
+                    ->map(fn (SupplierDraft $draft) => [
+                        'id' => $draft->public_id,
+                        'business_name' => $draft->business_name,
+                        'contact_person_name' => $draft->contact_person_name,
+                        'updated_at' => $draft->updated_at->toIso8601String(),
+                        'updated_by' => $draft->updatedBy?->name,
+                    ])
+                : [],
+            'filters' => $request->only([
+                'search', 'status', 'kyc', 'mobile_verified', 'email_verified', 'business_type',
+                'created_from', 'created_to', 'expiring', 'view',
+            ]),
             'statuses' => array_map(
                 fn (SupplierStatus $case) => ['value' => $case->value, 'label' => $case->label()],
                 SupplierStatus::cases(),
             ),
+            'kyc_statuses' => array_map(
+                fn (SupplierKycStatus $case) => ['value' => $case->value, 'label' => $case->label()],
+                SupplierKycStatus::cases(),
+            ),
+            'business_types' => SupplierBusinessType::options(),
+            'can_create' => Gate::allows('create', Supplier::class),
         ]);
+    }
+
+    /**
+     * The counts across the top of the Supplier workspace.
+     *
+     * @return array<string, int>
+     */
+    protected function stats(): array
+    {
+        $byStatus = Supplier::query()->toBase()->select('status', DB::raw('count(*) as total'))->groupBy('status')->pluck('total', 'status');
+        $count = fn (SupplierStatus ...$statuses) => (int) collect($statuses)->sum(fn (SupplierStatus $s) => (int) ($byStatus[$s->value] ?? 0));
+
+        return [
+            'total' => (int) $byStatus->sum(),
+            'active' => $count(SupplierStatus::Approved),
+            'pending_verification' => $count(SupplierStatus::VerificationPending),
+            'pending_kyc' => $count(SupplierStatus::KycPending, SupplierStatus::CorrectionRequired),
+            'under_review' => $count(SupplierStatus::UnderReview),
+            'awaiting_approval' => $count(SupplierStatus::AwaitingApproval),
+            'suspended' => $count(SupplierStatus::Suspended),
+            'rejected' => $count(SupplierStatus::Rejected),
+            'expiring_documents' => (int) DB::query()->fromSub($this->expiringDocuments()->select('k.supplier_id')->distinct(), 'e')->count(),
+        ];
+    }
+
+    /**
+     * Verified documents on a Supplier's current round that expire within the
+     * reminder window or already have, newest verdict per document only.
+     */
+    protected function expiringDocuments(): Builder
+    {
+        return DB::table('supplier_kyc_evidence_reviews as r')
+            ->join('supplier_kyc_submissions as k', 'k.id', '=', 'r.supplier_kyc_submission_id')
+            ->where('r.status', RecordKycVerdict::ACCEPTED)
+            ->whereNotNull('r.expires_on')
+            ->where('r.expires_on', '<=', now()->addDays(SupplierDocumentStatuses::EXPIRING_DAYS)->toDateString())
+            ->whereRaw('k.round = (select max(k2.round) from supplier_kyc_submissions k2 where k2.supplier_id = k.supplier_id)')
+            ->whereNotExists(fn ($q) => $q->from('supplier_kyc_evidence_reviews as newer')
+                ->whereColumn('newer.supplier_kyc_submission_id', 'r.supplier_kyc_submission_id')
+                ->whereColumn('newer.requirement_key', 'r.requirement_key')
+                ->whereRaw('newer.slot_key is not distinct from r.slot_key')
+                ->whereColumn('newer.id', '>', 'r.id'));
     }
 
     public function show(
@@ -170,6 +277,32 @@ class SupplierController extends Controller
                 'status_label' => $supplier->status->label(),
                 'status_tone' => $supplier->status->tone(),
                 'submitted_at' => $supplier->submitted_at?->toIso8601String(),
+                'created_at' => $supplier->created_at?->toIso8601String(),
+                'created_by' => $supplier->createdBy?->name,
+                'kyc_verified_at' => $supplier->kyc_verified_at?->toIso8601String(),
+                'country' => $supplier->country_code,
+                'business_type' => $supplier->business_type,
+                'business_type_label' => $supplier->business_type === null ? null : SupplierBusinessType::tryFrom($supplier->business_type)?->label(),
+                'business_registration_number' => $supplier->business_registration_number,
+                'business_description' => $supplier->business_description,
+                'business_phone' => $supplier->business_phone,
+                'business_email' => $supplier->business_email,
+                'website_url' => $supplier->website_url,
+                'warehouse_address' => $supplier->warehouse_address,
+                'alternative_mobile' => $supplier->alternative_mobile,
+                'identity_document_type' => $supplier->identity_document_type,
+                // Never the whole number on a page: the last four digits.
+                'identity_document_hint' => $supplier->identity_document_number === null ? null : '•••• '.mb_substr($supplier->identity_document_number, -4),
+                'personal_address' => $supplier->personal_address,
+                'must_change_password' => $supplier->must_change_password,
+                'password_changed_at' => $supplier->password_changed_at?->toIso8601String(),
+                'can_edit' => Gate::allows('update', $supplier),
+                'can_manage_credentials' => Gate::allows('manageCredentials', $supplier),
+                'can_send_code' => Gate::allows('sendVerificationCode', $supplier),
+                'can_verify_email' => Gate::allows('verifyChannel', [$supplier, 'email']),
+                'can_verify_mobile' => Gate::allows('verifyChannel', [$supplier, 'mobile']),
+                'can_deactivate' => $supplier->status !== SupplierStatus::Closed && Gate::allows('deactivate', $supplier),
+                'can_reject' => $supplier->status->awaitsDecision() && Gate::allows('reject', Supplier::class),
                 'can_upload_kyc_document' => Gate::allows('uploadKycDocument', $supplier),
                 'can_verify_contact' => Gate::allows('verify', $supplier),
                 'can_manage_setup' => Gate::allows('update', $supplier),
@@ -182,7 +315,7 @@ class SupplierController extends Controller
                 'status' => $round->status->value,
                 'status_label' => $round->status->label(),
                 'submitted_at' => $round->submitted_at?->toIso8601String(),
-                'awaits_review' => $supplier->status === SupplierStatus::UnderReview,
+                'awaits_review' => $supplier->status->awaitsDecision(),
                 'can_request_correction' => $round->status->value === 'under_review' && Gate::allows('review', $round),
                 'documents' => $round->documents->map(fn (SupplierKycDocument $document) => [
                     'id' => $document->public_id,
@@ -207,6 +340,39 @@ class SupplierController extends Controller
             ],
             'contact' => app(ContactVerificationState::class)->for($supplier),
             'assigned_products' => app(ProductSuppliersSection::class)->forSupplier($supplier, $reviewer),
+            'documents' => $round === null ? [] : app(SupplierDocumentStatuses::class)->for($round),
+            'profile_form' => Gate::allows('update', $supplier) ? $this->profileForm($supplier) : null,
+            'form_options' => [
+                ...ManagedSupplierController::formOptions(),
+                'check_methods' => ManualCheckMethod::options(),
+            ],
+            'verification_links' => Gate::allows('sendVerificationCode', $supplier) ? [
+                'email' => $supplier->email_verified_at === null ? app(ContactVerifications::class)->link($supplier, 'email') : null,
+                'mobile' => $supplier->mobile_verified_at === null ? app(ContactVerifications::class)->link($supplier, 'mobile') : null,
+            ] : null,
+            'verification_history' => app(ContactVerificationLog::class)->history($supplier),
+            'notes' => $supplier->notes()->with('author:id,name')->limit(100)->get()->map(fn (SupplierNote $note) => [
+                'id' => $note->id,
+                'body' => $note->body,
+                'author' => $note->author?->name,
+                'created_at' => $note->created_at->toIso8601String(),
+            ])->all(),
+            'audit' => AuditLog::query()
+                ->with('actor:id,name')
+                ->where('auditable_type', Supplier::class)
+                ->where('auditable_id', $supplier->id)
+                ->orderByDesc('id')
+                ->limit(50)
+                ->get()
+                ->map(fn (AuditLog $entry) => [
+                    'id' => $entry->public_id,
+                    'action' => $entry->action,
+                    'actor' => $entry->actor->name ?? $entry->actor_label ?? $entry->actor_type,
+                    'reason' => $entry->reason,
+                    'before' => $entry->before,
+                    'after' => $entry->after,
+                    'created_at' => $entry->created_at->toIso8601String(),
+                ])->all(),
             'status_history' => $statusHistory->map(fn ($change) => [
                 'previous_status' => $change->previous_status?->label(),
                 'new_status' => $change->new_status->label(),
@@ -226,6 +392,33 @@ class SupplierController extends Controller
      * carries actor, time, and document identity without ever writing the
      * storage path into it.
      */
+    /**
+     * The edit form's starting values: each phone split back into its country
+     * and national number for the phone field. Never the ID number itself.
+     *
+     * @return array<string, mixed>
+     */
+    protected function profileForm(Supplier $supplier): array
+    {
+        $mobiles = app(InternationalMobile::class);
+        $country = $supplier->country_code;
+        $phones = [];
+
+        foreach (SupplierProfile::PHONES as $field => $countryField) {
+            $split = $mobiles->split($supplier->getAttribute($field), $country);
+            $phones[$field] = $split['national'] ?? $supplier->getAttribute($field);
+            $phones[$countryField] = $split['country'] ?? $country;
+        }
+
+        $values = [];
+
+        foreach (SupplierProfile::FIELDS as $field) {
+            $values[$field] = $field === 'identity_document_number' ? '' : $supplier->getAttribute($field);
+        }
+
+        return [...$values, ...$phones];
+    }
+
     public function showDocument(Request $request, Supplier $supplier, SupplierKycDocument $document, SupplierKycDocumentStore $store, RecordAuditLog $audit): HttpResponse
     {
         Gate::authorize('view', $supplier);
@@ -282,6 +475,7 @@ class SupplierController extends Controller
         Supplier $supplier,
         RecordKycVerdict $record,
         SupplierKycDocumentStore $store,
+        MarkSupplierKycVerified $markVerified,
     ): RedirectResponse {
         $round = $supplier->kycSubmissions()->firstOrFail();
 
@@ -297,9 +491,22 @@ class SupplierController extends Controller
             'verdicts.*.slot' => ['required', 'string', 'max:48'],
             'verdicts.*.status' => ['required', Rule::in([RecordKycVerdict::ACCEPTED, RecordKycVerdict::REJECTED])],
             'verdicts.*.note' => ['nullable', 'string', 'max:500'],
+            // When an accepted document stops being valid (a licence, a
+            // passport), and a note only staff read.
+            'verdicts.*.expires_on' => ['nullable', 'date', 'after:today'],
+            'verdicts.*.internal_note' => ['nullable', 'string', 'max:1000'],
         ]);
 
-        $batchRound = new SupplierKycRound($round, $store);
+        $details = [];
+
+        foreach ($validated['verdicts'] as $verdict) {
+            $details[$verdict['requirement'].'|'.$verdict['slot']] = [
+                'expires_on' => $verdict['expires_on'] ?? null,
+                'internal_note' => $verdict['internal_note'] ?? null,
+            ];
+        }
+
+        $batchRound = (new SupplierKycRound($round, $store))->withVerdictDetails($details);
 
         try {
             DB::transaction(function () use ($validated, $record, $batchRound, $reviewer) {
@@ -310,6 +517,9 @@ class SupplierController extends Controller
         } catch (KycReviewRefused $refused) {
             throw ValidationException::withMessages(['verdicts' => $refused->getMessage()]);
         }
+
+        // Every document verified: the account waits for activation.
+        $markVerified->handle($supplier->refresh(), $reviewer->id);
 
         return back()->with('success', __('kyc.review.saved'));
     }
@@ -411,7 +621,7 @@ class SupplierController extends Controller
 
     public function reject(Request $request, Supplier $supplier, RejectSupplierKyc $action): RedirectResponse
     {
-        Gate::authorize('decide', Supplier::class);
+        Gate::authorize('reject', Supplier::class);
 
         $round = $supplier->kycSubmissions()->firstOrFail();
 

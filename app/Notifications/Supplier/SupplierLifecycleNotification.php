@@ -53,6 +53,12 @@ abstract class SupplierLifecycleNotification extends Notification implements Sho
             $message->line($this->note);
         }
 
+        $button = $this->mailButton();
+
+        if ($button !== null) {
+            $message->action($button[0], $button[1]);
+        }
+
         return $message;
     }
 
@@ -84,6 +90,17 @@ abstract class SupplierLifecycleNotification extends Notification implements Sho
         $line = is_array($events) ? ($events[$event][$part] ?? null) : null;
 
         return is_string($line) ? $line : $event;
+    }
+
+    /**
+     * The button the email ends with: signing in to the Supplier panel, unless
+     * an event needs somewhere else. Null for none.
+     *
+     * @return array{0: string, 1: string}|null
+     */
+    protected function mailButton(): ?array
+    {
+        return [__('supplier.mail.open_panel'), route('supplier.dashboard')];
     }
 
     /**

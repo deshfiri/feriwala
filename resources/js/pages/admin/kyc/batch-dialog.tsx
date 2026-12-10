@@ -26,6 +26,8 @@ type Props = {
     batch: KycBatchRow | null;
     packages: SelectOption[];
     countries: SelectOption[];
+    /** Supplier business types, for rules on a batch Suppliers complete. */
+    businessTypes?: SelectOption[];
 };
 
 /**
@@ -45,9 +47,11 @@ export default function BatchDialog({
     batch,
     packages,
     countries,
+    businessTypes = [],
 }: Props) {
     const { t } = useTranslation();
     const [rules, setRules] = useState<KycBatchRule[]>([]);
+    const [audience, setAudience] = useState<string>('account');
     const [isActive, setIsActive] = useState(true);
 
     // Re-seeded whenever the dialog opens on a different row, so editing one
@@ -59,6 +63,7 @@ export default function BatchDialog({
 
         setRules(batch?.rules ?? []);
         setIsActive(batch?.is_active ?? true);
+        setAudience(batch?.audience ?? 'account');
     }, [open, batch]);
 
     const submit = batch
@@ -152,7 +157,10 @@ export default function BatchDialog({
                                 <select
                                     id="batch-audience"
                                     name="audience"
-                                    defaultValue={batch?.audience ?? 'account'}
+                                    value={audience}
+                                    onChange={(event) =>
+                                        setAudience(event.target.value)
+                                    }
                                     className="border-input bg-background h-9 rounded-md border px-2 text-sm"
                                 >
                                     {(
@@ -222,6 +230,15 @@ export default function BatchDialog({
                                             type="hidden"
                                             name={`rules[${index}][country]`}
                                             value={rule.country ?? ''}
+                                        />
+                                        <input
+                                            type="hidden"
+                                            name={`rules[${index}][business_type]`}
+                                            value={
+                                                audience === 'account'
+                                                    ? ''
+                                                    : (rule.business_type ?? '')
+                                            }
                                         />
 
                                         <div className="grid gap-2 sm:grid-cols-2">
@@ -304,6 +321,60 @@ export default function BatchDialog({
                                                 </select>
                                             </div>
                                         </div>
+
+                                        {/* Suppliers have no package; their
+                                            batch can follow the business type. */}
+                                        {audience !== 'account' &&
+                                            businessTypes.length > 0 && (
+                                                <div className="grid gap-1">
+                                                    <Label
+                                                        htmlFor={`rule-business-type-${index}`}
+                                                        className="text-xs"
+                                                    >
+                                                        {t(
+                                                            'kyc.batches.rules.business_type',
+                                                        )}
+                                                    </Label>
+                                                    <select
+                                                        id={`rule-business-type-${index}`}
+                                                        value={
+                                                            rule.business_type ??
+                                                            ''
+                                                        }
+                                                        onChange={(event) =>
+                                                            update(index, {
+                                                                business_type:
+                                                                    event.target
+                                                                        .value ||
+                                                                    null,
+                                                            })
+                                                        }
+                                                        className="border-input bg-background h-9 rounded-md border px-2 text-sm"
+                                                    >
+                                                        <option value="">
+                                                            {t(
+                                                                'kyc.batches.rules.any_business_type',
+                                                            )}
+                                                        </option>
+                                                        {businessTypes.map(
+                                                            (option) => (
+                                                                <option
+                                                                    key={
+                                                                        option.value
+                                                                    }
+                                                                    value={
+                                                                        option.value
+                                                                    }
+                                                                >
+                                                                    {
+                                                                        option.label
+                                                                    }
+                                                                </option>
+                                                            ),
+                                                        )}
+                                                    </select>
+                                                </div>
+                                            )}
 
                                         <div className="flex justify-end">
                                             <Button

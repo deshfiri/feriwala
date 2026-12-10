@@ -118,7 +118,7 @@ return [
         'selfie_upload' => 'Allow uploading a photo if the camera is not available',
         'selfie_upload_help' => 'Off by default: the selfie must then be taken with the camera.',
         'applicability' => 'Which Partners it applies to',
-        'applicability_help' => 'No rules means every Partner. With rules, any one that matches is enough.',
+        'applicability_help' => 'No rules means everyone. With rules, any one that matches is enough. Partners are matched by package and country; Suppliers by business type and country, and a Supplier matching no rule gets the default batch.',
         'add_rule' => 'Add a rule',
         'package' => 'Package',
         'country' => 'Country',
@@ -267,10 +267,12 @@ return [
 
         'rules' => [
             'heading' => 'Who is asked',
-            'help' => 'Leave empty to ask everyone. Otherwise the batch applies to anyone who matches any one rule. Rules apply to Partners; a Supplier is asked for every active batch marked for them.',
+            'help' => 'Leave empty to ask everyone. Otherwise the batch applies to anyone who matches any one rule. For Partners a rule names a package and/or country; for Suppliers, a business type and/or country. A Supplier matching no rule gets the default batch.',
             'everyone' => 'Asked of everyone.',
             'any_package' => 'Any package',
             'any_country' => 'Any country',
+            'business_type' => 'Supplier business type',
+            'any_business_type' => 'Any business type',
             'add' => 'Add a rule',
         ],
     ],

@@ -2,11 +2,12 @@
 
 namespace App\Http\Controllers\Api\Mobile\V1\Supplier\Auth;
 
+use App\Domain\Supplier\Enums\SupplierStatus;
 use App\Domain\Supplier\Models\Supplier;
+use App\Domain\Supplier\SupplierLogin;
 use App\Http\Controllers\Api\Mobile\V1\MobileController;
 use App\Http\Requests\Mobile\Supplier\Auth\SupplierLoginRequest;
 use App\Http\Resources\Mobile\Supplier\Auth\SupplierResource;
-use App\Support\Security\LoginThrottle;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
@@ -28,12 +29,13 @@ class SupplierSessionController extends MobileController
 {
     public function __construct(
         protected LoginRateLimiter $throttle,
+        protected SupplierLogin $logins,
     ) {}
 
     /**
      * Supplier sign in
      *
-     * Exchanges a supplier email and password for a bearer token, sent on every
+     * Exchanges a supplier email address or mobile number and password for a bearer token, sent on every
      * later call as `Authorization: Bearer <token>`. Failed attempts are
      * throttled exactly as the main login is (5 per minute per email, 30 per
      * quarter-hour per address) and answer `429`.
@@ -50,14 +52,17 @@ class SupplierSessionController extends MobileController
             ])->status(HttpResponse::HTTP_TOO_MANY_REQUESTS);
         }
 
-        $supplier = Supplier::query()
-            ->where('email', LoginThrottle::normalize($request->validated('email')))
-            ->first();
+        // The email address or the mobile number on the account.
+        $supplier = $this->logins->find((string) $request->validated('email'));
 
         if (! $supplier instanceof Supplier || ! Hash::check($request->validated('password'), $supplier->password)) {
             $this->throttle->increment($request);
 
             throw ValidationException::withMessages(['email' => __('auth.failed')]);
+        }
+
+        if ($supplier->status === SupplierStatus::Closed) {
+            throw ValidationException::withMessages(['email' => __('supplier.auth.deactivated')]);
         }
 
         $this->throttle->clear($request);

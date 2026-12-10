@@ -1,5 +1,7 @@
 import { Form } from '@inertiajs/react';
 import InputError from '@/components/input-error';
+import PhoneFormInput from '@/components/forms/phone-form-input';
+import type { DiallingCode } from '@/components/forms/phone-field';
 import AreaPicker from '@/components/address-book/area-picker';
 import type {
     AddressFormAction,
@@ -38,7 +40,10 @@ export default function AddressDialog({
     form,
     districtsUrl,
     areasUrl,
+    diallingCodes = [],
 }: {
+    /** For the contact number's country picker. */
+    diallingCodes?: DiallingCode[];
     open: boolean;
     onOpenChange: (open: boolean) => void;
     types: string[];
@@ -111,11 +116,14 @@ export default function AddressDialog({
                                     <Label htmlFor="address-contact-mobile">
                                         {t('address.fields.contact_mobile')}
                                     </Label>
-                                    <Input
+                                    <PhoneFormInput
                                         id="address-contact-mobile"
                                         name="contact_mobile"
-                                        type="tel"
+                                        codes={diallingCodes}
                                         defaultValue={address?.contact_mobile}
+                                        hideMessage={
+                                            errors.contact_mobile !== undefined
+                                        }
                                         required
                                     />
                                     <InputError

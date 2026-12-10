@@ -52,6 +52,8 @@ type Options = {
     evidence_types: SelectOption[];
     packages: SelectOption[];
     countries: SelectOption[];
+    /** Supplier business types: how a batch for Suppliers is targeted. */
+    business_types?: SelectOption[];
 };
 
 /** The formats a slot of each kind may be limited to. */
@@ -620,7 +622,7 @@ export default function KycBatchBuilder({
                                 </div>
                             )}
 
-                            {details.audience !== 'supplier' && (
+                            {
                                 <fieldset className="space-y-2 sm:col-span-2">
                                     <legend className="text-sm font-medium">
                                         {t('kyc.builder.applicability')}
@@ -634,6 +636,7 @@ export default function KycBatchBuilder({
                                             key={i}
                                             rule={rule}
                                             options={options}
+                                            audience={details.audience}
                                             onChange={(next) =>
                                                 setDetails({
                                                     ...details,
@@ -668,6 +671,7 @@ export default function KycBatchBuilder({
                                                     {
                                                         package: null,
                                                         country: null,
+                                                        business_type: null,
                                                     },
                                                 ],
                                             })
@@ -680,7 +684,7 @@ export default function KycBatchBuilder({
                                         {t('kyc.builder.add_rule')}
                                     </Button>
                                 </fieldset>
-                            )}
+                            }
 
                             <div className="sm:col-span-2">
                                 <Button type="submit" disabled={busy !== null}>
@@ -788,40 +792,82 @@ function RuleRow({
     options,
     onChange,
     onRemove,
+    audience,
 }: {
     rule: KycBatchRule;
     options: Options;
     onChange: (rule: KycBatchRule) => void;
     onRemove: () => void;
+    /** A package is a Partner notion; a business type a Supplier one. */
+    audience: string;
 }) {
     const { t } = useTranslation();
 
     return (
         <div className="flex flex-wrap items-end gap-2">
-            <Field
-                label={t('kyc.builder.package')}
-                className="min-w-40 flex-1 space-y-1.5"
-            >
-                {(id) => (
-                    <NativeSelect
-                        id={id}
-                        value={rule.package ?? ''}
-                        onChange={(event) =>
-                            onChange({
-                                ...rule,
-                                package: event.target.value || null,
-                            })
-                        }
+            {audience !== 'account' &&
+                (options.business_types ?? []).length > 0 && (
+                    <Field
+                        label={t('kyc.batches.rules.business_type')}
+                        className="min-w-40 flex-1 space-y-1.5"
                     >
-                        <option value="">{t('kyc.builder.any_package')}</option>
-                        {options.packages.map((option) => (
-                            <option key={option.value} value={option.value}>
-                                {option.label}
-                            </option>
-                        ))}
-                    </NativeSelect>
+                        {(id) => (
+                            <NativeSelect
+                                id={id}
+                                value={rule.business_type ?? ''}
+                                onChange={(event) =>
+                                    onChange({
+                                        ...rule,
+                                        business_type:
+                                            event.target.value || null,
+                                    })
+                                }
+                            >
+                                <option value="">
+                                    {t('kyc.batches.rules.any_business_type')}
+                                </option>
+                                {(options.business_types ?? []).map(
+                                    (option) => (
+                                        <option
+                                            key={option.value}
+                                            value={option.value}
+                                        >
+                                            {option.label}
+                                        </option>
+                                    ),
+                                )}
+                            </NativeSelect>
+                        )}
+                    </Field>
                 )}
-            </Field>
+            {audience !== 'supplier' && (
+                <Field
+                    label={t('kyc.builder.package')}
+                    className="min-w-40 flex-1 space-y-1.5"
+                >
+                    {(id) => (
+                        <NativeSelect
+                            id={id}
+                            value={rule.package ?? ''}
+                            onChange={(event) =>
+                                onChange({
+                                    ...rule,
+                                    package: event.target.value || null,
+                                })
+                            }
+                        >
+                            <option value="">
+                                {t('kyc.builder.any_package')}
+                            </option>
+                            {options.packages.map((option) => (
+                                <option key={option.value} value={option.value}>
+                                    {option.label}
+                                </option>
+                            ))}
+                        </NativeSelect>
+                    )}
+                </Field>
+            )}
             <Field
                 label={t('kyc.builder.country')}
                 className="min-w-40 flex-1 space-y-1.5"

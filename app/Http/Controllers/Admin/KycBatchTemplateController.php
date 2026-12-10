@@ -26,6 +26,7 @@ use App\Domain\Kyc\Models\KycBatchGroupRequirement;
 use App\Domain\Kyc\Models\KycDocumentType;
 use App\Domain\Kyc\Models\KycRequirementSlot;
 use App\Domain\Package\Models\Package;
+use App\Domain\Supplier\Enums\SupplierBusinessType;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Kyc\SaveKycBatchStructureRequest;
 use App\Http\Requests\Kyc\SaveKycBatchTemplateRequest;
@@ -146,6 +147,7 @@ class KycBatchTemplateController extends Controller
                 'rules' => $batch->scopes->map(fn ($scope) => [
                     'package' => $scope->package_public_id,
                     'country' => $scope->country_code,
+                    'business_type' => $scope->business_type,
                 ])->values()->all(),
             ],
             'groups' => $batch->groups->map(fn (KycBatchGroup $group) => [
@@ -191,6 +193,7 @@ class KycBatchTemplateController extends Controller
                 'packages' => Package::query()->orderBy('name')->get(['public_id', 'name'])
                     ->map(fn (Package $package) => ['value' => $package->public_id, 'label' => $package->name])->all(),
                 'countries' => app(Countries::class)->options(),
+                'business_types' => SupplierBusinessType::options(),
             ],
         ]);
     }

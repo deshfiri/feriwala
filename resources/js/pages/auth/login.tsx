@@ -75,19 +75,29 @@ export default function Login({
                         <div className="grid gap-6">
                             <div className="grid gap-2">
                                 <Label htmlFor="email">
-                                    {t('auth.login.email')}
+                                    {isSupplierPortal
+                                        ? t('supplier.auth.login_identifier')
+                                        : t('auth.login.email')}
                                 </Label>
+                                {/* A Supplier signs in with the email or the
+                                    mobile number on the account. */}
                                 <Input
                                     id="email"
-                                    type="email"
+                                    type={isSupplierPortal ? 'text' : 'email'}
                                     name="email"
                                     required
                                     autoFocus
                                     tabIndex={1}
-                                    autoComplete="email"
-                                    placeholder={t(
-                                        'auth.login.email_placeholder',
-                                    )}
+                                    autoComplete={
+                                        isSupplierPortal ? 'username' : 'email'
+                                    }
+                                    placeholder={
+                                        isSupplierPortal
+                                            ? t(
+                                                  'supplier.auth.login_identifier_placeholder',
+                                              )
+                                            : t('auth.login.email_placeholder')
+                                    }
                                 />
                                 <InputError message={errors.email} />
                             </div>

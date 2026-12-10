@@ -5,6 +5,9 @@ namespace App\Http\Controllers\Admin;
 use App\Domain\Account\Actions\CompleteAccountManually;
 use App\Domain\Account\Actions\ReactivateAccount;
 use App\Domain\Account\Actions\SuspendAccount;
+use App\Domain\Account\ContactVerification\ContactVerificationLog;
+use App\Domain\Account\ContactVerification\ContactVerifications;
+use App\Domain\Account\ContactVerification\ManualCheckMethod;
 use App\Domain\Account\Enums\AccountStatus;
 use App\Domain\Account\Enums\AccountType;
 use App\Domain\Account\Enums\Gender;
@@ -294,6 +297,9 @@ class AccountController extends Controller
                 'complete_manually' => $this->isOnOnboardingFunnel($account)
                     && Gate::allows('completeManually', $account),
                 'verify_contact' => Gate::allows('verifyContact', $account),
+                'verify_email' => Gate::allows('verifyContactChannel', [$account, 'email']),
+                'verify_mobile' => Gate::allows('verifyContactChannel', [$account, 'mobile']),
+                'send_verification_code' => Gate::allows('sendVerificationCode', $account),
                 'manage_identity' => Gate::allows('manageIdentity', $account),
             ],
 
@@ -319,6 +325,12 @@ class AccountController extends Controller
             // Email/mobile standing, including what staff confirmed by hand
             // and why (staff-only).
             'contact' => $account->owner === null ? null : app(ContactVerificationState::class)->for($account->owner),
+            'verification_history' => $account->owner === null ? [] : app(ContactVerificationLog::class)->history($account->owner),
+            'verification_links' => $account->owner === null || ! Gate::allows('sendVerificationCode', $account) ? null : [
+                'email' => $account->owner->email_verified_at === null ? app(ContactVerifications::class)->link($account->owner, 'email') : null,
+                'mobile' => $account->owner->mobile_verified_at === null && filled($account->owner->mobile) ? app(ContactVerifications::class)->link($account->owner, 'mobile') : null,
+            ],
+            'check_methods' => ManualCheckMethod::options(),
 
             'blockers' => $blockers,
         ]);

@@ -4,14 +4,26 @@ namespace App\Http\Controllers\Admin;
 
 use App\Domain\Account\Actions\ManagePasswordSetup;
 use App\Domain\Account\Actions\VerifyContactManually;
+use App\Domain\Account\ContactVerification\ManualCheckMethod;
+use App\Domain\Audit\Actions\RecordAuditLog;
+use App\Domain\Audit\Data\AuditEntry;
 use App\Domain\Supplier\Actions\CreateManagedSupplier;
+use App\Domain\Supplier\Actions\DeactivateSupplier;
+use App\Domain\Supplier\Actions\SetSupplierPasswordByStaff;
+use App\Domain\Supplier\Actions\UpdateSupplierProfileByStaff;
+use App\Domain\Supplier\Enums\SupplierBusinessType;
 use App\Domain\Supplier\Models\Supplier;
+use App\Domain\Supplier\Models\SupplierDraft;
+use App\Domain\Supplier\SupplierProfile;
 use App\Http\Controllers\Controller;
 use App\Models\User;
+use App\Support\Localization\Countries;
+use App\Support\Localization\InternationalMobile;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Validation\Rule;
+use Illuminate\Validation\Rules\Password;
 use Illuminate\Validation\ValidationException;
 use Inertia\Inertia;
 use Inertia\Response;
@@ -23,29 +35,180 @@ use InvalidArgumentException;
  */
 class ManagedSupplierController extends Controller
 {
-    public function create(): Response
+    public function create(Request $request): Response
     {
         Gate::authorize('create', Supplier::class);
 
-        return Inertia::render('admin/suppliers/create');
+        $draft = $request->filled('draft')
+            ? SupplierDraft::query()->where('public_id', (string) $request->query('draft'))->firstOrFail()
+            : null;
+
+        return Inertia::render('admin/suppliers/create', [
+            ...$this->formOptions(),
+            'draft' => $draft === null ? null : [
+                'id' => $draft->public_id,
+                'data' => $draft->data,
+                'updated_at' => $draft->updated_at->toIso8601String(),
+                'updated_by' => $draft->updatedBy?->name,
+            ],
+        ]);
     }
 
+    /**
+     * Creates the account, or keeps what was typed as a draft to finish later
+     * (`save_as_draft`). A draft never holds a password.
+     */
     public function store(Request $request, CreateManagedSupplier $create): RedirectResponse
     {
         Gate::authorize('create', Supplier::class);
 
+        $draft = $request->filled('draft')
+            ? SupplierDraft::query()->where('public_id', (string) $request->input('draft'))->firstOrFail()
+            : null;
+
+        if ($request->boolean('save_as_draft')) {
+            $draft = $this->saveDraft($request, $draft);
+
+            return to_route('admin.suppliers.create', ['draft' => $draft->public_id])
+                ->with('success', __('supplier.onboarding.draft_saved'));
+        }
+
         $supplier = $create->handle($this->actor($request), $request->only([
-            'business_name', 'contact_person_name', 'business_address', 'email', 'mobile',
-            'trade_licence_number', 'tax_identification_number', 'reason',
-        ]));
+            ...SupplierProfile::FIELDS,
+            ...array_values(SupplierProfile::PHONES),
+            'password_mode', 'password', 'password_confirmation', 'must_change_password', 'reason',
+        ]), $draft);
 
         return to_route('admin.suppliers.show', $supplier)
             ->with('success', __('managed_accounts.created'));
     }
 
-    public function sendSetupLink(Request $request, Supplier $supplier, ManagePasswordSetup $setup): RedirectResponse
+    public function destroyDraft(Request $request, SupplierDraft $draft, RecordAuditLog $audit): RedirectResponse
+    {
+        Gate::authorize('create', Supplier::class);
+
+        $audit->handle(new AuditEntry(
+            action: 'supplier.draft_deleted',
+            actorId: $this->actor($request)->id,
+            auditableType: SupplierDraft::class,
+            auditableId: $draft->id,
+            before: ['business_name' => $draft->business_name],
+            module: 'supplier',
+        ));
+
+        $draft->delete();
+
+        return to_route('admin.suppliers.index', ['view' => 'drafts'])
+            ->with('success', __('supplier.onboarding.draft_deleted'));
+    }
+
+    public function updateDetails(Request $request, Supplier $supplier, UpdateSupplierProfileByStaff $update): RedirectResponse
     {
         Gate::authorize('update', $supplier);
+
+        $update->handle($this->actor($request), $supplier, $request->only([
+            ...SupplierProfile::FIELDS,
+            ...array_values(SupplierProfile::PHONES),
+            'reason',
+        ]));
+
+        return back()->with('success', __('managed_accounts.details_updated'));
+    }
+
+    /**
+     * Setting the password (handed over in person) or only requiring a new one
+     * at the next sign-in.
+     */
+    public function setPassword(Request $request, Supplier $supplier, SetSupplierPasswordByStaff $set): RedirectResponse
+    {
+        Gate::authorize('manageCredentials', $supplier);
+
+        $validated = $request->validate([
+            'password' => [Rule::requiredIf(! $request->boolean('only_require_change')), 'nullable', 'string', 'confirmed', Password::defaults()],
+            'must_change_password' => ['boolean'],
+            'only_require_change' => ['boolean'],
+            'reason' => ['required', 'string', 'min:5', 'max:1000'],
+        ]);
+
+        $onlyRequire = (bool) ($validated['only_require_change'] ?? false);
+
+        $set->handle(
+            $this->actor($request),
+            $supplier,
+            $onlyRequire ? null : $validated['password'],
+            $onlyRequire || (bool) ($validated['must_change_password'] ?? true),
+            $validated['reason'],
+        );
+
+        return back()->with('success', __($onlyRequire ? 'supplier.onboarding.change_required' : 'managed_accounts.password_set'));
+    }
+
+    public function deactivate(Request $request, Supplier $supplier, DeactivateSupplier $deactivate): RedirectResponse
+    {
+        Gate::authorize('deactivate', $supplier);
+
+        $validated = $request->validate([
+            'reason' => ['required', 'string', 'min:5', 'max:1000'],
+            'note' => ['nullable', 'string', 'max:1000'],
+        ]);
+
+        $this->guard(fn () => $deactivate->handle($supplier, $this->actor($request)->id, $validated['reason'], $validated['note'] ?? null));
+
+        return back()->with('success', __('supplier.onboarding.deactivated'));
+    }
+
+    public function storeNote(Request $request, Supplier $supplier): RedirectResponse
+    {
+        Gate::authorize('update', $supplier);
+
+        $validated = $request->validate(['body' => ['required', 'string', 'max:5000']]);
+
+        $supplier->notes()->create([
+            'author_id' => $this->actor($request)->id,
+            'body' => $validated['body'],
+            'created_at' => now(),
+        ]);
+
+        return back()->with('success', __('supplier.onboarding.note_saved'));
+    }
+
+    /**
+     * The choices the create and edit forms offer.
+     *
+     * @return array<string, mixed>
+     */
+    public static function formOptions(): array
+    {
+        return [
+            'dialling_codes' => app(InternationalMobile::class)->options(),
+            'countries' => app(Countries::class)->options(),
+            'business_types' => SupplierBusinessType::options(),
+        ];
+    }
+
+    protected function saveDraft(Request $request, ?SupplierDraft $draft): SupplierDraft
+    {
+        $data = collect($request->only([...SupplierProfile::FIELDS, ...array_values(SupplierProfile::PHONES), 'reason']))
+            ->map(fn ($value) => is_string($value) ? mb_substr($value, 0, 2000) : $value)
+            ->filter(fn ($value) => is_string($value) && $value !== '')
+            ->all();
+
+        $actor = $this->actor($request);
+
+        $draft ??= new SupplierDraft(['created_by' => $actor->id]);
+        $draft->fill([
+            'business_name' => isset($data['business_name']) ? mb_substr($data['business_name'], 0, 255) : null,
+            'contact_person_name' => isset($data['contact_person_name']) ? mb_substr($data['contact_person_name'], 0, 255) : null,
+            'data' => $data,
+            'updated_by' => $actor->id,
+        ])->save();
+
+        return $draft;
+    }
+
+    public function sendSetupLink(Request $request, Supplier $supplier, ManagePasswordSetup $setup): RedirectResponse
+    {
+        Gate::authorize('manageCredentials', $supplier);
 
         $validated = $request->validate(['reason' => ['required', 'string', 'max:1000']]);
 
@@ -56,7 +219,7 @@ class ManagedSupplierController extends Controller
 
     public function revokeSetupLink(Request $request, Supplier $supplier, ManagePasswordSetup $setup): RedirectResponse
     {
-        Gate::authorize('update', $supplier);
+        Gate::authorize('manageCredentials', $supplier);
 
         $validated = $request->validate(['reason' => ['required', 'string', 'max:1000']]);
 
@@ -67,14 +230,28 @@ class ManagedSupplierController extends Controller
 
     public function verifyContact(Request $request, Supplier $supplier, VerifyContactManually $verify): RedirectResponse
     {
-        Gate::authorize('verify', $supplier);
+        Gate::authorize('verifyChannel', [$supplier, (string) $request->input('channel')]);
 
         $validated = $request->validate([
             'channel' => ['required', Rule::in([VerifyContactManually::EMAIL, VerifyContactManually::MOBILE])],
             'reason' => ['required', 'string', 'max:1000'],
+            // How the person was checked instead of a code. Optional for older
+            // screens; the new verification dialog always sends it.
+            'check_method' => ['nullable', Rule::enum(ManualCheckMethod::class)],
+            'remarks' => ['nullable', 'string', 'max:2000'],
+            'evidence' => ['nullable', 'file', 'max:10240', 'mimes:jpg,jpeg,png,webp,pdf'],
+            'confirm' => ['sometimes', 'accepted'],
         ]);
 
-        $this->guard(fn () => $verify->handle($this->actor($request), $supplier, $validated['channel'], $validated['reason']));
+        $this->guard(fn () => $verify->handle(
+            $this->actor($request),
+            $supplier,
+            $validated['channel'],
+            $validated['reason'],
+            isset($validated['check_method']) ? ManualCheckMethod::from($validated['check_method']) : null,
+            $validated['remarks'] ?? null,
+            $request->file('evidence'),
+        ));
 
         return back()->with('success', __('managed_accounts.verified'));
     }

@@ -55,6 +55,7 @@ function managedSupplierPayload(array $overrides = []): array
         'email' => 'acme@example.com',
         'mobile' => '+8801812345678',
         'trade_licence_number' => 'TL-100',
+        'business_type' => 'sole_proprietorship',
         'reason' => 'Supplier onboarded by phone.',
         ...$overrides,
     ];
@@ -433,10 +434,17 @@ describe('a Supplier account', function () {
 
     it('normalises a loosely formatted mobile number to E.164', function () {
         $this->actingAs($this->manager)
-            ->post(route('admin.suppliers.store'), managedSupplierPayload(['mobile' => '+1 (537) 436-9372']))
+            ->post(route('admin.suppliers.store'), managedSupplierPayload(['mobile' => '+1 (212) 436-9372']))
             ->assertSessionHasNoErrors();
 
-        expect(Supplier::query()->where('email', 'acme@example.com')->firstOrFail()->mobile)->toBe('+15374369372');
+        expect(Supplier::query()->where('email', 'acme@example.com')->firstOrFail()->mobile)->toBe('+12124369372');
+    });
+
+    it('refuses a number that is not a real mobile of its country', function () {
+        // 537 is not a North American area code.
+        $this->actingAs($this->manager)
+            ->post(route('admin.suppliers.store'), managedSupplierPayload(['mobile' => '+1 (537) 436-9372']))
+            ->assertSessionHasErrors('mobile');
     });
 
     it('refuses an unresolvable mobile number with a validation error', function () {

@@ -3,12 +3,17 @@ import { Head } from '@inertiajs/react';
 import FormField from '@/components/forms/form-field';
 import SubmitButton from '@/components/forms/submit-button';
 import PageContainer from '@/components/page-container';
+import Notice from '@/components/notice';
 import PageHeader from '@/components/page-header';
 import PasswordInput from '@/components/password-input';
 import { useTranslation } from '@/hooks/use-translation';
 import { update } from '@/routes/supplier/security/password';
 
-export default function SupplierSecurity() {
+export default function SupplierSecurity({
+    must_change_password = false,
+}: {
+    must_change_password?: boolean;
+}) {
     const { t } = useTranslation();
 
     return (
@@ -20,6 +25,12 @@ export default function SupplierSecurity() {
                     title={t('supplier.security.title')}
                     description={t('supplier.security.description')}
                 />
+
+                {must_change_password && (
+                    <Notice tone="warning" className="mb-4" role="alert">
+                        {t('supplier.security.must_change')}
+                    </Notice>
+                )}
 
                 <EditCard
                     summary={[

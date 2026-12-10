@@ -154,14 +154,15 @@ return [
 
     'supplier' => [
         'draft' => 'খসড়া',
-        'verification_pending' => 'যাচাইয়ের অপেক্ষায়',
+        'verification_pending' => 'যোগাযোগ যাচাইয়ের অপেক্ষায়',
         'kyc_pending' => 'কেওয়াইসি অপেক্ষমাণ',
         'under_review' => 'পর্যালোচনাধীন',
-        'correction_required' => 'সংশোধন প্রয়োজন',
-        'approved' => 'অনুমোদিত',
+        'correction_required' => 'পুনরায় জমা প্রয়োজন',
+        'awaiting_approval' => 'অনুমোদনের অপেক্ষায়',
+        'approved' => 'সক্রিয়',
         'rejected' => 'প্রত্যাখ্যাত',
         'suspended' => 'স্থগিত',
-        'closed' => 'বন্ধ',
+        'closed' => 'নিষ্ক্রিয়',
     ],
 
     'listing' => [

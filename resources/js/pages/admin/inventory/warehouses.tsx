@@ -1,3 +1,4 @@
+import type { DiallingCode } from '@/components/forms/phone-field';
 import { Head, router } from '@inertiajs/react';
 import { Pencil, Plus, Star, Warehouse as WarehouseIcon } from 'lucide-react';
 import { useState } from 'react';
@@ -25,7 +26,11 @@ type Props = {
  * priority. Which one is the default, and which are switched off, is said in
  * words beside the name (§33.9).
  */
-export default function AdminWarehouses({ warehouses, can }: Props) {
+export default function AdminWarehouses({
+    warehouses,
+    can,
+    dialling_codes = [],
+}: Props & { dialling_codes?: DiallingCode[] }) {
     const { t } = useTranslation();
     const confirm = useConfirm();
     const [editing, setEditing] = useState<WarehouseRow | null>(null);
@@ -197,6 +202,7 @@ export default function AdminWarehouses({ warehouses, can }: Props) {
                 <WarehouseDialog
                     open={creating || editing !== null}
                     warehouse={editing}
+                    diallingCodes={dialling_codes}
                     onClose={() => {
                         setCreating(false);
                         setEditing(null);

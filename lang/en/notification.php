@@ -172,8 +172,8 @@ return [
         ],
 
         'supplier.approved' => [
-            'title' => 'Your Supplier application has been approved',
-            'description' => 'You can now submit product listing requests.',
+            'title' => 'Your Supplier account is now active',
+            'description' => 'Your account is approved. Sign in to start submitting product listing requests.',
         ],
 
         'supplier.rejected' => [
@@ -184,6 +184,31 @@ return [
         'supplier.suspended' => [
             'title' => 'Your Supplier account has been suspended',
             'description' => 'Contact support to find out what is needed to restore access.',
+        ],
+
+        'supplier.account_created' => [
+            'title' => 'A Banij Supplier account has been opened for you',
+            'description' => 'Sign in with your email address or mobile number and the password our team gave you. If you have not received a password yet, use the set-password link we sent separately.',
+        ],
+
+        'supplier.kyc_verified' => [
+            'title' => 'Your KYC documents are verified',
+            'description' => 'Every document you sent is verified. Your account is now waiting for activation; we will let you know as soon as it is active.',
+        ],
+
+        'supplier.deactivated' => [
+            'title' => 'Your Supplier account has been deactivated',
+            'description' => 'You can no longer sign in to the Supplier panel. Contact support if you think this is a mistake.',
+        ],
+
+        'supplier.document_expiring' => [
+            'title' => 'One of your documents expires soon',
+            'description' => 'Send a current copy before it expires so your account stays active.',
+        ],
+
+        'supplier.document_expired' => [
+            'title' => 'One of your documents has expired',
+            'description' => 'Send a current copy to keep your account active.',
         ],
 
         'supplier.reactivated' => [

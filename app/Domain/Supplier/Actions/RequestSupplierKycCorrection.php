@@ -72,7 +72,7 @@ class RequestSupplierKycCorrection
             /** @var Supplier $locked */
             $locked = Supplier::query()->lockForUpdate()->findOrFail($submission->supplier_id);
 
-            if ($locked->status !== SupplierStatus::UnderReview) {
+            if (! $locked->status->awaitsDecision()) {
                 throw new InvalidArgumentException('This Supplier is not awaiting a KYC decision.');
             }
 

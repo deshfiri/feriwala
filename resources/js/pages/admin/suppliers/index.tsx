@@ -1,5 +1,18 @@
-import { Head, Link, usePage } from '@inertiajs/react';
-import { Truck } from 'lucide-react';
+import { Head, Link, router, usePage } from '@inertiajs/react';
+import {
+    BadgeCheck,
+    Ban,
+    CalendarClock,
+    ClipboardCheck,
+    FileClock,
+    FileText,
+    ShieldQuestion,
+    Truck,
+    Users,
+} from 'lucide-react';
+import ConfirmButton from '@/components/confirm/confirm-button';
+import StatCard from '@/components/stat-card';
+import ManagedSupplierController from '@/actions/App/Http/Controllers/Admin/ManagedSupplierController';
 import DataTable from '@/components/data-table/data-table';
 import PageContainer from '@/components/page-container';
 import PageHeader from '@/components/page-header';
@@ -27,24 +40,165 @@ type Row = {
     id: string;
     reference: string;
     business_name: string;
+    business_type: string | null;
     contact_person_name: string;
     email: string;
+    mobile: string;
+    email_verified: boolean;
+    mobile_verified: boolean;
+    kyc_status: string | null;
+    kyc_status_label: string | null;
     status: string;
     status_label: string;
     status_tone: StatusTone;
     submitted_at: string | null;
+    created_at: string | null;
 };
 
+type Draft = {
+    id: string;
+    business_name: string | null;
+    contact_person_name: string | null;
+    updated_at: string;
+    updated_by: string | null;
+};
+
+type Option = { value: string; label: string };
+
+type Stats = {
+    total: number;
+    active: number;
+    pending_verification: number;
+    pending_kyc: number;
+    under_review: number;
+    awaiting_approval: number;
+    suspended: number;
+    rejected: number;
+    expiring_documents: number;
+};
+
+/**
+ * The Supplier workspace: counts across the top (each one a filter), the
+ * list with search and filters, and the registrations staff started and
+ * have not finished.
+ */
 export default function AdminSuppliersIndex({
     suppliers,
     statuses,
+    kyc_statuses = [],
+    business_types = [],
+    stats,
+    drafts = [],
+    can_create = false,
 }: {
     suppliers: Paginator<Row>;
-    statuses: { value: string; label: string }[];
+    statuses: Option[];
+    kyc_statuses?: Option[];
+    business_types?: Option[];
+    stats?: Stats;
+    drafts?: Draft[];
+    can_create?: boolean;
 }) {
     const { t, locale } = useTranslation();
     const permissions = usePage().props.permissions ?? {};
     const { getFilter, setFilter } = useTableQuery({ only: RELOAD_PROPS });
+    const showingDrafts = getFilter('view') === 'drafts';
+
+    // A count is a shortcut to the list it counts.
+    const only = (filters: Record<string, string | undefined>) =>
+        router.get(index().url, filters as Record<string, string>, {
+            preserveState: true,
+            preserveScroll: true,
+        });
+
+    const cards: {
+        key: keyof Stats;
+        icon: typeof Users;
+        tone?: 'neutral' | 'success' | 'warning' | 'danger' | 'info';
+        filters: Record<string, string>;
+    }[] = [
+        { key: 'total', icon: Users, filters: {} },
+        {
+            key: 'active',
+            icon: BadgeCheck,
+            tone: 'success',
+            filters: { status: 'approved' },
+        },
+        {
+            key: 'pending_verification',
+            icon: ShieldQuestion,
+            tone: 'info',
+            filters: { status: 'verification_pending' },
+        },
+        {
+            key: 'pending_kyc',
+            icon: FileText,
+            tone: 'info',
+            filters: { status: 'kyc_pending' },
+        },
+        {
+            key: 'under_review',
+            icon: ClipboardCheck,
+            tone: 'info',
+            filters: { status: 'under_review' },
+        },
+        {
+            key: 'awaiting_approval',
+            icon: CalendarClock,
+            tone: 'warning',
+            filters: { status: 'awaiting_approval' },
+        },
+        {
+            key: 'suspended',
+            icon: Ban,
+            tone: 'danger',
+            filters: { status: 'suspended' },
+        },
+        {
+            key: 'rejected',
+            icon: Ban,
+            tone: 'danger',
+            filters: { status: 'rejected' },
+        },
+        {
+            key: 'expiring_documents',
+            icon: FileClock,
+            tone: 'warning',
+            filters: { expiring: '1' },
+        },
+    ];
+
+    const filterSelect = (
+        key: string,
+        label: string,
+        options: Option[],
+        allLabel: string,
+        width = 'w-44',
+    ) => (
+        <Select
+            value={getFilter(key) ?? ALL}
+            onValueChange={(value) =>
+                setFilter(key, value === ALL ? undefined : value)
+            }
+        >
+            <SelectTrigger size="sm" className={width} aria-label={label}>
+                <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+                <SelectItem value={ALL}>{allLabel}</SelectItem>
+                {options.map((option) => (
+                    <SelectItem key={option.value} value={option.value}>
+                        {option.label}
+                    </SelectItem>
+                ))}
+            </SelectContent>
+        </Select>
+    );
+
+    const yesNo: Option[] = [
+        { value: 'yes', label: t('supplier.dashboard_admin.verified') },
+        { value: 'no', label: t('supplier.dashboard_admin.not_verified') },
+    ];
 
     const columns: Column<Row>[] = [
         {
@@ -57,6 +211,7 @@ export default function AdminSuppliersIndex({
                     </div>
                     <div className="text-muted-foreground truncate text-xs">
                         {row.reference}
+                        {row.business_type ? ` · ${row.business_type}` : ''}
                     </div>
                 </div>
             ),
@@ -70,17 +225,28 @@ export default function AdminSuppliersIndex({
                     <div className="truncate">{row.contact_person_name}</div>
                     <div className="text-muted-foreground truncate text-xs">
                         {row.email}
+                        {row.email_verified ? ' ✓' : ''}
+                    </div>
+                    <div className="text-muted-foreground truncate text-xs">
+                        {row.mobile}
+                        {row.mobile_verified ? ' ✓' : ''}
                     </div>
                 </div>
             ),
         },
         {
-            key: 'submitted_at',
-            header: t('supplier.admin.suppliers.columns.submitted'),
+            key: 'kyc',
+            header: t('supplier.dashboard_admin.kyc'),
+            priority: 'secondary',
+            cell: (row) => row.kyc_status_label ?? '—',
+        },
+        {
+            key: 'created_at',
+            header: t('supplier.dashboard_admin.registered'),
             sortable: true,
             cell: (row) =>
-                row.submitted_at
-                    ? new Date(row.submitted_at).toLocaleDateString(locale)
+                row.created_at
+                    ? new Date(row.created_at).toLocaleDateString(locale)
                     : '—',
         },
         {
@@ -114,103 +280,264 @@ export default function AdminSuppliersIndex({
                     title={t('supplier.admin.suppliers.title')}
                     description={t('supplier.admin.suppliers.description')}
                     actions={
-                        permissions['supplier.create'] ? (
+                        can_create || permissions['supplier.create'] ? (
                             <Button asChild>
                                 <Link href={create()}>
-                                    {t('nav.add_supplier')}
+                                    {t('supplier.onboarding.add_supplier')}
                                 </Link>
                             </Button>
                         ) : undefined
                     }
                 />
 
-                <DataTable
-                    columns={columns}
-                    paginator={suppliers}
-                    rowKey={(row) => row.id}
-                    caption={t('supplier.admin.suppliers.title')}
-                    searchPlaceholder={t(
-                        'supplier.admin.suppliers.search_placeholder',
-                    )}
-                    onlyReload={RELOAD_PROPS}
-                    filters={
-                        <div className="flex flex-wrap items-center gap-2">
-                            <Select
-                                value={getFilter('status') ?? ALL}
-                                onValueChange={(value) =>
-                                    setFilter(
-                                        'status',
-                                        value === ALL ? undefined : value,
-                                    )
-                                }
+                {stats && (
+                    <div className="mb-6 grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5 xl:grid-cols-9">
+                        {cards.map((card) => (
+                            <button
+                                key={card.key}
+                                type="button"
+                                onClick={() => only(card.filters)}
+                                className="focus-visible:ring-ring rounded-xl text-left focus-visible:ring-2 focus-visible:outline-none"
                             >
-                                <SelectTrigger
-                                    size="sm"
-                                    className="w-44"
-                                    aria-label={t(
-                                        'supplier.admin.suppliers.columns.status',
+                                <StatCard
+                                    label={t(
+                                        `supplier.dashboard_admin.stats.${card.key}`,
                                     )}
+                                    value={stats[card.key].toLocaleString(
+                                        locale,
+                                    )}
+                                    icon={card.icon}
+                                    tone={card.tone}
+                                    size="compact"
+                                />
+                            </button>
+                        ))}
+                    </div>
+                )}
+
+                {(can_create || drafts.length > 0) && (
+                    <div className="mb-4 flex gap-2" role="tablist">
+                        <Button
+                            role="tab"
+                            aria-selected={!showingDrafts}
+                            variant={showingDrafts ? 'ghost' : 'secondary'}
+                            size="sm"
+                            onClick={() => setFilter('view', undefined)}
+                        >
+                            {t('supplier.dashboard_admin.all_suppliers')}
+                        </Button>
+                        <Button
+                            role="tab"
+                            aria-selected={showingDrafts}
+                            variant={showingDrafts ? 'secondary' : 'ghost'}
+                            size="sm"
+                            onClick={() => setFilter('view', 'drafts')}
+                        >
+                            {t('supplier.dashboard_admin.drafts', {
+                                count: drafts.length,
+                            })}
+                        </Button>
+                    </div>
+                )}
+
+                {showingDrafts ? (
+                    <DraftList drafts={drafts} />
+                ) : (
+                    <DataTable
+                        columns={columns}
+                        paginator={suppliers}
+                        rowKey={(row) => row.id}
+                        caption={t('supplier.admin.suppliers.title')}
+                        searchPlaceholder={t(
+                            'supplier.admin.suppliers.search_placeholder',
+                        )}
+                        onlyReload={RELOAD_PROPS}
+                        filters={
+                            <div className="flex flex-wrap items-center gap-2">
+                                <Select
+                                    value={getFilter('status') ?? ALL}
+                                    onValueChange={(value) =>
+                                        setFilter(
+                                            'status',
+                                            value === ALL ? undefined : value,
+                                        )
+                                    }
                                 >
-                                    <SelectValue />
-                                </SelectTrigger>
-                                <SelectContent>
-                                    <SelectItem value={ALL}>
-                                        {t(
-                                            'supplier.admin.suppliers.all_statuses',
+                                    <SelectTrigger
+                                        size="sm"
+                                        className="w-44"
+                                        aria-label={t(
+                                            'supplier.admin.suppliers.columns.status',
                                         )}
-                                    </SelectItem>
-                                    {statuses.map((status) => (
-                                        <SelectItem
-                                            key={status.value}
-                                            value={status.value}
-                                        >
-                                            {status.label}
+                                    >
+                                        <SelectValue />
+                                    </SelectTrigger>
+                                    <SelectContent>
+                                        <SelectItem value={ALL}>
+                                            {t(
+                                                'supplier.admin.suppliers.all_statuses',
+                                            )}
                                         </SelectItem>
-                                    ))}
-                                </SelectContent>
-                            </Select>
-                            <Input
-                                type="date"
-                                className="h-8 w-40"
-                                aria-label={t(
-                                    'supplier.admin.suppliers.submitted_from',
+                                        {statuses.map((status) => (
+                                            <SelectItem
+                                                key={status.value}
+                                                value={status.value}
+                                            >
+                                                {status.label}
+                                            </SelectItem>
+                                        ))}
+                                    </SelectContent>
+                                </Select>
+                                {filterSelect(
+                                    'kyc',
+                                    t('supplier.dashboard_admin.kyc'),
+                                    [
+                                        {
+                                            value: 'none',
+                                            label: t(
+                                                'supplier.dashboard_admin.kyc_none',
+                                            ),
+                                        },
+                                        ...kyc_statuses,
+                                    ],
+                                    t('supplier.dashboard_admin.any_kyc'),
                                 )}
-                                value={getFilter('submitted_from') ?? ''}
-                                onChange={(event) =>
-                                    setFilter(
-                                        'submitted_from',
-                                        event.target.value || undefined,
-                                    )
-                                }
-                            />
-                            <Input
-                                type="date"
-                                className="h-8 w-40"
-                                aria-label={t(
-                                    'supplier.admin.suppliers.submitted_to',
+                                {filterSelect(
+                                    'mobile_verified',
+                                    t('supplier.dashboard_admin.mobile'),
+                                    yesNo,
+                                    t('supplier.dashboard_admin.any_mobile'),
+                                    'w-40',
                                 )}
-                                value={getFilter('submitted_to') ?? ''}
-                                onChange={(event) =>
-                                    setFilter(
-                                        'submitted_to',
-                                        event.target.value || undefined,
-                                    )
-                                }
+                                {filterSelect(
+                                    'email_verified',
+                                    t('supplier.dashboard_admin.email'),
+                                    yesNo,
+                                    t('supplier.dashboard_admin.any_email'),
+                                    'w-40',
+                                )}
+                                {business_types.length > 0 &&
+                                    filterSelect(
+                                        'business_type',
+                                        t(
+                                            'supplier.onboarding.fields.business_type',
+                                        ),
+                                        business_types,
+                                        t('supplier.dashboard_admin.any_type'),
+                                    )}
+                                <Input
+                                    type="date"
+                                    className="h-8 w-40"
+                                    aria-label={t(
+                                        'supplier.dashboard_admin.registered_from',
+                                    )}
+                                    title={t(
+                                        'supplier.dashboard_admin.registered_from',
+                                    )}
+                                    value={getFilter('created_from') ?? ''}
+                                    onChange={(event) =>
+                                        setFilter(
+                                            'created_from',
+                                            event.target.value || undefined,
+                                        )
+                                    }
+                                />
+                                <Input
+                                    type="date"
+                                    className="h-8 w-40"
+                                    aria-label={t(
+                                        'supplier.dashboard_admin.registered_to',
+                                    )}
+                                    title={t(
+                                        'supplier.dashboard_admin.registered_to',
+                                    )}
+                                    value={getFilter('created_to') ?? ''}
+                                    onChange={(event) =>
+                                        setFilter(
+                                            'created_to',
+                                            event.target.value || undefined,
+                                        )
+                                    }
+                                />
+                            </div>
+                        }
+                        emptyState={
+                            <EmptyState
+                                icon={Truck}
+                                title={t(
+                                    'supplier.admin.suppliers.empty_title',
+                                )}
+                                description={t(
+                                    'supplier.admin.suppliers.empty_description',
+                                )}
                             />
-                        </div>
-                    }
-                    emptyState={
-                        <EmptyState
-                            icon={Truck}
-                            title={t('supplier.admin.suppliers.empty_title')}
-                            description={t(
-                                'supplier.admin.suppliers.empty_description',
-                            )}
-                        />
-                    }
-                />
+                        }
+                    />
+                )}
             </PageContainer>
         </>
+    );
+}
+
+/** Registrations staff started and have not finished, newest first. */
+function DraftList({ drafts }: { drafts: Draft[] }) {
+    const { t, locale } = useTranslation();
+
+    if (drafts.length === 0) {
+        return (
+            <EmptyState
+                icon={FileText}
+                title={t('supplier.dashboard_admin.no_drafts')}
+                description={t('supplier.dashboard_admin.no_drafts_help')}
+            />
+        );
+    }
+
+    return (
+        <ul className="divide-border bg-card divide-y rounded-xl border">
+            {drafts.map((draft) => (
+                <li
+                    key={draft.id}
+                    className="flex flex-wrap items-center gap-3 px-4 py-3"
+                >
+                    <div className="min-w-0 flex-1">
+                        <div className="truncate font-medium">
+                            {draft.business_name ??
+                                t('supplier.dashboard_admin.untitled_draft')}
+                        </div>
+                        <div className="text-muted-foreground truncate text-xs">
+                            {draft.contact_person_name ?? '—'} ·{' '}
+                            {new Date(draft.updated_at).toLocaleString(locale)}
+                            {draft.updated_by ? ` · ${draft.updated_by}` : ''}
+                        </div>
+                    </div>
+                    <Button asChild size="sm">
+                        <Link href={create({ query: { draft: draft.id } })}>
+                            {t('supplier.dashboard_admin.continue_draft')}
+                        </Link>
+                    </Button>
+                    <ConfirmButton
+                        variant="ghost"
+                        size="sm"
+                        confirm={{
+                            confirmLabel: t(
+                                'supplier.dashboard_admin.delete_draft',
+                            ),
+                        }}
+                        onClick={() =>
+                            router.delete(
+                                ManagedSupplierController.destroyDraft.url(
+                                    draft.id,
+                                ),
+                                { preserveScroll: true },
+                            )
+                        }
+                    >
+                        {t('supplier.dashboard_admin.delete_draft')}
+                    </ConfirmButton>
+                </li>
+            ))}
+        </ul>
     );
 }
 

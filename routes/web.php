@@ -13,6 +13,7 @@ use App\Http\Controllers\Admin\BrandingController;
 use App\Http\Controllers\Admin\CaseController as AdminCaseController;
 use App\Http\Controllers\Admin\CategoryController;
 use App\Http\Controllers\Admin\CompanyProfileController;
+use App\Http\Controllers\Admin\ContactVerificationController;
 use App\Http\Controllers\Admin\ContentLibraryController;
 use App\Http\Controllers\Admin\CourierBookingController;
 use App\Http\Controllers\Admin\CourierSettingsController;
@@ -130,6 +131,7 @@ use App\Http\Controllers\Admin\WebsiteWebhookController as AdminWebsiteWebhookCo
 use App\Http\Controllers\Admin\WithdrawalLimitsController;
 use App\Http\Controllers\BankLookupController;
 use App\Http\Controllers\CaseEvidenceController;
+use App\Http\Controllers\ContactVerificationPageController;
 use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\Erp\AccountWithdrawalController as ErpAccountWithdrawalController;
 use App\Http\Controllers\Erp\AddressController;
@@ -207,6 +209,24 @@ Route::get('tracking/{website}/google-ads-offline.csv', GoogleAdsOfflineConversi
 // Language switching is available to guests as well, so the public site and the
 // login screen can be read in Bangla before an account exists (D6).
 Route::put('locale', [LocaleController::class, 'update'])->name('locale.update');
+
+/*
+ * Verifying an email address or mobile number from an emailed link, without
+ * signing in (partners and Suppliers). The page checks its own signature so an
+ * old link says it has expired; the forms are signed and throttled.
+ */
+Route::prefix('verify-contact/{type}/{identity}/{channel}')
+    ->whereIn('type', ['user', 'supplier'])
+    ->whereIn('channel', ['email', 'mobile'])
+    ->middleware('noindex')
+    ->name('contact-verification.')
+    ->group(function () {
+        Route::get('/', [ContactVerificationPageController::class, 'show'])->name('show');
+        Route::post('/', [ContactVerificationPageController::class, 'verify'])
+            ->middleware(['signed', 'throttle:10,1'])->name('verify');
+        Route::post('resend', [ContactVerificationPageController::class, 'resend'])
+            ->middleware(['signed', 'throttle:3,1'])->name('resend');
+    });
 
 /*
  * One dashboard at one address (D1).
@@ -1066,9 +1086,20 @@ Route::middleware(['auth', 'noindex', 'two-factor'])
         // Declared before `{supplier}` so "create" is never read as an id.
         Route::get('suppliers/create', [ManagedSupplierController::class, 'create'])->name('suppliers.create');
         Route::post('suppliers', [ManagedSupplierController::class, 'store'])->name('suppliers.store');
+        Route::delete('supplier-drafts/{draft}', [ManagedSupplierController::class, 'destroyDraft'])->name('suppliers.drafts.destroy');
+        Route::put('suppliers/{supplier}/details', [ManagedSupplierController::class, 'updateDetails'])->name('suppliers.details.update');
+        Route::put('suppliers/{supplier}/password', [ManagedSupplierController::class, 'setPassword'])->name('suppliers.password.update');
+        Route::post('suppliers/{supplier}/deactivation', [ManagedSupplierController::class, 'deactivate'])->name('suppliers.deactivation.store');
+        Route::post('suppliers/{supplier}/notes', [ManagedSupplierController::class, 'storeNote'])->name('suppliers.notes.store');
         Route::post('suppliers/{supplier}/setup-link', [ManagedSupplierController::class, 'sendSetupLink'])->name('suppliers.setup-link.store');
         Route::delete('suppliers/{supplier}/setup-link', [ManagedSupplierController::class, 'revokeSetupLink'])->name('suppliers.setup-link.destroy');
         Route::post('suppliers/{supplier}/verify-contact', [ManagedSupplierController::class, 'verifyContact'])->name('suppliers.verify-contact');
+        Route::post('suppliers/{supplier}/contact/{channel}/code', [ContactVerificationController::class, 'sendForSupplier'])
+            ->whereIn('channel', ['email', 'mobile'])->middleware('throttle:10,1')->name('suppliers.contact.code');
+        Route::post('suppliers/{supplier}/contact/{channel}/reset', [ContactVerificationController::class, 'resetForSupplier'])
+            ->whereIn('channel', ['email', 'mobile'])->name('suppliers.contact.reset');
+        Route::get('suppliers/{supplier}/contact/evidence/{event}', [ContactVerificationController::class, 'evidenceForSupplier'])
+            ->name('suppliers.contact.evidence');
         Route::get('suppliers', [SupplierController::class, 'index'])->name('suppliers.index');
         Route::get('suppliers/{supplier}', [SupplierController::class, 'show'])->name('suppliers.show');
         Route::get('suppliers/{supplier}/kyc/documents/{document}', [SupplierController::class, 'showDocument'])
@@ -1174,6 +1205,12 @@ Route::middleware(['auth', 'noindex', 'two-factor'])
             ->name('accounts.details.update');
         Route::post('accounts/{account}/verify-contact', [ManagedAccountController::class, 'verifyContact'])
             ->name('accounts.verify-contact');
+        Route::post('accounts/{account}/contact/{channel}/code', [ContactVerificationController::class, 'sendForAccount'])
+            ->whereIn('channel', ['email', 'mobile'])->middleware('throttle:10,1')->name('accounts.contact.code');
+        Route::post('accounts/{account}/contact/{channel}/reset', [ContactVerificationController::class, 'resetForAccount'])
+            ->whereIn('channel', ['email', 'mobile'])->name('accounts.contact.reset');
+        Route::get('accounts/{account}/contact/evidence/{event}', [ContactVerificationController::class, 'evidenceForAccount'])
+            ->name('accounts.contact.evidence');
         Route::post('accounts/{account}/account-type', [ManagedAccountController::class, 'changeAccountType'])
             ->name('accounts.account-type.update');
 

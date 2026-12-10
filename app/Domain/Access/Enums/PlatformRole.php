@@ -192,6 +192,7 @@ enum PlatformRole: string
                 Module::Account->value => [
                     ...$manage, ...$review,
                     Action::Suspend, Action::Reactivate, Action::ManageSettings,
+                    Action::SendVerificationCode, Action::VerifyMobile, Action::VerifyEmail,
                 ],
                 Module::Package->value => $manage,
                 // Sees the templates, builds none and switches none.
@@ -237,7 +238,7 @@ enum PlatformRole: string
                 // for the same reason Admin holds no Payment permission at
                 // all: approving Suppliers and reviewing listings is
                 // operational; setting a confidential rate is not.
-                Module::Supplier->value => [Action::View, Action::Delete],
+                Module::Supplier->value => [Action::View, Action::Delete, Action::Deactivate],
                 Module::SupplierListing->value => [Action::View],
                 Module::SourcingGroup->value => [Action::View],
 
@@ -440,6 +441,10 @@ enum PlatformRole: string
                 Module::Supplier->value => [
                     Action::View, Action::Approve, Action::Suspend,
                     Action::Create, Action::Edit, Action::Verify,
+                    // Staff-run onboarding. Deactivating (closing for good)
+                    // stays with administrators.
+                    Action::Reject, Action::ManageCredentials, Action::SendVerificationCode,
+                    Action::VerifyMobile, Action::VerifyEmail,
                 ],
                 Module::SupplierKyc->value => [Action::View, Action::Review],
                 // Opening a Supplier's round on a chosen batch and grading it;

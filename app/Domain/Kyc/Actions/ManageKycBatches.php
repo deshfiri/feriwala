@@ -208,7 +208,7 @@ class ManageKycBatches
      * Replace the batch's rules. A rule naming neither a package nor a country is
      * not a rule, so it is dropped.
      *
-     * @param  array<int, array{package?: string|null, country?: string|null}>  $rules
+     * @param  array<int, array{package?: string|null, country?: string|null, business_type?: string|null}>  $rules
      */
     protected function syncRules(KycBatch $batch, array $rules): void
     {
@@ -217,12 +217,14 @@ class ManageKycBatches
         foreach ($rules as $rule) {
             $package = filled($rule['package'] ?? null) ? $rule['package'] : null;
             $country = filled($rule['country'] ?? null) ? mb_strtoupper((string) $rule['country']) : null;
+            // A Supplier's business type; only meaningful on a batch for Suppliers.
+            $businessType = filled($rule['business_type'] ?? null) ? (string) $rule['business_type'] : null;
 
-            if ($package === null && $country === null) {
+            if ($package === null && $country === null && $businessType === null) {
                 continue;
             }
 
-            $batch->scopes()->create(['package_public_id' => $package, 'country_code' => $country]);
+            $batch->scopes()->create(['package_public_id' => $package, 'country_code' => $country, 'business_type' => $businessType]);
         }
     }
 
