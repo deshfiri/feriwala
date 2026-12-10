@@ -88,7 +88,8 @@ class CustomerDirectory
             'email' => $row->email === null ? null : (string) $row->email,
             'store' => (string) $row->store_name,
             'orders_count' => (int) $row->orders_count,
-            'total_spent' => $row->total_spent === null ? null : Money::fromDecimal(number_format((float) $row->total_spent, 2, '.', ''), Currency::BDT)->jsonSerialize(),
+            // Postgres sums the exact decimal column into an exact decimal string; it is used as it comes.
+            'total_spent' => $row->total_spent === null ? null : Money::fromDecimal((string) $row->total_spent, Currency::BDT)->jsonSerialize(),
             'registered_at' => $row->registered_at === null ? null : CarbonImmutable::parse((string) $row->registered_at)->toIso8601String(),
             'last_order_at' => $row->last_order_at === null ? null : CarbonImmutable::parse((string) $row->last_order_at)->toIso8601String(),
             'href' => route('customers.show', [(string) $row->kind, (string) $row->public_id]),
