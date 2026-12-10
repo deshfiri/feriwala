@@ -577,10 +577,11 @@ describe('a Partner who cannot cover a charge', function () {
 
         expect(app(SettleOutstandingReturnCharge::class)->handle($charge))->toBeFalse();
 
+        // The top-up itself collects it (D55): owed charges are recovered from
+        // money as it arrives, so asking again afterwards collects nothing more.
         app(WalletService::class)->credit($wallet, LedgerTransactionType::TopUpCredit, Money::fromDecimal('100.00', Currency::BDT), new PostingContext(source: 'test', description: 'Top-up'));
 
-        expect(app(SettleOutstandingReturnCharge::class)->handle($charge->refresh()))->toBeTrue()
-            ->and(app(SettleOutstandingReturnCharge::class)->handle($charge->refresh()))->toBeFalse()
+        expect(app(SettleOutstandingReturnCharge::class)->handle($charge->refresh()))->toBeFalse()
             ->and($charge->refresh()->status)->toBe(ReturnChargeStatus::Settled)
             ->and($wallet->refresh()->total->toDecimal())->toBe('80.00')
             ->and(LedgerEntry::query()->where('type', LedgerTransactionType::ReturnChargeDebit->value)->count())->toBe(1);
