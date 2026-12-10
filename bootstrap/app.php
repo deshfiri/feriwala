@@ -29,6 +29,10 @@ use App\Http\Middleware\Storefront\RequireStorefrontScope;
 use App\Http\Middleware\Storefront\VerifyStorefrontHost;
 use App\Http\Middleware\TrackAuthenticatedSession;
 use App\Models\User;
+use App\Support\Errors\ErrorReference;
+use App\Support\Errors\RecordErrorReport;
+use App\Support\Errors\RenderFriendlyError;
+use App\Support\Errors\RestrictedAccess;
 use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Configuration\Exceptions;
 use Illuminate\Foundation\Configuration\Middleware;
@@ -36,6 +40,7 @@ use Illuminate\Http\Middleware\AddLinkHeadersForPreloadedAssets;
 use Illuminate\Http\Request;
 use Inertia\Inertia;
 use Symfony\Component\HttpFoundation\Response;
+use Symfony\Component\HttpKernel\Exception\HttpExceptionInterface;
 
 return Application::configure(basePath: dirname(__DIR__))
     ->withRouting(
@@ -188,43 +193,58 @@ return Application::configure(basePath: dirname(__DIR__))
         );
 
         /*
-         * A refusal on catalogue or inventory administration is a page in the
-         * application's own shell (P3-16, §12, §19), telling a partner that the
-         * catalogue and its stock are Feriwala's, a member of staff who may view
-         * them that changing them is what their role lacks, and anybody else
-         * that they are not part of their role. Only for those route sets: every
-         * other refusal, and every JSON caller, keeps the response it already had.
+         * Every technical error gets a reference: in the log line, in the
+         * error report admins can look up, and in the pop-up the person sees.
          */
+        $exceptions->context(fn () => ['reference' => app(ErrorReference::class)->get()]);
+
+        // A refusal the person is told about (expired package, KYC, …) is not a fault.
+        $exceptions->dontReport(RestrictedAccess::class);
+
+        $exceptions->report(function (Throwable $exception) {
+            if (app()->runningInConsole() && ! app()->runningUnitTests()) {
+                return;
+            }
+
+            $status = $exception instanceof HttpExceptionInterface ? $exception->getStatusCode() : 500;
+            app(RecordErrorReport::class)->handle($exception, $status, request());
+        });
+
         $exceptions->respond(function (Response $response, Throwable $exception, Request $request) {
             $user = $request->user();
 
-            if ($response->getStatusCode() !== Response::HTTP_FORBIDDEN
-                || ! $user instanceof User
-                || $request->is('api/*')
-                || $request->expectsJson()) {
-                return $response;
+            /*
+             * A refusal on catalogue or inventory administration is a page in the
+             * application's own shell (P3-16, §12, §19), telling a partner that the
+             * catalogue and its stock are Banij's, a member of staff who may view
+             * them that changing them is what their role lacks, and anybody else
+             * that they are not part of their role.
+             */
+            if ($response->getStatusCode() === Response::HTTP_FORBIDDEN
+                && $user instanceof User
+                && ! $request->is('api/*')
+                && ! $request->expectsJson()) {
+                $refusal = match (true) {
+                    $request->routeIs('admin.catalog.*') => ['catalog/forbidden', fn () => CatalogPolicy::canViewAny($user)],
+                    $request->routeIs('admin.inventory.*') => ['inventory/forbidden', fn () => InventoryPolicy::canViewAny($user)],
+                    default => null,
+                };
+
+                if ($refusal !== null) {
+                    [$component, $mayView] = $refusal;
+
+                    return Inertia::render($component, [
+                        'audience' => match (true) {
+                            CatalogPolicy::isBusinessIdentity($user) => 'business',
+                            $mayView() => 'viewer',
+                            default => 'staff',
+                        },
+                    ])
+                        ->toResponse($request)
+                        ->setStatusCode(Response::HTTP_FORBIDDEN);
+                }
             }
 
-            $refusal = match (true) {
-                $request->routeIs('admin.catalog.*') => ['catalog/forbidden', fn () => CatalogPolicy::canViewAny($user)],
-                $request->routeIs('admin.inventory.*') => ['inventory/forbidden', fn () => InventoryPolicy::canViewAny($user)],
-                default => null,
-            };
-
-            if ($refusal === null) {
-                return $response;
-            }
-
-            [$component, $mayView] = $refusal;
-
-            return Inertia::render($component, [
-                'audience' => match (true) {
-                    CatalogPolicy::isBusinessIdentity($user) => 'business',
-                    $mayView() => 'viewer',
-                    default => 'staff',
-                },
-            ])
-                ->toResponse($request)
-                ->setStatusCode(Response::HTTP_FORBIDDEN);
+            return app(RenderFriendlyError::class)->handle($response, $exception, $request);
         });
     })->create();

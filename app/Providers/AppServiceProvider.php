@@ -19,6 +19,7 @@ use App\Listeners\RecalculateStorefrontProfitsOnPriceChange;
 use App\Listeners\RecordEmailVerification;
 use App\Listeners\ReleasePartnerReceivablesOnWalletCredit;
 use App\Listeners\SecureAccountAfterPasswordReset;
+use App\Support\Errors\ErrorReference;
 use App\Support\Security\PasswordPolicy;
 use Carbon\CarbonImmutable;
 use Illuminate\Auth\Events\PasswordReset;
@@ -52,6 +53,9 @@ class AppServiceProvider extends ServiceProvider
          * reported as on.
          */
         $this->app->singleton(SettingsRepository::class);
+
+        // One error reference per request: the log, the error report and the pop-up quote the same one.
+        $this->app->scoped(ErrorReference::class);
     }
 
     /**
