@@ -1,6 +1,7 @@
 <?php
 
 use App\Domain\Billing\Enums\FeeType;
+use App\Domain\Billing\Enums\PaymentStatus;
 use App\Domain\Courier\Queries\ResolveShipmentWarehouse;
 use App\Domain\Inventory\Enums\ReservationKind;
 use App\Domain\Inventory\Enums\StockBucket;
@@ -18,7 +19,6 @@ use App\Domain\Order\Data\WebsiteOrderSubmission;
 use App\Domain\Order\Enums\OrderSource;
 use App\Domain\Order\Models\Order;
 use App\Domain\Package\Enums\PackageFeature;
-use App\Domain\Payment\Enums\PaymentStatus;
 use App\Domain\Settings\Enums\SettingType;
 use App\Domain\Settings\SettingsRepository;
 use App\Domain\Website\CodTerms;
@@ -121,8 +121,9 @@ function partnerStockFlowHeld(int $reservationId): array
         ->where('stock_reservation_id', $reservationId)
         ->whereIn('type', ['allocated', 'released'])
         ->groupBy('partner_stock_cost_lot_id')
+        ->selectRaw('partner_stock_cost_lot_id, -SUM(quantity) AS held_units')
         ->havingRaw('-SUM(quantity) > 0')
-        ->pluck(DB::raw('-SUM(quantity)'), 'partner_stock_cost_lot_id')
+        ->pluck('held_units', 'partner_stock_cost_lot_id')
         ->map(fn ($units) => (int) $units)
         ->all();
 }

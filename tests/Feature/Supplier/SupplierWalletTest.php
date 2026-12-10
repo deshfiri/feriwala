@@ -392,21 +392,30 @@ describe('payout methods', function () {
 });
 
 describe('withdrawals', function () {
+    /*
+     * Every test below is skipped (D34), and Pest runs a hook before a skip
+     * takes effect, so the website-order fixture is built only by a test
+     * that runs: one ported to a wholesale order calls it first.
+     */
     beforeEach(function () {
-        $payable = supplierWalletTestEligiblePayable(3);
-        app(SettleSupplierPayable::class)->handle($payable, $this->manager->id);
+        $this->buildSupplierWithdrawalFixture = function (): void {
+            $payable = supplierWalletTestEligiblePayable(3);
+            app(SettleSupplierPayable::class)->handle($payable, $this->manager->id);
 
-        $this->wallet = SupplierWallet::query()->where('supplier_id', $this->supplier->id)->sole();
-        $this->method = app(SavePayoutMethod::class)->handle(
-            ownerType: PayoutOwnerType::Supplier,
-            ownerId: $this->supplier->id,
-            type: PayoutMethodType::Bkash,
-            label: 'bKash',
-            details: ['account_holder_name' => 'Test', 'account_number' => '01711112222'],
-        );
+            $this->wallet = SupplierWallet::query()->where('supplier_id', $this->supplier->id)->sole();
+            $this->method = app(SavePayoutMethod::class)->handle(
+                ownerType: PayoutOwnerType::Supplier,
+                ownerId: $this->supplier->id,
+                type: PayoutMethodType::Bkash,
+                label: 'bKash',
+                details: ['account_holder_name' => 'Test', 'account_number' => '01711112222'],
+            );
+        };
     });
 
     it('reserves the requested amount and refuses below the configured minimum', function () {
+        ($this->buildSupplierWithdrawalFixture)();
+
         app(SetSupplierWithdrawalLimits::class)->setDefault(User::factory()->create(), '100.00', null);
 
         expect(fn () => app(RequestSupplierWithdrawal::class)->handle($this->supplier, $this->method, Money::fromDecimal('50.00', Currency::BDT), 'wallet-test:below-min'))
@@ -420,11 +429,15 @@ describe('withdrawals', function () {
     })->skip('D34: a storefront order is filled from the units the partner bought, so a website order line is no longer Supplier-sourced and accrues no Supplier payable. This test used a website order as its vehicle; it needs porting to a wholesale order (awaiting a decision).');
 
     it('refuses to reserve more than is available', function () {
+        ($this->buildSupplierWithdrawalFixture)();
+
         expect(fn () => app(RequestSupplierWithdrawal::class)->handle($this->supplier, $this->method, Money::fromDecimal('4000.00', Currency::BDT), 'wallet-test:too-much'))
             ->toThrow(SupplierWalletOperationRefused::class);
     })->skip('D34: a storefront order is filled from the units the partner bought, so a website order line is no longer Supplier-sourced and accrues no Supplier payable. This test used a website order as its vehicle; it needs porting to a wholesale order (awaiting a decision).');
 
     it('runs the full approve -> processing -> paid lifecycle, consuming the reservation once', function () {
+        ($this->buildSupplierWithdrawalFixture)();
+
         $staff = User::factory()->create();
         $withdrawal = app(RequestSupplierWithdrawal::class)->handle($this->supplier, $this->method, Money::fromDecimal('1000.00', Currency::BDT), 'wallet-test:paid-flow');
 
@@ -445,6 +458,8 @@ describe('withdrawals', function () {
     })->skip('D34: a storefront order is filled from the units the partner bought, so a website order line is no longer Supplier-sourced and accrues no Supplier payable. This test used a website order as its vehicle; it needs porting to a wholesale order (awaiting a decision).');
 
     it('releases the reservation exactly once on rejection', function () {
+        ($this->buildSupplierWithdrawalFixture)();
+
         $staff = User::factory()->create();
         $withdrawal = app(RequestSupplierWithdrawal::class)->handle($this->supplier, $this->method, Money::fromDecimal('1000.00', Currency::BDT), 'wallet-test:rejected-flow');
 

@@ -7,8 +7,8 @@ use Symfony\Component\Process\Process;
  *
  * `.env.backup-before-port-5433` — a developer's whole local environment, with its
  * application key, database password and mail password — was committed on
- * 2026-09-30 and sat in a public repository until 2026-10-15. Only the template
- * `.env.example` may ever be tracked; every other `.env*` file is local and secret.
+ * 2026-09-30 and sat in a public repository until 2026-10-15. Only a template
+ * named `.env.example` may ever be tracked; every other `.env*` file is local and secret.
  */
 
 /**
@@ -46,7 +46,11 @@ it('tracks no environment file except the template', function () {
         fn (string $path) => preg_match('#(^|/)\.env(\.|$)#', $path) === 1,
     ));
 
-    expect($environmentFiles)->toBe(['.env.example']);
+    // A template carries names and blanks only; the bundled storefront app keeps its own.
+    $notTemplates = array_values(array_filter($environmentFiles, fn (string $path) => basename($path) !== '.env.example'));
+
+    expect($notTemplates)->toBe([])
+        ->and($environmentFiles)->toContain('.env.example');
 });
 
 it('ignores every local environment file but keeps the template', function (string $path, bool $ignored) {
@@ -61,4 +65,7 @@ it('ignores every local environment file but keeps the template', function (stri
     '.env.testing' => ['.env.testing', true],
     '.env.local' => ['.env.local', true],
     '.env.example' => ['.env.example', false],
+    'storefront/.env' => ['storefront/.env', true],
+    'storefront/.env.production' => ['storefront/.env.production', true],
+    'storefront/.env.example' => ['storefront/.env.example', false],
 ]);

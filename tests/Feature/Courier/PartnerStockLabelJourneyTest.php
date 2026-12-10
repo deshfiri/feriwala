@@ -2,6 +2,7 @@
 
 use App\Domain\Access\Enums\PlatformRole;
 use App\Domain\Billing\Enums\FeeType;
+use App\Domain\Billing\Enums\PaymentStatus;
 use App\Domain\Courier\Actions\BookSteadfastShipment;
 use App\Domain\Courier\Actions\IssueShipmentLabel;
 use App\Domain\Courier\Exceptions\CourierBookingRefused;
@@ -24,7 +25,6 @@ use App\Domain\Order\Enums\OrderSource;
 use App\Domain\Order\Enums\StoreOrderAction;
 use App\Domain\Order\Models\Order;
 use App\Domain\Package\Enums\PackageFeature;
-use App\Domain\Payment\Enums\PaymentStatus;
 use App\Domain\Settings\Enums\SettingType;
 use App\Domain\Settings\SettingsRepository;
 use App\Domain\Website\CodTerms;
@@ -164,8 +164,9 @@ function partnerJourneyHeldLots(int $reservationId): array
         ->where('stock_reservation_id', $reservationId)
         ->whereIn('type', ['allocated', 'released'])
         ->groupBy('partner_stock_cost_lot_id')
+        ->selectRaw('partner_stock_cost_lot_id, -SUM(quantity) AS held_units')
         ->havingRaw('-SUM(quantity) > 0')
-        ->pluck(DB::raw('-SUM(quantity)'), 'partner_stock_cost_lot_id')
+        ->pluck('held_units', 'partner_stock_cost_lot_id')
         ->map(fn ($units) => (int) $units)
         ->all();
 }
@@ -190,14 +191,15 @@ it('carries one Banij warehouse from the wholesale purchase to the printed label
     // 9. The hold took them from that lot, and so from that warehouse.
     expect(partnerJourneyHeldLots($line->stock_reservation_id))->toBe([$lot->id => 2]);
 
-    // 10. Dispatched through the real steps.
+    // 10. Confirmed, then booked with Steadfast -- faked; nothing leaves the test.
+    app(AdvanceStoreOrder::class)->handle($order->refresh(), StoreOrderAction::Confirm, $this->staff);
+    Http::fake([PARTNER_JOURNEY_STEADFAST.'/create_order' => Http::response(shipmentLabelSteadfastCreated($order->refresh(), '1424107', '15BAEB8A'))]);
+    app(BookSteadfastShipment::class)->handle($order->refresh(), $this->courierStaff);
+
+    // 11. Dispatched through the real steps, now that the parcel is booked and labelled (D50).
     foreach ([StoreOrderAction::StartProcessing, StoreOrderAction::StartPacking, StoreOrderAction::MarkPacked, StoreOrderAction::Dispatch] as $action) {
         app(AdvanceStoreOrder::class)->handle($order->refresh(), $action, $this->staff);
     }
-
-    // 11. Booked with Steadfast -- faked; nothing leaves the test.
-    Http::fake([PARTNER_JOURNEY_STEADFAST.'/create_order' => Http::response(shipmentLabelSteadfastCreated($order->refresh(), '1424107', '15BAEB8A'))]);
-    app(BookSteadfastShipment::class)->handle($order->refresh(), $this->courierStaff);
 
     // 12–13. The shipment, and the label issued for it after commit.
     $shipment = Shipment::query()->where('order_id', $order->id)->sole();
@@ -215,9 +217,11 @@ it('carries one Banij warehouse from the wholesale purchase to the printed label
         ->assertOk()
         ->getContent();
 
+    // The return address is kept in the label's snapshot (above), but not printed.
     expect($html)->toContain('data-field="store-name">Rupkotha Fashion</div>')
-        ->toContain('12 Tejgaon Industrial Area')
-        ->toContain('data-value="15BAEB8A"')
+        ->not->toContain('12 Tejgaon Industrial Area')
+        // The printed barcode carries the consignment id.
+        ->toContain('data-field="barcode" data-value="1424107"')
         ->toContain('data-field="managed-by">Managed by <img class="footer__logo mono-img"')
         ->not->toContain('STOREFRONT-CONTACT-ADDRESS');
 
@@ -235,11 +239,12 @@ it('reprints from the snapshot after the warehouse and the Store change', functi
     partnerJourneyBuy(10);
     partnerJourneySelect();
     $order = partnerJourneyPlace();
+    app(AdvanceStoreOrder::class)->handle($order->refresh(), StoreOrderAction::Confirm, $this->staff);
+    Http::fake([PARTNER_JOURNEY_STEADFAST.'/create_order' => Http::response(shipmentLabelSteadfastCreated($order->refresh()))]);
+    app(BookSteadfastShipment::class)->handle($order->refresh(), $this->courierStaff);
     foreach ([StoreOrderAction::StartProcessing, StoreOrderAction::StartPacking, StoreOrderAction::MarkPacked, StoreOrderAction::Dispatch] as $action) {
         app(AdvanceStoreOrder::class)->handle($order->refresh(), $action, $this->staff);
     }
-    Http::fake([PARTNER_JOURNEY_STEADFAST.'/create_order' => Http::response(shipmentLabelSteadfastCreated($order->refresh()))]);
-    app(BookSteadfastShipment::class)->handle($order->refresh(), $this->courierStaff);
     $shipment = Shipment::query()->where('order_id', $order->id)->sole();
 
     $this->warehouse->forceFill(['return_address_line' => 'Moved to Gazipur', 'courier_phone' => '01899999999'])->save();
@@ -249,18 +254,18 @@ it('reprints from the snapshot after the warehouse and the Store change', functi
         ->get(route('admin.shipments.label.show', [$shipment->public_id, 'size' => '3x3']))
         ->assertOk()
         ->assertSee('Rupkotha Fashion')
-        ->assertSee('12 Tejgaon Industrial Area')
         ->assertDontSee('Renamed Store')
         ->assertDontSee('Moved to Gazipur');
+
+    expect(ShipmentLabel::query()->where('shipment_id', $shipment->id)->sole()->warehouse_return_address['line'])
+        ->toBe('12 Tejgaon Industrial Area');
 });
 
 it('makes no second booking, shipment or label when the workflow is retried', function () {
     partnerJourneyBuy(10);
     partnerJourneySelect();
     $order = partnerJourneyPlace();
-    foreach ([StoreOrderAction::StartProcessing, StoreOrderAction::StartPacking, StoreOrderAction::MarkPacked, StoreOrderAction::Dispatch] as $action) {
-        app(AdvanceStoreOrder::class)->handle($order->refresh(), $action, $this->staff);
-    }
+    app(AdvanceStoreOrder::class)->handle($order->refresh(), StoreOrderAction::Confirm, $this->staff);
     Http::fake([PARTNER_JOURNEY_STEADFAST.'/create_order' => Http::response(shipmentLabelSteadfastCreated($order->refresh()))]);
     app(BookSteadfastShipment::class)->handle($order->refresh(), $this->courierStaff);
     $shipment = Shipment::query()->where('order_id', $order->id)->sole();

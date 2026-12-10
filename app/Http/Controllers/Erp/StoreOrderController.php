@@ -112,7 +112,7 @@ class StoreOrderController extends Controller
         $record = $this->own($request, $order);
         $record->load(['items', 'payment', 'website:id,public_id,name']);
 
-        $timeline = $this->timeline->for($record);
+        $timeline = $this->timeline->forPartner($record);
 
         return Inertia::render('store-orders/show', [
             'order' => $this->index->row($record, forStaff: false) + [

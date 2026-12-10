@@ -110,7 +110,15 @@ function dsfAdvanceToDelivered(Order $order): void
  */
 function dsfOrderWithLine(AccountType $accountType, ?string $resaleAmount = null): array
 {
-    $order = Order::factory()->create(['account_type' => $accountType, 'fulfillment_status' => OrderFulfillmentStatus::ReadyForDispatch]);
+    // The order is worth its one ৳2,600 line, more than the factory's ৳1,000 payment:
+    // the goods were not paid for in full at checkout, so they are recovered from
+    // what is collected (an order paid in full has nothing to recover).
+    $order = Order::factory()->create([
+        'account_type' => $accountType,
+        'fulfillment_status' => OrderFulfillmentStatus::ReadyForDispatch,
+        'subtotal' => Money::fromDecimal('2600.00', Currency::BDT),
+        'total' => Money::fromDecimal('2600.00', Currency::BDT),
+    ]);
 
     $line = OrderItem::create([
         'order_id' => $order->id,

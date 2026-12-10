@@ -16,7 +16,10 @@ return [
     */
 
     'ssr' => [
-        'enabled' => true,
+        // Off in the test suite: with the Vite dev server up (`public/hot`) every
+        // full-page render would otherwise make an HTTP call to it, which trips
+        // `Http::preventStrayRequests()` and `Http::assertNothingSent()`.
+        'enabled' => (bool) env('INERTIA_SSR_ENABLED', true),
         'url' => 'http://127.0.0.1:13714',
         // 'bundle' => base_path('bootstrap/ssr/ssr.mjs'),
 

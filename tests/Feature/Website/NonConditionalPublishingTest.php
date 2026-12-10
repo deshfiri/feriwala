@@ -8,7 +8,9 @@ use App\Domain\Inventory\Models\Warehouse;
 use App\Domain\Inventory\StockAllocations;
 use App\Domain\Order\Actions\EvaluateOrderProceedsEligibility;
 use App\Domain\Order\Actions\RecordCodCollection;
+use App\Domain\Order\Actions\ReleaseDueStorefrontProfits;
 use App\Domain\Order\Actions\ReverseOrderProceedsSettlement;
+use App\Domain\Order\Actions\SettleStorefrontProfit;
 use App\Domain\Order\Actions\SynchronizeOrderProceedsWithDelivery;
 use App\Domain\Order\Enums\OrderDeliveryStatus;
 use App\Domain\Order\Enums\OrderStatusChangeSource;
@@ -19,6 +21,8 @@ use App\Domain\Order\Models\OrderItem;
 use App\Domain\Order\Models\OrderProceedsSettlement;
 use App\Domain\Order\Models\OrderReturn;
 use App\Domain\Order\Models\OrderReturnItem;
+use App\Domain\Order\Models\PartnerStorefrontProfit;
+use App\Domain\Order\Models\PartnerStorefrontProfitReversal;
 use App\Domain\Package\Enums\PackageFeature;
 use App\Domain\Settings\Enums\SettingType;
 use App\Domain\Settings\SettingsRepository;
@@ -34,6 +38,8 @@ use App\Domain\Website\Models\Website;
 use App\Domain\Website\Models\WebsiteProduct;
 use App\Support\Money\Currency;
 use App\Support\Money\Money;
+use App\Support\StatusHistory\StatusChange;
+use Carbon\CarbonImmutable;
 use Illuminate\Support\Str;
 use Illuminate\Testing\TestResponse;
 
@@ -101,18 +107,35 @@ function nonConditionalSettle(Order $order, OrderItem $item, string $collected):
 }
 
 /**
+ * The courier delivers the order, step by step, at a fixed time.
+ */
+function nonConditionalDeliver(Order $order): CarbonImmutable
+{
+    $at = CarbonImmutable::parse('2026-11-01 10:00:00');
+    test()->travelTo($at);
+    $order = $order->refresh();
+
+    foreach ([OrderDeliveryStatus::CourierAssigned, OrderDeliveryStatus::Shipped, OrderDeliveryStatus::OutForDelivery, OrderDeliveryStatus::Delivered] as $step) {
+        $order->moveDeliveryTo($step, new StatusChange(reason: 'test', at: $at), OrderStatusChangeSource::Staff);
+    }
+
+    return $at;
+}
+
+/**
  * `$units` of the line come back, as a received return line.
  */
-function nonConditionalReturnedUnits(Order $order, OrderItem $item, int $units): OrderReturnItem
+function nonConditionalReturnedUnits(Order $order, OrderItem $item, int $units, ReturnStatus $status = ReturnStatus::Requested): OrderReturnItem
 {
     $return = OrderReturn::create([
         'order_id' => $order->id,
         'business_account_id' => $order->business_account_id,
         'website_id' => $order->website_id,
         'source' => OrderStatusChangeSource::Staff,
-        'status' => ReturnStatus::Requested,
+        'status' => $status,
         'reason' => ReturnReason::Other,
         'requested_at' => now(),
+        'received_at' => $status === ReturnStatus::Requested ? null : now(),
     ]);
 
     return $return->items()->create([
@@ -248,22 +271,33 @@ describe('selling it', function () {
         $order = websiteTestOrders()->sole();
         $item = $order->items()->sole();
 
+        $delivered = nonConditionalDeliver($order);
         nonConditionalSettle($order, $item, '6000.00');
 
         $settlement = OrderProceedsSettlement::query()->where('order_item_id', $item->id)->sole();
-        $entry = LedgerEntry::query()->where('wallet_transaction_id', $settlement->wallet_transaction_id)->sole();
-        $wallet = Wallet::query()->where('business_account_id', $this->account->id)->sole();
 
         // 2 units sold at ৳3,000, suggested ৳2,500: the platform keeps ৳5,000
         // and the partner earns the ৳1,000 above it. The product's base cost
-        // plays no part.
+        // plays no part. The proceeds row records it but pays nothing (D40).
         expect($item->platform_retained_amount?->toDecimal())->toBe('5000.00')
             ->and($settlement->recovered_amount->toDecimal())->toBe('5000.00')
             ->and($settlement->reseller_earning?->toDecimal())->toBe('1000.00')
             ->and($settlement->flagged_for_review)->toBeFalse()
+            ->and($settlement->wallet_transaction_id)->toBeNull();
+
+        // The Storefront profit is credited after the 24-hour hold, as withdrawable money.
+        $this->travelTo($delivered->addHours(24));
+        app(ReleaseDueStorefrontProfits::class)->handle($delivered->addHours(24));
+
+        $profit = PartnerStorefrontProfit::query()->where('order_id', $order->id)->sole();
+        $entry = LedgerEntry::query()->sole();
+        $wallet = Wallet::query()->where('business_account_id', $this->account->id)->sole();
+
+        expect($profit->profit_amount->isPositive())->toBeTrue()
             ->and($entry->type)->toBe(LedgerTransactionType::SalesCredit)
             ->and($entry->balance_type)->toBe(BalanceType::Withdrawable)
-            ->and($wallet->withdrawableHolding()->toDecimal())->toBe('1000.00')
+            ->and($entry->credit->toDecimal())->toBe($profit->profit_amount->toDecimal())
+            ->and($wallet->withdrawableHolding()->toDecimal())->toBe($profit->profit_amount->toDecimal())
             ->and($wallet->platformCredit()->toDecimal())->toBe('0.00');
     });
 
@@ -315,14 +349,29 @@ describe('selling it', function () {
         $order = websiteTestOrders()->sole();
         $item = $order->items()->sole();
 
+        $delivered = nonConditionalDeliver($order);
         nonConditionalSettle($order, $item, '6000.00');
 
+        // The proceeds row keeps the figures, however often it is asked; a
+        // Storefront order's profit is never credited through it (D40).
         $eligibility = app(EvaluateOrderProceedsEligibility::class);
         $eligibility->markDelivered($item);
         $eligibility->markCodCollected($item, Money::fromDecimal('6000.00', Currency::BDT));
 
+        expect(LedgerEntry::query()->count())->toBe(0);
+
+        // It is credited once, for the whole order, after the 24-hour hold — and
+        // the release running again pays nothing twice.
+        foreach ([24, 25, 48] as $hours) {
+            $this->travelTo($delivered->addHours($hours));
+            app(ReleaseDueStorefrontProfits::class)->handle($delivered->addHours($hours));
+        }
+
+        $profit = PartnerStorefrontProfit::query()->where('order_id', $order->id)->sole();
+
         expect(LedgerEntry::query()->count())->toBe(1)
-            ->and(Wallet::query()->where('business_account_id', $this->account->id)->sole()->total->toDecimal())->toBe('1000.00');
+            ->and($profit->released_amount->toDecimal())->toBe($profit->profit_amount->toDecimal())
+            ->and(Wallet::query()->where('business_account_id', $this->account->id)->sole()->total->toDecimal())->toBe($profit->profit_amount->toDecimal());
     });
 
     it('measures the profit from the suggested price the order was placed at, not a later one', function () {
@@ -370,28 +419,35 @@ describe('selling it', function () {
         $order = websiteTestOrders()->sole();
         $item = $order->items()->sole();
 
+        $delivered = nonConditionalDeliver($order);
         nonConditionalSettle($order, $item, '6000.00');
+        $this->travelTo($delivered->addHours(24));
+        app(ReleaseDueStorefrontProfits::class)->handle($delivered->addHours(24));
 
-        // One of the two units comes back.
-        $returnItem = nonConditionalReturnedUnits($order, $item, 1);
-
-        $reversal = app(ReverseOrderProceedsSettlement::class)->forReturn($returnItem);
-
-        $settlement = OrderProceedsSettlement::query()->where('order_item_id', $item->id)->sole();
         $wallet = Wallet::query()->where('business_account_id', $this->account->id)->sole();
-        $entry = LedgerEntry::query()->where('wallet_transaction_id', $reversal?->id)->sole();
+        $credited = $wallet->total;
 
-        expect($reversal)->not->toBeNull()
-            ->and($entry->balance_type)->toBe(BalanceType::Withdrawable)
-            ->and($entry->debit->toDecimal())->toBe('500.00')
-            ->and($settlement->reversed_amount->toDecimal())->toBe('500.00')
-            ->and($wallet->total->toDecimal())->toBe('500.00')
+        // One of the two units comes back, after the profit was credited.
+        nonConditionalReturnedUnits($order, $item, 1, ReturnStatus::Completed);
+        app(SettleStorefrontProfit::class)->sync($order->refresh());
+
+        $reversal = PartnerStorefrontProfitReversal::query()->sole();
+        $debit = LedgerEntry::query()->where('type', LedgerTransactionType::ReturnAdjustment)->sole();
+
+        expect($reversal->status)->toBe(PartnerStorefrontProfitReversal::STATUS_POSTED)
+            ->and($reversal->amount->isPositive())->toBeTrue()
+            ->and($reversal->amount->lessThan($credited))->toBeTrue()
+            ->and($debit->balance_type)->toBe(BalanceType::Withdrawable)
+            ->and($debit->debit->toDecimal())->toBe($reversal->amount->toDecimal())
+            ->and($wallet->refresh()->total->toDecimal())->toBe($credited->minus($reversal->amount)->toDecimal())
             // The original credit stands exactly as it was.
             ->and(LedgerEntry::query()->count())->toBe(2);
 
-        // Asked again, it answers with the same reversal and takes nothing more.
-        expect(app(ReverseOrderProceedsSettlement::class)->forReturn($returnItem)?->id)->toBe($reversal->id)
-            ->and($wallet->refresh()->total->toDecimal())->toBe('500.00');
+        // Asked again, it takes nothing more.
+        app(SettleStorefrontProfit::class)->sync($order->refresh());
+
+        expect(PartnerStorefrontProfitReversal::query()->count())->toBe(1)
+            ->and($wallet->refresh()->total->toDecimal())->toBe($credited->minus($reversal->amount)->toDecimal());
     });
 
     it('never takes back more than was credited across partial returns', function () {
@@ -404,20 +460,28 @@ describe('selling it', function () {
         $order = websiteTestOrders()->sole();
         $item = $order->items()->sole();
 
+        nonConditionalDeliver($order);
         nonConditionalSettle($order, $item, '6000.00');
 
         foreach ([1, 1] as $units) {
             app(ReverseOrderProceedsSettlement::class)->forReturn(nonConditionalReturnedUnits($order, $item, $units));
         }
 
+        // The proceeds row credited nothing for a Storefront line (its profit is
+        // the Storefront profit's, D40), so it takes nothing back either: a
+        // return is never reversed through two paths.
         $settlement = OrderProceedsSettlement::query()->where('order_item_id', $item->id)->sole();
 
-        expect($settlement->reversed_amount->toDecimal())->toBe('1000.00')
-            ->and(Wallet::query()->where('business_account_id', $this->account->id)->sole()->total->toDecimal())->toBe('0.00');
+        expect($settlement->wallet_transaction_id)->toBeNull()
+            ->and($settlement->reversed_amount->toDecimal())->toBe('0.00')
+            ->and(LedgerEntry::query()->count())->toBe(0);
     });
 
     it('refuses a collection on a line that deferred no cost', function () {
-        nonConditionalMake($this->account);
+        // A Conditional Partner selling stock they bought: nothing is recovered
+        // from the proceeds. (Every Non-Conditional line not paid in full defers
+        // its cost, so the line that defers none is a Conditional one.)
+        $this->account->forceFill(['account_type' => AccountType::Conditional])->save();
         websiteTestOwns($this->account, $this->product, 20);
         nonConditionalPublish()->assertSessionHasNoErrors();
         nonConditionalPlaceOrder()->assertCreated();

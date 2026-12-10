@@ -203,7 +203,7 @@ it('marks related products in stock or not, and never shows one the account cann
         ->assertInertia(fn (Assert $page) => $page
             ->has('related', 1)
             ->where('related.0.sku', 'FW-SH')
-            ->where('related.0.in_stock', true));
+            ->where('related.0.wholesale.in_stock', true));
 });
 
 it('keeps stock off the dropshipping product page', function () {

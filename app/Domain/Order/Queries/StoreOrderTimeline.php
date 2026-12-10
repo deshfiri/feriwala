@@ -2,6 +2,7 @@
 
 namespace App\Domain\Order\Queries;
 
+use App\Domain\Account\Models\AccountMembership;
 use App\Domain\Order\DispatchGate;
 use App\Domain\Order\Enums\OrderCourierStatus;
 use App\Domain\Order\Enums\OrderDeliveryStatus;
@@ -9,6 +10,7 @@ use App\Domain\Order\Enums\OrderStatus;
 use App\Domain\Order\Enums\StoreOrderAction;
 use App\Domain\Order\Enums\StoreOrderStep;
 use App\Domain\Order\Models\Order;
+use Illuminate\Database\Eloquent\Model;
 
 /**
  * What a Store Order's page shows: the business sequence, who and when for each
@@ -26,6 +28,7 @@ class StoreOrderTimeline
     ) {}
 
     /**
+     * @param  list<int>|null  $namedActorIds  who may be named; null names everyone (Banij staff's own view)
      * @return array{
      *     steps: list<array{key: string, label: string, state: string, at: string|null, by: string|null}>,
      *     next_action: array{key: string, label: string}|null,
@@ -35,7 +38,7 @@ class StoreOrderTimeline
      *     payment: string|null
      * }
      */
-    public function for(Order $order): array
+    public function for(Order $order, ?array $namedActorIds = null): array
     {
         $order->loadMissing(['statusHistory.changedBy', 'courierStatusHistory.changedBy', 'deliveryStatusHistory.changedBy', 'payment']);
 
@@ -45,7 +48,7 @@ class StoreOrderTimeline
             $step = StoreOrderStep::for($change->new_status);
 
             if ($step !== null) {
-                $reached[$step->value] ??= $this->mark($change->changed_at->toIso8601String(), $change->changedBy?->name, $change->source->value);
+                $reached[$step->value] ??= $this->mark($change->changed_at->toIso8601String(), $this->nameOf($change, $namedActorIds), $change->source->value);
             }
 
             if ($change->new_status === OrderStatus::Paid) {
@@ -59,10 +62,10 @@ class StoreOrderTimeline
             ->first(fn ($change) => $change->new_status === OrderDeliveryStatus::Delivered);
 
         if ($delivered !== null) {
-            $reached['delivered'] ??= $this->mark($delivered->changed_at->toIso8601String(), $delivered->changedBy?->name, $delivered->source->value);
+            $reached['delivered'] ??= $this->mark($delivered->changed_at->toIso8601String(), $this->nameOf($delivered, $namedActorIds), $delivered->source->value);
         }
 
-        $courier = $this->courierSteps($order);
+        $courier = $this->courierSteps($order, $namedActorIds);
         $cancelled = in_array($order->status, [OrderStatus::Cancelled, OrderStatus::RefundPending, OrderStatus::Refunded, OrderStatus::PartiallyRefunded], true)
             && $order->cancelled_at !== null;
 
@@ -97,6 +100,50 @@ class StoreOrderTimeline
     }
 
     /**
+     * The same timeline as the Partner sees it: a member of their own business is
+     * named; a Banij staff member never is, and shows only as "Banij staff".
+     *
+     * @return array{
+     *     steps: list<array{key: string, label: string, state: string, at: string|null, by: string|null}>,
+     *     next_action: array{key: string, label: string}|null,
+     *     booking: array{may_book: bool, has_label: bool},
+     *     exception: string|null,
+     *     cancelled: bool,
+     *     payment: string|null
+     * }
+     */
+    public function forPartner(Order $order): array
+    {
+        /** @var list<int> $members */
+        $members = AccountMembership::query()
+            ->where('business_account_id', $order->business_account_id)
+            ->pluck('user_id')
+            ->map(fn (mixed $id) => (int) $id)
+            ->values()
+            ->all();
+
+        return $this->for($order, $members);
+    }
+
+    /**
+     * Who made a change, when the reader may know.
+     *
+     * @param  list<int>|null  $namedActorIds
+     */
+    protected function nameOf(Model $change, ?array $namedActorIds): ?string
+    {
+        $changedBy = $change->getAttribute('changed_by');
+
+        if ($namedActorIds !== null && ! in_array((int) $changedBy, $namedActorIds, true)) {
+            return null;
+        }
+
+        $actor = $change->getRelationValue('changedBy');
+
+        return $actor === null ? null : (string) $actor->getAttribute('name');
+    }
+
+    /**
      * @return array{at: string, by: string|null, source: string}
      */
     protected function mark(string $at, ?string $by, string $source): array
@@ -107,9 +154,10 @@ class StoreOrderTimeline
     /**
      * The courier and delivery steps reached so far, from their own histories.
      *
+     * @param  list<int>|null  $namedActorIds
      * @return array<string, array{0: string, 1: array{at: string, by: string|null, source: string}|null}>
      */
-    protected function courierSteps(Order $order): array
+    protected function courierSteps(Order $order, ?array $namedActorIds): array
     {
         $found = ['courier_booked' => null, 'picked_up' => null, 'in_transit' => null, 'out_for_delivery' => null];
 
@@ -122,7 +170,7 @@ class StoreOrderTimeline
             };
 
             if ($key !== null) {
-                $found[$key] ??= $this->mark($change->changed_at->toIso8601String(), $change->changedBy?->name, $change->source->value);
+                $found[$key] ??= $this->mark($change->changed_at->toIso8601String(), $this->nameOf($change, $namedActorIds), $change->source->value);
             }
         }
 
@@ -134,7 +182,7 @@ class StoreOrderTimeline
             };
 
             if ($key !== null) {
-                $found[$key] ??= $this->mark($change->changed_at->toIso8601String(), $change->changedBy?->name, $change->source->value);
+                $found[$key] ??= $this->mark($change->changed_at->toIso8601String(), $this->nameOf($change, $namedActorIds), $change->source->value);
             }
         }
 

@@ -488,7 +488,7 @@ describe('the formula and its breakdown', function () {
     it('keeps final selling = Partner profit + Banij receivable + tax, with delivery in it once', function (array $lineFigures, string $delivery, ?string $deliveryTax, string $deliveryTaxMode, string $final, string $tax, string $profit, string $banij, string $codFee = '0.00') {
         $money = fn (string $amount) => Money::fromDecimal($amount, Currency::BDT);
         $order = (new Order)->forceFill([
-            'currency_code' => 'BDT', 'delivery' => $money($delivery), 'cod_fee' => $money($codFee),
+            'currency_code' => 'BDT', 'delivery' => $money($delivery), 'cod_fee' => $money($codFee), 'payment_fee' => $money('0.00'),
             'delivery_tax' => $deliveryTax === null ? null : $money($deliveryTax), 'delivery_tax_mode' => $deliveryTaxMode,
         ]);
         $lines = array_map(fn (array $figures) => [
@@ -693,14 +693,15 @@ describe('the 24-hour hold', function () {
     it('tells the Partner in the bell that the order was delivered and what profit is under review', function () {
         [$account, $website] = storefrontProfitPartner(AccountType::NonConditional);
         $order = storefrontProfitPlace($website, 2, '2600.00');
+        // Delivery itself sends it, with the profit actually under review.
         storefrontProfitDeliver($order, CarbonImmutable::parse('2026-11-01 10:00:00'));
 
-        $account->owner->notifyNow(new StorefrontProfitUpdated(storefrontProfitOf($order), StorefrontProfitUpdated::PENDING, Money::fromDecimal('2200.00', Currency::BDT)->jsonSerialize()));
+        $rows = collect(app(RecentNotifications::class)->forUser($account->owner->refresh()))
+            ->where('title', __('notification.events')['orders.storefront_profit_pending']['title']);
+        $row = $rows->first();
 
-        $row = collect(app(RecentNotifications::class)->forUser($account->owner->refresh()))
-            ->firstWhere('title', __('notification.events')['orders.storefront_profit_pending']['title']);
-
-        expect($row)->not->toBeNull()
+        expect($rows)->toHaveCount(1)
+            ->and($row)->not->toBeNull()
             ->and($row->description)->toContain('delivered')
             ->and($row->description)->toContain('৳2,148.00')
             ->and($row->description)->toContain('24 hours')
