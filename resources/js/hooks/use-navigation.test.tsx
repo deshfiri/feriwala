@@ -562,15 +562,18 @@ describe('referral settings navigation', () => {
 describe('supplier administration navigation', () => {
     let root: Root;
 
+    // Every supplier page, as the command palette lists it: the ones behind
+    // tabs (Products & Offers, Payments) by their own names.
     const SUPPLIER_DOORS = [
         'nav.suppliers',
-        'nav.supplier_listings',
-        'nav.supplier_offers',
-        'nav.supplier_stock',
-        'nav.supplier_allocations',
-        'nav.supplier_payables',
-        'nav.supplier_wallets',
-        'nav.supplier_withdrawals',
+        'nav.supplier_tabs.listings',
+        'nav.supplier_tabs.batches',
+        'nav.supplier_tabs.offers',
+        'nav.supplier_tabs.availability',
+        'nav.allocations',
+        'nav.supplier_tabs.payables',
+        'nav.supplier_tabs.wallets',
+        'nav.supplier_tabs.withdrawals',
     ];
 
     const renderFor = (props: Record<string, unknown>) => {
@@ -602,13 +605,18 @@ describe('supplier administration navigation', () => {
         });
 
         SUPPLIER_DOORS.forEach((title) => expect(titles).toContain(title));
+        // One sidebar entry, with four lines under it.
         expect(sidebarTitles).toEqual(
             expect.arrayContaining([
                 'nav.sections.supplier_management',
-                'nav.sections.supplier_operations',
-                'nav.sections.supplier_finance',
+                'nav.suppliers',
+                'nav.supplier_products',
+                'nav.allocations',
+                'nav.supplier_payments',
             ]),
         );
+        expect(sidebarTitles).not.toContain('nav.sections.supplier_operations');
+        expect(sidebarTitles).not.toContain('nav.sections.supplier_finance');
     });
 
     it('gates each door on its own permission', () => {
@@ -624,17 +632,19 @@ describe('supplier administration navigation', () => {
             account: null,
         });
 
-        expect(titles).toContain('nav.supplier_listings');
+        expect(titles).toContain('nav.supplier_tabs.listings');
+        expect(titles).toContain('nav.supplier_tabs.batches');
         // Seeing the queue does not open the confidential pricing screen —
         // allocations carry the same Supplier Rate an offer does, so it is
         // gated the same way.
-        expect(titles).not.toContain('nav.supplier_offers');
-        expect(titles).not.toContain('nav.supplier_allocations');
+        expect(titles).not.toContain('nav.supplier_tabs.offers');
+        expect(titles).not.toContain('nav.allocations');
         expect(titles).not.toContain('nav.suppliers');
-        expect(titles).not.toContain('nav.supplier_stock');
-        expect(titles).not.toContain('nav.supplier_payables');
-        expect(titles).not.toContain('nav.supplier_wallets');
-        expect(titles).not.toContain('nav.supplier_withdrawals');
+        expect(titles).not.toContain('nav.supplier_tabs.availability');
+        expect(titles).not.toContain('nav.supplier_tabs.payables');
+        expect(titles).not.toContain('nav.supplier_tabs.wallets');
+        expect(titles).not.toContain('nav.supplier_tabs.withdrawals');
+        expect(titles).not.toContain('nav.supplier_payments');
     });
 
     /*
@@ -651,9 +661,9 @@ describe('supplier administration navigation', () => {
             account: null,
         });
 
-        expect(titles).toContain('nav.supplier_payables');
-        expect(titles).toContain('nav.supplier_wallets');
-        expect(titles).not.toContain('nav.supplier_withdrawals');
+        expect(titles).toContain('nav.supplier_tabs.payables');
+        expect(titles).toContain('nav.supplier_tabs.wallets');
+        expect(titles).not.toContain('nav.supplier_tabs.withdrawals');
     });
 
     it('gates the wallet screen on supplier_payable.view even when withdrawal.view is held', () => {
@@ -665,9 +675,9 @@ describe('supplier administration navigation', () => {
             account: null,
         });
 
-        expect(titles).not.toContain('nav.supplier_payables');
-        expect(titles).not.toContain('nav.supplier_wallets');
-        expect(titles).toContain('nav.supplier_withdrawals');
+        expect(titles).not.toContain('nav.supplier_tabs.payables');
+        expect(titles).not.toContain('nav.supplier_tabs.wallets');
+        expect(titles).toContain('nav.supplier_tabs.withdrawals');
     });
 
     it('offers a partner none of it', () => {

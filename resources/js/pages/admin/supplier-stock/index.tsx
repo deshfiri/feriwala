@@ -11,6 +11,7 @@ import { useTranslation } from '@/hooks/use-translation';
 import { index } from '@/routes/admin/supplier-stock';
 import { store as decision } from '@/routes/admin/supplier-stock/decision';
 import type { Column, Paginator } from '@/types';
+import SupplierPageTabs from '@/components/suppliers/supplier-page-tabs';
 
 type Row = {
     id: string;
@@ -127,6 +128,8 @@ export default function AdminSupplierStockIndex({
                     title={t('supplier.admin.stock.title')}
                     description={t('supplier.admin.stock.description')}
                 />
+
+                <SupplierPageTabs set="products" />
 
                 <DataTable
                     columns={columns}
