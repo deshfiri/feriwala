@@ -6,6 +6,7 @@ use App\Concerns\ResolvesBusinessAccount;
 use App\Domain\Account\Models\BusinessAccount;
 use App\Domain\Billing\Documents\BillingDocument;
 use App\Domain\Billing\Documents\BillingPdf;
+use App\Domain\Billing\Documents\BillingPrintPage;
 use App\Domain\Billing\Models\Invoice;
 use App\Domain\Billing\Queries\InvoicePayload;
 use App\Http\Controllers\Controller;
@@ -35,6 +36,7 @@ class InvoiceController extends Controller
         protected InvoicePayload $payload,
         protected BillingDocument $document,
         protected BillingPdf $pdf,
+        protected BillingPrintPage $print,
     ) {}
 
     public function index(Request $request): Response
@@ -75,16 +77,31 @@ class InvoiceController extends Controller
     }
 
     /**
-     * The same invoice as an A4 PDF, for the customer's own records.
+     * The same invoice as a PDF file, to keep.
      */
     public function download(Request $request, string $invoice): DownloadResponse
     {
         $account = $this->businessAccountFor($request);
         $record = $this->find($account, $invoice);
 
-        return $this->pdf->download(
+        return $this->pdf->download(fn () => $this->document->invoice($this->payload->detail($record, $account), $account, embedLogo: true), $record->number);
+    }
+
+    /**
+     * The same invoice as a page to print, as an order's invoice prints: the
+     * print panel, the paper, and with `autoprint` the print dialog at once.
+     */
+    public function print(Request $request, string $invoice): DownloadResponse
+    {
+        $account = $this->businessAccountFor($request);
+        $record = $this->find($account, $invoice);
+
+        return $this->print->response(
             fn () => $this->document->invoice($this->payload->detail($record, $account), $account, embedLogo: true),
-            $record->number,
+            pageUrl: route('subscription.invoices.print', $record->public_id),
+            pdfUrl: route('subscription.invoices.pdf', $record->public_id),
+            size: $request->string('size')->toString(),
+            autoprint: $request->boolean('autoprint'),
         );
     }
 
