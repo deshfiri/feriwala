@@ -176,6 +176,8 @@ export type KycBuilderRequirement = {
     instructions: string | null;
     instructions_bn: string | null;
     required: boolean;
+    /** Off: kept configured, left out of every published version. */
+    enabled: boolean;
     slots: KycBuilderSlot[];
 };
 

@@ -35,7 +35,7 @@ use InvalidArgumentException;
  *
  *   groups[]: id?, name, name_bn?, description?, description_bn?,
  *             rule (all|any|min), minimum?, required,
- *             requirements[]: id?, name, name_bn?, instructions?, instructions_bn?, required,
+ *             requirements[]: id?, name, name_bn?, instructions?, instructions_bn?, required, enabled?,
  *                             slots[]: id?, label, label_bn?, instructions?, instructions_bn?,
  *                                      required, evidence, mimes?, max_kb?, value_label?,
  *                                      value_label_bn?, sensitive
@@ -168,7 +168,8 @@ class SaveKycBatchStructure
             'instructions' => $this->blankToNull($input['instructions'] ?? null),
             'instructions_bn' => $this->blankToNull($input['instructions_bn'] ?? null),
             'is_required' => (bool) ($input['required'] ?? true),
-            'is_active' => true,
+            // Switched off: kept, configured, and left out of every version.
+            'is_active' => (bool) ($input['enabled'] ?? true),
             'archived_at' => null,
             'sort_order' => $order,
         ];

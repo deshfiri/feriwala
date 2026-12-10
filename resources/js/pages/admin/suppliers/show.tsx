@@ -1,7 +1,15 @@
 import { Form, Head, Link } from '@inertiajs/react';
-import { ArrowLeft, ExternalLink, Eye, FileText, Upload } from 'lucide-react';
+import {
+    ArrowLeft,
+    BadgeCheck,
+    ExternalLink,
+    Eye,
+    FileText,
+    Upload,
+} from 'lucide-react';
 import { useState } from 'react';
 import StaffKycUploadDialog from '@/components/kyc/staff-kyc-upload-dialog';
+import CompleteSupplierDialog from './complete-supplier-dialog';
 import * as kycUpload from '@/routes/admin/suppliers/kyc-upload';
 import ContactVerificationCard, {
     type ContactState,
@@ -66,6 +74,8 @@ type Props = {
         status_label: string;
         status_tone: StatusTone;
         can_decide: boolean;
+        /** One-click "Complete & activate", like a Partner account's. */
+        can_complete?: boolean;
         can_reject?: boolean;
         can_verify_contact: boolean;
         can_verify_email?: boolean;
@@ -149,6 +159,7 @@ export default function AdminSupplierShow({
 }: Props) {
     const { t, locale } = useTranslation();
     const [uploading, setUploading] = useState(false);
+    const [completing, setCompleting] = useState(false);
 
     const formatSize = (bytes: number) =>
         bytes < 1024
@@ -259,6 +270,19 @@ export default function AdminSupplierShow({
                                         />
                                         {t('account.dashboard_access.open')}
                                     </a>
+                                </Button>
+                            )}
+                            {supplier.can_complete && (
+                                <Button
+                                    size="sm"
+                                    onClick={() => setCompleting(true)}
+                                    data-test="open-complete-supplier"
+                                >
+                                    <BadgeCheck
+                                        aria-hidden="true"
+                                        className="size-4"
+                                    />
+                                    {t('supplier.complete.action')}
                                 </Button>
                             )}
                             <Button variant="outline" size="sm" asChild>
@@ -704,6 +728,14 @@ export default function AdminSupplierShow({
                     </aside>
                 </div>
             </PageContainer>
+
+            {supplier.can_complete && (
+                <CompleteSupplierDialog
+                    supplierId={supplier.id}
+                    open={completing}
+                    onOpenChange={setCompleting}
+                />
+            )}
 
             <StaffKycUploadDialog
                 targetsUrl={kycUpload.targets.url(supplier.id)}

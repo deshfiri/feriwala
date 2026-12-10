@@ -2685,3 +2685,43 @@ only the gateway's confirmation completes it.
 **Known gap:** stock from a parcel that came back undelivered and was then refunded is not yet put
 back on the shelf; returned stock is restored only through D35 return cases. A return-to-origin
 restock step follows.
+
+## D57 — Supplier KYC sections, the default Supplier batch, one-click Supplier activation, staff-set passwords (2026-12-11) — **amends D30**
+
+**Each document in a KYC batch is Required, Optional or Off.** In the batch builder every document
+(requirement) has one status. Off keeps the document and its slots configured but leaves it out of
+every published version, so it can be switched back on without rebuilding it. In an "all" section
+only required documents are owed; a section with none required is optional, and marking one
+document required makes the section required again. A section whose every document is off is left
+out. Outside "all" sections a document is simply On or Off.
+
+**The default Supplier KYC batch** (`supplier_kyc`) is built on every installation by
+`SupplierKycBatchSeeder`, which runs with `SafeSeeder` on each deploy:
+
+- Identity Verification (required, any one): National ID, Passport, Driving Licence.
+- Business Verification: Trade Licence, TIN, BIN, each optional by default (number plus a copy).
+
+It is created once and never touched again, so staff changes survive later deploys. It becomes the
+Supplier default only when no batch already serves Suppliers by default. Without a Super Admin it
+waits for the next run, and never fails a deploy.
+
+**Adding a Supplier pins its KYC round at once** to the batch that applies: one aimed at its business
+type or country, otherwise the Supplier default. Add Supplier shows that batch's sections and
+documents live as the business type and country change.
+
+**Complete & activate, for Suppliers** (mirrors the Partner action). One reason, then:
+
+1. Email and mobile are confirmed as staff verification (mobile only while required).
+2. KYC is approved.
+3. The Supplier becomes Approved.
+
+Documents the Supplier already gave must be verified first. A Supplier who gave none is approved on
+staff's decision, recorded as such. It needs the permission to decide Suppliers and to verify each
+contact it confirms.
+
+**Staff-set passwords use one Password Generator**: Generate or Regenerate, Copy, Show or Hide, and
+automatic confirmation of a generated password. It is used on Add Supplier, Add Partner, Supplier
+reset and Partner reset. Add Partner may now set the first password instead of emailing a setup
+link; then no link is sent. Passwords are made in the browser from its secure random source,
+checked by the server against the same rules as a typed one, and stored only as a hash. They never
+appear in an audit entry, a log or a message.

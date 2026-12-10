@@ -5,6 +5,7 @@ namespace App\Domain\Supplier\Actions;
 use App\Domain\Account\Actions\ManagePasswordSetup;
 use App\Domain\Audit\Actions\RecordAuditLog;
 use App\Domain\Audit\Data\AuditEntry;
+use App\Domain\Kyc\Exceptions\InvalidKycBatch;
 use App\Domain\Supplier\Models\Supplier;
 use App\Domain\Supplier\Models\SupplierDraft;
 use App\Domain\Supplier\SupplierProfile;
@@ -15,6 +16,7 @@ use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\Rules\Password;
 use Illuminate\Validation\ValidationException;
+use InvalidArgumentException;
 
 /**
  * Opens a Supplier account on someone's behalf. Suppliers cannot register
@@ -23,7 +25,8 @@ use Illuminate\Validation\ValidationException;
  * Goes through {@see RegisterSupplier} -- the same E.164 mobile handling,
  * uniqueness and status history -- on the Supplier guard's own table, never
  * the Client/Partner one. The account starts "pending contact verification":
- * nothing here verifies a contact, passes KYC or activates anything.
+ * nothing here verifies a contact, passes KYC or activates anything. Its KYC
+ * round is opened at once, so the batch it will be asked against is fixed now.
  *
  * The first password is either
  * - set by staff (typed, or generated in the browser and handed over in
@@ -43,6 +46,7 @@ class CreateManagedSupplier
         protected RecordAuditLog $audit,
         protected SupplierProfile $profile,
         protected DatabaseManager $database,
+        protected OpenSupplierKycRound $rounds,
     ) {}
 
     /**
@@ -110,6 +114,24 @@ class CreateManagedSupplier
             $this->passwordSetup->issue($supplier, ManagePasswordSetup::SUPPLIERS, $actor, 'Account opened by staff: '.$validated['reason']);
         }
 
+        $this->openKycRound($supplier);
+
         return $supplier;
+    }
+
+    /**
+     * The Supplier's KYC round, opened now so it is pinned to the batch that
+     * applies to them (the default Supplier KYC, or one aimed at their business
+     * type or country) from the moment the account exists. A batch that cannot
+     * be given is reported, never a reason to lose the account just created:
+     * the round is pinned when it is next opened instead.
+     */
+    protected function openKycRound(Supplier $supplier): void
+    {
+        try {
+            $this->rounds->handle($supplier);
+        } catch (InvalidArgumentException|InvalidKycBatch $exception) {
+            report($exception);
+        }
     }
 }

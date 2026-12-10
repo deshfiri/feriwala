@@ -391,6 +391,7 @@ class KycBatchTemplateController extends Controller
             'instructions' => $type->instructions,
             'instructions_bn' => $type->instructions_bn,
             'required' => $item->is_required,
+            'enabled' => $type->is_active,
             // A requirement from before slots existed shows the slots its own
             // columns imply, so the builder never opens it empty.
             'slots' => $slots->isEmpty()
