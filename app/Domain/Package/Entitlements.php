@@ -132,8 +132,8 @@ class Entitlements
     {
         /*
          * Remembered on the account instance, because one request asks this
-         * question for every feature it checks. `refresh()` drops relations,
-         * so a subscription that has just changed is read afresh.
+         * question for every feature it checks. BusinessAccount's `refresh()`
+         * forgets it, so a subscription that has just changed is read afresh.
          */
         if ($account->relationLoaded('resolvedActivePackage')) {
             return $account->getRelation('resolvedActivePackage');

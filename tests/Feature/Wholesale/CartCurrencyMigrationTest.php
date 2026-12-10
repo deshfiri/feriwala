@@ -128,10 +128,13 @@ function cartCurrencyP48Carts(): array
         // `business_accounts` long after P4-8 and carries a model-level
         // default, which would otherwise insert a column this throwaway
         // schema does not have. Unset before saving — everything else about
-        // the row still comes from the ordinary factory.
+        // the row still comes from the ordinary factory. Saved quietly, with
+        // the public id and slug the creating hooks would give it: the
+        // partner number those hooks also write came long after P4-8 too.
         $account = BusinessAccount::factory()->make();
         unset($account->account_type);
-        $account->save();
+        $account->forceFill(['public_id' => (string) Str::ulid(), 'slug' => $account->generateSlug()]);
+        $account->saveQuietly();
 
         $others = User::factory()->count(2)->create();
     } finally {

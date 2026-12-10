@@ -696,6 +696,19 @@ describe('who sees and who moves', function () {
             ->assertInertia(fn ($page) => $expected($page, 'order.customer_details'));
     });
 
+    it('names Banij staff in the timeline for staff only, and to the Partner only as "Banij staff"', function () {
+        $this->staff->forceFill(['name' => 'Platform Operator'])->save();
+        $order = storeOrderAdvance(storeOrderPlace(codeNeeded: false), [StoreOrderAction::StartProcessing]);
+        $by = fn (array $steps) => collect($steps)->firstWhere('key', 'processing')['by'] ?? null;
+
+        $staffView = $this->actingAs($this->staff)->get(route('admin.orders.show', $order->public_id));
+        expect($by($staffView->viewData('page')['props']['store_order']['timeline']['steps']))->toBe('Platform Operator');
+
+        $partnerView = $this->actingAs($this->account->owner)->get(route('store-orders.show', $order->public_id))->assertOk();
+        expect($by($partnerView->viewData('page')['props']['timeline']['steps']))->toBe(__('store_orders.by.staff'))
+            ->and($partnerView->getContent())->not->toContain('Platform Operator');
+    });
+
     it('shows the Partner the order\'s stage, and the same seven stages in the timeline, step by step', function () {
         $order = storeOrderAdvance(storeOrderPlace(codeNeeded: false), STORE_ORDER_FULL_RUN);
         $owner = $this->account->owner;

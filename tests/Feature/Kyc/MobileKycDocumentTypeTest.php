@@ -3,6 +3,7 @@
 use App\Domain\Account\Enums\AccountStatus;
 use App\Domain\Kyc\Enums\KycAudience;
 use App\Domain\Kyc\Enums\KycCompletionRule;
+use App\Domain\Kyc\Enums\KycSelfieMode;
 use App\Domain\Kyc\Models\KycBatch;
 use App\Domain\Kyc\Models\KycBatchGroup;
 use App\Domain\Kyc\Models\KycDocument;
@@ -28,7 +29,7 @@ beforeEach(function () {
         'name' => 'Mobile type',
         'audience' => KycAudience::Account,
         'is_default' => true,
-        'selfie_mode' => 'off',
+        'selfie_mode' => KycSelfieMode::Disabled,
     ]);
 
     $type = KycDocumentType::factory()->key('mobile_type_passport')->create(['name' => 'Passport', 'audience' => KycAudience::Both]);

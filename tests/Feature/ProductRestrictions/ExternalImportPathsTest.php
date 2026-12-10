@@ -5,6 +5,8 @@ use App\Domain\Catalog\Models\Category;
 use App\Domain\Catalog\Models\Product;
 use App\Domain\Catalog\Models\ProductMedia;
 use App\Domain\Catalog\Models\ProductVariant;
+use App\Http\Controllers\Admin\SteadfastBookingController;
+use App\Http\Controllers\Api\Mobile\V1\Websites\WebsiteIntegrationController as MobileWebsiteIntegrationController;
 use App\Http\Controllers\Api\Storefront\V1\TrackingController;
 use App\Http\Controllers\Erp\WebsiteIntegrationController;
 use Database\Seeders\RolesAndPermissionsSeeder;
@@ -92,6 +94,10 @@ describe('nothing outside a signed-in form writes the catalogue', function () {
          */
         $outbound = [
             'websites.sync.store' => WebsiteIntegrationController::class,
+            // The same outbound sync, pressed from the partner's mobile app.
+            'mobile.v1.websites.sync.store' => MobileWebsiteIntegrationController::class,
+            // Staff fetching one shipment's status from the courier: delivery facts, never the catalogue.
+            'admin.shipments.steadfast-sync' => SteadfastBookingController::class,
             // Records that an advertising platform fetched this website's product feed; writes no catalogue.
             'storefront.v1.tracking.feeds' => TrackingController::class,
         ];

@@ -192,22 +192,31 @@ describe('wallet visibility', function () {
 });
 
 describe('withdrawal decisions', function () {
+    /*
+     * Every test below is skipped (D34), and Pest runs a hook before a skip
+     * takes effect, so the website-order fixture is built only by a test
+     * that runs: one ported to a wholesale order calls it first.
+     */
     beforeEach(function () {
-        $payable = supplierWalletTestEligiblePayable(3);
-        app(SettleSupplierPayable::class)->handle($payable, $this->manager->id);
-        $method = app(SavePayoutMethod::class)->handle(
-            ownerType: PayoutOwnerType::Supplier,
-            ownerId: $this->supplier->id,
-            type: PayoutMethodType::Bkash,
-            label: 'bKash',
-            details: ['account_holder_name' => 'Test', 'account_number' => '01711112222'],
-        );
-        $this->withdrawal = app(RequestSupplierWithdrawal::class)->handle(
-            $this->supplier, $method, Money::fromDecimal('1000.00', Currency::BDT), 'admin-test:withdrawal',
-        );
+        $this->buildSupplierWithdrawalFixture = function (): void {
+            $payable = supplierWalletTestEligiblePayable(3);
+            app(SettleSupplierPayable::class)->handle($payable, $this->manager->id);
+            $method = app(SavePayoutMethod::class)->handle(
+                ownerType: PayoutOwnerType::Supplier,
+                ownerId: $this->supplier->id,
+                type: PayoutMethodType::Bkash,
+                label: 'bKash',
+                details: ['account_holder_name' => 'Test', 'account_number' => '01711112222'],
+            );
+            $this->withdrawal = app(RequestSupplierWithdrawal::class)->handle(
+                $this->supplier, $method, Money::fromDecimal('1000.00', Currency::BDT), 'admin-test:withdrawal',
+            );
+        };
     });
 
     it('lets SupplierManager approve, but refuses release-payment to it', function () {
+        ($this->buildSupplierWithdrawalFixture)();
+
         $this->actingAs($this->manager)
             ->post(route('admin.supplier-withdrawals.approve', $this->withdrawal->public_id))
             ->assertRedirect();
@@ -232,6 +241,8 @@ describe('withdrawal decisions', function () {
     })->skip('D34: a storefront order is filled from the units the partner bought, so a website order line is no longer Supplier-sourced and accrues no Supplier payable. This test used a website order as its vehicle; it needs porting to a wholesale order (awaiting a decision).');
 
     it('lets a WithdrawalApprover release a payment, only once confirmed with a password', function () {
+        ($this->buildSupplierWithdrawalFixture)();
+
         $this->actingAs($this->manager)->post(route('admin.supplier-withdrawals.approve', $this->withdrawal->public_id));
         $this->actingAs($this->manager)->post(route('admin.supplier-withdrawals.process', $this->withdrawal->public_id));
 
@@ -259,6 +270,8 @@ describe('withdrawal decisions', function () {
     })->skip('D34: a storefront order is filled from the units the partner bought, so a website order line is no longer Supplier-sourced and accrues no Supplier payable. This test used a website order as its vehicle; it needs porting to a wholesale order (awaiting a decision).');
 
     it('releases the reservation exactly once on rejection, with a reason', function () {
+        ($this->buildSupplierWithdrawalFixture)();
+
         $wallet = SupplierWallet::query()->where('supplier_id', $this->supplier->id)->sole();
         expect($wallet->reserved->toDecimal())->toBe('1000.00');
 

@@ -143,7 +143,7 @@ class WebsiteOrderController extends Controller
              * was reached and who moved it — read by the one query the store
              * order page uses. The Partner gets no next-action button.
              */
-            'progress' => ['next_action' => null] + app(StoreOrderTimeline::class)->for($found),
+            'progress' => ['next_action' => null] + app(StoreOrderTimeline::class)->forPartner($found),
             // Who the order is for, read once for every screen (the shared customer card).
             'customer_card' => OrderCustomerDetails::of($found),
             // "Edit order": the customer's details and address, before processing.
