@@ -40,6 +40,7 @@ use App\Http\Controllers\Admin\ManagedSupplierController;
 use App\Http\Controllers\Admin\OrderBulkController;
 use App\Http\Controllers\Admin\OrderCaseRequestController;
 use App\Http\Controllers\Admin\OrderController;
+use App\Http\Controllers\Admin\OrderDeliveryOutcomeController;
 use App\Http\Controllers\Admin\OrderHoldController;
 use App\Http\Controllers\Admin\OrderLookupController;
 use App\Http\Controllers\Admin\OrderNoteController;
@@ -75,6 +76,7 @@ use App\Http\Controllers\Admin\ReferralCommissionController;
 use App\Http\Controllers\Admin\ReferralSettingsController;
 use App\Http\Controllers\Admin\ReservationController;
 use App\Http\Controllers\Admin\ReturnCaseActionController;
+use App\Http\Controllers\Admin\ReturnChargeRateController;
 use App\Http\Controllers\Admin\RolesController;
 use App\Http\Controllers\Admin\SettingsController;
 use App\Http\Controllers\Admin\ShipmentController;
@@ -1309,6 +1311,10 @@ Route::middleware(['auth', 'noindex', 'two-factor'])
         Route::put('settings/payments/gateway-fee', [PaymentGatewayFeeController::class, 'update'])
             ->name('gateways.fee.update');
 
+        // The return charge rate (D55): a share of the original delivery charge.
+        Route::put('settings/payments/return-charge', [ReturnChargeRateController::class, 'update'])
+            ->name('gateways.return-charge.update');
+
         // The partner storefront payment hub: its default gateway and its switch (D41).
         Route::put('settings/payments/storefront-hub', [StorefrontPaymentHubController::class, 'update'])
             ->name('gateways.storefront-hub.update');
@@ -1919,6 +1925,13 @@ Route::middleware(['auth', 'noindex', 'two-factor'])
             ->name('orders.delivery-status.advance');
         Route::post('orders/{order}/courier-status/advance', [OrderController::class, 'advanceCourierStatus'])
             ->name('orders.courier-status.advance');
+
+        // What actually happened to the parcel, confirmed by staff (D55): the
+        // settlement preview, then the recorded outcome and the charges it raises.
+        Route::post('orders/{order}/delivery-outcome/preview', [OrderDeliveryOutcomeController::class, 'preview'])
+            ->name('orders.delivery-outcome.preview');
+        Route::post('orders/{order}/delivery-outcome', [OrderDeliveryOutcomeController::class, 'store'])
+            ->name('orders.delivery-outcome.store');
 
         /*
          * The courier-neutral shipment domain (Advanced Order Management

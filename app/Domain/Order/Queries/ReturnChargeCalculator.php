@@ -3,6 +3,7 @@
 namespace App\Domain\Order\Queries;
 
 use App\Domain\Order\Models\Order;
+use App\Domain\Order\ReturnChargeRate;
 use App\Support\Money\Money;
 use RoundingMode;
 
@@ -15,15 +16,24 @@ use RoundingMode;
  * collected for it stays collected, and a return or an exchange adds only its
  * own new costs.
  *
- * The return charge is half of that figure. Exact, in flat Taka: the product is
+ * The return charge is a share of that figure: half by default, set in Admin →
+ * Settings (D55). Exact, in flat Taka: the product is
  * taken with bcmath and rounded **half away from zero** to the poisha, stated
  * here rather than left to a default, so ৳75.00 gives ৳37.50 and a single
  * poisha gives a single poisha. A free delivery has no return charge to levy.
  */
 class ReturnChargeCalculator
 {
-    /** Half of the original delivery charge, as a percentage. */
+    /** The default share of the original delivery charge, as a percentage. */
     public const RETURN_CHARGE_PERCENT = '50';
+
+    public function __construct(protected ?ReturnChargeRate $rate = null) {}
+
+    /** The rate in force: the administrator's setting, 50% unless changed (D55). */
+    public function percent(): string
+    {
+        return ($this->rate ?? app(ReturnChargeRate::class))->percent();
+    }
 
     /**
      * What the original delivery cost, as the order snapshotted it.
@@ -36,9 +46,9 @@ class ReturnChargeCalculator
     /**
      * The charge for the parcel coming back.
      */
-    public function returnCharge(Order $order): Money
+    public function returnCharge(Order $order, ?string $percent = null): Money
     {
         return $this->originalDelivery($order)
-            ->percentage(self::RETURN_CHARGE_PERCENT, RoundingMode::HalfAwayFromZero);
+            ->percentage($percent ?? $this->percent(), RoundingMode::HalfAwayFromZero);
     }
 }

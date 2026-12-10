@@ -10,6 +10,7 @@ use App\Domain\Inventory\Models\PartnerStockMovement;
 use App\Domain\Inventory\PartnerStockCostLots;
 use App\Domain\Order\Enums\ReturnStatus;
 use App\Domain\Order\Models\Order;
+use App\Domain\Order\Models\OrderDeliveryOutcome;
 use App\Domain\Order\Models\OrderItem;
 use App\Domain\Order\Models\OrderReturnItem;
 use App\Domain\Order\Models\PartnerStorefrontProfit;
@@ -114,10 +115,14 @@ class StorefrontProfitCalculator
      * receivable only when a line's product no longer exists at all.
      *
      * @param  list<array{item: OrderItem, basis: string, quantity: int, returned: int, selling: Money, cost: Money|null, profit: Money|null, unproven: string|null, unit_cost: Money|null}>  $lines
+     *                                                                                                                                                                                                A reduced COD collection that staff recorded with a reason (D55) comes out
+     *                                                                                                                                                                                                of the Partner's profit alone, and the COD charge is worked out on what was
+     *                                                                                                                                                                                                actually collected. Banij's cost, delivery and fees are never reduced by it.
      * @param  int|null  $formula  null: the version this order's profit is worked out under
-     * @return array{selling: Money, goods: Money, delivery: Money, tax: Money, fees: Money, collection: Money, cod_charge: Money, gateway_fee: Money, gateway_fee_percent: string|null, gateway_fee_payer: string|null, customer_gateway_fee: Money, cost: Money|null, profit: Money|null, banij_receivable: Money|null, formula: int, payment_method: string}
+     * @param  Money|null  $codAdjustment  null: the order's own recorded adjustment, if any
+     * @return array{selling: Money, goods: Money, delivery: Money, tax: Money, fees: Money, collection: Money, cod_charge: Money, cod_adjustment: Money, gateway_fee: Money, gateway_fee_percent: string|null, gateway_fee_payer: string|null, customer_gateway_fee: Money, cost: Money|null, profit: Money|null, banij_receivable: Money|null, formula: int, payment_method: string}
      */
-    public function totals(Order $order, array $lines, ?int $formula = null): array
+    public function totals(Order $order, array $lines, ?int $formula = null, ?Money $codAdjustment = null): array
     {
         $formula ??= $this->versionFor($order);
         $currency = Currency::from($order->currency_code);
@@ -181,8 +186,10 @@ class StorefrontProfitCalculator
         // order paid online, and nothing when nothing was kept.
         $collection = $goods->plus($delivery);
         $cod = $order->isCashOnDelivery();
-        $codCharge = $formula >= 2 && $cod && $kept > 0
-            ? $collection->percentage(self::COD_CHARGE_PERCENT)
+        $adjustment = $cod && $kept > 0 ? ($codAdjustment ?? $this->recordedCodAdjustment($order)) : Money::zero($currency);
+        $collectedForCharge = $collection->minus($adjustment);
+        $codCharge = $formula >= 2 && $cod && $kept > 0 && $collectedForCharge->isPositive()
+            ? $collectedForCharge->percentage(self::COD_CHARGE_PERCENT)
             : Money::zero($currency);
 
         // The Partner covers the fee on an online order through Banij's gateway:
@@ -205,11 +212,25 @@ class StorefrontProfitCalculator
             'gateway_fee_payer' => $cod ? null : $order->payment_fee_payer,
             'customer_gateway_fee' => $customerFee,
             'cost' => $proven ? $cost : null,
-            'profit' => $proven ? $selling->minus($delivery)->minus($cost)->minus($tax)->minus($fees)->minus($codCharge)->minus($gatewayFee) : null,
+            'cod_adjustment' => $adjustment,
+            'profit' => $proven ? $selling->minus($delivery)->minus($cost)->minus($tax)->minus($fees)->minus($codCharge)->minus($gatewayFee)->minus($adjustment) : null,
             'banij_receivable' => $proven ? $cost->plus($delivery)->plus($fees)->plus($codCharge)->plus($gatewayFee) : null,
             'formula' => $formula,
             'payment_method' => $cod ? 'cod' : 'online',
         ];
+    }
+
+    /**
+     * What staff recorded the customer was let off on a delivered COD order,
+     * with a reason (D55). Zero when nothing was recorded.
+     */
+    public function recordedCodAdjustment(Order $order): Money
+    {
+        $outcome = OrderDeliveryOutcome::currentFor($order);
+
+        return $outcome !== null && $outcome->hasApprovedCodAdjustment()
+            ? $outcome->cod_adjustment_amount
+            : Money::zero(Currency::from($order->currency_code));
     }
 
     /**

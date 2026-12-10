@@ -150,9 +150,9 @@ it('debits once when two workers repair the same over-credited order', function 
     // Credited by the 2026-11-28 code: ৳1,100 + the ৳100 delivery charge.
     app()->bind(StorefrontProfitCalculator::class, fn ($app) => new class($app->make(PartnerStockCostLots::class), $app->make(WholesalePriceResolver::class)) extends StorefrontProfitCalculator
     {
-        public function totals(Order $order, array $lines, ?int $formula = null): array
+        public function totals(Order $order, array $lines, ?int $formula = null, ?Money $codAdjustment = null): array
         {
-            $totals = parent::totals($order, $lines, $formula);
+            $totals = parent::totals($order, $lines, $formula, $codAdjustment);
             $totals['profit'] = $totals['profit']?->plus($totals['delivery']);
 
             return $totals;

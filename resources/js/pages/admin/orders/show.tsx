@@ -52,6 +52,9 @@ import ReasonTextarea from '@/components/forms/reason-textarea';
 import type { OrderRevisionPanel } from '@/pages/admin/orders/editable-order-details';
 import RevisionHistory from '@/pages/admin/orders/revision-history';
 import AmendOrderDialog from '@/pages/admin/orders/amend-order-dialog';
+import DeliverySettlementPanel, {
+    type DeliverySettlement,
+} from '@/pages/admin/orders/delivery-settlement-panel';
 import OrderCasesPanel from '@/pages/admin/orders/order-cases-panel';
 import type { AdminOrderCase } from '@/pages/admin/orders/order-cases-panel';
 
@@ -238,6 +241,8 @@ type Props = {
     order_steps?: StoreOrderSteps | null;
     /** Correcting the order through revisions, and its revision history (D38). */
     revision?: OrderRevisionPanel | null;
+    /** What happened to the parcel and the charges it raised (D55); null before it ships. */
+    delivery_settlement?: DeliverySettlement | null;
 };
 
 const controlClass =
@@ -260,6 +265,7 @@ export default function AdminOrder({
     store_order = null,
     order_steps = null,
     revision = null,
+    delivery_settlement = null,
 }: Props) {
     const { t, locale } = useTranslation();
     const [cancelling, setCancelling] = useState(false);
@@ -421,6 +427,13 @@ export default function AdminOrder({
                                     null
                                 }
                                 prepaid={order.payment?.gateway != null}
+                            />
+                        )}
+
+                        {delivery_settlement && (
+                            <DeliverySettlementPanel
+                                orderId={order.id}
+                                settlement={delivery_settlement}
                             />
                         )}
 

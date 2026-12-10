@@ -1,0 +1,124 @@
+<?php
+
+namespace App\Domain\Order\Models;
+
+use App\Casts\MoneyCast;
+use App\Concerns\HasPublicId;
+use App\Domain\Order\Enums\ChargeResponsibility;
+use App\Domain\Order\Enums\DeliveryOutcome;
+use App\Domain\Order\Enums\OrderDeliveryStatus;
+use App\Domain\Order\Enums\ProductAcceptance;
+use App\Domain\Order\Enums\ReturnProgress;
+use App\Models\User;
+use App\Support\Money\Money;
+use Carbon\CarbonImmutable;
+use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasMany;
+
+/**
+ * One confirmed account of what happened to a shipped order (D55).
+ *
+ * Append-only: the database refuses to update or delete a row. A correction is
+ * the next revision of the same order, pointing at the one it replaces. The
+ * order's current outcome is its latest revision.
+ *
+ * @property int $id
+ * @property string $public_id
+ * @property int $order_id
+ * @property int $revision
+ * @property int|null $supersedes_id
+ * @property DeliveryOutcome $outcome
+ * @property OrderDeliveryStatus $delivery_status_before
+ * @property OrderDeliveryStatus $delivery_status_after
+ * @property string $payment_method
+ * @property string $currency_code
+ * @property Money $original_cod_amount
+ * @property Money|null $collected_cod_amount
+ * @property Money $cod_adjustment_amount
+ * @property string|null $adjustment_reason
+ * @property Money $original_delivery_charge
+ * @property Money|null $delivery_charge_collected
+ * @property ProductAcceptance|null $product_acceptance
+ * @property ReturnProgress $return_status
+ * @property string|null $return_charge_percent
+ * @property Money $return_charge_amount
+ * @property ChargeResponsibility|null $responsibility
+ * @property array<string, string>|null $responsibility_split
+ * @property string|null $courier_reference
+ * @property string|null $remarks
+ * @property string|null $evidence_path
+ * @property string $source
+ * @property int|null $actor_id
+ * @property CarbonImmutable $created_at
+ * @property-read Order $order
+ * @property-read User|null $actor
+ */
+class OrderDeliveryOutcome extends Model
+{
+    use HasPublicId;
+
+    public const UPDATED_AT = null;
+
+    public const SOURCE_STAFF = 'staff';
+
+    public const SOURCE_COURIER = 'courier';
+
+    protected $guarded = [];
+
+    protected function casts(): array
+    {
+        return [
+            'outcome' => DeliveryOutcome::class,
+            'delivery_status_before' => OrderDeliveryStatus::class,
+            'delivery_status_after' => OrderDeliveryStatus::class,
+            'original_cod_amount' => MoneyCast::class,
+            'collected_cod_amount' => MoneyCast::class,
+            'cod_adjustment_amount' => MoneyCast::class,
+            'original_delivery_charge' => MoneyCast::class,
+            'delivery_charge_collected' => MoneyCast::class,
+            'product_acceptance' => ProductAcceptance::class,
+            'return_status' => ReturnProgress::class,
+            'return_charge_amount' => MoneyCast::class,
+            'responsibility' => ChargeResponsibility::class,
+            'responsibility_split' => 'array',
+            'created_at' => 'immutable_datetime',
+        ];
+    }
+
+    /** @return BelongsTo<Order, $this> */
+    public function order(): BelongsTo
+    {
+        return $this->belongsTo(Order::class);
+    }
+
+    /** @return BelongsTo<User, $this> */
+    public function actor(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'actor_id');
+    }
+
+    /** @return HasMany<OrderDeliveryCharge, $this> */
+    public function charges(): HasMany
+    {
+        return $this->hasMany(OrderDeliveryCharge::class);
+    }
+
+    /** The order's current outcome: its latest revision, if staff recorded one. */
+    public static function currentFor(Order $order): ?self
+    {
+        /** @var self|null $outcome */
+        $outcome = self::query()->where('order_id', $order->id)->orderByDesc('revision')->first();
+
+        return $outcome;
+    }
+
+    /** Whether staff recorded a reduced COD collection, with a reason, on a delivered order. */
+    public function hasApprovedCodAdjustment(): bool
+    {
+        return $this->outcome === DeliveryOutcome::Delivered
+            && $this->collected_cod_amount !== null
+            && $this->cod_adjustment_amount->isPositive()
+            && trim((string) $this->adjustment_reason) !== '';
+    }
+}

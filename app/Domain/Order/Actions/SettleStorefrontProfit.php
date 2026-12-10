@@ -12,11 +12,17 @@ use App\Domain\Billing\Enums\RefundStatus;
 use App\Domain\Billing\Models\RefundRequest;
 use App\Domain\Damage\Enums\DamageStatus;
 use App\Domain\Damage\Models\OrderDamage;
+use App\Domain\Order\Enums\ChargeParty;
 use App\Domain\Order\Enums\CollectionChannel;
+use App\Domain\Order\Enums\DeliveryChargeKind;
+use App\Domain\Order\Enums\DeliveryChargeStatus;
+use App\Domain\Order\Enums\DeliveryOutcome;
 use App\Domain\Order\Enums\OrderDeliveryStatus;
 use App\Domain\Order\Enums\OrderSource;
 use App\Domain\Order\Enums\StorefrontProfitStatus;
 use App\Domain\Order\Models\Order;
+use App\Domain\Order\Models\OrderDeliveryCharge;
+use App\Domain\Order\Models\OrderDeliveryOutcome;
 use App\Domain\Order\Models\OrderDeliveryStatusChange;
 use App\Domain\Order\Models\OrderItem;
 use App\Domain\Order\Models\OrderProceedsSettlement;
@@ -75,6 +81,7 @@ class SettleStorefrontProfit
         protected OpenWallet $wallets,
         protected RecordAuditLog $audit,
         protected LogManager $log,
+        protected PostDeliveryCharge $deliveryCharges,
     ) {}
 
     /**
@@ -552,7 +559,7 @@ class SettleStorefrontProfit
      * of it once each, what Banij keeps and the Partner's profit.
      *
      * @param  list<array{item: OrderItem, basis: string, quantity: int, returned: int, selling: Money, cost: Money|null, profit: Money|null, unproven: string|null, unit_cost: Money|null}>  $lines
-     * @param  array{selling: Money, goods: Money, delivery: Money, tax: Money, fees: Money, collection: Money, cod_charge: Money, gateway_fee: Money, gateway_fee_percent: string|null, gateway_fee_payer: string|null, customer_gateway_fee: Money, cost: Money|null, profit: Money|null, banij_receivable: Money|null, formula: int, payment_method: string}  $totals
+     * @param  array{selling: Money, goods: Money, delivery: Money, tax: Money, fees: Money, collection: Money, cod_charge: Money, cod_adjustment: Money, gateway_fee: Money, gateway_fee_percent: string|null, gateway_fee_payer: string|null, customer_gateway_fee: Money, cost: Money|null, profit: Money|null, banij_receivable: Money|null, formula: int, payment_method: string}  $totals
      * @return array<string, mixed>
      */
     protected function breakdown(Order $order, array $lines, array $totals): array
@@ -567,6 +574,8 @@ class SettleStorefrontProfit
             'payment_method' => $totals['payment_method'],
             'customer_collection' => $totals['collection']->toDecimal(),
             'cod_charge' => $totals['cod_charge']->toDecimal(),
+            // A reduced collection staff recorded with a reason (D55): the Partner's alone.
+            'cod_adjustment' => $totals['cod_adjustment']->toDecimal(),
             'cod_charge_percent' => $totals['formula'] >= 2 && $totals['payment_method'] === 'cod' ? StorefrontProfitCalculator::COD_CHARGE_PERCENT : '0',
             // The payment gateway fee instead, on an order paid online (D54).
             'gateway_fee' => $totals['gateway_fee']->toDecimal(),
@@ -626,6 +635,27 @@ class SettleStorefrontProfit
                     'collected_amount' => $payment->amount,
                 ]);
             }
+
+            return;
+        }
+
+        // What staff confirmed the courier collected on a delivered COD order
+        // (D55): the latest confirmation stands until the profit is credited.
+        // The 24 hours still count from delivery.
+        $outcome = OrderDeliveryOutcome::currentFor($order);
+
+        if ($outcome !== null
+            && $outcome->outcome === DeliveryOutcome::Delivered
+            && $outcome->collected_cod_amount !== null
+            && $profit->delivered_at !== null
+            && $profit->status !== StorefrontProfitStatus::Released
+            && ! $profit->status->isTerminal()) {
+            $profit->forceFill([
+                'collection_channel' => CollectionChannel::Cod,
+                'collected_at' => $profit->collected_at ?? $profit->delivered_at,
+                'collected_amount' => $outcome->collected_cod_amount,
+                'cod_confirmed_by' => $outcome->actor_id ?? $profit->cod_confirmed_by,
+            ]);
 
             return;
         }
@@ -719,7 +749,13 @@ class SettleStorefrontProfit
             return [StorefrontProfitStatus::ReviewRequired, $profit->review_hold];
         }
 
-        if ($profit->collected_amount?->equals($order->total) !== true) {
+        // A reduced collection staff recorded with a reason (D55) is explained:
+        // what was collected plus what the customer was let off is the total.
+        $outcome = OrderDeliveryOutcome::currentFor($order);
+        $adjusted = $outcome !== null && $outcome->hasApprovedCodAdjustment()
+            && $profit->collected_amount?->plus($outcome->cod_adjustment_amount)->equals($order->total) === true;
+
+        if (! $adjusted && $profit->collected_amount?->equals($order->total) !== true) {
             return [StorefrontProfitStatus::ReviewRequired, 'collection_mismatch'];
         }
 
@@ -728,7 +764,15 @@ class SettleStorefrontProfit
         }
 
         if ($profit->profit_amount->isNegative()) {
-            return [StorefrontProfitStatus::ReviewRequired, 'negative_profit'];
+            if (! $adjusted) {
+                return [StorefrontProfitStatus::ReviewRequired, 'negative_profit'];
+            }
+
+            // The adjustment took the profit below zero: the Partner owes the
+            // shortfall, charged when the hold ends, like a profit is paid.
+            return $this->codShortfallCharged($order)
+                ? [StorefrontProfitStatus::NoProfit, 'cod_shortfall']
+                : [StorefrontProfitStatus::Holding, 'cod_shortfall'];
         }
 
         $due = $profit->profit_amount->minus($profit->legacy_credited_amount);
@@ -796,10 +840,50 @@ class SettleStorefrontProfit
     /**
      * Post the credit. Withdrawable money, under the order's own key.
      */
+    /** Whether this order's COD shortfall has already been charged to the Partner (D55). */
+    protected function codShortfallCharged(Order $order): bool
+    {
+        return OrderDeliveryCharge::query()
+            ->where('order_id', $order->id)
+            ->where('kind', DeliveryChargeKind::CodShortfall->value)
+            ->where('entry_type', OrderDeliveryCharge::CHARGE)
+            ->where('status', '!=', DeliveryChargeStatus::Reversed->value)
+            ->exists();
+    }
+
     protected function credit(PartnerStorefrontProfit $profit, Order $order): void
     {
         /** @var Money $amount */
         $amount = $profit->profit_amount?->minus($profit->legacy_credited_amount);
+
+        // A reduced COD collection left the Partner below zero (D55): nothing is
+        // credited, and what they owe is charged — from the wallet, or owed.
+        if ($amount->isNegative()) {
+            $this->deliveryCharges->handle(
+                order: $order,
+                kind: DeliveryChargeKind::CodShortfall,
+                party: ChargeParty::Partner,
+                amount: $amount->negated(),
+                reason: __('storefront_profit.ledger.cod_shortfall', ['order' => $order->reference]),
+                outcome: OrderDeliveryOutcome::currentFor($order),
+                subject: 'profit',
+            );
+
+            $profit->transitionTo(StorefrontProfitStatus::NoProfit);
+            $profit->forceFill(['status_reason' => 'cod_shortfall', 'failure_message' => null])->save();
+
+            $this->audit->handle(new AuditEntry(
+                action: 'storefront_profit.cod_shortfall_charged',
+                actorType: 'system',
+                auditableType: PartnerStorefrontProfit::class,
+                auditableId: $profit->id,
+                after: ['order' => $order->reference, 'amount' => $amount->negated()->toDecimal(), 'breakdown' => $profit->breakdown],
+                accountId: $profit->business_account_id,
+                module: PermissionModule::Order->value,
+            ));
+
+            return;
+        }
 
         $transaction = $this->wallet->credit(
             $this->wallets->handle($profit->businessAccount, Currency::from($profit->currency_code)),

@@ -10,7 +10,11 @@ import {
 import { useState } from 'react';
 import PaymentGatewayController from '@/actions/App/Http/Controllers/Admin/PaymentGatewayController';
 import PaymentGatewayFeeController from '@/actions/App/Http/Controllers/Admin/PaymentGatewayFeeController';
+import ReturnChargeRateController from '@/actions/App/Http/Controllers/Admin/ReturnChargeRateController';
 import GatewayFeeCard from '@/components/payment/gateway-fee-card';
+import ReturnChargeRateCard, {
+    type ReturnChargeSettings,
+} from '@/components/payment/return-charge-rate-card';
 import type { GatewayFeeSettings } from '@/components/payment/gateway-fee-card';
 import StorefrontPaymentHubController from '@/actions/App/Http/Controllers/Admin/StorefrontPaymentHubController';
 import SubmitButton from '@/components/forms/submit-button';
@@ -76,6 +80,8 @@ type Props = {
     storefront_hub?: StorefrontPaymentHub;
     /** The payment gateway fee (D54): its rate and who covers it on top-ups. */
     gateway_fee?: GatewayFeeSettings;
+    /** The return charge (D55): a share of the original delivery charge. */
+    return_charge?: ReturnChargeSettings;
 };
 
 /**
@@ -120,6 +126,7 @@ export default function PaymentSwitches({
     modes = ['sandbox', 'live'],
     storefront_hub: storefrontHub,
     gateway_fee: gatewayFee,
+    return_charge: returnCharge,
 }: Props) {
     const { t } = useTranslation();
     const confirm = useConfirm();
@@ -308,6 +315,14 @@ export default function PaymentSwitches({
                         fee={gatewayFee}
                         canManage={can.manage}
                         form={PaymentGatewayFeeController.update.form()}
+                    />
+                )}
+
+                {returnCharge && (
+                    <ReturnChargeRateCard
+                        rate={returnCharge}
+                        canManage={can.manage}
+                        form={ReturnChargeRateController.update.form()}
                     />
                 )}
 
