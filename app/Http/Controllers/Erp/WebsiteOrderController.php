@@ -28,6 +28,7 @@ use App\Domain\Order\Queries\PartnerOrderEditor;
 use App\Domain\Order\Queries\ReturnEligibility;
 use App\Domain\Order\Queries\ReturnPayload;
 use App\Domain\Order\Queries\StoreOrderTimeline;
+use App\Domain\Website\Enums\WebsiteStatus;
 use App\Domain\Website\Models\Website;
 use App\Domain\Website\Queries\WebsiteOverview;
 use App\Http\Controllers\Controller;
@@ -101,11 +102,13 @@ class WebsiteOrderController extends Controller
 
     public function show(Request $request, string $website, string $order): Response
     {
-        $record = $this->websiteFor($request, $website);
+        // An order stays the Partner's to read after its website is closed; nothing
+        // can be done to it through a closed website.
+        $record = $this->websiteFor($request, $website, includeClosed: true);
         $found = $this->find($record, $order);
         $found->load(['items.stockReservation', 'payment', 'storefrontProfit:id,order_id,status', 'statusHistory', 'shipments.courierProvider', 'shipments.trackingEvents']);
 
-        $manages = (bool) $request->user()?->can('manage', $record);
+        $manages = $record->status !== WebsiteStatus::Closed && (bool) $request->user()?->can('manage', $record);
         $returnable = $this->eligibility->for($found);
 
         return Inertia::render('websites/order', [
@@ -437,9 +440,9 @@ class WebsiteOrderController extends Controller
         return $order;
     }
 
-    protected function websiteFor(Request $request, string $website): Website
+    protected function websiteFor(Request $request, string $website, bool $includeClosed = false): Website
     {
-        $record = $this->websites->findForAccount($this->businessAccountFor($request), $website);
+        $record = $this->websites->findForAccount($this->businessAccountFor($request), $website, $includeClosed);
 
         abort_if($record === null, 404);
 
