@@ -75,17 +75,18 @@ class InvoiceController extends Controller
     }
 
     /**
-     * The same invoice as an A4 PDF, for the customer's own records.
+     * The same invoice as a PDF: downloaded, or with `?inline=1` opened in the
+     * browser's own viewer for printing.
      */
     public function download(Request $request, string $invoice): DownloadResponse
     {
         $account = $this->businessAccountFor($request);
         $record = $this->find($account, $invoice);
+        $document = fn () => $this->document->invoice($this->payload->detail($record, $account), $account, embedLogo: true);
 
-        return $this->pdf->download(
-            fn () => $this->document->invoice($this->payload->detail($record, $account), $account, embedLogo: true),
-            $record->number,
-        );
+        return $request->boolean('inline')
+            ? $this->pdf->inline($document, $record->number)
+            : $this->pdf->download($document, $record->number);
     }
 
     /**
