@@ -2,7 +2,7 @@ import { Head, Link } from '@inertiajs/react';
 import { ArrowLeft } from 'lucide-react';
 import {
     BillingDocument,
-    DocumentPdfLinks,
+    DocumentActions,
     type BillingDocumentData,
 } from '@/components/billing-document';
 import { Button } from '@/components/ui/button';
@@ -10,6 +10,7 @@ import { useTranslation } from '@/hooks/use-translation';
 import {
     index as receiptIndex,
     pdf as receiptPdf,
+    print as receiptPrint,
 } from '@/routes/subscription/receipts';
 import type { Money } from '@/lib/money';
 
@@ -69,7 +70,10 @@ export default function Receipt({ receipt, document }: Props) {
                         </Link>
                     </Button>
 
-                    <DocumentPdfLinks
+                    <DocumentActions
+                        printUrl={receiptPrint.url(receipt.id, {
+                            query: { autoprint: 1 },
+                        })}
                         pdfUrl={receiptPdf(receipt.id).url}
                         number={receipt.number}
                     />

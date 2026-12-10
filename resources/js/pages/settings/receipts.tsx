@@ -3,10 +3,11 @@ import EmptyState from '@/components/states/empty-state';
 import Heading from '@/components/heading';
 import MoneyAmount from '@/components/money-amount';
 import StatusPill from '@/components/status-pill';
-import { DocumentPdfLinks } from '@/components/billing-document';
+import { DocumentActions } from '@/components/billing-document';
 import { useTranslation } from '@/hooks/use-translation';
 import {
     pdf as receiptPdf,
+    print as receiptPrint,
     show as receiptShow,
 } from '@/routes/subscription/receipts';
 import type { Money } from '@/lib/money';
@@ -108,9 +109,12 @@ export default function Receipts({ receipts }: Props) {
                                     </div>
                                 </Link>
 
-                                <DocumentPdfLinks
+                                <DocumentActions
                                     compact
 
+                                    printUrl={receiptPrint.url(receipt.id, {
+                                        query: { autoprint: 1 },
+                                    })}
                                     pdfUrl={receiptPdf(receipt.id).url}
 
                                     number={receipt.number}

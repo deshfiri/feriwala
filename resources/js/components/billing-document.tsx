@@ -445,25 +445,27 @@ function Heading({ children }: { children: ReactNode }) {
 
 /**
  * Print and Download PDF, the same on every invoice and receipt — on its own
- * page and against each row of the lists.
+ * page and against each row of the lists — and the same as an order's invoice.
  *
- * Print opens the server's PDF in the browser's own viewer, so what prints is
- * exactly the document that downloads. Neither link carries the `download`
- * attribute: the server's Content-Disposition makes the file a download, and
- * without the attribute a response that is not a PDF — a signed-out session,
- * an error page — opens as a page instead of being saved as an `.html` file.
+ * Print opens the document's print page in a new tab: Banij's print panel above
+ * the paper (paper size, copies), with the browser's print dialog straight away.
+ * Download PDF saves the PDF file and nothing else; it carries no `download`
+ * attribute, so a response that is not a PDF — a signed-out session, an error
+ * page — opens as a page instead of being saved as an `.html` file.
  */
-export function DocumentPdfLinks({
+export function DocumentActions({
+    printUrl,
     pdfUrl,
     number,
     compact = false,
 }: {
+    /** The print page, already asked to open the print dialog (`autoprint`). */
+    printUrl: string;
     pdfUrl: string;
     number: string;
     compact?: boolean;
 }) {
     const { t } = useTranslation();
-    const printUrl = `${pdfUrl}${pdfUrl.includes('?') ? '&' : '?'}inline=1`;
     const iconOnly = compact ? 'size-8 shrink-0' : undefined;
 
     return (
@@ -477,7 +479,7 @@ export function DocumentPdfLinks({
                 <a
                     href={printUrl}
                     target="_blank"
-                    rel="noopener"
+                    rel="noopener noreferrer"
                     aria-label={`${t('package.document.print')} ${number}`}
                     title={t('package.document.print')}
                 >
