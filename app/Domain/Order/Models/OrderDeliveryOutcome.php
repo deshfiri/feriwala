@@ -27,6 +27,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
  * @property string $public_id
  * @property int $order_id
  * @property int $revision
+ * @property int $attempt
  * @property int|null $supersedes_id
  * @property DeliveryOutcome $outcome
  * @property OrderDeliveryStatus $delivery_status_before

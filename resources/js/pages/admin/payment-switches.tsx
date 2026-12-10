@@ -11,10 +11,14 @@ import { useState } from 'react';
 import PaymentGatewayController from '@/actions/App/Http/Controllers/Admin/PaymentGatewayController';
 import PaymentGatewayFeeController from '@/actions/App/Http/Controllers/Admin/PaymentGatewayFeeController';
 import ReturnChargeRateController from '@/actions/App/Http/Controllers/Admin/ReturnChargeRateController';
+import DeliveryAttemptLimitController from '@/actions/App/Http/Controllers/Admin/DeliveryAttemptLimitController';
 import GatewayFeeCard from '@/components/payment/gateway-fee-card';
 import ReturnChargeRateCard, {
     type ReturnChargeSettings,
 } from '@/components/payment/return-charge-rate-card';
+import DeliveryAttemptLimitCard, {
+    type DeliveryAttemptSettings,
+} from '@/components/payment/delivery-attempt-limit-card';
 import type { GatewayFeeSettings } from '@/components/payment/gateway-fee-card';
 import StorefrontPaymentHubController from '@/actions/App/Http/Controllers/Admin/StorefrontPaymentHubController';
 import SubmitButton from '@/components/forms/submit-button';
@@ -82,6 +86,8 @@ type Props = {
     gateway_fee?: GatewayFeeSettings;
     /** The return charge (D55): a share of the original delivery charge. */
     return_charge?: ReturnChargeSettings;
+    /** How many delivery attempts an order gets (D56). */
+    delivery_attempts?: DeliveryAttemptSettings;
 };
 
 /**
@@ -127,6 +133,7 @@ export default function PaymentSwitches({
     storefront_hub: storefrontHub,
     gateway_fee: gatewayFee,
     return_charge: returnCharge,
+    delivery_attempts: deliveryAttempts,
 }: Props) {
     const { t } = useTranslation();
     const confirm = useConfirm();
@@ -323,6 +330,14 @@ export default function PaymentSwitches({
                         rate={returnCharge}
                         canManage={can.manage}
                         form={ReturnChargeRateController.update.form()}
+                    />
+                )}
+
+                {deliveryAttempts && (
+                    <DeliveryAttemptLimitCard
+                        limit={deliveryAttempts}
+                        canManage={can.manage}
+                        form={DeliveryAttemptLimitController.update.form()}
                     />
                 )}
 

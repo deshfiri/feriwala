@@ -541,8 +541,15 @@ return [
         'delivery_shortfall' => 'Unpaid delivery charge',
         'return_charge' => 'Return charge',
         'cod_shortfall' => 'COD shortfall',
+        'redelivery' => 'Resend delivery',
     ],
 
+    'undelivered_refund_status' => [
+        'requested' => 'Requested',
+        'completed' => 'Refunded',
+        'rejected' => 'Rejected',
+        'failed' => 'Failed at gateway',
+    ],
     'delivery_charge_status' => [
         'recorded' => 'Recorded (Banij)',
         'posted' => 'Deducted',

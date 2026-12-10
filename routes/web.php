@@ -21,6 +21,7 @@ use App\Http\Controllers\Admin\DamageCaseActionController;
 use App\Http\Controllers\Admin\DashboardAccessController;
 use App\Http\Controllers\Admin\DashboardController as AdminDashboardController;
 use App\Http\Controllers\Admin\DeletionRequestController;
+use App\Http\Controllers\Admin\DeliveryAttemptLimitController;
 use App\Http\Controllers\Admin\DeliveryChargeController;
 use App\Http\Controllers\Admin\DeliverySettingsController;
 use App\Http\Controllers\Admin\DeliveryZoneController;
@@ -46,6 +47,7 @@ use App\Http\Controllers\Admin\OrderLookupController;
 use App\Http\Controllers\Admin\OrderNoteController;
 use App\Http\Controllers\Admin\OrderReturnController;
 use App\Http\Controllers\Admin\OrderRevisionController;
+use App\Http\Controllers\Admin\OrderUndeliveredController;
 use App\Http\Controllers\Admin\PackageAssignmentController;
 use App\Http\Controllers\Admin\PackageController;
 use App\Http\Controllers\Admin\PartnerAnnouncementController;
@@ -1315,6 +1317,10 @@ Route::middleware(['auth', 'noindex', 'two-factor'])
         Route::put('settings/payments/return-charge', [ReturnChargeRateController::class, 'update'])
             ->name('gateways.return-charge.update');
 
+        // How many delivery attempts an order gets (D56).
+        Route::put('settings/payments/delivery-attempts', [DeliveryAttemptLimitController::class, 'update'])
+            ->name('gateways.delivery-attempts.update');
+
         // The partner storefront payment hub: its default gateway and its switch (D41).
         Route::put('settings/payments/storefront-hub', [StorefrontPaymentHubController::class, 'update'])
             ->name('gateways.storefront-hub.update');
@@ -1932,6 +1938,11 @@ Route::middleware(['auth', 'noindex', 'two-factor'])
             ->name('orders.delivery-outcome.preview');
         Route::post('orders/{order}/delivery-outcome', [OrderDeliveryOutcomeController::class, 'store'])
             ->name('orders.delivery-outcome.store');
+        // An undelivered order (D56): send it again, or refund the customer who asked.
+        Route::post('orders/{order}/undelivered/resend', [OrderUndeliveredController::class, 'resend'])
+            ->name('orders.undelivered.resend');
+        Route::post('orders/{order}/undelivered/refund', [OrderUndeliveredController::class, 'refund'])
+            ->name('orders.undelivered.refund');
 
         /*
          * The courier-neutral shipment domain (Advanced Order Management

@@ -2644,3 +2644,44 @@ Built in phases:
 2. The admin modal with its settlement preview.
 3. Courier conflict protection.
 4. The Partner's read-only breakdown.
+
+## D56 — Undelivered orders: send again first, refund only on the customer's request (2026-12-11) 🔒 — **amends D55**
+
+**Approved by the user:** an undelivered order is not refunded automatically. Staff try to deliver it
+again; if the customer wants their money back instead, staff open the refund by hand.
+
+**Sending again.** Only an order whose delivery failed, and that was never delivered, can be sent
+again. It goes back to "Courier assigned" (and the courier track from "Failed delivery" to
+"Assigned"). Each resend is an append-only row in `order_redeliveries` with its attempt number (2,
+3, …), the extra trip's cost, who bears it and a reason.
+
+- **Who pays the extra trip:** the admin picks each time — Partner, Banij, customer, courier or
+  shared. There is no default. It is charged as a `redelivery` delivery charge (D55): a Partner's
+  from the wallet or outstanding, Banij's recorded, a customer's or courier's recoverable. A free
+  resend charges nothing.
+- **Suggested cost:** the original delivery charge for an online-paid order (the customer paid for
+  the first trip only); zero for COD (the failed attempt's own charges cover the first trip, and the
+  customer pays delivery when the new attempt succeeds).
+- **Attempt limit:** 3 by default, set under Settings → Payments (1–10). After the last attempt the
+  order can only be refunded or cancelled.
+- **Attempts are separate:** delivery outcomes record their attempt. Correcting a later attempt's
+  outcome never reverses an earlier attempt's charges.
+- The order stage no longer shows "Returned" or "Delivery failed" from the courier's earlier answer
+  once the order is on the road again.
+
+**Refund on the customer's request.** For an online-paid order (Banij's gateway, settled) that was
+never delivered, staff record what the customer said and a refund request opens for **everything the
+customer paid for the order: goods and delivery**, never more than is still refundable. It then goes
+through the existing refund process (D17): an administrator decides it, the gateway sends it, and
+only the gateway's confirmation completes it.
+
+- Completed: the order moves to Refunded, and the Partner's storefront profit is cancelled
+  (`refunded_undelivered`). Charges from the failed attempt stand.
+- Rejected: the order stays undelivered and can be sent again or refunded later.
+- While a refund is open the order cannot be sent again, and only one refund can be live per order.
+- Not here: cash on delivery (nothing was collected), Partner-gateway payments (D36: the Partner
+  refunds), and delivered goods (those are returns, D35).
+
+**Known gap:** stock from a parcel that came back undelivered and was then refunded is not yet put
+back on the shelf; returned stock is restored only through D35 return cases. A return-to-origin
+restock step follows.

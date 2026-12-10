@@ -16,6 +16,8 @@ enum DeliveryChargeKind: string
     case ReturnCharge = 'return_charge';
     /** What a reduced COD collection left the Partner owing once Banij's share was covered. */
     case CodShortfall = 'cod_shortfall';
+    /** The extra trip when an undelivered order is sent again (D56). */
+    case Redelivery = 'redelivery';
 
     public function ledgerType(): LedgerTransactionType
     {
@@ -23,6 +25,7 @@ enum DeliveryChargeKind: string
             self::DeliveryShortfall => LedgerTransactionType::DeliveryChargeDebit,
             self::ReturnCharge => LedgerTransactionType::ReturnChargeDebit,
             self::CodShortfall => LedgerTransactionType::CodShortfallDebit,
+            self::Redelivery => LedgerTransactionType::DeliveryChargeDebit,
         };
     }
 

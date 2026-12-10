@@ -5,6 +5,7 @@ use App\Domain\Account\Enums\AccountType;
 use App\Domain\Account\Models\BusinessAccount;
 use App\Domain\Billing\Enums\FeeType;
 use App\Domain\Billing\Enums\PaymentStatus;
+use App\Domain\Billing\Enums\RefundStatus;
 use App\Domain\Billing\Models\FeeRule;
 use App\Domain\Inventory\Models\StockItem;
 use App\Domain\Inventory\Models\Warehouse;
@@ -13,17 +14,23 @@ use App\Domain\Order\Actions\PlaceWebsiteOrder;
 use App\Domain\Order\Actions\RecordDeliveryOutcome;
 use App\Domain\Order\Actions\RecoverOutstandingCharges;
 use App\Domain\Order\Actions\ReleaseDueStorefrontProfits;
+use App\Domain\Order\Actions\RequestUndeliveredRefund;
+use App\Domain\Order\Actions\ResendUndeliveredOrder;
 use App\Domain\Order\Data\DeliveryOutcomeSubmission;
 use App\Domain\Order\Data\WebsiteOrderSubmission;
+use App\Domain\Order\DeliveryAttemptLimit;
 use App\Domain\Order\Enums\ChargeResponsibility;
 use App\Domain\Order\Enums\DeliveryOutcome;
 use App\Domain\Order\Enums\OrderDeliveryStatus;
 use App\Domain\Order\Enums\OrderStatusChangeSource;
 use App\Domain\Order\Enums\ReturnProgress;
 use App\Domain\Order\Enums\StorefrontProfitStatus;
+use App\Domain\Order\Enums\UndeliveredRefundStatus;
 use App\Domain\Order\Models\Order;
 use App\Domain\Order\Models\OrderDeliveryCharge;
 use App\Domain\Order\Models\OrderDeliveryOutcome;
+use App\Domain\Order\Models\OrderRedelivery;
+use App\Domain\Order\Models\OrderUndeliveredRefund;
 use App\Domain\Order\Models\PartnerStorefrontProfit;
 use App\Domain\Order\ReturnChargeRate;
 use App\Domain\Package\Enums\PackageFeature;
@@ -556,5 +563,200 @@ describe('the return charge rate setting', function () {
             ->assertSessionHasNoErrors();
 
         expect(app(ReturnChargeRate::class)->percent())->toBe('40.00');
+    });
+});
+
+/*
+ * Undelivered orders (D56): sent again where possible, refunded only when the
+ * customer asks, and never automatically.
+ */
+
+/** An order whose delivery failed and whose parcel came back, at the Partner's cost. */
+function undeliveredFailedOrder(string $method = 'online'): Order
+{
+    $order = deliveryOutcomeShippedOrder($method);
+    deliveryOutcomeRecord($order, DeliveryOutcome::FailedDelivery, [
+        'returnStatus' => ReturnProgress::Confirmed,
+        'responsibility' => ChargeResponsibility::Partner,
+        ...($method === 'cod' ? ['deliveryChargeCollected' => deliveryOutcomeTaka('0.00')] : []),
+    ]);
+
+    return $order->refresh();
+}
+
+function undeliveredResend(Order $order, string $charge = '120.00', ?ChargeResponsibility $responsibility = ChargeResponsibility::Partner, array $split = []): OrderRedelivery
+{
+    return app(ResendUndeliveredOrder::class)->handle(test()->staff, $order->refresh(), deliveryOutcomeTaka($charge), $responsibility, $split, 'Customer confirmed by phone');
+}
+
+describe('sending an undelivered order again', function () {
+    it('sends it back to the courier, charges the extra trip to whoever staff choose, and keeps the failed attempt\'s charges when the new one succeeds', function () {
+        $order = undeliveredFailedOrder();
+
+        expect(deliveryOutcomeCharges($order))->toBe(['return_charge:partner:60.00:outstanding']);
+
+        $resend = undeliveredResend($order);
+
+        expect($resend->attempt)->toBe(2)
+            ->and($order->refresh()->delivery_status)->toBe(OrderDeliveryStatus::CourierAssigned)
+            ->and(deliveryOutcomeCharges($order))->toBe([
+                'return_charge:partner:60.00:outstanding',
+                'redelivery:partner:120.00:outstanding',
+            ]);
+
+        $order->refresh()->moveDeliveryTo(OrderDeliveryStatus::Shipped, new StatusChange(reason: 'test'), OrderStatusChangeSource::Staff);
+        $outcome = deliveryOutcomeRecord($order, DeliveryOutcome::Delivered);
+
+        // The second attempt's outcome corrects only itself: the first attempt's return charge stands.
+        expect($outcome->attempt)->toBe(2)
+            ->and($order->refresh()->delivery_status)->toBe(OrderDeliveryStatus::Delivered)
+            ->and(deliveryOutcomeCharges($order))->toBe([
+                'return_charge:partner:60.00:outstanding',
+                'redelivery:partner:120.00:outstanding',
+            ]);
+    });
+
+    it('asks who pays rather than assuming, needs a reason, and sends for free when there is no extra cost', function () {
+        $order = undeliveredFailedOrder();
+
+        expect(fn () => undeliveredResend($order, '120.00', null))->toThrow(InvalidArgumentException::class, 'Choose who pays the ৳120.00')
+            ->and(fn () => app(ResendUndeliveredOrder::class)->handle($this->staff, $order->refresh(), deliveryOutcomeTaka('0.00'), null, [], '  '))
+            ->toThrow(InvalidArgumentException::class, 'Give a reason');
+
+        $resend = undeliveredResend($order, '0.00', null);
+
+        expect($resend->charge_amount->toDecimal())->toBe('0.00')
+            ->and($resend->responsibility)->toBeNull()
+            ->and(deliveryOutcomeCharges($order))->toBe(['return_charge:partner:60.00:outstanding']);
+    });
+
+    it('splits a shared trip exactly and refuses one that does not add up', function () {
+        $order = undeliveredFailedOrder();
+
+        expect(fn () => undeliveredResend($order, '120.00', ChargeResponsibility::Shared, ['banij' => deliveryOutcomeTaka('50.00')]))
+            ->toThrow(InvalidArgumentException::class);
+
+        undeliveredResend($order, '120.00', ChargeResponsibility::Shared, [
+            'banij' => deliveryOutcomeTaka('70.00'),
+            'courier' => deliveryOutcomeTaka('50.00'),
+        ]);
+
+        expect(deliveryOutcomeCharges($order))->toBe([
+            'return_charge:partner:60.00:outstanding',
+            'redelivery:banij:70.00:recorded',
+            'redelivery:courier:50.00:recoverable',
+        ]);
+    });
+
+    it('stops at the delivery attempt limit, and only an order whose delivery failed can be sent again', function () {
+        app(DeliveryAttemptLimit::class)->configure(testPlatformStaff(PlatformRole::SuperAdmin), 2);
+        $order = undeliveredFailedOrder();
+
+        undeliveredResend($order, '0.00', null);
+        expect(fn () => undeliveredResend($order, '0.00', null))->toThrow(InvalidArgumentException::class, 'Only an order whose delivery failed');
+
+        $order->refresh()->moveDeliveryTo(OrderDeliveryStatus::Shipped, new StatusChange(reason: 'test'), OrderStatusChangeSource::Staff);
+        deliveryOutcomeRecord($order, DeliveryOutcome::FailedDelivery, ['returnStatus' => ReturnProgress::Pending]);
+
+        expect(fn () => undeliveredResend($order, '0.00', null))->toThrow(InvalidArgumentException::class, 'All 2 delivery attempts have been used');
+    });
+});
+
+describe('refunding an undelivered order the customer no longer wants', function () {
+    it('opens a refund of the goods and the delivery for an administrator to decide, and ends the order as refunded once the money is back', function () {
+        $order = undeliveredFailedOrder();
+
+        $row = app(RequestUndeliveredRefund::class)->handle($this->staff, $order, 'Customer called and cancelled');
+        $refund = $row->refundRequest;
+
+        // Everything the customer paid for the order: ৳2,600 goods + ৳120 delivery.
+        expect($row->amount->toDecimal())->toBe('2720.00')
+            ->and($row->status)->toBe(UndeliveredRefundStatus::Requested)
+            ->and($refund->status)->toBe(RefundStatus::Requested)
+            ->and($refund->amount->toDecimal())->toBe('2720.00')
+            // Nothing moves by itself, and the order cannot be sent again meanwhile.
+            ->and($order->refresh()->delivery_status)->toBe(OrderDeliveryStatus::FailedDelivery)
+            ->and(fn () => undeliveredResend($order, '0.00', null))->toThrow(InvalidArgumentException::class, 'already in progress')
+            ->and(fn () => app(RequestUndeliveredRefund::class)->handle($this->staff, $order->refresh(), 'again'))->toThrow(InvalidArgumentException::class, 'already in progress');
+
+        $refund->transitionTo(RefundStatus::Approved)->save();
+        $refund->transitionTo(RefundStatus::Processed)->save();
+
+        expect($row->refresh()->status)->toBe(UndeliveredRefundStatus::Completed)
+            ->and($order->refresh()->delivery_status)->toBe(OrderDeliveryStatus::Refunded)
+            ->and(deliveryOutcomeProfit($order)->status)->toBe(StorefrontProfitStatus::Cancelled)
+            // The failed attempt's return charge still stands.
+            ->and(deliveryOutcomeCharges($order))->toBe(['return_charge:partner:60.00:outstanding']);
+    });
+
+    it('leaves the order undelivered when an administrator refuses the refund, so it can be sent again', function () {
+        $order = undeliveredFailedOrder();
+        $row = app(RequestUndeliveredRefund::class)->handle($this->staff, $order, 'Customer called and cancelled');
+
+        $row->refundRequest->transitionTo(RefundStatus::Rejected)->save();
+
+        expect($row->refresh()->status)->toBe(UndeliveredRefundStatus::Rejected)
+            ->and($order->refresh()->delivery_status)->toBe(OrderDeliveryStatus::FailedDelivery)
+            ->and(undeliveredResend($order, '0.00', null)->attempt)->toBe(2);
+    });
+
+    it('refuses cash on delivery and an order that was delivered', function () {
+        $cod = undeliveredFailedOrder('cod');
+
+        expect(fn () => app(RequestUndeliveredRefund::class)->handle($this->staff, $cod, 'x'))->toThrow(InvalidArgumentException::class, 'paid online');
+
+        $delivered = deliveryOutcomeShippedOrder('online');
+        deliveryOutcomeRecord($delivered, DeliveryOutcome::Delivered);
+
+        expect(fn () => app(RequestUndeliveredRefund::class)->handle($this->staff, $delivered->refresh(), 'x'))->toThrow(InvalidArgumentException::class, 'never delivered');
+    });
+});
+
+describe('the undelivered order screen', function () {
+    it('shows the attempt and both choices, and sends and refunds through them', function () {
+        $order = undeliveredFailedOrder();
+
+        $this->actingAs($this->staff)->get(route('admin.orders.show', $order->public_id))
+            ->assertInertia(fn (Assert $page) => $page
+                ->where('delivery_settlement.undelivered.attempt', 1)
+                ->where('delivery_settlement.undelivered.limit', 3)
+                ->where('delivery_settlement.undelivered.can_resend', true)
+                ->where('delivery_settlement.undelivered.can_refund', true)
+                ->where('delivery_settlement.undelivered.suggested_charge', '120.00')
+                ->where('delivery_settlement.undelivered.refund_amount.amount', '2720.00'));
+
+        $this->actingAs($this->staff)
+            ->post(route('admin.orders.undelivered.resend', $order->public_id), ['charge' => '120.00', 'reason' => 'Try again'])
+            ->assertSessionHasErrors('resend');
+
+        $this->actingAs($this->staff)
+            ->post(route('admin.orders.undelivered.resend', $order->public_id), ['charge' => '120.00', 'responsibility' => 'banij', 'reason' => 'Try again'])
+            ->assertSessionHasNoErrors();
+
+        expect($order->refresh()->delivery_status)->toBe(OrderDeliveryStatus::CourierAssigned);
+
+        $order->refresh()->moveDeliveryTo(OrderDeliveryStatus::Shipped, new StatusChange(reason: 'test'), OrderStatusChangeSource::Staff);
+        deliveryOutcomeRecord($order, DeliveryOutcome::FailedDelivery, ['returnStatus' => ReturnProgress::Pending]);
+
+        $this->actingAs($this->staff)
+            ->post(route('admin.orders.undelivered.refund', $order->public_id), ['reason' => 'Customer no longer wants it'])
+            ->assertSessionHasNoErrors();
+
+        expect(OrderUndeliveredRefund::liveFor($order))->not->toBeNull();
+    });
+
+    it('is refused to staff who may not move the order, and the attempt limit is an administrator\'s setting', function () {
+        $order = undeliveredFailedOrder();
+        $viewer = testPlatformStaff(PlatformRole::ReportViewer);
+
+        $this->actingAs($viewer)->post(route('admin.orders.undelivered.resend', $order->public_id), ['charge' => '0', 'reason' => 'x'])->assertForbidden();
+        $this->actingAs($viewer)->post(route('admin.orders.undelivered.refund', $order->public_id), ['reason' => 'x'])->assertForbidden();
+
+        $admin = testPlatformStaff(PlatformRole::SuperAdmin);
+        $this->actingAs($this->staff)->put(route('admin.gateways.delivery-attempts.update'), ['attempts' => 4])->assertForbidden();
+        $this->actingAs($admin)->put(route('admin.gateways.delivery-attempts.update'), ['attempts' => 11])->assertSessionHasErrors('attempts');
+        $this->actingAs($admin)->put(route('admin.gateways.delivery-attempts.update'), ['attempts' => 4])->assertSessionHasNoErrors();
+
+        expect(app(DeliveryAttemptLimit::class)->attempts())->toBe(4);
     });
 });

@@ -12,6 +12,7 @@ use App\Domain\Order\Enums\OrderDeliveryStatus;
 use App\Domain\Order\Models\Order;
 use App\Domain\Order\Models\OrderDeliveryCharge;
 use App\Domain\Order\Models\OrderDeliveryOutcome;
+use App\Domain\Order\Models\OrderRedelivery;
 use App\Domain\Order\Queries\DeliveryOutcomeSettlement;
 use App\Models\User;
 use App\Support\Money\Money;
@@ -81,6 +82,8 @@ class RecordDeliveryOutcome
             $outcome = OrderDeliveryOutcome::create([
                 'order_id' => $locked->id,
                 'revision' => ($previous->revision ?? 0) + 1,
+                // Which delivery attempt this is about (D56): one more than the resends so far.
+                'attempt' => OrderRedelivery::currentAttempt($locked),
                 'supersedes_id' => $previous?->id,
                 'outcome' => $plan['outcome'],
                 'delivery_status_before' => $before,
@@ -159,10 +162,16 @@ class RecordDeliveryOutcome
      */
     protected function reconcileCharges(Order $order, OrderDeliveryOutcome $outcome, array $wanted, User $actor): array
     {
+        // Only this attempt's charges are open to correction; an earlier failed
+        // attempt's stand once the order has been sent again (D56).
         $live = OrderDeliveryCharge::query()
             ->where('order_id', $order->id)
             ->where('entry_type', OrderDeliveryCharge::CHARGE)
             ->whereIn('kind', array_map(fn (DeliveryChargeKind $kind) => $kind->value, self::OUTCOME_KINDS))
+            ->whereIn('order_delivery_outcome_id', OrderDeliveryOutcome::query()
+                ->where('order_id', $order->id)
+                ->where('attempt', $outcome->attempt)
+                ->select('id'))
             ->get()
             ->filter(fn (OrderDeliveryCharge $charge) => $charge->isLive())
             ->values();

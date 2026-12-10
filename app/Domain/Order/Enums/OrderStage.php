@@ -119,7 +119,8 @@ enum OrderStage: string
         // Back with Banij: a completed return, or a parcel the courier brought back.
         if (in_array($status, [OrderStatus::Returned, OrderStatus::RefundPending, OrderStatus::PartiallyRefunded, OrderStatus::Refunded], true)
             || in_array($delivery, [OrderDeliveryStatus::Returned, OrderDeliveryStatus::Refunded], true)
-            || $courier === OrderCourierStatus::ReturnedToOrigin
+            // A parcel the courier brought back, unless the order has since been sent again (D56).
+            || ($courier === OrderCourierStatus::ReturnedToOrigin && ! self::outAgain($delivery))
             // A return is Returned once its parcel is back with Banij, whatever the money still owes.
             || ($caseType === ReturnCaseType::Return && $caseStatus !== null && $caseStatus->hasParcel() && $caseStatus !== ReturnStatus::InspectionRejected)) {
             return self::Returned;
@@ -139,7 +140,8 @@ enum OrderStage: string
             return self::Delivered;
         }
 
-        if ($status === OrderStatus::DeliveryFailed || $delivery === OrderDeliveryStatus::FailedDelivery || $courier === OrderCourierStatus::FailedDelivery) {
+        if ($delivery === OrderDeliveryStatus::FailedDelivery
+            || (($status === OrderStatus::DeliveryFailed || $courier === OrderCourierStatus::FailedDelivery) && ! self::outAgain($delivery))) {
             return self::DeliveryFailed;
         }
 
@@ -222,6 +224,20 @@ enum OrderStage: string
      * Whether the parcel has been handed to the courier: the order's own
      * status says so, or its delivery or courier track has gone past booking.
      */
+    /**
+     * The order is on its way again after a failed attempt (D56): the delivery
+     * track has moved back onto the road, whatever the courier said last time.
+     */
+    protected static function outAgain(OrderDeliveryStatus $delivery): bool
+    {
+        return in_array($delivery, [
+            OrderDeliveryStatus::CourierAssigned,
+            OrderDeliveryStatus::Shipped,
+            OrderDeliveryStatus::InTransit,
+            OrderDeliveryStatus::OutForDelivery,
+        ], true);
+    }
+
     protected static function left(Order $order): bool
     {
         return in_array($order->status, [OrderStatus::Shipped, OrderStatus::InTransit], true)
