@@ -20,6 +20,7 @@ import { useTranslation } from '@/hooks/use-translation';
 import type { Money } from '@/lib/money';
 import { index, show } from '@/routes/admin/supplier-withdrawals';
 import type { Column, Paginator } from '@/types';
+import SupplierPageTabs from '@/components/suppliers/supplier-page-tabs';
 
 const ALL = 'all';
 const RELOAD_PROPS = ['withdrawals'];
@@ -105,6 +106,8 @@ export default function AdminSupplierWithdrawalsIndex({
                     title={t('supplier.admin.withdrawals.title')}
                     description={t('supplier.admin.withdrawals.description')}
                 />
+
+                <SupplierPageTabs set="payments" />
 
                 <DataTable
                     columns={columns}

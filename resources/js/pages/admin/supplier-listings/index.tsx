@@ -19,6 +19,7 @@ import { useTranslation } from '@/hooks/use-translation';
 import type { StatusTone } from '@/lib/status';
 import { index, show } from '@/routes/admin/supplier-listings';
 import type { Column, Paginator } from '@/types';
+import SupplierPageTabs from '@/components/suppliers/supplier-page-tabs';
 
 const ALL = 'all';
 const RELOAD_PROPS = ['listings'];
@@ -113,6 +114,8 @@ export default function AdminSupplierListingsIndex({
                     title={t('supplier.admin.listings.title')}
                     description={t('supplier.admin.listings.description')}
                 />
+
+                <SupplierPageTabs set="products" />
 
                 <DataTable
                     columns={columns}

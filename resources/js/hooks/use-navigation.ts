@@ -97,14 +97,11 @@ import { index as smsSettings } from '@/routes/admin/sms';
 import { index as platformStaffIndex } from '@/routes/admin/staff';
 import { index as storageSettings } from '@/routes/admin/storage-settings';
 import { index as supplierAllocations } from '@/routes/admin/supplier-allocations';
-import { index as supplierListingLots } from '@/routes/admin/supplier-listing-lots';
-import { index as supplierListings } from '@/routes/admin/supplier-listings';
-import { index as supplierOffers } from '@/routes/admin/supplier-offers';
-import { index as supplierPayables } from '@/routes/admin/supplier-payables';
-import { index as supplierStock } from '@/routes/admin/supplier-stock';
 import { index as supplierApplications } from '@/routes/admin/suppliers';
-import { index as supplierWallets } from '@/routes/admin/supplier-wallets';
-import { index as supplierWithdrawals } from '@/routes/admin/supplier-withdrawals';
+import {
+    supplierPagesFor,
+    type SupplierPageSet,
+} from '@/components/suppliers/supplier-page-tabs';
 import { index as accountWallets } from '@/routes/admin/wallets';
 import { index as storeUpdates } from '@/routes/admin/store-updates';
 import { index as adminWebsites } from '@/routes/admin/websites';
@@ -453,6 +450,41 @@ export function useNavigation(): {
                       ],
                   },
               ];
+
+    /*
+     * Supplier Management's lines. "Products & Offers" and "Payments" each
+     * stand for several pages, reached by tabs on the page
+     * (components/suppliers/supplier-page-tabs.tsx); the line stays lit on
+     * any of them and opens the first this person may see.
+     */
+    const currentPath = new URL(page.url ?? '/', 'http://localhost').pathname;
+    const supplierSet = (set: SupplierPageSet, title: string): NavItem[] => {
+        const pages = supplierPagesFor(set, permissions);
+
+        return pages.length === 0
+            ? []
+            : [
+                  {
+                      title,
+                      href: pages[0].href,
+                      isActive: pages.some(
+                          (candidate) =>
+                              currentPath === candidate.href ||
+                              currentPath.startsWith(`${candidate.href}/`),
+                      ),
+                  },
+              ];
+    };
+    const supplierChildren: NavItem[] = [
+        ...(permissions['supplier.view']
+            ? [{ title: t('nav.suppliers'), href: supplierApplications() }]
+            : []),
+        ...supplierSet('products', t('nav.supplier_products')),
+        ...(permissions['supplier_pricing.view']
+            ? [{ title: t('nav.allocations'), href: supplierAllocations() }]
+            : []),
+        ...supplierSet('payments', t('nav.supplier_payments')),
+    ];
 
     const sidebarGroups: NavGroup[] = [
         {
@@ -875,119 +907,15 @@ export function useNavigation(): {
         {
             label: t('nav.groups.suppliers'),
             items: [
-                ...(permissions['supplier.view'] ||
-                permissions['supplier_listing.view']
+                // Everything about suppliers under one entry. Pages that
+                // belong together share a line here and tabs on the page.
+                ...(supplierChildren.length > 0
                     ? [
                           {
                               title: t('nav.sections.supplier_management'),
-                              href: permissions['supplier.view']
-                                  ? supplierApplications()
-                                  : supplierListings(),
+                              href: supplierChildren[0].href,
                               icon: Truck,
-                              items: [
-                                  ...(permissions['supplier.view']
-                                      ? [
-                                            {
-                                                title: t('nav.suppliers'),
-                                                href: supplierApplications(),
-                                            },
-                                        ]
-                                      : []),
-                                  ...(permissions['supplier_listing.view']
-                                      ? [
-                                            {
-                                                title: t(
-                                                    'nav.supplier_listings',
-                                                ),
-                                                href: supplierListings(),
-                                            },
-                                            {
-                                                title: t(
-                                                    'nav.supplier_listing_lots',
-                                                ),
-                                                href: supplierListingLots(),
-                                            },
-                                        ]
-                                      : []),
-                              ],
-                          },
-                      ]
-                    : []),
-
-                ...(permissions['supplier_pricing.view'] ||
-                permissions['supplier_stock.view']
-                    ? [
-                          {
-                              title: t('nav.sections.supplier_operations'),
-                              href: permissions['supplier_pricing.view']
-                                  ? supplierAllocations()
-                                  : supplierStock(),
-                              icon: Truck,
-                              items: [
-                                  ...(permissions['supplier_pricing.view']
-                                      ? [
-                                            {
-                                                title: t(
-                                                    'nav.supplier_allocations',
-                                                ),
-                                                href: supplierAllocations(),
-                                            },
-                                            {
-                                                title: t('nav.supplier_offers'),
-                                                href: supplierOffers(),
-                                            },
-                                        ]
-                                      : []),
-                                  ...(permissions['supplier_stock.view']
-                                      ? [
-                                            {
-                                                title: t('nav.supplier_stock'),
-                                                href: supplierStock(),
-                                            },
-                                        ]
-                                      : []),
-                              ],
-                          },
-                      ]
-                    : []),
-
-                ...(permissions['supplier_payable.view'] ||
-                permissions['withdrawal.view']
-                    ? [
-                          {
-                              title: t('nav.sections.supplier_finance'),
-                              href: permissions['supplier_payable.view']
-                                  ? supplierPayables()
-                                  : supplierWithdrawals(),
-                              icon: Truck,
-                              items: [
-                                  ...(permissions['supplier_payable.view']
-                                      ? [
-                                            {
-                                                title: t(
-                                                    'nav.supplier_payables',
-                                                ),
-                                                href: supplierPayables(),
-                                            },
-                                            {
-                                                title: t(
-                                                    'nav.supplier_wallets',
-                                                ),
-                                                href: supplierWallets(),
-                                            },
-                                        ]
-                                      : []),
-                                  ...(permissions['withdrawal.view']
-                                      ? [
-                                            {
-                                                title: t(
-                                                    'nav.supplier_withdrawals',
-                                                ),
-                                                href: supplierWithdrawals(),
-                                            },
-                                        ]
-                                      : []),
-                              ],
+                              items: supplierChildren,
                           },
                       ]
                     : []),
@@ -1068,15 +996,56 @@ export function useNavigation(): {
         },
     ];
 
-    const visibleSidebarGroups = sidebarGroups.filter(
-        (group) => group.items.length > 0,
-    );
+    /*
+     * The admin entries are kept in the order above (selling, products,
+     * partners, support, money, suppliers, the system) but under one
+     * "Administration" heading, as before: the order is for easy access, not
+     * for more headings.
+     */
+    const adminSections = new Set([
+        t('nav.groups.sales'),
+        t('nav.groups.products_stock'),
+        t('nav.groups.partners'),
+        t('nav.groups.support'),
+        t('nav.groups.finance'),
+        t('nav.groups.suppliers'),
+        t('nav.groups.system'),
+    ]);
+    const administration: NavGroup = {
+        label: t('nav.groups.administration'),
+        items: sidebarGroups
+            .filter((group) => adminSections.has(group.label))
+            .flatMap((group) => group.items),
+    };
+    const visibleSidebarGroups = sidebarGroups
+        .flatMap((group) => {
+            if (!adminSections.has(group.label)) {
+                return [group];
+            }
+
+            // The merged section takes the place of the first admin section.
+            return group.label === t('nav.groups.sales')
+                ? [administration]
+                : [];
+        })
+        .filter((group) => group.items.length > 0);
 
     const searchGroups: NavGroup[] = [
         ...visibleSidebarGroups.map((group) => ({
             ...group,
             items: flattenNavItems(group.items),
         })),
+        {
+            // Each supplier page behind a tab, found by its own name.
+            label: t('nav.sections.supplier_management'),
+            items: (['products', 'payments'] as const).flatMap((set) =>
+                supplierPagesFor(set, permissions).map((tab) => ({
+                    title: t(`nav.supplier_tabs.${tab.key}`),
+                    href: tab.href,
+                    icon: Truck,
+                })),
+            ),
+        },
         {
             // The configuration screens: reached from the sidebar through the
             // Settings hub, and found here by name.

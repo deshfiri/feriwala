@@ -13,6 +13,7 @@ import { useTranslation } from '@/hooks/use-translation';
 import type { Money } from '@/lib/money';
 import { index, show } from '@/routes/admin/supplier-wallets';
 import type { Column, Paginator } from '@/types';
+import SupplierPageTabs from '@/components/suppliers/supplier-page-tabs';
 
 const RELOAD_PROPS = ['wallets'];
 
@@ -101,6 +102,8 @@ export default function AdminSupplierWalletsIndex({
                     title={t('supplier.admin.wallets.title')}
                     description={t('supplier.admin.wallets.description')}
                 />
+
+                <SupplierPageTabs set="payments" />
 
                 <DataTable
                     columns={columns}
