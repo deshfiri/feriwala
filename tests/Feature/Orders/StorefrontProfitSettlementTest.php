@@ -749,6 +749,34 @@ describe('the 24-hour hold', function () {
             ->and(storefrontProfitCredited($account))->toBe('0.00');
     });
 
+    it('credits nothing on an order paid online that is never delivered, however long ago it was paid', function (array $path) {
+        [$account, $website] = storefrontProfitPartner(AccountType::NonConditional);
+        $order = storefrontProfitPlace($website, 2, '2600.00', 'online');
+        $paid = CarbonImmutable::parse('2026-11-01 10:00:00');
+        $this->travelTo($paid);
+        storefrontProfitPay($order);
+
+        foreach ($path as $step) {
+            $order->refresh()->moveDeliveryTo($step, new StatusChange(reason: 'test'), OrderStatusChangeSource::Staff);
+        }
+        app(SettleStorefrontProfit::class)->sync($order->refresh());
+
+        // A week on, the payment is long verified, but the Partner has earned nothing.
+        storefrontProfitSweep($paid->addDays(7));
+
+        $profit = storefrontProfitOf($order);
+        expect($profit->collected_at)->not->toBeNull()
+            ->and($profit->delivered_at)->toBeNull()
+            ->and($profit->release_at)->toBeNull()
+            ->and($profit->status)->not->toBe(StorefrontProfitStatus::Released)
+            ->and(storefrontProfitCredited($account))->toBe('0.00');
+    })->with([
+        'still in transit' => [[OrderDeliveryStatus::CourierAssigned, OrderDeliveryStatus::Shipped, OrderDeliveryStatus::InTransit]],
+        'delivery failed' => [[OrderDeliveryStatus::CourierAssigned, OrderDeliveryStatus::Shipped, OrderDeliveryStatus::FailedDelivery]],
+        'returned to sender' => [[OrderDeliveryStatus::CourierAssigned, OrderDeliveryStatus::Shipped, OrderDeliveryStatus::FailedDelivery, OrderDeliveryStatus::ReturnRequested, OrderDeliveryStatus::Returned]],
+        'cancelled before shipping' => [[OrderDeliveryStatus::Cancelled]],
+    ]);
+
     it('credits a delivered cash-on-delivery order without waiting for staff to confirm the cash', function () {
         [$account, $website] = storefrontProfitPartner(AccountType::NonConditional);
         $order = storefrontProfitPlace($website, 2, '2600.00');
