@@ -103,6 +103,7 @@ use App\Http\Controllers\Admin\SupplierWalletAdjustmentController;
 use App\Http\Controllers\Admin\SupplierWalletController;
 use App\Http\Controllers\Admin\SupplierWithdrawalController;
 use App\Http\Controllers\Admin\SupportSettingsController;
+use App\Http\Controllers\Admin\SupportSignatureController;
 use App\Http\Controllers\Admin\SupportTicketController as AdminSupportTicketController;
 use App\Http\Controllers\Admin\SystemHealthController;
 use App\Http\Controllers\Admin\TrackingMonitorController;
@@ -171,6 +172,7 @@ use App\Http\Controllers\Erp\WholesaleOrderPaymentReturnController;
 use App\Http\Controllers\LocaleController;
 use App\Http\Controllers\LocationLookupController;
 use App\Http\Controllers\Payment\PaymentLinkController;
+use App\Http\Controllers\ShortLinkController;
 use App\Http\Controllers\Tracking\GoogleAdsOfflineConversionsController;
 use App\Http\Controllers\Webhook\CourierWebhookController;
 use App\Http\Controllers\Webhook\ExternalStoreWebhookController;
@@ -182,6 +184,12 @@ use Illuminate\Support\Facades\Route;
 
 // The login screen is the landing page — no separate public marketing page.
 Route::get('/', fn () => redirect()->route('login'))->name('home');
+
+// A text message's short link (support tickets): only redirects; the page behind it checks who is signed in.
+Route::get('t/{code}', [ShortLinkController::class, 'show'])
+    ->where('code', '[A-Za-z0-9]{10}')
+    ->middleware('throttle:60,1')
+    ->name('short-link');
 
 /*
  * Google Ads offline click conversions for one storefront, the CSV Google Ads
@@ -2087,6 +2095,12 @@ Route::middleware(['auth', 'noindex', 'two-factor'])
         Route::post('support/settings/departments', [SupportSettingsController::class, 'storeDepartment'])->name('support.settings.departments.store');
         Route::put('support/settings/departments/{department}', [SupportSettingsController::class, 'updateDepartment'])->name('support.settings.departments.update');
         Route::put('support/settings/categories/{category}', [SupportSettingsController::class, 'updateCategory'])->name('support.settings.categories.update');
+        Route::put('support/settings/notifications', [SupportSettingsController::class, 'updateNotifications'])->name('support.settings.notifications.update');
+        Route::put('support/settings/signature', [SupportSettingsController::class, 'updateCompanySignature'])->name('support.settings.signature.update');
+        Route::put('support/settings/agents/{agent}/signature', [SupportSettingsController::class, 'updateAgentSignature'])->name('support.settings.agents.signature.update');
+        // An agent's own signature on the emails their replies send.
+        Route::get('support/signature', [SupportSignatureController::class, 'edit'])->name('support.signature.edit');
+        Route::put('support/signature', [SupportSignatureController::class, 'update'])->name('support.signature.update');
         Route::get('support/{ticket}', [AdminSupportTicketController::class, 'show'])->name('support.show');
         Route::post('support/{ticket}/replies', [AdminSupportTicketController::class, 'reply'])->name('support.replies.store');
         Route::put('support/{ticket}/status', [AdminSupportTicketController::class, 'status'])->name('support.status.update');
