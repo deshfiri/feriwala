@@ -64,7 +64,8 @@ class SupportSettingsController extends Controller
                 ])->values()->all(),
             'agents' => $agents,
             'relatedKinds' => SupportCategory::RELATED_KINDS,
-            'notifications' => [
+            // Not `notifications`: that name is the header bell's shared prop, and a page prop would replace it.
+            'partner_notifications' => [
                 'sms' => $notifications->smsEnabled(),
                 'sms_provider_enabled' => $sms->isEnabled(),
                 'sms_event_enabled' => $smsEvents->isSwitchedOn(SmsEvent::SupportTicketUpdate->value),

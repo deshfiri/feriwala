@@ -387,7 +387,9 @@ it('switches support SMS on and off and keeps the company signature, for setting
     $this->actingAs($admin)
         ->get(route('admin.support.settings.index'))
         ->assertInertia(fn (Assert $page) => $page
-            ->where('notifications.sms', true)
+            ->where('partner_notifications.sms', true)
+            // The header bell's shared prop is left alone.
+            ->where('notifications', fn ($bell) => is_iterable($bell))
             ->where('signatures.company', "Regards,\nBanij Care")
             ->where('signatures.agents', fn ($agents) => collect($agents)->contains(fn ($a) => $a['id'] === $this->agent->public_id && str_contains($a['preview'], 'Rafi A.'))));
 });
