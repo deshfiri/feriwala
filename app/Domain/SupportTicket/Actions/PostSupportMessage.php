@@ -131,10 +131,11 @@ class PostSupportMessage
 
         if (! $internal) {
             $fresh = $ticket->refresh();
-            $this->announce->agentReplied($fresh, $message->public_id);
+            $this->announce->agentReplied($fresh, $message->public_id, $author);
 
+            // The same occurrence as the reply: the in-app bell gets both, the email only one (the reply, with the new status).
             if ($then !== null && in_array($then, [SupportTicketStatus::AwaitingReply, SupportTicketStatus::Resolved], true)) {
-                $this->announce->statusChanged($fresh, $then->value, $message->public_id);
+                $this->announce->statusChanged($fresh, $then->value, $message->public_id, $author);
             }
         }
 

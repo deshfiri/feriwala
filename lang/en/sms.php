@@ -113,6 +113,10 @@ return [
             'title' => 'Partner updates',
             'description' => 'Updates Banij sends its partners from Admin → Partner updates, to verified Bangladeshi mobiles only.',
         ],
+        'support_ticket_update' => [
+            'title' => 'Support ticket updates',
+            'description' => 'Tells a partner their support ticket was answered or changed, with a short link to it. Sent only while SMS is switched on under Admin → Support → Settings.',
+        ],
         'storefront_password_reset' => [
             'title' => 'Website password reset link',
             'description' => 'The link a partner website\'s customer opens to choose a new password, when they ask by mobile number.',

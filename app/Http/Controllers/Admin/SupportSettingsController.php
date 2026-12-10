@@ -4,10 +4,15 @@ namespace App\Http\Controllers\Admin;
 
 use App\Domain\Audit\Actions\RecordAuditLog;
 use App\Domain\Audit\Data\AuditEntry;
+use App\Domain\Notification\Enums\SmsEvent;
+use App\Domain\Notification\SmsEventSwitch;
 use App\Domain\SupportTicket\Models\SupportCategory;
 use App\Domain\SupportTicket\Models\SupportDepartment;
 use App\Domain\SupportTicket\Queries\SupportStaffDirectory;
+use App\Domain\SupportTicket\SupportNotificationSettings;
+use App\Domain\SupportTicket\SupportSignatures;
 use App\Http\Controllers\Controller;
+use App\Integrations\Sms\SmsProviderManager;
 use App\Models\User;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -18,16 +23,26 @@ use Inertia\Response;
 
 /**
  * Support departments, who is in them, and which department each category
- * routes to. `support.manage_settings`. Nothing here is ever deleted:
+ * routes to; what partners are told when their tickets change, and how the
+ * emails are signed. `support.manage_settings`. Nothing here is ever deleted:
  * departments and categories that tickets point at are switched off instead.
  */
 class SupportSettingsController extends Controller
 {
     public function __construct(protected RecordAuditLog $audit) {}
 
-    public function index(Request $request, SupportStaffDirectory $staff): Response
-    {
+    public function index(
+        Request $request,
+        SupportStaffDirectory $staff,
+        SupportNotificationSettings $notifications,
+        SupportSignatures $signatures,
+        SmsProviderManager $sms,
+        SmsEventSwitch $smsEvents,
+    ): Response {
         $this->authorize($request);
+
+        $agents = $staff->agents();
+        $people = User::query()->whereIn('public_id', array_column($agents, 'value'))->get()->keyBy('public_id');
 
         return Inertia::render('admin/support/settings', [
             'departments' => SupportDepartment::query()->with('members:id,public_id,name')->orderBy('name')->get()
@@ -47,8 +62,30 @@ class SupportSettingsController extends Controller
                     'related_kinds' => $category->relatedKinds(),
                     'is_active' => $category->is_active,
                 ])->values()->all(),
-            'agents' => $staff->agents(),
+            'agents' => $agents,
             'relatedKinds' => SupportCategory::RELATED_KINDS,
+            'notifications' => [
+                'sms' => $notifications->smsEnabled(),
+                'sms_provider_enabled' => $sms->isEnabled(),
+                'sms_event_enabled' => $smsEvents->isSwitchedOn(SmsEvent::SupportTicketUpdate->value),
+            ],
+            'signatures' => [
+                ...$signatures->parts(),
+                'stored_company' => $notifications->storedSignature() ?? '',
+                'built_in' => $notifications->builtInSignature(),
+                'agents' => array_values(array_filter(array_map(function (array $agent) use ($people, $signatures) {
+                    $user = $people->get($agent['value']);
+
+                    return $user instanceof User ? [
+                        'id' => $agent['value'],
+                        'name' => $agent['label'],
+                        'email' => $agent['email'],
+                        'role' => $agent['note'],
+                        'profile' => $signatures->profileOf($user),
+                        'preview' => $signatures->for($user),
+                    ] : null;
+                }, $agents))),
+            ],
         ]);
     }
 
@@ -143,6 +180,68 @@ class SupportSettingsController extends Controller
         return back()->with('success', __('support.flash.settings_saved'));
     }
 
+    /**
+     * Email always goes; this only switches the text messages on or off.
+     */
+    public function updateNotifications(Request $request, SupportNotificationSettings $notifications): RedirectResponse
+    {
+        $actor = $this->authorize($request);
+
+        $validated = $request->validate(['sms' => ['required', 'boolean']]);
+
+        $before = $notifications->smsEnabled();
+        $notifications->setSmsEnabled((bool) $validated['sms'], $actor->id);
+
+        $this->record($actor, 'support.notifications_updated', null, ['sms' => $before], ['sms' => (bool) $validated['sms']]);
+
+        return back()->with('success', __('support.flash.notifications_saved'));
+    }
+
+    public function updateCompanySignature(Request $request, SupportNotificationSettings $notifications): RedirectResponse
+    {
+        $actor = $this->authorize($request);
+
+        $validated = $request->validate(['signature' => ['nullable', 'string', 'max:1000']]);
+
+        $before = $notifications->storedSignature();
+        $notifications->setCompanySignature($validated['signature'] ?? null, $actor->id);
+
+        $this->record($actor, 'support.signature_updated', null, ['company' => $before], ['company' => $notifications->storedSignature()]);
+
+        return back()->with('success', __('support.flash.signature_saved'));
+    }
+
+    /**
+     * An agent's signature, kept for them. Only people who can work tickets
+     * have one.
+     */
+    public function updateAgentSignature(Request $request, string $agent, SupportStaffDirectory $staff, SupportSignatures $signatures): RedirectResponse
+    {
+        $actor = $this->authorize($request);
+
+        abort_unless(in_array($agent, array_column($staff->agents(), 'value'), true), 404);
+        $user = User::query()->where('public_id', $agent)->firstOrFail();
+
+        $change = $signatures->save($user, $request->validate(self::signatureRules()), $actor);
+
+        $this->record($actor, 'support.agent_signature_updated', null, $change['before'], [...$change['after'], 'agent' => $user->public_id]);
+
+        return back()->with('success', __('support.flash.signature_saved'));
+    }
+
+    /**
+     * @return array<string, list<string>>
+     */
+    public static function signatureRules(): array
+    {
+        return [
+            'full_name' => ['nullable', 'string', 'max:120'],
+            'designation' => ['nullable', 'string', 'max:120'],
+            'department' => ['nullable', 'string', 'max:120'],
+            'custom_signature' => ['nullable', 'string', 'max:1000'],
+        ];
+    }
+
     protected function authorize(Request $request): User
     {
         $user = $request->user();
@@ -156,12 +255,16 @@ class SupportSettingsController extends Controller
      * @param  array<string, mixed>|null  $before
      * @param  array<string, mixed>  $after
      */
-    protected function record(User $actor, string $action, int $id, ?array $before, array $after): void
+    protected function record(User $actor, string $action, ?int $id, ?array $before, array $after): void
     {
         $this->audit->handle(new AuditEntry(
             action: $action,
             actorId: $actor->id,
-            auditableType: $action === 'support.category_updated' ? SupportCategory::class : SupportDepartment::class,
+            auditableType: match (true) {
+                $id === null => null,
+                $action === 'support.category_updated' => SupportCategory::class,
+                default => SupportDepartment::class,
+            },
             auditableId: $id,
             before: $before,
             after: $after,
