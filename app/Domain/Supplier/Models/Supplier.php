@@ -53,6 +53,22 @@ use Laravel\Sanctum\HasApiTokens;
  * @property string $business_address
  * @property string|null $trade_licence_number
  * @property string|null $tax_identification_number
+ * @property string $country_code
+ * @property string|null $business_type
+ * @property string|null $business_registration_number
+ * @property string|null $business_description
+ * @property string|null $business_phone
+ * @property string|null $business_email
+ * @property string|null $website_url
+ * @property string|null $warehouse_address
+ * @property string|null $alternative_mobile
+ * @property string|null $identity_document_type
+ * @property string|null $identity_document_number
+ * @property string|null $personal_address
+ * @property bool $must_change_password
+ * @property CarbonImmutable|null $password_changed_at
+ * @property CarbonImmutable|null $kyc_verified_at
+ * @property int|null $created_by
  * @property array<string, mixed>|null $payout_details
  * @property string $locale
  * @property string|null $review_note
@@ -73,8 +89,11 @@ use Laravel\Sanctum\HasApiTokens;
     'business_name', 'contact_person_name', 'business_address',
     'trade_licence_number', 'tax_identification_number', 'locale',
     'email', 'mobile', 'password',
+    'country_code', 'business_type', 'business_registration_number', 'business_description',
+    'business_phone', 'business_email', 'website_url', 'warehouse_address',
+    'alternative_mobile', 'identity_document_type', 'identity_document_number', 'personal_address',
 ])]
-#[Hidden(['password', 'remember_token', 'payout_details'])]
+#[Hidden(['password', 'remember_token', 'payout_details', 'identity_document_number'])]
 class Supplier extends Authenticatable implements MustVerifyEmail
 {
     /** @use HasFactory<SupplierFactory> */
@@ -101,6 +120,11 @@ class Supplier extends Authenticatable implements MustVerifyEmail
             // documents are (D25) — encrypted at rest, independent of the
             // application-layer confidentiality the policies also enforce.
             'payout_details' => 'encrypted:array',
+            // A national ID or passport number: personal data, encrypted at rest.
+            'identity_document_number' => 'encrypted',
+            'must_change_password' => 'boolean',
+            'password_changed_at' => 'immutable_datetime',
+            'kyc_verified_at' => 'immutable_datetime',
             'submitted_at' => 'immutable_datetime',
             'reviewed_at' => 'immutable_datetime',
             'approved_at' => 'immutable_datetime',
@@ -127,6 +151,26 @@ class Supplier extends Authenticatable implements MustVerifyEmail
     public function reviewedBy(): BelongsTo
     {
         return $this->belongsTo(User::class, 'reviewed_by');
+    }
+
+    /**
+     * The member of staff who opened this account, when staff did.
+     *
+     * @return BelongsTo<User, $this>
+     */
+    public function createdBy(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'created_by');
+    }
+
+    /**
+     * Staff notes, newest first. Never shown to the Supplier.
+     *
+     * @return HasMany<SupplierNote, $this>
+     */
+    public function notes(): HasMany
+    {
+        return $this->hasMany(SupplierNote::class)->orderByDesc('id');
     }
 
     /**

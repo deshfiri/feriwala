@@ -18,6 +18,8 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
  * @property string|null $evidence_ref
  * @property string $status
  * @property string|null $note
+ * @property CarbonImmutable|null $expires_on
+ * @property string|null $internal_note
  * @property CarbonImmutable $created_at
  */
 class SupplierKycEvidenceReview extends Model
@@ -33,7 +35,7 @@ class SupplierKycEvidenceReview extends Model
      */
     protected function casts(): array
     {
-        return ['created_at' => 'immutable_datetime'];
+        return ['created_at' => 'immutable_datetime', 'expires_on' => 'immutable_date'];
     }
 
     /**

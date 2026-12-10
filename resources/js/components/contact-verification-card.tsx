@@ -24,7 +24,30 @@ export type ContactChannelState = {
     by_staff: boolean;
     verified_by: string | null;
     reason: string | null;
+    /** How it was verified: mobile code, email code, email link or staff. */
+    method?: string | null;
+    method_label?: string | null;
+    check_method_label?: string | null;
+    remarks?: string | null;
 };
+
+export type VerificationHistoryEntry = {
+    id: number;
+    channel: 'email' | 'mobile';
+    event: string;
+    event_label: string;
+    method_label: string | null;
+    check_method_label: string | null;
+    contact: string | null;
+    actor: string | null;
+    reason: string | null;
+    remarks: string | null;
+    has_evidence: boolean;
+    evidence_name: string | null;
+    at: string;
+};
+
+type Channel = 'email' | 'mobile';
 
 export type ContactState = {
     email: ContactChannelState;
@@ -46,6 +69,21 @@ type Props = {
     setPasswordForm?: FormTarget;
     canVerify: boolean;
     canManageSetup: boolean;
+    /** Separate rights per channel; both default to `canVerify`. */
+    canVerifyEmail?: boolean;
+    canVerifyMobile?: boolean;
+    /** Sending a code the person types themselves. */
+    canSendCode?: boolean;
+    sendCodeForm?: (channel: Channel) => FormTarget;
+    resetForm?: (channel: Channel) => FormTarget;
+    /** The verification page, for a channel not yet verified, to copy and send. */
+    links?: { email: string | null; mobile: string | null } | null;
+    /** How staff may check someone by hand; when given, the dialog asks for it. */
+    checkMethods?: { value: string; label: string }[];
+    history?: VerificationHistoryEntry[];
+    evidenceUrl?: (eventId: number) => string;
+    /** Offer "must change at next sign-in" beside setting a password. */
+    offersMustChange?: boolean;
 };
 
 /**
@@ -62,11 +100,38 @@ export default function ContactVerificationCard({
     setPasswordForm,
     canVerify,
     canManageSetup,
+    canVerifyEmail = canVerify,
+    canVerifyMobile = canVerify,
+    canSendCode = false,
+    sendCodeForm,
+    resetForm,
+    links = null,
+    checkMethods,
+    history,
+    evidenceUrl,
+    offersMustChange = false,
 }: Props) {
     const { t, locale } = useTranslation();
-    const [confirming, setConfirming] = useState<'email' | 'mobile' | null>(
-        null,
-    );
+    const [confirming, setConfirming] = useState<Channel | null>(null);
+    const [resetting, setResetting] = useState<Channel | null>(null);
+    const [copied, setCopied] = useState<Channel | null>(null);
+    const mayVerify = (channel: Channel) =>
+        channel === 'email' ? canVerifyEmail : canVerifyMobile;
+
+    const copyLink = async (channel: Channel) => {
+        const link = links?.[channel];
+
+        if (!link) {
+            return;
+        }
+
+        try {
+            await navigator.clipboard.writeText(link);
+            setCopied(channel);
+        } catch {
+            setCopied(null);
+        }
+    };
 
     const channels = [
         ['email', contact.email],
@@ -120,7 +185,44 @@ export default function ContactVerificationCard({
                                 </span>
                             )}
 
-                            {!state.verified && canVerify && (
+                            {!state.verified && canSendCode && sendCodeForm && (
+                                <Form
+                                    {...sendCodeForm(key)}
+                                    options={{ preserveScroll: true }}
+                                >
+                                    {({ processing }) => (
+                                        <SubmitButton
+                                            processing={processing}
+                                            variant="outline"
+                                            size="sm"
+                                            data-test={`send-${key}-code`}
+                                        >
+                                            {t(
+                                                'contact_verification.admin.send_code',
+                                            )}
+                                        </SubmitButton>
+                                    )}
+                                </Form>
+                            )}
+
+                            {!state.verified && canSendCode && links?.[key] && (
+                                <Button
+                                    type="button"
+                                    variant="ghost"
+                                    size="sm"
+                                    onClick={() => void copyLink(key)}
+                                >
+                                    {copied === key
+                                        ? t(
+                                              'contact_verification.admin.link_copied',
+                                          )
+                                        : t(
+                                              'contact_verification.admin.copy_link',
+                                          )}
+                                </Button>
+                            )}
+
+                            {!state.verified && mayVerify(key) && (
                                 <Button
                                     type="button"
                                     variant="outline"
@@ -131,9 +233,31 @@ export default function ContactVerificationCard({
                                 </Button>
                             )}
 
+                            {state.verified && mayVerify(key) && resetForm && (
+                                <Button
+                                    type="button"
+                                    variant="ghost"
+                                    size="sm"
+                                    onClick={() => setResetting(key)}
+                                >
+                                    {t('contact_verification.admin.reset')}
+                                </Button>
+                            )}
+
+                            {state.verified && state.method_label && (
+                                <p className="text-muted-foreground w-full text-xs">
+                                    {t('contact_verification.admin.method')}:{' '}
+                                    {state.method_label}
+                                    {state.check_method_label
+                                        ? ` (${state.check_method_label})`
+                                        : ''}
+                                </p>
+                            )}
+
                             {state.by_staff && state.reason && (
                                 <p className="text-muted-foreground w-full text-xs">
                                     {state.reason}
+                                    {state.remarks ? ` · ${state.remarks}` : ''}
                                 </p>
                             )}
                         </li>
@@ -169,8 +293,18 @@ export default function ContactVerificationCard({
                         <p className="text-muted-foreground text-xs">
                             {t('managed_accounts.contact.password_help')}
                         </p>
-                        <SetPasswordForm target={setPasswordForm} />
+                        <SetPasswordForm
+                            target={setPasswordForm}
+                            offersMustChange={offersMustChange}
+                        />
                     </div>
+                )}
+
+                {history && (
+                    <VerificationHistory
+                        entries={history}
+                        evidenceUrl={evidenceUrl}
+                    />
                 )}
             </SectionCard>
 
@@ -201,6 +335,37 @@ export default function ContactVerificationCard({
                                     name="channel"
                                     value={confirming ?? ''}
                                 />
+                                {checkMethods && (
+                                    <FormField
+                                        label={t(
+                                            'contact_verification.admin.check_method',
+                                        )}
+                                        error={errors.check_method}
+                                        required
+                                    >
+                                        {(field) => (
+                                            <select
+                                                {...field}
+                                                name="check_method"
+                                                required
+                                                defaultValue=""
+                                                className="border-input bg-background h-9 w-full rounded-md border px-2 text-sm"
+                                            >
+                                                <option value="" disabled>
+                                                    —
+                                                </option>
+                                                {checkMethods.map((option) => (
+                                                    <option
+                                                        key={option.value}
+                                                        value={option.value}
+                                                    >
+                                                        {option.label}
+                                                    </option>
+                                                ))}
+                                            </select>
+                                        )}
+                                    </FormField>
+                                )}
                                 <FormField
                                     label={t('managed_accounts.fields.reason')}
                                     description={t(
@@ -218,6 +383,58 @@ export default function ContactVerificationCard({
                                         />
                                     )}
                                 </FormField>
+                                {checkMethods && (
+                                    <>
+                                        <FormField
+                                            label={t(
+                                                'contact_verification.admin.remarks',
+                                            )}
+                                            error={errors.remarks}
+                                        >
+                                            {(field) => (
+                                                <Input
+                                                    {...field}
+                                                    name="remarks"
+                                                    maxLength={2000}
+                                                />
+                                            )}
+                                        </FormField>
+                                        <FormField
+                                            label={t(
+                                                'contact_verification.admin.evidence',
+                                            )}
+                                            error={errors.evidence}
+                                        >
+                                            {(field) => (
+                                                <Input
+                                                    {...field}
+                                                    type="file"
+                                                    name="evidence"
+                                                    accept="image/jpeg,image/png,image/webp,application/pdf"
+                                                />
+                                            )}
+                                        </FormField>
+                                        <label className="flex items-start gap-2 text-sm">
+                                            <input
+                                                type="checkbox"
+                                                name="confirm"
+                                                value="1"
+                                                required
+                                                className="mt-0.5"
+                                            />
+                                            <span>
+                                                {t(
+                                                    'contact_verification.admin.confirm',
+                                                )}
+                                            </span>
+                                        </label>
+                                        {errors.confirm && (
+                                            <p className="text-destructive text-xs">
+                                                {errors.confirm}
+                                            </p>
+                                        )}
+                                    </>
+                                )}
                                 <SubmitButton processing={processing}>
                                     {t('managed_accounts.contact.confirm')}
                                 </SubmitButton>
@@ -226,11 +443,154 @@ export default function ContactVerificationCard({
                     </Form>
                 </DialogContent>
             </Dialog>
+
+            <Dialog
+                open={resetting !== null}
+                onOpenChange={(open) => !open && setResetting(null)}
+            >
+                <DialogContent className="sm:max-w-md">
+                    <DialogHeader>
+                        <DialogTitle>
+                            {t('contact_verification.admin.reset_title', {
+                                channel: resetting
+                                    ? t(
+                                          `contact_verification.channels.${resetting}`,
+                                      )
+                                    : '',
+                            })}
+                        </DialogTitle>
+                        <DialogDescription>
+                            {t('contact_verification.admin.reset_help')}
+                        </DialogDescription>
+                    </DialogHeader>
+                    {resetting && resetForm && (
+                        <Form
+                            {...resetForm(resetting)}
+                            options={{ preserveScroll: true }}
+                            onSuccess={() => setResetting(null)}
+                            className="space-y-4"
+                        >
+                            {({ processing, errors }) => (
+                                <>
+                                    <FormField
+                                        label={t(
+                                            'managed_accounts.fields.reason',
+                                        )}
+                                        error={errors.reason}
+                                        required
+                                    >
+                                        {(field) => (
+                                            <ReasonTextarea
+                                                {...field}
+                                                context="contact_confirm"
+                                                name="reason"
+                                                required
+                                            />
+                                        )}
+                                    </FormField>
+                                    <SubmitButton
+                                        processing={processing}
+                                        variant="destructive"
+                                    >
+                                        {t('contact_verification.admin.reset')}
+                                    </SubmitButton>
+                                </>
+                            )}
+                        </Form>
+                    )}
+                </DialogContent>
+            </Dialog>
         </>
     );
 }
 
-function SetPasswordForm({ target }: { target: FormTarget }) {
+/** Every code sent, verification, reset and change, newest first. */
+function VerificationHistory({
+    entries,
+    evidenceUrl,
+}: {
+    entries: VerificationHistoryEntry[];
+    evidenceUrl?: (eventId: number) => string;
+}) {
+    const { t, locale } = useTranslation();
+
+    return (
+        <div className="mt-4 space-y-2 border-t pt-4">
+            <p className="text-sm font-medium">
+                {t('contact_verification.admin.history')}
+            </p>
+            {entries.length === 0 ? (
+                <p className="text-muted-foreground text-xs">
+                    {t('contact_verification.admin.history_empty')}
+                </p>
+            ) : (
+                <ul className="space-y-2 text-xs">
+                    {entries.map((entry) => (
+                        <li
+                            key={entry.id}
+                            className="border-border flex flex-wrap gap-x-2 gap-y-0.5 border-l-2 pl-2"
+                        >
+                            <span className="font-medium">
+                                {t(
+                                    `contact_verification.channels.${entry.channel}`,
+                                )}
+                                {' · '}
+                                {entry.event_label}
+                            </span>
+                            {entry.method_label && (
+                                <span className="text-muted-foreground">
+                                    {entry.method_label}
+                                    {entry.check_method_label
+                                        ? ` (${entry.check_method_label})`
+                                        : ''}
+                                </span>
+                            )}
+                            {entry.contact && (
+                                <span className="text-muted-foreground font-mono">
+                                    {entry.contact}
+                                </span>
+                            )}
+                            <span className="text-muted-foreground">
+                                {new Date(entry.at).toLocaleString(locale)}
+                                {entry.actor
+                                    ? ` · ${t('contact_verification.admin.by')} ${entry.actor}`
+                                    : ''}
+                            </span>
+                            {(entry.reason || entry.remarks) && (
+                                <span className="text-muted-foreground w-full">
+                                    {[entry.reason, entry.remarks]
+                                        .filter(Boolean)
+                                        .join(' · ')}
+                                </span>
+                            )}
+                            {entry.has_evidence && evidenceUrl && (
+                                <a
+                                    href={evidenceUrl(entry.id)}
+                                    target="_blank"
+                                    rel="noreferrer"
+                                    className="text-primary underline"
+                                >
+                                    {entry.evidence_name ??
+                                        t(
+                                            'contact_verification.admin.evidence',
+                                        )}
+                                </a>
+                            )}
+                        </li>
+                    ))}
+                </ul>
+            )}
+        </div>
+    );
+}
+
+function SetPasswordForm({
+    target,
+    offersMustChange = false,
+}: {
+    target: FormTarget;
+    offersMustChange?: boolean;
+}) {
     const { t } = useTranslation();
 
     return (
@@ -289,6 +649,22 @@ function SetPasswordForm({ target }: { target: FormTarget }) {
                             />
                         )}
                     </FormField>
+                    {offersMustChange && (
+                        <label className="flex items-center gap-2 text-sm">
+                            <input
+                                type="hidden"
+                                name="must_change_password"
+                                value="0"
+                            />
+                            <input
+                                type="checkbox"
+                                name="must_change_password"
+                                value="1"
+                                defaultChecked
+                            />
+                            {t('supplier.onboarding.must_change_password')}
+                        </label>
+                    )}
                     <SubmitButton processing={processing}>
                         {t('managed_accounts.set_password')}
                     </SubmitButton>

@@ -42,9 +42,12 @@ class NewSupplierPasswordController extends Controller
                 // Relies on the model's `hashed` cast (Supplier::casts()),
                 // matching the convention CreateNewUser already uses for
                 // Client/Partner identities.
+                // A password the Supplier chose themselves: no change is owed.
                 $supplier->forceFill([
                     'password' => $password,
                     'remember_token' => Str::random(60),
+                    'must_change_password' => false,
+                    'password_changed_at' => now(),
                 ])->save();
 
                 event(new PasswordReset($supplier));

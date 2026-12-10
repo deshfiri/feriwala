@@ -2,6 +2,8 @@
 
 namespace App\Domain\Account\Actions;
 
+use App\Domain\Account\ContactVerification\ContactMethod;
+use App\Domain\Account\ContactVerification\ContactVerificationLog;
 use App\Domain\Account\Data\AccountStatusChange;
 use App\Domain\Account\Enums\AccountStatus;
 use App\Domain\Account\VerificationCodes;
@@ -22,6 +24,7 @@ class VerifyMobile
         protected VerificationCodes $codes,
         protected ChangeAccountStatus $changeStatus,
         protected DatabaseManager $database,
+        protected ContactVerificationLog $log,
     ) {}
 
     /**
@@ -40,6 +43,8 @@ class VerifyMobile
 
             $this->advanceIfWaitingOnMobile($user);
         });
+
+        $this->log->verified($user, 'mobile', ContactMethod::MobileOtp);
 
         return true;
     }

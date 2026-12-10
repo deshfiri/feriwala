@@ -5,6 +5,7 @@ namespace App\Http\Requests\Kyc;
 use App\Domain\Kyc\Enums\KycAudience;
 use App\Domain\Kyc\Models\KycBatch;
 use App\Domain\Package\Models\Package;
+use App\Domain\Supplier\Enums\SupplierBusinessType;
 use App\Support\Localization\Countries;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
@@ -42,6 +43,7 @@ class SaveKycBatchRequest extends FormRequest
             'rules' => ['sometimes', 'array', 'max:50'],
             'rules.*.package' => ['nullable', 'string', Rule::exists(Package::class, 'public_id')->whereNull('deleted_at')],
             'rules.*.country' => ['nullable', 'string', 'size:2', Rule::in(app(Countries::class)->codes())],
+            'rules.*.business_type' => ['nullable', Rule::enum(SupplierBusinessType::class)],
         ];
     }
 

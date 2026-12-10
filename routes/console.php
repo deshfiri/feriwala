@@ -22,6 +22,7 @@ use App\Domain\Referral\Actions\ReleaseDueReferralCommissions;
 use App\Domain\Risk\Actions\ForgetOldRiskData;
 use App\Domain\StoreUpdate\Actions\AdvanceStoreRollout;
 use App\Domain\Supplier\Actions\ExpireOverdueFulfilmentCommitments;
+use App\Domain\Supplier\Actions\NotifyExpiringSupplierDocuments;
 use App\Domain\Wallet\Actions\SweepWalletBalances;
 use App\Domain\Wallet\Actions\VerifyLedgerIntegrity;
 use App\Domain\Website\Actions\AnnouncePromotionWindows;
@@ -576,5 +577,15 @@ Schedule::call(fn () => app(ForgetOldRiskData::class)->handle())
 Schedule::command('model:prune', ['--model' => [ErrorReport::class]])
     ->dailyAt('04:10')
     ->name('error-reports:prune')
+    ->onOneServer()
+    ->withoutOverlapping();
+
+/*
+ * Supplier KYC documents with an expiry date: a reminder a month before they
+ * lapse and another once they have, each sent once.
+ */
+Schedule::call(fn () => app(NotifyExpiringSupplierDocuments::class)->handle())
+    ->dailyAt('08:30')
+    ->name('supplier-documents:expiry-reminders')
     ->onOneServer()
     ->withoutOverlapping();

@@ -2,6 +2,7 @@
 
 namespace App\Providers;
 
+use App\Domain\Account\ContactVerification\ContactVerificationLog;
 use App\Domain\Billing\Events\PartnerGatewayPaymentVerified;
 use App\Domain\Billing\Models\RefundRequest;
 use App\Domain\Catalog\Events\WholesalePriceChanged;
@@ -16,6 +17,7 @@ use App\Listeners\AnnounceSteadfastReview;
 use App\Listeners\CollectPartnerReceivableOnVerifiedPayment;
 use App\Listeners\CollectSmsChargesOnWalletCredit;
 use App\Listeners\RecalculateStorefrontProfitsOnPriceChange;
+use App\Listeners\RecordContactVerificationEvent;
 use App\Listeners\RecordEmailVerification;
 use App\Listeners\ReleasePartnerReceivablesOnWalletCredit;
 use App\Listeners\SecureAccountAfterPasswordReset;
@@ -56,6 +58,7 @@ class AppServiceProvider extends ServiceProvider
 
         // One error reference per request: the log, the error report and the pop-up quote the same one.
         $this->app->scoped(ErrorReference::class);
+        $this->app->scoped(ContactVerificationLog::class);
     }
 
     /**
@@ -69,6 +72,7 @@ class AppServiceProvider extends ServiceProvider
         // that stops being written because a convention changed is one nobody
         // notices is missing.
         Event::listen(Verified::class, RecordEmailVerification::class);
+        Event::listen(Verified::class, RecordContactVerificationEvent::class);
 
         /*
          * A reset changes the password and, on its own, changes nothing about

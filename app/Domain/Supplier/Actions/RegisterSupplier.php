@@ -6,6 +6,7 @@ use App\Actions\Fortify\CreateNewUser;
 use App\Domain\Supplier\Enums\SupplierStatus;
 use App\Domain\Supplier\Enums\SupplierStatusChangeSource;
 use App\Domain\Supplier\Models\Supplier;
+use App\Domain\Supplier\SupplierProfile;
 use App\Support\Localization\MobileNumber;
 use App\Support\StatusHistory\StatusChange;
 use Illuminate\Database\DatabaseManager;
@@ -32,7 +33,7 @@ class RegisterSupplier
     ) {}
 
     /**
-     * @param  array<string, string>  $input
+     * @param  array<string, mixed>  $input
      */
     public function validator(array $input): Validator
     {
@@ -55,7 +56,7 @@ class RegisterSupplier
     }
 
     /**
-     * @param  array<string, string>  $input
+     * @param  array<string, mixed>  $input
      */
     public function handle(array $input): Supplier
     {
@@ -67,6 +68,9 @@ class RegisterSupplier
 
         return $this->database->transaction(function () use ($input) {
             $supplier = Supplier::create([
+                // The rest of the profile, when staff gave it (already checked
+                // by {@see SupplierProfile} before this runs).
+                ...collect($input)->only(SupplierProfile::FIELDS)->all(),
                 'business_name' => $input['business_name'],
                 'contact_person_name' => $input['contact_person_name'],
                 'business_address' => $input['business_address'],

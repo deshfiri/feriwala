@@ -2,13 +2,17 @@
 
 namespace App\Http\Controllers\Supplier\Auth;
 
+use App\Domain\Supplier\Enums\SupplierStatus;
+use App\Domain\Supplier\SupplierLogin;
 use App\Http\Controllers\Controller;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\Hash;
 use Illuminate\Validation\ValidationException;
 use Inertia\Inertia;
 use Inertia\Response;
+use Laravel\Fortify\LoginRateLimiter;
 
 /**
  * Supplier login/logout, entirely on the `supplier` guard (D25).
@@ -35,18 +39,39 @@ class AuthenticatedSupplierSessionController extends Controller
         ]);
     }
 
-    public function store(Request $request): RedirectResponse
+    /**
+     * A Supplier signs in with the email address or the mobile number on the
+     * account. Failures are throttled exactly as the main sign-in is, and a
+     * deactivated account is refused even with the right password.
+     */
+    public function store(Request $request, SupplierLogin $logins, LoginRateLimiter $throttle): RedirectResponse
     {
-        $credentials = $request->validate([
-            'email' => ['required', 'string', 'email'],
+        $validated = $request->validate([
+            'email' => ['required', 'string', 'max:255'],
             'password' => ['required', 'string'],
         ]);
 
-        if (! Auth::guard('supplier')->attempt($credentials, $request->boolean('remember'))) {
+        if ($throttle->tooManyAttempts($request)) {
             throw ValidationException::withMessages([
-                'email' => __('auth.failed'),
+                'email' => __('auth.throttle', ['seconds' => $throttle->availableIn($request), 'minutes' => (int) ceil($throttle->availableIn($request) / 60)]),
             ]);
         }
+
+        $supplier = $logins->find($validated['email']);
+
+        if ($supplier === null || ! Hash::check($validated['password'], $supplier->password)) {
+            $throttle->increment($request);
+
+            throw ValidationException::withMessages(['email' => __('auth.failed')]);
+        }
+
+        if ($supplier->status === SupplierStatus::Closed) {
+            throw ValidationException::withMessages(['email' => __('supplier.auth.deactivated')]);
+        }
+
+        $throttle->clear($request);
+
+        Auth::guard('supplier')->login($supplier, $request->boolean('remember'));
 
         $request->session()->regenerate();
 
