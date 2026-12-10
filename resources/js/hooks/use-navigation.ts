@@ -70,6 +70,7 @@ import { index as deliverySettings } from '@/routes/admin/delivery-settings';
 import { index as depositRules } from '@/routes/admin/deposit-rules';
 import { switches as paymentGateways } from '@/routes/admin/gateways';
 import { index as activityLog } from '@/routes/admin/activity-log';
+import { index as errorReports } from '@/routes/admin/error-reports';
 import { index as stockAllocations } from '@/routes/admin/inventory/allocations';
 import { index as stockAvailability } from '@/routes/admin/inventory/availability';
 import { index as stockReservations } from '@/routes/admin/inventory/reservations';
@@ -985,6 +986,10 @@ export function useNavigation(): {
                                             {
                                                 title: t('nav.activity_log'),
                                                 href: activityLog(),
+                                            },
+                                            {
+                                                title: t('nav.error_reports'),
+                                                href: errorReports(),
                                             },
                                         ]
                                       : []),

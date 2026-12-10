@@ -25,6 +25,7 @@ use App\Http\Controllers\Admin\DeliveryChargeController;
 use App\Http\Controllers\Admin\DeliverySettingsController;
 use App\Http\Controllers\Admin\DeliveryZoneController;
 use App\Http\Controllers\Admin\DepositRuleController;
+use App\Http\Controllers\Admin\ErrorReportController;
 use App\Http\Controllers\Admin\FraudProtectionController;
 use App\Http\Controllers\Admin\IdentityAccessController;
 use App\Http\Controllers\Admin\KycBatchController;
@@ -886,6 +887,9 @@ Route::middleware(['auth', 'noindex', 'two-factor'])
 
         // Who did what (§36.2). Read-only; `audit.view_audit_logs`.
         Route::get('activity-log', [ActivityLogController::class, 'index'])->name('activity-log.index');
+
+        // Technical errors by the reference their pop-up showed. Read-only; `audit.view_audit_logs`.
+        Route::get('error-reports', [ErrorReportController::class, 'index'])->name('error-reports.index');
 
         // Clearing it (D29): `audit.delete`, a password and a reason, and the
         // purge is recorded permanently.
