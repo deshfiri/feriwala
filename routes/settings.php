@@ -65,6 +65,8 @@ Route::middleware(['auth', 'business.activated'])->group(function () {
         ->name('subscription.invoices.show');
     Route::get('settings/invoices/{invoice}/pdf', [InvoiceController::class, 'download'])
         ->name('subscription.invoices.pdf');
+    Route::get('settings/invoices/{invoice}/print', [InvoiceController::class, 'print'])
+        ->name('subscription.invoices.print');
 
     /*
      * Receipts (§26.4). An invoice says what was owed; a receipt says what was
@@ -78,6 +80,8 @@ Route::middleware(['auth', 'business.activated'])->group(function () {
         ->name('subscription.receipts.show');
     Route::get('settings/receipts/{payment}/pdf', [ReceiptController::class, 'download'])
         ->name('subscription.receipts.pdf');
+    Route::get('settings/receipts/{payment}/print', [ReceiptController::class, 'print'])
+        ->name('subscription.receipts.print');
 
     /*
      * Cancelling a term (§8.2). In the same group as renewal, because an

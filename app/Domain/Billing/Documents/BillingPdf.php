@@ -5,7 +5,6 @@ namespace App\Domain\Billing\Documents;
 use Barryvdh\DomPDF\Facade\Pdf;
 use Closure;
 use Dompdf\Dompdf;
-use Illuminate\Support\Facades\App;
 use Illuminate\Support\Facades\File;
 use Illuminate\Support\Facades\View;
 use Symfony\Component\HttpFoundation\HeaderUtils;
@@ -16,9 +15,9 @@ use Throwable;
  * Turns a {@see BillingDocument} into a real PDF, drawn on the server on US
  * Letter paper (8.5 × 11 in).
  *
- * Two ways out: as a download (an attachment named after the document) or
- * inline, which the browser opens in its own PDF viewer — what "Print" uses,
- * so the printed page is the PDF itself and never a screen layout.
+ * It is what Download PDF gives: a file, an attachment named after the
+ * document. Print opens {@see BillingPrintPage} instead, drawn from the same
+ * template, so the printout and the PDF always say the same thing.
  *
  * Always drawn in English. The PDF engine cannot join Bangla letters, so a
  * Bangla document would come out broken; a formal invoice in English is what
@@ -33,6 +32,8 @@ use Throwable;
  */
 class BillingPdf
 {
+    use RendersInEnglish;
+
     public const VIEW = 'billing.document';
 
     /** The template's TrueType fonts: the PDF engine cannot read the browser's woff2 files. */
@@ -52,17 +53,7 @@ class BillingPdf
      */
     public function download(Closure $document, string $number): Response
     {
-        return $this->respond($document, $number, HeaderUtils::DISPOSITION_ATTACHMENT);
-    }
-
-    /**
-     * The same PDF for the browser to open in place, for viewing or printing.
-     *
-     * @param  Closure(): array<string, mixed>  $document
-     */
-    public function inline(Closure $document, string $number): Response
-    {
-        return $this->respond($document, $number, HeaderUtils::DISPOSITION_INLINE);
+        return $this->respond($document, $number);
     }
 
     /**
@@ -201,32 +192,14 @@ class BillingPdf
     /**
      * @param  Closure(): array<string, mixed>  $document
      */
-    protected function respond(Closure $document, string $number, string $disposition): Response
+    protected function respond(Closure $document, string $number): Response
     {
         return new Response($this->render($document), Response::HTTP_OK, [
             'Content-Type' => 'application/pdf',
-            'Content-Disposition' => HeaderUtils::makeDisposition($disposition, self::filename($number)),
+            'Content-Disposition' => HeaderUtils::makeDisposition(HeaderUtils::DISPOSITION_ATTACHMENT, self::filename($number)),
             // A financial document: never kept by a shared cache, never read as anything but a PDF.
             'Cache-Control' => 'private, no-store, max-age=0',
             'X-Content-Type-Options' => 'nosniff',
         ]);
-    }
-
-    /**
-     * @template T
-     *
-     * @param  Closure(): T  $callback
-     * @return T
-     */
-    protected function inEnglish(Closure $callback): mixed
-    {
-        $locale = App::getLocale();
-        App::setLocale('en');
-
-        try {
-            return $callback();
-        } finally {
-            App::setLocale($locale);
-        }
     }
 }
