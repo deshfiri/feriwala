@@ -420,6 +420,7 @@ export default function AdminOrder({
                                     (store_order ?? order_steps)?.courier !=
                                     null
                                 }
+                                prepaid={order.payment?.gateway != null}
                             />
                         )}
 

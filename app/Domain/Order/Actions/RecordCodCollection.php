@@ -44,11 +44,12 @@ class RecordCodCollection
         }
 
         // Money a verified payment already collected is not cash on delivery, and
-        // staff do not enter a second fact against it (D36).
+        // staff do not enter a second fact against it (D36). The order says so
+        // from the moment it was placed online, before any line's proceeds exist.
         $channel = OrderProceedsSettlement::query()->where('order_item_id', $item->id)->first()?->collectionChannel();
 
-        if ($channel !== null && $channel !== CollectionChannel::Cod) {
-            throw new InvalidArgumentException('This line was paid through a payment gateway and its collection is already recorded; there is no cash on delivery to confirm.');
+        if ($item->order->isCollectedByPayment() || ($channel !== null && $channel !== CollectionChannel::Cod)) {
+            throw new InvalidArgumentException('This order is paid through a payment gateway: its verified payment is the collection, and there is no cash on delivery to confirm.');
         }
 
         return $this->database->transaction(function () use ($actor, $item, $amountCollected) {

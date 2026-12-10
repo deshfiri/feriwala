@@ -49,6 +49,36 @@ it('refuses a shipment through a disabled provider with a validation error', fun
     expect(Shipment::query()->count())->toBe(0);
 });
 
+it('refuses an amount to collect on an order paid online, so the customer never pays twice', function () {
+    $this->order->payment->forceFill(['gateway' => 'sslcommerz'])->save();
+
+    $this->actingAs($this->manager)->post(
+        route('admin.orders.shipments.store', $this->order->public_id),
+        ['provider' => 'manual', 'delivery_charge' => '80.00', 'cod_amount' => '1250.00', 'packages' => [['weight' => '1.5']]],
+    )->assertInvalid(['cod_amount' => __('courier.booking.refused.prepaid_no_cod')]);
+
+    expect(Shipment::query()->count())->toBe(0);
+
+    // Nothing to collect is exactly right for it.
+    $this->actingAs($this->manager)->post(
+        route('admin.orders.shipments.store', $this->order->public_id),
+        ['provider' => 'manual', 'delivery_charge' => '80.00', 'cod_amount' => '0.00', 'packages' => [['weight' => '1.5']]],
+    )->assertSessionHasNoErrors();
+
+    expect(Shipment::query()->sole()->cod_amount?->toDecimal())->toBe('0.00');
+});
+
+it('still records the amount to collect on a cash-on-delivery order', function () {
+    expect($this->order->payment->gateway)->toBeNull();
+
+    $this->actingAs($this->manager)->post(
+        route('admin.orders.shipments.store', $this->order->public_id),
+        ['provider' => 'manual', 'delivery_charge' => '80.00', 'cod_amount' => '1250.00', 'packages' => [['weight' => '1.5']]],
+    )->assertSessionHasNoErrors();
+
+    expect(Shipment::query()->sole()->cod_amount?->toDecimal())->toBe('1250.00');
+});
+
 it('refuses shipment creation to a staff member without courier permissions', function () {
     $viewer = testPlatformStaff(PlatformRole::OrderManager);
 
