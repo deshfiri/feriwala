@@ -25,8 +25,6 @@ use App\Domain\Order\Models\OrderProceedsSettlement;
 use App\Domain\Package\Enums\PackageFeature;
 use App\Domain\Settings\Enums\SettingType;
 use App\Domain\Settings\SettingsRepository;
-use App\Domain\Wallet\Enums\BalanceType;
-use App\Domain\Wallet\Enums\LedgerTransactionType;
 use App\Domain\Wallet\Models\LedgerEntry;
 use App\Domain\Wallet\Models\Wallet;
 use App\Domain\Website\CodTerms;
@@ -277,6 +275,31 @@ describe('a Platform-gateway order', function () {
             ->toThrow(InvalidArgumentException::class, 'payment gateway');
 
         expect(onlineProfitSettlement($order)->cod_collected_at)->toBeNull();
+    });
+
+    it('refuses cash on delivery for an order placed online, before it is paid and before any line\'s proceeds exist', function () {
+        $order = onlineProfitPlace('online');
+
+        expect(onlineProfitSettlement($order))->toBeNull();
+
+        expect(fn () => app(RecordCodCollection::class)->handle($this->staff, $order->items()->sole(), Money::fromDecimal('5200.00', Currency::BDT)))
+            ->toThrow(InvalidArgumentException::class, 'payment gateway');
+
+        expect(onlineProfitSettlement($order))->toBeNull();
+    });
+
+    it('offers staff no cash collection to record on an order paid online, and still does on cash on delivery', function () {
+        $online = onlineProfitPlace('online');
+        onlineProfitPay($online);
+        $cash = onlineProfitPlace('cod');
+
+        $canRecord = fn (Order $order) => $this->actingAs(testPlatformStaff(PlatformRole::SuperAdmin))
+            ->get(route('admin.orders.show', $order->public_id))
+            ->assertOk()
+            ->viewData('page')['props']['order']['lines'][0]['can_record_cod_collection'];
+
+        expect($canRecord($online))->toBeFalse()
+            ->and($canRecord($cash))->toBeTrue();
     });
 
     it('records nothing when the settled payment is not exactly the order\'s total', function () {

@@ -65,6 +65,7 @@ export default function ShipmentsPanel({
     shipments,
     courierProviders,
     connected = false,
+    prepaid = false,
 }: {
     orderId: string;
     orderReference: string;
@@ -72,6 +73,8 @@ export default function ShipmentsPanel({
     courierProviders: CourierProviderOption[];
     /** The order books a connected courier from its progress card. */
     connected?: boolean;
+    /** Paid online: the courier collects nothing, so there is no amount to enter. */
+    prepaid?: boolean;
 }) {
     const { t } = useTranslation();
     const [creating, setCreating] = useState(false);
@@ -94,7 +97,7 @@ export default function ShipmentsPanel({
             provider: data.provider,
             tracking_number: data.tracking_number || null,
             delivery_charge: data.delivery_charge,
-            cod_amount: data.cod_amount || null,
+            cod_amount: prepaid ? null : data.cod_amount || null,
             packages: [
                 {
                     weight: data.weight || null,
@@ -223,20 +226,26 @@ export default function ShipmentsPanel({
                             label={t('courier.admin.cod_amount')}
                             error={form.errors.cod_amount}
                         >
-                            {(field) => (
-                                <Input
-                                    {...field}
-                                    inputMode="decimal"
-                                    placeholder="0.00"
-                                    value={form.data.cod_amount}
-                                    onChange={(e) =>
-                                        form.setData(
-                                            'cod_amount',
-                                            e.target.value,
-                                        )
-                                    }
-                                />
-                            )}
+                            {(field) =>
+                                prepaid ? (
+                                    <p className="text-muted-foreground text-sm">
+                                        {t('courier.admin.cod_prepaid')}
+                                    </p>
+                                ) : (
+                                    <Input
+                                        {...field}
+                                        inputMode="decimal"
+                                        placeholder="0.00"
+                                        value={form.data.cod_amount}
+                                        onChange={(e) =>
+                                            form.setData(
+                                                'cod_amount',
+                                                e.target.value,
+                                            )
+                                        }
+                                    />
+                                )
+                            }
                         </FormField>
                     </div>
 
