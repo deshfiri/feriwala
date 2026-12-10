@@ -163,6 +163,42 @@ describe('the invoice', function () {
         expect(preg_match_all('#/Type /Page\b#', $bytes))->toBeGreaterThan(1);
     });
 
+    it('fits thirty lines on a single page', function () {
+        $invoice = billingDocumentInvoice()->load(['lines', 'payment.taxLines', 'payment.payable']);
+        $detail = app(InvoicePayload::class)->detail($invoice, $this->account);
+        $detail['lines'] = array_fill(0, 30, $detail['lines'][0]);
+
+        $bytes = app(BillingPdf::class)->render(fn () => app(BillingDocument::class)->invoice($detail, $this->account, embedLogo: true));
+
+        expect(preg_match_all('#/Type /Page\b#', $bytes))->toBe(1);
+    });
+
+    it('prints and downloads on a server without PHP\'s GD extension', function () {
+        // The PDF engine needs GD for a PNG logo; without it the logo comes from a JPEG.
+        app()->instance(BillingPdf::class, new class extends BillingPdf
+        {
+            protected function hasGd(): bool
+            {
+                return false;
+            }
+        });
+        $invoice = billingDocumentInvoice();
+
+        $this->actingAs($this->owner)
+            ->get(route('subscription.invoices.pdf', [$invoice->public_id, 'inline' => 1]))
+            ->assertOk()
+            ->assertHeader('content-type', 'application/pdf');
+
+        $html = app(BillingPdf::class)->html(fn () => app(BillingDocument::class)->invoice(
+            app(InvoicePayload::class)->detail($invoice->load(['lines', 'payment.taxLines', 'payment.payable']), $this->account),
+            $this->account,
+            embedLogo: true,
+        ));
+
+        expect($html)->toContain('src="data:image/jpeg;base64,')
+            ->not->toContain('data:image/png');
+    });
+
     it('prints the company, the customer, the lines and the totals', function () {
         $invoice = billingDocumentInvoice()->load(['lines', 'payment.taxLines', 'payment.payable']);
 

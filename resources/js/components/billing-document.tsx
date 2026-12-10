@@ -114,15 +114,15 @@ export function BillingDocument({
                 </div>
             )}
 
-            <div className="relative space-y-6 p-5 sm:p-8 lg:p-10">
+            <div className="relative space-y-4 p-4 sm:p-6">
                 {/* Head: who issued it, and what it is. */}
-                <header className="flex flex-col gap-5 sm:flex-row sm:items-start sm:justify-between">
+                <header className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
                     <div className="min-w-0 space-y-0.5">
                         {issuer.logo && (
                             <img
                                 src={issuer.logo}
                                 alt={issuer.trading_name}
-                                className="mb-3 h-8 max-w-40 object-contain object-left"
+                                className="mb-2 h-6 max-w-40 object-contain object-left"
                             />
                         )}
                         <p className="text-foreground font-semibold">
@@ -150,8 +150,8 @@ export function BillingDocument({
                         </div>
                     </div>
 
-                    <div className="space-y-1.5 sm:text-right">
-                        <p className="text-brand text-2xl font-medium tracking-wide uppercase">
+                    <div className="space-y-1 sm:text-right">
+                        <p className="text-brand text-xl font-medium tracking-wide uppercase">
                             {document.title}
                         </p>
                         <p className="text-sm">
@@ -170,7 +170,7 @@ export function BillingDocument({
                 </header>
 
                 {/* The key facts. */}
-                <dl className="bg-muted/40 grid grid-cols-2 gap-x-4 gap-y-3 rounded-lg border px-4 py-3 lg:grid-cols-4">
+                <dl className="bg-muted/40 grid grid-cols-2 gap-x-4 gap-y-2 rounded-lg border px-4 py-2 lg:grid-cols-4">
                     {document.meta.map((fact) => (
                         <div key={fact.label} className="min-w-0">
                             <dt className="text-muted-foreground text-2xs tracking-wide uppercase">
@@ -184,7 +184,7 @@ export function BillingDocument({
                 </dl>
 
                 {/* Who it is for, and the rest of the details. */}
-                <div className="grid gap-5 sm:grid-cols-2 sm:gap-8">
+                <div className="grid gap-4 sm:grid-cols-2 sm:gap-6">
                     <section className="min-w-0">
                         <Heading>{document.customer_label}</Heading>
                         <p className="text-foreground mt-1 font-semibold">
@@ -208,7 +208,7 @@ export function BillingDocument({
                         </div>
                     </section>
 
-                    <section className="min-w-0 sm:border-l sm:pl-8">
+                    <section className="min-w-0 sm:border-l sm:pl-6">
                         <Heading>{t('package.document.details')}</Heading>
                         <dl className="mt-1 space-y-1">
                             {document.details.map((detail) => (
@@ -238,25 +238,25 @@ export function BillingDocument({
                 </div>
 
                 {/* What it was for. */}
-                <div className="-mx-5 overflow-x-auto sm:mx-0">
+                <div className="-mx-4 overflow-x-auto sm:mx-0">
                     <table className="w-full min-w-[22rem]">
                         <thead>
                             <tr className="bg-brand-subtle text-brand border-brand-border border-b">
                                 <th
                                     scope="col"
-                                    className="text-2xs w-10 px-3 py-2 text-left font-medium tracking-wider uppercase sm:pl-3"
+                                    className="text-2xs w-10 px-3 py-1.5 text-left font-medium tracking-wider uppercase sm:pl-3"
                                 >
                                     #
                                 </th>
                                 <th
                                     scope="col"
-                                    className="text-2xs px-3 py-2 text-left font-medium tracking-wider uppercase"
+                                    className="text-2xs px-3 py-1.5 text-left font-medium tracking-wider uppercase"
                                 >
                                     {t('package.document.item')}
                                 </th>
                                 <th
                                     scope="col"
-                                    className="text-2xs px-3 py-2 text-right font-medium tracking-wider uppercase"
+                                    className="text-2xs px-3 py-1.5 text-right font-medium tracking-wider uppercase"
                                 >
                                     {t('package.document.amount_in', {
                                         currency: document.currency,
@@ -270,10 +270,12 @@ export function BillingDocument({
                                     key={`${line.label}-${index}`}
                                     className="border-b"
                                 >
-                                    <td className="text-muted-foreground px-3 py-2">
+                                    <td className="text-muted-foreground px-3 py-1.5">
                                         {index + 1}
                                     </td>
-                                    <td className="px-3 py-2">{line.label}</td>
+                                    <td className="px-3 py-1.5">
+                                        {line.label}
+                                    </td>
                                     <td
                                         className={cn(
                                             'px-3 py-2 text-right whitespace-nowrap tabular-nums',
@@ -289,7 +291,7 @@ export function BillingDocument({
                 </div>
 
                 {/* The total in words beside the totals. */}
-                <div className="grid gap-5 sm:grid-cols-[minmax(0,1fr)_minmax(0,20rem)] sm:gap-8">
+                <div className="grid gap-4 sm:grid-cols-[minmax(0,1fr)_minmax(0,20rem)] sm:gap-6">
                     <section className="order-2 sm:order-1">
                         <Heading>
                             {t('package.document.amount_in_words')}
@@ -338,7 +340,7 @@ export function BillingDocument({
                 {document.tax.length > 0 && (
                     <section>
                         <Heading>{t('package.document.tax_breakdown')}</Heading>
-                        <div className="-mx-5 mt-1 overflow-x-auto sm:mx-0">
+                        <div className="-mx-4 mt-1 overflow-x-auto sm:mx-0">
                             <table className="w-full min-w-[22rem] text-xs">
                                 <thead>
                                     <tr className="text-muted-foreground border-b">
@@ -410,7 +412,7 @@ export function BillingDocument({
                     <p className="text-muted-foreground">{document.thanks}</p>
                 )}
 
-                <footer className="text-muted-foreground flex flex-col gap-1 border-t pt-4 text-xs sm:flex-row sm:justify-between sm:gap-6">
+                <footer className="text-muted-foreground flex flex-col gap-1 border-t pt-3 text-xs sm:flex-row sm:justify-between sm:gap-6">
                     <div>
                         <p className="text-foreground font-medium">
                             {issuer.trading_as
