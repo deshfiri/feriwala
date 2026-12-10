@@ -53,16 +53,16 @@
         @font-face { font-family: 'Poppins'; font-weight: bold; font-style: normal; src: url('{{ $font('Poppins-SemiBold.ttf') }}') format('truetype'); }
         @font-face { font-family: 'Poppins Medium'; font-weight: normal; font-style: normal; src: url('{{ $font('Poppins-Medium.ttf') }}') format('truetype'); }
 
-        /* US Letter; the bottom margin holds the footer. */
-        @page { size: 8.5in 11in; margin: 0.5in 0.55in 0.85in; }
+        /* US Letter; the bottom margin holds the one-line footer. Kept tight so a page holds as many lines as it can. */
+        @page { size: 8.5in 11in; margin: 0.4in 0.5in 0.6in; }
 
         * { box-sizing: border-box; }
 
         body {
             margin: 0;
             font-family: 'Poppins', 'DejaVu Sans', sans-serif;
-            font-size: 8.5pt;
-            line-height: 1.15;
+            font-size: 7.5pt;
+            line-height: 1.1;
             color: #1f2937;
         }
 
@@ -75,39 +75,39 @@
         .mono { font-family: 'Poppins Medium', 'Poppins', sans-serif; font-weight: normal; letter-spacing: 0.2px; }
         .label {
             font-family: 'Poppins Medium', 'Poppins', sans-serif;
-            font-size: 6.5pt;
-            letter-spacing: 0.9px;
+            font-size: 5.5pt;
+            letter-spacing: 0.8px;
             text-transform: uppercase;
             color: {{ $accent }};
         }
         .key {
-            font-size: 6.5pt;
-            letter-spacing: 0.7px;
+            font-size: 5.5pt;
+            letter-spacing: 0.6px;
             text-transform: uppercase;
             color: #6b7280;
         }
 
         /* Head */
-        .logo { height: 34px; max-width: 170px; margin-bottom: 8px; }
-        .issuer-name { font-size: 10pt; font-weight: bold; color: #111827; }
-        .issuer-line { font-size: 7.5pt; color: #4b5563; }
+        .logo { height: 22px; max-width: 120px; margin-bottom: 3px; }
+        .issuer-name { font-size: 8.5pt; font-weight: bold; color: #111827; }
+        .issuer-line { font-size: 6.5pt; color: #4b5563; }
         .doc-title {
             font-family: 'Poppins Medium', 'Poppins', sans-serif;
-            font-size: 19pt;
-            letter-spacing: 1.5px;
-            line-height: 1.1;
+            font-size: 14pt;
+            letter-spacing: 1.2px;
+            line-height: 1;
             text-transform: uppercase;
             color: {{ $accent }};
         }
-        .doc-number { margin-top: 4px; font-size: 8.5pt; color: #111827; }
+        .doc-number { margin-top: 2px; font-size: 7.5pt; color: #111827; }
         .status {
             display: inline-block;
-            margin-top: 7px;
-            padding: 2px 9px;
-            border-radius: 9px;
-            font-size: 6.5pt;
+            margin-top: 3px;
+            padding: 1px 7px;
+            border-radius: 7px;
+            font-size: 5.5pt;
             font-weight: bold;
-            letter-spacing: 0.9px;
+            letter-spacing: 0.8px;
             text-transform: uppercase;
             color: {{ $toneText }};
             background: {{ $toneBg }};
@@ -115,84 +115,84 @@
 
         /* Key facts */
         .meta {
-            margin-top: 16px;
-            padding: 8px 12px;
+            margin-top: 8px;
+            padding: 4px 9px;
             border: 1px solid #e5e7eb;
-            border-radius: 6px;
+            border-radius: 5px;
             background: #f9fafb;
         }
-        .meta td { width: 25%; padding-right: 10px; }
-        .meta .value { margin-top: 1px; font-size: 8.5pt; font-weight: bold; color: #111827; }
+        .meta td { width: 25%; padding-right: 8px; }
+        .meta .value { font-size: 7.5pt; font-weight: bold; color: #111827; }
         .meta .value.mono { font-weight: normal; }
 
         /* Parties */
-        .parties { margin-top: 16px; }
-        .party-name { margin-top: 3px; font-size: 10pt; font-weight: bold; color: #111827; }
-        .party-line { color: #4b5563; }
-        .details { border-left: 1px solid #e5e7eb; padding-left: 16px; }
-        .details td { padding: 1px 0; }
+        .parties { margin-top: 8px; }
+        .party-name { margin-top: 1px; font-size: 8pt; font-weight: bold; color: #111827; }
+        .party-line { font-size: 7pt; color: #4b5563; }
+        .details { border-left: 1px solid #e5e7eb; padding-left: 12px; }
+        .details td { padding: 0; font-size: 7pt; }
         .details td.k { width: 36%; color: #6b7280; }
         .details td.v { color: #111827; }
 
         /* Lines */
-        .lines { margin-top: 16px; }
+        .lines { margin-top: 8px; }
         .lines th {
             background: {{ $tint }};
             border-bottom: 1px solid {{ $edge }};
-            padding: 6px 8px;
+            padding: 3px 6px;
             text-align: left;
             font-family: 'Poppins Medium', 'Poppins', sans-serif;
-            font-size: 6.5pt;
+            font-size: 5.5pt;
             font-weight: normal;
-            letter-spacing: 0.9px;
+            letter-spacing: 0.8px;
             text-transform: uppercase;
             color: {{ $accent }};
         }
         .lines th.right { text-align: right; }
-        .lines td { padding: 4px 8px; border-bottom: 1px solid #eef0f3; }
-        .lines td.n { width: 26px; color: #9ca3af; }
-        .lines td.amount { width: 120px; text-align: right; }
+        .lines td { padding: 1.5px 6px; border-bottom: 1px solid #f1f3f5; font-size: 7pt; }
+        .lines td.n { width: 22px; color: #9ca3af; }
+        .lines td.amount { width: 110px; text-align: right; }
         .lines thead { display: table-header-group; }
         .lines tr { page-break-inside: avoid; }
         .deduction { color: #15803d; }
 
         /* Words and totals */
-        .summary { margin-top: 12px; page-break-inside: avoid; }
-        .words { padding-right: 24px; }
-        .words .text { margin-top: 3px; color: #111827; }
+        .summary { margin-top: 6px; page-break-inside: avoid; }
+        .words { padding-right: 18px; }
+        .words .text { margin-top: 1px; color: #111827; }
         .totals {
             border: 1px solid {{ $edge }};
-            border-radius: 6px;
+            border-radius: 5px;
             background: {{ $tint }};
-            padding: 6px 12px;
+            padding: 3px 9px;
         }
-        .totals td { padding: 2px 0; }
-        .totals tr.grand td { padding: 5px 0 4px; vertical-align: middle; border-top: 1px solid {{ $edge }}; }
-        .totals tr.grand.first td { border-top: 0; padding-top: 2px; }
-        .totals tr.grand td.k { font-weight: bold; color: #111827; }
-        .totals tr.grand td.v { font-size: 13pt; font-weight: bold; color: #111827; }
-        .totals .code { font-size: 7pt; font-weight: normal; color: #6b7280; }
+        .totals td { padding: 0.5px 0; font-size: 7pt; }
+        .totals tr.grand td { padding: 2px 0; vertical-align: middle; border-top: 1px solid {{ $edge }}; }
+        .totals tr.grand.first td { border-top: 0; padding-top: 0; }
+        .totals tr.grand td.k { font-size: 7.5pt; font-weight: bold; color: #111827; }
+        .totals tr.grand td.v { font-size: 10pt; font-weight: bold; color: #111827; }
+        .totals .code { font-size: 6pt; font-weight: normal; color: #6b7280; }
         .totals tr.after td { color: #4b5563; }
-        .totals tr.after.first td { padding-top: 6px; border-top: 1px solid {{ $edge }}; }
+        .totals tr.after.first td { padding-top: 2px; border-top: 1px solid {{ $edge }}; }
 
         /* Smaller tables: tax, refunds */
-        .section { margin-top: 14px; page-break-inside: avoid; }
-        .small { margin-top: 4px; }
-        .small td, .small th { padding: 4px 8px; border-bottom: 1px solid #eef0f3; font-size: 7.5pt; }
-        .small th { text-align: left; font-weight: normal; color: #6b7280; font-size: 6.5pt; letter-spacing: 0.7px; text-transform: uppercase; }
+        .section { margin-top: 6px; page-break-inside: avoid; }
+        .small { margin-top: 2px; }
+        .small td, .small th { padding: 1.5px 6px; border-bottom: 1px solid #f1f3f5; font-size: 6.5pt; }
+        .small th { text-align: left; font-weight: normal; color: #6b7280; font-size: 5.5pt; letter-spacing: 0.6px; text-transform: uppercase; }
         .small th.right { text-align: right; }
 
         .note {
-            margin-top: 10px;
-            padding: 6px 10px;
+            margin-top: 4px;
+            padding: 2px 8px;
             border-left: 2px solid {{ $accent }};
             background: #f9fafb;
             color: #374151;
-            font-size: 7.5pt;
+            font-size: 6.5pt;
             page-break-inside: avoid;
         }
 
-        .thanks { margin-top: 14px; color: #4b5563; }
+        .thanks { margin-top: 6px; font-size: 7pt; color: #4b5563; }
 
         .watermark {
             position: fixed;
@@ -207,16 +207,16 @@
             transform: rotate(-30deg);
         }
 
-        /* Footer, in the bottom margin of every page. */
+        /* Footer: one line in the bottom margin of every page. */
         .footer {
             position: fixed;
             left: 0;
             right: 0;
-            bottom: -0.55in;
-            height: 0.4in;
-            padding-top: 6px;
+            bottom: -0.38in;
+            height: 0.24in;
+            padding-top: 3px;
             border-top: 1px solid #e5e7eb;
-            font-size: 6.5pt;
+            font-size: 5.5pt;
             color: #6b7280;
         }
         .footer strong { color: #374151; font-weight: bold; }
@@ -230,21 +230,16 @@
     <div class="footer">
         <table>
             <tr>
-                <td style="width: 65%;">
-                    <div>
-                        @if ($issuer['trading_as'])
-                            <strong>{{ __('package.document.brand_of', ['brand' => $issuer['trading_as'], 'company' => $issuer['legal_name']]) }}</strong>
-                        @else
-                            <strong>{{ $issuer['legal_name'] }}</strong>
-                        @endif
-                    </div>
-                    <div>{{ __('package.document.computer_generated') }}</div>
+                <td style="width: 66%;">
+                    @if ($issuer['trading_as'])
+                        <strong>{{ __('package.document.brand_of', ['brand' => $issuer['trading_as'], 'company' => $issuer['legal_name']]) }}</strong>
+                    @else
+                        <strong>{{ $issuer['legal_name'] }}</strong>
+                    @endif
+                    &nbsp;·&nbsp; {{ __('package.document.computer_generated') }}
                 </td>
-                <td class="right" style="width: 35%;">
-                    <div>{{ __('package.document.generated_at', ['at' => $document['generated_at']]) }}</div>
-                    {{-- "Page x of y" is drawn here by BillingPdf once the pages are counted. --}}
-                    <div>&nbsp;</div>
-                </td>
+                {{-- "Generated … · Page x of y" is drawn here by BillingPdf once the pages are counted. --}}
+                <td class="right" style="width: 34%;">&nbsp;</td>
             </tr>
         </table>
     </div>
@@ -257,11 +252,8 @@
                     <img class="logo" src="{{ $issuer['logo'] }}" alt="{{ $issuer['trading_name'] }}">
                 @endif
                 <div class="issuer-name">{{ $issuer['legal_name'] }}</div>
-                @if ($issuer['trading_as'])
-                    <div class="issuer-line">{{ __('package.document.trading_as', ['name' => $issuer['trading_as']]) }}</div>
-                @endif
-                @if ($issuer['address'])
-                    <div class="issuer-line">{!! nl2br(e($issuer['address'])) !!}</div>
+                @if ($issuer['trading_as'] || $issuer['address'])
+                    <div class="issuer-line">{{ implode('  ·  ', array_filter([$issuer['trading_as'] ? __('package.document.trading_as', ['name' => $issuer['trading_as']]) : null, $issuer['address'] ? preg_replace('/\s*\R\s*/', ', ', $issuer['address']) : null])) }}</div>
                 @endif
                 @if ($contactLine !== '')
                     <div class="issuer-line">{{ $contactLine }}</div>
@@ -295,7 +287,7 @@
     {{-- Who it is for, and the rest of the details. --}}
     <table class="parties">
         <tr>
-            <td style="width: 52%; padding-right: 16px;">
+            <td style="width: 52%; padding-right: 12px;">
                 <div class="label">{{ $document['customer_label'] }}</div>
                 <div class="party-name">{{ $customer['name'] }}</div>
                 @if ($customer['contact'])
@@ -312,7 +304,7 @@
                 @endif
             </td>
             <td style="width: 48%;" class="details">
-                <div class="label" style="margin-bottom: 3px;">{{ __('package.document.details') }}</div>
+                <div class="label" style="margin-bottom: 1px;">{{ __('package.document.details') }}</div>
                 <table>
                     @foreach ($document['details'] as $detail)
                         <tr>
