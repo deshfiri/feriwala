@@ -10,6 +10,7 @@ use App\Domain\SupportTicket\Enums\SupportTicketStatus;
 use App\Domain\SupportTicket\Exceptions\SupportTicketRefused;
 use App\Domain\SupportTicket\Models\SupportCategory;
 use App\Domain\SupportTicket\Models\SupportDepartment;
+use App\Domain\SupportTicket\Models\SupportNotificationDelivery;
 use App\Domain\SupportTicket\Models\SupportTicket;
 use App\Domain\SupportTicket\Queries\SupportAttachmentResponse;
 use App\Domain\SupportTicket\Queries\SupportStaffDirectory;
@@ -59,7 +60,10 @@ class SupportTicketController extends Controller
             'counts' => $list->staffCounts($user),
             'filters' => $filters,
             'options' => $this->options($staff),
-            'can' => ['settings' => $user->can('support.manage_settings')],
+            'can' => [
+                'settings' => $user->can('support.manage_settings'),
+                'signature' => $user->can('support.create'),
+            ],
         ]);
     }
 
@@ -82,7 +86,44 @@ class SupportTicketController extends Controller
                 'max_files' => (int) config('support.attachments.max_files'),
                 'accept' => implode(',', array_keys((array) config('support.attachments.mime_types'))),
             ],
+            'deliveries' => $this->deliveries($record),
         ]);
+    }
+
+    /**
+     * Every email and text this ticket sent the partner side, newest first,
+     * with how each went (a text's own outcome comes from the SMS log).
+     *
+     * @return list<array<string, mixed>>
+     */
+    protected function deliveries(SupportTicket $ticket): array
+    {
+        return array_values(SupportNotificationDelivery::query()
+            ->where('support_ticket_id', $ticket->id)
+            ->with(['user:id,name', 'agent:id,name', 'sms'])
+            ->latest('id')
+            ->limit(200)
+            ->get()
+            ->map(function (SupportNotificationDelivery $delivery) {
+                $status = $delivery->effectiveStatus();
+
+                return [
+                    'id' => $delivery->public_id,
+                    'channel' => $delivery->channel,
+                    'channel_label' => __('support.deliveries.channels.'.$delivery->channel),
+                    'kind' => __('support.deliveries.kinds.'.$delivery->kind->value),
+                    'recipient_name' => $delivery->user?->name,
+                    'recipient' => $delivery->recipient,
+                    'agent' => $delivery->agent?->name,
+                    'status' => $status->value,
+                    'status_label' => __('support.deliveries.statuses.'.$status->value),
+                    'tone' => $status->tone(),
+                    'attempts' => $delivery->attempts,
+                    'error' => $delivery->effectiveError(),
+                    'at' => ($delivery->sent_at ?? $delivery->failed_at ?? $delivery->created_at)->toIso8601String(),
+                ];
+            })
+            ->all());
     }
 
     public function reply(Request $request, string $ticket, PostSupportMessage $post): RedirectResponse

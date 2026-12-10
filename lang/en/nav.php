@@ -6,6 +6,7 @@ return [
     'support' => 'Support',
     'support_tickets' => 'Support tickets',
     'support_settings' => 'Support settings',
+    'support_signature' => 'My signature',
     'returns_exchanges' => 'Returns & Exchanges',
     'my_damages' => 'My Damages',
     /*

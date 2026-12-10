@@ -53,8 +53,10 @@ class HandleInertiaRequests extends Middleware
     public const NAVIGATION_ABILITIES = [
         [PermissionModule::Kyc, PermissionAction::View],
 
-        // Partner support tickets: the queue, and its departments and categories.
+        // Partner support tickets: the queue, an agent's own signature (who may
+        // reply), and the settings (departments, notifications, signatures).
         [PermissionModule::Support, PermissionAction::View],
+        [PermissionModule::Support, PermissionAction::Create],
         [PermissionModule::Support, PermissionAction::ManageSettings],
 
         // KYC batch templates (D30): the nav entry needs view; the page then

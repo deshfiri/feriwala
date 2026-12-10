@@ -1,5 +1,5 @@
 import { Head, Link } from '@inertiajs/react';
-import { LifeBuoy, Settings } from 'lucide-react';
+import { LifeBuoy, PenLine, Settings } from 'lucide-react';
 import DataTable from '@/components/data-table/data-table';
 import NativeSelect from '@/components/forms/native-select';
 import PageContainer from '@/components/page-container';
@@ -12,6 +12,7 @@ import { useTableQuery } from '@/hooks/use-table-query';
 import { useTranslation } from '@/hooks/use-translation';
 import { index, show } from '@/routes/admin/support';
 import { index as settings } from '@/routes/admin/support/settings';
+import { edit as signature } from '@/routes/admin/support/signature';
 import type { Column, Paginator } from '@/types';
 import type { SupportOption, SupportTicketRow } from '@/types/support';
 
@@ -39,7 +40,7 @@ type Props = {
         departments: SupportOption[];
         agents: SupportOption[];
     };
-    can: { settings: boolean };
+    can: { settings: boolean; signature: boolean };
 };
 
 /**
@@ -192,13 +193,25 @@ export default function AdminSupportIndex({
                     title={t('nav.support_tickets')}
                     description={t('support.admin_description')}
                     actions={
-                        can.settings && (
-                            <Button variant="outline" asChild>
-                                <Link href={settings()}>
-                                    <Settings />
-                                    {t('nav.support_settings')}
-                                </Link>
-                            </Button>
+                        (can.signature || can.settings) && (
+                            <div className="flex flex-wrap gap-2">
+                                {can.signature && (
+                                    <Button variant="outline" asChild>
+                                        <Link href={signature()}>
+                                            <PenLine />
+                                            {t('support.signatures.my_link')}
+                                        </Link>
+                                    </Button>
+                                )}
+                                {can.settings && (
+                                    <Button variant="outline" asChild>
+                                        <Link href={settings()}>
+                                            <Settings />
+                                            {t('nav.support_settings')}
+                                        </Link>
+                                    </Button>
+                                )}
+                            </div>
                         )
                     }
                 />
