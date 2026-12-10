@@ -5,6 +5,7 @@ namespace App\Domain\Kyc\Actions;
 use App\Domain\Kyc\Enums\KycCompletionRule;
 use App\Domain\Kyc\Models\KycBatch;
 use App\Domain\Kyc\Models\KycBatchGroup;
+use App\Domain\Kyc\Models\KycBatchGroupRequirement;
 use App\Domain\Kyc\Models\KycDocumentType;
 use App\Domain\Kyc\Models\KycRequirementSlot;
 
@@ -50,7 +51,14 @@ class BuildBatchDefinition
                     'country' => $scope->country_code,
                 ])->values()->all(),
             ],
-            'groups' => $batch->groups->map(fn (KycBatchGroup $group) => $this->group($group))->values()->all(),
+            // A group whose every requirement is switched off asks for nothing,
+            // so applicants never meet it. A group with none at all is still
+            // written down, so the builder can say it is empty.
+            'groups' => $batch->groups
+                ->reject(fn (KycBatchGroup $group) => $this->switchedOff($group))
+                ->map(fn (KycBatchGroup $group) => $this->group($group))
+                ->values()
+                ->all(),
         ];
     }
 
@@ -104,11 +112,6 @@ class BuildBatchDefinition
                 ]);
             }
 
-            if ($rule === KycCompletionRule::All && $group['required']
-                && array_filter($group['requirements'], fn ($requirement) => $requirement['required']) === []) {
-                $problems[] = __('kyc.batch_builder.problems.nothing_required', ['group' => $name]);
-            }
-
             foreach ($group['requirements'] as $requirement) {
                 if (array_filter($requirement['slots'], fn ($slot) => $slot['required']) === []) {
                     $problems[] = __('kyc.batch_builder.problems.no_required_slot', [
@@ -136,6 +139,12 @@ class BuildBatchDefinition
             }
         }
 
+        // In an "all" group only the requirements marked required are owed. When
+        // none is, the group is optional: its documents may be given, never
+        // demanded. Marking one required makes the group required again.
+        $required = $group->is_required && ($group->completion_rule !== KycCompletionRule::All
+            || array_filter($requirements, fn (array $requirement) => $requirement['required']) !== []);
+
         return [
             'key' => $group->key,
             'name' => $group->name,
@@ -147,10 +156,22 @@ class BuildBatchDefinition
             'selector_label_bn' => $group->selector_label_bn,
             'rule' => $group->completion_rule->value,
             'minimum' => $group->minimum_required,
-            'required' => $group->is_required,
+            'required' => $required,
             'sort' => $group->sort_order,
             'requirements' => $requirements,
         ];
+    }
+
+    /**
+     * Whether a group has requirements but every one is switched off.
+     */
+    protected function switchedOff(KycBatchGroup $group): bool
+    {
+        $live = $group->items
+            ->map(fn (KycBatchGroupRequirement $item) => $item->requirement)
+            ->filter(fn (?KycDocumentType $type) => $type !== null && ! $type->isArchived());
+
+        return $live->isNotEmpty() && $live->every(fn (KycDocumentType $type) => ! $type->is_active);
     }
 
     /**

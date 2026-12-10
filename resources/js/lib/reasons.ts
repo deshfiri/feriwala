@@ -15,6 +15,7 @@ export type ReasonContext =
     | 'account_type'
     | 'package_assign'
     | 'account_complete'
+    | 'supplier_complete'
     | 'account_create'
     | 'supplier_create'
     | 'account_details'
@@ -161,6 +162,12 @@ export const REASON_PRESETS: Record<ReasonContext, string[]> = {
         'payment_received_offline',
         'verified_in_person',
         'assisted_onboarding',
+        'signup_system_error',
+    ],
+    supplier_complete: [
+        'verified_in_person',
+        'assisted_onboarding',
+        'onboarded_in_person',
         'signup_system_error',
     ],
     account_create: [
@@ -729,6 +736,7 @@ export const SECURITY_REASON_CONTEXTS: ReasonContext[] = [
     'account_type',
     'package_assign',
     'account_complete',
+    'supplier_complete',
     'account_create',
     'supplier_create',
     'account_details',

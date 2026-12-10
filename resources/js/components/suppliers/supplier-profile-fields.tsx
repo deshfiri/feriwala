@@ -33,6 +33,7 @@ export default function SupplierProfileFields({
     errors,
     editing = false,
     draft = false,
+    onTargetingChange,
 }: {
     options: SupplierFormOptions;
     values?: SupplierProfileValues;
@@ -41,10 +42,18 @@ export default function SupplierProfileFields({
     editing?: boolean;
     /** A draft may be saved with anything missing. */
     draft?: boolean;
+    /** Told when the business type or country changes: what picks the KYC. */
+    onTargetingChange?: (targeting: {
+        business_type: string;
+        country_code: string;
+    }) => void;
 }) {
     const { t } = useTranslation();
     const required = !draft;
     const [country, setCountry] = useState(values.country_code ?? 'BD');
+    const [businessType, setBusinessType] = useState(
+        values.business_type ?? '',
+    );
 
     return (
         <div className="space-y-6">
@@ -173,7 +182,14 @@ export default function SupplierProfileFields({
                         <select
                             {...field}
                             name="business_type"
-                            defaultValue={values.business_type ?? ''}
+                            value={businessType}
+                            onChange={(event) => {
+                                setBusinessType(event.target.value);
+                                onTargetingChange?.({
+                                    business_type: event.target.value,
+                                    country_code: country,
+                                });
+                            }}
                             required={required}
                             className={selectClass}
                         >
@@ -198,7 +214,13 @@ export default function SupplierProfileFields({
                             label={t('supplier.onboarding.fields.country')}
                             value={country}
                             options={options.countries}
-                            onChange={setCountry}
+                            onChange={(value) => {
+                                setCountry(value);
+                                onTargetingChange?.({
+                                    business_type: businessType,
+                                    country_code: value,
+                                });
+                            }}
                         />
                     )}
                 </FormField>

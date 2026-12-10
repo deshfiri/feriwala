@@ -47,6 +47,7 @@ return [
         // Verifies contacts, approves KYC and waives the activation payment in
         // one decision: the reason is the only record of why.
         'admin.accounts.complete-manually',
+        'admin.suppliers.complete',
 
         // Identity documents entered on an applicant's behalf: who supplied them
         // and why is the whole of their provenance.

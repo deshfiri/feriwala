@@ -105,7 +105,8 @@ class CloneKycBatch
                 'instructions' => $type->instructions,
                 'instructions_bn' => $type->instructions_bn,
                 'is_required' => $type->is_required,
-                'is_active' => true,
+                // A requirement switched off stays off in the copy.
+                'is_active' => $type->is_active,
                 'accepted_mime_types' => $type->accepted_mime_types,
                 'max_size_kb' => $type->max_size_kb,
                 'requires_file' => $type->requires_file,

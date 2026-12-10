@@ -48,6 +48,9 @@ class SaveKycBatchStructureRequest extends FormRequest
             'groups.*.requirements.*.instructions' => ['nullable', 'string', 'max:1000'],
             'groups.*.requirements.*.instructions_bn' => ['nullable', 'string', 'max:1000'],
             'groups.*.requirements.*.required' => ['required', 'boolean'],
+            // Off keeps the requirement and its slots configured, but leaves it
+            // out of what applicants are asked for.
+            'groups.*.requirements.*.enabled' => ['sometimes', 'boolean'],
 
             'groups.*.requirements.*.slots' => ['present', 'array', 'max:10'],
             'groups.*.requirements.*.slots.*.id' => ['nullable', 'string', 'max:26'],

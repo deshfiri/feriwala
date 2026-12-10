@@ -20,6 +20,7 @@ use App\Domain\Kyc\Exceptions\InvalidKycBatch;
 use App\Domain\Kyc\Models\KycBatch;
 use App\Domain\Sourcing\Queries\ProductSuppliersSection;
 use App\Domain\Supplier\Actions\ApproveSupplierKyc;
+use App\Domain\Supplier\Actions\CompleteSupplierManually;
 use App\Domain\Supplier\Actions\MarkSupplierKycVerified;
 use App\Domain\Supplier\Actions\OpenSupplierKycRound;
 use App\Domain\Supplier\Actions\ReactivateSupplier;
@@ -307,6 +308,8 @@ class SupplierController extends Controller
                 'can_verify_contact' => Gate::allows('verify', $supplier),
                 'can_manage_setup' => Gate::allows('update', $supplier),
                 'can_decide' => Gate::allows('decide', Supplier::class),
+                // One-click "Complete & activate", like a Partner account's.
+                'can_complete' => CompleteSupplierManually::eligible($supplier) && Gate::allows('decide', Supplier::class),
                 'can_suspend' => $supplier->status === SupplierStatus::Approved && Gate::allows('suspend', $supplier),
                 'can_reactivate' => $supplier->status === SupplierStatus::Suspended && Gate::allows('reactivate', $supplier),
             ],

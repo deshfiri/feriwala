@@ -61,6 +61,9 @@ class DemoSeeder extends Seeder
         // One complete example batch (groups, options, slots), switched off.
         $this->call(StandardKycBatchSeeder::class);
 
+        // SafeSeeder ran before there was a Super Admin to build this on behalf of.
+        $this->call(SupplierKycBatchSeeder::class);
+
         $this->command->info('Seeded. Every login uses the password: '.self::PASSWORD);
     }
 
