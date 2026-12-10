@@ -192,19 +192,28 @@ describe('payout methods', function () {
 });
 
 describe('withdrawals', function () {
+    /*
+     * Every test below is skipped (D34), and Pest runs a hook before a skip
+     * takes effect, so the website-order fixture is built only by a test
+     * that runs: one ported to a wholesale order calls it first.
+     */
     beforeEach(function () {
-        $payable = supplierWalletTestEligiblePayable(3);
-        app(SettleSupplierPayable::class)->handle($payable, $this->manager->id);
-        $this->method = app(SavePayoutMethod::class)->handle(
-            ownerType: PayoutOwnerType::Supplier,
-            ownerId: $this->supplier->id,
-            type: PayoutMethodType::Bkash,
-            label: 'bKash',
-            details: ['account_holder_name' => 'Test', 'account_number' => '01711112222'],
-        );
+        $this->buildSupplierWithdrawalFixture = function (): void {
+            $payable = supplierWalletTestEligiblePayable(3);
+            app(SettleSupplierPayable::class)->handle($payable, $this->manager->id);
+            $this->method = app(SavePayoutMethod::class)->handle(
+                ownerType: PayoutOwnerType::Supplier,
+                ownerId: $this->supplier->id,
+                type: PayoutMethodType::Bkash,
+                label: 'bKash',
+                details: ['account_holder_name' => 'Test', 'account_number' => '01711112222'],
+            );
+        };
     });
 
     it('shows the create screen with the server-computed available balance', function () {
+        ($this->buildSupplierWithdrawalFixture)();
+
         supplierTestSignIn($this->supplier);
 
         $this->get(route('supplier.withdrawals.create'))
@@ -217,6 +226,8 @@ describe('withdrawals', function () {
     })->skip('D34: a storefront order is filled from the units the partner bought, so a website order line is no longer Supplier-sourced and accrues no Supplier payable. This test used a website order as its vehicle; it needs porting to a wholesale order (awaiting a decision).');
 
     it('requests a withdrawal, reserving the wallet, and the server refuses an amount above what is available', function () {
+        ($this->buildSupplierWithdrawalFixture)();
+
         supplierTestSignIn($this->supplier);
 
         $this->post(route('supplier.withdrawals.store'), [
@@ -236,6 +247,8 @@ describe('withdrawals', function () {
     })->skip('D34: a storefront order is filled from the units the partner bought, so a website order line is no longer Supplier-sourced and accrues no Supplier payable. This test used a website order as its vehicle; it needs porting to a wholesale order (awaiting a decision).');
 
     it('retries the same submission once, by idempotency key, rather than reserving twice', function () {
+        ($this->buildSupplierWithdrawalFixture)();
+
         supplierTestSignIn($this->supplier);
 
         $payload = [

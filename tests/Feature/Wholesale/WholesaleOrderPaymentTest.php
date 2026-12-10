@@ -33,6 +33,7 @@ use App\Domain\Inventory\Exceptions\InventoryRefused;
 use App\Domain\Inventory\Models\StockItem;
 use App\Domain\Inventory\Models\StockReservation;
 use App\Domain\Inventory\Models\Warehouse;
+use App\Domain\Inventory\PartnerStockReservations;
 use App\Domain\Inventory\ReservationWindows;
 use App\Domain\Inventory\StockEnforcement;
 use App\Domain\Inventory\StockLedger;
@@ -459,7 +460,7 @@ describe('placing the order (P4-9, P4-10)', function () {
         wholesaleOrderConfirm($this->karim);
 
         // The first line reserves; the second finds its stock gone.
-        app()->instance(StockReservations::class, new class(app(StockLedger::class), app(DistributedLock::class), app(ReservationWindows::class), app(DatabaseManager::class), app(SupplierStockReservations::class)) extends StockReservations
+        app()->instance(StockReservations::class, new class(app(StockLedger::class), app(DistributedLock::class), app(ReservationWindows::class), app(DatabaseManager::class), app(SupplierStockReservations::class), app(PartnerStockReservations::class)) extends StockReservations
         {
             public int $calls = 0;
 
@@ -493,7 +494,7 @@ describe('placing the order (P4-9, P4-10)', function () {
 
         app(StockEnforcement::class)->switchTo(false, $this->karim->owner, 'Partners must always be able to order.');
 
-        app()->instance(StockReservations::class, new class(app(StockLedger::class), app(DistributedLock::class), app(ReservationWindows::class), app(DatabaseManager::class), app(SupplierStockReservations::class)) extends StockReservations
+        app()->instance(StockReservations::class, new class(app(StockLedger::class), app(DistributedLock::class), app(ReservationWindows::class), app(DatabaseManager::class), app(SupplierStockReservations::class), app(PartnerStockReservations::class)) extends StockReservations
         {
             public int $calls = 0;
 
@@ -515,10 +516,15 @@ describe('placing the order (P4-9, P4-10)', function () {
     });
 
     it('is only for an account whose package includes wholesale', function () {
-        $fingerprint = wholesaleOrderFingerprint();
-        $this->package->features()->create(['feature' => PackageFeature::WholesaleEnabled->value, 'value' => '0']);
+        // A subscription keeps the terms it was taken on (§8.3), so the package is
+        // without wholesale before this account subscribes, not switched off after.
+        $package = wholesaleOrderPackage();
+        $package->features()->create(['feature' => PackageFeature::WholesaleEnabled->value, 'value' => '0']);
+        $account = wholesaleOrderAccount($package);
 
-        $this->post(route('wholesale.orders.store'), ['fingerprint' => $fingerprint])->assertForbidden();
+        // Such an account cannot even confirm a checkout, and the order route
+        // refuses it before looking at one.
+        $this->actingAs($account->owner)->post(route('wholesale.orders.store'), ['fingerprint' => str_repeat('f', 64)])->assertForbidden();
 
         expect(Order::query()->count())->toBe(0)
             ->and(StockReservation::query()->count())->toBe(0);
@@ -919,7 +925,9 @@ describe('a settled order whose stock is not there (P4-10)', function () {
         $page = $this->get(route('wholesale.orders.show', $order->public_id));
 
         $page->assertInertia(fn (Assert $page) => $page->where('order.status', 'on_hold'));
-        expect(json_encode($page->viewData('page')))->not->toContain('already released');
+        // The staff note itself, not just a phrase every page's shared translations also hold.
+        expect(json_encode($page->viewData('page')))->not->toContain((string) json_encode((string) $hold?->internal_note))
+            ->and(json_encode($page->viewData('page')))->not->toContain((string) $order->hold_reason);
     });
 
     it('finishes an order whose settlement recorded the money and stopped', function () {

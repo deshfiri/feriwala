@@ -88,7 +88,7 @@ class CustomerDirectory
             'email' => $row->email === null ? null : (string) $row->email,
             'store' => (string) $row->store_name,
             'orders_count' => (int) $row->orders_count,
-            'total_spent' => $row->total_spent === null ? null : Money::fromDecimal(number_format((float) $row->total_spent, 2, '.', ''), Currency::BDT)->jsonSerialize(),
+            'total_spent' => $row->total_spent === null ? null : Money::fromDecimal((string) $row->total_spent, Currency::BDT)->jsonSerialize(),
             'registered_at' => $row->registered_at === null ? null : CarbonImmutable::parse((string) $row->registered_at)->toIso8601String(),
             'last_order_at' => $row->last_order_at === null ? null : CarbonImmutable::parse((string) $row->last_order_at)->toIso8601String(),
             'href' => route('customers.show', [(string) $row->kind, (string) $row->public_id]),
@@ -132,7 +132,7 @@ class CustomerDirectory
             ->selectRaw("'website' as kind, c.public_id, c.name, c.mobile as phone, c.email")
             ->selectRaw("'website:' || w.public_id as store_key, w.name as store_name")
             ->selectRaw('(SELECT count(*) FROM orders o WHERE o.website_customer_id = c.id AND o.business_account_id = ?) as orders_count', [$account->id])
-            ->selectRaw("(SELECT COALESCE(sum(o.total), 0) FROM orders o WHERE o.website_customer_id = c.id AND o.business_account_id = ? AND o.stage NOT IN ('cancelled', 'returned')) as total_spent", [$account->id])
+            ->selectRaw("(SELECT COALESCE(sum(o.total), 0)::numeric(19,2) FROM orders o WHERE o.website_customer_id = c.id AND o.business_account_id = ? AND o.stage NOT IN ('cancelled', 'returned')) as total_spent", [$account->id])
             ->addSelect('c.registered_at')
             ->addSelect('c.last_order_at');
 

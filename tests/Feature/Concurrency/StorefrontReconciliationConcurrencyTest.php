@@ -130,6 +130,8 @@ it('creates one settlement and one credit when two processes reconcile the same 
         'line_number' => 1, 'sku' => 'RR-'.strtoupper(bin2hex(random_bytes(3))), 'product_name' => 'Race product', 'quantity' => 2, 'currency_code' => 'BDT',
         'unit_price' => $money('2600.00'), 'line_subtotal' => $money('5200.00'), 'discount' => $money('0.00'), 'tax' => $money('0.00'),
         'tax_included' => $money('0.00'), 'line_total' => $money('5200.00'), 'platform_retained_amount' => $money('5000.00'),
+        // The Partner's cost is the calculated wholesale price frozen at placement (D40), never the retained amount.
+        'calculated_wholesale_unit_price' => $money('2500.00'),
     ]);
     $at = CarbonImmutable::now()->subDays(3);
     foreach ([OrderDeliveryStatus::CourierAssigned, OrderDeliveryStatus::Shipped, OrderDeliveryStatus::OutForDelivery, OrderDeliveryStatus::Delivered] as $step) {

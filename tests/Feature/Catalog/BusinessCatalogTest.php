@@ -160,8 +160,10 @@ describe('two separate catalogues', function () {
                 ->where('product.sku', 'FW-POT')
                 ->where('product.quantity_pricing.0.min_quantity', 24)
                 ->where('product.quantity_pricing.0.unit_price.amount', '1800.00')
+                // Never the base cost. The selling guidance is shown: a Non-Conditional
+                // account declares each line's resale amount within it.
                 ->missing('product.base_cost')
-                ->missing('product.suggested_selling_price'),
+                ->has('product.suggested_selling_price'),
             );
 
         $this->actingAs($owner)->get(route('catalog.dropshipping.show', $this->pot->slug))->assertNotFound();

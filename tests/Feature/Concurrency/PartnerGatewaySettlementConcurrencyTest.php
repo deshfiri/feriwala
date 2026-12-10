@@ -15,6 +15,7 @@ use App\Domain\Order\Models\OrderProceedsSettlement;
 use App\Domain\Wallet\Models\LedgerEntry;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Event;
+use Illuminate\Support\Facades\Redis;
 
 /*
  * Real-process races for a payment made to a Partner's own gateway (D36): workers
@@ -30,6 +31,9 @@ use Illuminate\Support\Facades\Event;
 beforeEach(function () {
     config()->set('database.connections.partner_gateway_race', config('database.connections.pgsql'));
     config()->set('database.default', 'partner_gateway_race');
+    // The settlement's lock lives in the cache, which is per-process in tests:
+    // the workers must share one, as they do in production.
+    config()->set('cache.default', 'redis');
 
     partnerCheckoutWorld();
 
@@ -44,6 +48,8 @@ afterEach(function () {
     DB::statement('ALTER TABLE order_proceeds_settlements DISABLE TRIGGER order_proceeds_settlements_kept');
     DB::table('order_proceeds_settlements')->where('business_account_id', $this->account->id)->delete();
     DB::statement('ALTER TABLE order_proceeds_settlements ENABLE TRIGGER order_proceeds_settlements_kept');
+
+    config()->set('cache.default', 'array');
 });
 
 /**
@@ -52,6 +58,11 @@ afterEach(function () {
 function partnerGatewayRace(int $count, Closure $work): void
 {
     DB::purge('partner_gateway_race');
+
+    // A forked worker must not share the parent's Redis sockets (lock replies).
+    foreach (array_keys(array_diff_key((array) config('database.redis'), array_flip(['client', 'options', 'clusters']))) as $connection) {
+        Redis::purge((string) $connection);
+    }
 
     $startAt = microtime(true) + 0.3;
     $pids = [];

@@ -27,17 +27,29 @@ use App\Http\Controllers\Admin\CategoryController;
 use App\Http\Controllers\Admin\ProductAttributeController;
 use App\Http\Controllers\Admin\ProductBulkController;
 use App\Http\Controllers\Admin\ProductChannelController;
+use App\Http\Controllers\Admin\ProductContentController;
 use App\Http\Controllers\Admin\ProductController;
 use App\Http\Controllers\Admin\ProductEligibilityController;
 use App\Http\Controllers\Admin\ProductMediaController;
 use App\Http\Controllers\Admin\ProductMerchandisingController;
 use App\Http\Controllers\Admin\ProductPriceTierController;
 use App\Http\Controllers\Admin\ProductStatusController;
+use App\Http\Controllers\Admin\ProductTrashController;
 use App\Http\Controllers\Admin\ProductVariantController;
+use App\Http\Controllers\Admin\SourcingGroupController;
+use App\Http\Controllers\Admin\SupportSettingsController;
+use App\Http\Controllers\Admin\WebsiteHomeController as AdminWebsiteHomeController;
+use App\Http\Controllers\Admin\WebsiteProductController as AdminWebsiteProductController;
+use App\Http\Controllers\Api\Mobile\V1\Websites\WebsiteProductController as MobileWebsiteProductController;
 use App\Http\Controllers\Api\Storefront\V1\CheckoutController as StorefrontCheckoutController;
 use App\Http\Controllers\Api\Storefront\V1\CustomerController as StorefrontCustomerController;
+use App\Http\Controllers\Api\Storefront\V1\MessageController as StorefrontMessageController;
 use App\Http\Controllers\Api\Storefront\V1\OrderController as StorefrontOrderController;
 use App\Http\Controllers\Api\Storefront\V1\ReturnController as StorefrontReturnController;
+use App\Http\Controllers\Api\Storefront\V1\TrackingController as StorefrontTrackingController;
+use App\Http\Controllers\Api\Storefront\V1\UpdateController as StorefrontUpdateController;
+use App\Http\Controllers\Api\StoreReleaseController;
+use App\Http\Controllers\Erp\WebsiteHomeController;
 use App\Http\Controllers\Erp\WebsiteProductController;
 use App\Models\User;
 use App\Support\Money\Currency;
@@ -84,6 +96,9 @@ function catalogueApiControllers(): array
         ProductAttributeController::class,
         CategoryController::class,
         BrandController::class,
+        // Trash, restore and permanent deletion, and the product's content library.
+        ProductTrashController::class,
+        ProductContentController::class,
     ];
 }
 
@@ -105,7 +120,40 @@ function catalogueApiWebsiteCopyRoutes(): array
         'websites.products.update' => WebsiteProductController::class,
         'websites.products.publication.update' => WebsiteProductController::class,
         'websites.products.destroy' => WebsiteProductController::class,
-        // A website category's tile picture: the shop's own file, never the catalogue's.
+        // The labels a shop puts on its own selection on its home page.
+        'websites.products.labels.update' => WebsiteHomeController::class,
+        // The same selections, arranged by Banij staff for a partner's shop.
+        'admin.websites.products.store' => AdminWebsiteProductController::class,
+        'admin.websites.products.update' => AdminWebsiteProductController::class,
+        'admin.websites.products.publication.update' => AdminWebsiteProductController::class,
+        'admin.websites.products.destroy' => AdminWebsiteProductController::class,
+        'admin.websites.products.labels.update' => AdminWebsiteHomeController::class,
+        // And by the partner from the mobile app.
+        'mobile.v1.websites.products.store' => MobileWebsiteProductController::class,
+        'mobile.v1.websites.products.update' => MobileWebsiteProductController::class,
+        'mobile.v1.websites.products.publication.update' => MobileWebsiteProductController::class,
+        'mobile.v1.websites.products.destroy' => MobileWebsiteProductController::class,
+    ];
+}
+
+/**
+ * Routes whose addresses say "products", "categories" or sit under api/, but
+ * which write nothing of the catalogue: named one by one with their controller.
+ *
+ * @return array<string, class-string>
+ */
+function catalogueApiOtherWriteRoutes(): array
+{
+    return [
+        // A sourcing group's membership: which products share a supply, never the products.
+        'admin.sourcing-groups.products.store' => SourcingGroupController::class,
+        'admin.sourcing-groups.products.destroy' => SourcingGroupController::class,
+        // Support ticket categories, not product categories.
+        'admin.support.settings.categories.update' => SupportSettingsController::class,
+        // A storefront app's own release package, uploaded for shops to update to.
+        'store-releases.store' => StoreReleaseController::class,
+        'store-releases.chunk' => StoreReleaseController::class,
+        'store-releases.complete' => StoreReleaseController::class,
     ];
 }
 
@@ -135,6 +183,13 @@ function catalogueApiStorefrontWriteRoutes(): array
         'storefront.v1.orders.return-requests.store' => StorefrontReturnController::class,
         'storefront.v1.customers.store' => StorefrontCustomerController::class,
         'storefront.v1.customers.update' => StorefrontCustomerController::class,
+        'storefront.v1.customers.verification-codes' => StorefrontCustomerController::class,
+        'storefront.v1.customers.verification-codes.check' => StorefrontCustomerController::class,
+        // A customer's message to the shop, the shop's visit tracking, and its update report.
+        'storefront.v1.messages.store' => StorefrontMessageController::class,
+        'storefront.v1.tracking.events' => StorefrontTrackingController::class,
+        'storefront.v1.tracking.feeds' => StorefrontTrackingController::class,
+        'storefront.v1.updates.report' => StorefrontUpdateController::class,
     ];
 }
 
@@ -200,6 +255,8 @@ function catalogueApiFixtures(): array
         'attribute' => $attribute->public_id,
         'value' => $value->public_id,
         'channel' => 'wholesale',
+        // A content-library entry: every caller here is refused before it is looked up.
+        'content' => '01JCATALOGUECONTENTPLACEHO',
     ];
 }
 
@@ -311,8 +368,12 @@ describe('no way into the catalogue except the administration', function () {
 
         $elsewhere = collect(Route::getRoutes()->getRoutes())
             ->reject(fn (RoutingRoute $route) => in_array($route->getControllerClass(), $catalogueControllers, true))
-            ->reject(fn (RoutingRoute $route) => ! str_starts_with($route->uri(), 'api/')
-                && (catalogueApiWebsiteCopyRoutes()[(string) $route->getName()] ?? null) === $route->getControllerClass())
+            ->reject(fn (RoutingRoute $route) => (catalogueApiWebsiteCopyRoutes()[(string) $route->getName()] ?? null) === $route->getControllerClass())
+            ->reject(fn (RoutingRoute $route) => (catalogueApiOtherWriteRoutes()[(string) $route->getName()] ?? null) === $route->getControllerClass())
+            // The partner's mobile app (its own account, orders, shops and wallet): none of
+            // its writes addresses the catalogue; one that does is still caught below.
+            ->reject(fn (RoutingRoute $route) => str_starts_with($route->uri(), 'api/mobile/v1/')
+                && preg_match('/(^|\/)(catalog|catalogue|products?|categories|brands|attributes|variants)(\/|$)/', $route->uri()) !== 1)
             // The storefront's own writes, by name and controller: orders and
             // customers, never the catalogue (contract §6.1, §6.2).
             ->reject(fn (RoutingRoute $route) => (catalogueApiStorefrontWriteRoutes()[(string) $route->getName()] ?? null) === $route->getControllerClass())

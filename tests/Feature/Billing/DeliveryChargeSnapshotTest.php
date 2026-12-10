@@ -7,6 +7,7 @@ use App\Domain\Billing\Models\DeliveryChargeRule;
 use App\Domain\Catalog\Data\ProductLogistics;
 use App\Domain\Courier\Actions\CreateShipmentFromAllocations;
 use App\Domain\Courier\Enums\CourierProviderCode;
+use App\Domain\Order\Enums\OrderFulfillmentStatus;
 use App\Domain\Order\Models\Order;
 use App\Support\Money\Currency;
 use App\Support\Money\Money;
@@ -59,7 +60,8 @@ it('freezes the exact calculation breakdown into the shipment, immune to a later
 
     expect($calculation->finalCharge->toDecimal())->toBe('60.00');
 
-    $order = Order::factory()->create();
+    // Confirmed and being processed: a courier is booked only from there (D50).
+    $order = Order::factory()->create(['fulfillment_status' => OrderFulfillmentStatus::Processing]);
 
     $shipment = app(CreateShipmentFromAllocations::class)->handle(
         $order,
@@ -101,7 +103,8 @@ it('freezes the exact calculation breakdown into the shipment, immune to a later
 });
 
 it('refuses to update a shipment\'s locked delivery charge columns directly', function () {
-    $order = Order::factory()->create();
+    // Confirmed and being processed: a courier is booked only from there (D50).
+    $order = Order::factory()->create(['fulfillment_status' => OrderFulfillmentStatus::Processing]);
 
     $shipment = app(CreateShipmentFromAllocations::class)->handle(
         $order,
