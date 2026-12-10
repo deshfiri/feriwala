@@ -82,19 +82,21 @@ class ReceiptController extends Controller
     }
 
     /**
-     * The same receipt as an A4 PDF, for the customer's own records.
+     * The same receipt as a PDF: downloaded, or with `?inline=1` opened in the
+     * browser's own viewer for printing.
      */
     public function download(Request $request, string $payment): DownloadResponse
     {
         $account = $this->businessAccountFor($request);
         [$record, $receipt] = $this->find($account, $payment);
 
-        return $this->pdf->download(
-            // Built again inside the PDF's English locale, so labels such as
-            // the payment's purpose come out in English too.
-            fn () => $this->document->receipt(PaymentReceipt::forPayment($record) ?? $receipt, $account, embedLogo: true),
-            $receipt->number,
-        );
+        // Built again inside the PDF's English locale, so labels such as the
+        // payment's purpose come out in English too.
+        $document = fn () => $this->document->receipt(PaymentReceipt::forPayment($record) ?? $receipt, $account, embedLogo: true);
+
+        return $request->boolean('inline')
+            ? $this->pdf->inline($document, $receipt->number)
+            : $this->pdf->download($document, $receipt->number);
     }
 
     /**
