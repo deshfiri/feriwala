@@ -2,12 +2,17 @@
 
 namespace App\Domain\Order\Queries;
 
+use App\Domain\Order\Actions\RequestUndeliveredRefund;
+use App\Domain\Order\Actions\ResendUndeliveredOrder;
+use App\Domain\Order\DeliveryAttemptLimit;
 use App\Domain\Order\Enums\ChargeResponsibility;
 use App\Domain\Order\Enums\DeliveryOutcome;
 use App\Domain\Order\Enums\OrderDeliveryStatus;
 use App\Domain\Order\Models\Order;
 use App\Domain\Order\Models\OrderDeliveryCharge;
 use App\Domain\Order\Models\OrderDeliveryOutcome;
+use App\Domain\Order\Models\OrderRedelivery;
+use App\Domain\Order\Models\OrderUndeliveredRefund;
 use App\Domain\Order\ReturnChargeRate;
 use App\Models\User;
 use Illuminate\Support\Facades\Gate;
@@ -19,7 +24,13 @@ use Illuminate\Support\Facades\Gate;
  */
 class OrderDeliveryPanel
 {
-    public function __construct(protected ReturnChargeRate $rate) {}
+    public function __construct(
+        protected ReturnChargeRate $rate,
+        protected DeliveryAttemptLimit $limit,
+        protected ResendUndeliveredOrder $resend,
+        protected RequestUndeliveredRefund $refund,
+        protected DeliveryOutcomeSettlement $settlement,
+    ) {}
 
     /**
      * @return array<string, mixed>
@@ -78,6 +89,60 @@ class OrderDeliveryPanel
                 'is_reversal' => $charge->isReversal(),
                 'posted_at' => $charge->posted_at->toIso8601String(),
                 'settled_at' => $charge->settled_at?->toIso8601String(),
+            ])->values()->all(),
+            'undelivered' => $this->undelivered($order, $actor, $withControls, $online),
+        ];
+    }
+
+    /**
+     * An order that did not reach its customer (D56): which attempt it is on,
+     * whether it can be sent again or refunded, and what happened so far. Null
+     * for an order with nothing undelivered about it.
+     *
+     * @return array<string, mixed>|null
+     */
+    protected function undelivered(Order $order, ?User $actor, bool $withControls, bool $online): ?array
+    {
+        $resends = OrderRedelivery::query()->where('order_id', $order->id)->with('actor:id,name')->orderBy('attempt')->get();
+        $refund = OrderUndeliveredRefund::query()->where('order_id', $order->id)->latest('id')->first();
+        $stuck = in_array($order->delivery_status, [...RequestUndeliveredRefund::UNDELIVERED, OrderDeliveryStatus::Refunded], true)
+            && ! $this->settlement->wasDelivered($order);
+
+        if (! $stuck && $resends->isEmpty() && $refund === null) {
+            return null;
+        }
+
+        $allowed = $withControls && $actor !== null && Gate::forUser($actor)->allows('transition', $order);
+        $resendRefusal = $this->resend->refusal($order);
+        $refundRefusal = $online ? $this->refund->refusal($order) : null;
+        $refundAmount = $online && $refundRefusal === null && $order->payment !== null
+            ? $this->refund->amount($order, $order->payment)
+            : null;
+
+        return [
+            'attempt' => OrderRedelivery::currentAttempt($order),
+            'limit' => $this->limit->attempts(),
+            'can_resend' => $allowed && $resendRefusal === null,
+            'resend_refusal' => $stuck ? $resendRefusal : null,
+            'suggested_charge' => ($online ? $order->delivery : $order->delivery->minus($order->delivery))->toDecimal(),
+            'can_refund' => $allowed && $online && $refundRefusal === null && $refundAmount?->isPositive() === true,
+            'refund_amount' => $refundAmount?->jsonSerialize(),
+            'refund' => $refund === null ? null : [
+                'status' => $refund->status->value,
+                'status_label' => $refund->status->label(),
+                'tone' => $refund->status->tone(),
+                'amount' => $refund->amount->jsonSerialize(),
+                'reason' => $refund->reason,
+                'requested_at' => $refund->created_at->toIso8601String(),
+            ],
+            'resends' => $resends->map(fn (OrderRedelivery $resend) => [
+                'id' => $resend->public_id,
+                'attempt' => $resend->attempt,
+                'charge' => $resend->charge_amount->jsonSerialize(),
+                'responsibility_label' => $resend->responsibility?->label(),
+                'reason' => $resend->reason,
+                'by' => $resend->actor?->name,
+                'at' => $resend->created_at->toIso8601String(),
             ])->values()->all(),
         ];
     }

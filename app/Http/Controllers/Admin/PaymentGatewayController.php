@@ -12,6 +12,7 @@ use App\Domain\Billing\PaymentGatewayFee;
 use App\Domain\Billing\Policies\BillingSettingsPolicy;
 use App\Domain\Billing\Queries\GatewayPaymentTotals;
 use App\Domain\Billing\StorefrontPaymentHub;
+use App\Domain\Order\DeliveryAttemptLimit;
 use App\Domain\Order\ReturnChargeRate;
 use App\Http\Controllers\Controller;
 use App\Integrations\Payment\Contracts\TestsConnection;
@@ -110,6 +111,11 @@ class PaymentGatewayController extends Controller
             'return_charge' => [
                 'percent' => app(ReturnChargeRate::class)->percent(),
                 'max' => ReturnChargeRate::MAX_PERCENT,
+            ],
+            // How many delivery attempts an order gets (D56).
+            'delivery_attempts' => [
+                'attempts' => app(DeliveryAttemptLimit::class)->attempts(),
+                'max' => DeliveryAttemptLimit::CEILING,
             ],
             'can' => ['manage' => BillingSettingsPolicy::canManageGateways($actor)],
         ]);
