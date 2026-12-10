@@ -57,7 +57,7 @@ type Props = {
     categories: Category[];
     agents: SupportOption[];
     relatedKinds: string[];
-    notifications: {
+    partner_notifications: {
         sms: boolean;
         sms_provider_enabled: boolean;
         sms_event_enabled: boolean;
@@ -79,7 +79,7 @@ export default function SupportSettings({
     categories,
     agents,
     relatedKinds,
-    notifications,
+    partner_notifications: notifications,
     signatures,
 }: Props) {
     const { t } = useTranslation();
