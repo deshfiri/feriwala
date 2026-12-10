@@ -21,6 +21,7 @@ return [
         'support.ticket.partner_replied' => ['title' => 'Partner replied', 'description' => 'There is a new reply on a support ticket.'],
         'support.ticket.agent_replied' => ['title' => 'Banij support replied', 'description' => 'There is a new reply on your support ticket.'],
         'support.ticket.awaiting_reply' => ['title' => 'Support needs your reply', 'description' => 'Banij support asked for more information on your ticket.'],
+        'support.ticket.in_progress' => ['title' => 'Support is working on your ticket', 'description' => 'Banij support started work on your ticket.'],
         'support.ticket.resolved' => ['title' => 'Support ticket resolved', 'description' => 'Your ticket was resolved. Reopen it if the problem is not fixed.'],
         'support.ticket.closed' => ['title' => 'Support ticket closed', 'description' => 'Your support ticket was closed.'],
         'support.ticket.closed_by_partner' => ['title' => 'Support ticket closed', 'description' => 'The support ticket was closed.'],
