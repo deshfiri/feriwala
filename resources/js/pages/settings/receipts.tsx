@@ -1,13 +1,13 @@
 import { Head, Link } from '@inertiajs/react';
-import { Download } from 'lucide-react';
 import EmptyState from '@/components/states/empty-state';
 import Heading from '@/components/heading';
 import MoneyAmount from '@/components/money-amount';
 import StatusPill from '@/components/status-pill';
-import { Button } from '@/components/ui/button';
+import { DocumentActions } from '@/components/billing-document';
 import { useTranslation } from '@/hooks/use-translation';
 import {
     pdf as receiptPdf,
+    print as receiptPrint,
     show as receiptShow,
 } from '@/routes/subscription/receipts';
 import type { Money } from '@/lib/money';
@@ -68,10 +68,11 @@ export default function Receipts({ receipts }: Props) {
                             >
                                 <Link
                                     href={receiptShow(receipt.id)}
+                                    aria-label={`${t('package.document.view')} ${receipt.number}`}
                                     className="flex min-w-0 flex-1 flex-wrap items-center justify-between gap-3 px-4 py-3"
                                 >
                                     <div className="min-w-0 space-y-0.5">
-                                        <p className="font-mono text-xs">
+                                        <p className="text-sm font-medium">
                                             {receipt.number}
                                         </p>
                                         <p className="text-muted-foreground text-sm">
@@ -108,23 +109,16 @@ export default function Receipts({ receipts }: Props) {
                                     </div>
                                 </Link>
 
-                                <Button
-                                    asChild
-                                    variant="outline"
-                                    size="icon"
-                                    className="size-8 shrink-0"
-                                >
-                                    <a
-                                        href={receiptPdf(receipt.id).url}
-                                        download
-                                        aria-label={`${t('package.document.download_pdf')} ${receipt.number}`}
-                                        title={t(
-                                            'package.document.download_pdf',
-                                        )}
-                                    >
-                                        <Download aria-hidden="true" />
-                                    </a>
-                                </Button>
+                                <DocumentActions
+                                    compact
+
+                                    printUrl={receiptPrint.url(receipt.id, {
+                                        query: { autoprint: 1 },
+                                    })}
+                                    pdfUrl={receiptPdf(receipt.id).url}
+
+                                    number={receipt.number}
+                                />
                             </li>
                         ))}
                     </ul>

@@ -118,6 +118,85 @@ describe('the invoice', function () {
             ->and(substr((string) $response->getContent(), 0, 5))->toBe('%PDF-');
     });
 
+    it('is a real PDF on US Letter paper', function () {
+        $invoice = billingDocumentInvoice();
+
+        $bytes = (string) $this->actingAs($this->owner)
+            ->get(route('subscription.invoices.pdf', $invoice->public_id))
+            ->getContent();
+
+        expect($bytes)->toStartWith('%PDF-')
+            ->toMatch('#/MediaBox \[0\.0+ 0\.0+ 612\.0+ 792\.0+\]#');
+    });
+
+    it('is always a file to keep: printing has its own page', function () {
+        $invoice = billingDocumentInvoice();
+
+        $response = $this->actingAs($this->owner)
+            ->get(route('subscription.invoices.pdf', ['invoice' => $invoice->public_id, 'inline' => 1]))
+            ->assertOk()
+            ->assertHeader('content-type', 'application/pdf');
+
+        expect($response->headers->get('content-disposition'))->toStartWith('attachment;');
+    });
+
+    it('is a download, never kept by a shared cache', function () {
+        $invoice = billingDocumentInvoice();
+
+        $response = $this->actingAs($this->owner)
+            ->get(route('subscription.invoices.pdf', $invoice->public_id));
+
+        expect($response->headers->get('content-disposition'))->toStartWith('attachment;')
+            ->and($response->headers->get('cache-control'))->toContain('no-store')
+            ->and($response->headers->get('x-content-type-options'))->toBe('nosniff');
+    });
+
+    it('runs onto more pages, numbered, when it has many lines', function () {
+        $invoice = billingDocumentInvoice()->load(['lines', 'payment.taxLines', 'payment.payable']);
+        $detail = app(InvoicePayload::class)->detail($invoice, $this->account);
+        $detail['lines'] = array_fill(0, 80, $detail['lines'][0]);
+
+        $bytes = app(BillingPdf::class)->render(fn () => app(BillingDocument::class)->invoice($detail, $this->account));
+
+        expect(preg_match_all('#/Type /Page\b#', $bytes))->toBeGreaterThan(1);
+    });
+
+    it('fits thirty lines on a single page', function () {
+        $invoice = billingDocumentInvoice()->load(['lines', 'payment.taxLines', 'payment.payable']);
+        $detail = app(InvoicePayload::class)->detail($invoice, $this->account);
+        $detail['lines'] = array_fill(0, 30, $detail['lines'][0]);
+
+        $bytes = app(BillingPdf::class)->render(fn () => app(BillingDocument::class)->invoice($detail, $this->account, embedLogo: true));
+
+        expect(preg_match_all('#/Type /Page\b#', $bytes))->toBe(1);
+    });
+
+    it('prints and downloads on a server without PHP\'s GD extension', function () {
+        // The PDF engine needs GD for a PNG logo; without it the logo comes from a JPEG.
+        app()->instance(BillingPdf::class, new class extends BillingPdf
+        {
+            protected function hasGd(): bool
+            {
+                return false;
+            }
+        });
+        $invoice = billingDocumentInvoice();
+
+        $this->actingAs($this->owner)
+            ->get(route('subscription.invoices.pdf', $invoice->public_id))
+            ->assertOk()
+            ->assertHeader('content-type', 'application/pdf');
+
+        $html = app(BillingPdf::class)->html(fn () => app(BillingDocument::class)->invoice(
+            app(InvoicePayload::class)->detail($invoice->load(['lines', 'payment.taxLines', 'payment.payable']), $this->account),
+            $this->account,
+            embedLogo: true,
+        ));
+
+        expect($html)->toContain('src="data:image/jpeg;base64,')
+            ->not->toContain('data:image/png');
+    });
+
     it('prints the company, the customer, the lines and the totals', function () {
         $invoice = billingDocumentInvoice()->load(['lines', 'payment.taxLines', 'payment.payable']);
 
@@ -129,11 +208,13 @@ describe('the invoice', function () {
         expect($html)
             ->toContain('Winter Technologies Limited')
             ->toContain('Trading as Banij')
-            ->toContain('VAT BIN: 004567891-0101')
+            ->toContain('VAT BIN 004567891-0101')
             ->toContain('TRAD/DNCC/012345/2026')
             ->toContain(e($this->account->name))
             ->toContain('Growth package renewal')
-            ->toContain('৳4,600.00')
+            ->toContain('4,600.00')
+            ->toContain('Four Thousand Six Hundred Taka Only')
+            ->toContain('Amount (BDT)')
             ->toContain('Payment is due on receipt.')
             ->toContain('computer-generated');
     });
@@ -189,7 +270,7 @@ describe('the receipt', function () {
 
         expect($document['lines'])->toHaveCount(1)
             ->and($document['lines'][0]['label'])->toBe(PaymentPurpose::WalletTopUp->label())
-            ->and($document['lines'][0]['value'])->toBe('৳2,500.00');
+            ->and($document['lines'][0]['value'])->toBe('2,500.00');
     });
 
     it('marks a sandbox payment as a test on every page', function () {
@@ -213,9 +294,85 @@ describe('the receipt', function () {
             $this->account,
         ));
 
-        expect($html)->toContain('PAYMENT RECEIPT')
+        expect($html)->toContain('Payment receipt')
             ->toContain('Amount received')
             ->toContain('SSLCommerz')
             ->and(App::getLocale())->toBe('bn');
+    });
+});
+
+describe('printing', function () {
+    it('opens the invoice on a print page, as an order\'s invoice prints', function () {
+        $invoice = billingDocumentInvoice();
+
+        $response = $this->actingAs($this->owner)
+            ->get(route('subscription.invoices.print', $invoice->public_id))
+            ->assertOk()
+            ->assertHeader('content-type', 'text/html; charset=UTF-8')
+            ->assertSee('data-print-panel', false)
+            ->assertSee($invoice->number)
+            ->assertSee('Four Thousand Six Hundred Taka Only')
+            ->assertSee(route('subscription.invoices.pdf', $invoice->public_id), false)
+            // Only when asked: the panel's own Print button prints otherwise.
+            ->assertDontSee('window.print(); });', false);
+
+        expect($response->headers->get('cache-control'))->toContain('no-store')
+            ->and($response->headers->get('content-security-policy'))->toContain("default-src 'none'");
+    });
+
+    it('opens the print dialog at once when asked to', function () {
+        $invoice = billingDocumentInvoice();
+
+        $this->actingAs($this->owner)
+            ->get(route('subscription.invoices.print', [$invoice->public_id, 'autoprint' => 1]))
+            ->assertOk()
+            ->assertSee('window.print(); });', false);
+    });
+
+    it('prints on US Letter, or on A4 when chosen', function () {
+        $invoice = billingDocumentInvoice();
+
+        $this->actingAs($this->owner)
+            ->get(route('subscription.invoices.print', $invoice->public_id))
+            ->assertSee('@page { size: letter;', false);
+
+        $this->actingAs($this->owner)
+            ->get(route('subscription.invoices.print', [$invoice->public_id, 'size' => 'a4']))
+            ->assertSee('@page { size: A4;', false);
+
+        $this->actingAs($this->owner)
+            ->get(route('subscription.invoices.print', [$invoice->public_id, 'size' => 'tabloid']))
+            ->assertSee('@page { size: letter;', false);
+    });
+
+    it('opens the receipt on a print page too', function () {
+        $payment = billingDocumentPayment();
+
+        $this->actingAs($this->owner)
+            ->get(route('subscription.receipts.print', [$payment->public_id, 'autoprint' => 1]))
+            ->assertOk()
+            ->assertSee('data-print-panel', false)
+            ->assertSee(PaymentReceipt::numberFor($payment))
+            ->assertSee(route('subscription.receipts.pdf', $payment->public_id), false);
+    });
+
+    it('keeps the paper in English when the reader uses Bangla, as the PDF does', function () {
+        $this->owner->forceFill(['locale' => 'bn'])->save();
+        $invoice = billingDocumentInvoice();
+
+        $this->actingAs($this->owner)
+            ->get(route('subscription.invoices.print', $invoice->public_id))
+            ->assertOk()
+            ->assertSee('Amount in words')
+            ->assertSee('বন্ধ করুন');
+    });
+
+    it('is never another account\'s to print', function () {
+        $invoice = billingDocumentInvoice();
+        $payment = billingDocumentPayment();
+        $stranger = testBusinessAccount(AccountStatus::Active)->owner;
+
+        $this->actingAs($stranger)->get(route('subscription.invoices.print', $invoice->public_id))->assertNotFound();
+        $this->actingAs($stranger)->get(route('subscription.receipts.print', $payment->public_id))->assertNotFound();
     });
 });

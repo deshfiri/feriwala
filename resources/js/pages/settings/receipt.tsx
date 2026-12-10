@@ -1,7 +1,8 @@
 import { Head, Link } from '@inertiajs/react';
-import { ArrowLeft, Download } from 'lucide-react';
+import { ArrowLeft } from 'lucide-react';
 import {
     BillingDocument,
+    DocumentActions,
     type BillingDocumentData,
 } from '@/components/billing-document';
 import { Button } from '@/components/ui/button';
@@ -9,6 +10,7 @@ import { useTranslation } from '@/hooks/use-translation';
 import {
     index as receiptIndex,
     pdf as receiptPdf,
+    print as receiptPrint,
 } from '@/routes/subscription/receipts';
 import type { Money } from '@/lib/money';
 
@@ -68,13 +70,13 @@ export default function Receipt({ receipt, document }: Props) {
                         </Link>
                     </Button>
 
-                    <Button asChild size="sm">
-                        {/* A file download, not a page visit. */}
-                        <a href={receiptPdf(receipt.id).url} download>
-                            <Download aria-hidden="true" />
-                            {t('package.document.download_pdf')}
-                        </a>
-                    </Button>
+                    <DocumentActions
+                        printUrl={receiptPrint.url(receipt.id, {
+                            query: { autoprint: 1 },
+                        })}
+                        pdfUrl={receiptPdf(receipt.id).url}
+                        number={receipt.number}
+                    />
                 </div>
 
                 {/*
