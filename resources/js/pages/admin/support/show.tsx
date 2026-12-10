@@ -1,4 +1,5 @@
 import { Form, Head } from '@inertiajs/react';
+import { Mail, MessageSquareText } from 'lucide-react';
 import { useState } from 'react';
 import DetailList, { DetailItem } from '@/components/detail-list';
 import InputError from '@/components/input-error';
@@ -49,6 +50,23 @@ type Props = {
     };
     can: { reply: boolean; edit: boolean; assign: boolean };
     limits: SupportLimits;
+    deliveries: Delivery[];
+};
+
+type Delivery = {
+    id: string;
+    channel: 'mail' | 'sms';
+    channel_label: string;
+    kind: string;
+    recipient_name: string | null;
+    recipient: string | null;
+    agent: string | null;
+    status: string;
+    status_label: string;
+    tone: StatusTone;
+    attempts: number;
+    error: string | null;
+    at: string;
 };
 
 /**
@@ -63,6 +81,7 @@ export default function AdminSupportShow({
     options,
     can,
     limits,
+    deliveries,
 }: Props) {
     const { t, locale } = useTranslation();
     const [internal, setInternal] = useState(false);
@@ -216,6 +235,84 @@ export default function AdminSupportShow({
                                 />
                             </SectionCard>
                         )}
+
+                        <SectionCard
+                            title={t('support.deliveries.title')}
+                            description={t('support.deliveries.help')}
+                            contentClassName="p-0"
+                        >
+                            {deliveries.length === 0 ? (
+                                <p className="text-muted-foreground px-5 py-4 text-sm">
+                                    {t('support.deliveries.empty')}
+                                </p>
+                            ) : (
+                                <ul className="divide-y">
+                                    {deliveries.map((delivery) => (
+                                        <li
+                                            key={delivery.id}
+                                            className="flex items-start gap-3 px-5 py-3"
+                                        >
+                                            <span
+                                                className="text-muted-foreground mt-0.5"
+                                                title={delivery.channel_label}
+                                            >
+                                                {delivery.channel === 'mail' ? (
+                                                    <Mail
+                                                        className="size-4"
+                                                        aria-label={
+                                                            delivery.channel_label
+                                                        }
+                                                    />
+                                                ) : (
+                                                    <MessageSquareText
+                                                        className="size-4"
+                                                        aria-label={
+                                                            delivery.channel_label
+                                                        }
+                                                    />
+                                                )}
+                                            </span>
+                                            <div className="grid min-w-0 flex-1 gap-0.5">
+                                                <p className="text-sm font-medium">
+                                                    {delivery.kind}
+                                                    <span className="text-muted-foreground font-normal">
+                                                        {' · '}
+                                                        {delivery.recipient_name ??
+                                                            '—'}
+                                                    </span>
+                                                </p>
+                                                <p className="text-muted-foreground truncate text-xs">
+                                                    {[
+                                                        delivery.recipient,
+                                                        when(delivery.at),
+                                                        delivery.agent,
+                                                        delivery.attempts > 1
+                                                            ? t(
+                                                                  'support.deliveries.attempts_n',
+                                                                  {
+                                                                      count: delivery.attempts,
+                                                                  },
+                                                              )
+                                                            : null,
+                                                    ]
+                                                        .filter(Boolean)
+                                                        .join(' · ')}
+                                                </p>
+                                                {delivery.error && (
+                                                    <p className="text-destructive text-xs">
+                                                        {delivery.error}
+                                                    </p>
+                                                )}
+                                            </div>
+                                            <StatusPill
+                                                tone={delivery.tone}
+                                                label={delivery.status_label}
+                                            />
+                                        </li>
+                                    ))}
+                                </ul>
+                            )}
+                        </SectionCard>
                     </div>
 
                     <aside className="grid content-start gap-6">

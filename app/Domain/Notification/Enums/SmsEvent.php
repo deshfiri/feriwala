@@ -37,6 +37,9 @@ enum SmsEvent: string
     /** An update Banij sends its partners from Admin → Partner updates. */
     case PartnerAnnouncement = 'partner_announcement';
 
+    /** A partner's support ticket was answered or changed — only while switched on under Admin → Support → Settings. */
+    case SupportTicketUpdate = 'support_ticket_update';
+
     /**
      * Whether this event carries a one-time code somebody has to type in —
      * switching it off blocks the flow that waits for the code.

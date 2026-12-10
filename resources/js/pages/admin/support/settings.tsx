@@ -1,11 +1,22 @@
-import { Form, Head } from '@inertiajs/react';
+import { Form, Head, router } from '@inertiajs/react';
+import { Mail, MessageSquareText, PenLine } from 'lucide-react';
+import { useState } from 'react';
 import InputError from '@/components/input-error';
 import NativeSelect from '@/components/forms/native-select';
+import Textarea from '@/components/forms/textarea';
 import PageContainer from '@/components/page-container';
 import PageHeader from '@/components/page-header';
 import SectionCard from '@/components/section-card';
 import StatusPill from '@/components/status-pill';
 import MemberPicker from '@/components/support/member-picker';
+import SignatureForm, {
+    SignaturePreview,
+} from '@/components/support/signature-form';
+import type {
+    SignatureParts,
+    SignatureProfile,
+} from '@/components/support/signature-form';
+import ToggleSwitch from '@/components/toggle-switch';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
@@ -32,11 +43,30 @@ type Category = {
     is_active: boolean;
 };
 
+type AgentSignature = {
+    id: string;
+    name: string;
+    email: string;
+    role: string | null;
+    profile: SignatureProfile;
+    preview: string;
+};
+
 type Props = {
     departments: Department[];
     categories: Category[];
     agents: SupportOption[];
     relatedKinds: string[];
+    notifications: {
+        sms: boolean;
+        sms_provider_enabled: boolean;
+        sms_event_enabled: boolean;
+    };
+    signatures: SignatureParts & {
+        stored_company: string;
+        built_in: string;
+        agents: AgentSignature[];
+    };
 };
 
 /**
@@ -49,8 +79,24 @@ export default function SupportSettings({
     categories,
     agents,
     relatedKinds,
+    notifications,
+    signatures,
 }: Props) {
     const { t } = useTranslation();
+    const [savingSms, setSavingSms] = useState(false);
+    const [editing, setEditing] = useState<string | null>(null);
+
+    const toggleSms = (sms: boolean) => {
+        setSavingSms(true);
+        router.put(
+            SupportSettingsController.updateNotifications.url(),
+            { sms },
+            {
+                preserveScroll: true,
+                onFinish: () => setSavingSms(false),
+            },
+        );
+    };
 
     return (
         <>
@@ -65,6 +111,205 @@ export default function SupportSettings({
                         label: t('support.back_queue'),
                     }}
                 />
+
+                <SectionCard
+                    title={t('support.notifications.title')}
+                    description={t('support.notifications.help')}
+                >
+                    <ul className="divide-y rounded-lg border">
+                        <li className="flex items-start gap-4 p-4">
+                            <span className="bg-brand/10 text-brand mt-0.5 rounded-md p-2">
+                                <Mail className="size-4" aria-hidden />
+                            </span>
+                            <div className="grid flex-1 gap-1">
+                                <p className="text-sm font-medium">
+                                    {t('support.notifications.email')}
+                                </p>
+                                <p className="text-muted-foreground text-xs">
+                                    {t('support.notifications.email_help')}
+                                </p>
+                            </div>
+                            <StatusPill
+                                tone="success"
+                                label={t('support.notifications.always_on')}
+                            />
+                        </li>
+                        <li className="flex items-start gap-4 p-4">
+                            <span className="bg-brand/10 text-brand mt-0.5 rounded-md p-2">
+                                <MessageSquareText
+                                    className="size-4"
+                                    aria-hidden
+                                />
+                            </span>
+                            <div className="grid flex-1 gap-1">
+                                <p className="text-sm font-medium">
+                                    {t('support.notifications.sms')}
+                                </p>
+                                <p className="text-muted-foreground text-xs">
+                                    {t('support.notifications.sms_help')}
+                                </p>
+                                {notifications.sms &&
+                                    !notifications.sms_provider_enabled && (
+                                        <p className="text-warning text-xs font-medium">
+                                            {t(
+                                                'support.notifications.sms_provider_off',
+                                            )}
+                                        </p>
+                                    )}
+                                {notifications.sms &&
+                                    notifications.sms_provider_enabled &&
+                                    !notifications.sms_event_enabled && (
+                                        <p className="text-warning text-xs font-medium">
+                                            {t(
+                                                'support.notifications.sms_event_off',
+                                            )}
+                                        </p>
+                                    )}
+                            </div>
+                            <ToggleSwitch
+                                checked={notifications.sms}
+                                onCheckedChange={toggleSms}
+                                label={t('support.notifications.sms_on')}
+                                busy={savingSms}
+                            />
+                        </li>
+                    </ul>
+                </SectionCard>
+
+                <SectionCard
+                    title={t('support.signatures.title')}
+                    description={t('support.signatures.help')}
+                >
+                    <div className="grid gap-6">
+                        <Form
+                            {...SupportSettingsController.updateCompanySignature.form()}
+                            options={{ preserveScroll: true }}
+                            className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(0,18rem)]"
+                        >
+                            {({ errors, processing }) => (
+                                <>
+                                    <div className="grid gap-1.5">
+                                        <Label htmlFor="company-signature">
+                                            {t('support.signatures.company')}
+                                        </Label>
+                                        <Textarea
+                                            id="company-signature"
+                                            name="signature"
+                                            rows={4}
+                                            maxLength={1000}
+                                            defaultValue={
+                                                signatures.stored_company
+                                            }
+                                            placeholder={signatures.built_in}
+                                        />
+                                        <p className="text-muted-foreground text-xs">
+                                            {t(
+                                                'support.signatures.company_help',
+                                            )}
+                                        </p>
+                                        <InputError
+                                            message={errors.signature}
+                                        />
+                                        <Button
+                                            type="submit"
+                                            variant="outline"
+                                            size="sm"
+                                            disabled={processing}
+                                            className="mt-1 w-fit"
+                                        >
+                                            {processing && <Spinner />}
+                                            {t('support.signatures.save')}
+                                        </Button>
+                                    </div>
+                                    <SignaturePreview
+                                        label={t('support.signatures.preview')}
+                                        signature={signatures.company}
+                                    />
+                                </>
+                            )}
+                        </Form>
+
+                        <div className="grid gap-2">
+                            <div>
+                                <h3 className="text-sm font-medium">
+                                    {t('support.signatures.agents')}
+                                </h3>
+                                <p className="text-muted-foreground text-xs">
+                                    {t('support.signatures.agents_help')}
+                                </p>
+                            </div>
+                            <ul className="divide-y rounded-lg border">
+                                {signatures.agents.map((agent) => {
+                                    const own =
+                                        agent.preview !== signatures.company;
+
+                                    return (
+                                        <li
+                                            key={agent.id}
+                                            className="grid gap-4 p-4"
+                                        >
+                                            <div className="flex items-start justify-between gap-3">
+                                                <div className="grid min-w-0 gap-0.5">
+                                                    <p className="truncate text-sm font-medium">
+                                                        {agent.name}
+                                                    </p>
+                                                    <p className="text-muted-foreground truncate text-xs">
+                                                        {[
+                                                            agent.role,
+                                                            agent.email,
+                                                        ]
+                                                            .filter(Boolean)
+                                                            .join(' · ')}
+                                                    </p>
+                                                    {editing !== agent.id && (
+                                                        <p className="text-muted-foreground mt-1 text-xs whitespace-pre-line">
+                                                            {own
+                                                                ? agent.preview
+                                                                : t(
+                                                                      'support.signatures.uses_company',
+                                                                  )}
+                                                        </p>
+                                                    )}
+                                                </div>
+                                                {editing !== agent.id && (
+                                                    <Button
+                                                        type="button"
+                                                        variant="outline"
+                                                        size="sm"
+                                                        onClick={() =>
+                                                            setEditing(agent.id)
+                                                        }
+                                                    >
+                                                        <PenLine aria-hidden />
+                                                        {t(
+                                                            'support.signatures.edit',
+                                                        )}
+                                                    </Button>
+                                                )}
+                                            </div>
+                                            {editing === agent.id && (
+                                                <SignatureForm
+                                                    form={SupportSettingsController.updateAgentSignature.form(
+                                                        agent.id,
+                                                    )}
+                                                    profile={agent.profile}
+                                                    parts={signatures}
+                                                    accountName={agent.name}
+                                                    onSaved={() =>
+                                                        setEditing(null)
+                                                    }
+                                                    onCancel={() =>
+                                                        setEditing(null)
+                                                    }
+                                                />
+                                            )}
+                                        </li>
+                                    );
+                                })}
+                            </ul>
+                        </div>
+                    </div>
+                </SectionCard>
 
                 <SectionCard
                     title={t('support.settings.departments')}

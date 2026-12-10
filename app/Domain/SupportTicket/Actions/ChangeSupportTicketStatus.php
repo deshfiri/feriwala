@@ -65,9 +65,9 @@ class ChangeSupportTicketStatus
         });
 
         if ($to === SupportTicketStatus::Open) {
-            $this->announce->reopened($moved, $occurrence);
-        } elseif (in_array($to, [SupportTicketStatus::AwaitingReply, SupportTicketStatus::Resolved, SupportTicketStatus::Closed], true)) {
-            $this->announce->statusChanged($moved, $to->value, $occurrence);
+            $this->announce->reopened($moved, $occurrence, $actor);
+        } else {
+            $this->announce->statusChanged($moved, $to->value, $occurrence, $actor);
         }
 
         return $moved;
