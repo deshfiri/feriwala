@@ -7,8 +7,10 @@ use App\Domain\Account\Models\BusinessAccount;
 use App\Domain\Billing\Data\PaymentReceipt;
 use App\Domain\Billing\Documents\BillingDocument;
 use App\Domain\Billing\Documents\BillingPdf;
+use App\Domain\Billing\Documents\BillingPrintPage;
 use App\Domain\Billing\Models\Payment;
 use App\Http\Controllers\Controller;
+use Closure;
 use Illuminate\Http\Request;
 use Inertia\Inertia;
 use Inertia\Response;
@@ -36,6 +38,7 @@ class ReceiptController extends Controller
     public function __construct(
         protected BillingDocument $document,
         protected BillingPdf $pdf,
+        protected BillingPrintPage $print,
     ) {}
 
     public function index(Request $request): Response
@@ -82,21 +85,44 @@ class ReceiptController extends Controller
     }
 
     /**
-     * The same receipt as a PDF: downloaded, or with `?inline=1` opened in the
-     * browser's own viewer for printing.
+     * The same receipt as a PDF file, to keep.
      */
     public function download(Request $request, string $payment): DownloadResponse
     {
         $account = $this->businessAccountFor($request);
         [$record, $receipt] = $this->find($account, $payment);
 
-        // Built again inside the PDF's English locale, so labels such as the
-        // payment's purpose come out in English too.
-        $document = fn () => $this->document->receipt(PaymentReceipt::forPayment($record) ?? $receipt, $account, embedLogo: true);
+        return $this->pdf->download($this->inEnglish($record, $receipt, $account), $receipt->number);
+    }
 
-        return $request->boolean('inline')
-            ? $this->pdf->inline($document, $receipt->number)
-            : $this->pdf->download($document, $receipt->number);
+    /**
+     * The same receipt as a page to print, as an order's invoice prints: the
+     * print panel, the paper, and with `autoprint` the print dialog at once.
+     */
+    public function print(Request $request, string $payment): DownloadResponse
+    {
+        $account = $this->businessAccountFor($request);
+        [$record, $receipt] = $this->find($account, $payment);
+
+        return $this->print->response(
+            $this->inEnglish($record, $receipt, $account),
+            pageUrl: route('subscription.receipts.print', $record->public_id),
+            pdfUrl: route('subscription.receipts.pdf', $record->public_id),
+            size: $request->string('size')->toString(),
+            autoprint: $request->boolean('autoprint'),
+        );
+    }
+
+    /**
+     * The receipt for the paper, built again when called — inside the English
+     * locale the paper is drawn in — so labels such as the payment's purpose
+     * come out in English too.
+     *
+     * @return Closure(): array<string, mixed>
+     */
+    protected function inEnglish(Payment $record, PaymentReceipt $receipt, BusinessAccount $account): Closure
+    {
+        return fn () => $this->document->receipt(PaymentReceipt::forPayment($record) ?? $receipt, $account, embedLogo: true);
     }
 
     /**
