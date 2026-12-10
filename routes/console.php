@@ -1,6 +1,7 @@
 <?php
 
 use App\Domain\Audit\Actions\PurgeAuditLogs;
+use App\Domain\Audit\Models\ErrorReport;
 use App\Domain\Billing\Actions\ExpireUnpaidPayments;
 use App\Domain\Billing\Actions\ReconcileGatewayPayments;
 use App\Domain\Billing\Actions\SettleRefund;
@@ -570,3 +571,10 @@ Schedule::call(fn () => app(ForgetOldRiskData::class)->handle())
     ->onOneServer()
     ->withoutOverlapping()
     ->description('Forget fraud protection data past its retention (D47)');
+
+// Error reports are kept 90 days: long enough to answer anyone quoting a reference.
+Schedule::command('model:prune', ['--model' => [ErrorReport::class]])
+    ->dailyAt('04:10')
+    ->name('error-reports:prune')
+    ->onOneServer()
+    ->withoutOverlapping();

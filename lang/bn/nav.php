@@ -94,6 +94,7 @@ return [
     'roles' => 'ভূমিকা ও অনুমতি',
     'platform_staff' => 'প্ল্যাটফর্ম স্টাফ',
     'activity_log' => 'কার্যকলাপের লগ',
+    'error_reports' => 'ত্রুটি রিপোর্ট',
     'sms' => 'এসএমএস ও ইমেইল',
     'partner_updates' => 'পার্টনার আপডেট',
     'steadfast' => 'স্টেডফাস্ট কুরিয়ার',

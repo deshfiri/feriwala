@@ -1,5 +1,6 @@
 import { createInertiaApp, router } from '@inertiajs/react';
 import { ConfirmProvider } from '@/components/confirm/confirm-provider';
+import ErrorDialogHost from '@/components/errors/error-dialog-host';
 import { Toaster } from '@/components/ui/sonner';
 import { TooltipProvider } from '@/components/ui/tooltip';
 import { initializeTheme } from '@/hooks/use-appearance';
@@ -50,6 +51,8 @@ void createInertiaApp({
                 <ConfirmProvider>
                     {app}
                     <Toaster />
+                    {/* Every failed request, explained in one pop-up. */}
+                    <ErrorDialogHost />
                 </ConfirmProvider>
             </TooltipProvider>
         );

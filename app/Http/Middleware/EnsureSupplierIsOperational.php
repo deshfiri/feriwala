@@ -3,6 +3,8 @@
 namespace App\Http\Middleware;
 
 use App\Domain\Supplier\Models\Supplier;
+use App\Support\Errors\ErrorKind;
+use App\Support\Errors\RestrictedAccess;
 use Closure;
 use Illuminate\Http\Request;
 use Symfony\Component\HttpFoundation\Response;
@@ -23,7 +25,7 @@ class EnsureSupplierIsOperational
         $supplier = $request->user('supplier');
 
         if (! $supplier instanceof Supplier || ! $supplier->isOperational()) {
-            abort(403, __('Your Supplier account is not yet approved for this action.'));
+            throw RestrictedAccess::because(ErrorKind::SupplierNotApproved, __('Your Supplier account is not yet approved for this action.'));
         }
 
         return $next($request);
