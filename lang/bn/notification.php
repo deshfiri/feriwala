@@ -8,6 +8,7 @@ return [
         'support.ticket.partner_replied' => ['title' => 'পার্টনার উত্তর দিয়েছেন', 'description' => 'একটি সাপোর্ট টিকিটে নতুন উত্তর এসেছে।'],
         'support.ticket.agent_replied' => ['title' => 'বণিজ সাপোর্ট উত্তর দিয়েছে', 'description' => 'আপনার সাপোর্ট টিকিটে নতুন উত্তর এসেছে।'],
         'support.ticket.awaiting_reply' => ['title' => 'সাপোর্ট আপনার উত্তর চায়', 'description' => 'বণিজ সাপোর্ট আপনার টিকিটে আরও তথ্য চেয়েছে।'],
+        'support.ticket.in_progress' => ['title' => 'সাপোর্ট আপনার টিকিটে কাজ করছে', 'description' => 'বণিজ সাপোর্ট আপনার টিকিটে কাজ শুরু করেছে।'],
         'support.ticket.resolved' => ['title' => 'সাপোর্ট টিকিট সমাধান হয়েছে', 'description' => 'আপনার টিকিট সমাধান হয়েছে। সমস্যা না মিটলে আবার খুলুন।'],
         'support.ticket.closed' => ['title' => 'সাপোর্ট টিকিট বন্ধ', 'description' => 'আপনার সাপোর্ট টিকিট বন্ধ করা হয়েছে।'],
         'support.ticket.closed_by_partner' => ['title' => 'সাপোর্ট টিকিট বন্ধ', 'description' => 'সাপোর্ট টিকিটটি বন্ধ করা হয়েছে।'],
