@@ -210,4 +210,18 @@ return [
         'system' => 'System',
         'system_hint' => 'Follows your device setting.',
     ],
+
+    'password_generator' => [
+        'password' => 'Password',
+        'confirmation' => 'Confirm password',
+        'generate' => 'Generate password',
+        'regenerate' => 'Regenerate',
+        'show' => 'Show',
+        'hide' => 'Hide',
+        'copy' => 'Copy',
+        'copied' => 'Copied',
+        'copy_failed' => 'Could not copy. Show the password and copy it by hand.',
+        'auto_confirmed' => 'Confirmed automatically. Type over the password to choose your own.',
+        'mismatch' => 'The two passwords do not match.',
+    ],
 ];

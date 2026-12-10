@@ -3,6 +3,7 @@ import { Pencil } from 'lucide-react';
 import { useState } from 'react';
 import ManagedSupplierController from '@/actions/App/Http/Controllers/Admin/ManagedSupplierController';
 import FormField from '@/components/forms/form-field';
+import PasswordGeneratorField from '@/components/forms/password-generator-field';
 import ReasonTextarea from '@/components/forms/reason-textarea';
 import SubmitButton from '@/components/forms/submit-button';
 import TextArea from '@/components/forms/text-area';
@@ -349,6 +350,7 @@ export function DocumentStatusSection({
  */
 export function SecuritySection({ supplier }: { supplier: SupplierProfile }) {
     const { t, locale } = useTranslation();
+    const [resets, setResets] = useState(0);
 
     return (
         <SectionCard title={t('supplier.onboarding.sections.security')}>
@@ -381,6 +383,9 @@ export function SecuritySection({ supplier }: { supplier: SupplierProfile }) {
                         )}
                         options={{ preserveScroll: true }}
                         resetOnSuccess
+                        // The password boxes keep their own state; a new key
+                        // clears them once the password is set.
+                        onSuccess={() => setResets((count) => count + 1)}
                         className="space-y-3"
                     >
                         {({ processing, errors }) => (
@@ -388,41 +393,10 @@ export function SecuritySection({ supplier }: { supplier: SupplierProfile }) {
                                 <p className="text-sm font-medium">
                                     {t('supplier.onboarding.set_password')}
                                 </p>
-                                <div className="grid gap-3 sm:grid-cols-2">
-                                    <FormField
-                                        label={t(
-                                            'managed_accounts.fields.password',
-                                        )}
-                                        error={errors.password}
-                                        required
-                                    >
-                                        {(field) => (
-                                            <Input
-                                                {...field}
-                                                type="password"
-                                                name="password"
-                                                autoComplete="new-password"
-                                                required
-                                            />
-                                        )}
-                                    </FormField>
-                                    <FormField
-                                        label={t(
-                                            'managed_accounts.fields.password_confirmation',
-                                        )}
-                                        required
-                                    >
-                                        {(field) => (
-                                            <Input
-                                                {...field}
-                                                type="password"
-                                                name="password_confirmation"
-                                                autoComplete="new-password"
-                                                required
-                                            />
-                                        )}
-                                    </FormField>
-                                </div>
+                                <PasswordGeneratorField
+                                    key={resets}
+                                    errors={errors}
+                                />
                                 <label className="flex items-center gap-2 text-sm">
                                     <input
                                         type="hidden"

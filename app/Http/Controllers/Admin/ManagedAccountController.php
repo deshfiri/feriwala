@@ -54,10 +54,11 @@ class ManagedAccountController extends Controller
 
         $account = $create->handle($this->actor($request), $request->only([
             'name', 'business_name', 'email', 'mobile', 'mobile_country', 'country', 'referral_code', 'reason',
+            'password_mode', 'password', 'password_confirmation',
         ]));
 
         return to_route('admin.accounts.show', $account)
-            ->with('success', __('managed_accounts.created'));
+            ->with('success', __($request->input('password_mode') === 'set' ? 'managed_accounts.created_with_password' : 'managed_accounts.created'));
     }
 
     public function sendSetupLink(Request $request, BusinessAccount $account, ManagePasswordSetup $setup): RedirectResponse

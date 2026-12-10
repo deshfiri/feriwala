@@ -955,4 +955,33 @@ return [
             'already_deactivated' => 'This account is already deactivated.',
         ],
     ],
+
+    'kyc_preview' => [
+        'title' => 'KYC this Supplier will be asked for',
+        'description' => 'Follows the business type and country you choose. Change what is asked under Admin → KYC batches.',
+        'by_rule' => 'Chosen by a business-type or country rule',
+        'by_default' => 'Default Supplier KYC',
+        'none' => 'No KYC batch applies yet: the Supplier gets the older document list. Make a batch the Supplier default under Admin → KYC batches.',
+        'failed' => 'Could not load the KYC requirements. They are still applied when the account is created.',
+        'any' => 'Any one of these.',
+        'min' => 'At least :count of these.',
+        'all' => 'Each document below, as marked.',
+        'next_steps' => 'After the account is created: verify the mobile and email, upload or review documents, then approve, all from the Supplier\'s page.',
+    ],
+
+    'complete' => [
+        'action' => 'Complete & activate',
+        'title' => 'Complete this Supplier and activate it',
+        'description' => 'Confirms the email and mobile, approves KYC and activates the Supplier in one step.',
+        'what_happens' => 'Each step is recorded against your name with the reason below. Documents already given must be verified first; a Supplier who gave none is approved on your decision.',
+        'reason' => 'Why this Supplier is being completed by hand',
+        'reason_help' => 'Kept in the Supplier history and the audit log. Required.',
+        'submit' => 'Complete & activate',
+        'done' => 'Supplier completed and activated.',
+        'refused' => [
+            'reason' => 'A reason is required and is recorded against this decision.',
+            'status' => 'This Supplier is :status and cannot be completed by hand.',
+            'evidence' => 'Some KYC documents are not verified yet. Review them first. :problems',
+        ],
+    ],
 ];

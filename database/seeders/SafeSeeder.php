@@ -19,7 +19,8 @@ use RuntimeException;
  *
  * Nothing here creates a `User`, a `Payment`, or a `Package` — only the
  * platform's own permission catalogue, KYC document-type catalogue, two
- * settings, and the bundled Bangladesh location directory. Every step is
+ * settings, the bundled Bangladesh location directory, and the default
+ * Supplier KYC batch ({@see SupplierKycBatchSeeder}). Every step is
  * idempotent (`updateOrCreate`, or an importer that upserts by natural key
  * and only ever deactivates a row it no longer recognises — see
  * `ImportBdLocations`), so running this again changes nothing that already
@@ -38,6 +39,9 @@ class SafeSeeder extends Seeder
         $this->locations();
         $this->addressAreas();
         $this->banks();
+
+        // The KYC a new Supplier is asked for. Made once; staff's changes kept.
+        $this->call(SupplierKycBatchSeeder::class);
 
         $this->command->info('Safe seed complete.');
     }

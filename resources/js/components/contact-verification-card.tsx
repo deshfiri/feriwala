@@ -2,6 +2,7 @@ import { Form } from '@inertiajs/react';
 import { useState } from 'react';
 import ConfirmButton from '@/components/confirm/confirm-button';
 import FormField from '@/components/forms/form-field';
+import PasswordGeneratorField from '@/components/forms/password-generator-field';
 import SubmitButton from '@/components/forms/submit-button';
 import SectionCard from '@/components/section-card';
 import StatusPill from '@/components/status-pill';
@@ -592,49 +593,20 @@ function SetPasswordForm({
     offersMustChange?: boolean;
 }) {
     const { t } = useTranslation();
+    const [resets, setResets] = useState(0);
 
     return (
         <Form
             {...target}
             options={{ preserveScroll: true }}
             resetOnSuccess
+            // The password boxes keep their own state; a new key clears them.
+            onSuccess={() => setResets((count) => count + 1)}
             className="space-y-3"
         >
             {({ processing, errors }) => (
                 <>
-                    <div className="grid gap-3 sm:grid-cols-2">
-                        <FormField
-                            label={t('managed_accounts.fields.password')}
-                            error={errors.password}
-                            required
-                        >
-                            {(field) => (
-                                <Input
-                                    {...field}
-                                    type="password"
-                                    name="password"
-                                    autoComplete="new-password"
-                                    required
-                                />
-                            )}
-                        </FormField>
-                        <FormField
-                            label={t(
-                                'managed_accounts.fields.password_confirmation',
-                            )}
-                            required
-                        >
-                            {(field) => (
-                                <Input
-                                    {...field}
-                                    type="password"
-                                    name="password_confirmation"
-                                    autoComplete="new-password"
-                                    required
-                                />
-                            )}
-                        </FormField>
-                    </div>
+                    <PasswordGeneratorField key={resets} errors={errors} />
                     <FormField
                         label={t('managed_accounts.fields.reason')}
                         error={errors.reason}
