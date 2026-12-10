@@ -1,17 +1,18 @@
 import { Form, Head, Link } from '@inertiajs/react';
-import { Copy, KeyRound, RefreshCw } from 'lucide-react';
 import { useRef, useState } from 'react';
 import ManagedSupplierController from '@/actions/App/Http/Controllers/Admin/ManagedSupplierController';
 import FormField from '@/components/forms/form-field';
+import PasswordGeneratorField from '@/components/forms/password-generator-field';
 import ReasonTextarea from '@/components/forms/reason-textarea';
 import SubmitButton from '@/components/forms/submit-button';
 import PageContainer from '@/components/page-container';
 import PageHeader from '@/components/page-header';
 import SectionCard from '@/components/section-card';
+import SupplierKycPreview from '@/components/suppliers/supplier-kyc-preview';
+import type { SupplierKycTargeting } from '@/components/suppliers/supplier-kyc-preview';
 import SupplierProfileFields from '@/components/suppliers/supplier-profile-fields';
 import type { SupplierFormOptions } from '@/components/suppliers/supplier-profile-fields';
 import { Button } from '@/components/ui/button';
-import { Input } from '@/components/ui/input';
 import { useTranslation } from '@/hooks/use-translation';
 import { index as suppliersIndex } from '@/routes/admin/suppliers';
 
@@ -23,48 +24,6 @@ type Props = SupplierFormOptions & {
         updated_by: string | null;
     } | null;
 };
-
-/** Letters and digits that cannot be misread, plus symbols. */
-const ALPHABET =
-    'ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz23456789!@#$%^&*';
-
-const KINDS = [
-    'ABCDEFGHJKLMNPQRSTUVWXYZ',
-    'abcdefghijkmnopqrstuvwxyz',
-    '23456789',
-    '!@#$%^&*',
-];
-
-/**
- * A strong password made in the browser from its secure random source. The
- * server receives it like a typed one and never shows it back.
- */
-export function generatePassword(length = 16): string {
-    const random = (max: number) => {
-        const value = new Uint32Array(1);
-        crypto.getRandomValues(value);
-
-        return value[0] % max;
-    };
-
-    const chars = Array.from(
-        { length },
-        () => ALPHABET[random(ALPHABET.length)],
-    );
-
-    // One of each kind, so every password rule is met.
-    KINDS.forEach((set, i) => {
-        chars[i] = set[random(set.length)];
-    });
-
-    // Then shuffled, so the kinds are not always in front.
-    for (let i = chars.length - 1; i > 0; i--) {
-        const j = random(i + 1);
-        [chars[i], chars[j]] = [chars[j], chars[i]];
-    }
-
-    return chars.join('');
-}
 
 /**
  * Staff opening a Supplier account. Suppliers cannot register themselves:
@@ -82,26 +41,13 @@ export default function CreateSupplier({
 }: Props) {
     const { t, locale } = useTranslation();
     const [mode, setMode] = useState<'set' | 'link'>('set');
-    const [password, setPassword] = useState('');
-    const [shown, setShown] = useState(false);
-    const [copied, setCopied] = useState(false);
+    // What picks the Supplier's KYC batch, as typed so far.
+    const [targeting, setTargeting] = useState<SupplierKycTargeting>({
+        business_type: draft?.data.business_type ?? '',
+        country_code: draft?.data.country_code ?? 'BD',
+    });
     // Read when the form is sent; a ref, so the button that sent it decides.
     const asDraft = useRef(false);
-
-    const generate = () => {
-        setPassword(generatePassword());
-        setShown(true);
-        setCopied(false);
-    };
-
-    const copy = async () => {
-        try {
-            await navigator.clipboard.writeText(password);
-            setCopied(true);
-        } catch {
-            setCopied(false);
-        }
-    };
 
     return (
         <>
@@ -159,8 +105,11 @@ export default function CreateSupplier({
                                     }}
                                     values={draft?.data ?? {}}
                                     errors={errors}
+                                    onTargetingChange={setTargeting}
                                 />
                             </SectionCard>
+
+                            <SupplierKycPreview targeting={targeting} />
 
                             <SectionCard
                                 title={t(
@@ -215,128 +164,9 @@ export default function CreateSupplier({
 
                                     {mode === 'set' && (
                                         <div className="space-y-3">
-                                            <div className="grid gap-3 sm:grid-cols-2">
-                                                <FormField
-                                                    label={t(
-                                                        'managed_accounts.fields.password',
-                                                    )}
-                                                    error={errors.password}
-                                                    required
-                                                >
-                                                    {(field) => (
-                                                        <Input
-                                                            {...field}
-                                                            type={
-                                                                shown
-                                                                    ? 'text'
-                                                                    : 'password'
-                                                            }
-                                                            name="password"
-                                                            value={password}
-                                                            onChange={(e) => {
-                                                                setPassword(
-                                                                    e.target
-                                                                        .value,
-                                                                );
-                                                                setCopied(
-                                                                    false,
-                                                                );
-                                                            }}
-                                                            autoComplete="new-password"
-                                                            className="font-mono"
-                                                            required
-                                                        />
-                                                    )}
-                                                </FormField>
-                                                <FormField
-                                                    label={t(
-                                                        'managed_accounts.fields.password_confirmation',
-                                                    )}
-                                                    required
-                                                >
-                                                    {(field) => (
-                                                        <Input
-                                                            {...field}
-                                                            type={
-                                                                shown
-                                                                    ? 'text'
-                                                                    : 'password'
-                                                            }
-                                                            name="password_confirmation"
-                                                            autoComplete="new-password"
-                                                            className="font-mono"
-                                                            required
-                                                            key={
-                                                                shown
-                                                                    ? password
-                                                                    : 'typed'
-                                                            }
-                                                            defaultValue={
-                                                                shown
-                                                                    ? password
-                                                                    : undefined
-                                                            }
-                                                        />
-                                                    )}
-                                                </FormField>
-                                            </div>
-                                            <div className="flex flex-wrap gap-2">
-                                                <Button
-                                                    type="button"
-                                                    variant="outline"
-                                                    size="sm"
-                                                    onClick={generate}
-                                                    data-test="generate-password"
-                                                >
-                                                    {password ? (
-                                                        <RefreshCw aria-hidden="true" />
-                                                    ) : (
-                                                        <KeyRound aria-hidden="true" />
-                                                    )}
-                                                    {t(
-                                                        'supplier.onboarding.generate_password',
-                                                    )}
-                                                </Button>
-                                                {password && (
-                                                    <>
-                                                        <Button
-                                                            type="button"
-                                                            variant="ghost"
-                                                            size="sm"
-                                                            onClick={() =>
-                                                                setShown(
-                                                                    (s) => !s,
-                                                                )
-                                                            }
-                                                        >
-                                                            {shown
-                                                                ? t(
-                                                                      'supplier.onboarding.hide_password',
-                                                                  )
-                                                                : t(
-                                                                      'supplier.onboarding.show_password',
-                                                                  )}
-                                                        </Button>
-                                                        <Button
-                                                            type="button"
-                                                            variant="ghost"
-                                                            size="sm"
-                                                            onClick={() =>
-                                                                void copy()
-                                                            }
-                                                        >
-                                                            <Copy aria-hidden="true" />
-                                                            {copied
-                                                                ? t(
-                                                                      'supplier.onboarding.copied',
-                                                                  )
-                                                                : t(
-                                                                      'supplier.onboarding.copy',
-                                                                  )}
-                                                        </Button>
-                                                    </>
-                                                )}
-                                            </div>
+                                            <PasswordGeneratorField
+                                                errors={errors}
+                                            />
                                             <label className="flex items-center gap-2 text-sm">
                                                 <input
                                                     type="hidden"

@@ -2,6 +2,14 @@
 
 return [
     'created' => 'Account created. A password-setup link has been sent to the owner.',
+    'created_with_password' => 'Account created with the password you set. Give it to the owner so they can sign in.',
+    'password_mode' => [
+        'title' => 'First password',
+        'link' => 'Email a setup link',
+        'link_help' => 'The owner chooses their own password from an expiring, single-use link.',
+        'set' => 'Set a password now',
+        'set_help' => 'Type or generate one and hand it to the owner. No link is sent.',
+    ],
     'link_sent' => 'A new password-setup link was sent. Any earlier link no longer works.',
     'link_revoked' => 'The password-setup link was revoked.',
     'details_updated' => 'Partner details updated.',
@@ -62,6 +70,7 @@ return [
     ],
     'notice' => 'Email and mobile start unverified. Verify, collect payment and activate afterwards from the account workspace.',
     'submit' => 'Create and send setup link',
+    'submit_with_password' => 'Create with this password',
     'send_link' => 'Send setup link',
     'revoke_link' => 'Revoke setup link',
     'set_password' => 'Set password',

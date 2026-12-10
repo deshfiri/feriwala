@@ -25,9 +25,10 @@ it('seeds a catalogue covering every scoping shape', function () {
     // so every branch of §7.2 resolution has something real to exercise.
     // The six older criteria, and the five options of the example Standard KYC
     // batch (National ID, Passport, Driving Licence, Trade Licence, Business
-    // Address), which are all active.
-    expect(KycDocumentType::query()->count())->toBe(11)
-        ->and(KycDocumentType::query()->active()->count())->toBe(10)
+    // Address), which are all active, and the six of the default Supplier KYC
+    // batch (National ID, Passport, Driving Licence, Trade Licence, TIN, BIN).
+    expect(KycDocumentType::query()->count())->toBe(17)
+        ->and(KycDocumentType::query()->active()->count())->toBe(16)
         ->and(KycDocumentType::query()->where('key', 'trade_licence')->first()->scopes)
         ->toHaveCount(1)
         ->and(KycDocumentType::query()->where('key', 'company_registration')->first()->scopes->first()->package_public_id)

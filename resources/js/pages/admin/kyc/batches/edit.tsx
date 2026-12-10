@@ -92,8 +92,23 @@ const newRequirement = (): KycBuilderRequirement => ({
     instructions: null,
     instructions_bn: null,
     required: true,
+    enabled: true,
     slots: [newSlot()],
 });
+
+/**
+ * A requirement's place in its group, as one choice: owed, offered, or kept
+ * configured but left out of what applicants are asked for.
+ */
+type RequirementStatus = 'required' | 'optional' | 'off';
+
+function statusOf(requirement: KycBuilderRequirement): RequirementStatus {
+    if (requirement.enabled === false) {
+        return 'off';
+    }
+
+    return requirement.required ? 'required' : 'optional';
+}
 
 const newGroup = (): KycBuilderGroup => ({
     id: null,
@@ -1226,12 +1241,24 @@ function RequirementEditor({
 }) {
     const { t } = useTranslation();
     const label = requirement.name || t('kyc.builder.requirement');
+    // Outside an all-required group an option is simply offered or off.
+    const status: RequirementStatus = showRequired
+        ? statusOf(requirement)
+        : requirement.enabled === false
+          ? 'off'
+          : 'optional';
 
     return (
         <div className="bg-surface-subtle space-y-3 rounded-lg border p-3">
             <div className="flex items-start justify-between gap-3">
-                <h4 className="text-sm font-medium">
+                <h4 className="flex items-center gap-2 text-sm font-medium">
                     {t('kyc.builder.requirement')} {position + 1}
+                    {status === 'off' && (
+                        <StatusPill
+                            tone="neutral"
+                            label={t('kyc.builder.requirement_statuses.off')}
+                        />
+                    )}
                 </h4>
                 <Mover
                     position={position}
@@ -1301,18 +1328,45 @@ function RequirementEditor({
                         />
                     )}
                 </Field>
-                {showRequired && (
-                    <Check
-                        checked={requirement.required}
-                        onChange={(checked) =>
-                            mutate((r) => {
-                                r.required = checked;
-                            })
-                        }
-                    >
-                        {t('kyc.builder.requirement_required')}
-                    </Check>
-                )}
+                <Field
+                    label={t('kyc.builder.requirement_status')}
+                    hint={t(`kyc.builder.requirement_status_help.${status}`)}
+                >
+                    {(id) => (
+                        <NativeSelect
+                            id={id}
+                            value={status}
+                            data-test="requirement-status"
+                            onChange={(event) =>
+                                mutate((r) => {
+                                    const next = event.target
+                                        .value as RequirementStatus;
+                                    r.enabled = next !== 'off';
+
+                                    if (showRequired && next !== 'off') {
+                                        r.required = next === 'required';
+                                    }
+                                })
+                            }
+                        >
+                            {/* "Required" only means something in an
+                                all-required group; elsewhere every option
+                                counts towards the choice or the minimum. */}
+                            {(showRequired
+                                ? (['required', 'optional', 'off'] as const)
+                                : (['optional', 'off'] as const)
+                            ).map((option) => (
+                                <option key={option} value={option}>
+                                    {t(
+                                        showRequired
+                                            ? `kyc.builder.requirement_statuses.${option}`
+                                            : `kyc.builder.requirement_statuses.${option === 'off' ? 'off' : 'on'}`,
+                                    )}
+                                </option>
+                            ))}
+                        </NativeSelect>
+                    )}
+                </Field>
             </div>
 
             <div className="space-y-3">

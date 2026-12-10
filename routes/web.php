@@ -99,7 +99,9 @@ use App\Http\Controllers\Admin\StorefrontProfitController;
 use App\Http\Controllers\Admin\StoreOrderController as AdminStoreOrderController;
 use App\Http\Controllers\Admin\StoreUpdateController;
 use App\Http\Controllers\Admin\SupplierAllocationController;
+use App\Http\Controllers\Admin\SupplierCompletionController;
 use App\Http\Controllers\Admin\SupplierController;
+use App\Http\Controllers\Admin\SupplierKycPreviewController;
 use App\Http\Controllers\Admin\SupplierListingController;
 use App\Http\Controllers\Admin\SupplierListingLotReviewController;
 use App\Http\Controllers\Admin\SupplierOfferController;
@@ -1086,6 +1088,7 @@ Route::middleware(['auth', 'noindex', 'two-factor'])
          */
         // Declared before `{supplier}` so "create" is never read as an id.
         Route::get('suppliers/create', [ManagedSupplierController::class, 'create'])->name('suppliers.create');
+        Route::get('suppliers/kyc-preview', SupplierKycPreviewController::class)->name('suppliers.kyc-preview');
         Route::post('suppliers', [ManagedSupplierController::class, 'store'])->name('suppliers.store');
         Route::delete('supplier-drafts/{draft}', [ManagedSupplierController::class, 'destroyDraft'])->name('suppliers.drafts.destroy');
         Route::put('suppliers/{supplier}/details', [ManagedSupplierController::class, 'updateDetails'])->name('suppliers.details.update');
@@ -1095,6 +1098,7 @@ Route::middleware(['auth', 'noindex', 'two-factor'])
         Route::post('suppliers/{supplier}/setup-link', [ManagedSupplierController::class, 'sendSetupLink'])->name('suppliers.setup-link.store');
         Route::delete('suppliers/{supplier}/setup-link', [ManagedSupplierController::class, 'revokeSetupLink'])->name('suppliers.setup-link.destroy');
         Route::post('suppliers/{supplier}/verify-contact', [ManagedSupplierController::class, 'verifyContact'])->name('suppliers.verify-contact');
+        Route::post('suppliers/{supplier}/complete', SupplierCompletionController::class)->name('suppliers.complete');
         Route::post('suppliers/{supplier}/contact/{channel}/code', [ContactVerificationController::class, 'sendForSupplier'])
             ->whereIn('channel', ['email', 'mobile'])->middleware('throttle:10,1')->name('suppliers.contact.code');
         Route::post('suppliers/{supplier}/contact/{channel}/reset', [ContactVerificationController::class, 'resetForSupplier'])

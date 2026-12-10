@@ -4,6 +4,15 @@ import { fireEvent, render, screen, within } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 
 const translations = {
+    common: {
+        password_generator: {
+            password: 'New password',
+            confirmation: 'Confirm password',
+            generate: 'Generate password',
+            show: 'Show',
+            copy: 'Copy',
+        },
+    },
     managed_accounts: {
         fields: {
             email: 'Email',
