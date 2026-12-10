@@ -105,6 +105,7 @@ return [
     'roles' => 'Roles & permissions',
     'platform_staff' => 'Platform Staff',
     'activity_log' => 'Activity log',
+    'error_reports' => 'Error reports',
     'sms' => 'SMS & Email',
     'partner_updates' => 'Partner updates',
     'steadfast' => 'Steadfast Courier',

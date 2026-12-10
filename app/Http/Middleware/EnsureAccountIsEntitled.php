@@ -7,6 +7,8 @@ use App\Domain\Package\Entitlements;
 use App\Domain\Package\Enums\PackageFeature;
 use App\Domain\Package\Enums\PackageFeatureType;
 use App\Models\User;
+use App\Support\Errors\ErrorKind;
+use App\Support\Errors\RestrictedAccess;
 use Closure;
 use Illuminate\Http\Request;
 use InvalidArgumentException;
@@ -63,7 +65,10 @@ class EnsureAccountIsEntitled
         }
 
         if (! $this->isEntitled($account, $granted)) {
-            abort(403, __('Your package does not include this.'));
+            // Say which it is: a package that has run out (renew) or one that never had this (upgrade).
+            throw $this->entitlements->activePackage($account) === null
+                ? RestrictedAccess::because(ErrorKind::PackageExpired)
+                : RestrictedAccess::because(ErrorKind::PackageFeature, __('Your package does not include this.'));
         }
 
         return $next($request);
