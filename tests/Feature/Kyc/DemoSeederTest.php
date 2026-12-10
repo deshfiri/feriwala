@@ -76,7 +76,8 @@ it('opens the requirement catalogue for the KYC manager', function () {
         ->assertOk()
         ->assertInertia(fn (Assert $page) => $page
             ->component('admin/kyc/document-types')
-            ->has('types', 11)
+            // The six older criteria, five Standard KYC and six Supplier KYC options.
+            ->has('types', 17)
             ->where('can.create', true),
         );
 });
