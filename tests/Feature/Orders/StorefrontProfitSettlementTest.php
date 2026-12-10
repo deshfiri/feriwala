@@ -852,18 +852,34 @@ describe('what the order\'s payment shows', function () {
             ->assertInertia(fn (Assert $page) => $page->where('orders.data', fn ($rows) => collect($rows)->contains(fn ($row) => $row['reference'] === $order->reference && $row['payment'] === 'paid')));
     });
 
-    it('keeps an order paid online awaiting payment until its profit is credited', function () {
-        [, $website] = storefrontProfitPartner(AccountType::NonConditional);
+    it('reads an order paid online as paid the moment its payment is verified, while its profit still waits for delivery and the hold', function () {
+        [$account, $website] = storefrontProfitPartner(AccountType::NonConditional);
         $order = storefrontProfitPlace($website, 2, '2600.00', 'online');
-        storefrontProfitPay($order);
 
+        // Not yet paid: it waits for the customer's payment.
         expect(OrderPaymentState::withProfit($order->refresh()))->toBe(OrderPaymentState::Awaiting);
 
+        storefrontProfitPay($order);
+
+        // Verified: paid, on every screen, from now on.
+        $order = $order->refresh();
+        expect(OrderPaymentState::withProfit($order))->toBe(OrderPaymentState::Paid)
+            ->and(storefrontProfitListedPayment($order))->toBe('paid')
+            ->and(OrderPaymentState::forOrder($order))->toBe(OrderPaymentState::Paid);
+
+        // The Partner's profit is not paid with it: it is credited 24 hours after delivery.
         $delivered = CarbonImmutable::parse('2026-11-01 10:00:00');
         storefrontProfitDeliver($order, $delivered);
+        storefrontProfitSweep($delivered->addHours(24)->subSecond());
+
+        expect(storefrontProfitOf($order)->status)->toBe(StorefrontProfitStatus::Holding)
+            ->and(storefrontProfitCredited($account))->toBe('0.00')
+            ->and(OrderPaymentState::withProfit($order->refresh()))->toBe(OrderPaymentState::Paid);
+
         storefrontProfitSweep($delivered->addHours(24));
 
-        expect(OrderPaymentState::withProfit($order->refresh()))->toBe(OrderPaymentState::Paid);
+        expect(storefrontProfitOf($order)->status)->toBe(StorefrontProfitStatus::Released)
+            ->and(OrderPaymentState::withProfit($order->refresh()))->toBe(OrderPaymentState::Paid);
     });
 
     it('reads paid on the Partner\'s own gateway, where Banij pays out nothing', function () {

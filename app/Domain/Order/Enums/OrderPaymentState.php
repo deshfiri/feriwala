@@ -58,11 +58,14 @@ enum OrderPaymentState: string
 
     /**
      * Where the order's payment stands on Banij's own screens, for staff and the
-     * Partner: a Storefront order is "Awaiting payment" until the Partner's
-     * profit on it is credited, 24 hours after delivery, and only then "Paid".
+     * Partner: a cash-on-delivery Storefront order is "Awaiting payment" until
+     * the Partner's profit on it is credited, 24 hours after delivery, and only
+     * then "Paid".
      *
-     * The customer's own papers and pages (the invoice, the storefront's order
-     * page) keep {@see self::forOrder()}: the customer did pay.
+     * An order paid online is "Paid" the moment its payment is verified: the
+     * customer has paid, nothing is collected at the door, and the Partner's
+     * profit follows on its own schedule. The customer's own papers and pages
+     * (the invoice, the storefront's order page) keep {@see self::forOrder()}.
      */
     public static function withProfit(Order $order): ?self
     {
@@ -70,6 +73,7 @@ enum OrderPaymentState: string
 
         if ($state === self::Paid
             && $order->source === OrderSource::Website
+            && $order->isCashOnDelivery()
             && $order->storefrontProfit?->status->owesPartner() === true) {
             return self::Awaiting;
         }
@@ -93,6 +97,8 @@ enum OrderPaymentState: string
         return <<<SQL
             CASE
                 WHEN {$order}.source = 'website'
+                    AND {$order}.payment_id IS NOT NULL
+                    AND {$payment}.gateway IS NULL
                     AND ({$state}) = 'paid'
                     AND EXISTS (
                         SELECT 1 FROM partner_storefront_profits owed_profit

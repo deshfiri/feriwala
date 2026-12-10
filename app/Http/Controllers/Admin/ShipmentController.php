@@ -8,6 +8,7 @@ use App\Domain\Courier\Actions\RecordShipmentCourierReferences;
 use App\Domain\Courier\Enums\CourierProviderCode;
 use App\Domain\Courier\Enums\ShipmentLabelStatus;
 use App\Domain\Courier\Enums\ShipmentStatusChangeSource;
+use App\Domain\Courier\Exceptions\CourierBookingRefused;
 use App\Domain\Courier\Exceptions\CourierProviderUnavailable;
 use App\Domain\Courier\Exceptions\CourierReferencesRefused;
 use App\Domain\Courier\Models\Shipment;
@@ -219,6 +220,8 @@ class ShipmentController extends Controller
             throw ValidationException::withMessages(['provider' => $exception->getMessage()]);
         } catch (IllegalStateTransition $exception) {
             throw ValidationException::withMessages(['provider' => $exception->getMessage()]);
+        } catch (CourierBookingRefused $exception) {
+            throw ValidationException::withMessages(['cod_amount' => $exception->getMessage()]);
         }
 
         Inertia::flash('toast', ['type' => 'success', 'message' => __('courier.admin.shipment_created')]);

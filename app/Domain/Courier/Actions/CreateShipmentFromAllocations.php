@@ -8,6 +8,7 @@ use App\Domain\Audit\Data\AuditEntry;
 use App\Domain\Billing\Data\DeliveryChargeCalculation;
 use App\Domain\Courier\Enums\CourierProviderCode;
 use App\Domain\Courier\Enums\ShipmentStatusChangeSource;
+use App\Domain\Courier\Exceptions\CourierBookingRefused;
 use App\Domain\Courier\Exceptions\CourierProviderUnavailable;
 use App\Domain\Courier\Jobs\IssueShipmentLabelJob;
 use App\Domain\Courier\Models\CourierProvider;
@@ -80,6 +81,12 @@ class CreateShipmentFromAllocations
         return $this->database->transaction(function () use ($order, $providerCode, $deliveryCharge, $packages, $actor, $trackingNumber, $codAmount, $calculation) {
             /** @var Order $locked */
             $locked = Order::query()->lockForUpdate()->findOrFail($order->id);
+
+            // An order paid online is collected by its payment: the courier
+            // collects nothing at the door, so the customer never pays twice.
+            if ($codAmount?->isPositive() === true && $locked->payment?->gateway !== null) {
+                throw CourierBookingRefused::because('prepaid_no_cod');
+            }
 
             /** @var CourierProvider $provider */
             $provider = CourierProvider::query()->where('code', $providerCode->value)->firstOrFail();
