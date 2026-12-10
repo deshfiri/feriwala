@@ -726,6 +726,11 @@ class SettleStorefrontProfit
             return [StorefrontProfitStatus::Cancelled, 'order_cancelled'];
         }
 
+        // Never delivered, and the customer has had their money back (D56).
+        if ($order->delivery_status === OrderDeliveryStatus::Refunded && $profit->delivered_at === null) {
+            return [StorefrontProfitStatus::Cancelled, 'refunded_undelivered'];
+        }
+
         if ($profit->collection_channel === CollectionChannel::PartnerGatewayExternal) {
             return [StorefrontProfitStatus::ReportedOnly, 'partner_gateway'];
         }

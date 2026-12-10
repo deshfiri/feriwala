@@ -5,6 +5,9 @@ import StatusPill from '@/components/status-pill';
 import { useTranslation } from '@/hooks/use-translation';
 import type { Money } from '@/lib/money';
 import type { StatusTone } from '@/lib/status';
+import UndeliveredPanel, {
+    type UndeliveredOrder,
+} from '@/pages/admin/orders/undelivered-panel';
 import DeliveryOutcomeDialog, {
     type DeliveryPanel,
 } from '@/pages/admin/orders/delivery-outcome-dialog';
@@ -42,6 +45,8 @@ type ChargeRow = {
 export type DeliverySettlement = DeliveryPanel & {
     history: OutcomeRow[];
     charges: ChargeRow[];
+    /** Set when the order did not reach its customer (D56). */
+    undelivered?: UndeliveredOrder | null;
 };
 
 /**
@@ -71,6 +76,17 @@ export default function DeliverySettlementPanel({
                 ) : undefined
             }
         >
+            {settlement.undelivered && (
+                <div className="mb-5">
+                    <UndeliveredPanel
+                        orderId={orderId}
+                        undelivered={settlement.undelivered}
+                        online={settlement.payment_method === 'online'}
+                        responsibilities={settlement.responsibilities}
+                    />
+                </div>
+            )}
+
             {latest === null ? (
                 <p className="text-muted-foreground text-sm">
                     {t('delivery_outcome.ui.panel_empty')}

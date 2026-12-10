@@ -45,6 +45,7 @@ return [
         'awaiting_delivery' => 'Waiting for delivery.',
         'awaiting_collection' => 'Waiting for the money to be collected.',
         'order_cancelled' => 'The order was cancelled.',
+        'refunded_undelivered' => 'Never delivered, and the customer was refunded.',
         'partner_gateway' => 'Paid on the Partner\'s own gateway: shown for reporting, never credited.',
         'delivery_reversed' => 'The delivery was reversed.',
         'return_open' => 'A return is open.',
