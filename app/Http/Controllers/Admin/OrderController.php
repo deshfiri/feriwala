@@ -56,6 +56,7 @@ use App\Domain\Order\Queries\AllocationSourceCandidates;
 use App\Domain\Order\Queries\CodConfirmationState;
 use App\Domain\Order\Queries\OrderAddressPlace;
 use App\Domain\Order\Queries\OrderCustomerDetails;
+use App\Domain\Order\Queries\OrderDeliveryPanel;
 use App\Domain\Order\Queries\OrderRevisionEligibility;
 use App\Domain\Order\Queries\OrderSteps;
 use App\Domain\Order\Queries\SearchAllocationSources;
@@ -652,6 +653,11 @@ class OrderController extends Controller
             'order_steps' => $record->source === OrderSource::Website ? null : $this->orderSteps($record, $actor),
             // Correcting the order through revisions, and every revision so far (D38).
             'revision' => $this->revisionPanel($record, $actor),
+            // What actually happened to the parcel and the charges it raised (D55),
+            // once the order has gone out.
+            'delivery_settlement' => $record->delivery_status === OrderDeliveryStatus::NotShipped
+                ? null
+                : app(OrderDeliveryPanel::class)->for($record, $actor),
         ]);
     }
 

@@ -499,6 +499,60 @@ return [
         'damage_delivery' => 'Damaged-item delivery',
     ],
 
+    'delivery_outcome' => [
+        'shipped' => 'Shipped',
+        'in_transit' => 'In Transit',
+        'delivered' => 'Delivered',
+        'partially_delivered' => 'Partially Delivered',
+        'delivery_charge_collected' => 'Delivery Charge Collected',
+        'return_in_progress' => 'Return in Progress',
+        'returned' => 'Returned',
+        'cancelled' => 'Cancelled',
+        'failed_delivery' => 'Failed Delivery',
+    ],
+
+    'product_acceptance' => [
+        'accepted' => 'Accepted',
+        'refused' => 'Refused',
+    ],
+
+    'return_progress' => [
+        'not_applicable' => 'Not applicable',
+        'pending' => 'Pending',
+        'confirmed' => 'Confirmed',
+    ],
+
+    'charge_responsibility' => [
+        'partner' => 'Partner',
+        'banij' => 'Banij',
+        'customer' => 'Customer',
+        'courier' => 'Courier',
+        'shared' => 'Custom / Shared',
+    ],
+
+    'charge_party' => [
+        'partner' => 'Partner',
+        'banij' => 'Banij',
+        'customer' => 'Customer',
+        'courier' => 'Courier',
+    ],
+
+    'delivery_charge_kind' => [
+        'delivery_shortfall' => 'Unpaid delivery charge',
+        'return_charge' => 'Return charge',
+        'cod_shortfall' => 'COD shortfall',
+    ],
+
+    'delivery_charge_status' => [
+        'recorded' => 'Recorded (Banij)',
+        'posted' => 'Deducted',
+        'outstanding' => 'Pending deduction',
+        'settled' => 'Deducted later',
+        'recoverable' => 'To recover',
+        'recovered' => 'Recovered',
+        'reversed' => 'Reversed',
+    ],
+
     'return_charge_status' => [
         'recorded' => 'Recorded (Banij)',
         'posted' => 'Posted',

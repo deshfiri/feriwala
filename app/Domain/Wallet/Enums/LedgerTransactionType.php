@@ -102,6 +102,17 @@ enum LedgerTransactionType: string
     case PartnerGatewayReceivableDebit = 'partner_gateway_receivable_debit';
 
     /**
+     * What a delivery outcome costs a Partner (D55): the part of an undelivered
+     * parcel's delivery charge nobody paid, and what a reduced COD collection
+     * left owing once Banij's share was covered. A return charge on a delivery
+     * outcome posts as {@see self::ReturnChargeDebit}, like a D35 case.
+     *
+     * Debits only, answered by a {@see self::ReturnAdjustment} credit when put right.
+     */
+    case DeliveryChargeDebit = 'delivery_charge_debit';
+    case CodShortfallDebit = 'cod_shortfall_debit';
+
+    /**
      * The kind of money a credit of this type brings in, where that is not a
      * decision somebody has to make (D-new).
      *
@@ -179,6 +190,8 @@ enum LedgerTransactionType: string
             self::DamageLossDebit,
             self::DamageDeliveryDebit,
             self::PartnerGatewayReceivableDebit,
+            self::DeliveryChargeDebit,
+            self::CodShortfallDebit,
             self::SmsChargeDebit,
             self::RefundDebit => LedgerDirection::Debit,
 
@@ -271,6 +284,8 @@ enum LedgerTransactionType: string
             self::DamageLossDebit => 'Damage loss',
             self::DamageDeliveryDebit => 'Damaged-item delivery charge',
             self::PartnerGatewayReceivableDebit => 'Platform share of a shop order',
+            self::DeliveryChargeDebit => 'Delivery charge',
+            self::CodShortfallDebit => 'COD shortfall',
             self::SmsChargeDebit => 'SMS notifications',
         };
     }

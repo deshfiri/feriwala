@@ -175,6 +175,7 @@ return [
     ],
 
     'ledger' => [
+        'cod_shortfall' => 'COD shortfall after a reduced collection — order :order',
         'credit' => 'Storefront profit for order :order',
         'reversal' => 'Storefront profit taken back — order :order',
         'top_up' => 'Storefront profit topped up — order :order',

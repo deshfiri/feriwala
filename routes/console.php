@@ -14,6 +14,7 @@ use App\Domain\Kyc\Actions\SweepKycDeadlines;
 use App\Domain\Notification\Website\CollectSmsCharges;
 use App\Domain\Order\Actions\ExpireUnconfirmedCodOrders;
 use App\Domain\Order\Actions\ExpireUnpaidOrders;
+use App\Domain\Order\Actions\RecoverOutstandingCharges;
 use App\Domain\Order\Actions\ReleaseCollectableReceivables;
 use App\Domain\Order\Actions\ReleaseDueStorefrontProfits;
 use App\Domain\Order\Actions\RetryCodConfirmationCodes;
@@ -166,6 +167,19 @@ Schedule::call(fn () => app(ExpireUnpaidPayments::class)->handle())
  * a live restriction can only exist once per stage, and a stamped grace deadline
  * is never moved — so a repeat pass finds the work done and writes nothing.
  */
+/*
+ * Owed charges (D55): what a Partner's wallet could not cover when a delivery
+ * outcome or a return case charged it is collected once the money is there,
+ * oldest first. Credits trigger it at once; this catches anything they missed.
+ * Each charge is collected once under its own key.
+ */
+Schedule::call(fn () => app(RecoverOutstandingCharges::class)->handle())
+    ->name('recover-outstanding-charges')
+    ->everyMinute()
+    ->onOneServer()
+    ->withoutOverlapping()
+    ->description('Collect owed delivery and return charges once the wallet can cover them (D55)');
+
 Schedule::call(fn () => app(SweepWalletBalances::class)->handle())
     ->name('wallet-balance-check')
     ->dailyAt('02:30')
