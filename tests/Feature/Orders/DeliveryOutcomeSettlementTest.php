@@ -760,3 +760,52 @@ describe('the undelivered order screen', function () {
         expect(app(DeliveryAttemptLimit::class)->attempts())->toBe(4);
     });
 });
+
+describe('the undelivered orders list', function () {
+    it('shows every order that did not reach its customer by where it stands, and leaves delivered ones out', function () {
+        $awaiting = undeliveredFailedOrder();
+        $resent = undeliveredFailedOrder();
+        undeliveredResend($resent, '0.00', null);
+        $refundRequested = undeliveredFailedOrder();
+        app(RequestUndeliveredRefund::class)->handle($this->staff, $refundRequested, 'Customer cancelled');
+        $refunded = undeliveredFailedOrder();
+        $refund = app(RequestUndeliveredRefund::class)->handle($this->staff, $refunded, 'Customer cancelled')->refundRequest;
+        $refund->transitionTo(RefundStatus::Approved)->save();
+        $refund->transitionTo(RefundStatus::Processed)->save();
+        $delivered = deliveryOutcomeShippedOrder();
+        deliveryOutcomeRecord($delivered, DeliveryOutcome::Delivered);
+
+        $this->actingAs($this->staff)->get(route('admin.orders.undelivered.index'))
+            ->assertInertia(fn (Assert $page) => $page
+                ->component('admin/orders/undelivered')
+                ->where('filters.state', 'open')
+                ->where('counts', ['open' => 3, 'awaiting' => 1, 'resent' => 1, 'refund_requested' => 1, 'refunded' => 1])
+                ->has('orders.data', 3)
+                ->where('orders.data', fn ($rows) => collect($rows)->pluck('state', 'reference')->sortKeys()->all() === collect([
+                    $awaiting->reference => 'awaiting',
+                    $resent->reference => 'resent',
+                    $refundRequested->reference => 'refund_requested',
+                ])->sortKeys()->all()));
+
+        $this->actingAs($this->staff)->get(route('admin.orders.undelivered.index', ['state' => 'refunded']))
+            ->assertInertia(fn (Assert $page) => $page
+                ->has('orders.data', 1)
+                ->where('orders.data.0.reference', $refunded->reference)
+                ->where('orders.data.0.online', true));
+
+        $this->actingAs($this->staff)->get(route('admin.orders.undelivered.index', ['state' => 'resent']))
+            ->assertInertia(fn (Assert $page) => $page
+                ->where('orders.data.0.reference', $resent->reference)
+                ->where('orders.data.0.attempt', 2)
+                ->where('orders.data.0.limit', 3));
+
+        $this->actingAs($this->staff)->get(route('admin.orders.undelivered.index', ['search' => $awaiting->reference]))
+            ->assertInertia(fn (Assert $page) => $page->has('orders.data', 1)->where('orders.data.0.reference', $awaiting->reference));
+    });
+
+    it('is only for staff who may see orders', function () {
+        $this->actingAs(testPlatformStaff(PlatformRole::ContentManager))
+            ->get(route('admin.orders.undelivered.index'))
+            ->assertForbidden();
+    });
+});
