@@ -1,6 +1,7 @@
 <?php
 
 return [
+    'undelivered_orders' => 'Undelivered',
     'store_orders' => 'Store Orders',
     'cases' => 'Returns, Exchanges & Damages',
     'support' => 'Support',
