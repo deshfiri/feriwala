@@ -2,6 +2,10 @@
 
 use App\Domain\Account\Enums\AccountStatus;
 use App\Support\StateMachine\TransitionableState;
+use Tests\TestCase;
+
+// Labels come from the translator, so the application is booted (no database).
+uses(TestCase::class);
 
 /**
  * Walk a path of statuses, asserting each step is legal.

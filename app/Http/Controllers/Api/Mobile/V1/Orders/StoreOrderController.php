@@ -122,7 +122,7 @@ class StoreOrderController extends MobileController
     {
         $order->load(['items', 'payment', 'website:id,public_id,name']);
 
-        $timeline = $this->timeline->for($order);
+        $timeline = $this->timeline->forPartner($order);
 
         return new JsonResponse([
             'data' => $this->index->row($order, forStaff: false) + [

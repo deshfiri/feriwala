@@ -113,11 +113,12 @@ describe('the product form', function () {
         $this->actingAs($this->manager)
             ->patch(
                 route('admin.catalog.products.update', $this->product->public_id),
-                centralFieldsProductPayload(['sku' => 'FW-RC-2', 'wholesale_price' => '1990.00']),
+                // A BPC is exactly nine letters or digits.
+                centralFieldsProductPayload(['sku' => 'FWRC00002', 'wholesale_price' => '1990.00']),
             )
             ->assertSessionHasNoErrors();
 
-        expect($this->product->refresh()->sku)->toBe('FW-RC-2')
+        expect($this->product->refresh()->sku)->toBe('FWRC00002')
             ->and($this->product->wholesale_price->toDecimal())->toBe('1990.00');
     });
 

@@ -31,8 +31,10 @@ beforeEach(function () {
 function matrixRoutes(): array
 {
     return [
-        // Reachable without signing in at all.
-        'public' => route('home'),
+        // Reachable without signing in at all: the sign-in screen, which is the
+        // landing page (there is no separate public marketing page, and `/`
+        // only redirects here). A signed-in user is sent on to their own landing.
+        'public' => route('login'),
 
         // A §5.4 area: open throughout onboarding.
         'onboarding' => route('onboarding.status'),
@@ -100,7 +102,7 @@ it('keeps an onboarding business in the funnel', function () {
     // Mid-registration: may finish setting up, may not trade.
     expect(accessMatrixFor(testBusinessAccount(AccountStatus::KycPending)->owner))
         ->toBe([
-            'public' => 'ok',
+            'public' => 'redirected', // already signed in: sent on from the sign-in screen
             'onboarding' => 'ok',
             'business' => 'funnel',
 
@@ -114,7 +116,7 @@ it('keeps an onboarding business in the funnel', function () {
 it('keeps a business waiting for approval in the funnel', function () {
     expect(accessMatrixFor(testBusinessAccount(AccountStatus::ApprovalPending)->owner))
         ->toBe([
-            'public' => 'ok',
+            'public' => 'redirected', // already signed in: sent on from the sign-in screen
             'onboarding' => 'ok',
             'business' => 'funnel',
             'admin' => 'denied',
@@ -124,7 +126,7 @@ it('keeps a business waiting for approval in the funnel', function () {
 it('opens the business ERP to an activated business', function () {
     expect(accessMatrixFor(testBusinessAccount(AccountStatus::Active)->owner))
         ->toBe([
-            'public' => 'ok',
+            'public' => 'redirected', // already signed in: sent on from the sign-in screen
             'onboarding' => 'ok',
             'business' => 'ok',
             'admin' => 'denied',
@@ -134,7 +136,7 @@ it('opens the business ERP to an activated business', function () {
 it('sends a business asked for corrections back to the funnel', function () {
     expect(accessMatrixFor(testBusinessAccount(AccountStatus::KycResubmissionRequired)->owner))
         ->toBe([
-            'public' => 'ok',
+            'public' => 'redirected', // already signed in: sent on from the sign-in screen
             'onboarding' => 'ok',
             'business' => 'funnel',
             'admin' => 'denied',
@@ -146,7 +148,7 @@ it('closes the business ERP to a commercially suspended business', function () {
     // is why the owner still reaches the onboarding page to read why.
     expect(accessMatrixFor(testBusinessAccount(AccountStatus::Suspended)->owner))
         ->toBe([
-            'public' => 'ok',
+            'public' => 'redirected', // already signed in: sent on from the sign-in screen
             'onboarding' => 'ok',
             'business' => 'funnel',
             'admin' => 'denied',
@@ -156,7 +158,7 @@ it('closes the business ERP to a commercially suspended business', function () {
 it('closes the business ERP to a closed business', function () {
     expect(accessMatrixFor(testBusinessAccount(AccountStatus::Closed)->owner))
         ->toBe([
-            'public' => 'ok',
+            'public' => 'redirected', // already signed in: sent on from the sign-in screen
             'onboarding' => 'ok',
             'business' => 'funnel',
             'admin' => 'denied',
@@ -168,7 +170,7 @@ it('opens administration to platform staff who own no business', function () {
     // and the business ERP correctly turns them back, because it is not theirs.
     expect(accessMatrixFor(testPlatformStaff(PlatformRole::KycManager)))
         ->toBe([
-            'public' => 'ok',
+            'public' => 'redirected', // already signed in: sent on from the sign-in screen
 
             // The onboarding page is a commercial screen and refuses them
             // outright: there is no application of theirs to show. Honest, and

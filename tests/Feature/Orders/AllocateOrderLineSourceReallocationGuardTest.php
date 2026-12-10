@@ -43,8 +43,11 @@ beforeEach(function () {
     ]);
     supplierTestOfferPriceVersion($this->offerA);
 
+    // A second supplier: one supplier holds at most one active offer per Product.
+    $otherSupplier = Supplier::factory()->create(['status' => SupplierStatus::Approved]);
+
     $this->offerB = SupplierOffer::create([
-        'supplier_id' => $supplier->id,
+        'supplier_id' => $otherSupplier->id,
         'product_id' => $this->product->id,
         'status' => OfferStatus::Active,
         'supplier_rate' => Money::fromDecimal('520.00', Currency::BDT),

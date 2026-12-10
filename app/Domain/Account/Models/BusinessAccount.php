@@ -20,6 +20,7 @@ use App\Models\User;
 use Carbon\CarbonImmutable;
 use Database\Factories\BusinessAccountFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
@@ -228,6 +229,22 @@ class BusinessAccount extends Model
     public function packages(): HasMany
     {
         return $this->hasMany(UserPackage::class);
+    }
+
+    /**
+     * Forget the subscription {@see Entitlements::activePackage()} remembered
+     * before reloading. It is kept as a relation with no method behind it, so
+     * Eloquent's reload of loaded relations would fail on it, and a refreshed
+     * account must read its subscription afresh anyway.
+     *
+     * @param  Builder<static>  $query
+     * @return $this
+     */
+    protected function refreshUsingQuery(Builder $query)
+    {
+        $this->unsetRelation('resolvedActivePackage');
+
+        return parent::refreshUsingQuery($query);
     }
 
     /**

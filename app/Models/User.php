@@ -257,6 +257,10 @@ class User extends Authenticatable implements MustVerifyEmail, PasskeyUser
             return null;
         }
 
+        // Kept once found: one request asks for the role many times. An absent
+        // membership is not kept, so one created later in the request is seen.
+        $this->setRelation('accountMembership', $membership);
+
         if ($account !== null && $membership->business_account_id !== $account->id) {
             return null;
         }

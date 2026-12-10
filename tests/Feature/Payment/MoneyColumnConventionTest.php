@@ -28,10 +28,13 @@ use Illuminate\Support\Facades\DB;
 const MONEY_COLUMN_INVENTORY = [
     'account_withdrawals' => ['amount'],
     'business_accounts' => ['withdrawal_minimum_override', 'withdrawal_maximum_override'],
-    'cart_items' => ['unit_price_seen'],
+    'cart_items' => ['unit_price_seen', 'resale_amount'],
     'carts' => ['confirmed_total'],
     'coupon_redemptions' => ['amount'],
     'coupons' => ['minimum_spend', 'maximum_discount'],
+    // What a delivery costs by zone and weight, and Banij's fee on a successful delivery.
+    'delivery_charge_rules' => ['base_charge', 'per_kg_charge'],
+    'delivery_success_fees' => ['base_amount', 'fee_amount'],
     'deposit_rules' => ['required_initial_deposit', 'minimum_balance', 'required_top_up', 'low_balance_threshold', 'critical_balance_threshold'],
     // External store orders, as the store reported them (D29): display only,
     // never a Banij payment, wallet or ledger amount.
@@ -42,7 +45,7 @@ const MONEY_COLUMN_INVENTORY = [
     'invoices' => ['subtotal', 'total'],
     'ledger_entries' => ['debit', 'credit', 'balance_before', 'balance_after', 'pending', 'reserved', 'available', 'hold'],
     'order_item_allocations' => ['unit_cost', 'platform_rate', 'expected_margin'],
-    'order_items' => ['unit_price', 'line_subtotal', 'discount', 'tax', 'tax_included', 'line_total', 'supplier_rate', 'platform_rate', 'platform_margin', 'platform_retained_amount', 'suggested_unit_price', 'calculated_wholesale_unit_price'],
+    'order_items' => ['unit_price', 'line_subtotal', 'discount', 'tax', 'tax_included', 'line_total', 'supplier_rate', 'platform_rate', 'platform_margin', 'platform_retained_amount', 'suggested_unit_price', 'calculated_wholesale_unit_price', 'resale_amount', 'product_cost'],
     // The one reviewed calculated wholesale price for a line placed before the snapshot (D40).
     'order_item_wholesale_backfills' => ['unit_price'],
     'order_damage_charges' => ['amount'],
@@ -53,9 +56,7 @@ const MONEY_COLUMN_INVENTORY = [
     'order_platform_receivables' => ['total'],
     // Whether that receivable has been collected from the Partner's Wallet (D36).
     'order_receivable_collections' => ['amount'],
-    // Only the column D36 added is registered here; the table's older money columns
-    // are a separate, existing gap in this inventory.
-    'order_proceeds_settlements' => ['payment_collected_amount'],
+    'order_proceeds_settlements' => ['resale_amount', 'recovered_amount', 'cod_amount_collected', 'reseller_earning', 'reversed_amount', 'payment_collected_amount'],
     'order_return_items' => ['refund_amount'],
     'order_returns' => [
         'refund_amount', 'original_delivery_charge', 'return_charge',
@@ -70,11 +71,16 @@ const MONEY_COLUMN_INVENTORY = [
     'order_revisions' => ['total_before', 'total_after', 'total_difference'],
     'orders' => ['subtotal', 'discount', 'delivery', 'delivery_tax', 'tax', 'tax_included', 'cod_fee', 'payment_fee', 'total'],
     'package_charges' => ['amount'],
-    // A Partner's Storefront profit topped up to the formula of 2026-11-28 (D40).
-    // Only the columns that change added are registered; the profit tables'
-    // older money columns are an existing gap in this inventory.
+    // A Conditional Partner's own stock, at the exact cost of each purchase lot (FIFO).
+    'partner_stock_cost_lots' => ['net_cost', 'unit_cost'],
+    'partner_stock_lot_movements' => ['cost'],
+    // A Partner's Storefront profit (D40): the order, its lines, any corrections,
+    // reversals and top-ups to the formula of 2026-11-28.
+    'partner_storefront_profit_corrections' => ['cost_amount'],
+    'partner_storefront_profit_lines' => ['selling_amount', 'cost_amount', 'profit_amount', 'wholesale_unit_price'],
+    'partner_storefront_profit_reversals' => ['amount'],
     'partner_storefront_profit_top_ups' => ['amount'],
-    'partner_storefront_profits' => ['topped_up_amount'],
+    'partner_storefront_profits' => ['collected_amount', 'selling_amount', 'cost_amount', 'profit_amount', 'released_amount', 'reversed_amount', 'legacy_credited_amount', 'topped_up_amount'],
     // What each profit repair moved under the formula of 2026-11-29 (D40).
     'storefront_profit_repair_items' => ['credited_amount', 'debited_amount', 'owed_amount'],
     'packages' => ['fee', 'registration_fee', 'renewal_fee', 'required_deposit', 'minimum_balance'],
@@ -90,6 +96,9 @@ const MONEY_COLUMN_INVENTORY = [
     'referral_plans' => ['joining_reward_amount', 'joining_reward_cap', 'minimum_qualifying_payment'],
     'referral_qualifying_events' => ['commission_base'],
     'refund_requests' => ['amount'],
+    // A courier booking: what it charges, and the cash it collects on delivery.
+    'shipment_labels' => ['cod_amount'],
+    'shipments' => ['delivery_charge', 'cod_amount', 'return_charge', 'provider_charge'],
     'sms_messages' => ['charge_amount'],
     'supplier_ledger_entries' => ['debit', 'credit', 'balance_before', 'balance_after', 'reserved_before', 'reserved_after', 'recovery_before', 'recovery_after'],
     'supplier_offer_price_changes' => ['supplier_rate', 'platform_rate'],
@@ -97,14 +106,14 @@ const MONEY_COLUMN_INVENTORY = [
     'supplier_payable_reversals' => ['amount'],
     'supplier_payables' => ['supplier_rate', 'gross_amount'],
     'supplier_product_listing_items' => ['supplier_rate'],
-    'supplier_wallets' => ['total', 'platform_credit', 'reserved', 'recovery'],
+    'supplier_wallets' => ['total', 'platform_credit', 'reserved', 'recovery', 'reserved_platform_credit'],
     'supplier_withdrawals' => ['amount'],
     'suppliers' => ['withdrawal_minimum_override', 'withdrawal_maximum_override'],
     'user_packages' => ['paid_fee'],
     'wallet_deposit_obligations' => ['required_deposit', 'minimum_balance', 'required_top_up', 'low_balance_threshold', 'critical_balance_threshold'],
     'wallet_transaction_events' => ['amount', 'bucket_before', 'bucket_after', 'total_before', 'total_after'],
     'wallet_transactions' => ['amount', 'platform_credit_amount'],
-    'wallets' => ['total', 'platform_credit', 'required_deposit', 'reserved', 'pending', 'hold', 'cod_receivable', 'minimum_balance'],
+    'wallets' => ['total', 'platform_credit', 'required_deposit', 'reserved', 'pending', 'hold', 'cod_receivable', 'minimum_balance', 'reserved_platform_credit', 'hold_platform_credit'],
     'website_charges' => ['amount'],
     'website_coupons' => ['amount_off', 'min_order_amount', 'max_discount_amount'],
     'website_domains' => ['fee'],

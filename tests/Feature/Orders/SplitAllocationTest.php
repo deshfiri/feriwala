@@ -34,11 +34,10 @@ beforeEach(function () {
     $this->seed(RolesAndPermissionsSeeder::class);
     $this->order = Order::factory()->create();
     $this->product = websiteTestProduct();
-    $supplier = Supplier::factory()->create(['status' => SupplierStatus::Approved]);
-
-    $offer = function (string $rate) use ($supplier) {
+    // Each offer from its own supplier: one supplier holds at most one active offer per Product.
+    $offer = function (string $rate) {
         $offer = SupplierOffer::create([
-            'supplier_id' => $supplier->id,
+            'supplier_id' => Supplier::factory()->create(['status' => SupplierStatus::Approved])->id,
             'product_id' => $this->product->id,
             'status' => OfferStatus::Active,
             'supplier_rate' => Money::fromDecimal($rate, Currency::BDT),
