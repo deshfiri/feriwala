@@ -1,0 +1,115 @@
+import { Link, usePage } from '@inertiajs/react';
+import { useCurrentUrl } from '@/hooks/use-current-url';
+import { useTranslation } from '@/hooks/use-translation';
+import { cn } from '@/lib/utils';
+import { index as supplierListingLots } from '@/routes/admin/supplier-listing-lots';
+import { index as supplierListings } from '@/routes/admin/supplier-listings';
+import { index as supplierOffers } from '@/routes/admin/supplier-offers';
+import { index as supplierPayables } from '@/routes/admin/supplier-payables';
+import { index as supplierStock } from '@/routes/admin/supplier-stock';
+import { index as supplierWallets } from '@/routes/admin/supplier-wallets';
+import { index as supplierWithdrawals } from '@/routes/admin/supplier-withdrawals';
+
+export type SupplierPageSet = 'products' | 'payments';
+
+type Tab = { key: string; href: string; permission: string };
+
+/**
+ * The supplier pages that share one entry under Supplier Management, in the
+ * order their tabs show. Each needs its own permission, as its route does.
+ */
+export const SUPPLIER_PAGE_SETS: Record<SupplierPageSet, () => Tab[]> = {
+    products: () => [
+        {
+            key: 'listings',
+            href: supplierListings().url,
+            permission: 'supplier_listing.view',
+        },
+        {
+            key: 'batches',
+            href: supplierListingLots().url,
+            permission: 'supplier_listing.view',
+        },
+        {
+            key: 'offers',
+            href: supplierOffers().url,
+            permission: 'supplier_pricing.view',
+        },
+        {
+            key: 'availability',
+            href: supplierStock().url,
+            permission: 'supplier_stock.view',
+        },
+    ],
+    payments: () => [
+        {
+            key: 'payables',
+            href: supplierPayables().url,
+            permission: 'supplier_payable.view',
+        },
+        {
+            key: 'wallets',
+            href: supplierWallets().url,
+            permission: 'supplier_payable.view',
+        },
+        {
+            key: 'withdrawals',
+            href: supplierWithdrawals().url,
+            permission: 'withdrawal.view',
+        },
+    ],
+};
+
+/** The pages of one set this person may open. */
+export function supplierPagesFor(
+    set: SupplierPageSet,
+    permissions: Record<string, boolean>,
+): Tab[] {
+    return SUPPLIER_PAGE_SETS[set]().filter(
+        (tab) => permissions[tab.permission],
+    );
+}
+
+/**
+ * Links across the supplier pages that share one menu entry (Products &
+ * Offers, Payments), so moving between them is one click on the page itself
+ * rather than another line in the sidebar. Real links, so each page keeps its
+ * own address, history and permission check.
+ */
+export default function SupplierPageTabs({ set }: { set: SupplierPageSet }) {
+    const { t } = useTranslation();
+    const { isCurrentUrl } = useCurrentUrl();
+    const permissions = usePage().props.permissions ?? {};
+    const tabs = supplierPagesFor(set, permissions);
+
+    if (tabs.length < 2) {
+        return null;
+    }
+
+    return (
+        <nav
+            aria-label={t('nav.supplier_tabs.label')}
+            className="-mx-4 flex gap-1 overflow-x-auto border-b px-4 sm:mx-0 sm:px-0"
+        >
+            {tabs.map((tab) => {
+                const active = isCurrentUrl(tab.href);
+
+                return (
+                    <Link
+                        key={tab.key}
+                        href={tab.href}
+                        aria-current={active ? 'page' : undefined}
+                        className={cn(
+                            'relative flex shrink-0 items-center border-b-2 px-3 py-2.5 text-sm font-medium whitespace-nowrap transition-colors focus-visible:outline-none',
+                            active
+                                ? 'border-brand text-foreground'
+                                : 'text-muted-foreground hover:text-foreground border-transparent',
+                        )}
+                    >
+                        {t(`nav.supplier_tabs.${tab.key}`)}
+                    </Link>
+                );
+            })}
+        </nav>
+    );
+}
