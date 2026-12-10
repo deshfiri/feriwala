@@ -12,6 +12,7 @@ use App\Domain\Billing\PaymentGatewayFee;
 use App\Domain\Billing\Policies\BillingSettingsPolicy;
 use App\Domain\Billing\Queries\GatewayPaymentTotals;
 use App\Domain\Billing\StorefrontPaymentHub;
+use App\Domain\Order\ReturnChargeRate;
 use App\Http\Controllers\Controller;
 use App\Integrations\Payment\Contracts\TestsConnection;
 use App\Integrations\Payment\Data\GatewayOutcome;
@@ -104,6 +105,11 @@ class PaymentGatewayController extends Controller
                 'topup_partner_pays' => app(PaymentGatewayFee::class)->topUpPartnerPays(),
                 'max' => PaymentGatewayFee::MAX_PERCENT,
                 'examples' => app(PaymentGatewayFee::class)->examples(),
+            ],
+            // The return charge (D55): its share of the original delivery charge.
+            'return_charge' => [
+                'percent' => app(ReturnChargeRate::class)->percent(),
+                'max' => ReturnChargeRate::MAX_PERCENT,
             ],
             'can' => ['manage' => BillingSettingsPolicy::canManageGateways($actor)],
         ]);

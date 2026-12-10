@@ -17,6 +17,7 @@ use App\Listeners\CollectPartnerReceivableOnVerifiedPayment;
 use App\Listeners\CollectSmsChargesOnWalletCredit;
 use App\Listeners\RecalculateStorefrontProfitsOnPriceChange;
 use App\Listeners\RecordEmailVerification;
+use App\Listeners\RecoverOutstandingChargesOnWalletCredit;
 use App\Listeners\ReleasePartnerReceivablesOnWalletCredit;
 use App\Listeners\SecureAccountAfterPasswordReset;
 use App\Support\Errors\ErrorReference;
@@ -95,6 +96,8 @@ class AppServiceProvider extends ServiceProvider
         Event::listen(WalletCredited::class, ReleasePartnerReceivablesOnWalletCredit::class);
         // What the account owes for website SMS is taken from the money that arrived (D42).
         Event::listen(WalletCredited::class, CollectSmsChargesOnWalletCredit::class);
+        // What the Partner owes for delivery outcomes and return cases, oldest first (D55).
+        Event::listen(WalletCredited::class, RecoverOutstandingChargesOnWalletCredit::class);
         // A Storefront profit follows the product's wholesale price until it is credited.
         Event::listen(WholesalePriceChanged::class, RecalculateStorefrontProfitsOnPriceChange::class);
 

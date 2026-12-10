@@ -483,6 +483,60 @@ return [
         'damage_delivery' => 'ক্ষতিগ্রস্ত পণ্যের ডেলিভারি',
     ],
 
+    'delivery_outcome' => [
+        'shipped' => 'পাঠানো হয়েছে',
+        'in_transit' => 'পথে আছে',
+        'delivered' => 'ডেলিভার্ড',
+        'partially_delivered' => 'আংশিক ডেলিভার্ড',
+        'delivery_charge_collected' => 'ডেলিভারি চার্জ সংগৃহীত',
+        'return_in_progress' => 'ফেরত চলছে',
+        'returned' => 'ফেরত এসেছে',
+        'cancelled' => 'বাতিল',
+        'failed_delivery' => 'ডেলিভারি ব্যর্থ',
+    ],
+
+    'product_acceptance' => [
+        'accepted' => 'গ্রহণ করেছেন',
+        'refused' => 'প্রত্যাখ্যান করেছেন',
+    ],
+
+    'return_progress' => [
+        'not_applicable' => 'প্রযোজ্য নয়',
+        'pending' => 'অপেক্ষমাণ',
+        'confirmed' => 'নিশ্চিত',
+    ],
+
+    'charge_responsibility' => [
+        'partner' => 'পার্টনার',
+        'banij' => 'বণিজ',
+        'customer' => 'গ্রাহক',
+        'courier' => 'কুরিয়ার',
+        'shared' => 'কাস্টম / ভাগাভাগি',
+    ],
+
+    'charge_party' => [
+        'partner' => 'পার্টনার',
+        'banij' => 'বণিজ',
+        'customer' => 'গ্রাহক',
+        'courier' => 'কুরিয়ার',
+    ],
+
+    'delivery_charge_kind' => [
+        'delivery_shortfall' => 'অপরিশোধিত ডেলিভারি চার্জ',
+        'return_charge' => 'রিটার্ন চার্জ',
+        'cod_shortfall' => 'COD ঘাটতি',
+    ],
+
+    'delivery_charge_status' => [
+        'recorded' => 'লিপিবদ্ধ (বণিজ)',
+        'posted' => 'কর্তন করা হয়েছে',
+        'outstanding' => 'কর্তন বাকি',
+        'settled' => 'পরে কর্তন করা হয়েছে',
+        'recoverable' => 'আদায়যোগ্য',
+        'recovered' => 'আদায় হয়েছে',
+        'reversed' => 'বাতিলকৃত',
+    ],
+
     'return_charge_status' => [
         'recorded' => 'নথিভুক্ত (বণিজ)',
         'posted' => 'পোস্ট করা হয়েছে',

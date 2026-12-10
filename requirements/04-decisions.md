@@ -2552,3 +2552,95 @@ Banij silently absorbing it (D41's "gateway fees are recorded, not deducted").
   - **OFF — Banij pays.** The partner pays and is credited the requested amount; Banij absorbs the fee as
     a benefit.
 - The storefront setting and the top-up setting are independent.
+
+## D55 — Delivery outcomes: adjusted COD, delivery-charge-only, failed delivery, charge responsibility (2026-12-10) 🔒 — **amends D35 and D40**
+
+**Instructed by the Project Owner on 2026-12-10** ("Advanced Order Delivery, Return & Settlement
+Management"). The four open questions were answered the same day, each with the recommended option.
+
+### What staff record
+
+After an order is shipped, staff with order-edit rights can record its **delivery outcome**. This
+covers the case where the courier's own update is missing or wrong. Every record is an append-only
+revision in `order_delivery_outcomes`. A correction is a new revision: it reverses the charges of the
+revision it replaces and posts its own. Historical rows are never edited. Each revision stores:
+
+- the outcome and the delivery status it moved the order to;
+- the original COD amount, the COD actually collected, the adjustment and its reason;
+- the original delivery charge and the delivery charge collected from the customer;
+- product acceptance and return progress;
+- the return-charge percentage and amount;
+- who bears each charge;
+- the courier reference, remarks and any evidence file;
+- the staff member who recorded it.
+
+**The statuses shown.** The modal offers Shipped, In Transit, Delivered, Partially Delivered,
+Delivery Charge Collected, Return in Progress, Returned, Cancelled and Failed Delivery. Two of these
+map onto existing states, so the state machine, the order stage (D50) and the storefront API are
+unchanged:
+
+- **Return in Progress** is the existing `return_requested`.
+- **Delivery Charge Collected** is a failed delivery, or a partial delivery with nothing accepted,
+  that records the delivery charge collected.
+
+### The money rules
+
+- **Reduced COD on a delivered order.**
+    - The original total is kept as history. The amount collected, the adjustment and its reason are
+      recorded.
+    - The 1% COD charge is worked out on what was actually collected.
+    - Banij's product cost, delivery charge and fees are **not** reduced. The Partner absorbs the
+      adjustment in their profit.
+    - If the profit comes out below zero, the Partner owes the shortfall. It is recorded as a
+      `cod_shortfall` charge. It follows the same 24-hour process as a profit and is never forced
+      below a zero balance.
+    - The 24-hour hold still counts from delivery.
+    - This replaces the `collection_mismatch` review whenever staff record the adjustment with a
+      reason. A short collection recorded without a reason still goes to review, as before.
+- **Delivery charge only (the customer refused the goods but paid the courier).**
+    - No sales revenue and no profit.
+    - The delivery charge collected covers the delivery cost. If the whole charge was collected, the
+      original delivery charge is not charged to anyone again.
+    - Any shortfall is a charge on whoever staff say bears it.
+    - The return charge is payable only once the return is confirmed. Until then the return is
+      pending.
+- **Failed delivery with nothing paid.** The outstanding cost is the original delivery charge plus,
+  once the return is confirmed, the return charge. Example: ৳120 + ৳60 = ৳180.
+- **Who bears a charge.** Staff choose one of Partner, Banij, Customer, Courier or Shared. **There is
+  no default**: a charge is never assigned by accident.
+    - **Partner:** debited from the wallet. If the wallet cannot cover it, the charge is outstanding
+      (owed).
+    - **Banij:** recorded in Banij's accounting only.
+    - **Customer or Courier:** recorded as recoverable from that party, and never taken from the
+      Partner.
+    - **Shared:** staff split the amount between parties. The split must add up exactly.
+- **Return charge rate.** A percentage of the original delivery charge, **default 50%**. Set in
+  Admin → Settings (`delivery.return_charge_percent`, 0–100). The rate is frozen on each charge. D35
+  return cases opened from then on use the same setting.
+- **Owed charges are recovered automatically.**
+    - This covers D35 outstanding return charges and every outstanding delivery charge.
+    - Recovery runs on every wallet credit (top-ups and settlements) and on a minute sweep, oldest
+      charge first.
+    - Each charge is collected once, under its own key, and only when the wallet can cover the whole
+      amount.
+- **Orders paid online.**
+    - The COD amount is always zero and no COD charge applies.
+    - The payment gateway fee follows D54.
+    - On a partial delivery or a return, the customer is refunded the goods they did not keep. The
+      delivery charge they paid covers delivery. The return charge goes to whoever bears it. Nothing
+      already paid is collected again.
+
+### Courier updates and staff confirmations
+
+A courier update never overwrites a delivery outcome confirmed by staff. A later courier status that
+disagrees is stored, and the shipment is flagged for review. A repeated courier status changes
+nothing, as before (`ApplySteadfastStatus`).
+
+### Delivery
+
+Built in phases:
+
+1. The money rules and the recording action.
+2. The admin modal with its settlement preview.
+3. Courier conflict protection.
+4. The Partner's read-only breakdown.

@@ -1,0 +1,145 @@
+<?php
+
+namespace App\Http\Controllers\Admin;
+
+use App\Domain\Order\Actions\RecordDeliveryOutcome;
+use App\Domain\Order\Data\DeliveryOutcomeSubmission;
+use App\Domain\Order\Enums\ChargeParty;
+use App\Domain\Order\Enums\ChargeResponsibility;
+use App\Domain\Order\Enums\DeliveryOutcome;
+use App\Domain\Order\Enums\ProductAcceptance;
+use App\Domain\Order\Enums\ReturnProgress;
+use App\Domain\Order\Models\Order;
+use App\Domain\Order\Queries\DeliveryOutcomeSettlement;
+use App\Http\Controllers\Controller;
+use App\Models\User;
+use App\Support\Money\Currency;
+use App\Support\Money\DecimalAmount;
+use App\Support\Money\Money;
+use App\Support\Money\Rules\DecimalAmountRule;
+use App\Support\StateMachine\Exceptions\IllegalStateTransition;
+use Illuminate\Http\JsonResponse;
+use Illuminate\Http\RedirectResponse;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Gate;
+use Illuminate\Validation\Rule;
+use Illuminate\Validation\ValidationException;
+use Inertia\Inertia;
+use InvalidArgumentException;
+
+/**
+ * Admin → Order → Update delivery status (D55).
+ *
+ * `preview` works out the whole settlement for what staff have entered so far
+ * and writes nothing; the modal shows it before anything is confirmed. `store`
+ * records it through {@see RecordDeliveryOutcome}, which works every figure out
+ * again under the order's lock. The browser never computes money.
+ */
+class OrderDeliveryOutcomeController extends Controller
+{
+    public function preview(Request $request, string $order, DeliveryOutcomeSettlement $settlement): JsonResponse
+    {
+        [$record, $submission] = $this->submission($request, $order);
+
+        try {
+            $plan = $settlement->plan($record, $submission);
+        } catch (InvalidArgumentException $exception) {
+            return response()->json(['valid' => false, 'message' => $exception->getMessage()]);
+        }
+
+        return response()->json([
+            'valid' => true,
+            'message' => null,
+            'payment_method' => $plan['payment_method'],
+            'cod_adjustment' => $plan['cod_adjustment']->jsonSerialize(),
+            'delivery_shortfall' => $plan['delivery_shortfall']->jsonSerialize(),
+            'return_status' => $plan['return_status']->value,
+            'return_percent' => $plan['return_percent'],
+            'return_charge' => $plan['return_charge']->jsonSerialize(),
+            'return_charge_payable' => $plan['return_charge_payable'],
+            'charges' => array_map(fn (array $charge) => [
+                'kind' => $charge['kind']->value,
+                'kind_label' => $charge['kind']->label(),
+                'party' => $charge['party']->value,
+                'party_label' => $charge['party']->label(),
+                'amount' => $charge['amount']->jsonSerialize(),
+            ], $plan['charges']),
+            'preview' => array_map(fn (Money|string|null $value) => $value instanceof Money ? $value->jsonSerialize() : $value, $plan['preview']),
+        ]);
+    }
+
+    public function store(Request $request, string $order, RecordDeliveryOutcome $record): RedirectResponse
+    {
+        [$model, $submission, $actor] = $this->submission($request, $order, withEvidence: true);
+
+        try {
+            $record->handle($actor, $model, $submission);
+        } catch (InvalidArgumentException|IllegalStateTransition $exception) {
+            throw ValidationException::withMessages(['outcome' => $exception->getMessage()]);
+        }
+
+        Inertia::flash('toast', ['type' => 'success', 'message' => __('delivery_outcome.saved')]);
+
+        return back();
+    }
+
+    /**
+     * The order, checked for permission, and what staff entered, parsed exactly.
+     *
+     * @return array{0: Order, 1: DeliveryOutcomeSubmission, 2: User}
+     */
+    protected function submission(Request $request, string $order, bool $withEvidence = false): array
+    {
+        $actor = $request->user();
+        abort_unless($actor instanceof User, 403);
+
+        /** @var Order $record */
+        $record = Order::query()->where('public_id', $order)->firstOrFail();
+        Gate::forUser($actor)->authorize('transition', $record);
+
+        $money = ['nullable', new DecimalAmountRule];
+        $validated = $request->validate([
+            'outcome' => ['required', Rule::enum(DeliveryOutcome::class)],
+            'collected_cod' => $money,
+            'adjustment_reason' => ['nullable', 'string', 'max:1000'],
+            'delivery_charge_collected' => $money,
+            'product_acceptance' => ['nullable', Rule::enum(ProductAcceptance::class)],
+            'return_status' => ['nullable', Rule::enum(ReturnProgress::class)],
+            'responsibility' => ['nullable', Rule::enum(ChargeResponsibility::class)],
+            'split' => ['nullable', 'array'],
+            'split.*' => $money,
+            'courier_reference' => ['nullable', 'string', 'max:120'],
+            'remarks' => ['nullable', 'string', 'max:2000'],
+            'evidence' => ['nullable', 'file', 'mimes:jpg,jpeg,png,webp,pdf', 'max:5120'],
+        ]);
+
+        $currency = Currency::from($record->currency_code);
+        $amount = fn (mixed $value): ?Money => $value === null || $value === '' ? null : DecimalAmount::parse((string) $value, $currency);
+
+        $split = [];
+
+        foreach ((array) ($validated['split'] ?? []) as $party => $value) {
+            if (ChargeParty::tryFrom((string) $party) !== null && ($parsed = $amount($value)) !== null) {
+                $split[(string) $party] = $parsed;
+            }
+        }
+
+        $evidence = $withEvidence && $request->hasFile('evidence')
+            ? $request->file('evidence')?->store('delivery-evidence/'.$record->public_id, 'local')
+            : null;
+
+        return [$record, new DeliveryOutcomeSubmission(
+            outcome: DeliveryOutcome::from($validated['outcome']),
+            collectedCod: $amount($validated['collected_cod'] ?? null),
+            adjustmentReason: $validated['adjustment_reason'] ?? null,
+            deliveryChargeCollected: $amount($validated['delivery_charge_collected'] ?? null),
+            productAcceptance: isset($validated['product_acceptance']) ? ProductAcceptance::from($validated['product_acceptance']) : null,
+            returnStatus: isset($validated['return_status']) ? ReturnProgress::from($validated['return_status']) : null,
+            responsibility: isset($validated['responsibility']) ? ChargeResponsibility::from($validated['responsibility']) : null,
+            split: $split,
+            courierReference: $validated['courier_reference'] ?? null,
+            remarks: $validated['remarks'] ?? null,
+            evidencePath: $evidence === false ? null : $evidence,
+        ), $actor];
+    }
+}

@@ -1,0 +1,325 @@
+<?php
+
+namespace App\Domain\Order\Queries;
+
+use App\Domain\Order\Data\DeliveryOutcomeSubmission;
+use App\Domain\Order\Enums\ChargeParty;
+use App\Domain\Order\Enums\ChargeResponsibility;
+use App\Domain\Order\Enums\DeliveryChargeKind;
+use App\Domain\Order\Enums\DeliveryChargeStatus;
+use App\Domain\Order\Enums\DeliveryOutcome;
+use App\Domain\Order\Enums\OrderDeliveryStatus;
+use App\Domain\Order\Enums\OrderSource;
+use App\Domain\Order\Enums\ProductAcceptance;
+use App\Domain\Order\Enums\ReturnChargeStatus;
+use App\Domain\Order\Enums\ReturnProgress;
+use App\Domain\Order\Models\Order;
+use App\Domain\Order\Models\OrderDeliveryCharge;
+use App\Domain\Order\Models\OrderDeliveryStatusChange;
+use App\Domain\Order\Models\ReturnCharge;
+use App\Domain\Order\ReturnChargeRate;
+use App\Support\Money\Currency;
+use App\Support\Money\Money;
+use InvalidArgumentException;
+use RoundingMode;
+
+/**
+ * What a delivery outcome means in money (D55), worked out from the order's
+ * own frozen figures and checked before anything is written.
+ *
+ * The same figures feed the modal's settlement preview and the recording
+ * action, so what staff confirm is exactly what is posted.
+ *
+ *   - **Delivered, COD**: the original total is history; what was collected and
+ *     the adjustment are recorded. The adjustment comes out of the Partner's
+ *     profit alone (see {@see StorefrontProfitCalculator}); no charge is raised
+ *     here. A profit below zero is charged when the 24-hour hold ends.
+ *   - **Not kept** (delivery charge only, failed, returning, returned): no sales
+ *     revenue. The original delivery charge less what the customer paid is a
+ *     delivery shortfall. The return charge (the configured share of the
+ *     original delivery charge) is payable once the return is confirmed. Both
+ *     are put on whoever staff say bears them. There is no default.
+ *   - **Paid online**: nothing is collected at the door. The customer already
+ *     paid the delivery charge, so there is no shortfall.
+ */
+class DeliveryOutcomeSettlement
+{
+    public function __construct(
+        protected StorefrontProfitCalculator $profits,
+        protected ReturnChargeRate $rate,
+    ) {}
+
+    /**
+     * @return array{
+     *     outcome: DeliveryOutcome, delivery_status: OrderDeliveryStatus, payment_method: string,
+     *     original_cod: Money, collected_cod: Money|null, cod_adjustment: Money, adjustment_reason: string|null,
+     *     original_delivery: Money, delivery_collected: Money|null, delivery_shortfall: Money,
+     *     product_acceptance: ProductAcceptance|null, return_status: ReturnProgress,
+     *     return_percent: string|null, return_charge: Money, return_charge_payable: bool,
+     *     responsibility: ChargeResponsibility|null, split: array<string, Money>,
+     *     charges: list<array{kind: DeliveryChargeKind, party: ChargeParty, amount: Money}>,
+     *     preview: array<string, Money|string|null>
+     * }
+     */
+    public function plan(Order $order, DeliveryOutcomeSubmission $submission): array
+    {
+        $currency = Currency::from($order->currency_code);
+        $zero = Money::zero($currency);
+        $outcome = $submission->outcome;
+        $online = $order->payment?->gateway !== null;
+        $originalCod = $online ? $zero : $order->total;
+
+        if ($order->delivery_status === OrderDeliveryStatus::NotShipped) {
+            throw new InvalidArgumentException(__('delivery_outcome.refused.not_shipped'));
+        }
+
+        // An order paid online is collected by its payment: nothing at the door.
+        if ($online && $submission->collectedCod?->isPositive() === true) {
+            throw new InvalidArgumentException(__('delivery_outcome.refused.online_no_cod'));
+        }
+
+        $collectedCod = null;
+        $adjustment = $zero;
+        $reason = trim((string) $submission->adjustmentReason) ?: null;
+
+        if ($outcome === DeliveryOutcome::Delivered && ! $online) {
+            $collectedCod = $submission->collectedCod ?? $order->total;
+
+            if ($collectedCod->isNegative() || $collectedCod->greaterThan($order->total)) {
+                throw new InvalidArgumentException(__('delivery_outcome.refused.collected_out_of_range', ['total' => $order->total->toDecimal()]));
+            }
+
+            $adjustment = $order->total->minus($collectedCod);
+
+            if ($adjustment->isPositive() && $reason === null) {
+                throw new InvalidArgumentException(__('delivery_outcome.refused.adjustment_reason_required'));
+            }
+        }
+
+        $originalDelivery = $order->delivery;
+        $notKept = $outcome->isUndelivered() && ! $this->wasDelivered($order);
+
+        if ($outcome === DeliveryOutcome::PartiallyDelivered && $submission->productAcceptance === ProductAcceptance::Accepted) {
+            throw new InvalidArgumentException(__('delivery_outcome.refused.partial_acceptance_unsupported'));
+        }
+
+        $deliveryCollected = null;
+        $shortfall = $zero;
+        $returnStatus = ReturnProgress::NotApplicable;
+        $percent = null;
+        $returnCharge = $zero;
+        $payable = false;
+
+        if ($notKept) {
+            $deliveryCollected = $online ? $originalDelivery : ($submission->deliveryChargeCollected ?? $zero);
+
+            if ($deliveryCollected->isNegative() || $deliveryCollected->greaterThan($originalDelivery)) {
+                throw new InvalidArgumentException(__('delivery_outcome.refused.delivery_collected_out_of_range', ['charge' => $originalDelivery->toDecimal()]));
+            }
+
+            if ($outcome === DeliveryOutcome::DeliveryChargeCollected && ! $deliveryCollected->isPositive()) {
+                throw new InvalidArgumentException(__('delivery_outcome.refused.delivery_charge_not_collected'));
+            }
+
+            $shortfall = $originalDelivery->minus($deliveryCollected);
+
+            $returnStatus = match ($outcome) {
+                DeliveryOutcome::Returned => ReturnProgress::Confirmed,
+                DeliveryOutcome::ReturnInProgress => ReturnProgress::Pending,
+                default => $submission->returnStatus === ReturnProgress::Confirmed ? ReturnProgress::Confirmed : ReturnProgress::Pending,
+            };
+
+            $percent = $this->rate->percent();
+            $returnCharge = $originalDelivery->percentage($percent, RoundingMode::HalfAwayFromZero);
+            $payable = $returnStatus === ReturnProgress::Confirmed;
+        }
+
+        $due = [];
+
+        if ($shortfall->isPositive()) {
+            $due[] = [DeliveryChargeKind::DeliveryShortfall, $shortfall];
+        }
+
+        if ($payable && $returnCharge->isPositive()) {
+            $due[] = [DeliveryChargeKind::ReturnCharge, $returnCharge];
+        }
+
+        $total = array_reduce($due, fn (Money $sum, array $item) => $sum->plus($item[1]), $zero);
+        $responsibility = $submission->responsibility;
+        $split = [];
+        $charges = [];
+
+        if ($total->isPositive()) {
+            if ($responsibility === null) {
+                throw new InvalidArgumentException(__('delivery_outcome.refused.responsibility_required', ['amount' => $total->toDecimal()]));
+            }
+
+            $split = $this->split($responsibility, $submission->split, $total);
+            $charges = $this->allocate($due, $split);
+        }
+
+        return [
+            'outcome' => $outcome,
+            'delivery_status' => $outcome->deliveryStatus(),
+            'payment_method' => $online ? 'online' : 'cod',
+            'original_cod' => $originalCod,
+            'collected_cod' => $collectedCod,
+            'cod_adjustment' => $adjustment,
+            'adjustment_reason' => $adjustment->isPositive() ? $reason : null,
+            'original_delivery' => $originalDelivery,
+            'delivery_collected' => $deliveryCollected,
+            'delivery_shortfall' => $shortfall,
+            'product_acceptance' => $notKept ? ProductAcceptance::Refused : ($outcome->isDelivered() ? ProductAcceptance::Accepted : null),
+            'return_status' => $returnStatus,
+            'return_percent' => $percent,
+            'return_charge' => $returnCharge,
+            'return_charge_payable' => $payable,
+            'responsibility' => $total->isPositive() ? $responsibility : null,
+            'split' => $split,
+            'charges' => $charges,
+            'preview' => $this->preview($order, $outcome, $online, $collectedCod, $adjustment, $deliveryCollected, $returnCharge, $payable, $charges, $zero),
+        ];
+    }
+
+    /** Whether the order was ever delivered: a later return is a D35 case, not this. */
+    public function wasDelivered(Order $order): bool
+    {
+        return OrderDeliveryStatusChange::query()
+            ->where('order_id', $order->id)
+            ->where('new_status', OrderDeliveryStatus::Delivered->value)
+            ->exists();
+    }
+
+    /**
+     * Each party's part of the total, exact.
+     *
+     * @param  array<string, Money>  $given
+     * @return array<string, Money>
+     */
+    protected function split(ChargeResponsibility $responsibility, array $given, Money $total): array
+    {
+        if ($party = $responsibility->party()) {
+            return [$party->value => $total];
+        }
+
+        $parts = [];
+        $sum = Money::zero($total->currency);
+
+        foreach ($given as $party => $amount) {
+            if (ChargeParty::tryFrom($party) === null || $amount->isNegative()) {
+                throw new InvalidArgumentException(__('delivery_outcome.refused.split_invalid'));
+            }
+
+            if ($amount->isPositive()) {
+                $parts[$party] = $amount;
+                $sum = $sum->plus($amount);
+            }
+        }
+
+        if (! $sum->equals($total)) {
+            throw new InvalidArgumentException(__('delivery_outcome.refused.split_must_add_up', ['total' => $total->toDecimal(), 'sum' => $sum->toDecimal()]));
+        }
+
+        return $parts;
+    }
+
+    /**
+     * Spread each party's part over what is due: the delivery shortfall first,
+     * then the return charge. Exact; nothing is rounded.
+     *
+     * @param  list<array{0: DeliveryChargeKind, 1: Money}>  $due
+     * @param  array<string, Money>  $split
+     * @return list<array{kind: DeliveryChargeKind, party: ChargeParty, amount: Money}>
+     */
+    protected function allocate(array $due, array $split): array
+    {
+        $charges = [];
+        $remaining = array_map(fn (array $item) => [$item[0], $item[1]], $due);
+
+        foreach ($split as $party => $part) {
+            foreach ($remaining as $index => [$kind, $left]) {
+                if (! $part->isPositive()) {
+                    break;
+                }
+
+                if (! $left->isPositive()) {
+                    continue;
+                }
+
+                $take = $part->greaterThan($left) ? $left : $part;
+                $charges[] = ['kind' => $kind, 'party' => ChargeParty::from($party), 'amount' => $take];
+                $remaining[$index][1] = $left->minus($take);
+                $part = $part->minus($take);
+            }
+        }
+
+        return $charges;
+    }
+
+    /**
+     * The settlement preview staff review before confirming.
+     *
+     * @param  list<array{kind: DeliveryChargeKind, party: ChargeParty, amount: Money}>  $charges
+     * @return array<string, Money|string|null>
+     */
+    protected function preview(Order $order, DeliveryOutcome $outcome, bool $online, ?Money $collectedCod, Money $adjustment, ?Money $deliveryCollected, Money $returnCharge, bool $payable, array $charges, Money $zero): array
+    {
+        $partnerCharges = array_reduce(
+            array_filter($charges, fn (array $charge) => $charge['party'] === ChargeParty::Partner),
+            fn (Money $sum, array $charge) => $sum->plus($charge['amount']),
+            $zero,
+        );
+
+        $productCost = $zero;
+        $codCharge = $zero;
+        $gatewayFee = $zero;
+        $otherCharges = $zero;
+        $profit = null;
+        $collected = $online ? ($order->payment->amount ?? $order->total) : ($collectedCod ?? $deliveryCollected ?? $zero);
+
+        if ($outcome->isDelivered() && $order->source === OrderSource::Website) {
+            $totals = $this->profits->totals($order, $this->profits->lines($order), null, $adjustment);
+            $productCost = $totals['cost'] ?? $zero;
+            $codCharge = $totals['cod_charge'];
+            $gatewayFee = $totals['gateway_fee'];
+            $otherCharges = $totals['fees'];
+            $profit = $totals['profit'];
+        }
+
+        $pending = $this->pendingDeductions($order, $zero);
+        $partnerProfit = $profit ?? $zero;
+
+        return [
+            'total_collected' => $collected,
+            'product_cost' => $productCost,
+            'delivery_charge' => $order->delivery,
+            'return_charge' => $payable ? $returnCharge : $zero,
+            'cod_charge' => $codCharge,
+            'gateway_fee' => $gatewayFee,
+            'other_charges' => $otherCharges,
+            'cod_adjustment' => $adjustment,
+            'partner_profit' => $profit,
+            'partner_payable' => $partnerCharges->plus($partnerProfit->isNegative() ? $partnerProfit->negated() : $zero),
+            'pending_deductions' => $pending,
+            'final_settlement' => $partnerProfit->minus($partnerCharges),
+        ];
+    }
+
+    /** What the Partner already owes and has not paid, across every order. */
+    protected function pendingDeductions(Order $order, Money $zero): Money
+    {
+        $delivery = OrderDeliveryCharge::query()
+            ->where('business_account_id', $order->business_account_id)
+            ->where('entry_type', OrderDeliveryCharge::CHARGE)
+            ->where('status', DeliveryChargeStatus::Outstanding->value)
+            ->get()
+            ->reduce(fn (Money $sum, OrderDeliveryCharge $charge) => $sum->plus($charge->amount), $zero);
+
+        return ReturnCharge::query()
+            ->where('business_account_id', $order->business_account_id)
+            ->where('entry_type', ReturnCharge::CHARGE)
+            ->where('status', ReturnChargeStatus::Outstanding->value)
+            ->get()
+            ->reduce(fn (Money $sum, ReturnCharge $charge) => $sum->plus($charge->amount), $delivery);
+    }
+}
