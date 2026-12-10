@@ -113,6 +113,7 @@ use App\Http\Controllers\Admin\SupportSignatureController;
 use App\Http\Controllers\Admin\SupportTicketController as AdminSupportTicketController;
 use App\Http\Controllers\Admin\SystemHealthController;
 use App\Http\Controllers\Admin\TrackingMonitorController;
+use App\Http\Controllers\Admin\UndeliveredOrderController;
 use App\Http\Controllers\Admin\WalletAdjustmentController;
 use App\Http\Controllers\Admin\WalletController as AdminWalletController;
 use App\Http\Controllers\Admin\WalletConversionController;
@@ -1860,6 +1861,9 @@ Route::middleware(['auth', 'noindex', 'two-factor'])
          * Orders (§18.4, §18.5). Reading every order is `order.view`; cancelling
          * one nobody has paid for is `order.edit`, with a reason, audited.
          */
+        // Every order that did not reach its customer (D56). Before `orders/{order}`.
+        Route::get('orders/undelivered', [UndeliveredOrderController::class, 'index'])
+            ->name('orders.undelivered.index');
         // Store Orders, platform-wide: one named action per step, never a chosen status.
         Route::get('store-orders', [AdminStoreOrderController::class, 'index'])->name('store-orders.index');
         Route::get('store-orders/{order}', [AdminStoreOrderController::class, 'show'])->name('store-orders.show');

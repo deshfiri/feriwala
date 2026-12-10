@@ -82,6 +82,7 @@ import { index as kycBatches } from '@/routes/admin/kyc/batch-builder';
 import { index as kycRequirements } from '@/routes/admin/kyc/document-types';
 import { index as fraudProtection } from '@/routes/admin/fraud-protection';
 import { index as adminOrders } from '@/routes/admin/orders';
+import { index as undeliveredOrders } from '@/routes/admin/orders/undelivered';
 import { index as adminStorefrontProfits } from '@/routes/admin/storefront-profits';
 import { index as packageCatalogue } from '@/routes/admin/packages';
 import { index as paymentLog } from '@/routes/admin/payments';
@@ -539,6 +540,13 @@ export function useNavigation(): {
                                                         section: 'wholesale',
                                                     },
                                                 }),
+                                            },
+                                            // Every order that did not reach its customer (D56).
+                                            {
+                                                title: t(
+                                                    'nav.undelivered_orders',
+                                                ),
+                                                href: undeliveredOrders(),
                                             },
                                         ]
                                       : []),

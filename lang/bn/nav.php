@@ -1,6 +1,7 @@
 <?php
 
 return [
+    'undelivered_orders' => 'ডেলিভারি হয়নি',
     'store_orders' => 'স্টোর অর্ডার',
     'cases' => 'ফেরত, বদল ও ক্ষতি',
     'support' => 'সাপোর্ট',
