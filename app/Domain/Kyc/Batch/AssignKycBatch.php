@@ -9,6 +9,7 @@ use App\Domain\Kyc\Actions\PublishKycBatchVersion;
 use App\Domain\Kyc\Enums\KycAudience;
 use App\Domain\Kyc\Exceptions\InvalidKycBatch;
 use App\Domain\Kyc\Models\KycBatch;
+use App\Domain\Kyc\Models\KycBatchScope;
 use App\Domain\Kyc\Models\KycSubmission;
 use App\Domain\Supplier\Models\SupplierKycSubmission;
 use App\Models\User;
@@ -70,7 +71,10 @@ class AssignKycBatch
      */
     public function forSupplier(SupplierKycSubmission $round, ?KycBatch $explicit = null, ?User $by = null): bool
     {
-        $batch = $explicit ?? $this->defaultFor(KycAudience::Supplier);
+        $supplier = $round->supplier;
+        $batch = $explicit
+            ?? $this->scopedForSupplier($supplier->business_type, $supplier->country_code)
+            ?? $this->defaultFor(KycAudience::Supplier);
 
         if ($batch === null) {
             return false;
@@ -81,6 +85,34 @@ class AssignKycBatch
         $this->pin($round, $batch, $explicit !== null, $by, 'supplier_kyc.batch_assigned', null);
 
         return true;
+    }
+
+    /**
+     * A batch limited to this Supplier's business type and/or country, when one
+     * is switched on: the most specific rule wins, then the default, then the
+     * batch's own order. Null when no rule names this Supplier, so the default
+     * batch applies as before.
+     */
+    public function scopedForSupplier(?string $businessType, ?string $country): ?KycBatch
+    {
+        return KycBatch::query()
+            ->available()
+            ->whereIn('audience', [KycAudience::Supplier->value, KycAudience::Both->value])
+            ->with('scopes')
+            ->get()
+            ->map(fn (KycBatch $batch) => [
+                'batch' => $batch,
+                'score' => $batch->scopes
+                    ->filter(fn (KycBatchScope $scope) => $scope->matchesSupplier($businessType, $country))
+                    ->max(fn (KycBatchScope $scope) => $scope->specificity()),
+            ])
+            ->filter(fn (array $entry) => $entry['score'] !== null)
+            ->sortBy([
+                fn ($a, $b) => $b['score'] <=> $a['score'],
+                fn ($a, $b) => (int) $b['batch']->is_default <=> (int) $a['batch']->is_default,
+                fn ($a, $b) => $a['batch']->sort_order <=> $b['batch']->sort_order,
+            ])
+            ->first()['batch'] ?? null;
     }
 
     /**

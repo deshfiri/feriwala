@@ -70,7 +70,7 @@ Route::prefix('supplier')
                 ->name('password.update');
         });
 
-        Route::middleware('auth:supplier')->group(function () {
+        Route::middleware(['auth:supplier', 'supplier.password-fresh'])->group(function () {
             Route::post('logout', [AuthenticatedSupplierSessionController::class, 'destroy'])
                 ->name('logout');
 

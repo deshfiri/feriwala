@@ -1,3 +1,5 @@
+import PhoneFormInput from '@/components/forms/phone-form-input';
+import type { DiallingCode } from '@/components/forms/phone-field';
 import { Form, Head } from '@inertiajs/react';
 import { useState } from 'react';
 import InputError from '@/components/input-error';
@@ -36,7 +38,10 @@ type SignInMethod = 'invite' | 'password';
  * When email cannot be relied on, the admin may set the password instead and
  * hand it over privately; no email is sent then.
  */
-export default function PlatformStaffCreate({ roles }: Props) {
+export default function PlatformStaffCreate({
+    roles,
+    dialling_codes = [],
+}: Props & { dialling_codes?: DiallingCode[] }) {
     const { t } = useTranslation();
     const [signIn, setSignIn] = useState<SignInMethod>('invite');
     const submitLabel =
@@ -97,10 +102,14 @@ export default function PlatformStaffCreate({ roles }: Props) {
                                     <Label htmlFor="staff-mobile">
                                         {t('access.staff.mobile')}
                                     </Label>
-                                    <Input
+                                    <PhoneFormInput
                                         id="staff-mobile"
                                         name="mobile"
+                                        codes={dialling_codes}
                                         autoComplete="off"
+                                        hideMessage={
+                                            errors.mobile !== undefined
+                                        }
                                     />
                                     <InputError message={errors.mobile} />
                                 </div>

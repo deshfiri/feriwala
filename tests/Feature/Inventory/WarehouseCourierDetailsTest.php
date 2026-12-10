@@ -45,7 +45,7 @@ it('records the courier details and approves the warehouse for labels, audited',
 
     expect($warehouse->isUsableForCourierLabels())->toBeTrue()
         ->and($warehouse->courierReturnAddress())->toBe(['line' => '12 Tejgaon Industrial Area', 'area' => 'Tejgaon', 'district' => 'Dhaka', 'postcode' => '1208'])
-        ->and(AuditLog::query()->where('action', 'inventory.warehouse_updated')->latest('id')->first()->after['courier_phone'])->toBe('01800000001');
+        ->and(AuditLog::query()->where('action', 'inventory.warehouse_updated')->latest('id')->first()->after['courier_phone'])->toBe('+8801800000001');
 });
 
 it('refuses approval while a required part of the return details is blank', function (string $field) {
@@ -65,7 +65,7 @@ it('keeps incomplete details without approving them', function () {
         ->assertSessionHasNoErrors();
 
     expect($this->warehouse->refresh())
-        ->courier_phone->toBe('01800000001')
+        ->courier_phone->toBe('+8801800000001')
         ->isUsableForCourierLabels()->toBeFalse();
 });
 

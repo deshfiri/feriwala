@@ -20,6 +20,8 @@ use App\Domain\Account\Enums\UserStatus;
 use App\Domain\Account\Policies\UserPolicy;
 use App\Http\Controllers\Controller;
 use App\Models\User;
+use App\Support\Localization\InternationalMobile;
+use App\Support\Localization\PhoneInput;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Gate;
@@ -96,6 +98,7 @@ class PlatformStaffController extends Controller
 
         return Inertia::render('admin/staff/create', [
             'roles' => $this->availableRoles($actor),
+            'dialling_codes' => app(InternationalMobile::class)->options(),
         ]);
     }
 
@@ -105,11 +108,14 @@ class PlatformStaffController extends Controller
 
         abort_unless($actor->can(PermissionCatalogue::name(PermissionModule::Access, PermissionAction::ManageStaff)), 403);
 
+        // A country and a number from the phone field, read into E.164.
+        PhoneInput::normalise($request, ['mobile' => 'mobile_country']);
+
         /** @var array{name: string, email: string, mobile: ?string, roles: list<string>, reason: string, sign_in?: string, password?: ?string} $validated */
         $validated = $request->validate([
             'name' => ['required', 'string', 'max:255'],
             'email' => ['required', 'string', 'email', 'max:255', Rule::unique(User::class, 'email')],
-            'mobile' => ['nullable', 'string', 'max:20', Rule::unique(User::class, 'mobile')],
+            'mobile' => ['nullable', 'string', 'max:20', 'regex:/^\+[1-9][0-9]{7,14}$/', Rule::unique(User::class, 'mobile')],
             'roles' => ['required', 'array', 'min:1'],
             'roles.*' => ['string', Rule::in($this->assignableRoleNames())],
             'reason' => ['required', 'string', 'min:5', 'max:1000'],

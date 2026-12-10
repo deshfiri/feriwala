@@ -22,6 +22,9 @@ use Illuminate\Http\UploadedFile;
  */
 final class SupplierKycRound implements KycRound
 {
+    /** @var array<string, array{expires_on?: string|null, internal_note?: string|null}> */
+    private array $verdictDetails = [];
+
     public function __construct(
         public readonly SupplierKycSubmission $submission,
         private readonly SupplierKycDocumentStore $store,
@@ -185,8 +188,24 @@ final class SupplierKycRound implements KycRound
         return $field === null ? null : (string) $field->value;
     }
 
+    /**
+     * The expiry date and staff-only note the next verdicts are written with,
+     * per `requirement|slot`. Verdict rows are never edited, so they travel in
+     * with the verdict.
+     *
+     * @param  array<string, array{expires_on?: string|null, internal_note?: string|null}>  $details
+     */
+    public function withVerdictDetails(array $details): self
+    {
+        $this->verdictDetails = $details;
+
+        return $this;
+    }
+
     public function recordVerdict(string $requirement, string $slot, string $status, ?string $note, int $reviewerId, ?string $evidenceRef = null): void
     {
+        $details = $this->verdictDetails[$requirement.'|'.$slot] ?? [];
+
         SupplierKycEvidenceReview::create([
             'supplier_kyc_submission_id' => $this->submission->id,
             'requirement_key' => $requirement,
@@ -195,6 +214,9 @@ final class SupplierKycRound implements KycRound
             'note' => $note,
             'reviewed_by' => $reviewerId,
             'evidence_ref' => $evidenceRef,
+            // An expiry only means something on an accepted document.
+            'expires_on' => $status === RecordKycVerdict::ACCEPTED ? ($details['expires_on'] ?? null) : null,
+            'internal_note' => $details['internal_note'] ?? null,
         ]);
     }
 
@@ -207,6 +229,17 @@ final class SupplierKycRound implements KycRound
         }
 
         $this->store->deleteDraftFile($document);
+    }
+
+    /**
+     * The newest verdict per `requirement|slot`, with its expiry date and
+     * staff note, for the document status list.
+     *
+     * @return array<string, SupplierKycEvidenceReview>
+     */
+    public function latestVerdictRecords(): array
+    {
+        return $this->latestVerdicts();
     }
 
     /**

@@ -1,3 +1,5 @@
+import PhoneFormInput from '@/components/forms/phone-form-input';
+import type { DiallingCode } from '@/components/forms/phone-field';
 import { Form } from '@inertiajs/react';
 import WarehouseController from '@/actions/App/Http/Controllers/Admin/WarehouseController';
 import InputError from '@/components/input-error';
@@ -58,10 +60,12 @@ export default function WarehouseDialog({
     open,
     onClose,
     warehouse,
+    diallingCodes = [],
 }: {
     open: boolean;
     onClose: () => void;
     warehouse: WarehouseRow | null;
+    diallingCodes?: DiallingCode[];
 }) {
     const { t } = useTranslation();
     const editing = warehouse !== null;
@@ -193,16 +197,28 @@ export default function WarehouseDialog({
                                         maxLength={120}
                                         error={errors.courier_contact_name}
                                     />
-                                    <WarehouseCourierField
-                                        name="courier_phone"
-                                        label={t(
-                                            'inventory.warehouses.courier.phone',
-                                        )}
-                                        defaultValue={warehouse?.courier_phone}
-                                        maxLength={32}
-                                        inputMode="tel"
-                                        error={errors.courier_phone}
-                                    />
+                                    <div className="grid gap-2">
+                                        <Label htmlFor="warehouse-courier-phone">
+                                            {t(
+                                                'inventory.warehouses.courier.phone',
+                                            )}
+                                        </Label>
+                                        <PhoneFormInput
+                                            id="warehouse-courier-phone"
+                                            name="courier_phone"
+                                            codes={diallingCodes}
+                                            defaultValue={
+                                                warehouse?.courier_phone
+                                            }
+                                            hideMessage={
+                                                errors.courier_phone !==
+                                                undefined
+                                            }
+                                        />
+                                        <InputError
+                                            message={errors.courier_phone}
+                                        />
+                                    </div>
                                 </div>
 
                                 <WarehouseCourierField

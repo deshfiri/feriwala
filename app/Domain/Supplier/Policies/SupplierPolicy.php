@@ -99,6 +99,47 @@ class SupplierPolicy
         return $user->can($this->permission(PermissionAction::Verify));
     }
 
+    /**
+     * Refusing an application. Its own permission now; whoever could decide
+     * Suppliers before still can, so no role loses what it had.
+     */
+    public function reject(User $user): bool
+    {
+        return $user->can($this->permission(PermissionAction::Reject)) || $this->decide($user);
+    }
+
+    /**
+     * Setting the password, requiring a change at next sign-in, set-password links.
+     */
+    public function manageCredentials(User $user, Supplier $supplier): bool
+    {
+        return $user->can($this->permission(PermissionAction::ManageCredentials));
+    }
+
+    public function sendVerificationCode(User $user, Supplier $supplier): bool
+    {
+        return $user->can($this->permission(PermissionAction::SendVerificationCode));
+    }
+
+    /**
+     * Verifying one channel by hand, or resetting it. Mobile and email are
+     * separate permissions; the older all-in-one `supplier.verify` still counts.
+     */
+    public function verifyChannel(User $user, Supplier $supplier, string $channel): bool
+    {
+        $action = $channel === 'email' ? PermissionAction::VerifyEmail : PermissionAction::VerifyMobile;
+
+        return $user->can($this->permission($action)) || $this->verify($user, $supplier);
+    }
+
+    /**
+     * Closing the account for good.
+     */
+    public function deactivate(User $user, Supplier $supplier): bool
+    {
+        return $user->can($this->permission(PermissionAction::Deactivate));
+    }
+
     protected function permission(PermissionAction $action): string
     {
         return PermissionCatalogue::name(PermissionModule::Supplier, $action);

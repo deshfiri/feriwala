@@ -70,6 +70,10 @@ class PermissionCatalogue
                 // at all (§5.1) -- a policy decision, not a per-applicant
                 // one, so it sits apart from Approve/Reject/Verify.
                 Action::ManageSettings,
+
+                // Contact verification from the account page: sending a code,
+                // and verifying a mobile or an email by hand (each its own).
+                Action::SendVerificationCode, Action::VerifyMobile, Action::VerifyEmail,
             ],
 
             // KYC is never deletable — submissions and their review history are
@@ -248,6 +252,13 @@ class PermissionCatalogue
                 // profile and its password-setup invitation (`edit`), and
                 // manually confirming email or mobile (`verify`).
                 Action::Create, Action::Edit, Action::Verify,
+
+                // Staff-run onboarding, one permission per decision: refusing
+                // an application, the password and first-sign-in rules,
+                // sending codes, verifying a mobile or an email by hand (each
+                // its own), and closing an account for good.
+                Action::Reject, Action::ManageCredentials, Action::SendVerificationCode,
+                Action::VerifyMobile, Action::VerifyEmail, Action::Deactivate,
             ],
 
             //   supplier.kyc.view / supplier.kyc.review

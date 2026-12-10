@@ -170,6 +170,30 @@ class BusinessAccountPolicy
     }
 
     /**
+     * Verifying one channel of the owner's contact by hand, or resetting it.
+     * Mobile and email are separate permissions; `account.verify` still counts.
+     */
+    public function verifyContactChannel(User $user, BusinessAccount $account, string $channel): bool
+    {
+        if ($user->belongsToAccount($account)) {
+            return false;
+        }
+
+        $action = $channel === 'email' ? PermissionAction::VerifyEmail : PermissionAction::VerifyMobile;
+
+        return $user->can($this->permission($action)) || $user->can($this->permission(PermissionAction::Verify));
+    }
+
+    public function sendVerificationCode(User $user, BusinessAccount $account): bool
+    {
+        if ($user->belongsToAccount($account)) {
+            return false;
+        }
+
+        return $user->can($this->permission(PermissionAction::SendVerificationCode));
+    }
+
+    /**
      * Completing an account's onboarding by hand and activating it.
      *
      * It does three jobs that each have their own permission elsewhere:

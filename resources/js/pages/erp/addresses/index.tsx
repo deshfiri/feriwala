@@ -1,3 +1,4 @@
+import type { DiallingCode } from '@/components/forms/phone-field';
 import { Form, Head } from '@inertiajs/react';
 import { MapPin } from 'lucide-react';
 import { useState } from 'react';
@@ -21,10 +22,12 @@ const areasUrl = (district: string) => areas.url({ query: { district } });
 export default function ErpAddressesIndex({
     addresses,
     types,
+    dialling_codes = [],
     can,
 }: {
     addresses: AddressRow[];
     types: string[];
+    dialling_codes?: DiallingCode[];
     can: { create: boolean };
 }) {
     const { t, locale } = useTranslation();
@@ -147,6 +150,7 @@ export default function ErpAddressesIndex({
                 open={creating}
                 onOpenChange={setCreating}
                 types={types}
+                diallingCodes={dialling_codes}
                 form={AddressController.store.form()}
                 districtsUrl={districtsUrl}
                 areasUrl={areasUrl}
@@ -160,6 +164,7 @@ export default function ErpAddressesIndex({
                         if (!open) setEditing(null);
                     }}
                     types={types}
+                    diallingCodes={dialling_codes}
                     address={editing}
                     form={AddressController.update.form(editing.id)}
                     districtsUrl={districtsUrl}

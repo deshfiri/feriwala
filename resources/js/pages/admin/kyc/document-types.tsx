@@ -31,6 +31,8 @@ type Props = {
     packages: SelectOption[];
     /** The countries Banij serves (config/countries.php). */
     countries: SelectOption[];
+    /** Supplier business types, for batch rules. */
+    business_types?: SelectOption[];
     can: { create: boolean };
 };
 
@@ -58,6 +60,7 @@ export default function KycDocumentTypes({
     batches,
     packages,
     countries,
+    business_types = [],
     can,
 }: Props) {
     const { t } = useTranslation();
@@ -347,6 +350,7 @@ export default function KycDocumentTypes({
                 batch={null}
                 packages={packages}
                 countries={countries}
+                businessTypes={business_types}
             />
 
             <BatchDialog
@@ -355,6 +359,7 @@ export default function KycDocumentTypes({
                 batch={editingBatch}
                 packages={packages}
                 countries={countries}
+                businessTypes={business_types}
             />
         </>
     );

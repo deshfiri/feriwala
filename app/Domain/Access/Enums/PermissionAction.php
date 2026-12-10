@@ -155,6 +155,21 @@ enum PermissionAction: string
      */
     case Replace = 'replace';
 
+    /** Sending a verification code to someone's email or mobile from their account page. */
+    case SendVerificationCode = 'send_verification_code';
+
+    /** Marking a mobile number verified by hand, after another check (never a code). */
+    case VerifyMobile = 'verify_mobile';
+
+    /** Marking an email address verified by hand, after another check (never a code). */
+    case VerifyEmail = 'verify_email';
+
+    /** Setting someone's password, requiring a change at next sign-in, sending set-password links. */
+    case ManageCredentials = 'manage_credentials';
+
+    /** Closing an account for good (it can no longer sign in). */
+    case Deactivate = 'deactivate';
+
     public function label(): string
     {
         return match ($this) {
@@ -200,6 +215,11 @@ enum PermissionAction: string
             self::ReviseItems => 'Revise items',
             self::ReviseFinancials => 'Revise financials',
             self::Replace => 'Replace',
+            self::SendVerificationCode => 'Send verification codes',
+            self::VerifyMobile => 'Verify mobile by hand',
+            self::VerifyEmail => 'Verify email by hand',
+            self::ManageCredentials => 'Manage credentials',
+            self::Deactivate => 'Deactivate',
         };
     }
 
@@ -239,6 +259,8 @@ enum PermissionAction: string
             // A revision that changes what someone pays opens a payment or a
             // refund (D38): password, two factor and a reason, like a refund.
             self::ReviseFinancials,
+            // Closing a Supplier's account for good: a reason and a second factor.
+            self::Deactivate,
             self::Delete => true,
             default => false,
         };
