@@ -10,6 +10,7 @@ use Illuminate\Support\Facades\File;
 use Illuminate\Support\Facades\View;
 use Symfony\Component\HttpFoundation\HeaderUtils;
 use Symfony\Component\HttpFoundation\Response;
+use Throwable;
 
 /**
  * Turns a {@see BillingDocument} into a real PDF, drawn on the server on US
@@ -24,6 +25,11 @@ use Symfony\Component\HttpFoundation\Response;
  * a business keeps for its books either way. The page reads only what it is
  * given — remote loading and PHP in the template stay off; the only files it
  * may open are its own fonts and the public folder.
+ *
+ * It never depends on PHP's GD extension, which a server may not have: the
+ * engine needs GD for PNG, WebP and GIF pictures, so without it the logo is
+ * drawn from a JPEG or SVG only, and a picture that still fails to draw is
+ * left out rather than failing the whole document.
  */
 class BillingPdf
 {
@@ -32,11 +38,14 @@ class BillingPdf
     /** The template's TrueType fonts: the PDF engine cannot read the browser's woff2 files. */
     public const FONTS = 'fonts/pdf';
 
-    /** The page's right margin in points (0.55 in), matching the template's `@page`. */
-    protected const MARGIN_RIGHT = 39.6;
+    /** Banij's logo as a JPEG on white, which the engine draws without GD. */
+    public const PLAIN_LOGO = 'images/pdf/logo.jpg';
 
-    /** Where the page number's baseline sits, in points up from the bottom edge: the footer's second line. */
-    protected const PAGE_NUMBER_FROM_BOTTOM = 38;
+    /** The page's right margin in points (0.5 in), matching the template's `@page`. */
+    protected const MARGIN_RIGHT = 36.0;
+
+    /** Where the page number sits, in points up from the bottom edge: on the footer's line. */
+    protected const PAGE_NUMBER_FROM_BOTTOM = 35;
 
     /**
      * @param  Closure(): array<string, mixed>  $document  built inside the English locale
@@ -66,33 +75,93 @@ class BillingPdf
         // dompdf caches the fonts it has measured here, and does not create it.
         File::ensureDirectoryExists(storage_path('fonts'));
 
-        $pdf = Pdf::loadHTML($this->html($document))
+        $data = $this->drawable($this->inEnglish($document));
+
+        try {
+            return $this->draw($data);
+        } catch (Throwable $e) {
+            if (($data['issuer']['logo'] ?? null) === null) {
+                throw $e;
+            }
+
+            // Most likely a picture the engine cannot draw here: the document goes out without it.
+            report($e);
+            $data['issuer']['logo'] = null;
+
+            return $this->draw($data);
+        }
+    }
+
+    /**
+     * @param  array<string, mixed>  $document
+     */
+    protected function draw(array $document): string
+    {
+        $pdf = Pdf::loadHTML($this->view($document))
             ->setPaper('letter', 'portrait')
             ->setOption([
                 'isRemoteEnabled' => false,
                 'isPhpEnabled' => false,
                 'isFontSubsettingEnabled' => true,
                 'defaultFont' => 'Poppins',
+                // Poppins is tall for its size; the engine's usual allowance leaves every line airy.
+                'fontHeightRatio' => 0.85,
                 'chroot' => [public_path(), resource_path(self::FONTS)],
             ]);
 
         $pdf->render();
-        $this->numberPages($pdf->getDomPDF());
+        $generated = $this->inEnglish(fn () => __('package.document.generated_at', ['at' => (string) ($document['generated_at'] ?? '')]));
+        $this->numberPages($pdf->getDomPDF(), is_string($generated) ? $generated.'  ·  ' : '');
 
         return $pdf->output();
     }
 
     /**
-     * "Page x of y" in the footer's bottom-right corner of every page. Drawn
-     * once the layout is done, because only then is the page count known —
-     * CSS counters cannot give it.
+     * The document with a logo this server can draw. Without GD only a JPEG or
+     * an SVG can be drawn, so any other logo gives way to Banij's own as a JPEG.
+     *
+     * @param  array<string, mixed>  $document
+     * @return array<string, mixed>
      */
-    protected function numberPages(Dompdf $dompdf): void
+    protected function drawable(array $document): array
+    {
+        $logo = $document['issuer']['logo'] ?? null;
+
+        if (is_string($logo) && ! $this->canDraw($logo)) {
+            $bytes = @file_get_contents(resource_path(self::PLAIN_LOGO));
+            $document['issuer']['logo'] = is_string($bytes) ? 'data:image/jpeg;base64,'.base64_encode($bytes) : null;
+        }
+
+        return $document;
+    }
+
+    /**
+     * Whether the engine can draw this picture (a data URI) on this server.
+     */
+    protected function canDraw(string $image): bool
+    {
+        return $this->hasGd() || str_starts_with($image, 'data:image/jpeg') || str_starts_with($image, 'data:image/svg+xml');
+    }
+
+    /**
+     * Whether PHP's GD extension is here, which the engine needs for PNG, WebP and GIF.
+     */
+    protected function hasGd(): bool
+    {
+        return function_exists('imagecreatefrompng') && function_exists('imagepng');
+    }
+
+    /**
+     * "Generated … · Page x of y" in the footer's right-hand corner of every
+     * page. Drawn once the layout is done, because only then is the page count
+     * known — CSS counters cannot give it.
+     */
+    protected function numberPages(Dompdf $dompdf, string $prefix = ''): void
     {
         $canvas = $dompdf->getCanvas();
         $metrics = $dompdf->getFontMetrics();
         $font = $metrics->getFont('Poppins');
-        $size = 6.5;
+        $size = 5.5;
 
         // The template's own font failed to load: the document is still whole, only unnumbered.
         if ($font === null) {
@@ -100,10 +169,10 @@ class BillingPdf
         }
 
         // Right-aligned by measuring the widest it will be on this document.
-        $widest = 'Page '.$canvas->get_page_count().' of '.$canvas->get_page_count();
+        $widest = $prefix.'Page '.$canvas->get_page_count().' of '.$canvas->get_page_count();
         $x = $canvas->get_width() - self::MARGIN_RIGHT - $metrics->getTextWidth($widest, $font, $size);
 
-        $canvas->page_text($x, $canvas->get_height() - self::PAGE_NUMBER_FROM_BOTTOM, 'Page {PAGE_NUM} of {PAGE_COUNT}', $font, $size, [0.42, 0.45, 0.5]);
+        $canvas->page_text($x, $canvas->get_height() - self::PAGE_NUMBER_FROM_BOTTOM, $prefix.'Page {PAGE_NUM} of {PAGE_COUNT}', $font, $size, [0.42, 0.45, 0.5]);
     }
 
     /**
@@ -113,7 +182,15 @@ class BillingPdf
      */
     public function html(Closure $document): string
     {
-        return $this->inEnglish(fn () => View::make(self::VIEW, ['document' => $document()])->render());
+        return $this->view($this->drawable($this->inEnglish($document)));
+    }
+
+    /**
+     * @param  array<string, mixed>  $document
+     */
+    protected function view(array $document): string
+    {
+        return $this->inEnglish(fn () => View::make(self::VIEW, ['document' => $document])->render());
     }
 
     public static function filename(string $number): string
