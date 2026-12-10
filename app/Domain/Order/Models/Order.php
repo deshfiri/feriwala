@@ -476,6 +476,18 @@ class Order extends Model
     }
 
     /**
+     * Whether a verified online payment, not cash at the door, collects this
+     * order: it was placed to be paid through a gateway whose owner was frozen
+     * on the payment (D36). Such an order has no cash on delivery to confirm;
+     * its payment is the collection. A legacy online payment with no frozen
+     * owner is not counted, so its collection is still confirmed as before.
+     */
+    public function isCollectedByPayment(): bool
+    {
+        return $this->payment?->gateway !== null && $this->payment->gateway_ownership !== null;
+    }
+
+    /**
      * Whether this is the replacement order an exchange sends (D35): not a sale,
      * so no profit, payable or commission follows from it.
      */

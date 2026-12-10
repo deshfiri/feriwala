@@ -539,8 +539,11 @@ class OrderController extends Controller
                         'reseller_earning' => $item->proceedsSettlement->reseller_earning?->jsonSerialize(),
                         'flagged_for_review' => $item->proceedsSettlement->flagged_for_review,
                     ],
+                    // Only cash on delivery has cash to confirm: an order paid
+                    // online is collected by its verified payment.
                     'can_record_cod_collection' => $canRecordCodCollection
                         && $record->isNonConditional()
+                        && ! $record->isCollectedByPayment()
                         && $item->proceedsSettlement?->cod_collected_at === null,
                     'reservation' => $item->stockReservation === null ? null : [
                         'reference' => $item->stockReservation->reference,
@@ -1559,8 +1562,9 @@ class OrderController extends Controller
      * A cash-on-delivery order's payment record never leaves Draft: no gateway
      * ever settles it, the courier collects the cash. So it reads "Payment
      * pending (cash on delivery)" until the parcel is delivered, then "Paid",
-     * never "Draft". A Storefront order reads "Awaiting payment" until the
-     * Partner's profit on it is credited, 24 hours after delivery.
+     * never "Draft". A cash-on-delivery Storefront order reads "Awaiting
+     * payment" until the Partner's profit on it is credited, 24 hours after
+     * delivery; one paid online reads its verified payment.
      */
     protected function shownPaymentStatus(Order $order): ?string
     {
