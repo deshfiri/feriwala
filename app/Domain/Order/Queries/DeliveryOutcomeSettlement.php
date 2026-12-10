@@ -196,7 +196,7 @@ class DeliveryOutcomeSettlement
      * @param  array<string, Money>  $given
      * @return array<string, Money>
      */
-    protected function split(ChargeResponsibility $responsibility, array $given, Money $total): array
+    public function split(ChargeResponsibility $responsibility, array $given, Money $total): array
     {
         if ($party = $responsibility->party()) {
             return [$party->value => $total];

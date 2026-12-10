@@ -10,6 +10,7 @@ use App\Domain\Health\Listeners\RecordWorkerHeartbeat;
 use App\Domain\Notification\Listeners\BroadcastStoredNotification;
 use App\Domain\Notification\MailSettings;
 use App\Domain\Order\Actions\SyncReturnRefund;
+use App\Domain\Order\Actions\SyncUndeliveredRefund;
 use App\Domain\Settings\SettingsRepository;
 use App\Domain\Wallet\Events\WalletCredited;
 use App\Listeners\AnnounceSteadfastReview;
@@ -138,6 +139,8 @@ class AppServiceProvider extends ServiceProvider
         RefundRequest::updated(function (RefundRequest $refund): void {
             if ($refund->wasChanged('status')) {
                 app(SyncReturnRefund::class)->handle($refund);
+                // An undelivered order refunded at its customer's request (D56).
+                app(SyncUndeliveredRefund::class)->handle($refund);
             }
         });
     }

@@ -525,8 +525,15 @@ return [
         'delivery_shortfall' => 'অপরিশোধিত ডেলিভারি চার্জ',
         'return_charge' => 'রিটার্ন চার্জ',
         'cod_shortfall' => 'COD ঘাটতি',
+        'redelivery' => 'পুনরায় ডেলিভারি',
     ],
 
+    'undelivered_refund_status' => [
+        'requested' => 'অনুরোধ করা হয়েছে',
+        'completed' => 'ফেরত দেওয়া হয়েছে',
+        'rejected' => 'প্রত্যাখ্যাত',
+        'failed' => 'গেটওয়েতে ব্যর্থ',
+    ],
     'delivery_charge_status' => [
         'recorded' => 'লিপিবদ্ধ (বণিজ)',
         'posted' => 'কর্তন করা হয়েছে',
