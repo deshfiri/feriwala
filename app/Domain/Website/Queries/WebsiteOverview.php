@@ -576,12 +576,12 @@ class WebsiteOverview
         return WebsiteStatusReason::tryFrom($change->reason);
     }
 
-    public function findForAccount(BusinessAccount $account, string $publicId): ?Website
+    public function findForAccount(BusinessAccount $account, string $publicId, bool $includeClosed = false): ?Website
     {
         /** @var Website|null $website */
         $website = Website::query()
             ->forAccount($account)
-            ->open()
+            ->unless($includeClosed, fn ($query) => $query->open())
             ->where('public_id', $publicId)
             ->first();
 
