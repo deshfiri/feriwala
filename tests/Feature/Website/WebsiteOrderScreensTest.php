@@ -21,6 +21,7 @@ use App\Domain\Website\CodTerms;
 use App\Domain\Website\Data\WebsiteCustomerDetails;
 use App\Domain\Website\Enums\WebhookEvent;
 use App\Domain\Website\Enums\WebsiteProductStatus;
+use App\Domain\Website\Enums\WebsiteStatus;
 use App\Domain\Website\Enums\WebsiteSyncStatus;
 use App\Domain\Website\Models\WebhookDelivery;
 use App\Domain\Website\Models\Website;
@@ -200,6 +201,28 @@ describe('whose order it is', function () {
             ->assertNotFound();
 
         expect($theirOrder->refresh()->status)->toBe(OrderStatus::PaymentPending);
+    });
+
+    it('still opens an order from a website that has since been closed, read-only, and never another partner\'s', function () {
+        $this->website->forceFill(['status' => WebsiteStatus::Closed])->saveQuietly();
+
+        $this->actingAs($this->account->owner)
+            ->get(route('websites.orders.show', [$this->website->public_id, $this->order->public_id]))
+            ->assertOk()
+            ->assertInertia(fn (Assert $page) => $page
+                ->component('websites/order')
+                ->where('order.reference', $this->order->reference)
+                ->where('can.cancel', false));
+
+        // Nothing can be done through a closed website.
+        $this->actingAs($this->account->owner)
+            ->post(route('websites.orders.cancellation.store', [$this->website->public_id, $this->order->public_id]))
+            ->assertNotFound();
+
+        $other = websiteTestAccount(extra: [PackageFeature::DropshippingEnabled->value => '1']);
+        $this->actingAs($other->owner)
+            ->get(route('websites.orders.show', [$this->website->public_id, $this->order->public_id]))
+            ->assertNotFound();
     });
 
     it('lets a member read the orders but not cancel one', function () {
