@@ -118,6 +118,51 @@ describe('the invoice', function () {
             ->and(substr((string) $response->getContent(), 0, 5))->toBe('%PDF-');
     });
 
+    it('is a real PDF on US Letter paper', function () {
+        $invoice = billingDocumentInvoice();
+
+        $bytes = (string) $this->actingAs($this->owner)
+            ->get(route('subscription.invoices.pdf', $invoice->public_id))
+            ->getContent();
+
+        expect($bytes)->toStartWith('%PDF-')
+            ->toMatch('#/MediaBox \[0\.0+ 0\.0+ 612\.0+ 792\.0+\]#');
+    });
+
+    it('opens in the browser for printing when asked to', function () {
+        $invoice = billingDocumentInvoice();
+
+        $response = $this->actingAs($this->owner)
+            ->get(route('subscription.invoices.pdf', ['invoice' => $invoice->public_id, 'inline' => 1]))
+            ->assertOk()
+            ->assertHeader('content-type', 'application/pdf');
+
+        expect($response->headers->get('content-disposition'))
+            ->toStartWith('inline;')
+            ->toContain($invoice->number.'.pdf');
+    });
+
+    it('is a download, never kept by a shared cache', function () {
+        $invoice = billingDocumentInvoice();
+
+        $response = $this->actingAs($this->owner)
+            ->get(route('subscription.invoices.pdf', $invoice->public_id));
+
+        expect($response->headers->get('content-disposition'))->toStartWith('attachment;')
+            ->and($response->headers->get('cache-control'))->toContain('no-store')
+            ->and($response->headers->get('x-content-type-options'))->toBe('nosniff');
+    });
+
+    it('runs onto more pages, numbered, when it has many lines', function () {
+        $invoice = billingDocumentInvoice()->load(['lines', 'payment.taxLines', 'payment.payable']);
+        $detail = app(InvoicePayload::class)->detail($invoice, $this->account);
+        $detail['lines'] = array_fill(0, 80, $detail['lines'][0]);
+
+        $bytes = app(BillingPdf::class)->render(fn () => app(BillingDocument::class)->invoice($detail, $this->account));
+
+        expect(preg_match_all('#/Type /Page\b#', $bytes))->toBeGreaterThan(1);
+    });
+
     it('prints the company, the customer, the lines and the totals', function () {
         $invoice = billingDocumentInvoice()->load(['lines', 'payment.taxLines', 'payment.payable']);
 
@@ -129,11 +174,13 @@ describe('the invoice', function () {
         expect($html)
             ->toContain('Winter Technologies Limited')
             ->toContain('Trading as Banij')
-            ->toContain('VAT BIN: 004567891-0101')
+            ->toContain('VAT BIN 004567891-0101')
             ->toContain('TRAD/DNCC/012345/2026')
             ->toContain(e($this->account->name))
             ->toContain('Growth package renewal')
-            ->toContain('৳4,600.00')
+            ->toContain('4,600.00')
+            ->toContain('Four Thousand Six Hundred Taka Only')
+            ->toContain('Amount (BDT)')
             ->toContain('Payment is due on receipt.')
             ->toContain('computer-generated');
     });
@@ -189,7 +236,7 @@ describe('the receipt', function () {
 
         expect($document['lines'])->toHaveCount(1)
             ->and($document['lines'][0]['label'])->toBe(PaymentPurpose::WalletTopUp->label())
-            ->and($document['lines'][0]['value'])->toBe('৳2,500.00');
+            ->and($document['lines'][0]['value'])->toBe('2,500.00');
     });
 
     it('marks a sandbox payment as a test on every page', function () {
@@ -213,7 +260,7 @@ describe('the receipt', function () {
             $this->account,
         ));
 
-        expect($html)->toContain('PAYMENT RECEIPT')
+        expect($html)->toContain('Payment receipt')
             ->toContain('Amount received')
             ->toContain('SSLCommerz')
             ->and(App::getLocale())->toBe('bn');
