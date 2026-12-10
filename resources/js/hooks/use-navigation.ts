@@ -2,6 +2,7 @@ import { index as storeOrders } from '@/routes/store-orders';
 import { index as partnerSupport } from '@/routes/support';
 import { index as adminSupport } from '@/routes/admin/support';
 import { index as adminSupportSettings } from '@/routes/admin/support/settings';
+import { edit as adminSupportSignature } from '@/routes/admin/support/signature';
 import { usePage } from '@inertiajs/react';
 import {
     Activity,
@@ -767,26 +768,44 @@ export function useNavigation(): {
         {
             label: t('nav.groups.support'),
             items: [
-                // Partner support tickets, and (for supervisors) their settings.
+                // Partner support tickets: the queue, an agent's own email
+                // signature, and (for supervisors) the settings.
                 ...(permissions['support.view']
                     ? [
                           {
                               title: t('nav.support_tickets'),
                               href: adminSupport(),
                               icon: LifeBuoy,
-                              ...(permissions['support.manage_settings']
+                              ...(permissions['support.create'] ||
+                              permissions['support.manage_settings']
                                   ? {
                                         items: [
                                             {
                                                 title: t('nav.support_tickets'),
                                                 href: adminSupport(),
                                             },
-                                            {
-                                                title: t(
-                                                    'nav.support_settings',
-                                                ),
-                                                href: adminSupportSettings(),
-                                            },
+                                            ...(permissions['support.create']
+                                                ? [
+                                                      {
+                                                          title: t(
+                                                              'nav.support_signature',
+                                                          ),
+                                                          href: adminSupportSignature(),
+                                                      },
+                                                  ]
+                                                : []),
+                                            ...(permissions[
+                                                'support.manage_settings'
+                                            ]
+                                                ? [
+                                                      {
+                                                          title: t(
+                                                              'nav.support_settings',
+                                                          ),
+                                                          href: adminSupportSettings(),
+                                                      },
+                                                  ]
+                                                : []),
                                         ],
                                     }
                                   : {}),
