@@ -497,4 +497,19 @@ describe('the Supplier workspace', function () {
                 ->has('suppliers.data', 1)
                 ->where('suppliers.data.0.id', $supplier->public_id));
     });
+
+    it('counts Under review and Awaiting approval as one "In review" card, and filters by it', function () {
+        $underReview = Supplier::factory()->create(['status' => SupplierStatus::UnderReview]);
+        $awaiting = Supplier::factory()->create(['status' => SupplierStatus::AwaitingApproval]);
+        Supplier::factory()->create(['status' => SupplierStatus::Suspended]);
+
+        $this->actingAs($this->manager)->get(route('admin.suppliers.index'))
+            ->assertInertia(fn (Assert $page) => $page->where('stats.in_review', 2));
+
+        $this->actingAs($this->manager)->get(route('admin.suppliers.index', ['status' => 'in_review']))
+            ->assertInertia(fn (Assert $page) => $page
+                ->has('suppliers.data', 2)
+                ->where('suppliers.data', fn ($rows) => collect($rows)->pluck('id')->sort()->values()->all()
+                    === collect([$underReview->public_id, $awaiting->public_id])->sort()->values()->all()));
+    });
 });

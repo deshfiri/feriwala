@@ -2,7 +2,6 @@ import { Head, Link, router, usePage } from '@inertiajs/react';
 import {
     BadgeCheck,
     Ban,
-    CalendarClock,
     ClipboardCheck,
     FileClock,
     FileText,
@@ -72,6 +71,8 @@ type Stats = {
     pending_kyc: number;
     under_review: number;
     awaiting_approval: number;
+    /** Under review and awaiting approval together: one card. */
+    in_review: number;
     suspended: number;
     rejected: number;
     expiring_documents: number;
@@ -117,7 +118,6 @@ export default function AdminSuppliersIndex({
         tone?: 'neutral' | 'success' | 'warning' | 'danger' | 'info';
         filters: Record<string, string>;
     }[] = [
-        { key: 'total', icon: Users, filters: {} },
         {
             key: 'active',
             icon: BadgeCheck,
@@ -137,16 +137,10 @@ export default function AdminSuppliersIndex({
             filters: { status: 'kyc_pending' },
         },
         {
-            key: 'under_review',
+            key: 'in_review',
             icon: ClipboardCheck,
-            tone: 'info',
-            filters: { status: 'under_review' },
-        },
-        {
-            key: 'awaiting_approval',
-            icon: CalendarClock,
             tone: 'warning',
-            filters: { status: 'awaiting_approval' },
+            filters: { status: 'in_review' },
         },
         {
             key: 'suspended',
@@ -291,15 +285,16 @@ export default function AdminSuppliersIndex({
                 />
 
                 {stats && (
-                    <div className="mb-6 grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5 xl:grid-cols-9">
+                    <div className="mb-6 grid grid-cols-2 gap-3 sm:grid-cols-4 xl:grid-cols-7">
                         {cards.map((card) => (
                             <button
                                 key={card.key}
                                 type="button"
                                 onClick={() => only(card.filters)}
-                                className="focus-visible:ring-ring rounded-xl text-left focus-visible:ring-2 focus-visible:outline-none"
+                                className="focus-visible:ring-ring h-full rounded-xl text-left focus-visible:ring-2 focus-visible:outline-none"
                             >
                                 <StatCard
+                                    className="hover:bg-accent/40 h-full transition"
                                     label={t(
                                         `supplier.dashboard_admin.stats.${card.key}`,
                                     )}
