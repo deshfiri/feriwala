@@ -17,6 +17,7 @@ use App\Domain\Order\Actions\ReceiveCourierReturn;
 use App\Domain\Order\Actions\SendCodConfirmationCode;
 use App\Domain\Order\Actions\TrackCourierReturn;
 use App\Domain\Order\Data\WebsiteOrderSubmission;
+use App\Domain\Order\Enums\ChargeParty;
 use App\Domain\Order\Enums\CourierReturnStatus;
 use App\Domain\Order\Enums\OrderCourierStatus;
 use App\Domain\Order\Enums\OrderDeliveryStatus;
@@ -218,8 +219,12 @@ describe('receiving the parcel', function () {
         $this->actingAs($this->orderManager)
             ->post(route('admin.cases.courier-returns.receipt', $return->public_id), [
                 'lines' => [['id' => $line->public_id, 'restock' => 2, 'damaged' => 1]],
+                'damage_responsibility' => 'partner',
             ])
             ->assertSessionHasNoErrors();
+
+        // The Partner's own unit, damaged on the Partner's account: no charge on top of the loss.
+        expect(OrderDeliveryCharge::query()->where('order_id', $order->id)->count())->toBe(0);
 
         $stock = $this->stock->refresh();
         expect($stock->processing)->toBe(0)
@@ -231,7 +236,7 @@ describe('receiving the parcel', function () {
             ->and($line->damaged_quantity)->toBe(1);
 
         // Sent twice: nothing moves twice.
-        app(ReceiveCourierReturn::class)->handle($this->orderManager, $return, courierReturnCounts($return, 2, 1));
+        app(ReceiveCourierReturn::class)->handle($this->orderManager, $return, courierReturnCounts($return, 2, 1), null, ChargeParty::Partner);
 
         expect($this->stock->refresh()->available)->toBe($available + 2)
             ->and($this->stock->damaged)->toBe($damaged + 1);
