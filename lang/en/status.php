@@ -428,6 +428,12 @@ return [
         'suspended' => 'Suspended',
     ],
 
+    'courier_return' => [
+        'waiting_for_parcel' => 'Waiting for parcel',
+        'received' => 'Received',
+        'cancelled' => 'Not coming back',
+    ],
+
     'damage' => [
         'reported' => 'Reported',
         'awaiting_receipt' => 'Waiting for the item',

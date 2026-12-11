@@ -50,7 +50,9 @@ describe('the queue', function () {
                 ->where('counts.exchange.total', 1)
                 ->where('counts.damage.total', 1)
                 ->has('cases.data', 3)
-                ->where('options.kinds', ['return', 'exchange', 'damage']));
+                ->where('counts.courier_return.total', 0)
+                // Whoever may see returns also sees parcels coming back from the courier.
+                ->where('options.kinds', ['return', 'exchange', 'damage', 'courier_return']));
 
         // Someone who may see damages only has neither the other kinds nor their counts.
         $damages = caseTestStaffWith(['damage.view']);
