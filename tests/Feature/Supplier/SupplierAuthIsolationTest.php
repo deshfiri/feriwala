@@ -142,6 +142,7 @@ test('the operational gate refuses every non-approved supplier status', function
         SupplierStatus::KycPending => Supplier::factory()->kycPending()->create(),
         SupplierStatus::UnderReview => Supplier::factory()->underReview()->create(),
         SupplierStatus::CorrectionRequired => Supplier::factory()->correctionRequired()->create(),
+        SupplierStatus::AwaitingApproval => Supplier::factory()->state(['status' => SupplierStatus::AwaitingApproval, 'approved_at' => null])->create(),
         SupplierStatus::Rejected => Supplier::factory()->rejected()->create(),
         SupplierStatus::Suspended => Supplier::factory()->suspended()->create(),
         SupplierStatus::Closed => Supplier::factory()->closed()->create(),

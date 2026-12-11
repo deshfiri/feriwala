@@ -129,7 +129,7 @@ describe('manual assignment', function () {
         $draft = Supplier::factory()->draft()->create();
 
         expect(fn () => app(AssignProductToSupplier::class)->handle($this->staff, $this->product, null, $draft, supplierAssignmentPrice('1400.00')))
-            ->toThrow(InvalidArgumentException::class, 'approved Supplier');
+            ->toThrow(InvalidArgumentException::class, 'approved Vendor');
     });
 });
 
