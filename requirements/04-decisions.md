@@ -2743,3 +2743,16 @@ A stuck order shows how long it has stood in its stage on the order list. "Stuck
 list, and the stage tabs count under it. The admin dashboard has a card that counts stuck orders
 and opens the filtered list. Nothing is sent and nothing moves on its own: the alert only points
 staff at the order.
+
+## D59 — Customer contact log on an order (2026-12-11)
+
+Staff record each call or message with an order's customer on the order itself. An entry records
+how they were in touch (call, SMS, WhatsApp, email, other), who reached out, and the outcome
+(reached, no answer, busy, phone off, wrong number, left a message). It also holds what was said,
+the next step, and an optional follow-up time in the future. What was said is required when the
+customer was reached.
+
+The log shows newest first on the order page and in the order list's drawer. It is for staff only,
+like staff notes. Logging needs the same permission as acting on the order. Entries are append-only:
+the database refuses an update or a delete, and a wrong entry is answered by another. Each entry is
+also written to the audit log.

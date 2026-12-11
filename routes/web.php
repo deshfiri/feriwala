@@ -42,6 +42,7 @@ use App\Http\Controllers\Admin\ManagedSupplierController;
 use App\Http\Controllers\Admin\OrderBulkController;
 use App\Http\Controllers\Admin\OrderCaseRequestController;
 use App\Http\Controllers\Admin\OrderController;
+use App\Http\Controllers\Admin\OrderCustomerContactController;
 use App\Http\Controllers\Admin\OrderDeliveryOutcomeController;
 use App\Http\Controllers\Admin\OrderHoldController;
 use App\Http\Controllers\Admin\OrderLookupController;
@@ -1909,6 +1910,10 @@ Route::middleware(['auth', 'noindex', 'two-factor'])
         Route::post('orders/{order}/notes', [OrderNoteController::class, 'store'])
             ->middleware('throttle:30,1')
             ->name('orders.notes.store');
+        // The customer contact log on an order (D59): append-only.
+        Route::post('orders/{order}/contacts', [OrderCustomerContactController::class, 'store'])
+            ->middleware('throttle:30,1')
+            ->name('orders.contacts.store');
         Route::post('orders/{order}/cancellation', [OrderController::class, 'cancel'])
             ->name('orders.cancellation.store');
         // Stop an order and let it go on, or take back a cancellation: back to the step it was at (D50).
