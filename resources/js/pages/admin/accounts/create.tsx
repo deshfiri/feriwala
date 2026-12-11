@@ -12,6 +12,7 @@ import PageHeader from '@/components/page-header';
 import SectionCard from '@/components/section-card';
 import { Input } from '@/components/ui/input';
 import { useTranslation } from '@/hooks/use-translation';
+import { create, index } from '@/routes/admin/accounts';
 import type { SelectOption } from '@/types';
 import ReasonTextarea from '@/components/forms/reason-textarea';
 
@@ -263,3 +264,10 @@ export default function CreateAccount({
         </>
     );
 }
+
+CreateAccount.layout = {
+    breadcrumbs: [
+        { title: 'nav.partners', href: index() },
+        { title: 'nav.add_account', href: create() },
+    ],
+};

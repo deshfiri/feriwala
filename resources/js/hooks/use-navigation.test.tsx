@@ -13,6 +13,7 @@ vi.mock('@inertiajs/react', () => ({
 }));
 
 const { useNavigation } = await import('./use-navigation');
+import type { NavItem } from '@/types';
 
 declare global {
     /** React reads this to decide whether `act` is being used correctly. */
@@ -21,15 +22,18 @@ declare global {
 
 let titles: string[] = [];
 let sidebarTitles: string[] = [];
+let sidebarItems: NavItem[] = [];
 
 function Harness() {
     const navigation = useNavigation();
 
-    // Every page reachable from the sidebar, inside a section or not.
-    sidebarTitles = navigation.sidebarGroups
-        .flatMap((group) => group.items)
-        .flatMap((item) => [item, ...(item.items ?? [])])
-        .map((item) => item.title);
+    // Every page reachable from the sidebar, at any depth of section.
+    const walk = (items: NavItem[]): NavItem[] =>
+        items.flatMap((item) => [item, ...walk(item.items ?? [])]);
+    sidebarItems = walk(
+        navigation.sidebarGroups.flatMap((group) => group.items),
+    );
+    sidebarTitles = sidebarItems.map((item) => item.title);
     titles = navigation.searchGroups
         .flatMap((group) => group.items)
         .map((item) => item.title);
@@ -605,18 +609,23 @@ describe('supplier administration navigation', () => {
         });
 
         SUPPLIER_DOORS.forEach((title) => expect(titles).toContain(title));
-        // One sidebar entry, with four lines under it.
+        // Supplier Management holds the operations; the money sits under
+        // Finance › Supplier Finance (D61), not a fourth Payments line.
         expect(sidebarTitles).toEqual(
             expect.arrayContaining([
                 'nav.sections.supplier_management',
                 'nav.suppliers',
                 'nav.supplier_products',
                 'nav.allocations',
-                'nav.supplier_payments',
+                'nav.sections.finance',
+                'nav.sections.supplier_finance',
+                'nav.supplier_tabs.payables',
+                'nav.supplier_tabs.wallets',
+                'nav.supplier_tabs.withdrawals',
             ]),
         );
+        expect(sidebarTitles).not.toContain('nav.supplier_payments');
         expect(sidebarTitles).not.toContain('nav.sections.supplier_operations');
-        expect(sidebarTitles).not.toContain('nav.sections.supplier_finance');
     });
 
     it('gates each door on its own permission', () => {
@@ -905,5 +914,122 @@ describe('returns, exchanges and damages navigation', () => {
         renderFor({ permissions: { 'damage.view': true }, account: null });
 
         expect(titles).toContain('nav.cases');
+    });
+});
+
+/**
+ * The admin sidebar layout of D61: Partner Management, Supplier Management,
+ * one Finance section split by side, and KYC batches under Settings.
+ */
+describe('admin sidebar organisation', () => {
+    let root: Root;
+
+    const renderFor = (props: Record<string, unknown>) => {
+        page.props = { translations: {}, ...props };
+        act(() => root.render(<Harness />));
+    };
+
+    const section = (title: string) =>
+        sidebarItems.find((item) => item.title === title);
+
+    beforeEach(() => {
+        globalThis.IS_REACT_ACT_ENVIRONMENT = true;
+        root = createRoot(document.createElement('div'));
+    });
+
+    afterEach(() => {
+        act(() => root.unmount());
+        titles = [];
+    });
+
+    it('groups the partner screens under Partner Management, with no Add Partner line', () => {
+        renderFor({
+            permissions: {
+                'account.view': true,
+                'account.create': true,
+                'kyc.view': true,
+            },
+            account: null,
+        });
+
+        expect(
+            section('nav.sections.partner_management')?.items?.map(
+                (item) => item.title,
+            ),
+        ).toEqual([
+            'nav.partners',
+            'nav.activation_approvals',
+            'nav.kyc_review',
+        ]);
+        expect(sidebarTitles).not.toContain('nav.add_account');
+        expect(sidebarTitles).not.toContain('nav.sections.accounts');
+        expect(sidebarTitles).not.toContain('nav.deletion_requests');
+    });
+
+    it('centralises partner and supplier money under one Finance section', () => {
+        renderFor({
+            permissions: {
+                'payment.view': true,
+                'wallet.view': true,
+                'withdrawal.view': true,
+                'supplier_payable.view': true,
+            },
+            account: null,
+        });
+
+        const finance = section('nav.sections.finance');
+        expect(finance?.items?.map((item) => item.title)).toEqual([
+            'nav.sections.partner_finance',
+            'nav.sections.supplier_finance',
+        ]);
+        expect(finance?.items?.[0].items?.map((item) => item.title)).toEqual([
+            'nav.payments',
+            'nav.wallets_short',
+            'nav.withdrawals',
+        ]);
+        expect(finance?.items?.[1].items?.map((item) => item.title)).toEqual([
+            'nav.supplier_tabs.payables',
+            'nav.supplier_tabs.wallets',
+            'nav.supplier_tabs.withdrawals',
+        ]);
+        // Each money page is listed once in the sidebar.
+        ['nav.payments', 'nav.supplier_tabs.payables'].forEach((title) =>
+            expect(
+                sidebarTitles.filter((entry) => entry === title),
+            ).toHaveLength(1),
+        );
+    });
+
+    it('shows only the side of Finance a role may see', () => {
+        renderFor({
+            permissions: { 'supplier_payable.view': true },
+            account: null,
+        });
+
+        expect(
+            section('nav.sections.finance')?.items?.map((item) => item.title),
+        ).toEqual(['nav.sections.supplier_finance']);
+        expect(sidebarTitles).not.toContain('nav.sections.partner_finance');
+    });
+
+    it('puts KYC batches under Settings, still found by name in search', () => {
+        renderFor({
+            permissions: { 'kyc_batch.view': true },
+            account: null,
+        });
+
+        expect(
+            section('nav.settings_hub')?.items?.map((item) => item.title),
+        ).toEqual(['nav.kyc_batches', 'nav.all_settings']);
+        expect(
+            titles.filter((title) => title === 'nav.kyc_batches'),
+        ).toHaveLength(1);
+    });
+
+    it('keeps Settings a plain link for staff who cannot see KYC batches', () => {
+        renderFor({ permissions: { 'sms.view': true }, account: null });
+
+        expect(section('nav.settings_hub')?.items).toBeUndefined();
+        expect(sidebarTitles).not.toContain('nav.kyc_batches');
     });
 });
