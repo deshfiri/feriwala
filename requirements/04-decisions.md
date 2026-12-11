@@ -2756,3 +2756,18 @@ The log shows newest first on the order page and in the order list's drawer. It 
 like staff notes. Logging needs the same permission as acting on the order. Entries are append-only:
 the database refuses an update or a delete, and a wrong entry is answered by another. Each entry is
 also written to the audit log.
+
+## D60 — Bulk delivery updates (2026-12-11)
+
+Staff can select many orders on the order list and record the same delivery outcome for all of
+them, for example a courier's daily delivered list. Each order is recorded on its own through the
+same action as the order's own delivery modal, under its own lock and with every figure worked out
+again. An order the outcome does not fit is refused with its reason, and the rest go through. An
+order already in that delivery status is left as it is. Each bulk update is audited.
+
+Only outcomes that need no per-order figures are offered: In transit, Delivered, Failed delivery,
+Return in progress and Returned. A delivered COD order is recorded as collected in full, and a
+failed one as nothing collected from the customer. When the parcel did not stay with the customer,
+one party bears the charges for every selected order: Partner, Banij, customer or courier. A shared
+split, a reduced COD, a partial delivery or a delivery charge the customer paid is still recorded
+on the order itself.
