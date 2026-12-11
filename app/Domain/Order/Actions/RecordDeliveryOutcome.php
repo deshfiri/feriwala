@@ -60,6 +60,7 @@ class RecordDeliveryOutcome
         protected RecordAuditLog $audit,
         protected TrackCourierReturn $courierReturns,
         protected MarkPartnerStockSold $partnerStockSold,
+        protected RequestPartialDeliveryRefund $partialRefunds,
     ) {}
 
     public function handle(User $actor, Order $order, DeliveryOutcomeSubmission $submission): OrderDeliveryOutcome
@@ -120,6 +121,11 @@ class RecordDeliveryOutcome
                 $returned = $outcome->returnedQuantities($locked->refresh()->load('items'));
                 $this->courierReturns->expectOnly($locked, $returned);
                 $this->partnerStockSold->kept($locked, $plan['kept_quantities']);
+            }
+
+            // Paid online (D67): the customer is refunded the goods they did not keep.
+            if ($plan['customer_refund']?->isPositive() === true) {
+                $this->partialRefunds->handle($actor, $locked, $plan['customer_refund']);
             }
 
             $this->audit->handle(new AuditEntry(

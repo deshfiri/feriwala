@@ -759,7 +759,7 @@ class SettleStorefrontProfit
         // what was collected plus what the customer was let off is the total.
         // On a partial delivery the total is what the kept units come to (D65).
         $outcome = OrderDeliveryOutcome::currentFor($order);
-        $expected = $outcome?->outcome === DeliveryOutcome::PartiallyDelivered && $outcome->kept_quantities !== null
+        $expected = $outcome?->outcome === DeliveryOutcome::PartiallyDelivered && $outcome->kept_quantities !== null && $outcome->payment_method === 'cod'
             ? ($profit->selling_amount ?? $order->total)
             : $order->total;
         $adjusted = $outcome !== null && $outcome->hasApprovedCodAdjustment()

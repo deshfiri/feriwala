@@ -3,7 +3,10 @@
 use App\Domain\Access\Enums\PlatformRole;
 use App\Domain\Account\Enums\AccountType;
 use App\Domain\Billing\Enums\FeeType;
+use App\Domain\Billing\Enums\PaymentStatus;
+use App\Domain\Billing\Enums\RefundStatus;
 use App\Domain\Billing\Models\FeeRule;
+use App\Domain\Billing\Models\RefundRequest;
 use App\Domain\Courier\Enums\CourierProviderCode;
 use App\Domain\Courier\Models\CourierProvider;
 use App\Domain\Courier\Models\Shipment;
@@ -11,6 +14,7 @@ use App\Domain\Inventory\Enums\StockReservationStatus;
 use App\Domain\Inventory\Models\StockItem;
 use App\Domain\Inventory\Models\Warehouse;
 use App\Domain\Inventory\StockReservations;
+use App\Domain\Order\Actions\ConfirmOrderPayment;
 use App\Domain\Order\Actions\PlaceWebsiteOrder;
 use App\Domain\Order\Actions\ReceiveCourierReturn;
 use App\Domain\Order\Actions\RecordDeliveryOutcome;
@@ -49,6 +53,7 @@ use App\Support\Money\Money;
 use App\Support\StatusHistory\StatusChange;
 use Carbon\CarbonImmutable;
 use Database\Seeders\RolesAndPermissionsSeeder;
+use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Str;
 
 /*
@@ -359,5 +364,74 @@ describe('a delivery that failed, with nothing paid (D55)', function () {
 
         expect(OrderDeliveryCharge::query()->where('order_id', $order->id)->pluck('status')->map->value->unique()->values()->all())->toBe(['settled'])
             ->and(partialBalance())->toBe('320.00');
+    });
+});
+
+describe('a partial delivery paid online (D67)', function () {
+    beforeEach(function () {
+        $settings = app(SettingsRepository::class);
+        $settings->define('payment.sslcommerz.mode', 'payment', SettingType::String, 'sandbox');
+        $settings->define('payment.sslcommerz.sandbox.store_id', 'payment', SettingType::String, 'store', isEncrypted: true);
+        $settings->define('payment.sslcommerz.sandbox.store_password', 'payment', SettingType::String, 'pass', isEncrypted: true);
+        Http::fake(fn () => Http::response(['status' => 'SUCCESS', 'GatewayPageURL' => 'https://pay.test/go', 'sessionkey' => 'session-1']));
+    });
+
+    /** The same 2 × ৳1,300 + ৳120, paid in full through Banij's gateway and handed to a courier. */
+    function partialPaidOnline(): Order
+    {
+        $address = ['line1' => 'House 12', 'city' => 'Dhaka', 'country' => 'BD'];
+
+        [$order] = app(PlaceWebsiteOrder::class)->handle(test()->website->refresh(), new WebsiteOrderSubmission(
+            deliveryLocation: deliveryTestLocation(),
+            reference: 'SF-PO-'.Str::upper(Str::random(6)),
+            idempotencyKey: (string) Str::uuid(),
+            customer: new WebsiteCustomerDetails(name: 'Ayesha Rahman', mobile: '+88017'.random_int(10000000, 99999999)),
+            shippingAddress: $address,
+            billingAddress: $address,
+            items: [['sku' => test()->product->sku, 'quantity' => 2]],
+            claimedUnitPrices: [partialTaka('1300.00')],
+            claimedTotals: [
+                'subtotal' => partialTaka('2600.00'),
+                'discount' => partialTaka('0.00'),
+                'shipping' => partialTaka('120.00'),
+                'tax' => partialTaka('0.00'),
+                'grand_total' => partialTaka('2720.00'),
+            ],
+            paymentMethod: 'online',
+        ));
+
+        $payment = $order->refresh()->payment;
+        $payment->transitionTo(PaymentStatus::Initiated)->save();
+        $payment->transitionTo(PaymentStatus::Paid);
+        $payment->forceFill(['completed_at' => now(), 'gateway_reference' => 'sp-'.Str::random(8)])->save();
+        app(ConfirmOrderPayment::class)->handle($payment->refresh());
+
+        foreach ([OrderDeliveryStatus::CourierAssigned, OrderDeliveryStatus::Shipped, OrderDeliveryStatus::InTransit] as $step) {
+            $order->refresh()->moveDeliveryTo($step, new StatusChange(reason: 'Handed to the courier by the test.'), OrderStatusChangeSource::Staff);
+        }
+
+        return $order->refresh();
+    }
+
+    it('refunds the customer ৳1,300 for the item not kept, keeps the delivery paid, and holds the profit on the kept item until the refund is decided', function () {
+        $order = partialPaidOnline();
+
+        $outcome = partialRecord($order, responsibility: ChargeResponsibility::Partner);
+
+        expect($outcome->product_acceptance)->toBe(ProductAcceptance::Partial)
+            ->and($outcome->collected_cod_amount)->toBeNull()
+            ->and(partialCharges($order))->toBe(['return_charge:partner:60.00']);
+
+        $refund = RefundRequest::query()->where('payment_id', $order->payment_id)->sole();
+        expect($refund->amount->toDecimal())->toBe('1300.00')
+            ->and($refund->status)->toBe(RefundStatus::Requested);
+
+        $profit = partialProfit($order);
+        expect($profit->cost_amount->toDecimal())->toBe('750.00')
+            ->and($profit->status_reason)->toBe('refund_open');
+
+        // A corrected outcome opens no second refund while the first is open.
+        partialRecord($order, responsibility: ChargeResponsibility::Partner);
+        expect(RefundRequest::query()->where('payment_id', $order->payment_id)->count())->toBe(1);
     });
 });
