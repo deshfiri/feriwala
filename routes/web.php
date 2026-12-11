@@ -2183,6 +2183,7 @@ Route::middleware(['auth', 'noindex', 'two-factor'])
         Route::put('support/settings/departments/{department}', [SupportSettingsController::class, 'updateDepartment'])->name('support.settings.departments.update');
         Route::put('support/settings/categories/{category}', [SupportSettingsController::class, 'updateCategory'])->name('support.settings.categories.update');
         Route::put('support/settings/notifications', [SupportSettingsController::class, 'updateNotifications'])->name('support.settings.notifications.update');
+        Route::put('support/settings/assignment', [SupportSettingsController::class, 'updateAssignment'])->name('support.settings.assignment.update');
         Route::put('support/settings/signature', [SupportSettingsController::class, 'updateCompanySignature'])->name('support.settings.signature.update');
         Route::put('support/settings/agents/{agent}/signature', [SupportSettingsController::class, 'updateAgentSignature'])->name('support.settings.agents.signature.update');
         // An agent's own signature on the emails their replies send.

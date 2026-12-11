@@ -131,11 +131,6 @@ class AdminOrderIndex
                 'website:id,name',
                 'shipments:id,order_id,courier_provider_id,tracking_number,external_id,status',
                 'shipments.courierProvider:id,code,name',
-            ])
-            // How often each was printed, for the list's Printed column.
-            ->withCount([
-                'prints as invoice_prints_count' => fn (Builder $prints) => $prints->reorder()->where('kind', OrderPrint::INVOICE),
-                'prints as label_prints_count' => fn (Builder $prints) => $prints->reorder()->where('kind', OrderPrint::LABEL),
             ]);
 
         if ($filters['sort'] !== null) {

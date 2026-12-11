@@ -7,6 +7,7 @@ use App\Domain\SupportTicket\Exceptions\SupportTicketRefused;
 use App\Domain\SupportTicket\Models\SupportDepartment;
 use App\Domain\SupportTicket\Models\SupportTicket;
 use App\Domain\SupportTicket\Models\SupportTicketEvent;
+use App\Domain\SupportTicket\SupportAutoAssign;
 use App\Domain\SupportTicket\SupportTicketAccess;
 use App\Models\User;
 use Carbon\CarbonImmutable;
@@ -14,9 +15,11 @@ use Illuminate\Database\DatabaseManager;
 use Illuminate\Support\Str;
 
 /**
- * Who is responsible for a ticket, and how urgent it is. Assigning and
- * transferring need `support.assign`; priority needs `support.edit`. Every
- * change is a staff-only event; a partner never sees routing.
+ * Who is responsible for a ticket, and how urgent it is. A supervisor
+ * (`support.assign`) routes any ticket and may unassign; an agent hands on
+ * their own (SupportTicketAccess::staffMayTransfer). Priority needs
+ * `support.edit`. Every change is a staff-only event; a partner never sees
+ * routing.
  */
 class RouteSupportTicket
 {
@@ -24,16 +27,18 @@ class RouteSupportTicket
         protected DatabaseManager $database,
         protected SupportTicketAccess $access,
         protected AnnounceSupportTicketEvent $announce,
+        protected SupportAutoAssign $autoAssign,
     ) {}
 
     /**
      * Put the ticket in a department and/or with an agent. An agent must be
-     * staff who may work tickets; moving department without naming an agent
-     * leaves it unassigned in the new queue.
+     * staff who may work tickets. Moving department without naming an agent
+     * gives it to that department's least busy agent when automatic
+     * assignment is on, and otherwise leaves it unassigned in the new queue.
      */
     public function assign(User $actor, SupportTicket $ticket, ?SupportDepartment $department, ?User $agent, ?string $reason = null): SupportTicket
     {
-        if (! $this->access->staffMayAssign($actor, $ticket)) {
+        if (! $this->access->staffMayTransfer($actor, $ticket)) {
             throw SupportTicketRefused::because('not_allowed', 'assigned_to');
         }
 
@@ -41,8 +46,17 @@ class RouteSupportTicket
             throw SupportTicketRefused::because('agent', 'assigned_to');
         }
 
+        // An agent handing a ticket on gives it to someone who can answer it.
+        if ($agent !== null && ! $this->access->staffMayAssign($actor, $ticket) && ! $agent->can('support.create')) {
+            throw SupportTicketRefused::because('agent', 'assigned_to');
+        }
+
         if ($department !== null && ! $department->is_active) {
             throw SupportTicketRefused::because('department', 'department');
+        }
+
+        if ($department !== null && $agent === null && $department->id !== $ticket->support_department_id) {
+            $agent = $this->autoAssign->pick($department, except: [$actor->id]);
         }
 
         $routed = $this->database->transaction(function () use ($actor, $ticket, $department, $agent, $reason) {

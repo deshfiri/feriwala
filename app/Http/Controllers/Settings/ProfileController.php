@@ -4,6 +4,8 @@ namespace App\Http\Controllers\Settings;
 
 use App\Domain\Access\Enums\PlatformRole;
 use App\Domain\Account\Actions\UpdateProfilePhoto;
+use App\Domain\Account\Models\BusinessAccount;
+use App\Domain\Package\Queries\AccountSubscription;
 use App\Domain\Storage\Exceptions\UnacceptableFile;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Settings\ProfileUpdateRequest;
@@ -40,6 +42,8 @@ class ProfileController extends Controller
                 'member_since' => $user->created_at?->toIso8601String(),
                 'email_verified' => $user->email_verified_at !== null,
             ],
+            // A Partner sees their whole business account here, read-only.
+            'business' => $this->business($user),
         ]);
     }
 
@@ -95,5 +99,44 @@ class ProfileController extends Controller
         Inertia::flash('toast', ['type' => 'success', 'message' => __('common.settings.profile.photo_removed')]);
 
         return to_route('profile.edit');
+    }
+
+    /**
+     * Everything a business account holds about itself, as its people may see
+     * it: who it is, where it stands, what it is on, and how to reach it. Null
+     * for staff, who have no business account.
+     *
+     * @return array<string, mixed>|null
+     */
+    protected function business(User $user): ?array
+    {
+        $account = $user->businessAccount;
+
+        if (! $account instanceof BusinessAccount) {
+            return null;
+        }
+
+        $account->loadMissing('owner');
+        $owner = $account->owner;
+        $package = app(AccountSubscription::class)->current($account);
+        $kyc = $account->kycSubmissions()->latest('id')->first(['id', 'status']);
+
+        return [
+            'name' => $account->name,
+            'partner_number' => $account->partner_number,
+            'status' => ['label' => $account->status->label(), 'tone' => $account->status->tone()],
+            'account_type' => $account->account_type->label(),
+            'owner' => $owner === null ? null : ['name' => $owner->name, 'email' => $owner->email, 'mobile' => $owner->mobile],
+            'email' => $account->business_email ?? $owner?->email,
+            'mobile' => $account->business_mobile ?? $owner?->mobile,
+            'package' => $package === null ? null : [
+                'name' => $package['package'] ?? null,
+                'status' => ['label' => $package['status_label'], 'tone' => $package['status_tone']],
+                'expires_at' => $package['expires_at'] ?? null,
+            ],
+            'verification' => $kyc === null ? null : ['label' => $kyc->status->label(), 'tone' => $kyc->status->tone()],
+            'registered_at' => $account->created_at?->toIso8601String(),
+            'activated_at' => $account->activated_at?->toIso8601String(),
+        ];
     }
 }

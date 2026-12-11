@@ -8,7 +8,7 @@ use App\Domain\Access\PermissionCatalogue;
 use Illuminate\Support\Str;
 
 /**
- * The twenty administrative roles from requirements.txt §32.1.
+ * The administrative roles from requirements.txt §32.1, and those added since.
  *
  * These are **platform** roles. They are held against the whole system, not
  * against a partner account, and are stored with a null `account_id` (D2). Staff
@@ -46,6 +46,9 @@ enum PlatformRole: string
     /** The Supplier account domain (D25): applications, KYC, listings, pricing, stock. */
     case SupplierManager = 'supplier_manager';
 
+    /** Answers partner support tickets; new tickets are shared among these agents. */
+    case CustomerSupport = 'customer_support';
+
     public function label(): string
     {
         return match ($this) {
@@ -70,6 +73,7 @@ enum PlatformRole: string
             self::SystemAdministrator => 'System Administrator',
             self::BackupManager => 'Backup Manager',
             self::SupplierManager => 'Vendor Manager',
+            self::CustomerSupport => 'Customer Support',
         };
     }
 
@@ -469,6 +473,21 @@ enum PlatformRole: string
                  * a request is not also the one who can move the money.
                  */
                 Module::Withdrawal->value => [Action::View, Action::Edit, Action::Approve, Action::Reject],
+            ],
+
+            /*
+             * Answers partner tickets: replies and internal notes, status and
+             * priority, and handing a ticket of their own on to a colleague
+             * (SupportTicketAccess::staffMayTransfer). Seeing every ticket and
+             * routing anyone's stays with `support.assign`. The partner's
+             * account, orders and websites are readable, so a problem can be
+             * looked into from the ticket; nothing there can be changed.
+             */
+            self::CustomerSupport => [
+                Module::Support->value => [Action::View, Action::Create, Action::Edit],
+                Module::Account->value => [Action::View],
+                Module::Order->value => [Action::View],
+                Module::Website->value => [Action::View],
             ],
         };
     }

@@ -5,7 +5,7 @@ return [
     'order_id' => 'অর্ডার আইডি',
     'code_line' => ':code ×:quantity',
     'more_items' => '+আরও :countটি',
-    'managed_by' => 'পরিচালনায়',
+    'managed_by' => 'পাওয়ার্ড বাই',
     'ship_to' => 'প্রাপক',
     'products' => 'পণ্য',
     'tracking_id' => 'ট্র্যাকিং আইডি',

@@ -80,7 +80,7 @@ describe('layout', function () {
             ->assertSee('data-size="3x4"', false);
     });
 
-    it('heads the label with the courier\'s logo, and ends it "Managed by" with the Banij logo and the print time, at both sizes', function (string $size) {
+    it('heads the label with the courier\'s logo, and ends it "Powered by" with the Banij logo and the print time, at both sizes', function (string $size) {
         $this->travelTo(now()->setTimezone(config('app.timezone'))->setDate(2026, 11, 4)->setTime(10, 45));
         $shipment = shipmentLabelBook($this->order);
 
@@ -89,7 +89,7 @@ describe('layout', function () {
 
         preg_match('/<div class="head__courier" data-field="courier">(.*?)<\/div>/s', $html, $courier);
 
-        expect($footer[1])->toContain('data-field="managed-by">Managed by <img class="footer__logo mono-img" src="data:image/png;base64,')
+        expect($footer[1])->toContain('data-field="managed-by">Powered by <img class="footer__logo mono-img" src="data:image/png;base64,')
             ->and($footer[1])->toContain('alt="'.config('app.name').'"')
             ->and($footer[1])->toContain('Printed 04/11/26 10:45am')
             // The courier is its logo at the top, not a name in the footer.

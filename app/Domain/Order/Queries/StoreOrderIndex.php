@@ -33,7 +33,7 @@ class StoreOrderIndex
     {
         $query = Order::query()
             ->where('source', OrderSource::Website->value)
-            ->with(['businessAccount:id,public_id,name', 'website:id,public_id,name,subdomain', 'payment:id,status,gateway', 'storefrontProfit:id,order_id,status'])
+            ->with(['businessAccount:id,public_id,name', 'website:id,public_id,name,subdomain', 'payment:id,status,gateway,gateway_ownership', 'storefrontProfit:id,order_id,status'])
             ->when($accountId !== null, fn (Builder $q) => $q->where('business_account_id', $accountId));
 
         if ($accountId === null && $request->filled('partner')) {
@@ -136,6 +136,13 @@ class StoreOrderIndex
                 OrderPaymentState::Paid => PaymentStatus::Paid->value,
                 OrderPaymentState::forOrder($order) => $order->payment?->status->value,
                 default => 'awaiting',
+            },
+            // How it is paid: at the door, online through Banij, or on the Partner's own gateway.
+            'payment_method' => match (true) {
+                $order->payment === null => null,
+                $order->payment->isPartnerOwned() => 'partner_gateway',
+                $order->isCashOnDelivery() => 'cod',
+                default => 'online',
             },
             'total' => $order->total->jsonSerialize(),
             'placed_at' => $order->placed_at->toIso8601String(),

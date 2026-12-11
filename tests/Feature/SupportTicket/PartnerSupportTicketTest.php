@@ -60,7 +60,7 @@ function supportTestDepartmentMember(string $key = 'operations', PlatformRole $r
     return $agent;
 }
 
-it('opens a ticket routed to its category\'s department, tells that team and acknowledges the partner', function () {
+it('opens a ticket routed to its category\'s department, gives it to an agent there and acknowledges the partner', function () {
     Notification::fake();
     $agent = supportTestDepartmentMember();
     $outsider = supportTestDepartmentMember('technical', PlatformRole::SystemAdministrator);
@@ -71,7 +71,7 @@ it('opens a ticket routed to its category\'s department, tells that team and ack
         ->and($ticket->business_account_id)->toBe($this->account->id)
         ->and($ticket->created_by)->toBe($this->owner->id)
         ->and($ticket->department?->key)->toBe('operations')
-        ->and($ticket->assigned_to)->toBeNull()
+        ->and($ticket->assigned_to)->toBe($agent->id)
         ->and($ticket->reference)->toStartWith('TKT')
         ->and($ticket->messages()->count())->toBe(1);
 

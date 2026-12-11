@@ -101,7 +101,7 @@ export function PayerAddressInputs({
                 <InputError message={errors['address.line_1']} />
             </div>
 
-            <fieldset disabled={disabled} className="contents">
+            <fieldset disabled={disabled} className="min-w-0">
                 <AreaPicker
                     idPrefix="payer-address"
                     name="address[area_id]"

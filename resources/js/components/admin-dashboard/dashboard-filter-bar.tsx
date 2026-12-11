@@ -1,5 +1,5 @@
 import { router } from '@inertiajs/react';
-import { CalendarRange, RotateCcw, X } from 'lucide-react';
+import { CalendarDays, CalendarRange, RotateCcw, X } from 'lucide-react';
 import { useState } from 'react';
 import SearchSelect from '@/components/forms/search-select';
 import { Button } from '@/components/ui/button';
@@ -88,6 +88,11 @@ export default function DashboardFilterBar({
                   year: 'numeric',
               })
             : '';
+    // One day reads as one date; a longer period as its first and last day.
+    const span = (start: string | null, end: string | null) =>
+        start === end || end === null
+            ? date(start)
+            : `${date(start)} – ${date(end)}`;
 
     // A partner's own dashboard always carries its own business: not a choice.
     const changed =
@@ -146,27 +151,39 @@ export default function DashboardFilterBar({
                     </ToggleGroup>
                 </div>
 
-                <p className="text-muted-foreground text-xs">
-                    <span className="text-foreground font-medium">
-                        {filters.from
-                            ? t('dashboard.admin.filters.range', {
-                                  from: date(filters.from),
-                                  to: date(filters.to),
-                              })
-                            : t('dashboard.admin.filters.all_time_until', {
-                                  to: date(filters.to),
-                              })}
-                    </span>
+                {/* What the figures cover, in plain words: the period by name and its dates. */}
+                <div
+                    className="space-y-1 text-sm sm:text-right"
+                    data-test="dashboard-period"
+                >
+                    <p className="text-foreground inline-flex items-center gap-2 text-base font-semibold">
+                        <CalendarDays
+                            className="text-muted-foreground size-4"
+                            aria-hidden
+                        />
+                        {filters.from ? (
+                            <>
+                                {filters.period !== 'custom' &&
+                                    `${t(`dashboard.admin.filters.presets.${filters.period}`)} · `}
+                                {span(filters.from, filters.to)}
+                            </>
+                        ) : (
+                            t('dashboard.admin.filters.all_time_until', {
+                                to: date(filters.to),
+                            })
+                        )}
+                    </p>
                     {filters.previous_from && (
-                        <span className="block sm:inline">
-                            {' · '}
+                        <p className="text-muted-foreground">
                             {t('dashboard.admin.filters.compared', {
-                                from: date(filters.previous_from),
-                                to: date(filters.previous_to),
+                                range: span(
+                                    filters.previous_from,
+                                    filters.previous_to,
+                                ),
                             })}
-                        </span>
+                        </p>
                     )}
-                </p>
+                </div>
             </div>
 
             {custom && (
