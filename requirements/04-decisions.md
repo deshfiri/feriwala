@@ -2771,3 +2771,23 @@ failed one as nothing collected from the customer. When the parcel did not stay 
 one party bears the charges for every selected order: Partner, Banij, customer or courier. A shared
 split, a reduced COD, a partial delivery or a delivery charge the customer paid is still recorded
 on the order itself.
+
+## D61 — Admin sidebar organisation (2026-12-11)
+
+The admin sidebar is grouped by who the work is for:
+
+- **Partner Management**: Partners, Activation approvals, KYC review. "Accounts" is now called
+  Partners. Add Partner is a button at the top right of the Partners page, not a sidebar line.
+- **Supplier Management**: Suppliers, Products & Offers, Allocations. Add Supplier stays a button
+  on the Suppliers page.
+- **Finance**: one section, split into Partner Finance (Payments, Wallets, Withdrawals) and
+  Supplier Finance (Payables, Wallets, Withdrawals). Each money page appears in the sidebar once.
+- **Settings**: KYC batches, then the Settings hub with every other configuration screen. The KYC
+  batch pages' breadcrumbs start from Settings.
+
+Deletion requests have no sidebar line. Their pages, routes and permissions are unchanged and stay
+reachable by their links. Every sidebar line keeps the permission it had before. Only where it
+sits has changed.
+
+The All suppliers / Drafts tabs on the Suppliers page are shown only while at least one draft
+exists.

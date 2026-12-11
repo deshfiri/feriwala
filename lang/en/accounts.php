@@ -8,7 +8,7 @@
  * throughout rather than inventing a parallel noun.
  */
 return [
-    'title' => 'Accounts',
+    'title' => 'Partners',
     'description' => 'Every Partner business registered on the platform.',
     'search_placeholder' => 'Partner ID, business, owner, email or mobile',
     'open' => 'Open',

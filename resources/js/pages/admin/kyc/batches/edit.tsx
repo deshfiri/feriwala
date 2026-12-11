@@ -35,6 +35,7 @@ import {
     structure,
     update,
 } from '@/routes/admin/kyc/batch-builder';
+import { settings as settingsHub } from '@/routes/admin';
 import type {
     KycBatchRule,
     KycBuilderBatch,
@@ -1678,6 +1679,7 @@ function SlotEditor({
 
 KycBatchBuilder.layout = {
     breadcrumbs: [
+        { title: 'settings.hub.title', href: settingsHub() },
         {
             title: 'nav.kyc_batches',
             href: index(),

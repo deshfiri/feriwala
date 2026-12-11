@@ -124,7 +124,7 @@ function NavBranch({
     const children = item.items ?? [];
     const holdsCurrentPage =
         isCurrentOrParentUrl(item.href) ||
-        children.some((child) => isCurrentUrl(child.href));
+        children.some((child) => holdsPage(child, isCurrentUrl));
 
     return (
         <Collapsible
@@ -155,40 +155,113 @@ function NavBranch({
 
                 <CollapsibleContent>
                     <SidebarMenuSub className="mt-0.5 mr-0 ml-[1.1875rem] gap-0.5 px-2">
-                        {children.map((child) => {
-                            const childActive =
-                                child.isActive ?? isCurrentUrl(child.href);
-
-                            return (
-                                <SidebarMenuSubItem key={child.title}>
-                                    <SidebarMenuSubButton
-                                        asChild
-                                        isActive={childActive}
-                                        className="text-sidebar-foreground data-[active=true]:bg-nav-active data-[active=true]:text-nav-active-foreground data-[active=true]:hover:bg-nav-active data-[active=true]:hover:text-nav-active-foreground h-8 rounded-md px-2.5 data-[active=true]:font-semibold"
-                                    >
-                                        <Link
-                                            href={child.href}
-                                            prefetch
-                                            aria-current={
-                                                childActive ? 'page' : undefined
-                                            }
-                                        >
-                                            <span className="capitalize">
-                                                {child.title}
-                                            </span>
-                                            {child.badge && (
-                                                <NavBadgePill
-                                                    badge={child.badge}
-                                                />
-                                            )}
-                                        </Link>
-                                    </SidebarMenuSubButton>
-                                </SidebarMenuSubItem>
-                            );
-                        })}
+                        {children.map((child) =>
+                            child.items && child.items.length > 0 ? (
+                                <NavSubBranch
+                                    key={child.title}
+                                    item={child}
+                                    isCurrentUrl={isCurrentUrl}
+                                />
+                            ) : (
+                                <NavSubLink
+                                    key={child.title}
+                                    item={child}
+                                    isCurrentUrl={isCurrentUrl}
+                                />
+                            ),
+                        )}
                     </SidebarMenuSub>
                 </CollapsibleContent>
             </SidebarMenuItem>
+        </Collapsible>
+    );
+}
+
+/** Whether an entry, or any entry beneath it, is the page open now. */
+function holdsPage(item: NavItem, isCurrentUrl: IsCurrentUrlFn): boolean {
+    return (
+        (item.isActive ?? isCurrentUrl(item.href)) ||
+        (item.items ?? []).some((child) => holdsPage(child, isCurrentUrl))
+    );
+}
+
+const subButtonClasses =
+    'text-sidebar-foreground data-[active=true]:bg-nav-active data-[active=true]:text-nav-active-foreground data-[active=true]:hover:bg-nav-active data-[active=true]:hover:text-nav-active-foreground h-8 rounded-md px-2.5 data-[active=true]:font-semibold';
+
+/** One page inside a section. */
+function NavSubLink({
+    item,
+    isCurrentUrl,
+}: {
+    item: NavItem;
+    isCurrentUrl: IsCurrentUrlFn;
+}) {
+    const active = item.isActive ?? isCurrentUrl(item.href);
+
+    return (
+        <SidebarMenuSubItem>
+            <SidebarMenuSubButton
+                asChild
+                isActive={active}
+                className={subButtonClasses}
+            >
+                <Link
+                    href={item.href}
+                    prefetch
+                    aria-current={active ? 'page' : undefined}
+                >
+                    <span className="capitalize">{item.title}</span>
+                    {item.badge && <NavBadgePill badge={item.badge} />}
+                </Link>
+            </SidebarMenuSubButton>
+        </SidebarMenuSubItem>
+    );
+}
+
+/**
+ * A section inside a section — Finance → Partner Finance → Payments. It opens
+ * on its own, and starts open when the page open now is inside it.
+ */
+function NavSubBranch({
+    item,
+    isCurrentUrl,
+}: {
+    item: NavItem;
+    isCurrentUrl: IsCurrentUrlFn;
+}) {
+    return (
+        <Collapsible
+            asChild
+            className="group/subcollapsible"
+            defaultOpen={holdsPage(item, isCurrentUrl)}
+        >
+            <SidebarMenuSubItem>
+                <CollapsibleTrigger asChild>
+                    <SidebarMenuSubButton
+                        asChild
+                        className="text-sidebar-foreground h-8 cursor-pointer rounded-md px-2.5"
+                    >
+                        <button type="button">
+                            <span className="capitalize">{item.title}</span>
+                            <ChevronRight
+                                aria-hidden="true"
+                                className="ml-auto size-3.5 shrink-0 transition-transform duration-200 group-data-[state=open]/subcollapsible:rotate-90"
+                            />
+                        </button>
+                    </SidebarMenuSubButton>
+                </CollapsibleTrigger>
+                <CollapsibleContent>
+                    <SidebarMenuSub className="mx-0 mt-0.5 ml-2.5 gap-0.5 px-2">
+                        {(item.items ?? []).map((child) => (
+                            <NavSubLink
+                                key={child.title}
+                                item={child}
+                                isCurrentUrl={isCurrentUrl}
+                            />
+                        ))}
+                    </SidebarMenuSub>
+                </CollapsibleContent>
+            </SidebarMenuSubItem>
         </Collapsible>
     );
 }
