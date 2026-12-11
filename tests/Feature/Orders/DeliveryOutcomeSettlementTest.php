@@ -3,6 +3,7 @@
 use App\Domain\Access\Enums\PlatformRole;
 use App\Domain\Account\Enums\AccountType;
 use App\Domain\Account\Models\BusinessAccount;
+use App\Domain\Audit\Models\AuditLog;
 use App\Domain\Billing\Enums\FeeType;
 use App\Domain\Billing\Enums\PaymentStatus;
 use App\Domain\Billing\Enums\RefundStatus;
@@ -807,5 +808,70 @@ describe('the undelivered orders list', function () {
         $this->actingAs(testPlatformStaff(PlatformRole::ContentManager))
             ->get(route('admin.orders.undelivered.index'))
             ->assertForbidden();
+    });
+});
+
+describe('recording one delivery outcome for many orders at once (D60)', function () {
+    it('records each shipped order as delivered in full, leaves one already delivered alone, and names the order it does not fit', function () {
+        $first = deliveryOutcomeShippedOrder();
+        $second = deliveryOutcomeShippedOrder();
+        $done = deliveryOutcomeShippedOrder();
+        deliveryOutcomeRecord($done, DeliveryOutcome::Delivered);
+        $unshipped = deliveryOutcomeShippedOrder(ship: false);
+
+        $this->actingAs($this->staff)
+            ->post(route('admin.orders.bulk.delivery'), [
+                'orders' => [$first->public_id, $second->public_id, $done->public_id, $unshipped->public_id],
+                'outcome' => 'delivered',
+            ])
+            ->assertSessionHasNoErrors()
+            ->assertInertiaFlash('bulk_result.changed', 2)
+            ->assertInertiaFlash('bulk_result.unchanged', 1)
+            ->assertInertiaFlash('bulk_result.refused.0.reference', $unshipped->reference);
+
+        foreach ([$first, $second] as $order) {
+            $outcome = OrderDeliveryOutcome::query()->where('order_id', $order->id)->sole();
+
+            expect($outcome->outcome)->toBe(DeliveryOutcome::Delivered)
+                ->and($outcome->collected_cod_amount->toDecimal())->toBe('2720.00')
+                ->and($order->refresh()->delivery_status)->toBe(OrderDeliveryStatus::Delivered);
+        }
+
+        expect(OrderDeliveryOutcome::query()->where('order_id', $done->id)->count())->toBe(1)
+            ->and(AuditLog::query()->where('action', 'order.bulk_delivery_outcome')->sole()->after['changed'])->toBe(2);
+    });
+
+    it('puts the charges of a failed delivery on the one party chosen, order by order', function () {
+        $orders = [deliveryOutcomeShippedOrder(), deliveryOutcomeShippedOrder()];
+
+        $this->actingAs($this->staff)
+            ->post(route('admin.orders.bulk.delivery'), [
+                'orders' => array_map(fn (Order $order) => $order->public_id, $orders),
+                'outcome' => 'failed_delivery',
+                'responsibility' => 'partner',
+                'return_status' => 'pending',
+            ])
+            ->assertSessionHasNoErrors()
+            ->assertInertiaFlash('bulk_result.changed', 2);
+
+        foreach ($orders as $order) {
+            expect($order->refresh()->delivery_status)->toBe(OrderDeliveryStatus::FailedDelivery)
+                ->and(OrderDeliveryOutcome::query()->where('order_id', $order->id)->value('responsibility'))->toBe(ChargeResponsibility::Partner)
+                ->and(deliveryOutcomeCharges($order))->not->toBe([]);
+        }
+    });
+
+    it('offers only the outcomes that need no per-order figures, never a shared split, and only to staff who may work orders', function () {
+        $order = deliveryOutcomeShippedOrder();
+        $post = fn (array $fields) => $this->post(route('admin.orders.bulk.delivery'), ['orders' => [$order->public_id], ...$fields]);
+
+        $this->actingAs($this->staff);
+        $post(['outcome' => 'partially_delivered'])->assertSessionHasErrors('outcome');
+        $post(['outcome' => 'failed_delivery', 'responsibility' => 'shared'])->assertSessionHasErrors('responsibility');
+
+        $this->actingAs(testPlatformStaff(PlatformRole::KycManager));
+        $post(['outcome' => 'delivered'])->assertForbidden();
+
+        expect(OrderDeliveryOutcome::query()->where('order_id', $order->id)->exists())->toBeFalse();
     });
 });

@@ -69,4 +69,19 @@ return [
         'charge' => ':outcome — order :order',
         'corrected' => 'Delivery outcome corrected (revision :revision)',
     ],
+    // One delivery outcome for many orders at once (D60).
+    'bulk' => [
+        'open' => 'Update delivery',
+        'title' => 'Update delivery for :count orders',
+        'description' => 'The same outcome is recorded on each selected order, exactly as on the order itself. Orders it does not fit are listed with the reason.',
+        'responsibility_help' => 'Who bears the unpaid delivery charge and the return charge, for every selected order. To split it, update the order on its own.',
+        'return_confirmed' => 'The parcels are already back with us',
+        'delivered_note' => 'Cash-on-delivery orders are recorded as collected in full. If the courier collected less, update that order on its own.',
+        'undelivered_note' => 'Recorded as nothing collected from the customer. If the customer paid the courier the delivery charge, update that order on its own.',
+        'other_note' => 'No money moves with this update.',
+        'apply' => 'Update :count orders',
+        'summary' => ':outcome — :changed recorded, :unchanged already there, :refused refused.',
+        'outcome_not_offered' => 'This outcome is recorded on each order on its own.',
+        'no_shared' => 'A shared split is worked out on each order on its own.',
+    ],
 ];
