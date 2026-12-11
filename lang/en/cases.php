@@ -80,6 +80,13 @@ return [
         'to' => 'To',
         'type' => 'Type',
         'all_types' => 'Returns and exchanges',
+        'waiting_to_receive' => 'Waiting to receive',
+        'received' => 'Received',
+    ],
+
+    'receiving' => [
+        'button' => 'Waiting to receive',
+        'hint' => 'Everything still to come back to Banij and be confirmed: customer returns, damaged items and undelivered parcels.',
     ],
 
     'sections' => [
