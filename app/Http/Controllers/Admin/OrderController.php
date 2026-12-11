@@ -62,6 +62,7 @@ use App\Domain\Order\Queries\OrderSteps;
 use App\Domain\Order\Queries\SearchAllocationSources;
 use App\Domain\Order\Queries\StorefrontProfitSummary;
 use App\Domain\Order\Queries\StoreOrderTimeline;
+use App\Domain\Order\StuckOrderThresholds;
 use App\Domain\Risk\Queries\CustomerSuccessRates;
 use App\Domain\Supplier\Actions\AdvanceSupplierFulfilmentCommitment;
 use App\Domain\Supplier\Enums\FulfilmentCommitmentStatus;
@@ -133,7 +134,7 @@ class OrderController extends Controller
         protected OrderRevisionEligibility $revisionEligibility,
     ) {}
 
-    public function index(Request $request, AdminOrderIndex $index, CustomerSuccessRates $successRates): Response
+    public function index(Request $request, AdminOrderIndex $index, CustomerSuccessRates $successRates, StuckOrderThresholds $stuck): Response
     {
         $actor = $this->actor($request);
 
@@ -146,7 +147,7 @@ class OrderController extends Controller
         $rates = $successRates->for($orders->getCollection());
 
         $orders = $orders
-            ->through(function (Order $order) use ($rates): array {
+            ->through(function (Order $order) use ($rates, $stuck): array {
                 $shipment = $order->shipments->last();
 
                 return [
@@ -165,6 +166,8 @@ class OrderController extends Controller
                     // The one status everybody sees (D50).
                     'stage' => $order->stage->value,
                     'stage_tone' => $order->stage->tone(),
+                    // Days standing in its stage, once that is past the stage's limit (D58).
+                    'stuck_days' => $stuck->stuckFor($order),
                     'needs_attention' => $order->status === OrderStatus::OnHold
                         || ($order->payment?->status->needsReconciliation() ?? false),
                     'payment' => OrderPaymentState::withProfit($order)?->value,
