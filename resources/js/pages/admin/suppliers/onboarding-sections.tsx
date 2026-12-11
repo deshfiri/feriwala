@@ -141,24 +141,29 @@ export function ProfileSection({
                         label={f('alternative_mobile')}
                         value={supplier.alternative_mobile}
                     />
-                    <Detail
-                        label={f('identity_document_number')}
-                        value={
-                            supplier.identity_document_hint
-                                ? `${
-                                      supplier.identity_document_type
-                                          ? t(
-                                                `supplier.onboarding.identity.${supplier.identity_document_type}`,
-                                            ) + ' · '
-                                          : ''
-                                  }${supplier.identity_document_hint}`
-                                : null
-                        }
-                    />
-                    <Detail
-                        label={f('personal_address')}
-                        value={supplier.personal_address}
-                    />
+                    {/* Entered before identity moved to the KYC section (D57): shown only when kept. */}
+                    {supplier.identity_document_hint && (
+                        <Detail
+                            label={f('identity_document_number')}
+                            value={
+                                supplier.identity_document_hint
+                                    ? `${
+                                          supplier.identity_document_type
+                                              ? t(
+                                                    `supplier.onboarding.identity.${supplier.identity_document_type}`,
+                                                ) + ' · '
+                                              : ''
+                                      }${supplier.identity_document_hint}`
+                                    : null
+                            }
+                        />
+                    )}
+                    {supplier.personal_address && (
+                        <Detail
+                            label={f('personal_address')}
+                            value={supplier.personal_address}
+                        />
+                    )}
                 </dl>
             </SectionCard>
 

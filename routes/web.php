@@ -1890,6 +1890,10 @@ Route::middleware(['auth', 'noindex', 'two-factor'])
         Route::post('orders/bulk/booking', [OrderBulkController::class, 'book'])
             ->middleware('throttle:20,1')
             ->name('orders.bulk.book');
+        // One delivery outcome for many orders at once (D60).
+        Route::post('orders/bulk/delivery', [OrderBulkController::class, 'delivery'])
+            ->middleware('throttle:20,1')
+            ->name('orders.bulk.delivery');
         Route::get('orders/print/invoices', [OrderBulkController::class, 'invoices'])
             ->name('orders.invoices.print');
         Route::post('orders/bulk/labels', [OrderBulkController::class, 'prepareLabels'])

@@ -19,6 +19,7 @@ import type { StatusTone } from '@/lib/status';
 import { cn } from '@/lib/utils';
 import OrderBulkActions from '@/pages/admin/orders/order-bulk-actions';
 import type { BulkResult } from '@/pages/admin/orders/order-bulk-actions';
+import type { BulkDeliveryOptions } from '@/pages/admin/orders/bulk-delivery-outcome-dialog';
 import OrderQuickView from '@/pages/admin/orders/order-quick-view';
 import { index, lookup, show } from '@/routes/admin/orders';
 import type { Column, Paginator } from '@/types';
@@ -121,6 +122,8 @@ type Props = {
     printing_options: string[];
     /** Which bulk actions this person is offered; each order is still checked. */
     can_bulk: { step: boolean; labels: boolean; book?: boolean };
+    /** One delivery outcome for many orders at once (D60). */
+    bulk_delivery?: BulkDeliveryOptions;
 };
 
 /** The filters kept behind "More filters", which say how many are on. */
@@ -166,6 +169,7 @@ export default function AdminOrders({
     districts,
     printing_options,
     can_bulk,
+    bulk_delivery,
 }: Props) {
     const { t, locale } = useTranslation();
     const page = usePage();
@@ -838,6 +842,7 @@ export default function AdminOrders({
                             canStep={can_bulk.step}
                             canLabels={can_bulk.labels}
                             canBook={can_bulk.book ?? false}
+                            delivery={can_bulk.step ? bulk_delivery : undefined}
                             bookedIds={bookedIds}
                             nextSteps={nextSteps}
                             onClear={() => setSelected(new Set())}
@@ -850,7 +855,10 @@ export default function AdminOrders({
                                         : done,
                                 );
 
-                                if (done.kind === 'steps') {
+                                if (
+                                    done.kind === 'steps' ||
+                                    done.kind === 'delivery'
+                                ) {
                                     setSelected(new Set());
                                 }
                             }}
@@ -1096,7 +1104,7 @@ function BulkResultPanel({
                     })}
                 </p>
             )}
-            {result.kind === 'steps' && (
+            {(result.kind === 'steps' || result.kind === 'delivery') && (
                 <p className="text-sm" role="status">
                     {t('orders.scan.counts', {
                         moved: String(result.changed),

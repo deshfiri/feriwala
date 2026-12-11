@@ -107,59 +107,7 @@ export default function SupplierProfileFields({
                     codes={options.dialling_codes}
                     fallbackCountry={country}
                 />
-                <FormField
-                    label={t(
-                        'supplier.onboarding.fields.identity_document_type',
-                    )}
-                    error={errors.identity_document_type}
-                >
-                    {(field) => (
-                        <select
-                            {...field}
-                            name="identity_document_type"
-                            defaultValue={values.identity_document_type ?? ''}
-                            className={selectClass}
-                        >
-                            <option value="">—</option>
-                            <option value="national_id">
-                                {t('supplier.onboarding.identity.national_id')}
-                            </option>
-                            <option value="passport">
-                                {t('supplier.onboarding.identity.passport')}
-                            </option>
-                        </select>
-                    )}
-                </FormField>
-                <FormField
-                    label={t(
-                        'supplier.onboarding.fields.identity_document_number',
-                    )}
-                    error={errors.identity_document_number}
-                    description={
-                        editing
-                            ? t('supplier.onboarding.fields.identity_kept')
-                            : undefined
-                    }
-                >
-                    {(field) => (
-                        <Input
-                            {...field}
-                            name="identity_document_number"
-                            autoComplete="off"
-                            defaultValue={
-                                editing
-                                    ? ''
-                                    : (values.identity_document_number ?? '')
-                            }
-                        />
-                    )}
-                </FormField>
-                <TextAreaInput
-                    name="personal_address"
-                    label={t('supplier.onboarding.fields.personal_address')}
-                    values={values}
-                    errors={errors}
-                />
+                {/* Identity documents are collected in the KYC section (D57), not here. */}
             </fieldset>
 
             <fieldset className="grid gap-4 sm:grid-cols-2">
