@@ -49,7 +49,7 @@ const english = {
 const bangla = {
     common: { nav: { skip: 'মূল অংশে যান' } },
     supplier: {
-        portal_name: 'সাপ্লায়ার পোর্টাল',
+        portal_name: 'ভেন্ডর পোর্টাল',
         nav_groups: {
             overview: 'সারসংক্ষেপ',
             operations: 'কার্যক্রম',
@@ -78,7 +78,7 @@ const bangla = {
 };
 
 const page = {
-    url: '/supplier/dashboard',
+    url: '/vendor/dashboard',
     props: {
         translations: english as unknown,
         supplierAccount: null as unknown,
@@ -151,7 +151,7 @@ const OPERATIONAL_ONLY = [
 ];
 
 afterEach(() => {
-    page.url = '/supplier/dashboard';
+    page.url = '/vendor/dashboard';
     page.props.translations = english;
     page.props.supplierAccount = null;
 });
@@ -281,7 +281,7 @@ describe('the supplier portal navigation', () => {
      */
     it('marks the current page active from the page URL, not window.location', () => {
         page.props.supplierAccount = account();
-        page.url = '/supplier/dashboard';
+        page.url = '/vendor/dashboard';
 
         renderLayout();
 

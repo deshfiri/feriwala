@@ -6,7 +6,7 @@ return [
         'bpc' => 'BPC',
         'no_variants' => 'কোনো ভ্যারিয়েশন নেই',
         'variants' => ':count টি ভ্যারিয়েশন: :labels',
-        'sources' => ':suppliers টি সাপ্লায়ার সোর্স · :warehouses টি ওয়্যারহাউস সোর্স',
+        'sources' => ':suppliers টি ভেন্ডর সোর্স · :warehouses টি ওয়্যারহাউস সোর্স',
     ],
 
     'search' => [

@@ -43,7 +43,7 @@ class SubmitSupplierListingLot
     public function handle(Supplier $supplier, SupplierProductListingLot $lot): SupplierProductListingLot
     {
         if (! $supplier->isOperational()) {
-            throw new InvalidArgumentException('Only an approved Supplier may submit a listing lot.');
+            throw new InvalidArgumentException('Only an approved Vendor may submit a listing lot.');
         }
 
         $lot = $this->database->transaction(function () use ($supplier, $lot) {
@@ -51,7 +51,7 @@ class SubmitSupplierListingLot
             $locked = SupplierProductListingLot::query()->lockForUpdate()->findOrFail($lot->id);
 
             if ($locked->supplier_id !== $supplier->id) {
-                throw new InvalidArgumentException('This lot does not belong to this Supplier.');
+                throw new InvalidArgumentException('This lot does not belong to this Vendor.');
             }
 
             // Lock every candidate row before re-validating, so a

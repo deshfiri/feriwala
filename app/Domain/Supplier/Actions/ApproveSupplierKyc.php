@@ -55,7 +55,7 @@ class ApproveSupplierKyc
             $locked = Supplier::query()->lockForUpdate()->findOrFail($submission->supplier_id);
 
             if (! $locked->status->awaitsDecision()) {
-                throw new InvalidArgumentException('This Supplier is not awaiting a KYC decision.');
+                throw new InvalidArgumentException('This Vendor is not awaiting a KYC decision.');
             }
 
             $before = $locked->status;

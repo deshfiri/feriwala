@@ -3,13 +3,14 @@
 namespace App\Http\Middleware\Mobile;
 
 use App\Domain\Supplier\Models\Supplier;
+use App\Http\Middleware\EnsureSupplierIsOperational;
 use Closure;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Symfony\Component\HttpFoundation\Response;
 
 /**
- * The mobile counterpart of {@see \App\Http\Middleware\EnsureSupplierIsOperational}
+ * The mobile counterpart of {@see EnsureSupplierIsOperational}
  * (D25, P13-1).
  *
  * The web gate asks the `supplier` session guard, which a bearer-token request
@@ -29,7 +30,7 @@ class EnsureMobileSupplierIsOperational
 
         return new JsonResponse([
             'code' => 'supplier_not_operational',
-            'message' => __('Your Supplier account is not yet approved for this action.'),
+            'message' => __('Your Vendor account is not yet approved for this action.'),
         ], Response::HTTP_FORBIDDEN);
     }
 }

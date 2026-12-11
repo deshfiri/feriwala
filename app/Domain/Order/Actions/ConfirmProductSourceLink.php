@@ -106,14 +106,14 @@ class ConfirmProductSourceLink
             ->with('supplier')
             ->where('public_id', $offerPublicId)
             ->where('status', OfferStatus::Active)
-            ->firstOr(fn () => throw AllocationRefused::because('That Supplier offer is not active.'));
+            ->firstOr(fn () => throw AllocationRefused::because('That Vendor offer is not active.'));
 
         if (! $offer->supplier->isOperational()) {
-            throw AllocationRefused::because('That Supplier is not operational.');
+            throw AllocationRefused::because('That Vendor is not operational.');
         }
 
         if ($offer->product_id === $orderedProduct->id && $offer->product_variant_id === $orderedVariant?->id) {
-            throw AllocationRefused::because('That Supplier offer already is this exact product — no relationship to confirm.');
+            throw AllocationRefused::because('That Vendor offer already is this exact product — no relationship to confirm.');
         }
 
         return $this->create($orderedProduct, $orderedVariant, AllocationSourceType::SupplierOffer, null, $offer->id, $actor, $reason);

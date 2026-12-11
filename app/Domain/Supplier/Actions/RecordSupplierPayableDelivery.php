@@ -39,14 +39,14 @@ class RecordSupplierPayableDelivery
     public function handle(User $actor, OrderItem $item, ?CarbonImmutable $at = null): SupplierPayable
     {
         if (! $actor->can(PermissionCatalogue::name(PermissionModule::Order, PermissionAction::Edit))) {
-            throw new AuthorizationException('Recording a Supplier line as delivered needs order.edit.');
+            throw new AuthorizationException('Recording a Vendor line as delivered needs order.edit.');
         }
 
         /** @var SupplierPayable|null $payable */
         $payable = SupplierPayable::query()->where('order_item_id', $item->id)->first();
 
         if ($payable === null) {
-            throw new RuntimeException('This order line has no Supplier payable to mark delivered.');
+            throw new RuntimeException('This order line has no Vendor payable to mark delivered.');
         }
 
         return $this->eligibility->markDelivered($payable, $at);

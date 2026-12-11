@@ -467,7 +467,7 @@ class AllocateOrderLineSource
             ->first();
 
         if ($version === null) {
-            throw AllocationRefused::because('This Supplier offer has no effective rate to allocate against.');
+            throw AllocationRefused::because('This Vendor offer has no effective rate to allocate against.');
         }
 
         return $version->id;

@@ -30,7 +30,7 @@ type Props = {
  * link and a link to registration, inside the default auth layout. Passkey
  * sign-in and a staff invitation notice sit alongside it.
  *
- * `/supplier/login` renders this same page with `portal="supplier"` (D25): the
+ * `/vendor/login` renders this same page with `portal="supplier"` (D25): the
  * form posts to the Supplier guard and the reset link uses the Supplier
  * broker. Passkeys and self-registration belong to the Client/Partner guard
  * only — Supplier accounts are opened by Admin — so neither is offered there.

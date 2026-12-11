@@ -67,8 +67,8 @@ return [
             'solution' => 'Complete your account verification. You will be able to continue once it is approved.',
         ],
         'supplier_not_approved' => [
-            'title' => 'Supplier account not approved yet',
-            'reason' => 'Your supplier account is not yet approved for this action.',
+            'title' => 'Vendor account not approved yet',
+            'reason' => 'Your vendor account is not yet approved for this action.',
             'solution' => 'Complete your verification and wait for approval. We will let you know as soon as it is done.',
         ],
         'insufficient_balance' => [

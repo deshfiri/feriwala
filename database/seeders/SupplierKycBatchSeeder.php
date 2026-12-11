@@ -45,7 +45,7 @@ class SupplierKycBatchSeeder extends Seeder
 {
     public const KEY = 'supplier_kyc';
 
-    public const NAME = 'Supplier KYC';
+    public const NAME = 'Vendor KYC';
 
     public function run(
         SaveKycBatchStructure $structure,
@@ -54,7 +54,7 @@ class SupplierKycBatchSeeder extends Seeder
         AssignKycBatch $assign,
     ): void {
         if (KycBatch::query()->where('key', self::KEY)->orWhere('name', self::NAME)->exists()) {
-            $this->command->info('Supplier KYC batch already exists — left as it is.');
+            $this->command->info('Vendor KYC batch already exists — left as it is.');
 
             return;
         }
@@ -62,7 +62,7 @@ class SupplierKycBatchSeeder extends Seeder
         $actor = User::role(PlatformRole::SuperAdmin->value)->orderBy('id')->first();
 
         if ($actor === null) {
-            $this->command->warn('Supplier KYC batch not created yet: there is no Super Admin to create it on behalf of.');
+            $this->command->warn('Vendor KYC batch not created yet: there is no Super Admin to create it on behalf of.');
 
             return;
         }
@@ -71,9 +71,9 @@ class SupplierKycBatchSeeder extends Seeder
             'key' => self::KEY,
             'audience' => KycAudience::Supplier->value,
             'name' => self::NAME,
-            'name_bn' => 'সাপ্লায়ার কেওয়াইসি',
-            'description' => 'Who the Supplier is, and the papers of their business.',
-            'description_bn' => 'সাপ্লায়ার কে, এবং তাদের ব্যবসার কাগজপত্র।',
+            'name_bn' => 'ভেন্ডর কেওয়াইসি',
+            'description' => 'Who the Vendor is, and the papers of their business.',
+            'description_bn' => 'ভেন্ডর কে, এবং তাদের ব্যবসার কাগজপত্র।',
             'selfie_mode' => 'disabled',
             'is_active' => false,
             'is_default' => false,
@@ -92,8 +92,8 @@ class SupplierKycBatchSeeder extends Seeder
         }
 
         $this->command->info($takesDefault
-            ? 'Supplier KYC batch created, published and made the Supplier default.'
-            : 'Supplier KYC batch created and published; another batch stays the Supplier default.');
+            ? 'Vendor KYC batch created, published and made the Vendor default.'
+            : 'Vendor KYC batch created and published; another batch stays the Vendor default.');
     }
 
     /**
@@ -105,8 +105,8 @@ class SupplierKycBatchSeeder extends Seeder
             [
                 'name' => 'Identity Verification',
                 'name_bn' => 'পরিচয় যাচাই',
-                'description' => 'One document that proves who the Supplier is.',
-                'description_bn' => 'সাপ্লায়ার কে তা প্রমাণ করে এমন একটি নথি।',
+                'description' => 'One document that proves who the Vendor is.',
+                'description_bn' => 'ভেন্ডর কে তা প্রমাণ করে এমন একটি নথি।',
                 'selector_label' => 'Select identification document',
                 'selector_label_bn' => 'পরিচয়ের নথি বাছাই করুন',
                 'rule' => 'any',

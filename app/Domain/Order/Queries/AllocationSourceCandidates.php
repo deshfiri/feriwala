@@ -329,7 +329,7 @@ class AllocationSourceCandidates
             $availability = $this->availabilityFor($offer, $quantity);
 
             $reason = match (true) {
-                ! $offer->supplier->isOperational() => 'This Supplier is not currently operational.',
+                ! $offer->supplier->isOperational() => 'This Vendor is not currently operational.',
                 $offer->status->value !== 'active' => 'This offer is suspended.',
                 $offer->currency_code !== $currency->value => 'This offer is priced in '.$offer->currency_code.'.',
                 default => $availability['reason'],
@@ -392,7 +392,7 @@ class AllocationSourceCandidates
                 'available' => $atp,
                 'reserved' => (int) ($stock->reserved_quantity ?? 0),
                 'available_to_promise' => $atp,
-                'reason' => $atp < $quantity ? 'This Supplier has '.$atp.' of the '.$quantity.' needed.' : null,
+                'reason' => $atp < $quantity ? 'This Vendor has '.$atp.' of the '.$quantity.' needed.' : null,
             ];
         }
 

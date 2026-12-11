@@ -182,6 +182,7 @@ use App\Http\Controllers\Erp\WholesaleCartController;
 use App\Http\Controllers\Erp\WholesaleCheckoutController;
 use App\Http\Controllers\Erp\WholesaleOrderController;
 use App\Http\Controllers\Erp\WholesaleOrderPaymentReturnController;
+use App\Http\Controllers\LegacyVendorPathController;
 use App\Http\Controllers\LocaleController;
 use App\Http\Controllers\LocationLookupController;
 use App\Http\Controllers\Payment\PaymentLinkController;
@@ -1090,96 +1091,96 @@ Route::middleware(['auth', 'noindex', 'two-factor'])
          * app/Domain/Supplier/Policies for who may reach each action.
          */
         // Declared before `{supplier}` so "create" is never read as an id.
-        Route::get('suppliers/create', [ManagedSupplierController::class, 'create'])->name('suppliers.create');
-        Route::get('suppliers/kyc-preview', SupplierKycPreviewController::class)->name('suppliers.kyc-preview');
-        Route::post('suppliers', [ManagedSupplierController::class, 'store'])->name('suppliers.store');
-        Route::delete('supplier-drafts/{draft}', [ManagedSupplierController::class, 'destroyDraft'])->name('suppliers.drafts.destroy');
-        Route::put('suppliers/{supplier}/details', [ManagedSupplierController::class, 'updateDetails'])->name('suppliers.details.update');
-        Route::put('suppliers/{supplier}/password', [ManagedSupplierController::class, 'setPassword'])->name('suppliers.password.update');
-        Route::post('suppliers/{supplier}/deactivation', [ManagedSupplierController::class, 'deactivate'])->name('suppliers.deactivation.store');
-        Route::post('suppliers/{supplier}/notes', [ManagedSupplierController::class, 'storeNote'])->name('suppliers.notes.store');
-        Route::post('suppliers/{supplier}/setup-link', [ManagedSupplierController::class, 'sendSetupLink'])->name('suppliers.setup-link.store');
-        Route::delete('suppliers/{supplier}/setup-link', [ManagedSupplierController::class, 'revokeSetupLink'])->name('suppliers.setup-link.destroy');
-        Route::post('suppliers/{supplier}/verify-contact', [ManagedSupplierController::class, 'verifyContact'])->name('suppliers.verify-contact');
-        Route::post('suppliers/{supplier}/complete', SupplierCompletionController::class)->name('suppliers.complete');
-        Route::post('suppliers/{supplier}/contact/{channel}/code', [ContactVerificationController::class, 'sendForSupplier'])
+        Route::get('vendors/create', [ManagedSupplierController::class, 'create'])->name('suppliers.create');
+        Route::get('vendors/kyc-preview', SupplierKycPreviewController::class)->name('suppliers.kyc-preview');
+        Route::post('vendors', [ManagedSupplierController::class, 'store'])->name('suppliers.store');
+        Route::delete('vendor-drafts/{draft}', [ManagedSupplierController::class, 'destroyDraft'])->name('suppliers.drafts.destroy');
+        Route::put('vendors/{supplier}/details', [ManagedSupplierController::class, 'updateDetails'])->name('suppliers.details.update');
+        Route::put('vendors/{supplier}/password', [ManagedSupplierController::class, 'setPassword'])->name('suppliers.password.update');
+        Route::post('vendors/{supplier}/deactivation', [ManagedSupplierController::class, 'deactivate'])->name('suppliers.deactivation.store');
+        Route::post('vendors/{supplier}/notes', [ManagedSupplierController::class, 'storeNote'])->name('suppliers.notes.store');
+        Route::post('vendors/{supplier}/setup-link', [ManagedSupplierController::class, 'sendSetupLink'])->name('suppliers.setup-link.store');
+        Route::delete('vendors/{supplier}/setup-link', [ManagedSupplierController::class, 'revokeSetupLink'])->name('suppliers.setup-link.destroy');
+        Route::post('vendors/{supplier}/verify-contact', [ManagedSupplierController::class, 'verifyContact'])->name('suppliers.verify-contact');
+        Route::post('vendors/{supplier}/complete', SupplierCompletionController::class)->name('suppliers.complete');
+        Route::post('vendors/{supplier}/contact/{channel}/code', [ContactVerificationController::class, 'sendForSupplier'])
             ->whereIn('channel', ['email', 'mobile'])->middleware('throttle:10,1')->name('suppliers.contact.code');
-        Route::post('suppliers/{supplier}/contact/{channel}/reset', [ContactVerificationController::class, 'resetForSupplier'])
+        Route::post('vendors/{supplier}/contact/{channel}/reset', [ContactVerificationController::class, 'resetForSupplier'])
             ->whereIn('channel', ['email', 'mobile'])->name('suppliers.contact.reset');
-        Route::get('suppliers/{supplier}/contact/evidence/{event}', [ContactVerificationController::class, 'evidenceForSupplier'])
+        Route::get('vendors/{supplier}/contact/evidence/{event}', [ContactVerificationController::class, 'evidenceForSupplier'])
             ->name('suppliers.contact.evidence');
-        Route::get('suppliers', [SupplierController::class, 'index'])->name('suppliers.index');
-        Route::get('suppliers/{supplier}', [SupplierController::class, 'show'])->name('suppliers.show');
-        Route::get('suppliers/{supplier}/kyc/documents/{document}', [SupplierController::class, 'showDocument'])
+        Route::get('vendors', [SupplierController::class, 'index'])->name('suppliers.index');
+        Route::get('vendors/{supplier}', [SupplierController::class, 'show'])->name('suppliers.show');
+        Route::get('vendors/{supplier}/kyc/documents/{document}', [SupplierController::class, 'showDocument'])
             ->name('suppliers.kyc.documents.show');
-        Route::post('suppliers/{supplier}/kyc/correction', [SupplierController::class, 'requestCorrection'])
+        Route::post('vendors/{supplier}/kyc/correction', [SupplierController::class, 'requestCorrection'])
             ->name('suppliers.kyc.correction.store');
-        Route::post('suppliers/{supplier}/kyc/evidence-review', [SupplierController::class, 'reviewEvidence'])
+        Route::post('vendors/{supplier}/kyc/evidence-review', [SupplierController::class, 'reviewEvidence'])
             ->name('suppliers.kyc.evidence-review');
-        Route::get('suppliers/{supplier}/kyc/evidence-value', [SupplierController::class, 'revealValue'])
+        Route::get('vendors/{supplier}/kyc/evidence-value', [SupplierController::class, 'revealValue'])
             ->name('suppliers.kyc.evidence-value');
-        Route::post('suppliers/{supplier}/kyc/batch', [SupplierController::class, 'assignBatch'])
+        Route::post('vendors/{supplier}/kyc/batch', [SupplierController::class, 'assignBatch'])
             ->name('suppliers.kyc.batch.store');
-        Route::post('suppliers/{supplier}/approval', [SupplierController::class, 'approve'])->name('suppliers.approval.store');
-        Route::post('suppliers/{supplier}/rejection', [SupplierController::class, 'reject'])->name('suppliers.rejection.store');
-        Route::post('suppliers/{supplier}/suspension', [SupplierController::class, 'suspend'])->name('suppliers.suspension.store');
-        Route::post('suppliers/{supplier}/reactivation', [SupplierController::class, 'reactivate'])->name('suppliers.reactivation.store');
+        Route::post('vendors/{supplier}/approval', [SupplierController::class, 'approve'])->name('suppliers.approval.store');
+        Route::post('vendors/{supplier}/rejection', [SupplierController::class, 'reject'])->name('suppliers.rejection.store');
+        Route::post('vendors/{supplier}/suspension', [SupplierController::class, 'suspend'])->name('suppliers.suspension.store');
+        Route::post('vendors/{supplier}/reactivation', [SupplierController::class, 'reactivate'])->name('suppliers.reactivation.store');
 
         // The Product Listing Request queue (P13-9, P13-11).
-        Route::get('supplier-listings', [SupplierListingController::class, 'index'])->name('supplier-listings.index');
-        Route::get('supplier-listings/{listing}', [SupplierListingController::class, 'show'])->name('supplier-listings.show');
-        Route::post('supplier-listings/{listing}/correction', [SupplierListingController::class, 'requestCorrection'])
+        Route::get('vendor-listings', [SupplierListingController::class, 'index'])->name('supplier-listings.index');
+        Route::get('vendor-listings/{listing}', [SupplierListingController::class, 'show'])->name('supplier-listings.show');
+        Route::post('vendor-listings/{listing}/correction', [SupplierListingController::class, 'requestCorrection'])
             ->name('supplier-listings.correction.store');
-        Route::post('supplier-listings/{listing}/decision', [SupplierListingController::class, 'decide'])
+        Route::post('vendor-listings/{listing}/decision', [SupplierListingController::class, 'decide'])
             ->name('supplier-listings.decision.store');
 
         // The listing-lot review queue (Supplier Bulk Product Listing batch).
-        Route::get('supplier-listing-lots', [SupplierListingLotReviewController::class, 'index'])->name('supplier-listing-lots.index');
-        Route::get('supplier-listing-lots/{lot}', [SupplierListingLotReviewController::class, 'show'])->name('supplier-listing-lots.show');
-        Route::post('supplier-listing-lots/{lot}/decision', [SupplierListingLotReviewController::class, 'decide'])
+        Route::get('vendor-listing-lots', [SupplierListingLotReviewController::class, 'index'])->name('supplier-listing-lots.index');
+        Route::get('vendor-listing-lots/{lot}', [SupplierListingLotReviewController::class, 'show'])->name('supplier-listing-lots.show');
+        Route::post('vendor-listing-lots/{lot}/decision', [SupplierListingLotReviewController::class, 'decide'])
             ->name('supplier-listing-lots.decision.store');
 
         // Supplier offers, pricing, and catalogue connection (P13-13, D25 pricing rules).
-        Route::get('supplier-offers', [SupplierOfferController::class, 'index'])->name('supplier-offers.index');
-        Route::get('supplier-offers/{offer}', [SupplierOfferController::class, 'show'])->name('supplier-offers.show');
-        Route::post('supplier-offers/{offer}/rates', [SupplierOfferController::class, 'setRates'])->name('supplier-offers.rates.store');
-        Route::post('supplier-offers/{offer}/activation', [SupplierOfferController::class, 'activate'])->name('supplier-offers.activation.store');
-        Route::post('supplier-offers/{offer}/suspension', [SupplierOfferController::class, 'suspend'])->name('supplier-offers.suspension.store');
-        Route::post('supplier-offers/{offer}/preferred', [SupplierOfferController::class, 'makePreferred'])->name('supplier-offers.preferred.store');
+        Route::get('vendor-offers', [SupplierOfferController::class, 'index'])->name('supplier-offers.index');
+        Route::get('vendor-offers/{offer}', [SupplierOfferController::class, 'show'])->name('supplier-offers.show');
+        Route::post('vendor-offers/{offer}/rates', [SupplierOfferController::class, 'setRates'])->name('supplier-offers.rates.store');
+        Route::post('vendor-offers/{offer}/activation', [SupplierOfferController::class, 'activate'])->name('supplier-offers.activation.store');
+        Route::post('vendor-offers/{offer}/suspension', [SupplierOfferController::class, 'suspend'])->name('supplier-offers.suspension.store');
+        Route::post('vendor-offers/{offer}/preferred', [SupplierOfferController::class, 'makePreferred'])->name('supplier-offers.preferred.store');
 
         // Supplier stock/availability review (P13-15).
-        Route::get('supplier-stock', [SupplierStockController::class, 'index'])->name('supplier-stock.index');
-        Route::post('supplier-stock/{stockUpdate}/decision', [SupplierStockController::class, 'decide'])
+        Route::get('vendor-stock', [SupplierStockController::class, 'index'])->name('supplier-stock.index');
+        Route::post('vendor-stock/{stockUpdate}/decision', [SupplierStockController::class, 'decide'])
             ->name('supplier-stock.decision.store');
-        Route::post('supplier-offers/{offer}/stock-adjustment', [SupplierStockController::class, 'adjust'])
+        Route::post('vendor-offers/{offer}/stock-adjustment', [SupplierStockController::class, 'adjust'])
             ->name('supplier-offers.stock-adjustment.store');
 
         // Order allocation and Supplier payables (P13-21, P13-22).
-        Route::get('supplier-allocations', [SupplierAllocationController::class, 'index'])->name('supplier-allocations.index');
-        Route::get('supplier-allocations/{item}', [SupplierAllocationController::class, 'show'])->name('supplier-allocations.show');
-        Route::get('supplier-payables', [SupplierPayableController::class, 'index'])->name('supplier-payables.index');
-        Route::get('supplier-payables/{payable}', [SupplierPayableController::class, 'show'])->name('supplier-payables.show');
-        Route::post('supplier-payables/{payable}/settle', [SupplierPayableController::class, 'settle'])
+        Route::get('vendor-allocations', [SupplierAllocationController::class, 'index'])->name('supplier-allocations.index');
+        Route::get('vendor-allocations/{item}', [SupplierAllocationController::class, 'show'])->name('supplier-allocations.show');
+        Route::get('vendor-payables', [SupplierPayableController::class, 'index'])->name('supplier-payables.index');
+        Route::get('vendor-payables/{payable}', [SupplierPayableController::class, 'show'])->name('supplier-payables.show');
+        Route::post('vendor-payables/{payable}/settle', [SupplierPayableController::class, 'settle'])
             ->middleware(RequirePassword::class)
             ->name('supplier-payables.settle');
-        Route::post('supplier-payables/bulk-settle', [SupplierPayableController::class, 'bulkSettle'])
+        Route::post('vendor-payables/bulk-settle', [SupplierPayableController::class, 'bulkSettle'])
             ->middleware(RequirePassword::class)
             ->name('supplier-payables.bulk-settle');
 
         // Supplier wallets, read-only (D25, P13-23).
-        Route::get('supplier-wallets', [SupplierWalletController::class, 'index'])->name('supplier-wallets.index');
-        Route::get('supplier-wallets/{wallet}', [SupplierWalletController::class, 'show'])->name('supplier-wallets.show');
+        Route::get('vendor-wallets', [SupplierWalletController::class, 'index'])->name('supplier-wallets.index');
+        Route::get('vendor-wallets/{wallet}', [SupplierWalletController::class, 'show'])->name('supplier-wallets.show');
 
         // Supplier withdrawals (D25, P13-24).
-        Route::get('supplier-withdrawals', [SupplierWithdrawalController::class, 'index'])->name('supplier-withdrawals.index');
-        Route::get('supplier-withdrawals/{withdrawal}', [SupplierWithdrawalController::class, 'show'])->name('supplier-withdrawals.show');
-        Route::post('supplier-withdrawals/{withdrawal}/approve', [SupplierWithdrawalController::class, 'approve'])->name('supplier-withdrawals.approve');
-        Route::post('supplier-withdrawals/{withdrawal}/reject', [SupplierWithdrawalController::class, 'reject'])->name('supplier-withdrawals.reject');
-        Route::post('supplier-withdrawals/{withdrawal}/process', [SupplierWithdrawalController::class, 'process'])->name('supplier-withdrawals.process');
-        Route::post('supplier-withdrawals/{withdrawal}/paid', [SupplierWithdrawalController::class, 'markPaid'])
+        Route::get('vendor-withdrawals', [SupplierWithdrawalController::class, 'index'])->name('supplier-withdrawals.index');
+        Route::get('vendor-withdrawals/{withdrawal}', [SupplierWithdrawalController::class, 'show'])->name('supplier-withdrawals.show');
+        Route::post('vendor-withdrawals/{withdrawal}/approve', [SupplierWithdrawalController::class, 'approve'])->name('supplier-withdrawals.approve');
+        Route::post('vendor-withdrawals/{withdrawal}/reject', [SupplierWithdrawalController::class, 'reject'])->name('supplier-withdrawals.reject');
+        Route::post('vendor-withdrawals/{withdrawal}/process', [SupplierWithdrawalController::class, 'process'])->name('supplier-withdrawals.process');
+        Route::post('vendor-withdrawals/{withdrawal}/paid', [SupplierWithdrawalController::class, 'markPaid'])
             ->middleware(RequirePassword::class)
             ->name('supplier-withdrawals.paid');
-        Route::post('supplier-withdrawals/{withdrawal}/failed', [SupplierWithdrawalController::class, 'markFailed'])->name('supplier-withdrawals.failed');
+        Route::post('vendor-withdrawals/{withdrawal}/failed', [SupplierWithdrawalController::class, 'markFailed'])->name('supplier-withdrawals.failed');
 
         /*
          * One trading business, in full (P1-79).
@@ -1232,9 +1233,9 @@ Route::middleware(['auth', 'noindex', 'two-factor'])
             ->name('accounts.kyc-upload.targets');
         Route::post('accounts/{account}/kyc-upload', [KycUploadOnBehalfController::class, 'partnerStore'])
             ->name('accounts.kyc-upload.store');
-        Route::get('suppliers/{supplier}/kyc-upload/targets', [KycUploadOnBehalfController::class, 'supplierTargets'])
+        Route::get('vendors/{supplier}/kyc-upload/targets', [KycUploadOnBehalfController::class, 'supplierTargets'])
             ->name('suppliers.kyc-upload.targets');
-        Route::post('suppliers/{supplier}/kyc-upload', [KycUploadOnBehalfController::class, 'supplierStore'])
+        Route::post('vendors/{supplier}/kyc-upload', [KycUploadOnBehalfController::class, 'supplierStore'])
             ->name('suppliers.kyc-upload.store');
 
         /*
@@ -1245,7 +1246,7 @@ Route::middleware(['auth', 'noindex', 'two-factor'])
         Route::get('accounts/{account}/open-dashboard', [DashboardAccessController::class, 'partner'])
             ->middleware('signed')
             ->name('accounts.open-dashboard');
-        Route::get('suppliers/{supplier}/open-dashboard', [DashboardAccessController::class, 'supplier'])
+        Route::get('vendors/{supplier}/open-dashboard', [DashboardAccessController::class, 'supplier'])
             ->middleware('signed')
             ->name('suppliers.open-dashboard');
 
@@ -1516,11 +1517,11 @@ Route::middleware(['auth', 'noindex', 'two-factor'])
             ->name('withdrawal-limits.index');
         Route::put('withdrawal-limits/account', [WithdrawalLimitsController::class, 'updateAccountDefault'])
             ->name('withdrawal-limits.account.update');
-        Route::put('withdrawal-limits/supplier', [WithdrawalLimitsController::class, 'updateSupplierDefault'])
+        Route::put('withdrawal-limits/vendor', [WithdrawalLimitsController::class, 'updateSupplierDefault'])
             ->name('withdrawal-limits.supplier.update');
         Route::post('withdrawal-limits/account/override', [WithdrawalLimitsController::class, 'updateAccountOverride'])
             ->name('withdrawal-limits.account.override');
-        Route::post('withdrawal-limits/supplier/override', [WithdrawalLimitsController::class, 'updateSupplierOverride'])
+        Route::post('withdrawal-limits/vendor/override', [WithdrawalLimitsController::class, 'updateSupplierOverride'])
             ->name('withdrawal-limits.supplier.override');
 
         Route::get('wallets', [AdminWalletController::class, 'index'])
@@ -1588,10 +1589,10 @@ Route::middleware(['auth', 'noindex', 'two-factor'])
 
         // The same two jobs on a Supplier's wallet: a manual top-up (or taking
         // money back), and converting platform credit to withdrawable money.
-        Route::post('supplier-wallets/{wallet}/adjustments', [SupplierWalletAdjustmentController::class, 'adjust'])
+        Route::post('vendor-wallets/{wallet}/adjustments', [SupplierWalletAdjustmentController::class, 'adjust'])
             ->middleware(RequirePassword::class)
             ->name('supplier-wallets.adjustments.store');
-        Route::post('supplier-wallets/{wallet}/conversions', [SupplierWalletAdjustmentController::class, 'convert'])
+        Route::post('vendor-wallets/{wallet}/conversions', [SupplierWalletAdjustmentController::class, 'convert'])
             ->middleware(RequirePassword::class)
             ->name('supplier-wallets.conversions.store');
 
@@ -1764,11 +1765,11 @@ Route::middleware(['auth', 'noindex', 'two-factor'])
          * with `product_supplier.view`, assigned with `.create`, removed with
          * `.edit`. Carries no price.
          */
-        Route::get('product-suppliers/suppliers', [ProductSupplierController::class, 'browse'])
+        Route::get('product-vendors/vendors', [ProductSupplierController::class, 'browse'])
             ->name('product-suppliers.suppliers');
-        Route::post('product-suppliers', [ProductSupplierController::class, 'store'])
+        Route::post('product-vendors', [ProductSupplierController::class, 'store'])
             ->name('product-suppliers.store');
-        Route::patch('product-suppliers/{offer}/price', [ProductSupplierController::class, 'updatePrice'])
+        Route::patch('product-vendors/{offer}/price', [ProductSupplierController::class, 'updatePrice'])
             ->name('product-suppliers.price.update');
 
         /*
@@ -2706,3 +2707,12 @@ require __DIR__.'/settings.php';
 // The Supplier account domain's own routes (D25, P13-1) — a separate tree,
 // on the `supplier` guard throughout, never mixed into the group above.
 require __DIR__.'/supplier.php';
+
+// Addresses from before Suppliers were renamed Vendors (D63) redirect for good
+// to their new names. Neither pattern matches a live route.
+Route::get('supplier/{path?}', LegacyVendorPathController::class)
+    ->where('path', '.*')
+    ->name('legacy.vendor-portal');
+Route::get('admin/{path}', LegacyVendorPathController::class)
+    ->where('path', '(suppliers|supplier-[a-z-]+|product-suppliers)(/.*)?')
+    ->name('legacy.vendor-admin');

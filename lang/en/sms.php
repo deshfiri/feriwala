@@ -98,8 +98,8 @@ return [
             'description' => 'The one-time code a customer enters to verify their mobile number.',
         ],
         'supplier_mobile_verification' => [
-            'title' => 'Supplier mobile verification code',
-            'description' => 'The one-time code a supplier enters to verify their mobile number.',
+            'title' => 'Vendor mobile verification code',
+            'description' => 'The one-time code a vendor enters to verify their mobile number.',
         ],
         'cod_confirmation' => [
             'title' => 'Cash on delivery confirmation code',

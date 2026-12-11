@@ -65,7 +65,7 @@ return [
     'order_fulfillment' => [
         'pending_review' => 'পর্যালোচনার অপেক্ষায়',
         'source_allocation_pending' => 'উৎস বরাদ্দের অপেক্ষায়',
-        'supplier_confirmation_pending' => 'সরবরাহকারীর নিশ্চিতকরণের অপেক্ষায়',
+        'supplier_confirmation_pending' => 'ভেন্ডরের নিশ্চিতকরণের অপেক্ষায়',
         'processing' => 'প্রক্রিয়াধীন',
         'picking' => 'সংগ্রহ চলছে',
         'packing' => 'প্যাকিং চলছে',
@@ -275,7 +275,7 @@ return [
 
     'allocation_source' => [
         'warehouse' => 'কেন্দ্রীয় গুদাম',
-        'supplier_offer' => 'সরবরাহকারী',
+        'supplier_offer' => 'ভেন্ডর',
     ],
 
     'allocation' => [
@@ -322,8 +322,8 @@ return [
         'stock_reserved' => 'স্টক সংরক্ষিত হয়েছে',
         'stock_returned_from_processing' => 'প্রসেসিং থেকে স্টক ফেরত',
         'allocation_stood_down' => 'উৎস বরাদ্দ প্রত্যাহার',
-        'supplier_payable_cancelled' => 'সরবরাহকারীর পাওনা বাতিল',
-        'supplier_payable_accrued' => 'সরবরাহকারীর পাওনা নথিভুক্ত',
+        'supplier_payable_cancelled' => 'ভেন্ডরের পাওনা বাতিল',
+        'supplier_payable_accrued' => 'ভেন্ডরের পাওনা নথিভুক্ত',
         'invoice_adjustment' => 'ইনভয়েস সমন্বয় জারি হয়েছে',
         'courier_follow_up' => 'কুরিয়ারের বিষয়ে পদক্ষেপ দরকার',
     ],

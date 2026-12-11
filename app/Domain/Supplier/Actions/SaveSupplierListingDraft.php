@@ -50,7 +50,7 @@ class SaveSupplierListingDraft
         return $this->database->transaction(function () use ($supplier, $attributes, $items, $listing, $lot) {
             if ($listing !== null) {
                 if ($listing->supplier_id !== $supplier->id) {
-                    throw new InvalidArgumentException('This listing does not belong to this Supplier.');
+                    throw new InvalidArgumentException('This listing does not belong to this Vendor.');
                 }
 
                 if (! $listing->isEditableBySupplier()) {
@@ -59,7 +59,7 @@ class SaveSupplierListingDraft
             }
 
             if ($lot !== null && $lot->supplier_id !== $supplier->id) {
-                throw new InvalidArgumentException('This lot does not belong to this Supplier.');
+                throw new InvalidArgumentException('This lot does not belong to this Vendor.');
             }
 
             $fields = $this->fields($attributes);

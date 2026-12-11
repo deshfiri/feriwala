@@ -40,7 +40,7 @@ class AccrueSupplierPayable
         $quantity = $item->supplier_allocated_quantity;
 
         if (! $item->isSupplierBacked() || $rate === null || $quantity === null) {
-            throw new LogicException('Only a Supplier-backed order line accrues a Supplier payable.');
+            throw new LogicException('Only a Vendor-backed order line accrues a Vendor payable.');
         }
 
         $key = 'supplier-payable:'.$item->public_id;
@@ -72,7 +72,7 @@ class AccrueSupplierPayable
                 $payable->recordStatusChange(
                     null,
                     PayableStatus::Pending,
-                    StatusChange::bySystem(reason: 'Order placed; Supplier line allocated.'),
+                    StatusChange::bySystem(reason: 'Order placed; Vendor line allocated.'),
                     ['source' => PayableChangeSource::System],
                 );
 
@@ -128,7 +128,7 @@ class AccrueSupplierPayable
     public function forAllocation(OrderItemAllocation $allocation, string $event = 'staff_allocation'): SupplierPayable
     {
         if (! $allocation->createsSupplierPayable()) {
-            throw new LogicException('A Central Warehouse allocation never creates a Supplier payable.');
+            throw new LogicException('A Central Warehouse allocation never creates a Vendor payable.');
         }
 
         $key = 'supplier-payable:allocation:'.$allocation->public_id;
@@ -165,8 +165,8 @@ class AccrueSupplierPayable
                     new StatusChange(
                         actorId: $allocation->allocated_by,
                         reason: $event === 'reallocation'
-                            ? 'Line reallocated to this Supplier.'
-                            : 'Line allocated to this Supplier.',
+                            ? 'Line reallocated to this Vendor.'
+                            : 'Line allocated to this Vendor.',
                     ),
                     ['source' => PayableChangeSource::Staff],
                 );

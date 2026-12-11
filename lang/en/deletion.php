@@ -30,7 +30,7 @@ return [
         'partner' => 'Partner account',
         'member' => 'Partner staff member',
         'platform_staff' => 'Platform staff',
-        'supplier' => 'Supplier',
+        'supplier' => 'Vendor',
     ],
 
     'admin' => [

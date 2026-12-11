@@ -27,8 +27,8 @@ class SetSupplierWithdrawalLimits
 
     public function setDefault(User $actor, ?string $minimum, ?string $maximum): void
     {
-        $this->settings->define(SupplierWithdrawalLimits::MINIMUM_SETTING, 'supplier', SettingType::Decimal, label: 'Supplier withdrawal minimum');
-        $this->settings->define(SupplierWithdrawalLimits::MAXIMUM_SETTING, 'supplier', SettingType::Decimal, label: 'Supplier withdrawal maximum');
+        $this->settings->define(SupplierWithdrawalLimits::MINIMUM_SETTING, 'supplier', SettingType::Decimal, label: 'Vendor withdrawal minimum');
+        $this->settings->define(SupplierWithdrawalLimits::MAXIMUM_SETTING, 'supplier', SettingType::Decimal, label: 'Vendor withdrawal maximum');
 
         $this->settings->set(SupplierWithdrawalLimits::MINIMUM_SETTING, $minimum, $actor->id);
         $this->settings->set(SupplierWithdrawalLimits::MAXIMUM_SETTING, $maximum, $actor->id);

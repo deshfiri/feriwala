@@ -75,7 +75,7 @@ return [
     'order_fulfillment' => [
         'pending_review' => 'Pending review',
         'source_allocation_pending' => 'Source allocation pending',
-        'supplier_confirmation_pending' => 'Supplier confirmation pending',
+        'supplier_confirmation_pending' => 'Vendor confirmation pending',
         'processing' => 'Processing',
         'picking' => 'Picking',
         'packing' => 'Packing',
@@ -291,7 +291,7 @@ return [
 
     'allocation_source' => [
         'warehouse' => 'Central Warehouse',
-        'supplier_offer' => 'Supplier',
+        'supplier_offer' => 'Vendor',
     ],
 
     'allocation' => [
@@ -338,8 +338,8 @@ return [
         'stock_reserved' => 'Stock reserved',
         'stock_returned_from_processing' => 'Stock returned from processing',
         'allocation_stood_down' => 'Source allocation stood down',
-        'supplier_payable_cancelled' => 'Supplier payable cancelled',
-        'supplier_payable_accrued' => 'Supplier payable recorded',
+        'supplier_payable_cancelled' => 'Vendor payable cancelled',
+        'supplier_payable_accrued' => 'Vendor payable recorded',
         'invoice_adjustment' => 'Invoice adjustment issued',
         'courier_follow_up' => 'Courier follow-up needed',
     ],

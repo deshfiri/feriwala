@@ -39,7 +39,7 @@ class RejectSupplierKyc
         ?string $userVisibleNote = null,
     ): SupplierKycSubmission {
         if (trim($reason) === '') {
-            throw new InvalidArgumentException('Rejecting a Supplier requires a recorded reason.');
+            throw new InvalidArgumentException('Rejecting a Vendor requires a recorded reason.');
         }
 
         $supplier = $this->database->transaction(function () use ($submission, $reviewerId, $reason, $userVisibleNote) {
@@ -47,7 +47,7 @@ class RejectSupplierKyc
             $locked = Supplier::query()->lockForUpdate()->findOrFail($submission->supplier_id);
 
             if (! $locked->status->awaitsDecision()) {
-                throw new InvalidArgumentException('This Supplier is not awaiting a KYC decision.');
+                throw new InvalidArgumentException('This Vendor is not awaiting a KYC decision.');
             }
 
             $before = $locked->status;
