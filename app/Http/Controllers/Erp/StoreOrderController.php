@@ -42,6 +42,8 @@ use App\Domain\Website\Models\WebsiteProduct;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Order\PlaceStoreOrderRequest;
 use App\Models\User;
+use App\Support\Errors\ErrorKind;
+use App\Support\Errors\RestrictedAccess;
 use App\Support\Money\Currency;
 use App\Support\Money\DecimalAmount;
 use App\Support\Money\Money;
@@ -431,6 +433,19 @@ class StoreOrderController extends Controller
                 isset($validated['expected_total']) ? DecimalAmount::parse($validated['expected_total']) : null,
             );
         } catch (WebsiteOrderRefused $refused) {
+            // A Conditional account whose wallet cannot cover the wholesale price
+            // and delivery: the partner is told how much, with Add Balance.
+            if ($refused->isInsufficientPartnerBalance()) {
+                throw RestrictedAccess::because(
+                    ErrorKind::InsufficientBalance,
+                    __('wallet.order_refused.partner', [
+                        'required' => $refused->internal['required']['formatted'] ?? '',
+                        'available' => $refused->internal['available']['formatted'] ?? '',
+                    ]),
+                    status: 422,
+                );
+            }
+
             throw ValidationException::withMessages([
                 match ($refused->errorCode) {
                     'invalid_mobile_number' => 'customer_phone',

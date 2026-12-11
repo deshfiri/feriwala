@@ -70,7 +70,8 @@ class ConfirmExchangeOrder
         $account = $order->businessAccount;
 
         foreach ($order->items()->with(['product', 'variant'])->orderBy('line_number')->get() as $item) {
-            $this->reserve($order, $item, $account->isNonConditional());
+            // A replacement may come from central stock for every account type.
+            $this->reserve($order, $item, true);
         }
 
         $order->moveTo(

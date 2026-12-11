@@ -93,11 +93,13 @@ describe('what a purchase credits', function () {
             ->and($large->id)->not->toBe($medium->id);
     });
 
-    it('never reads central warehouse stock as the partner\'s own', function () {
+    it('sells from central warehouse stock where the partner owns none, without making it the partner\'s own', function () {
         $warehouse = Warehouse::create(['code' => 'DHK', 'name' => 'Dhaka', 'is_default' => true]);
         StockItem::create(['warehouse_id' => $warehouse->id, 'product_id' => $this->product->id, 'available' => 500]);
 
-        expect($this->availability->forProduct($this->product, $this->account)[0])->toMatchArray(['in_stock' => false, 'quantity' => 0]);
+        // Every account type, Conditional included, falls back to central stock.
+        expect($this->availability->forProduct($this->product, $this->account)[0]['in_stock'])->toBeTrue()
+            ->and(PartnerStockItem::query()->where('business_account_id', $this->account->id)->count())->toBe(0);
     });
 });
 

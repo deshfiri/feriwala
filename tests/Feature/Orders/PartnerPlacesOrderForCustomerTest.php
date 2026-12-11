@@ -14,6 +14,9 @@ use App\Domain\Order\Models\Order;
 use App\Domain\Package\Enums\PackageFeature;
 use App\Domain\Settings\Enums\SettingType;
 use App\Domain\Settings\SettingsRepository;
+use App\Domain\Wallet\Data\PostingContext;
+use App\Domain\Wallet\Enums\LedgerTransactionType;
+use App\Domain\Wallet\WalletService;
 use App\Domain\Website\CodTerms;
 use App\Domain\Website\Enums\WebsiteProductStatus;
 use App\Domain\Website\Enums\WebsiteSyncStatus;
@@ -93,6 +96,30 @@ beforeEach(function () {
     $this->website = Website::factory()->forAccount($this->account)->active()->create(['name' => 'Alpha shop', 'sms_verification_enabled' => true]);
     $this->selection = partnerOrderTestSelection($this->website);
     websiteTestOwnsSelection($this->selection, 20);
+
+    // A Conditional account's wallet must cover each order's wholesale price
+    // and delivery charge (AccountTypeRules); this one always can.
+    $this->wallet = websiteTestWallet($this->account, '100000.00');
+});
+
+describe('a Conditional account\'s wallet', function () {
+    it('refuses a manual order the wallet cannot cover, with the amounts and Add Balance', function () {
+        // Leave 59: the order's own stock costs nothing more, but delivery is 60.
+        app(WalletService::class)->debit(
+            $this->wallet,
+            LedgerTransactionType::ServiceFeeDebit,
+            Money::fromDecimal('99941.00', Currency::BDT),
+            new PostingContext(source: 'test', description: 'Spend'),
+        );
+
+        $this->actingAs($this->partner)->post(route('store-orders.store'), partnerOrderTestBody())
+            ->assertStatus(422)
+            ->assertSee('Not enough balance')
+            ->assertSee('59.00');
+
+        expect(partnerOrderTestOrders()->count())->toBe(0)
+            ->and($this->wallet->refresh()->usableBalance()->toDecimal())->toBe('59.00');
+    });
 });
 
 function partnerOrderTestSelection(Website $website): WebsiteProduct

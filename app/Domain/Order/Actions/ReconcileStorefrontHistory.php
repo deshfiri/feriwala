@@ -253,9 +253,9 @@ class ReconcileStorefrontHistory
         // sale, at placement: a placement-time record of the type.
         $lineProof = $order->items()->where(fn (Builder $query) => $query->whereNotNull('platform_retained_amount')->orWhereNotNull('product_cost'))->exists();
 
+        // Both account types now sell from central stock: a Conditional order
+        // with central-stock lines is what the live flow writes, not a mistake.
         if ($snapshot === AccountType::Conditional->value && $lineProof) {
-            $reasons[] = 'account_type_review_required';
-
             return;
         }
 

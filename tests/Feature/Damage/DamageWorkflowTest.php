@@ -88,6 +88,7 @@ use Illuminate\Support\Str;
  * shop charged and whatever the product costs today.
  */
 beforeEach(function () {
+    waiveWalletCoverCheck();
     $this->seed(RolesAndPermissionsSeeder::class);
 
     app(SettingsRepository::class)->define(CodTerms::ENABLED, 'orders', SettingType::Boolean, true);

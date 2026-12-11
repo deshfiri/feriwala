@@ -77,6 +77,7 @@ use Illuminate\Support\Str;
 function caseTestSetUp(): void
 {
     test()->seed(RolesAndPermissionsSeeder::class);
+    waiveWalletCoverCheck();
 
     app(SettingsRepository::class)->define(CodTerms::ENABLED, 'orders', SettingType::Boolean, true);
 
