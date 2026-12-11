@@ -22,7 +22,7 @@ use App\Models\User;
 class CaseNextAction
 {
     /**
-     * @param  string  $kind  `return`, `exchange` or `damage`
+     * @param  string  $kind  `return`, `exchange`, `damage` or `courier_return`
      * @return array{key: string, permission: string}|null
      */
     public static function for(string $kind, string $status, int $workflowVersion = 2): ?array
@@ -45,6 +45,12 @@ class CaseNextAction
                 'dispatched' => ['key' => 'confirm_receipt', 'permission' => $name(PermissionModule::Damage, PermissionAction::Dispatch)],
                 default => null,
             };
+        }
+
+        if ($kind === 'courier_return') {
+            return $status === 'waiting_for_parcel'
+                ? ['key' => 'receive_parcel', 'permission' => $name(PermissionModule::ReturnCase, PermissionAction::Receive)]
+                : null;
         }
 
         $reviewModule = $kind === 'exchange' ? PermissionModule::Exchange : PermissionModule::ReturnCase;
