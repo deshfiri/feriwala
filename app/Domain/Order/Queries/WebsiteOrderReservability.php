@@ -49,12 +49,8 @@ class WebsiteOrderReservability
             return true;
         }
 
-        // Placement fills a Non-Conditional account's line from central stock
-        // when its own units cannot cover it, so the answer must agree.
-        if (! $account->isNonConditional()) {
-            return false;
-        }
-
+        // Placement fills a line from central stock when the account's own
+        // units cannot cover it, for every account type, so the answer agrees.
         $central = $this->centralStock->forUnits([[
             'sku' => $line->sku,
             'product_id' => $line->product->id,

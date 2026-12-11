@@ -548,7 +548,7 @@ class AmendOrder
             $this->adjust($revision, RevisionAdjustmentKind::StockReserved, null, null, $reservation, ['sku' => $line->sku, 'quantity' => $line->quantity]);
 
             $previous = $entry['item'];
-            $fromCentral = $account->isNonConditional() && ! $reservation->isPartnerSourced();
+            $fromCentral = ! $reservation->isPartnerSourced();
             $suggested = $previous->suggested_unit_price ?? $this->priceRules->for($line->product, $package)->suggested;
             $suggested = $suggested?->isPositive() === true ? $suggested : null;
             $taxed = ! $line->tax->isZero();
@@ -602,18 +602,14 @@ class AmendOrder
 
     /**
      * Hold a line's stock exactly as placement does: the Partner's own units,
-     * or central stock for a Non-Conditional Partner who has too few.
+     * or central stock when they have too few, for every account type.
      */
     protected function hold(BusinessAccount $account, WebsiteOrderLine $line, ReservationKind $kind, string $reference): StockReservation
     {
         try {
             try {
                 return $this->reservations->reserveFromPartner($account, $line->product, $line->variant, $line->quantity, $kind, $reference);
-            } catch (InventoryRefused $refused) {
-                if (! $account->isNonConditional()) {
-                    throw $refused;
-                }
-
+            } catch (InventoryRefused) {
                 return $this->reservations->reserve($line->product, $line->variant, $line->quantity, $kind, $reference, $account);
             }
         } catch (InventoryRefused) {

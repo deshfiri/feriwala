@@ -2,6 +2,7 @@
 
 namespace App\Domain\Order\Exceptions;
 
+use App\Domain\Account\AccountTypeRules;
 use App\Domain\Billing\Exceptions\DeliveryChargeRefused;
 use App\Domain\Order\Models\Order;
 use App\Support\Money\Money;
@@ -18,14 +19,18 @@ use RuntimeException;
  */
 class WebsiteOrderRefused extends RuntimeException
 {
+    public const INSUFFICIENT_PARTNER_BALANCE = 'insufficient_partner_balance';
+
     /**
-     * @param  array<string, mixed>  $details
+     * @param  array<string, mixed>  $details  sent to the storefront with the error
+     * @param  array<string, mixed>  $internal  for the partner and staff only; never sent to a storefront
      */
     public function __construct(
         public readonly int $status,
         public readonly string $errorCode,
         string $message,
         public readonly array $details = [],
+        public readonly array $internal = [],
     ) {
         parent::__construct($message);
     }
@@ -56,6 +61,28 @@ class WebsiteOrderRefused extends RuntimeException
         return new self(422, DeliveryChargeRefused::ADDRESS_UNRESOLVED, $refused->getMessage(), [
             'field' => $field,
         ]);
+    }
+
+    /**
+     * A Conditional account's wallet cannot cover the order's wholesale product
+     * price and delivery charge ({@see AccountTypeRules}).
+     *
+     * Said to a shopper the way every storefront already handles a shop that
+     * cannot take orders, in neutral words: never the partner's balance. The
+     * partner, and staff, read the reason and the amounts in the details.
+     */
+    public static function insufficientPartnerBalance(Money $required, Money $available): self
+    {
+        return new self(409, 'website_not_accepting_orders', 'This shop cannot take this order right now. Please try again later.', internal: [
+            'reason' => self::INSUFFICIENT_PARTNER_BALANCE,
+            'required' => $required->jsonSerialize(),
+            'available' => $available->jsonSerialize(),
+        ]);
+    }
+
+    public function isInsufficientPartnerBalance(): bool
+    {
+        return ($this->internal['reason'] ?? null) === self::INSUFFICIENT_PARTNER_BALANCE;
     }
 
     public static function productUnavailable(string $sku): self

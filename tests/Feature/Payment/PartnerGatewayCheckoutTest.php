@@ -18,6 +18,7 @@ use App\Domain\Order\Actions\InitiateOrderPayment;
 use App\Domain\Order\Enums\OrderStatus;
 use App\Domain\Order\Exceptions\OrderRefused;
 use App\Domain\Order\Exceptions\PlatformReceivableRefused;
+use App\Domain\Order\Exceptions\WebsiteOrderRefused;
 use App\Domain\Order\Models\Order;
 use App\Domain\Order\Models\OrderPlatformReceivable;
 use App\Integrations\Payment\Exceptions\GatewayUnavailable;
@@ -177,14 +178,20 @@ describe('when the Partner\'s gateway cannot be used', function () {
             ->and(partnerCheckoutFallbackReason($order))->toBe(PartnerGatewayFallbackReason::SandboxNotAllowedInProduction->value);
     });
 
-    it('takes Banij\'s gateway for a Conditional account, whatever its stock', function () {
+    it('uses the Partner\'s own gateway for a Conditional account too, once its wallet covers the order', function () {
         $this->account->forceFill(['account_type' => AccountType::Conditional])->save();
-        websiteTestOwnsSelection($this->selection, 20);
+        websiteTestWallet($this->account, '100000.00');
 
         $order = partnerCheckoutPlace();
 
-        expect(partnerCheckoutOwnership($order)['ownership'])->toBe(GatewayOwnership::Platform)
-            ->and(partnerCheckoutFallbackReason($order))->toBe(PartnerGatewayFallbackReason::AccountNotNonConditional->value);
+        expect(partnerCheckoutOwnership($order)['ownership'])->toBe(GatewayOwnership::Partner)
+            ->and(partnerCheckoutFallbackReason($order))->toBeNull();
+    });
+
+    it('refuses a Conditional account\'s order to its own gateway that its wallet cannot cover', function () {
+        $this->account->forceFill(['account_type' => AccountType::Conditional])->save();
+
+        expect(fn () => partnerCheckoutPlace())->toThrow(WebsiteOrderRefused::class);
     });
 
     it('takes Banij\'s gateway for a line filled from the Partner\'s own stock', function () {

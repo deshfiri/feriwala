@@ -15,6 +15,11 @@ return [
      * words say what to do, this line only says what happened.
      */
     'events' => [
+        'wallet.order_refused' => [
+            'title' => 'An order could not be taken: wallet balance too low',
+            'description' => 'Add balance so the wholesale price and delivery charge of your next orders are covered.',
+        ],
+
         'announcement.published' => ['title' => 'Update from Banij'],
         'support.ticket.opened' => ['title' => 'New support ticket', 'description' => 'A partner opened a ticket for your team.'],
         'support.ticket.received' => ['title' => 'Support ticket received', 'description' => 'We have your ticket and will reply here.'],

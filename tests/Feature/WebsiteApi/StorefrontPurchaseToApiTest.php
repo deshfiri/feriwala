@@ -119,9 +119,13 @@ it('keeps one website\'s product and credential away from another website', func
     storefrontCall($ours, $ourSecret, 'products/'.$this->product->public_id)->assertNotFound();
     storefrontCall($theirCredential, $ourSecret, 'products')->assertUnauthorized();
 
-    // F: our owner cannot connect a product only the other account bought.
+    // F: our owner may choose the same catalogue product (every account sells
+    // the whole catalogue), and doing so never touches the other website.
     $this->actingAs($this->account->owner)
         ->from(route('websites.products.index', $this->website->public_id))
         ->post(route('websites.products.store', $this->website->public_id), ['product' => $this->product->public_id])
-        ->assertSessionHasErrors(['product' => __('website.refused.product_not_purchased')]);
+        ->assertSessionHasNoErrors();
+
+    expect(WebsiteProduct::query()->where('website_id', $theirs->id)->count())->toBe(1)
+        ->and(WebsiteProduct::query()->where('website_id', $this->website->id)->count())->toBe(1);
 });
