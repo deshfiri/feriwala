@@ -34,6 +34,9 @@ use RoundingMode;
  *     the adjustment are recorded. The adjustment comes out of the Partner's
  *     profit alone (see {@see StorefrontProfitCalculator}); no charge is raised
  *     here. A profit below zero is charged when the 24-hour hold ends.
+ *   - **Partially delivered, paid online** (D67): the same kept quantities; the
+ *     customer is refunded what they paid for the goods not kept, through the
+ *     refund process (D17). The delivery charge stays paid.
  *   - **Partially delivered, COD** (D65): staff say how many units of each line
  *     the customer kept and what was collected. Banij's share is the kept
  *     units' wholesale cost, the delivery charge and its fees; the rest is the
@@ -59,7 +62,7 @@ class DeliveryOutcomeSettlement
      *     outcome: DeliveryOutcome, delivery_status: OrderDeliveryStatus, payment_method: string,
      *     original_cod: Money, collected_cod: Money|null, cod_adjustment: Money, adjustment_reason: string|null,
      *     original_delivery: Money, delivery_collected: Money|null, delivery_shortfall: Money,
-     *     product_acceptance: ProductAcceptance|null, kept_quantities: array<int, int>|null, return_status: ReturnProgress,
+     *     product_acceptance: ProductAcceptance|null, kept_quantities: array<int, int>|null, customer_refund: Money|null, return_status: ReturnProgress,
      *     return_percent: string|null, return_charge: Money, return_charge_payable: bool,
      *     responsibility: ChargeResponsibility|null, split: array<string, Money>,
      *     charges: list<array{kind: DeliveryChargeKind, party: ChargeParty, amount: Money}>,
@@ -116,12 +119,16 @@ class DeliveryOutcomeSettlement
         $partial = $outcome === DeliveryOutcome::PartiallyDelivered && $notKept && $submission->keptQuantities !== [];
         $kept = null;
         $returned = null;
+        $customerRefund = null;
 
-        if ($partial) {
-            if ($online) {
-                throw new InvalidArgumentException(__('delivery_outcome.refused.partial_online_unsupported'));
-            }
-
+        if ($partial && $online) {
+            // Paid online (D67): nothing is collected at the door. The customer is
+            // refunded what they paid for the goods they did not keep; the delivery
+            // charge they paid covers delivery, and nothing paid is asked for again.
+            [$kept, $returned] = $this->keptQuantities($order, $submission->keptQuantities);
+            $customerRefund = $this->profits->totals($order, $this->profits->lines($order, []), null, $zero)['selling']
+                ->minus($this->profits->totals($order, $this->profits->lines($order, $returned), null, $zero)['selling']);
+        } elseif ($partial) {
             [$kept, $returned] = $this->keptQuantities($order, $submission->keptQuantities);
             $keptTotal = $this->profits->totals($order, $this->profits->lines($order, $returned), null, $zero)['selling'];
             $collectedCod = $submission->collectedCod ?? $keptTotal;
@@ -208,6 +215,7 @@ class DeliveryOutcomeSettlement
             'delivery_shortfall' => $shortfall,
             'product_acceptance' => $partial ? ProductAcceptance::Partial : ($notKept ? ProductAcceptance::Refused : ($outcome->isDelivered() ? ProductAcceptance::Accepted : null)),
             'kept_quantities' => $kept,
+            'customer_refund' => $customerRefund,
             'return_status' => $returnStatus,
             'return_percent' => $percent,
             'return_charge' => $returnCharge,
@@ -215,7 +223,10 @@ class DeliveryOutcomeSettlement
             'responsibility' => $total->isPositive() ? $responsibility : null,
             'split' => $split,
             'charges' => $charges,
-            'preview' => $this->preview($order, $outcome, $online, $collectedCod, $adjustment, $deliveryCollected, $returnCharge, $payable, $charges, $zero, $returned),
+            'preview' => [
+                ...$this->preview($order, $outcome, $online, $collectedCod, $adjustment, $deliveryCollected, $returnCharge, $payable, $charges, $zero, $returned),
+                'customer_refund' => $customerRefund,
+            ],
         ];
     }
 

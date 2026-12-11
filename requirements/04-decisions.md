@@ -2886,3 +2886,25 @@ as a `return_damage` delivery charge:
 - **Banij:** recorded as Banij's loss.
 - **The Partner's own stock, Partner responsible:** no charge. The damaged unit is already their
   loss.
+
+## D67 — Partial delivery on orders paid online, and the wallet check when an order changes (2026-12-11) — **amends D65 and the Conditional account rule**
+
+**Partial delivery, paid online.** Staff enter the kept quantities as for cash on delivery (D65).
+Nothing is collected at the door, as D55 already says:
+
+- The customer is refunded what they paid for the goods they did not keep. A refund request opens
+  through the refund process (D17): an administrator decides it and the gateway sends it.
+- The delivery charge they paid covers delivery. The return charge goes to whoever is responsible.
+- The Partner's profit on the kept goods waits while the refund is open.
+- Only Banij's own gateway payments are refunded here. A Partner-gateway payment is the Partner's
+  to refund (D36).
+- While a refund on the payment is open, a corrected outcome opens no second one.
+- Example: 2 × ৳1,300 + ৳120 paid online, 1 kept. The customer is refunded ৳1,300.
+
+**The wallet check when an order changes.** A Conditional account's wallet must cover the wholesale
+price of the centrally stocked items plus delivery, on a cash-on-delivery order.
+
+- An edit that raises that amount beyond the wallet is refused. The refusal says how much is needed
+  and how much is available, and nothing is changed.
+- An edit that lowers it is never refused, even when the wallet has since run down.
+- Non-Conditional accounts and orders paid online through Banij are not checked.

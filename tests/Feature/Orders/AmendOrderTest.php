@@ -30,6 +30,10 @@ use App\Domain\Order\Models\OrderRevision;
 use App\Domain\Package\Enums\PackageFeature;
 use App\Domain\Settings\Enums\SettingType;
 use App\Domain\Settings\SettingsRepository;
+use App\Domain\Wallet\Data\PostingContext;
+use App\Domain\Wallet\Enums\LedgerTransactionType;
+use App\Domain\Wallet\Models\Wallet;
+use App\Domain\Wallet\WalletService;
 use App\Domain\Website\CodTerms;
 use App\Domain\Website\Data\WebsiteCustomerDetails;
 use App\Domain\Website\Enums\WebsiteProductStatus;
@@ -457,5 +461,56 @@ describe('the preview', function () {
 
         expect($preview['ok'])->toBeFalse()
             ->and($preview['refusal'])->toBe('quantity_invalid');
+    });
+});
+
+describe('a Conditional account\'s wallet when the order changes (D67)', function () {
+    beforeEach(function () {
+        // Wholesale ৳1,500 a unit, no delivery charge: two units need ৳3,000 of cover.
+        $this->account->forceFill(['account_type' => AccountType::Conditional])->save();
+        websiteTestWallet($this->account, '3000.00');
+    });
+
+    it('refuses a change the wallet cannot cover, saying how much is needed, and changes nothing', function () {
+        $order = amendOrderPlace(2);
+
+        expect(fn () => amendOrderApply($order, amendOrderRequest($order, [amendOrderLine($order, 3)])))
+            ->toThrow(OrderRevisionRefused::class, '4,500');
+
+        expect($order->refresh()->revision_number)->toBe(0)
+            ->and($order->items()->sole()->quantity)->toBe(2);
+    });
+
+    it('takes the change once the wallet covers it', function () {
+        $order = amendOrderPlace(2);
+        websiteTestWallet($this->account, '1500.00');
+
+        amendOrderApply($order, amendOrderRequest($order, [amendOrderLine($order, 3)]));
+
+        expect($order->refresh()->items()->sole()->quantity)->toBe(3);
+    });
+
+    it('never refuses a change that asks for less, even when the wallet has since run down', function () {
+        $order = amendOrderPlace(2);
+        $wallet = Wallet::query()->where('business_account_id', $this->account->id)->firstOrFail();
+        app(WalletService::class)->debit(
+            $wallet,
+            LedgerTransactionType::ServiceFeeDebit,
+            Money::fromDecimal('2900.00', Currency::BDT),
+            new PostingContext(source: 'test', description: 'Spent elsewhere'),
+        );
+
+        amendOrderApply($order, amendOrderRequest($order, [amendOrderLine($order, 1)]));
+
+        expect($order->refresh()->items()->sole()->quantity)->toBe(1);
+    });
+
+    it('does not ask a Non-Conditional account', function () {
+        $order = amendOrderPlace(2);
+        $this->account->forceFill(['account_type' => AccountType::NonConditional])->save();
+
+        amendOrderApply($order, amendOrderRequest($order, [amendOrderLine($order, 5)]));
+
+        expect($order->refresh()->items()->sole()->quantity)->toBe(5);
     });
 });
