@@ -27,9 +27,11 @@ import {
     clone,
     defaultMethod,
     edit,
+    index,
     preview,
     store,
 } from '@/routes/admin/kyc/batch-builder';
+import { settings as settingsHub } from '@/routes/admin';
 import type { KycBatchTemplateRow, SelectOption } from '@/types';
 
 /**
@@ -397,3 +399,10 @@ export default function KycBatchTemplates({
         </>
     );
 }
+
+KycBatchTemplates.layout = {
+    breadcrumbs: [
+        { title: 'settings.hub.title', href: settingsHub() },
+        { title: 'nav.kyc_batches', href: index() },
+    ],
+};

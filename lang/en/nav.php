@@ -41,6 +41,8 @@ return [
      * `websites` is a partner's own ("My websites"), this one is the platform's.
      */
     'sections' => [
+        'partner_management' => 'Partner Management',
+        'partner_finance' => 'Partner Finance',
         'access' => 'Access',
         'catalogue' => 'Catalogue',
         'inventory' => 'Inventory',
@@ -55,6 +57,10 @@ return [
         'shipments_delivery' => 'Shipments & Delivery',
     ],
 
+    'partners' => 'Partners',
+    'wallets_short' => 'Wallets',
+    'withdrawals' => 'Withdrawals',
+    'all_settings' => 'All settings',
     'dashboard' => 'Dashboard',
     'verification' => 'Verification',
     'subscription' => 'Subscription',

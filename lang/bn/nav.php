@@ -30,6 +30,8 @@ return [
     ],
 
     'sections' => [
+        'partner_management' => 'পার্টনার ব্যবস্থাপনা',
+        'partner_finance' => 'পার্টনার অর্থ',
         'access' => 'প্রবেশাধিকার',
         'catalogue' => 'ক্যাটালগ',
         'inventory' => 'ইনভেন্টরি',
@@ -44,6 +46,10 @@ return [
         'shipments_delivery' => 'শিপমেন্ট ও ডেলিভারি',
     ],
 
+    'partners' => 'পার্টনার',
+    'wallets_short' => 'ওয়ালেট',
+    'withdrawals' => 'উইথড্র',
+    'all_settings' => 'সব সেটিংস',
     'dashboard' => 'ড্যাশবোর্ড',
     'verification' => 'যাচাইকরণ',
     'subscription' => 'সাবস্ক্রিপশন',
