@@ -192,6 +192,8 @@ class BusinessOrderIndex
             ->selectRaw("o.customer->>'name' as customer_name, o.customer->>'mobile' as customer_phone")
             ->addSelect(['o.total', 'o.currency_code'])
             ->selectRaw("{$paymentState} as payment_state")
+            // How it is paid: at the door, online through Banij, or on the Partner's own gateway.
+            ->selectRaw("CASE WHEN p.id IS NULL THEN NULL WHEN p.gateway IS NULL THEN 'cod' WHEN p.gateway_ownership = 'partner' THEN 'partner_gateway' ELSE 'online' END as payment_method")
             ->addSelect(['o.status', 'o.fulfillment_status', 'o.delivery_status', 'o.placed_at'])
             // What the list shows and filters by: the order's stage (D50).
             ->selectRaw('o.stage as stage_key');
@@ -206,6 +208,8 @@ class BusinessOrderIndex
             ->selectRaw("o.customer->>'name' as customer_name, o.customer->>'mobile' as customer_phone")
             ->addSelect(['o.total', 'o.currency_code'])
             ->selectRaw("{$paymentState} as payment_state")
+            // A wholesale order is paid from the wallet or online.
+            ->selectRaw("CASE WHEN p.id IS NULL THEN NULL WHEN p.gateway IS NULL THEN 'wallet' ELSE 'online' END as payment_method")
             ->addSelect(['o.status', 'o.fulfillment_status', 'o.delivery_status', 'o.placed_at'])
             // What the list shows and filters by: the order's stage (D50).
             ->selectRaw('o.stage as stage_key');
@@ -220,6 +224,7 @@ class BusinessOrderIndex
             ->selectRaw("eo.customer->>'name' as customer_name, eo.customer->>'phone' as customer_phone")
             ->addSelect(['eo.total', 'eo.currency_code'])
             ->selectRaw('eo.payment_status as payment_state')
+            ->selectRaw('NULL as payment_method')
             ->selectRaw('eo.source_status as status, NULL as fulfillment_status, NULL as delivery_status')
             ->addSelect('eo.placed_at')
             // An external store's order keeps the store's own status words.
@@ -252,6 +257,7 @@ class BusinessOrderIndex
             'payment_state' => $row->payment_state === null ? null : (string) $row->payment_state,
             'payment_label' => $row->payment_state === null ? null : $this->paymentLabel((string) $row->payment_state),
             'payment_tone' => $this->paymentTone($row->payment_state === null ? null : (string) $row->payment_state),
+            'payment_method' => $row->payment_method === null ? null : (string) $row->payment_method,
             'status' => $status,
             // What the list says: the stage of an order of Banij's (D50), an external store's own status.
             'stage' => $kind === 'external' ? null : (string) $row->stage_key,

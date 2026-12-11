@@ -7,7 +7,7 @@
     Top to bottom: the shop (logo and name) and the courier's logo; the
     customer; the consignment barcode, the courier's ids (as many boxes as the
     courier has numbers) and a QR code of the order id; the product codes
-    (never titles); what is collected; "Managed by" Banij.
+    (never titles); what is collected; "Powered by" Banij.
 
     @var \App\Domain\Courier\Enums\ShipmentLabelSize $size
     @var list<array<string, mixed>> $labels
@@ -442,7 +442,7 @@
                 <span class="payment__amount">{{ $label['payment']['amount'] }}</span>
             </div>
 
-            {{-- 6. Managed by Banij; Banij's own label is already headed by Banij. --}}
+            {{-- 6. Powered by Banij; Banij's own label is already headed by Banij. --}}
             <footer class="footer" data-field="footer">
                 @unless ($label['banij_branded'])
                     <span class="footer__brand" data-field="managed-by">{{ __('shipping_label.managed_by') }}@if ($label['managed_by_logo']) <img class="footer__logo mono-img" src="{{ $label['managed_by_logo'] }}" alt="{{ config('app.name') }}">@else {{ config('app.name') }}@endif</span>

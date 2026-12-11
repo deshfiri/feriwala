@@ -833,6 +833,7 @@ return [
             'cod_pending' => 'Payment pending (cash on delivery)',
         ],
         'payment_methods' => [
+            'wallet' => 'Wallet',
             'online' => 'Online payment',
             'cod' => 'Cash on delivery',
             'partner_gateway' => "Partner's own gateway",

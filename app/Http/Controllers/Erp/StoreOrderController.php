@@ -37,6 +37,8 @@ use App\Domain\Order\Queries\ReturnEligibility;
 use App\Domain\Order\Queries\StorefrontProfitSummary;
 use App\Domain\Order\Queries\StoreOrderIndex;
 use App\Domain\Order\Queries\StoreOrderTimeline;
+use App\Domain\Risk\Queries\CustomerSuccessRates;
+use App\Domain\Risk\RiskSettings;
 use App\Domain\Website\Models\Website;
 use App\Domain\Website\Models\WebsiteProduct;
 use App\Http\Controllers\Controller;
@@ -86,14 +88,21 @@ class StoreOrderController extends Controller
         protected AddressDirectory $directory,
     ) {}
 
-    public function index(Request $request): Response
+    public function index(Request $request, CustomerSuccessRates $successRates, RiskSettings $risk): Response
     {
         $account = $this->businessAccountFor($request);
 
         $orders = $this->index->query($request, $account->id)
             ->paginate(StoreOrderIndex::PER_PAGE)
-            ->withQueryString()
-            ->through(fn (Order $order) => $this->index->row($order, forStaff: false));
+            ->withQueryString();
+
+        // The customer's courier record, like the admin list, while staff let Partners see it (D47).
+        $rates = $risk->on('partner_history') ? $successRates->for($orders->getCollection()) : [];
+
+        $orders->through(fn (Order $order) => [
+            ...$this->index->row($order, forStaff: false),
+            'success_rate' => $rates[$order->id] ?? null,
+        ]);
 
         return Inertia::render('store-orders/index', [
             'orders' => $orders,

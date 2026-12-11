@@ -1,6 +1,15 @@
-import { Form, Head } from '@inertiajs/react';
-import { Mail, MessageSquareText } from 'lucide-react';
-import { useState } from 'react';
+import { Form, Head, Link } from '@inertiajs/react';
+import {
+    ArrowRightLeft,
+    ArrowUpRight,
+    Flag,
+    Lock,
+    Mail,
+    MessageSquare,
+    MessageSquareText,
+    UserCheck,
+} from 'lucide-react';
+import { useState, type ReactNode } from 'react';
 import DetailList, { DetailItem } from '@/components/detail-list';
 import InputError from '@/components/input-error';
 import NativeSelect from '@/components/forms/native-select';
@@ -10,12 +19,18 @@ import PageContainer from '@/components/page-container';
 import PageHeader from '@/components/page-header';
 import SectionCard from '@/components/section-card';
 import StatusPill from '@/components/status-pill';
+import PartnerCard, {
+    PartnerTickets,
+    type SupportPartner,
+} from '@/components/support/partner-card';
 import ReplyForm from '@/components/support/reply-form';
+import { PersonAvatar, useAgo } from '@/components/support/support-ui';
 import TicketConversation from '@/components/support/ticket-conversation';
 import { Button } from '@/components/ui/button';
 import { Label } from '@/components/ui/label';
 import { Spinner } from '@/components/ui/spinner';
 import { useTranslation } from '@/hooks/use-translation';
+import { cn } from '@/lib/utils';
 import SupportTicketController from '@/actions/App/Http/Controllers/Admin/SupportTicketController';
 import { index } from '@/routes/admin/support';
 import type { StatusTone } from '@/lib/status';
@@ -27,19 +42,23 @@ import type {
     SupportTicketSummary,
 } from '@/types/support';
 
+type Ticket = SupportTicketSummary & {
+    priority: string;
+    priority_label: string;
+    priority_tone: StatusTone;
+    department: { id: string; name: string } | null;
+    assignee_id: string | null;
+    partner: { id: string; name: string };
+    opened_by: { name: string; email: string };
+    first_response_at: string | null;
+    transitions: SupportOption[];
+    feedback: { cycle: number; rating: number; comment: string | null }[];
+};
+
 type Props = {
-    ticket: SupportTicketSummary & {
-        priority: string;
-        priority_label: string;
-        priority_tone: StatusTone;
-        department: { id: string; name: string } | null;
-        assignee_id: string | null;
-        partner: { id: string; name: string };
-        opened_by: { name: string; email: string };
-        first_response_at: string | null;
-        transitions: SupportOption[];
-        feedback: { cycle: number; rating: number; comment: string | null }[];
-    };
+    ticket: Ticket;
+    partner: SupportPartner;
+    me: string;
     messages: SupportMessage[];
     history: SupportHistoryEntry[];
     older_messages: number;
@@ -48,7 +67,7 @@ type Props = {
         departments: SupportOption[];
         agents: SupportOption[];
     };
-    can: { reply: boolean; edit: boolean; assign: boolean };
+    can: { reply: boolean; edit: boolean; assign: boolean; transfer: boolean };
     limits: SupportLimits;
     deliveries: Delivery[];
 };
@@ -70,11 +89,15 @@ type Delivery = {
 };
 
 /**
- * One ticket for Banij staff: the whole conversation including internal
- * notes, and beside it the controls to answer, move, route and prioritise it.
+ * One ticket for Banij staff: the conversation (internal notes included) and
+ * the reply box on the left; beside it the partner who raised it, with a way
+ * straight into their account, and the controls to move, hand on and
+ * prioritise the ticket.
  */
 export default function AdminSupportShow({
     ticket,
+    partner,
+    me,
     messages,
     history,
     older_messages,
@@ -84,6 +107,7 @@ export default function AdminSupportShow({
     deliveries,
 }: Props) {
     const { t, locale } = useTranslation();
+    const ago = useAgo();
     const [internal, setInternal] = useState(false);
     const [nextStatus, setNextStatus] = useState('');
 
@@ -94,6 +118,13 @@ export default function AdminSupportShow({
                   timeStyle: 'short',
               })
             : '—';
+
+    // "Take it": a supervisor takes any ticket, an agent one still unclaimed.
+    const canTake =
+        can.transfer &&
+        can.reply &&
+        ticket.assignee_id !== me &&
+        (can.assign || ticket.assignee_id === null);
 
     return (
         <>
@@ -116,12 +147,52 @@ export default function AdminSupportShow({
                                 tone={ticket.priority_tone}
                                 label={ticket.priority_label}
                             />
+                            <span
+                                className="text-muted-foreground text-xs"
+                                title={when(ticket.created_at)}
+                            >
+                                {t('support.opened_ago', {
+                                    when: ago(ticket.created_at),
+                                })}
+                            </span>
                         </>
+                    }
+                    actions={
+                        canTake && (
+                            <Form
+                                {...SupportTicketController.assign.form(
+                                    ticket.id,
+                                )}
+                                options={{ preserveScroll: true }}
+                            >
+                                {({ processing }) => (
+                                    <>
+                                        <input
+                                            type="hidden"
+                                            name="assigned_to"
+                                            value={me}
+                                        />
+                                        <Button
+                                            type="submit"
+                                            variant="outline"
+                                            disabled={processing}
+                                        >
+                                            {processing ? (
+                                                <Spinner />
+                                            ) : (
+                                                <UserCheck />
+                                            )}
+                                            {t('support.assignment.take')}
+                                        </Button>
+                                    </>
+                                )}
+                            </Form>
+                        )
                     }
                 />
 
-                <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_20rem]">
-                    <div className="grid content-start gap-6">
+                <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_22rem] xl:grid-cols-[minmax(0,1fr)_24rem]">
+                    <div className="grid min-w-0 content-start gap-6">
                         {ticket.resolution_summary && ticket.resolved_at && (
                             <Notice
                                 tone="success"
@@ -133,7 +204,12 @@ export default function AdminSupportShow({
                             </Notice>
                         )}
 
-                        <SectionCard title={t('support.conversation')}>
+                        <SectionCard
+                            title={t('support.conversation')}
+                            description={t('support.message_count', {
+                                count: String(messages.length),
+                            })}
+                        >
                             <TicketConversation
                                 messages={messages}
                                 history={history}
@@ -144,17 +220,37 @@ export default function AdminSupportShow({
 
                         {can.reply && (
                             <SectionCard
-                                title={
-                                    internal
-                                        ? t('support.internal_note')
-                                        : t('support.reply')
-                                }
-                                description={
-                                    internal
-                                        ? t('support.internal_help')
-                                        : t('support.public_help')
-                                }
+                                className={cn(
+                                    internal &&
+                                        'border-warning/40 bg-warning-subtle/30',
+                                )}
                             >
+                                <div
+                                    role="tablist"
+                                    aria-label={t('support.reply')}
+                                    className="bg-muted mb-4 inline-flex rounded-lg p-1"
+                                >
+                                    <ComposerTab
+                                        active={!internal}
+                                        onSelect={() => setInternal(false)}
+                                        icon={<MessageSquare />}
+                                        label={t('support.reply_to_partner')}
+                                    />
+                                    <ComposerTab
+                                        active={internal}
+                                        onSelect={() => {
+                                            setInternal(true);
+                                            setNextStatus('');
+                                        }}
+                                        icon={<Lock />}
+                                        label={t('support.internal_note')}
+                                    />
+                                </div>
+                                <p className="text-muted-foreground mb-3 text-xs">
+                                    {internal
+                                        ? t('support.internal_help')
+                                        : t('support.public_help')}
+                                </p>
                                 <ReplyForm
                                     form={SupportTicketController.reply.form(
                                         ticket.id,
@@ -171,30 +267,17 @@ export default function AdminSupportShow({
                                             : t('support.send')
                                     }
                                     extra={
-                                        <div className="flex flex-wrap items-center gap-4">
-                                            <label className="flex items-center gap-2 text-sm">
-                                                <input
-                                                    type="hidden"
-                                                    name="internal"
-                                                    value={internal ? '1' : '0'}
-                                                />
-                                                <input
-                                                    type="checkbox"
-                                                    checked={internal}
-                                                    onChange={(event) => {
-                                                        setInternal(
-                                                            event.target
-                                                                .checked,
-                                                        );
-                                                        setNextStatus('');
-                                                    }}
-                                                    className="accent-brand"
-                                                />
-                                                {t('support.internal_toggle')}
-                                            </label>
+                                        <>
+                                            <input
+                                                type="hidden"
+                                                name="internal"
+                                                value={internal ? '1' : '0'}
+                                            />
                                             {!internal && can.edit && (
-                                                <label className="flex items-center gap-2 text-sm">
-                                                    {t('support.then')}
+                                                <label className="flex flex-wrap items-center gap-2 text-sm">
+                                                    <span className="text-muted-foreground">
+                                                        {t('support.then')}
+                                                    </span>
                                                     <NativeSelect
                                                         size="sm"
                                                         name="then"
@@ -205,7 +288,7 @@ export default function AdminSupportShow({
                                                                     .value,
                                                             )
                                                         }
-                                                        className="w-48"
+                                                        className="w-52"
                                                     >
                                                         <option value="">
                                                             {t(
@@ -230,102 +313,65 @@ export default function AdminSupportShow({
                                                     </NativeSelect>
                                                 </label>
                                             )}
-                                        </div>
+                                        </>
                                     }
                                 />
                             </SectionCard>
                         )}
 
-                        <SectionCard
-                            title={t('support.deliveries.title')}
-                            description={t('support.deliveries.help')}
-                            contentClassName="p-0"
-                        >
-                            {deliveries.length === 0 ? (
-                                <p className="text-muted-foreground px-5 py-4 text-sm">
-                                    {t('support.deliveries.empty')}
-                                </p>
-                            ) : (
-                                <ul className="divide-y">
-                                    {deliveries.map((delivery) => (
-                                        <li
-                                            key={delivery.id}
-                                            className="flex items-start gap-3 px-5 py-3"
-                                        >
-                                            <span
-                                                className="text-muted-foreground mt-0.5"
-                                                title={delivery.channel_label}
-                                            >
-                                                {delivery.channel === 'mail' ? (
-                                                    <Mail
-                                                        className="size-4"
-                                                        aria-label={
-                                                            delivery.channel_label
-                                                        }
-                                                    />
-                                                ) : (
-                                                    <MessageSquareText
-                                                        className="size-4"
-                                                        aria-label={
-                                                            delivery.channel_label
-                                                        }
-                                                    />
-                                                )}
-                                            </span>
-                                            <div className="grid min-w-0 flex-1 gap-0.5">
-                                                <p className="text-sm font-medium">
-                                                    {delivery.kind}
-                                                    <span className="text-muted-foreground font-normal">
-                                                        {' · '}
-                                                        {delivery.recipient_name ??
-                                                            '—'}
-                                                    </span>
-                                                </p>
-                                                <p className="text-muted-foreground truncate text-xs">
-                                                    {[
-                                                        delivery.recipient,
-                                                        when(delivery.at),
-                                                        delivery.agent,
-                                                        delivery.attempts > 1
-                                                            ? t(
-                                                                  'support.deliveries.attempts_n',
-                                                                  {
-                                                                      count: delivery.attempts,
-                                                                  },
-                                                              )
-                                                            : null,
-                                                    ]
-                                                        .filter(Boolean)
-                                                        .join(' · ')}
-                                                </p>
-                                                {delivery.error && (
-                                                    <p className="text-destructive text-xs">
-                                                        {delivery.error}
-                                                    </p>
-                                                )}
-                                            </div>
-                                            <StatusPill
-                                                tone={delivery.tone}
-                                                label={delivery.status_label}
-                                            />
-                                        </li>
-                                    ))}
-                                </ul>
-                            )}
-                        </SectionCard>
+                        <Deliveries deliveries={deliveries} when={when} />
                     </div>
 
-                    <aside className="grid content-start gap-6">
+                    <aside className="grid min-w-0 content-start gap-6">
+                        <PartnerCard partner={partner} />
+
+                        {(can.edit || can.transfer) && (
+                            <SectionCard title={t('support.manage')}>
+                                <div className="grid gap-5">
+                                    {can.edit &&
+                                        ticket.transitions.length > 0 && (
+                                            <StatusForm ticket={ticket} />
+                                        )}
+                                    {can.edit && (
+                                        <PriorityForm
+                                            ticket={ticket}
+                                            priorities={options.priorities}
+                                        />
+                                    )}
+                                    {can.transfer && (
+                                        <AssignmentForm
+                                            ticket={ticket}
+                                            options={options}
+                                            supervisor={can.assign}
+                                        />
+                                    )}
+                                </div>
+                            </SectionCard>
+                        )}
+
                         <SectionCard title={t('support.details')}>
                             <DetailList columns={1}>
-                                <DetailItem label={t('support.partner')}>
-                                    {ticket.partner.name}
+                                <DetailItem label={t('support.columns.agent')}>
+                                    {ticket.assignee ? (
+                                        <span className="inline-flex items-center gap-2">
+                                            <PersonAvatar
+                                                name={ticket.assignee}
+                                                staff
+                                                size="sm"
+                                            />
+                                            {ticket.assignee}
+                                        </span>
+                                    ) : (
+                                        <span className="text-muted-foreground">
+                                            {t('support.unassigned')}
+                                        </span>
+                                    )}
                                 </DetailItem>
-                                <DetailItem label={t('support.opened_by')}>
-                                    {ticket.opened_by.name}
-                                    <div className="text-muted-foreground text-xs">
-                                        {ticket.opened_by.email}
-                                    </div>
+                                <DetailItem
+                                    label={t('support.fields.department')}
+                                >
+                                    {ticket.department?.name ??
+                                        t('support.no_department')}
                                 </DetailItem>
                                 <DetailItem
                                     label={t('support.fields.category')}
@@ -345,9 +391,28 @@ export default function AdminSupportShow({
                                             `support.related.${ticket.related.kind}`,
                                         )}
                                     >
-                                        {ticket.related.label}
+                                        {partner.related_url ? (
+                                            <Link
+                                                href={partner.related_url}
+                                                className="text-brand inline-flex items-center gap-1 font-medium underline-offset-4 hover:underline"
+                                            >
+                                                {ticket.related.label}
+                                                <ArrowUpRight
+                                                    className="size-3.5"
+                                                    aria-hidden
+                                                />
+                                            </Link>
+                                        ) : (
+                                            ticket.related.label
+                                        )}
                                     </DetailItem>
                                 )}
+                                <DetailItem label={t('support.opened_by')}>
+                                    {ticket.opened_by.name}
+                                    <div className="text-muted-foreground text-xs">
+                                        {ticket.opened_by.email}
+                                    </div>
+                                </DetailItem>
                                 <DetailItem
                                     label={t('support.columns.created')}
                                 >
@@ -361,159 +426,7 @@ export default function AdminSupportShow({
                             </DetailList>
                         </SectionCard>
 
-                        {can.edit && ticket.transitions.length > 0 && (
-                            <StatusPanel ticket={ticket} />
-                        )}
-
-                        {can.assign && (
-                            <SectionCard title={t('support.routing')}>
-                                <Form
-                                    {...SupportTicketController.assign.form(
-                                        ticket.id,
-                                    )}
-                                    options={{ preserveScroll: true }}
-                                    className="grid gap-3"
-                                >
-                                    {({ errors, processing }) => (
-                                        <>
-                                            <div className="grid gap-1">
-                                                <Label htmlFor="route-department">
-                                                    {t(
-                                                        'support.fields.department',
-                                                    )}
-                                                </Label>
-                                                <NativeSelect
-                                                    id="route-department"
-                                                    name="department"
-                                                    defaultValue={
-                                                        ticket.department?.id ??
-                                                        ''
-                                                    }
-                                                >
-                                                    <option value="">
-                                                        {t(
-                                                            'support.no_department',
-                                                        )}
-                                                    </option>
-                                                    {options.departments.map(
-                                                        (item) => (
-                                                            <option
-                                                                key={item.value}
-                                                                value={
-                                                                    item.value
-                                                                }
-                                                            >
-                                                                {item.label}
-                                                            </option>
-                                                        ),
-                                                    )}
-                                                </NativeSelect>
-                                                <InputError
-                                                    message={errors.department}
-                                                />
-                                            </div>
-                                            <div className="grid gap-1">
-                                                <Label htmlFor="route-agent">
-                                                    {t('support.columns.agent')}
-                                                </Label>
-                                                <NativeSelect
-                                                    id="route-agent"
-                                                    name="assigned_to"
-                                                    defaultValue={
-                                                        ticket.assignee_id ?? ''
-                                                    }
-                                                >
-                                                    <option value="">
-                                                        {t(
-                                                            'support.unassigned',
-                                                        )}
-                                                    </option>
-                                                    {options.agents.map(
-                                                        (item) => (
-                                                            <option
-                                                                key={item.value}
-                                                                value={
-                                                                    item.value
-                                                                }
-                                                            >
-                                                                {item.label}
-                                                            </option>
-                                                        ),
-                                                    )}
-                                                </NativeSelect>
-                                                <InputError
-                                                    message={errors.assigned_to}
-                                                />
-                                            </div>
-                                            <Textarea
-                                                name="reason"
-                                                rows={2}
-                                                maxLength={1000}
-                                                placeholder={t(
-                                                    'support.reason_optional',
-                                                )}
-                                            />
-                                            <Button
-                                                type="submit"
-                                                variant="outline"
-                                                disabled={processing}
-                                                className="w-fit"
-                                            >
-                                                {processing && <Spinner />}
-                                                {t('support.save_routing')}
-                                            </Button>
-                                        </>
-                                    )}
-                                </Form>
-                            </SectionCard>
-                        )}
-
-                        {can.edit && (
-                            <SectionCard title={t('support.fields.priority')}>
-                                <Form
-                                    {...SupportTicketController.priority.form(
-                                        ticket.id,
-                                    )}
-                                    options={{ preserveScroll: true }}
-                                    className="grid gap-3"
-                                >
-                                    {({ errors, processing }) => (
-                                        <>
-                                            <NativeSelect
-                                                name="priority"
-                                                aria-label={t(
-                                                    'support.fields.priority',
-                                                )}
-                                                defaultValue={ticket.priority}
-                                            >
-                                                {options.priorities.map(
-                                                    (item) => (
-                                                        <option
-                                                            key={item.value}
-                                                            value={item.value}
-                                                        >
-                                                            {item.label}
-                                                        </option>
-                                                    ),
-                                                )}
-                                            </NativeSelect>
-                                            <InputError
-                                                message={errors.priority}
-                                            />
-                                            <Button
-                                                type="submit"
-                                                variant="outline"
-                                                disabled={processing}
-                                                className="w-fit"
-                                            >
-                                                {processing && <Spinner />}
-                                                {t('support.save_priority')}
-                                            </Button>
-                                        </>
-                                    )}
-                                </Form>
-                            </SectionCard>
-                        )}
+                        <PartnerTickets partner={partner} />
 
                         {ticket.feedback.length > 0 && (
                             <SectionCard title={t('support.partner_rating')}>
@@ -542,24 +455,69 @@ export default function AdminSupportShow({
     );
 }
 
-function StatusPanel({ ticket }: { ticket: Props['ticket'] }) {
+function ComposerTab({
+    active,
+    onSelect,
+    icon,
+    label,
+}: {
+    active: boolean;
+    onSelect: () => void;
+    icon: ReactNode;
+    label: string;
+}) {
+    return (
+        <button
+            type="button"
+            role="tab"
+            aria-selected={active}
+            onClick={onSelect}
+            className={cn(
+                'inline-flex items-center gap-2 rounded-md px-3 py-1.5 text-sm font-medium transition-colors [&_svg]:size-4',
+                active
+                    ? 'bg-background text-foreground shadow-sm'
+                    : 'text-muted-foreground hover:text-foreground',
+            )}
+        >
+            {icon}
+            {label}
+        </button>
+    );
+}
+
+/** A small heading inside the "Manage ticket" card. */
+function Part({ icon, title }: { icon: ReactNode; title: string }) {
+    return (
+        <h3 className="text-muted-foreground flex items-center gap-1.5 text-xs font-medium tracking-wide uppercase [&_svg]:size-3.5">
+            {icon}
+            {title}
+        </h3>
+    );
+}
+
+function StatusForm({ ticket }: { ticket: Ticket }) {
     const { t } = useTranslation();
     const [status, setStatus] = useState(ticket.transitions[0]?.value ?? '');
 
     return (
-        <SectionCard title={t('support.change_status')}>
-            <Form
-                {...SupportTicketController.status.form(ticket.id)}
-                options={{ preserveScroll: true }}
-                className="grid gap-3"
-            >
-                {({ errors, processing }) => (
-                    <>
+        <Form
+            {...SupportTicketController.status.form(ticket.id)}
+            options={{ preserveScroll: true }}
+            className="grid gap-2"
+        >
+            {({ errors, processing }) => (
+                <>
+                    <Part
+                        icon={<MessageSquareText />}
+                        title={t('support.change_status')}
+                    />
+                    <div className="flex gap-2">
                         <NativeSelect
                             name="status"
                             aria-label={t('support.columns.status')}
                             value={status}
                             onChange={(event) => setStatus(event.target.value)}
+                            className="flex-1"
                         >
                             {ticket.transitions.map((item) => (
                                 <option key={item.value} value={item.value}>
@@ -567,42 +525,301 @@ function StatusPanel({ ticket }: { ticket: Props['ticket'] }) {
                                 </option>
                             ))}
                         </NativeSelect>
-                        <InputError message={errors.status} />
-                        {status === 'resolved' && (
-                            <div className="grid gap-1">
-                                <Label htmlFor="resolution-summary">
-                                    {t('support.resolution')}
-                                </Label>
-                                <Textarea
-                                    id="resolution-summary"
-                                    name="resolution_summary"
-                                    rows={3}
-                                    maxLength={5000}
-                                    required
-                                />
-                                <InputError
-                                    message={errors.resolution_summary}
-                                />
-                            </div>
-                        )}
-                        <Textarea
-                            name="reason"
-                            rows={2}
-                            maxLength={1000}
-                            placeholder={t('support.reason_optional')}
-                        />
                         <Button
                             type="submit"
                             variant="outline"
                             disabled={processing || status === ''}
-                            className="w-fit"
                         >
                             {processing && <Spinner />}
-                            {t('support.save_status')}
+                            {t('support.save')}
                         </Button>
-                    </>
+                    </div>
+                    <InputError message={errors.status} />
+                    {status === 'resolved' && (
+                        <div className="grid gap-1">
+                            <Label htmlFor="resolution-summary">
+                                {t('support.resolution')}
+                            </Label>
+                            <Textarea
+                                id="resolution-summary"
+                                name="resolution_summary"
+                                rows={3}
+                                maxLength={5000}
+                                required
+                            />
+                            <InputError message={errors.resolution_summary} />
+                        </div>
+                    )}
+                    <Textarea
+                        name="reason"
+                        rows={1}
+                        maxLength={1000}
+                        placeholder={t('support.reason_optional')}
+                    />
+                </>
+            )}
+        </Form>
+    );
+}
+
+function PriorityForm({
+    ticket,
+    priorities,
+}: {
+    ticket: Ticket;
+    priorities: SupportOption[];
+}) {
+    const { t } = useTranslation();
+
+    return (
+        <Form
+            {...SupportTicketController.priority.form(ticket.id)}
+            options={{ preserveScroll: true }}
+            className="grid gap-2 border-t pt-5"
+        >
+            {({ errors, processing }) => (
+                <>
+                    <Part
+                        icon={<Flag />}
+                        title={t('support.fields.priority')}
+                    />
+                    <div className="flex gap-2">
+                        <NativeSelect
+                            name="priority"
+                            aria-label={t('support.fields.priority')}
+                            defaultValue={ticket.priority}
+                            className="flex-1"
+                        >
+                            {priorities.map((item) => (
+                                <option key={item.value} value={item.value}>
+                                    {item.label}
+                                </option>
+                            ))}
+                        </NativeSelect>
+                        <Button
+                            type="submit"
+                            variant="outline"
+                            disabled={processing}
+                        >
+                            {processing && <Spinner />}
+                            {t('support.save')}
+                        </Button>
+                    </div>
+                    <InputError message={errors.priority} />
+                </>
+            )}
+        </Form>
+    );
+}
+
+/**
+ * Who has the ticket. A supervisor routes it anywhere or back to the queue; an
+ * agent hands their own on to a colleague or another department, where the
+ * least busy agent picks it up when no one is named.
+ */
+function AssignmentForm({
+    ticket,
+    options,
+    supervisor,
+}: {
+    ticket: Ticket;
+    options: Props['options'];
+    supervisor: boolean;
+}) {
+    const { t } = useTranslation();
+    const agents = supervisor
+        ? options.agents
+        : options.agents.filter((agent) => agent.answers !== false);
+
+    const agentLabel = (agent: SupportOption) =>
+        [
+            agent.label,
+            t('support.assignment.open_count', {
+                count: String(agent.load ?? 0),
+            }),
+            agent.away ? t('support.assignment.away') : null,
+        ]
+            .filter(Boolean)
+            .join(' · ');
+
+    return (
+        <Form
+            {...SupportTicketController.assign.form(ticket.id)}
+            options={{ preserveScroll: true }}
+            className="grid gap-2 border-t pt-5"
+        >
+            {({ errors, processing }) => (
+                <>
+                    <Part
+                        icon={<ArrowRightLeft />}
+                        title={
+                            supervisor
+                                ? t('support.assignment.title')
+                                : t('support.assignment.transfer_title')
+                        }
+                    />
+                    <div className="grid gap-1">
+                        <Label htmlFor="route-department" className="text-xs">
+                            {t('support.fields.department')}
+                        </Label>
+                        <NativeSelect
+                            id="route-department"
+                            name="department"
+                            defaultValue={ticket.department?.id ?? ''}
+                        >
+                            <option value="">
+                                {t('support.no_department')}
+                            </option>
+                            {options.departments.map((item) => (
+                                <option key={item.value} value={item.value}>
+                                    {item.label}
+                                </option>
+                            ))}
+                        </NativeSelect>
+                        <InputError message={errors.department} />
+                    </div>
+                    <div className="grid gap-1">
+                        <Label htmlFor="route-agent" className="text-xs">
+                            {t('support.columns.agent')}
+                        </Label>
+                        <NativeSelect
+                            id="route-agent"
+                            name="assigned_to"
+                            defaultValue={ticket.assignee_id ?? ''}
+                        >
+                            <option value="">
+                                {supervisor
+                                    ? t('support.unassigned')
+                                    : t('support.assignment.least_busy')}
+                            </option>
+                            {agents.map((item) => (
+                                <option key={item.value} value={item.value}>
+                                    {agentLabel(item)}
+                                </option>
+                            ))}
+                        </NativeSelect>
+                        <InputError message={errors.assigned_to} />
+                    </div>
+                    <Textarea
+                        name="reason"
+                        rows={1}
+                        maxLength={1000}
+                        placeholder={t('support.reason_optional')}
+                    />
+                    <Button
+                        type="submit"
+                        variant="outline"
+                        disabled={processing}
+                        className="w-fit"
+                    >
+                        {processing ? <Spinner /> : <ArrowRightLeft />}
+                        {supervisor
+                            ? t('support.save_routing')
+                            : t('support.assignment.transfer')}
+                    </Button>
+                </>
+            )}
+        </Form>
+    );
+}
+
+/** Every email and text this ticket sent the partner side, folded away until wanted. */
+function Deliveries({
+    deliveries,
+    when,
+}: {
+    deliveries: Delivery[];
+    when: (iso: string | null) => string;
+}) {
+    const { t } = useTranslation();
+
+    return (
+        <SectionCard contentClassName="p-0">
+            <details className="group">
+                <summary className="flex cursor-pointer list-none items-center justify-between gap-3 px-5 py-4">
+                    <span className="grid gap-0.5">
+                        <span className="font-semibold">
+                            {t('support.deliveries.title')}
+                        </span>
+                        <span className="text-muted-foreground text-xs">
+                            {t('support.deliveries.help')}
+                        </span>
+                    </span>
+                    <span className="text-muted-foreground inline-flex items-center gap-2 text-xs">
+                        {deliveries.length}
+                        <ArrowUpRight
+                            className="size-4 rotate-90 transition-transform group-open:-rotate-90"
+                            aria-hidden
+                        />
+                    </span>
+                </summary>
+                {deliveries.length === 0 ? (
+                    <p className="text-muted-foreground border-t px-5 py-4 text-sm">
+                        {t('support.deliveries.empty')}
+                    </p>
+                ) : (
+                    <ul className="divide-y border-t">
+                        {deliveries.map((delivery) => (
+                            <li
+                                key={delivery.id}
+                                className="flex items-start gap-3 px-5 py-3"
+                            >
+                                <span
+                                    className="text-muted-foreground mt-0.5"
+                                    title={delivery.channel_label}
+                                >
+                                    {delivery.channel === 'mail' ? (
+                                        <Mail
+                                            className="size-4"
+                                            aria-label={delivery.channel_label}
+                                        />
+                                    ) : (
+                                        <MessageSquareText
+                                            className="size-4"
+                                            aria-label={delivery.channel_label}
+                                        />
+                                    )}
+                                </span>
+                                <div className="grid min-w-0 flex-1 gap-0.5">
+                                    <p className="text-sm font-medium">
+                                        {delivery.kind}
+                                        <span className="text-muted-foreground font-normal">
+                                            {' · '}
+                                            {delivery.recipient_name ?? '—'}
+                                        </span>
+                                    </p>
+                                    <p className="text-muted-foreground truncate text-xs">
+                                        {[
+                                            delivery.recipient,
+                                            when(delivery.at),
+                                            delivery.agent,
+                                            delivery.attempts > 1
+                                                ? t(
+                                                      'support.deliveries.attempts_n',
+                                                      {
+                                                          count: delivery.attempts,
+                                                      },
+                                                  )
+                                                : null,
+                                        ]
+                                            .filter(Boolean)
+                                            .join(' · ')}
+                                    </p>
+                                    {delivery.error && (
+                                        <p className="text-destructive text-xs">
+                                            {delivery.error}
+                                        </p>
+                                    )}
+                                </div>
+                                <StatusPill
+                                    tone={delivery.tone}
+                                    label={delivery.status_label}
+                                />
+                            </li>
+                        ))}
+                    </ul>
                 )}
-            </Form>
+            </details>
         </SectionCard>
     );
 }

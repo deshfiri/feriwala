@@ -6,6 +6,9 @@ import DataTable from '@/components/data-table/data-table';
 import MoneyAmount from '@/components/money-amount';
 import PartnerOrderQuickView from '@/components/orders/partner-order-quick-view';
 import EmptyState from '@/components/states/empty-state';
+import PaymentCell from '@/components/orders/payment-cell';
+import SuccessRateCell from '@/components/orders/success-rate-cell';
+import type { SuccessRate } from '@/components/orders/success-rate-cell';
 import StatusPill from '@/components/status-pill';
 import { Button } from '@/components/ui/button';
 import { useTableQuery } from '@/hooks/use-table-query';
@@ -32,8 +35,27 @@ export type StoreOrderRow = {
     /** The one status a Partner reads: the order's step, then the courier's progress to the door. */
     progress: { value: string; label: string; tone: StatusTone };
     payment: string | null;
+    /** `cod`, `online` or `partner_gateway`; null before a payment exists. */
+    payment_method?: string | null;
+    /** The customer's courier record (D47); absent while customer history is off for Partners. */
+    success_rate?: SuccessRate;
     total: Money;
     placed_at: string;
+};
+
+/** How each payment status reads at a glance, in the colours the rest of Banij uses. */
+const PAYMENT_TONES: Record<string, StatusTone> = {
+    draft: 'neutral',
+    initiated: 'info',
+    pending: 'info',
+    paid: 'success',
+    failed: 'danger',
+    cancelled: 'neutral',
+    refunded: 'info',
+    partially_refunded: 'info',
+    reconciliation_required: 'warning',
+    awaiting: 'warning',
+    cod_pending: 'warning',
 };
 
 export type StoreOrderFilters = {
@@ -137,10 +159,6 @@ export default function StoreOrderList({
                     />
                 </>
             )}
-            <StatusPill
-                tone={row.payment === 'paid' ? 'success' : 'neutral'}
-                label={`${t('store_orders.payment')}: ${row.payment ? t(`orders.admin.payment_statuses.${row.payment}`) : '—'}`}
-            />
         </div>
     );
 
@@ -199,6 +217,33 @@ export default function StoreOrderList({
             cell: badges,
         },
         {
+            key: 'payment',
+            header: t('store_orders.payment'),
+            cell: (row) =>
+                row.payment ? (
+                    <PaymentCell
+                        tone={PAYMENT_TONES[row.payment] ?? 'neutral'}
+                        label={t(
+                            `orders.admin.payment_statuses.${row.payment}`,
+                        )}
+                        method={row.payment_method ?? null}
+                    />
+                ) : (
+                    <span className="text-muted-foreground text-sm">—</span>
+                ),
+        },
+        ...(forStaff
+            ? []
+            : [
+                  {
+                      key: 'success_rate',
+                      header: t('orders.admin.columns_extra.success_rate'),
+                      cell: (row: StoreOrderRow) => (
+                          <SuccessRateCell rate={row.success_rate} />
+                      ),
+                  },
+              ]),
+        {
             key: 'total',
             header: t('store_orders.columns.total'),
             align: 'end',
@@ -221,7 +266,8 @@ export default function StoreOrderList({
             align: 'end',
             cell: (row) => (
                 <div className="flex justify-end gap-1">
-                    {history(row)}
+                    {/* A Partner reads customer history inside the View drawer; staff have no drawer here. */}
+                    {forStaff && history(row)}
                     {/* The Partner's "View" drawer; staff have their own order screens. */}
                     {!forStaff && (
                         <Button

@@ -1,4 +1,15 @@
-import { FileText, Lock, Paperclip } from 'lucide-react';
+import {
+    ArrowRightLeft,
+    CircleDot,
+    FileText,
+    Flag,
+    History,
+    ImageIcon,
+    Lock,
+    UserCheck,
+    type LucideIcon,
+} from 'lucide-react';
+import { PersonAvatar, useAgo } from '@/components/support/support-ui';
 import { cn } from '@/lib/utils';
 import { useTranslation } from '@/hooks/use-translation';
 import type { SupportHistoryEntry, SupportMessage } from '@/types/support';
@@ -20,6 +31,7 @@ export default function TicketConversation({
     viewer: 'partner' | 'staff';
 }) {
     const { t, locale } = useTranslation();
+    const ago = useAgo();
 
     const when = (iso: string) =>
         new Date(iso).toLocaleString(locale, {
@@ -42,7 +54,7 @@ export default function TicketConversation({
     ].sort((a, b) => a.at.localeCompare(b.at));
 
     return (
-        <ol className="grid gap-4" aria-label={t('support.conversation')}>
+        <ol className="grid gap-5" aria-label={t('support.conversation')}>
             {olderMessages > 0 && (
                 <li className="text-muted-foreground text-center text-xs">
                     {t('support.older_messages', {
@@ -50,110 +62,162 @@ export default function TicketConversation({
                     })}
                 </li>
             )}
-            {items.map((item) =>
-                item.kind === 'history' ? (
+            {items.map((item) => {
+                if (item.kind === 'history') {
+                    const Icon = HISTORY_ICONS[item.entry.type] ?? History;
+
+                    return (
+                        <li
+                            key={`h-${item.index}`}
+                            className="flex items-center gap-3"
+                        >
+                            <span className="bg-border h-px flex-1" />
+                            <span className="text-muted-foreground bg-muted/60 inline-flex max-w-[80%] flex-wrap items-center justify-center gap-x-1.5 rounded-full px-3 py-1 text-center text-xs">
+                                <Icon
+                                    className="size-3.5 shrink-0"
+                                    aria-hidden
+                                />
+                                {historyLine(item.entry, viewer, t)}
+                                <span aria-hidden>·</span>
+                                <time dateTime={item.at} title={when(item.at)}>
+                                    {ago(item.at)}
+                                </time>
+                                {item.entry.reason && (
+                                    <span className="basis-full italic">
+                                        “{item.entry.reason}”
+                                    </span>
+                                )}
+                            </span>
+                            <span className="bg-border h-px flex-1" />
+                        </li>
+                    );
+                }
+
+                const message = item.message;
+                const own = ownSide(message, viewer);
+                const staff = message.from === 'staff';
+
+                return (
                     <li
-                        key={`h-${item.index}`}
-                        className="text-muted-foreground text-center text-xs"
-                    >
-                        {historyLine(item.entry, viewer, t)} ·{' '}
-                        <time dateTime={item.at}>{when(item.at)}</time>
-                        {item.entry.reason && (
-                            <div className="mt-0.5 italic">
-                                “{item.entry.reason}”
-                            </div>
-                        )}
-                    </li>
-                ) : (
-                    <li
-                        key={item.message.id}
+                        key={message.id}
                         className={cn(
-                            'flex',
-                            ownSide(item.message, viewer)
-                                ? 'justify-end'
-                                : 'justify-start',
+                            'flex items-end gap-2.5',
+                            own && 'flex-row-reverse',
                         )}
                     >
-                        <article
+                        <PersonAvatar
+                            name={message.author}
+                            staff={staff}
+                            className="mb-5"
+                        />
+                        <div
                             className={cn(
-                                'max-w-[85%] rounded-xl border px-4 py-3 text-sm shadow-xs',
-                                item.message.internal
-                                    ? 'border-warning/40 bg-warning-subtle'
-                                    : ownSide(item.message, viewer)
-                                      ? 'bg-brand-subtle border-brand/20'
-                                      : 'bg-card',
+                                'grid max-w-[85%] min-w-0 gap-1',
+                                own && 'justify-items-end',
                             )}
                         >
-                            <header className="mb-1 flex flex-wrap items-center gap-x-2 text-xs">
+                            <header
+                                className={cn(
+                                    'flex flex-wrap items-center gap-x-2 text-xs',
+                                    own && 'justify-end',
+                                )}
+                            >
                                 <span className="font-medium">
-                                    {item.message.from === 'staff' &&
-                                    viewer === 'partner'
-                                        ? t('support.banij_support', {
-                                              name: item.message.author,
-                                          })
-                                        : item.message.author}
+                                    {message.author}
                                 </span>
-                                <time
-                                    dateTime={item.message.created_at}
-                                    className="text-muted-foreground"
-                                >
-                                    {when(item.message.created_at)}
-                                </time>
-                                {item.message.internal && (
+                                {(staff || viewer === 'staff') && (
+                                    <span className="text-muted-foreground">
+                                        {staff
+                                            ? t('support.from_banij')
+                                            : t('support.from_partner')}
+                                    </span>
+                                )}
+                                {message.internal && (
                                     <span className="text-warning inline-flex items-center gap-1 font-medium">
                                         <Lock className="size-3" aria-hidden />
                                         {t('support.internal_note')}
                                     </span>
                                 )}
                             </header>
-                            {item.message.body !== '' && (
-                                <p className="break-words whitespace-pre-wrap">
-                                    {item.message.body}
-                                </p>
-                            )}
-                            {item.message.attachments.length > 0 && (
-                                <ul className="mt-2 grid gap-1">
-                                    {item.message.attachments.map((file) => (
-                                        <li key={file.id}>
-                                            <a
-                                                href={file.url}
-                                                target="_blank"
-                                                rel="noopener noreferrer"
-                                                className="inline-flex items-center gap-1.5 text-xs underline-offset-4 hover:underline"
-                                            >
-                                                {file.mime_type.startsWith(
-                                                    'image/',
-                                                ) ? (
-                                                    <Paperclip
-                                                        className="size-3.5"
-                                                        aria-hidden
-                                                    />
-                                                ) : (
-                                                    <FileText
-                                                        className="size-3.5"
-                                                        aria-hidden
-                                                    />
-                                                )}
-                                                {file.name}
-                                                <span className="text-muted-foreground">
-                                                    (
-                                                    {formatSize(
-                                                        file.size_bytes,
+                            <article
+                                className={cn(
+                                    'rounded-2xl border px-4 py-3 text-sm shadow-xs',
+                                    own ? 'rounded-br-md' : 'rounded-bl-md',
+                                    message.internal
+                                        ? 'border-warning/40 bg-warning-subtle border-dashed'
+                                        : own
+                                          ? 'bg-brand-subtle border-brand/20'
+                                          : 'bg-card',
+                                )}
+                            >
+                                {message.body !== '' && (
+                                    <p className="break-words whitespace-pre-wrap">
+                                        {message.body}
+                                    </p>
+                                )}
+                                {message.attachments.length > 0 && (
+                                    <ul
+                                        className={cn(
+                                            'flex flex-wrap gap-2',
+                                            message.body !== '' && 'mt-3',
+                                        )}
+                                    >
+                                        {message.attachments.map((file) => (
+                                            <li key={file.id}>
+                                                <a
+                                                    href={file.url}
+                                                    target="_blank"
+                                                    rel="noopener noreferrer"
+                                                    className="bg-background hover:bg-accent inline-flex max-w-64 items-center gap-2 rounded-lg border px-2.5 py-1.5 text-xs transition-colors"
+                                                >
+                                                    {file.mime_type.startsWith(
+                                                        'image/',
+                                                    ) ? (
+                                                        <ImageIcon
+                                                            className="text-muted-foreground size-4 shrink-0"
+                                                            aria-hidden
+                                                        />
+                                                    ) : (
+                                                        <FileText
+                                                            className="text-muted-foreground size-4 shrink-0"
+                                                            aria-hidden
+                                                        />
                                                     )}
-                                                    )
-                                                </span>
-                                            </a>
-                                        </li>
-                                    ))}
-                                </ul>
-                            )}
-                        </article>
+                                                    <span className="truncate font-medium">
+                                                        {file.name}
+                                                    </span>
+                                                    <span className="text-muted-foreground shrink-0">
+                                                        {formatSize(
+                                                            file.size_bytes,
+                                                        )}
+                                                    </span>
+                                                </a>
+                                            </li>
+                                        ))}
+                                    </ul>
+                                )}
+                            </article>
+                            <time
+                                dateTime={message.created_at}
+                                title={when(message.created_at)}
+                                className="text-muted-foreground px-1 text-[11px]"
+                            >
+                                {when(message.created_at)}
+                            </time>
+                        </div>
                     </li>
-                ),
-            )}
+                );
+            })}
         </ol>
     );
 }
+
+const HISTORY_ICONS: Record<SupportHistoryEntry['type'], LucideIcon> = {
+    status: CircleDot,
+    assigned: UserCheck,
+    transferred: ArrowRightLeft,
+    priority: Flag,
+};
 
 function ownSide(message: SupportMessage, viewer: 'partner' | 'staff') {
     return message.from === viewer;

@@ -56,13 +56,12 @@ export default function Dashboard({
     walletUsable,
     filters,
     websiteOptions,
-    generatedAt,
     kpis,
     charts,
     panels,
     lists,
 }: Props) {
-    const { t, locale } = useTranslation();
+    const { t } = useTranslation();
 
     return (
         <>
@@ -80,16 +79,6 @@ export default function Dashboard({
                     panels={panels}
                     lists={lists}
                 />
-
-                <p className="text-muted-foreground border-t pt-4 text-xs text-pretty">
-                    {t('dashboard.admin.generated', {
-                        at: new Date(generatedAt).toLocaleString(locale, {
-                            dateStyle: 'medium',
-                            timeStyle: 'short',
-                        }),
-                    })}{' '}
-                    {t('dashboard.partner.basis')}
-                </p>
             </PageContainer>
         </>
     );

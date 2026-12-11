@@ -8,8 +8,10 @@ use App\Domain\SupportTicket\Enums\SupportTicketStatus;
 use App\Domain\SupportTicket\Exceptions\SupportTicketRefused;
 use App\Domain\SupportTicket\Models\SupportCategory;
 use App\Domain\SupportTicket\Models\SupportTicket;
+use App\Domain\SupportTicket\Models\SupportTicketEvent;
 use App\Domain\SupportTicket\Models\SupportTicketMessage;
 use App\Domain\SupportTicket\Queries\SupportRelatedRecords;
+use App\Domain\SupportTicket\SupportAutoAssign;
 use App\Domain\SupportTicket\SupportTicketAccess;
 use App\Domain\Website\Models\Website;
 use App\Models\User;
@@ -20,8 +22,9 @@ use Illuminate\Http\UploadedFile;
 /**
  * A partner opening a ticket. The account and the author come from the
  * session, never the form; any record the ticket points at is resolved inside
- * that account. The category routes it to its department. With nobody in that
- * department it still opens, in the unassigned queue.
+ * that account. The category routes it to its department, and automatic
+ * assignment hands it to the least busy agent there (SupportAutoAssign). With
+ * nobody available it still opens, in the unassigned queue.
  */
 class OpenSupportTicket
 {
@@ -31,6 +34,7 @@ class OpenSupportTicket
         protected SupportRelatedRecords $related,
         protected StoreSupportAttachments $attachments,
         protected AnnounceSupportTicketEvent $announce,
+        protected SupportAutoAssign $autoAssign,
     ) {}
 
     /**
@@ -107,6 +111,21 @@ class OpenSupportTicket
             $this->attachments->store($message, $author, $files);
 
             $ticket->reads()->create(['user_id' => $author->id, 'last_read_at' => $now]);
+
+            $agent = $this->autoAssign->pick($ticket->department);
+
+            if ($agent !== null) {
+                $ticket->forceFill(['assigned_to' => $agent->id])->save();
+                $ticket->events()->create([
+                    'actor_id' => null,
+                    'type' => SupportTicketEvent::ASSIGNED,
+                    'from_value' => null,
+                    'to_value' => $agent->name,
+                    'reason' => __('support.assignment.automatic_reason'),
+                    'is_public' => false,
+                    'created_at' => $now,
+                ]);
+            }
 
             return $ticket;
         });

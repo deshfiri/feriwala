@@ -55,12 +55,15 @@ export default function StoreOrderStepsPanel({
     steps,
     label = null,
     orderId,
+    printLabel = true,
 }: {
     steps: StoreOrderSteps;
     /** The parcel's current label, when the page has it. */
     label?: StaffShippingLabel | null;
     /** The order's public id, for printing its invoice. */
     orderId?: string;
+    /** Offer the label to print here; false where the page prints it elsewhere (the quick view). */
+    printLabel?: boolean;
 }) {
     const { t } = useTranslation();
     const confirm = useConfirm();
@@ -220,16 +223,18 @@ export default function StoreOrderStepsPanel({
                 <StoreOrderTimeline timeline={steps.timeline} />
 
                 {/* From Processing on (booked): the label and the invoice, ready to print. */}
-                {(inProcessing || booked) && (
-                    <div className="border-border mt-4 border-t pt-4">
-                        <ProcessingTools
-                            label={label}
-                            ready={labelReady}
-                            orderId={orderId}
-                            packHint={inProcessing}
-                        />
-                    </div>
-                )}
+                {(inProcessing || booked) &&
+                    (printLabel || orderId || inProcessing) && (
+                        <div className="border-border mt-4 border-t pt-4">
+                            <ProcessingTools
+                                label={label}
+                                ready={labelReady}
+                                orderId={orderId}
+                                packHint={inProcessing}
+                                printLabel={printLabel}
+                            />
+                        </div>
+                    )}
 
                 {steps.can.advance && next && (
                     <div className="border-border mt-4 space-y-3 border-t pt-4">
@@ -392,20 +397,22 @@ function ProcessingTools({
     ready,
     orderId,
     packHint,
+    printLabel,
 }: {
     label: StaffShippingLabel | null;
     ready: boolean;
     orderId?: string;
     /** In Processing: say to pack before moving on. */
     packHint: boolean;
+    printLabel: boolean;
 }) {
     const { t } = useTranslation();
     const [size, setSize] = useShippingLabelSize();
 
     return (
         <div className="space-y-2" data-test="processing-tools">
-            <div className="flex flex-wrap items-center gap-2">
-                {label && ready && label.can.print ? (
+            <div className="flex flex-wrap items-center gap-2 empty:hidden">
+                {!printLabel ? null : label && ready && label.can.print ? (
                     <>
                         <Button asChild size="sm" variant="outline">
                             <a

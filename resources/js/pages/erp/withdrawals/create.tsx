@@ -12,7 +12,7 @@ import { Label } from '@/components/ui/label';
 import { Spinner } from '@/components/ui/spinner';
 import { useTranslation } from '@/hooks/use-translation';
 import type { Money } from '@/lib/money';
-import { index as payoutMethods } from '@/routes/payout-methods';
+import { index as withdrawalsIndex } from '@/routes/withdrawals';
 import { index } from '@/routes/withdrawals';
 
 const selectClass =
@@ -103,7 +103,11 @@ export default function AccountWithdrawalCreate({
                             {t('withdrawal.erp.no_methods')}
                         </p>
                         <Button size="sm" className="mt-3" asChild>
-                            <Link href={payoutMethods()}>
+                            <Link
+                                href={withdrawalsIndex({
+                                    query: { tab: 'methods' },
+                                })}
+                            >
                                 {t('withdrawal.erp.add_method')}
                             </Link>
                         </Button>

@@ -9,6 +9,7 @@ use App\Domain\Notification\SmsEventSwitch;
 use App\Domain\SupportTicket\Models\SupportCategory;
 use App\Domain\SupportTicket\Models\SupportDepartment;
 use App\Domain\SupportTicket\Queries\SupportStaffDirectory;
+use App\Domain\SupportTicket\SupportAutoAssign;
 use App\Domain\SupportTicket\SupportNotificationSettings;
 use App\Domain\SupportTicket\SupportSignatures;
 use App\Http\Controllers\Controller;
@@ -38,6 +39,7 @@ class SupportSettingsController extends Controller
         SupportSignatures $signatures,
         SmsProviderManager $sms,
         SmsEventSwitch $smsEvents,
+        SupportAutoAssign $autoAssign,
     ): Response {
         $this->authorize($request);
 
@@ -63,6 +65,8 @@ class SupportSettingsController extends Controller
                     'is_active' => $category->is_active,
                 ])->values()->all(),
             'agents' => $agents,
+            // New tickets straight to the least busy agent; who is taking them.
+            'assignment' => ['automatic' => $autoAssign->enabled()],
             'relatedKinds' => SupportCategory::RELATED_KINDS,
             // Not `notifications`: that name is the header bell's shared prop, and a page prop would replace it.
             'partner_notifications' => [
@@ -196,6 +200,34 @@ class SupportSettingsController extends Controller
         $this->record($actor, 'support.notifications_updated', null, ['sms' => $before], ['sms' => (bool) $validated['sms']]);
 
         return back()->with('success', __('support.flash.notifications_saved'));
+    }
+
+    /**
+     * Automatic assignment on or off, and the agents taking new tickets. An
+     * agent left out of `taking` is away and is skipped until switched back.
+     */
+    public function updateAssignment(Request $request, SupportStaffDirectory $staff, SupportAutoAssign $autoAssign): RedirectResponse
+    {
+        $actor = $this->authorize($request);
+
+        $agentIds = array_column($staff->agents(), 'value');
+
+        $validated = $request->validate([
+            'automatic' => ['required', 'boolean'],
+            'taking' => ['array'],
+            'taking.*' => ['string', Rule::in($agentIds)],
+        ]);
+
+        /** @var list<string> $taking */
+        $taking = $validated['taking'] ?? [];
+        $away = array_values(array_diff($agentIds, $taking));
+        $before = ['automatic' => $autoAssign->enabled(), 'away' => $autoAssign->away()];
+
+        $autoAssign->save((bool) $validated['automatic'], $away, $actor->id);
+
+        $this->record($actor, 'support.assignment_updated', null, $before, ['automatic' => (bool) $validated['automatic'], 'away' => $away]);
+
+        return back()->with('success', __('support.flash.settings_saved'));
     }
 
     public function updateCompanySignature(Request $request, SupportNotificationSettings $notifications): RedirectResponse
