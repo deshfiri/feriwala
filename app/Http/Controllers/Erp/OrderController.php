@@ -15,6 +15,8 @@ use App\Domain\Order\Queries\CreatableStorefronts;
 use App\Domain\Order\Queries\OrderTimeline;
 use App\Domain\Order\Queries\PartnerOrderEditor;
 use App\Domain\Order\Queries\PartnerOrderQuickView;
+use App\Domain\Risk\Queries\CustomerSuccessRates;
+use App\Domain\Risk\RiskSettings;
 use App\Domain\Website\Models\Website;
 use App\Http\Controllers\Controller;
 use App\Models\User;
@@ -47,13 +49,27 @@ class OrderController extends Controller
         protected CreatableStorefronts $creatable,
     ) {}
 
-    public function index(Request $request): Response
+    public function index(Request $request, CustomerSuccessRates $successRates, RiskSettings $risk): Response
     {
         $account = $this->readerAccount($request);
         $filters = $this->filters($request);
+        $orders = $this->orders->paginate($account, $filters, self::PER_PAGE);
+
+        // Each storefront order's customer, as the couriers last rated them (D47),
+        // like the admin list: only while staff let Partners see customer history.
+        if ($risk->on('partner_history')) {
+            $models = Order::query()
+                ->where('business_account_id', $account->id)
+                ->whereIn('public_id', collect($orders->items())->where('kind', 'website')->pluck('id')->all())
+                ->get();
+            $rates = $successRates->for($models);
+            $byPublicId = $models->mapWithKeys(fn (Order $order) => [$order->public_id => $rates[$order->id] ?? null])->all();
+
+            $orders->through(fn (array $row) => [...$row, 'success_rate' => $byPublicId[$row['id']] ?? null]);
+        }
 
         return Inertia::render('orders/index', [
-            'orders' => $this->orders->paginate($account, $filters, self::PER_PAGE),
+            'orders' => $orders,
             'filters' => $filters,
             // Store orders and wholesale orders, each its own section of the list.
             'section_counts' => $this->orders->sectionCounts($account, $filters),

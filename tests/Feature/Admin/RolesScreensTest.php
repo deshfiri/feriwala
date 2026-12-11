@@ -7,7 +7,7 @@ use Database\Seeders\RolesAndPermissionsSeeder;
 use Inertia\Testing\AssertableInertia as Assert;
 
 /**
- * Listing and inspecting the twenty-one PlatformRole cases (commit-order
+ * Listing and inspecting the twenty-two PlatformRole cases (commit-order
  * item 6). Read-only: there is no route here that writes anything.
  */
 beforeEach(function () {
@@ -35,7 +35,7 @@ it('is closed to a business user', function () {
         ->assertForbidden();
 });
 
-it('lists all twenty-one roles for staff holding access.view', function () {
+it('lists all twenty-two roles for staff holding access.view', function () {
     $staff = testPlatformStaff(PlatformRole::SystemAdministrator);
 
     $this->actingAs($staff)
@@ -43,7 +43,7 @@ it('lists all twenty-one roles for staff holding access.view', function () {
         ->assertOk()
         ->assertInertia(fn (Assert $page) => $page
             ->component('admin/roles/index')
-            ->has('roles', 21));
+            ->has('roles', 22));
 });
 
 it('counts an assigned role\'s holders and never marks it protected', function () {
@@ -171,7 +171,7 @@ describe('custom role management', function () {
         expect(Role::where('name', 'regional_manager')->exists())->toBeFalse();
     });
 
-    it('creates a custom role and lists it alongside the fixed twenty-one', function () {
+    it('creates a custom role and lists it alongside the fixed twenty-two', function () {
         $staff = testPlatformStaff(PlatformRole::SuperAdmin);
 
         $this->actingAs($staff)
@@ -189,7 +189,7 @@ describe('custom role management', function () {
             ->assertOk()
             ->assertInertia(fn (Assert $page) => $page
                 ->component('admin/roles/index')
-                ->has('roles', 22));
+                ->has('roles', 23));
     });
 
     it('shows a custom role as editable, with only the actor\'s own permissions offered', function () {

@@ -115,7 +115,7 @@ return [
             'clear' => 'Clear partner and website',
             'range' => ':from to :to (Dhaka time)',
             'all_time_until' => 'All time up to :to',
-            'compared' => 'compared with :from to :to',
+            'compared' => 'Compared with :range',
             'reset' => 'Reset',
             'clear_partner' => 'Clear partner',
             'clear_website' => 'Clear website',

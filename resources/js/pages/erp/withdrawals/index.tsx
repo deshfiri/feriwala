@@ -1,9 +1,13 @@
 import { Head, Link } from '@inertiajs/react';
-import { Banknote } from 'lucide-react';
+import { Banknote, CreditCard } from 'lucide-react';
+import { useState } from 'react';
 import DataTable from '@/components/data-table/data-table';
 import MoneyAmount from '@/components/money-amount';
 import PageContainer from '@/components/page-container';
 import PageHeader from '@/components/page-header';
+import PayoutMethodsPanel from '@/components/payout/payout-methods-panel';
+import type { PayoutPanelProps } from '@/components/payout/payout-methods-panel';
+import SectionTabs from '@/components/section-tabs';
 import EmptyState from '@/components/states/empty-state';
 import StatusPill from '@/components/status-pill';
 import { Button } from '@/components/ui/button';
@@ -37,14 +41,42 @@ type Row = {
     requested_at: string;
 };
 
+type Tab = 'withdrawals' | 'methods';
+
+/** Withdrawals and the payout methods they go to, in one place. */
 export default function AccountWithdrawalsIndex({
     withdrawals,
     statuses,
+    payout,
 }: {
     withdrawals: Paginator<Row>;
     statuses: { value: string; label: string }[];
+    /** The payout methods panel: add a method here, then withdraw to it. */
+    payout?: PayoutPanelProps;
 }) {
     const { t, locale } = useTranslation();
+    const [tab, setTab] = useState<Tab>(() =>
+        typeof window !== 'undefined' &&
+        new URLSearchParams(window.location.search).get('tab') === 'methods'
+            ? 'methods'
+            : 'withdrawals',
+    );
+
+    const choose = (key: string) => {
+        const next: Tab = key === 'methods' ? 'methods' : 'withdrawals';
+        setTab(next);
+
+        // Kept in the address, so a link can open the payout methods directly.
+        const url = new URL(window.location.href);
+
+        if (next === 'methods') {
+            url.searchParams.set('tab', 'methods');
+        } else {
+            url.searchParams.delete('tab');
+        }
+
+        window.history.replaceState(window.history.state, '', url);
+    };
     const { getFilter, setFilter } = useTableQuery({ only: RELOAD_PROPS });
 
     const columns: Column<Row>[] = [
@@ -114,52 +146,77 @@ export default function AccountWithdrawalsIndex({
                     }
                 />
 
-                <DataTable
-                    columns={columns}
-                    paginator={withdrawals}
-                    rowKey={(row) => row.id}
-                    caption={t('withdrawal.erp.title')}
-                    onlyReload={RELOAD_PROPS}
-                    filters={
-                        <Select
-                            value={getFilter('status') ?? ALL}
-                            onValueChange={(value) =>
-                                setFilter(
-                                    'status',
-                                    value === ALL ? undefined : value,
-                                )
-                            }
-                        >
-                            <SelectTrigger
-                                size="sm"
-                                className="w-44"
-                                aria-label={t('withdrawal.erp.status')}
+                {payout && (
+                    <SectionTabs
+                        items={[
+                            {
+                                key: 'withdrawals',
+                                label: t('withdrawal.erp.title'),
+                                icon: Banknote,
+                            },
+                            {
+                                key: 'methods',
+                                label: t('payout.nav.payout_methods'),
+                                icon: CreditCard,
+                            },
+                        ]}
+                        active={tab}
+                        onChange={choose}
+                    />
+                )}
+
+                {payout && tab === 'methods' ? (
+                    <PayoutMethodsPanel {...payout} />
+                ) : (
+                    <DataTable
+                        columns={columns}
+                        paginator={withdrawals}
+                        rowKey={(row) => row.id}
+                        caption={t('withdrawal.erp.title')}
+                        onlyReload={RELOAD_PROPS}
+                        filters={
+                            <Select
+                                value={getFilter('status') ?? ALL}
+                                onValueChange={(value) =>
+                                    setFilter(
+                                        'status',
+                                        value === ALL ? undefined : value,
+                                    )
+                                }
                             >
-                                <SelectValue />
-                            </SelectTrigger>
-                            <SelectContent>
-                                <SelectItem value={ALL}>
-                                    {t('withdrawal.erp.all_statuses')}
-                                </SelectItem>
-                                {statuses.map((status) => (
-                                    <SelectItem
-                                        key={status.value}
-                                        value={status.value}
-                                    >
-                                        {status.label}
+                                <SelectTrigger
+                                    size="sm"
+                                    className="w-44"
+                                    aria-label={t('withdrawal.erp.status')}
+                                >
+                                    <SelectValue />
+                                </SelectTrigger>
+                                <SelectContent>
+                                    <SelectItem value={ALL}>
+                                        {t('withdrawal.erp.all_statuses')}
                                     </SelectItem>
-                                ))}
-                            </SelectContent>
-                        </Select>
-                    }
-                    emptyState={
-                        <EmptyState
-                            icon={Banknote}
-                            title={t('withdrawal.erp.empty_title')}
-                            description={t('withdrawal.erp.empty_description')}
-                        />
-                    }
-                />
+                                    {statuses.map((status) => (
+                                        <SelectItem
+                                            key={status.value}
+                                            value={status.value}
+                                        >
+                                            {status.label}
+                                        </SelectItem>
+                                    ))}
+                                </SelectContent>
+                            </Select>
+                        }
+                        emptyState={
+                            <EmptyState
+                                icon={Banknote}
+                                title={t('withdrawal.erp.empty_title')}
+                                description={t(
+                                    'withdrawal.erp.empty_description',
+                                )}
+                            />
+                        }
+                    />
+                )}
             </PageContainer>
         </>
     );

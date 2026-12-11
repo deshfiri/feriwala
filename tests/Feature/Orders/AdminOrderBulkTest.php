@@ -236,7 +236,7 @@ describe('invoice printing', function () {
             ->and(OrderPrint::query()->where('kind', 'invoice')->pluck('order_id')->sort()->values()->all())->toBe([$first->id, $second->id]);
     });
 
-    it('shows in the list which invoices were printed, and filters by it', function () {
+    it('filters the list by whether the invoice was printed', function () {
         $printed = adminOrderBulkShopOrder(OrderStatus::Confirmed);
         $waiting = adminOrderBulkShopOrder(OrderStatus::Confirmed);
 
@@ -254,7 +254,9 @@ describe('invoice printing', function () {
             ->get(route('admin.orders.index', ['printing' => 'invoice_printed']))
             ->assertInertia(fn (Assert $page) => $page
                 ->has('orders.data', 1)
-                ->where('orders.data.0.printed', ['invoice' => 2, 'label' => 0]));
+                ->where('orders.data.0.id', $printed->public_id)
+                // The list no longer shows how often each was printed.
+                ->missing('orders.data.0.printed'));
     });
 
     it('answers not found when no selected order exists, and refuses a business', function () {

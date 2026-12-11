@@ -187,11 +187,6 @@ class OrderController extends Controller
                     'parcel_booked' => OrderBulkController::isBooked($order),
                     // The one step it can take next, for the bulk "Move to next step".
                     'next_step' => ($next = TakeOrderStep::nextFor($order)) === null ? null : ['key' => $next->value, 'label' => $next->label()],
-                    // How often its invoice and its label were printed (0: not yet).
-                    'printed' => [
-                        'invoice' => (int) $order->getAttribute('invoice_prints_count'),
-                        'label' => (int) $order->getAttribute('label_prints_count'),
-                    ],
                     'total' => $order->total->jsonSerialize(),
                     'placed_at' => $order->placed_at->toIso8601String(),
                 ];

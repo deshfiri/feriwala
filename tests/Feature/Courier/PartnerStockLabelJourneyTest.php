@@ -222,7 +222,7 @@ it('carries one Banij warehouse from the wholesale purchase to the printed label
         ->not->toContain('12 Tejgaon Industrial Area')
         // The printed barcode carries the consignment id.
         ->toContain('data-field="barcode" data-value="1424107"')
-        ->toContain('data-field="managed-by">Managed by <img class="footer__logo mono-img"')
+        ->toContain('data-field="managed-by">Powered by <img class="footer__logo mono-img"')
         ->not->toContain('STOREFRONT-CONTACT-ADDRESS');
 
     // The sale's cost is the consumed lot's own cost: two of its ten units.

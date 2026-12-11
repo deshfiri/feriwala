@@ -4,9 +4,13 @@ import DataTable from '@/components/data-table/data-table';
 import NativeSelect from '@/components/forms/native-select';
 import PageContainer from '@/components/page-container';
 import PageHeader from '@/components/page-header';
-import StatCard, { StatCardGrid } from '@/components/stat-card';
 import EmptyState from '@/components/states/empty-state';
 import StatusPill from '@/components/status-pill';
+import {
+    PersonAvatar,
+    TicketStatCards,
+    useAgo,
+} from '@/components/support/support-ui';
 import { Button } from '@/components/ui/button';
 import { useTableQuery } from '@/hooks/use-table-query';
 import { useTranslation } from '@/hooks/use-translation';
@@ -56,6 +60,7 @@ export default function AdminSupportIndex({
     can,
 }: Props) {
     const { t, locale } = useTranslation();
+    const ago = useAgo();
     const { setFilter } = useTableQuery({
         only: ['tickets', 'filters', 'counts'],
     });
@@ -105,21 +110,18 @@ export default function AdminSupportIndex({
                     </Link>
                     <div className="text-muted-foreground text-xs">
                         <span className="font-mono">{row.reference}</span> ·{' '}
-                        {row.partner}
+                        {row.category}
                     </div>
                 </div>
             ),
         },
         {
-            key: 'category',
-            header: t('support.columns.category'),
-            priority: 'secondary',
+            key: 'partner',
+            header: t('support.partner'),
             cell: (row) => (
-                <div className="text-sm">
-                    <div>{row.category}</div>
-                    <div className="text-muted-foreground text-xs">
-                        {row.department ?? t('support.no_department')}
-                    </div>
+                <div className="flex min-w-0 items-center gap-2">
+                    <PersonAvatar name={row.partner ?? ''} size="sm" />
+                    <span className="truncate text-sm">{row.partner}</span>
                 </div>
             ),
         },
@@ -146,24 +148,48 @@ export default function AdminSupportIndex({
             header: t('support.columns.agent'),
             priority: 'secondary',
             cell: (row) => (
-                <span className="text-sm">
-                    {row.assignee ?? t('support.unassigned')}
-                </span>
+                <div className="flex min-w-0 items-center gap-2">
+                    {row.assignee && (
+                        <PersonAvatar name={row.assignee} staff size="sm" />
+                    )}
+                    <div className="grid min-w-0">
+                        <span
+                            className={
+                                row.assignee
+                                    ? 'truncate text-sm'
+                                    : 'text-muted-foreground text-sm'
+                            }
+                        >
+                            {row.assignee ?? t('support.unassigned')}
+                        </span>
+                        <span className="text-muted-foreground truncate text-xs">
+                            {row.department ?? t('support.no_department')}
+                        </span>
+                    </div>
+                </div>
             ),
         },
         {
             key: 'activity',
             header: t('support.columns.last_activity'),
             cell: (row) => (
-                <span className="text-sm whitespace-nowrap">
-                    {new Date(row.last_activity_at).toLocaleString(locale, {
-                        dateStyle: 'medium',
-                        timeStyle: 'short',
-                    })}
+                <span
+                    className="text-sm whitespace-nowrap"
+                    title={new Date(row.last_activity_at).toLocaleString(
+                        locale,
+                        { dateStyle: 'medium', timeStyle: 'short' },
+                    )}
+                >
+                    {ago(row.last_activity_at)}
                 </span>
             ),
         },
     ];
+
+    const isActive = (filter: Partial<Filters>) =>
+        Object.entries(filter).every(
+            ([key, value]) => filters[key as keyof Filters] === value,
+        );
 
     const summary: { key: string; label: string; filter: Partial<Filters> }[] =
         [
@@ -216,23 +242,19 @@ export default function AdminSupportIndex({
                     }
                 />
 
-                <StatCardGrid>
-                    {summary.map((item) => (
-                        <Link
-                            key={item.key}
-                            href={index({
-                                query: item.filter as Record<string, string>,
-                            })}
-                            preserveScroll
-                        >
-                            <StatCard
-                                size="compact"
-                                label={item.label}
-                                value={String(counts[item.key] ?? 0)}
-                            />
-                        </Link>
-                    ))}
-                </StatCardGrid>
+                <TicketStatCards
+                    items={summary.map((item) => ({
+                        key: item.key,
+                        label: item.label,
+                        count: counts[item.key] ?? 0,
+                        active: isActive(item.filter),
+                        href: index({
+                            query: isActive(item.filter)
+                                ? {}
+                                : (item.filter as Record<string, string>),
+                        }).url,
+                    }))}
+                />
 
                 <DataTable
                     columns={columns}

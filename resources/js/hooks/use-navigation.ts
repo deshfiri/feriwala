@@ -29,7 +29,6 @@ import {
     LayoutGrid,
     Library,
     LifeBuoy,
-    ListOrdered,
     MapPin,
     Megaphone,
     MonitorSmartphone,
@@ -225,14 +224,23 @@ export function useNavigation(): {
                 title,
                 href: items[0].href,
                 icon,
-                items: items.map(({ title: label, href, icon: own }) => ({
-                    title: label,
-                    href,
-                    icon: own,
-                })),
+                items: items.map(
+                    ({ title: label, href, icon: own, isActive }) => ({
+                        title: label,
+                        href,
+                        icon: own,
+                        ...(isActive !== undefined ? { isActive } : {}),
+                    }),
+                ),
             },
         ];
     };
+
+    // Where the Partner is, for the entries that are sections of one page.
+    const partnerHere = new URL(page.url ?? '/', 'http://localhost');
+    const partnerPath = partnerHere.pathname;
+    const partnerSection = partnerHere.searchParams.get('section');
+    const onPartnerOrders = partnerPath === businessOrders().url;
 
     const partnerItems = (from: NavItem[], drop: string[] = []): NavItem[] =>
         from.filter((item) => !drop.includes(item.title));
@@ -289,29 +297,77 @@ export function useNavigation(): {
                                       // placed them (D29).
                                       ...(account.viewsOrders
                                           ? [
+                                                // As in the admin panel: one list, its two sections beside it.
                                                 {
                                                     title: t('nav.all_orders'),
                                                     href: businessOrders(),
-                                                    icon: ListOrdered,
+                                                    icon: ClipboardList,
+                                                    isActive:
+                                                        onPartnerOrders &&
+                                                        partnerSection !==
+                                                            'store' &&
+                                                        partnerSection !==
+                                                            'wholesale',
                                                 },
-                                                {
-                                                    title: t('nav.customers'),
-                                                    href: businessCustomers(),
-                                                    icon: Contact,
-                                                },
+                                                ...(account.allowsWebsites ||
+                                                account.hasWebsites
+                                                    ? [
+                                                          {
+                                                              title: t(
+                                                                  'nav.store_orders',
+                                                              ),
+                                                              href: businessOrders(
+                                                                  {
+                                                                      query: {
+                                                                          section:
+                                                                              'store',
+                                                                      },
+                                                                  },
+                                                              ),
+                                                              icon: Store,
+                                                              isActive:
+                                                                  onPartnerOrders &&
+                                                                  partnerSection ===
+                                                                      'store',
+                                                          },
+                                                      ]
+                                                    : []),
+                                                ...(account.allowsWholesale ||
+                                                account.hasWholesaleOrders
+                                                    ? [
+                                                          {
+                                                              title: t(
+                                                                  'nav.wholesale_orders',
+                                                              ),
+                                                              href: businessOrders(
+                                                                  {
+                                                                      query: {
+                                                                          section:
+                                                                              'wholesale',
+                                                                      },
+                                                                  },
+                                                              ),
+                                                              icon: PackageOpen,
+                                                              isActive:
+                                                                  onPartnerOrders &&
+                                                                  partnerSection ===
+                                                                      'wholesale',
+                                                          },
+                                                      ]
+                                                    : []),
                                             ]
                                           : []),
-                                      ...(account.allowsWholesale ||
-                                      account.hasWholesaleOrders
+                                      // Without the one order list, the wholesale orders' own page.
+                                      ...((account.allowsWholesale ||
+                                          account.hasWholesaleOrders) &&
+                                      !account.viewsOrders
                                           ? [
-                                                // Store orders and wholesale orders stay apart:
-                                                // each has its own list and its own brand.
                                                 {
                                                     title: t(
                                                         'nav.wholesale_orders',
                                                     ),
                                                     href: wholesaleOrders(),
-                                                    icon: ClipboardList,
+                                                    icon: PackageOpen,
                                                 },
                                             ]
                                           : []),
@@ -323,13 +379,18 @@ export function useNavigation(): {
                                                     href: websites(),
                                                     icon: Globe,
                                                 },
-                                                {
-                                                    title: t(
-                                                        'nav.store_orders',
-                                                    ),
-                                                    href: storeOrders(),
-                                                    icon: ClipboardList,
-                                                },
+                                                // Without the one order list, the storefront orders' own page.
+                                                ...(!account.viewsOrders
+                                                    ? [
+                                                          {
+                                                              title: t(
+                                                                  'nav.store_orders',
+                                                              ),
+                                                              href: storeOrders(),
+                                                              icon: Store,
+                                                          },
+                                                      ]
+                                                    : []),
                                             ]
                                           : []),
                                       // Returns and exchanges the Partner asked for (D35).
@@ -353,6 +414,16 @@ export function useNavigation(): {
                                   [t('nav.websites')],
                               ),
                           ),
+                          // The people who placed the orders: a section of its own, after Orders.
+                          ...(account.viewsOrders
+                              ? [
+                                    {
+                                        title: t('nav.customers'),
+                                        href: businessCustomers(),
+                                        icon: Contact,
+                                    },
+                                ]
+                              : []),
                           ...(account.allowsWebsites || account.hasWebsites
                               ? [
                                     {
@@ -370,17 +441,19 @@ export function useNavigation(): {
                                             href: wallet(),
                                             icon: WalletIcon,
                                         },
+                                        // Withdrawals hold the payout methods too: add one, then withdraw.
                                         {
                                             title: t('withdrawal.erp.title'),
                                             href: clientWithdrawals(),
                                             icon: Banknote,
-                                        },
-                                        {
-                                            title: t(
-                                                'payout.nav.payout_methods',
-                                            ),
-                                            href: payoutMethods(),
-                                            icon: CreditCard,
+                                            isActive:
+                                                partnerPath ===
+                                                    clientWithdrawals().url ||
+                                                partnerPath.startsWith(
+                                                    `${clientWithdrawals().url}/`,
+                                                ) ||
+                                                partnerPath ===
+                                                    payoutMethods().url,
                                         },
                                     ]
                                   : []),

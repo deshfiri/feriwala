@@ -122,7 +122,6 @@ function props() {
                         parcels: 25,
                         tone: 'success' as const,
                     },
-                    printed: { invoice: 2, label: 0 },
                     parcel_booked: false,
                     next_step: { key: 'start_packing', label: 'Start packing' },
                     total: money('1490.00'),
@@ -575,15 +574,25 @@ describe('the admin order list', () => {
 
         render(<AdminOrders {...base} />);
 
-        expect(
-            document.querySelector('[data-test="order-stuck"]')?.textContent,
-        ).toContain('Stuck · In this stage for 9 days');
+        const stuck = document.querySelector('[data-test="order-stuck"]');
+
+        // Short in the cell; the whole sentence on hover.
+        expect(stuck?.textContent).toContain('Stuck · 9 days');
+        expect(stuck?.getAttribute('title')).toBe('In this stage for 9 days');
 
         fireEvent.click(
             document.querySelector('[data-test="orders-stuck-filter"]')!,
         );
 
         expect(setFilter).toHaveBeenCalledWith('stuck', 1);
+    });
+
+    it('shows one status per order, never a second status line under it', () => {
+        render(<AdminOrders {...props()} />);
+
+        expect(
+            document.querySelector('[data-test="order-detail-status"]'),
+        ).toBeNull();
     });
 
     it('ignores a view parameter that is not an order id', () => {

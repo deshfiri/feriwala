@@ -1,6 +1,8 @@
 import EditCard, { EditForm } from '@/components/edit-card';
 import { Head, usePage } from '@inertiajs/react';
 import ProfileController from '@/actions/App/Http/Controllers/Settings/ProfileController';
+import BusinessAccountCard from '@/components/business-account-card';
+import type { BusinessAccountDetails } from '@/components/business-account-card';
 import BusinessLogoCard from '@/components/business-logo-card';
 import InputError from '@/components/input-error';
 import ProfilePhotoCard, {
@@ -18,7 +20,14 @@ type PageProps = {
     account: AccountContext | null;
 };
 
-export default function Profile({ identity }: { identity: ProfileIdentity }) {
+export default function Profile({
+    identity,
+    business = null,
+}: {
+    identity: ProfileIdentity;
+    /** The Partner's business account, read-only; null for staff. */
+    business?: BusinessAccountDetails | null;
+}) {
     const { auth, account } = usePage<PageProps>().props;
     const { t } = useTranslation();
 
@@ -34,6 +43,13 @@ export default function Profile({ identity }: { identity: ProfileIdentity }) {
                 avatar={auth.user.avatar}
                 identity={identity}
             />
+
+            {business && (
+                <BusinessAccountCard
+                    business={business}
+                    role={account?.roleLabel ?? null}
+                />
+            )}
 
             {account?.editsBusiness && (
                 <BusinessLogoCard

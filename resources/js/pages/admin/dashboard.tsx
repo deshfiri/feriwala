@@ -2,7 +2,6 @@ import { Deferred, Head, Link } from '@inertiajs/react';
 import {
     AlertTriangle,
     Banknote,
-    BarChart3,
     Boxes,
     CircleDollarSign,
     ClipboardList,
@@ -11,7 +10,6 @@ import {
     HandCoins,
     Layers,
     LifeBuoy,
-    MonitorSmartphone,
     Package,
     PackageSearch,
     PackageX,
@@ -26,7 +24,6 @@ import {
     Undo2,
     UserCheck,
     UserX,
-    Users,
     Wallet,
 } from 'lucide-react';
 import type { LucideIcon } from 'lucide-react';
@@ -158,13 +155,12 @@ export default function AdminDashboard({
     breakdown,
     filters,
     filterOptions,
-    generatedAt,
     kpis,
     charts,
     panels,
     lists,
 }: Props) {
-    const { t, locale } = useTranslation();
+    const { t } = useTranslation();
 
     return (
         <>
@@ -301,16 +297,6 @@ export default function AdminDashboard({
                 >
                     <Lists lists={lists} />
                 </Deferred>
-
-                <p className="text-muted-foreground border-t pt-4 text-xs text-pretty">
-                    {t('dashboard.admin.generated', {
-                        at: new Date(generatedAt).toLocaleString(locale, {
-                            dateStyle: 'medium',
-                            timeStyle: 'short',
-                        }),
-                    })}{' '}
-                    {t('dashboard.admin.basis')}
-                </p>
             </PageContainer>
         </>
     );
@@ -367,29 +353,14 @@ function Kpis({ kpis }: { kpis?: DashboardKpis }) {
         },
     ]);
 
-    // Everything else, compact.
+    // The money still in motion, laid out like the four above. Banij keeps a
+    // gross profit and loss only: "Banij revenue" above is that gross figure,
+    // so no net profit is shown.
     const secondary = pick([
         kpis.average_order && {
             key: 'average_order',
             metric: kpis.average_order,
             icon: ReceiptText,
-        },
-        kpis.active_partners && {
-            key: 'active_partners',
-            metric: kpis.active_partners,
-            icon: Users,
-            tone: 'success',
-        },
-        kpis.live_websites && {
-            key: 'live_websites',
-            metric: kpis.live_websites,
-            icon: MonitorSmartphone,
-            tone: 'info',
-        },
-        kpis.customer_accounts && {
-            key: 'customer_accounts',
-            metric: kpis.customer_accounts,
-            icon: UserCheck,
         },
         kpis.wallet && {
             key: 'profit_holding',
@@ -402,11 +373,6 @@ function Kpis({ kpis }: { kpis?: DashboardKpis }) {
             metric: kpis.wallet.outstanding_deductions,
             icon: Wallet,
             tone: 'danger',
-        },
-        kpis.net_profit && {
-            key: 'net_profit',
-            metric: kpis.net_profit,
-            icon: BarChart3,
         },
     ]);
 
@@ -431,11 +397,10 @@ function Kpis({ kpis }: { kpis?: DashboardKpis }) {
             )}
 
             {secondary.length > 0 && (
-                <StatCardGrid className="lg:grid-cols-4 xl:grid-cols-7">
+                <StatCardGrid>
                     {secondary.map((card) => (
                         <MetricCard
                             key={card.key}
-                            size="compact"
                             label={t(`dashboard.admin.metrics.${card.key}`)}
                             metric={card.metric}
                             icon={card.icon}
