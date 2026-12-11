@@ -612,10 +612,11 @@ class SettleStorefrontProfit
      */
     protected function readFacts(PartnerStorefrontProfit $profit, Order $order): void
     {
-        // Delivered: when the delivery history first recorded it.
+        // Delivered: when the delivery history first recorded it — or, for a
+        // partial delivery, when the customer took what they kept (D65).
         $deliveredAt = OrderDeliveryStatusChange::query()
             ->where('order_id', $order->id)
-            ->where('new_status', OrderDeliveryStatus::Delivered->value)
+            ->whereIn('new_status', [OrderDeliveryStatus::Delivered->value, OrderDeliveryStatus::PartiallyDelivered->value])
             ->orderBy('changed_at')
             ->orderBy('id')
             ->value('changed_at');
@@ -645,7 +646,7 @@ class SettleStorefrontProfit
         $outcome = OrderDeliveryOutcome::currentFor($order);
 
         if ($outcome !== null
-            && $outcome->outcome === DeliveryOutcome::Delivered
+            && in_array($outcome->outcome, [DeliveryOutcome::Delivered, DeliveryOutcome::PartiallyDelivered], true)
             && $outcome->collected_cod_amount !== null
             && $profit->delivered_at !== null
             && $profit->status !== StorefrontProfitStatus::Released
@@ -756,11 +757,15 @@ class SettleStorefrontProfit
 
         // A reduced collection staff recorded with a reason (D55) is explained:
         // what was collected plus what the customer was let off is the total.
+        // On a partial delivery the total is what the kept units come to (D65).
         $outcome = OrderDeliveryOutcome::currentFor($order);
+        $expected = $outcome?->outcome === DeliveryOutcome::PartiallyDelivered && $outcome->kept_quantities !== null
+            ? ($profit->selling_amount ?? $order->total)
+            : $order->total;
         $adjusted = $outcome !== null && $outcome->hasApprovedCodAdjustment()
-            && $profit->collected_amount?->plus($outcome->cod_adjustment_amount)->equals($order->total) === true;
+            && $profit->collected_amount?->plus($outcome->cod_adjustment_amount)->equals($expected) === true;
 
-        if (! $adjusted && $profit->collected_amount?->equals($order->total) !== true) {
+        if (! $adjusted && $profit->collected_amount?->equals($expected) !== true) {
             return [StorefrontProfitStatus::ReviewRequired, 'collection_mismatch'];
         }
 

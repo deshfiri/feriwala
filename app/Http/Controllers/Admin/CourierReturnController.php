@@ -6,6 +6,7 @@ use App\Domain\Access\Enums\PermissionAction;
 use App\Domain\Access\Enums\PermissionModule;
 use App\Domain\Access\PermissionCatalogue;
 use App\Domain\Order\Actions\ReceiveCourierReturn;
+use App\Domain\Order\Enums\ChargeParty;
 use App\Domain\Order\Enums\CourierReturnStatus;
 use App\Domain\Order\Enums\OrderDeliveryStatus;
 use App\Domain\Order\Models\CourierReturn;
@@ -73,6 +74,7 @@ class CourierReturnController extends Controller
                     'quantity_sent' => $item->quantity_sent,
                     'restocked' => $item->restocked_quantity,
                     'damaged' => $item->damaged_quantity,
+                    'damage_responsibility' => $item->damage_responsibility,
                 ])->values()->all(),
             ],
             'can' => [
@@ -93,6 +95,7 @@ class CourierReturnController extends Controller
             'lines.*.restock' => ['required', 'integer', 'min:0', 'max:100000'],
             'lines.*.damaged' => ['required', 'integer', 'min:0', 'max:100000'],
             'note' => ['nullable', 'string', 'max:1000'],
+            'damage_responsibility' => ['nullable', 'string', 'in:partner,banij'],
         ]);
 
         $counts = [];
@@ -102,7 +105,13 @@ class CourierReturnController extends Controller
         }
 
         return $this->attempt(
-            fn () => $this->receive->handle($actor, $record, $counts, $validated['note'] ?? null),
+            fn () => $this->receive->handle(
+                $actor,
+                $record,
+                $counts,
+                $validated['note'] ?? null,
+                isset($validated['damage_responsibility']) ? ChargeParty::from($validated['damage_responsibility']) : null,
+            ),
             'cases.flash.courier_return_received',
         );
     }

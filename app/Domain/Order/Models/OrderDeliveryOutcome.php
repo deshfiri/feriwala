@@ -46,6 +46,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
  * @property Money $return_charge_amount
  * @property ChargeResponsibility|null $responsibility
  * @property array<string, string>|null $responsibility_split
+ * @property array<int, int>|null $kept_quantities a partial delivery's units kept, by order line id (D65)
  * @property string|null $courier_reference
  * @property string|null $remarks
  * @property string|null $evidence_path
@@ -83,6 +84,7 @@ class OrderDeliveryOutcome extends Model
             'return_charge_amount' => MoneyCast::class,
             'responsibility' => ChargeResponsibility::class,
             'responsibility_split' => 'array',
+            'kept_quantities' => 'array',
             'created_at' => 'immutable_datetime',
         ];
     }
@@ -105,6 +107,28 @@ class OrderDeliveryOutcome extends Model
         return $this->hasMany(OrderDeliveryCharge::class);
     }
 
+    /**
+     * A partial delivery's units the customer did not keep, by order line id
+     * (D65). Empty for any other outcome.
+     *
+     * @return array<int, int>
+     */
+    public function returnedQuantities(Order $order): array
+    {
+        if ($this->outcome !== DeliveryOutcome::PartiallyDelivered || ! is_array($this->kept_quantities)) {
+            return [];
+        }
+
+        $returned = [];
+
+        foreach ($order->items as $item) {
+            $kept = (int) ($this->kept_quantities[$item->id] ?? $item->quantity);
+            $returned[$item->id] = max(0, $item->quantity - min($kept, $item->quantity));
+        }
+
+        return array_filter($returned);
+    }
+
     /** The order's current outcome: its latest revision, if staff recorded one. */
     public static function currentFor(Order $order): ?self
     {
@@ -114,10 +138,10 @@ class OrderDeliveryOutcome extends Model
         return $outcome;
     }
 
-    /** Whether staff recorded a reduced COD collection, with a reason, on a delivered order. */
+    /** Whether staff recorded a reduced COD collection, with a reason, on a delivered or partly delivered order. */
     public function hasApprovedCodAdjustment(): bool
     {
-        return $this->outcome === DeliveryOutcome::Delivered
+        return in_array($this->outcome, [DeliveryOutcome::Delivered, DeliveryOutcome::PartiallyDelivered], true)
             && $this->collected_cod_amount !== null
             && $this->cod_adjustment_amount->isPositive()
             && trim((string) $this->adjustment_reason) !== '';
