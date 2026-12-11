@@ -2,6 +2,8 @@
 
 use App\Domain\Catalog\Models\ProductVariant;
 use App\Domain\Inventory\Enums\ReservationKind;
+use App\Domain\Inventory\Models\StockItem;
+use App\Domain\Inventory\Models\Warehouse;
 use App\Domain\Inventory\PartnerStock;
 use App\Domain\Inventory\StockReservations;
 use App\Domain\Package\Enums\PackageFeature;
@@ -15,9 +17,11 @@ use Illuminate\Testing\TestResponse;
 use Inertia\Testing\AssertableInertia as Assert;
 
 /**
- * Buying a product makes it eligible; the owner then chooses, storefront by
- * storefront, which of what they bought to put on sale (D34). Nothing reaches a
- * storefront because it was bought.
+ * Buying a product puts units in the owner's own stock (D34); the owner then
+ * chooses, storefront by storefront, what to put on sale. Nothing reaches a
+ * storefront because it was bought, and every account type, Conditional
+ * included, may put on sale what it has not bought: it is sold from central
+ * stock.
  */
 beforeEach(function () {
     $this->account = websiteTestAccount(extra: [
@@ -91,7 +95,7 @@ describe('what a purchase does and does not do', function () {
         expect(WebsiteProduct::query()->where('website_id', $this->first->id)->count())->toBe(1);
     });
 
-    it('stops showing it on a storefront when what was bought no longer counts', function () {
+    it('keeps it on the storefront, sold from central stock, when what was bought no longer counts', function () {
         $order = websiteTestPurchase($this->account, $this->product, quantity: 5);
         myProductsPublish($this->first, $this->product, true);
         myProductsListing($this->firstApi)->assertJsonCount(1, 'data');
@@ -99,7 +103,7 @@ describe('what a purchase does and does not do', function () {
         // The purchase is taken back in full: its units leave the owner's stock.
         app(PartnerStock::class)->reverse($this->account, $this->product->id, null, 5);
 
-        myProductsListing($this->firstApi)->assertOk()->assertJsonCount(0, 'data');
+        myProductsListing($this->firstApi)->assertOk()->assertJsonCount(1, 'data');
         expect(WebsiteProduct::query()->where('website_id', $this->first->id)->count())->toBe(1)
             ->and($order->refresh()->items()->count())->toBe(1);
     });
@@ -206,10 +210,14 @@ describe('the price the owner charges', function () {
 });
 
 describe('what the owner may and may not publish', function () {
-    it('refuses a product that was never bought', function () {
-        myProductsPublish($this->first, $this->product, true)->assertSessionHasErrors('website');
+    it('puts a product that was never bought on sale from central stock, as a Non-Conditional account does', function () {
+        $warehouse = Warehouse::create(['code' => 'DHK', 'name' => 'Dhaka', 'is_default' => true]);
+        StockItem::create(['warehouse_id' => $warehouse->id, 'product_id' => $this->product->id, 'available' => 50]);
 
-        expect(WebsiteProduct::query()->count())->toBe(0);
+        myProductsPublish($this->first, $this->product, true)->assertSessionHasNoErrors();
+
+        expect(WebsiteProduct::query()->where('status', WebsiteProductStatus::Published)->count())->toBe(1);
+        myProductsListing($this->firstApi)->assertOk()->assertJsonCount(1, 'data');
     });
 
     it('refuses to publish when no unit is left to sell', function () {

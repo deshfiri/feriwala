@@ -94,6 +94,8 @@ beforeEach(function () {
         PackageFeature::DropshippingEnabled->value => '1',
         PackageFeature::ProductPublishLimit->value => null,
     ]);
+    // A Conditional account takes cash on delivery only with wallet cover.
+    websiteTestWallet($this->account, '100000.00');
 
     // The SMS code is the shop's own choice and off by default (2e5d81e7):
     // this shop has switched it on, which is what these tests are about.

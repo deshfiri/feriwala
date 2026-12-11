@@ -36,18 +36,21 @@ use App\Domain\Website\Enums\CredentialScope;
 use App\Domain\Website\Enums\WebsiteProductStatus;
 use App\Domain\Website\Models\Website;
 use App\Domain\Website\Models\WebsiteProduct;
+use App\Notifications\Account\OrderRefusedForWalletBalance;
 use App\Support\Money\Currency;
 use App\Support\Money\Money;
 use App\Support\StatusHistory\StatusChange;
 use Carbon\CarbonImmutable;
+use Illuminate\Support\Facades\Notification;
 use Illuminate\Support\Str;
 use Illuminate\Testing\TestResponse;
 
 /**
- * A Non-Conditional account sells straight from the catalogue: it need not buy a
- * product to publish it, the order is filled from central stock, and Banij
- * recovers the product cost from the sale's proceeds. A Conditional account is
- * unchanged — it must buy first.
+ * Every account sells straight from the catalogue: it need not buy a product to
+ * publish it, the order is filled from central stock, and Banij recovers the
+ * product cost from the sale's proceeds. The one difference for a Conditional
+ * account: its wallet must cover the order's wholesale price and delivery
+ * charge before the order is taken.
  */
 beforeEach(function () {
     app(SettingsRepository::class)->define(CodTerms::ENABLED, 'orders', SettingType::Boolean, true);
@@ -223,12 +226,76 @@ describe('publishing without buying', function () {
         expect(WebsiteProduct::query()->where('status', WebsiteProductStatus::Published)->count())->toBe(0);
     });
 
-    it('keeps a Conditional account bound to what it bought, whatever central stock holds', function () {
+    it('lets a Conditional account publish and show central stock exactly the same way', function () {
         nonConditionalCentralStock(20);
 
-        nonConditionalPublish()->assertSessionHasErrors('website');
+        nonConditionalPublish()->assertSessionHasNoErrors();
 
-        expect(WebsiteProduct::query()->count())->toBe(0);
+        expect(WebsiteProduct::query()->sole()->status)->toBe(WebsiteProductStatus::Published);
+
+        storefrontCall($this->api[0], $this->api[1], 'products')->assertOk()
+            ->assertJsonCount(1, 'data')
+            ->assertJsonPath('data.0.variants.0.availability.quantity', 20);
+    });
+});
+
+describe('a Conditional account\'s wallet', function () {
+    it('must cover the wholesale price and delivery before an order is taken, and the partner is told', function () {
+        Notification::fake();
+        nonConditionalCentralStock(20);
+        nonConditionalPublish()->assertSessionHasNoErrors();
+        // Two units at a wholesale price of 1,500 plus 60 delivery: 3,060 needed.
+        websiteTestWallet($this->account, '3059.00');
+
+        nonConditionalPlaceOrder()->assertStatus(409)
+            ->assertJsonPath('error.code', 'website_not_accepting_orders')
+            // The shopper is never told about the partner's balance.
+            ->assertJsonMissingPath('error.details.available')
+            ->assertJsonMissingPath('error.details.reason');
+
+        expect(websiteTestOrders()->count())->toBe(0)
+            ->and(StockItem::query()->sole()->available)->toBe(20);
+
+        Notification::assertSentTo($this->account->owner, OrderRefusedForWalletBalance::class);
+
+        // Once an hour, not once per refused order.
+        nonConditionalPlaceOrder()->assertStatus(409);
+        Notification::assertSentToTimes($this->account->owner, OrderRefusedForWalletBalance::class, 1);
+    });
+
+    it('takes the order once the wallet covers it, settling it exactly like a Non-Conditional one', function () {
+        $central = nonConditionalCentralStock(20);
+        nonConditionalPublish()->assertSessionHasNoErrors();
+        $wallet = websiteTestWallet($this->account, '3060.00');
+
+        nonConditionalPlaceOrder()->assertCreated();
+
+        $item = websiteTestOrders()->sole()->items()->sole();
+
+        expect($item->stockReservation->isPartnerSourced())->toBeFalse()
+            ->and($item->product_cost?->toDecimal())->toBe('3000.00')
+            ->and($item->defersProductCost())->toBeTrue()
+            ->and($central->refresh()->available)->toBe(18)
+            // A check, never a charge: nothing is taken from the wallet.
+            ->and($wallet->refresh()->usableBalance()->toDecimal())->toBe('3060.00');
+    });
+
+    it('counts only delivery for stock the account already bought', function () {
+        websiteTestOwns($this->account, $this->product, 20);
+        nonConditionalPublish()->assertSessionHasNoErrors();
+        websiteTestWallet($this->account, '60.00');
+
+        nonConditionalPlaceOrder()->assertCreated();
+
+        expect(websiteTestOrders()->sole()->items()->sole()->product_cost)->toBeNull();
+    });
+
+    it('is never asked of a Non-Conditional account', function () {
+        nonConditionalMake($this->account);
+        nonConditionalCentralStock(20);
+        nonConditionalPublish()->assertSessionHasNoErrors();
+
+        nonConditionalPlaceOrder()->assertCreated();
     });
 });
 
@@ -483,6 +550,8 @@ describe('selling it', function () {
         // its cost, so the line that defers none is a Conditional one.)
         $this->account->forceFill(['account_type' => AccountType::Conditional])->save();
         websiteTestOwns($this->account, $this->product, 20);
+        // A Conditional account's wallet covers the delivery charge.
+        websiteTestWallet($this->account, '60.00');
         nonConditionalPublish()->assertSessionHasNoErrors();
         nonConditionalPlaceOrder()->assertCreated();
 

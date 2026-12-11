@@ -33,19 +33,19 @@ beforeEach(function () {
     websiteTestPurchase($this->account, $this->product);
 });
 
-describe('only what was bought', function () {
-    it('refuses a product the account has not bought, and says to buy it first', function () {
+describe('the whole catalogue, for every account type', function () {
+    it('lets a Conditional account select a product it never bought, as a Non-Conditional one can', function () {
         $unbought = websiteTestProduct();
 
         $this->actingAs($this->account->owner)
             ->from(route('websites.products.index', $this->website->public_id))
             ->post(route('websites.products.store', $this->website->public_id), ['product' => $unbought->public_id])
-            ->assertSessionHasErrors(['product' => __('website.refused.product_not_purchased')]);
+            ->assertSessionHasNoErrors();
 
-        expect(WebsiteProduct::query()->count())->toBe(0);
+        expect(WebsiteProduct::query()->where('product_id', $unbought->id)->count())->toBe(1);
     });
 
-    it('does not count an order that is unpaid, cancelled, or another account\'s', function () {
+    it('counts only paid, uncancelled, own orders under My Products', function () {
         $unpaid = websiteTestProduct();
         $cancelled = websiteTestProduct();
         $theirs = websiteTestProduct();
@@ -53,17 +53,13 @@ describe('only what was bought', function () {
         websiteTestPurchase($this->account, $cancelled, ['cancelled_at' => now()]);
         websiteTestPurchase(websiteTestAccount(), $theirs);
 
-        foreach ([$unpaid, $cancelled, $theirs] as $product) {
-            $this->actingAs($this->account->owner)
-                ->from(route('websites.products.index', $this->website->public_id))
-                ->post(route('websites.products.store', $this->website->public_id), ['product' => $product->public_id])
-                ->assertSessionHasErrors('product');
-        }
-
-        expect(WebsiteProduct::query()->count())->toBe(0);
+        $this->actingAs($this->account->owner)->get(route('catalog.index', ['scope' => 'mine']))
+            ->assertInertia(fn ($page) => $page
+                ->has('products.data', 1)
+                ->where('products.data.0.slug', $this->product->slug));
     });
 
-    it('lists only bought products under My Products, and offers websites only for those', function () {
+    it('lists only bought products under My Products, and offers websites for every product', function () {
         $unbought = websiteTestProduct();
 
         $this->actingAs($this->account->owner)->get(route('catalog.index', ['scope' => 'mine']))
@@ -76,10 +72,10 @@ describe('only what was bought', function () {
             ->assertInertia(fn ($page) => $page->where('purchased', true)->has('websites', 1));
 
         $this->actingAs($this->account->owner)->get(route('catalog.show', $unbought->slug))
-            ->assertInertia(fn ($page) => $page->where('purchased', false)->where('websites', []));
+            ->assertInertia(fn ($page) => $page->where('purchased', false)->where('can_publish', true)->has('websites', 1));
     });
 
-    it('keeps a selection made before purchases were required, while refusing a new one', function () {
+    it('keeps an existing selection and allows a new one of the same unbought product', function () {
         $unbought = websiteTestProduct();
         $legacy = WebsiteProduct::create([
             'website_id' => $this->website->id,
@@ -104,9 +100,9 @@ describe('only what was bought', function () {
         $this->actingAs($this->account->owner)
             ->from(route('websites.products.index', $second->public_id))
             ->post(route('websites.products.store', $second->public_id), ['product' => $unbought->public_id])
-            ->assertSessionHasErrors(['product' => __('website.refused.product_not_purchased')]);
+            ->assertSessionHasNoErrors();
 
-        expect(WebsiteProduct::query()->where('product_id', $unbought->id)->count())->toBe(1);
+        expect(WebsiteProduct::query()->where('product_id', $unbought->id)->count())->toBe(2);
     });
 
     it('connects one bought product to each of the account\'s websites, once per website', function () {

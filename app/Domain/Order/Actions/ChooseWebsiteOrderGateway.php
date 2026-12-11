@@ -103,12 +103,6 @@ class ChooseWebsiteOrderGateway
             return PartnerGatewayFallbackReason::RequestedOtherProvider;
         }
 
-        // The account's type as it is at placement. A Storefront order does not
-        // snapshot it on the order, so it is read from the account that is placing it.
-        if (! $website->businessAccount->isNonConditional()) {
-            return PartnerGatewayFallbackReason::AccountNotNonConditional;
-        }
-
         /** @var Collection<int, OrderItem> $items */
         $items = $order->items()->orderBy('line_number')->get();
 

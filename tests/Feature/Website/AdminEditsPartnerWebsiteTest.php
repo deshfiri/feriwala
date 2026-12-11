@@ -133,8 +133,8 @@ describe('storefront settings', function () {
 });
 
 describe('products', function () {
-    it('finds only what the partner could have chosen, and marks what is already sold', function () {
-        $unbought = websiteTestProduct(['name' => 'Cotton lungi']);
+    it('finds what the partner could choose, the whole catalogue, and marks what is already sold', function () {
+        websiteTestProduct(['name' => 'Cotton lungi']);
 
         $this->actingAs($this->admin)
             ->get(route('admin.websites.products.index', [$this->website->public_id, 'find' => 'Cotton']))
@@ -142,11 +142,9 @@ describe('products', function () {
             ->assertInertia(fn ($page) => $page
                 ->where('scope', 'admin')
                 ->where('find', 'Cotton')
-                ->has('candidates', 1)
-                ->where('candidates.0.id', $this->product->public_id)
-                ->where('candidates.0.selected', false));
-
-        expect($unbought->public_id)->not->toBe($this->product->public_id);
+                // Both account types now choose from the whole catalogue.
+                ->has('candidates', 2)
+                ->where('candidates', fn ($candidates) => collect($candidates)->pluck('id')->contains($this->product->public_id)));
     });
 
     it('lists nothing for a search too short to mean anything', function () {
@@ -183,15 +181,15 @@ describe('products', function () {
         expect(WebsiteProduct::query()->where('website_id', $this->website->id)->count())->toBe(0);
     });
 
-    it('refuses a product the partner has not bought, as it would the partner', function () {
+    it('adds a product the partner never bought, as the partner could', function () {
         $unbought = websiteTestProduct();
 
         $this->actingAs($this->admin)
             ->from(route('admin.websites.products.index', $this->website->public_id))
             ->post(route('admin.websites.products.store', $this->website->public_id), ['product' => $unbought->public_id])
-            ->assertSessionHasErrors(['product' => __('website.refused.product_not_purchased')]);
+            ->assertSessionHasNoErrors();
 
-        expect(WebsiteProduct::query()->count())->toBe(0);
+        expect(WebsiteProduct::query()->where('product_id', $unbought->id)->count())->toBe(1);
     });
 });
 

@@ -79,6 +79,7 @@ use Inertia\Testing\AssertableInertia as Assert;
  * delivery, and so ৳120 of new liability.
  */
 beforeEach(function () {
+    waiveWalletCoverCheck();
     $this->seed(RolesAndPermissionsSeeder::class);
 
     $settings = app(SettingsRepository::class);

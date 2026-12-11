@@ -64,6 +64,8 @@ beforeEach(function () {
     app(SettingsRepository::class)->define(CodTerms::ENABLED, 'orders', SettingType::Boolean, true);
 
     $this->account = websiteTestAccount();
+    // A Conditional account takes cash on delivery only with wallet cover.
+    websiteTestWallet($this->account, '100000.00');
     $this->website = Website::factory()->forAccount($this->account)->active()->create();
     [$this->credential, $this->secret] = storefrontCredential($this->website, [CredentialScope::OrdersWrite, CredentialScope::OrdersRead]);
     $this->selection = fraudTestSelection($this->website);
@@ -166,6 +168,7 @@ function fraudTestPut(Order $order, array $columns): void
 function fraudTestOtherShop(): array
 {
     $account = websiteTestAccount();
+    websiteTestWallet($account, '100000.00');
     $website = Website::factory()->forAccount($account)->active()->create();
     $selection = fraudTestSelection($website);
     websiteTestOwnsSelection($selection, 100);

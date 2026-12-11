@@ -523,6 +523,9 @@ class OrderController extends Controller
                     'tax' => $item->tax->jsonSerialize(),
                     'total' => $item->line_total->jsonSerialize(),
                     'resale_amount' => $item->resale_amount?->jsonSerialize(),
+                    // Whether this line's product cost waits on its proceeds,
+                    // whatever the account's type.
+                    'defers_product_cost' => $item->defersProductCost(),
                     /*
                      * A Non-Conditional line's reseller-earning settlement
                      * (D-new) — two independent facts, `Delivered` and the
@@ -542,8 +545,11 @@ class OrderController extends Controller
                     ],
                     // Only cash on delivery has cash to confirm: an order paid
                     // online is collected by its verified payment.
+                    // A line whose product cost waits on its proceeds, whatever
+                    // the account's type (a Conditional account's central-stock
+                    // line now defers it too).
                     'can_record_cod_collection' => $canRecordCodCollection
-                        && $record->isNonConditional()
+                        && ($record->isNonConditional() || $item->defersProductCost())
                         && ! $record->isCollectedByPayment()
                         && $item->proceedsSettlement?->cod_collected_at === null,
                     'reservation' => $item->stockReservation === null ? null : [

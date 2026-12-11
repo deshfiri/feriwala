@@ -1,6 +1,7 @@
 <?php
 
 use App\Domain\Access\Enums\PlatformRole;
+use App\Domain\Account\AccountTypeRules;
 use App\Domain\Account\Actions\ActivateAccount;
 use App\Domain\Account\Actions\EvaluateActivationReadiness;
 use App\Domain\Account\Enums\AccountStatus;
@@ -30,6 +31,7 @@ use App\Domain\Catalog\Enums\ProductStatus;
 use App\Domain\Catalog\Models\Category;
 use App\Domain\Catalog\Models\Product;
 use App\Domain\Catalog\Models\ProductVariant;
+use App\Domain\Catalog\WholesalePriceResolver;
 use App\Domain\ExternalStore\Actions\RecordExternalOrder;
 use App\Domain\ExternalStore\Enums\ExternalStoreStatus;
 use App\Domain\ExternalStore\Enums\StorePlatform;
@@ -506,6 +508,26 @@ function websiteTestWallet(BusinessAccount $account, string $credit): Wallet
     }
 
     return $wallet->refresh();
+}
+
+/**
+ * Lets every account take orders without the Conditional wallet-cover check.
+ *
+ * Only for tests whose subject comes after an order is taken (returns,
+ * exchanges, damages, settlement), which set their own wallet amounts to test
+ * the charges they make. The check itself is tested in
+ * NonConditionalPublishingTest, WebsiteOrderIntakeTest and
+ * PartnerPlacesOrderForCustomerTest.
+ */
+function waiveWalletCoverCheck(): void
+{
+    app()->instance(AccountTypeRules::class, new class(app(WholesalePriceResolver::class)) extends AccountTypeRules
+    {
+        public function requiresWalletCover(BusinessAccount $account): bool
+        {
+            return false;
+        }
+    });
 }
 
 /**

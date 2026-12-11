@@ -47,6 +47,14 @@ return [
      * §24.3's messages. Every one carries the figure: "your balance is low"
      * without an amount is a message nobody can act on.
      */
+    'order_refused' => [
+        'subject' => 'An order could not be taken: wallet balance too low',
+        'body' => 'An order needed :required in your wallet to cover its wholesale price and delivery charge, and your wallet has :available. Add balance so your next orders go through.',
+        'action' => 'Add balance',
+        'partner' => 'Your wallet has :available, but this order needs :required to cover its wholesale price and delivery charge. Add balance and try again.',
+        'title' => 'Not enough wallet balance',
+    ],
+
     'notice' => [
         'subject' => 'Your wallet balance needs attention',
         'body' => 'Your wallet is :shortfall below the :required your account is required to hold.',

@@ -83,6 +83,8 @@ beforeEach(function () {
         PackageFeature::DropshippingEnabled->value => '1',
         PackageFeature::ProductPublishLimit->value => null,
     ]);
+    // A Conditional account takes cash on delivery only with wallet cover.
+    websiteTestWallet($this->account, '100000.00');
     $this->website = checkoutOptionsShop($this->account);
     [$this->credential, $this->secret] = storefrontCredential($this->website, [CredentialScope::CatalogRead, CredentialScope::OrdersWrite, CredentialScope::OrdersRead]);
     $this->selection = WebsiteProduct::query()->where('website_id', $this->website->id)->sole();
