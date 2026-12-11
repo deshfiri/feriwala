@@ -1,6 +1,7 @@
 <?php
 
 return [
+    'partial_refund_reason' => 'Partial delivery on :order: the price of the items the customer did not keep.',
     'saved' => 'Delivery status updated.',
     'rate' => [
         'title' => 'Return charge',
@@ -9,6 +10,7 @@ return [
         'saved' => 'Return charge rate saved.',
     ],
     'ui' => [
+        'partial_online_refund' => 'Paid online: the customer is refunded what they paid for the items they did not keep. An administrator approves the refund. The delivery charge stays paid.',
         'kept_title' => 'Items the customer kept',
         'kept_help' => 'Enter how many of each item the customer kept. The rest come back and wait in Returns.',
         'kept_sent' => ':count sent',
@@ -45,6 +47,7 @@ return [
         'recorded_by' => 'Recorded by :name',
     ],
     'preview' => [
+        'customer_refund' => 'Refund to the customer',
         'total_collected' => 'Total amount collected',
         'product_cost' => 'Product cost',
         'delivery_charge' => 'Delivery charge',
@@ -59,7 +62,6 @@ return [
         'final_settlement' => 'Final settlement',
     ],
     'refused' => [
-        'partial_online_unsupported' => 'A partial delivery can be recorded only for a cash-on-delivery order. For an order paid online, record it as delivered and open a return for what came back.',
         'partial_kept_required' => 'Enter how many of each item the customer kept.',
         'partial_kept_out_of_range' => ':product: the customer can keep between 0 and :quantity.',
         'partial_nothing_kept' => 'The customer kept nothing. Record it as a failed delivery or as delivery charge only.',

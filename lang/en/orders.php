@@ -1153,6 +1153,7 @@ return [
             'insufficient_stock' => 'There is not enough stock for :quantity × :sku.',
             'stock_committed' => 'This line\'s stock has already been committed to the order, so the line cannot be changed here. Use a return or a replacement.',
             'payment_missing' => 'This order has no payment to adjust.',
+            'wallet_cover' => 'This change needs :required in the wallet (wholesale price of the items plus delivery), but only :available is available. Add balance first.',
             'cod_limit' => 'The new total is above what this shop may collect on delivery.',
             'paid_total_cannot_increase' => 'This order has been paid, so its total cannot go up. Place a separate order for the extra items.',
             'refund_open' => 'A refund is already open on this payment. Finish it before changing the total again.',

@@ -94,6 +94,7 @@ const PREVIEW_ROWS = [
     'gateway_fee',
     'other_charges',
     'cod_adjustment',
+    'customer_refund',
     'partner_profit',
     'partner_payable',
     'pending_deductions',
@@ -168,7 +169,6 @@ export default function DeliveryOutcomeDialog({
     // Every line answered before a partial delivery can be confirmed.
     const keptAnswered =
         !partial ||
-        !cod ||
         lines.every((line) => (form.data.kept[line.id] ?? '') !== '');
     const notKept = NOT_KEPT.includes(outcome);
     const fixedReturn =
@@ -353,7 +353,13 @@ export default function DeliveryOutcomeDialog({
                             </Notice>
                         )}
 
-                        {partial && cod && lines.length > 0 && (
+                        {partial && !cod && (
+                            <Notice tone="info" inset>
+                                {t('delivery_outcome.ui.partial_online_refund')}
+                            </Notice>
+                        )}
+
+                        {partial && lines.length > 0 && (
                             <div className="space-y-2" data-test="partial-kept">
                                 <p className="text-sm font-medium">
                                     {t('delivery_outcome.ui.kept_title')}
@@ -673,6 +679,14 @@ export default function DeliveryOutcomeDialog({
                                         {PREVIEW_ROWS.map((row) => {
                                             const amount =
                                                 preview.preview?.[row];
+
+                                            // Only a partial delivery paid online refunds the customer (D67).
+                                            if (
+                                                row === 'customer_refund' &&
+                                                !amount
+                                            ) {
+                                                return null;
+                                            }
 
                                             return (
                                                 <div
