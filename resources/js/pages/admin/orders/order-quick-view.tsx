@@ -30,6 +30,8 @@ import { xsrfToken } from '@/lib/xsrf';
 import AllocationPanel from '@/pages/admin/orders/allocation-panel';
 import type { AllocationLine } from '@/pages/admin/orders/allocation-panel';
 import AmendOrderDialog from '@/pages/admin/orders/amend-order-dialog';
+import CustomerContactLog from '@/pages/admin/orders/customer-contact-log';
+import type { CustomerContactLogData } from '@/pages/admin/orders/customer-contact-log';
 import type { OrderRevisionPanel } from '@/pages/admin/orders/editable-order-details';
 import OrderFraudCheck from '@/pages/admin/orders/order-fraud-check';
 import OrderActions from '@/pages/admin/orders/order-actions';
@@ -131,6 +133,8 @@ export type OrderQuickViewData = {
     store_order: StoreOrderSteps | null;
     order_steps: StoreOrderSteps | null;
     revision: OrderRevisionPanel | null;
+    /** Calls and messages with the customer (D59). */
+    customer_contacts?: CustomerContactLogData;
 };
 
 type Props = {
@@ -838,6 +842,12 @@ function Body({ data }: { data: OrderQuickViewData }) {
                             ))}
                         </ul>
                     )}
+                </Section>
+            )}
+
+            {data.customer_contacts && (
+                <Section title={t('orders.contacts.title')}>
+                    <CustomerContactLog log={data.customer_contacts} />
                 </Section>
             )}
 

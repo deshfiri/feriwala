@@ -56,6 +56,8 @@ import DeliverySettlementPanel, {
     type DeliverySettlement,
 } from '@/pages/admin/orders/delivery-settlement-panel';
 import OrderCasesPanel from '@/pages/admin/orders/order-cases-panel';
+import CustomerContactLog from '@/pages/admin/orders/customer-contact-log';
+import type { CustomerContactLogData } from '@/pages/admin/orders/customer-contact-log';
 import type { AdminOrderCase } from '@/pages/admin/orders/order-cases-panel';
 
 export type SupplierPayableSummary = {
@@ -245,6 +247,8 @@ type Props = {
     revision?: OrderRevisionPanel | null;
     /** What happened to the parcel and the charges it raised (D55); null before it ships. */
     delivery_settlement?: DeliverySettlement | null;
+    /** Calls and messages with the customer (D59). */
+    customer_contacts?: CustomerContactLogData | null;
 };
 
 const controlClass =
@@ -268,6 +272,7 @@ export default function AdminOrder({
     order_steps = null,
     revision = null,
     delivery_settlement = null,
+    customer_contacts = null,
 }: Props) {
     const { t, locale } = useTranslation();
     const [cancelling, setCancelling] = useState(false);
@@ -679,6 +684,12 @@ export default function AdminOrder({
                         {/* Read here; changed only in the Order Details editor (D38). */}
                         {/* One way into the order editor: "Edit order" at the top of the page. */}
                         <OrderCustomerCard customer={order.customer_details} />
+
+                        {customer_contacts && (
+                            <SectionCard title={t('orders.contacts.title')}>
+                                <CustomerContactLog log={customer_contacts} />
+                            </SectionCard>
+                        )}
 
                         {order.storefront_profit && (
                             <AdminStorefrontProfitPanel
