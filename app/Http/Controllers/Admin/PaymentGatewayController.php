@@ -14,6 +14,7 @@ use App\Domain\Billing\Queries\GatewayPaymentTotals;
 use App\Domain\Billing\StorefrontPaymentHub;
 use App\Domain\Order\DeliveryAttemptLimit;
 use App\Domain\Order\ReturnChargeRate;
+use App\Domain\Order\StuckOrderThresholds;
 use App\Http\Controllers\Controller;
 use App\Integrations\Payment\Contracts\TestsConnection;
 use App\Integrations\Payment\Data\GatewayOutcome;
@@ -116,6 +117,11 @@ class PaymentGatewayController extends Controller
             'delivery_attempts' => [
                 'attempts' => app(DeliveryAttemptLimit::class)->attempts(),
                 'max' => DeliveryAttemptLimit::CEILING,
+            ],
+            // Days in one stage before an order is flagged as stuck (D58).
+            'stuck_orders' => [
+                'days' => app(StuckOrderThresholds::class)->days(),
+                'max' => StuckOrderThresholds::CEILING,
             ],
             'can' => ['manage' => BillingSettingsPolicy::canManageGateways($actor)],
         ]);

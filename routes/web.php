@@ -98,6 +98,7 @@ use App\Http\Controllers\Admin\StorefrontPoliciesController;
 use App\Http\Controllers\Admin\StorefrontProfitController;
 use App\Http\Controllers\Admin\StoreOrderController as AdminStoreOrderController;
 use App\Http\Controllers\Admin\StoreUpdateController;
+use App\Http\Controllers\Admin\StuckOrderThresholdController;
 use App\Http\Controllers\Admin\SupplierAllocationController;
 use App\Http\Controllers\Admin\SupplierCompletionController;
 use App\Http\Controllers\Admin\SupplierController;
@@ -1362,6 +1363,8 @@ Route::middleware(['auth', 'noindex', 'two-factor'])
         // How many delivery attempts an order gets (D56).
         Route::put('settings/payments/delivery-attempts', [DeliveryAttemptLimitController::class, 'update'])
             ->name('gateways.delivery-attempts.update');
+        Route::put('settings/payments/stuck-orders', [StuckOrderThresholdController::class, 'update'])
+            ->name('gateways.stuck-orders.update');
 
         // The partner storefront payment hub: its default gateway and its switch (D41).
         Route::put('settings/payments/storefront-hub', [StorefrontPaymentHubController::class, 'update'])
