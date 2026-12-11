@@ -11,6 +11,7 @@ use App\Domain\Order\Enums\OrderDeliveryStatus;
 use App\Domain\Order\Models\Order;
 use App\Domain\Order\Models\OrderDeliveryCharge;
 use App\Domain\Order\Models\OrderDeliveryOutcome;
+use App\Domain\Order\Models\OrderItem;
 use App\Domain\Order\Models\OrderRedelivery;
 use App\Domain\Order\Models\OrderUndeliveredRefund;
 use App\Domain\Order\ReturnChargeRate;
@@ -51,6 +52,13 @@ class OrderDeliveryPanel
             'original_cod' => ($online ? $order->total->minus($order->total) : $order->total)->jsonSerialize(),
             'original_delivery' => $order->delivery->jsonSerialize(),
             'return_percent' => $this->rate->percent(),
+            // A partial delivery asks how many of each line the customer kept (D65).
+            'lines' => $order->items()->get()->map(fn (OrderItem $item) => [
+                'id' => $item->public_id,
+                'product' => $item->product_name,
+                'variant' => $item->variant_label,
+                'quantity' => $item->quantity,
+            ])->values()->all(),
             'outcomes' => array_map(fn (DeliveryOutcome $outcome) => ['value' => $outcome->value, 'label' => $outcome->label()], DeliveryOutcome::cases()),
             'responsibilities' => array_map(fn (ChargeResponsibility $party) => ['value' => $party->value, 'label' => $party->label()], ChargeResponsibility::cases()),
             'history' => $outcomes->map(fn (OrderDeliveryOutcome $outcome) => [

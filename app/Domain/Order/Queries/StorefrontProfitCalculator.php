@@ -234,12 +234,13 @@ class StorefrontProfitCalculator
     }
 
     /**
+     * @param  array<int, int>|null  $returned  units not kept, by order line id; null: as the order's records say
      * @return list<array{item: OrderItem, basis: string, quantity: int, returned: int, selling: Money, cost: Money|null, profit: Money|null, unproven: string|null, unit_cost: Money|null}>
      */
-    public function lines(Order $order): array
+    public function lines(Order $order, ?array $returned = null): array
     {
         $order->loadMissing(['items.stockReservation', 'items.product', 'items.variant']);
-        $returned = $this->returnedQuantities($order);
+        $returned ??= $this->returnedQuantities($order);
         $lines = [];
 
         // Credited: each line stays on the unit price it was credited on.
@@ -407,12 +408,29 @@ class StorefrontProfitCalculator
     }
 
     /**
-     * Units that actually came back, by order line: received on a return that
-     * was not rejected or cancelled.
+     * Units that did not stay with the customer, by order line: received on a
+     * return that was not rejected or cancelled, plus those a partial delivery
+     * says the customer did not keep (D65).
      *
      * @return array<int, int>
      */
     protected function returnedQuantities(Order $order): array
+    {
+        $returned = $this->returnedOnCases($order);
+
+        foreach (OrderDeliveryOutcome::currentFor($order)?->returnedQuantities($order) ?? [] as $itemId => $quantity) {
+            $returned[$itemId] = ($returned[$itemId] ?? 0) + $quantity;
+        }
+
+        return $returned;
+    }
+
+    /**
+     * Units received on a return case that was not rejected or cancelled.
+     *
+     * @return array<int, int>
+     */
+    protected function returnedOnCases(Order $order): array
     {
         return OrderReturnItem::query()
             ->whereIn('order_item_id', $order->items->pluck('id'))

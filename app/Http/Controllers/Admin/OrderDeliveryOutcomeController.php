@@ -110,6 +110,9 @@ class OrderDeliveryOutcomeController extends Controller
             'split.*' => $money,
             'courier_reference' => ['nullable', 'string', 'max:120'],
             'remarks' => ['nullable', 'string', 'max:2000'],
+            // A partial delivery (D65): units kept, by order line public id.
+            'kept' => ['nullable', 'array', 'max:200'],
+            'kept.*' => ['integer', 'min:0', 'max:100000'],
             'evidence' => ['nullable', 'file', 'mimes:jpg,jpeg,png,webp,pdf', 'max:5120'],
         ]);
 
@@ -139,6 +142,7 @@ class OrderDeliveryOutcomeController extends Controller
             split: $split,
             courierReference: $validated['courier_reference'] ?? null,
             remarks: $validated['remarks'] ?? null,
+            keptQuantities: array_map('intval', (array) ($validated['kept'] ?? [])),
             evidencePath: $evidence === false ? null : $evidence,
         ), $actor];
     }
