@@ -1345,4 +1345,19 @@ return [
         'edit_closed' => 'Editing closes once an order reaches processing.',
         'read_only' => 'This order is read-only here.',
     ],
+    // Orders standing too long in one stage (D58).
+    'stuck' => [
+        'badge' => 'Stuck',
+        'one_day' => '1 day',
+        'days' => ':count days',
+        'in_stage' => 'In this stage for :days',
+        'filter' => 'Stuck only',
+        'settings' => [
+            'title' => 'Stuck-order alerts',
+            'description' => 'How many days an order may stay in one stage before it is flagged as stuck on the order list and the dashboard.',
+            'help' => 'Days in the stage before the alert. 0 turns the alert off for that stage. Delivered, exchanged, returned and cancelled orders are never flagged.',
+            'off' => 'Off',
+            'saved' => 'Stuck-order alerts saved.',
+        ],
+    ],
 ];

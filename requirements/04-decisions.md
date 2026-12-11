@@ -2725,3 +2725,21 @@ reset and Partner reset. Add Partner may now set the first password instead of e
 link; then no link is sent. Passwords are made in the browser from its secure random source,
 checked by the server against the same rules as a typed one, and stored only as a hash. They never
 appear in an audit entry, a log or a message.
+
+## D58 — Stuck-order alerts (2026-12-11)
+
+An order that stands too long in one stage is flagged as stuck. Each order records when its stage
+last changed (`orders.stage_changed_at`), written in the same save that moves the stage. Existing
+orders took the latest moment any of their tracks or their return case moved.
+
+Each stage an order is meant to move on from has its own limit in days: Pending 2, Confirmed 2,
+Processing 3, Packed 2, Shipped 7, Out for delivery 2, On hold 5, Delivery failed 3, Partially
+delivered 5, Exchange requested 7. 0 turns a stage's alert off. Delivered, Exchanged, Returned and
+Cancelled are where an order ends, so it is never stuck there. The limits are set in Admin →
+Settings → Payments, behind the same permission as the delivery attempt limit, and every change is
+audited.
+
+A stuck order shows how long it has stood in its stage on the order list. "Stuck only" narrows the
+list, and the stage tabs count under it. The admin dashboard has a card that counts stuck orders
+and opens the filtered list. Nothing is sent and nothing moves on its own: the alert only points
+staff at the order.

@@ -15,6 +15,7 @@ use App\Domain\Notification\Queries\SubmissionVolume;
 use App\Domain\Order\Enums\OrderStatus;
 use App\Domain\Order\Models\Order;
 use App\Domain\Order\Queries\DailyOrderVolume;
+use App\Domain\Order\StuckOrderThresholds;
 use App\Domain\Reporting\Data\DashboardFilters;
 use App\Domain\Reporting\Metric;
 use App\Domain\Reporting\Queries\BanijRevenueMetrics;
@@ -279,6 +280,8 @@ class DashboardController extends Controller
 
         if ($this->may($user, PermissionModule::Order)) {
             $cards[] = $card('orders_processing', DB::table('orders')->whereNotNull('placed_at')->whereIn('stage', ['confirmed', 'processing'])->count(), route('admin.orders.index'));
+            // Orders standing too long in one stage (D58).
+            $cards[] = $card('orders_stuck', app(StuckOrderThresholds::class)->counts()['total'], route('admin.orders.index', ['stuck' => 1]));
         }
 
         if ($this->may($user, PermissionModule::Inventory)) {

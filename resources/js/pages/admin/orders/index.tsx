@@ -1,5 +1,5 @@
 import { Head, Link, router, usePage } from '@inertiajs/react';
-import { ClipboardList, Eye, SlidersHorizontal } from 'lucide-react';
+import { ClipboardList, Eye, SlidersHorizontal, TimerOff } from 'lucide-react';
 import { Fragment, useState } from 'react';
 import type { ReactNode } from 'react';
 import AlertError from '@/components/alert-error';
@@ -40,6 +40,8 @@ type OrderRow = {
     stage: string;
     stage_tone: StatusTone;
     needs_attention: boolean;
+    /** Days in its stage once past that stage's limit; null when not stuck (D58). */
+    stuck_days: number | null;
     /** Where the payment stands, as `orders.payment_states` names it. */
     payment: string | null;
     payment_method: string | null;
@@ -87,6 +89,8 @@ type Filters = {
     printing: string | null;
     /** Store orders or wholesale orders; null shows both. */
     section: Section | null;
+    /** Only orders standing too long in their stage (D58). */
+    stuck: boolean;
 };
 
 type Section = 'store' | 'wholesale';
@@ -187,6 +191,7 @@ export default function AdminOrders({
         filters.source ||
         filters.website ||
         filters.partner ||
+        filters.stuck ||
         advancedOn > 0,
     );
     const storefrontOrders =
@@ -282,6 +287,23 @@ export default function AdminOrders({
             {row.needs_attention && (
                 <div className="text-warning-foreground text-xs font-medium">
                     {t('orders.admin.needs_attention')}
+                </div>
+            )}
+            {row.stuck_days !== null && (
+                <div
+                    className="text-warning-foreground flex items-center gap-1 text-xs font-medium"
+                    data-test="order-stuck"
+                >
+                    <TimerOff className="size-3.5" aria-hidden="true" />
+                    {t('orders.stuck.badge')} ·{' '}
+                    {t('orders.stuck.in_stage', {
+                        days:
+                            row.stuck_days === 1
+                                ? t('orders.stuck.one_day')
+                                : t('orders.stuck.days', {
+                                      count: row.stuck_days,
+                                  }),
+                    })}
                 </div>
             )}
         </div>
@@ -626,7 +648,7 @@ export default function AdminOrders({
     );
 
     const select = (
-        key: keyof Filters,
+        key: Exclude<keyof Filters, 'stuck'>,
         label: string,
         anyLabel: string,
         options: Option[],
@@ -884,6 +906,27 @@ export default function AdminOrders({
                                     )}
                                 </>
                             )}
+                            <Button
+                                type="button"
+                                size="sm"
+                                variant={
+                                    filters.stuck ? 'secondary' : 'outline'
+                                }
+                                aria-pressed={filters.stuck}
+                                data-test="orders-stuck-filter"
+                                onClick={() =>
+                                    setFilter(
+                                        'stuck',
+                                        filters.stuck ? undefined : 1,
+                                    )
+                                }
+                            >
+                                <TimerOff
+                                    className="size-4"
+                                    aria-hidden="true"
+                                />
+                                {t('orders.stuck.filter')}
+                            </Button>
                             <Button
                                 type="button"
                                 size="sm"
