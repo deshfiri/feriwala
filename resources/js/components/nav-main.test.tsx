@@ -123,3 +123,55 @@ describe('NavMain active-route accessibility', () => {
         ).toBeInTheDocument();
     });
 });
+
+describe('NavMain nested sections', () => {
+    const nested: NavGroup[] = [
+        {
+            label: 'Administration',
+            items: [
+                {
+                    title: 'Finance',
+                    href: '/payments',
+                    items: [
+                        {
+                            title: 'Partner Finance',
+                            href: '/payments',
+                            items: [
+                                { title: 'Payments', href: '/payments' },
+                                { title: 'Wallets', href: '/wallets' },
+                            ],
+                        },
+                        {
+                            title: 'Supplier Finance',
+                            href: '/supplier-payables',
+                            items: [
+                                {
+                                    title: 'Payables',
+                                    href: '/supplier-payables',
+                                },
+                            ],
+                        },
+                    ],
+                },
+            ],
+        },
+    ];
+
+    it('opens the sections holding the current page and marks it current', () => {
+        currentUrl = '/wallets';
+        renderNav(nested);
+
+        expect(
+            screen.getByRole('link', { name: 'Wallets', current: 'page' }),
+        ).toBeInTheDocument();
+        expect(
+            screen.getByRole('button', { name: 'Partner Finance' }),
+        ).toHaveAttribute('aria-expanded', 'true');
+        expect(
+            screen.getByRole('button', { name: 'Supplier Finance' }),
+        ).toHaveAttribute('aria-expanded', 'false');
+        expect(
+            screen.queryByRole('link', { name: 'Payables' }),
+        ).not.toBeInTheDocument();
+    });
+});

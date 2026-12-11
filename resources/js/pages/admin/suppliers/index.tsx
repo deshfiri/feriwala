@@ -310,7 +310,7 @@ export default function AdminSuppliersIndex({
                     </div>
                 )}
 
-                {(can_create || drafts.length > 0) && (
+                {(drafts.length > 0 || showingDrafts) && (
                     <div className="mb-4 flex gap-2" role="tablist">
                         <Button
                             role="tab"

@@ -29,7 +29,6 @@ import {
     Receipt,
     ReceiptText,
     Share2,
-    ListChecks,
     ShieldCheck,
     ShoppingBag,
     Truck,
@@ -49,10 +48,7 @@ import {
     dashboard as adminDashboard,
     settings as settingsHub,
 } from '@/routes/admin';
-import {
-    create as createAccount,
-    index as accountDirectory,
-} from '@/routes/admin/accounts';
+import { index as accountDirectory } from '@/routes/admin/accounts';
 import { index as activationQueue } from '@/routes/admin/activations';
 import { index as accountVerificationSettings } from '@/routes/admin/account-verification-settings';
 import { index as contentLibrary } from '@/routes/admin/content-library';
@@ -77,7 +73,6 @@ import { index as stockReservations } from '@/routes/admin/inventory/reservation
 import { index as stockLevels } from '@/routes/admin/inventory/stock';
 import { index as warehouses } from '@/routes/admin/inventory/warehouses';
 import { index as kycQueue } from '@/routes/admin/kyc';
-import { index as deletionRequests } from '@/routes/admin/deletions';
 import { index as kycBatches } from '@/routes/admin/kyc/batch-builder';
 import { index as kycRequirements } from '@/routes/admin/kyc/document-types';
 import { index as fraudProtection } from '@/routes/admin/fraud-protection';
@@ -485,7 +480,53 @@ export function useNavigation(): {
         ...(permissions['supplier_pricing.view']
             ? [{ title: t('nav.allocations'), href: supplierAllocations() }]
             : []),
-        ...supplierSet('payments', t('nav.supplier_payments')),
+    ];
+
+    /*
+     * Finance, in one place (D61): what Partners pay and are paid, and what
+     * Suppliers are owed and paid, each its own section. Every page is one
+     * real destination, lit on its own pages and the pages beneath them.
+     */
+    const lit = (href: string) =>
+        currentPath === href || currentPath.startsWith(`${href}/`);
+    const partnerFinance: NavItem[] = [
+        ...(permissions['payment.view']
+            ? [{ title: t('nav.payments'), href: paymentLog() }]
+            : []),
+        ...(permissions['wallet.view']
+            ? [{ title: t('nav.wallets_short'), href: accountWallets() }]
+            : []),
+        ...(permissions['withdrawal.view']
+            ? [{ title: t('nav.withdrawals'), href: accountWithdrawals() }]
+            : []),
+    ];
+    const supplierFinance: NavItem[] = supplierPagesFor(
+        'payments',
+        permissions,
+    ).map((tab) => ({
+        title: t(`nav.supplier_tabs.${tab.key}`),
+        href: tab.href,
+        isActive: lit(tab.href),
+    }));
+    const financeSections: NavItem[] = [
+        ...(partnerFinance.length > 0
+            ? [
+                  {
+                      title: t('nav.sections.partner_finance'),
+                      href: partnerFinance[0].href,
+                      items: partnerFinance,
+                  },
+              ]
+            : []),
+        ...(supplierFinance.length > 0
+            ? [
+                  {
+                      title: t('nav.sections.supplier_finance'),
+                      href: supplierFinance[0].href,
+                      items: supplierFinance,
+                  },
+              ]
+            : []),
     ];
 
     const sidebarGroups: NavGroup[] = [
@@ -698,43 +739,25 @@ export function useNavigation(): {
         {
             label: t('nav.groups.partners'),
             items: [
-                // The account queues: the directory, new accounts, activation
-                // approvals and KYC review. Verification rules are settings.
-                ...(permissions['account.view'] ||
-                permissions['kyc.view'] ||
-                permissions['kyc_batch.view'] ||
-                permissions['account.delete'] ||
-                permissions['supplier.delete']
+                // Partner Management (D61): the directory, activation approvals
+                // and KYC review. Adding a Partner is a button on the Partners
+                // page; KYC batches are settings; deletion requests are no
+                // longer offered here, though their pages still work.
+                ...(permissions['account.view'] || permissions['kyc.view']
                     ? [
                           {
-                              title: t('nav.sections.accounts'),
+                              title: t('nav.sections.partner_management'),
                               href: permissions['account.view']
                                   ? accountDirectory()
-                                  : permissions['kyc.view']
-                                    ? kycQueue()
-                                    : permissions['kyc_batch.view']
-                                      ? kycBatches()
-                                      : deletionRequests(),
+                                  : kycQueue(),
                               icon: Building2,
                               items: [
                                   ...(permissions['account.view']
                                       ? [
                                             {
-                                                title: t('nav.accounts'),
+                                                title: t('nav.partners'),
                                                 href: accountDirectory(),
                                             },
-                                        ]
-                                      : []),
-                                  ...(permissions['account.create']
-                                      ? [
-                                            {
-                                                title: t('nav.add_account'),
-                                                href: createAccount(),
-                                            },
-                                        ]
-                                      : []),
-                                  ...(permissions['account.view']
-                                      ? [
                                             {
                                                 title: t(
                                                     'nav.activation_approvals',
@@ -751,28 +774,31 @@ export function useNavigation(): {
                                             },
                                         ]
                                       : []),
-                                  // The reusable verification forms: batches, their
-                                  // groups, options and evidence slots (D30).
-                                  ...(permissions['kyc_batch.view']
-                                      ? [
-                                            {
-                                                title: t('nav.kyc_batches'),
-                                                href: kycBatches(),
-                                            },
-                                        ]
-                                      : []),
-                                  ...(permissions['account.delete'] ||
-                                  permissions['supplier.delete']
-                                      ? [
-                                            {
-                                                title: t(
-                                                    'nav.deletion_requests',
-                                                ),
-                                                href: deletionRequests(),
-                                            },
-                                        ]
-                                      : []),
                               ],
+                          },
+                      ]
+                    : []),
+
+                // Everything about suppliers under one entry, beside Partners.
+                // Pages that belong together share a line here and tabs on the page.
+                ...(supplierChildren.length > 0
+                    ? [
+                          {
+                              title: t('nav.sections.supplier_management'),
+                              href: supplierChildren[0].href,
+                              icon: Truck,
+                              items: supplierChildren,
+                          },
+                      ]
+                    : []),
+
+                ...(financeSections.length > 0
+                    ? [
+                          {
+                              title: t('nav.sections.finance'),
+                              href: financeSections[0].href,
+                              icon: Banknote,
+                              items: financeSections,
                           },
                       ]
                     : []),
@@ -789,18 +815,13 @@ export function useNavigation(): {
                       ]
                     : []),
 
+                // One page: a plain link, not a section holding one line.
                 ...(permissions['referral.view']
                     ? [
                           {
-                              title: t('nav.sections.partner_network'),
+                              title: t('nav.referral_commissions'),
                               href: referralCommissions(),
                               icon: Network,
-                              items: [
-                                  {
-                                      title: t('nav.referral_commissions'),
-                                      href: referralCommissions(),
-                                  },
-                              ],
                           },
                       ]
                     : []),
@@ -867,77 +888,14 @@ export function useNavigation(): {
             ],
         },
         {
-            label: t('nav.groups.finance'),
-            items:
-                permissions['payment.view'] ||
-                permissions['wallet.view'] ||
-                permissions['withdrawal.view']
-                    ? [
-                          {
-                              title: t('nav.sections.finance'),
-                              href: permissions['payment.view']
-                                  ? paymentLog()
-                                  : permissions['wallet.view']
-                                    ? accountWallets()
-                                    : accountWithdrawals(),
-                              icon: Banknote,
-                              items: [
-                                  ...(permissions['payment.view']
-                                      ? [
-                                            {
-                                                title: t('nav.payments'),
-                                                href: paymentLog(),
-                                            },
-                                        ]
-                                      : []),
-                                  ...(permissions['wallet.view']
-                                      ? [
-                                            {
-                                                title: t('nav.wallets'),
-                                                href: accountWallets(),
-                                            },
-                                        ]
-                                      : []),
-                                  ...(permissions['withdrawal.view']
-                                      ? [
-                                            {
-                                                title: t(
-                                                    'nav.account_withdrawals',
-                                                ),
-                                                href: accountWithdrawals(),
-                                            },
-                                        ]
-                                      : []),
-                              ],
-                          },
-                      ]
-                    : [],
-        },
-        {
-            label: t('nav.groups.suppliers'),
-            items: [
-                // Everything about suppliers under one entry. Pages that
-                // belong together share a line here and tabs on the page.
-                ...(supplierChildren.length > 0
-                    ? [
-                          {
-                              title: t('nav.sections.supplier_management'),
-                              href: supplierChildren[0].href,
-                              icon: Truck,
-                              items: supplierChildren,
-                          },
-                      ]
-                    : []),
-            ],
-        },
-        {
             label: t('nav.groups.system'),
             items: [
                 // Every configuration screen lives behind this one entry (and is
                 // searchable from the command palette), so none of them is
                 // repeated in a group below. Gated on every permission the hub
                 // itself filters its cards by.
-                ...(permissions['payment.view'] ||
+                ...(permissions['kyc_batch.view'] ||
+                permissions['payment.view'] ||
                 permissions['wallet.view'] ||
                 permissions['withdrawal.view'] ||
                 permissions['website.manage_settings'] ||
@@ -958,6 +916,22 @@ export function useNavigation(): {
                               title: t('nav.settings_hub'),
                               href: settingsHub(),
                               icon: Settings,
+                              // KYC batches first (D61), then the hub that
+                              // holds every other configuration screen.
+                              ...(permissions['kyc_batch.view']
+                                  ? {
+                                        items: [
+                                            {
+                                                title: t('nav.kyc_batches'),
+                                                href: kycBatches(),
+                                            },
+                                            {
+                                                title: t('nav.all_settings'),
+                                                href: settingsHub(),
+                                            },
+                                        ],
+                                    }
+                                  : {}),
                           },
                       ]
                     : []),
@@ -1020,8 +994,6 @@ export function useNavigation(): {
         t('nav.groups.products_stock'),
         t('nav.groups.partners'),
         t('nav.groups.support'),
-        t('nav.groups.finance'),
-        t('nav.groups.suppliers'),
         t('nav.groups.system'),
     ]);
     const administration: NavGroup = {
@@ -1051,7 +1023,7 @@ export function useNavigation(): {
         {
             // Each supplier page behind a tab, found by its own name.
             label: t('nav.sections.supplier_management'),
-            items: (['products', 'payments'] as const).flatMap((set) =>
+            items: (['products'] as const).flatMap((set) =>
                 supplierPagesFor(set, permissions).map((tab) => ({
                     title: t(`nav.supplier_tabs.${tab.key}`),
                     href: tab.href,
@@ -1111,15 +1083,6 @@ export function useNavigation(): {
                               title: t('nav.kyc_requirements'),
                               href: kycRequirements(),
                               icon: ShieldCheck,
-                          },
-                      ]
-                    : []),
-                ...(permissions['kyc_batch.view']
-                    ? [
-                          {
-                              title: t('nav.kyc_batches'),
-                              href: kycBatches(),
-                              icon: ListChecks,
                           },
                       ]
                     : []),

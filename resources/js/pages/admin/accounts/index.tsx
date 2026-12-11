@@ -1,4 +1,4 @@
-import { Head, Link } from '@inertiajs/react';
+import { Head, Link, usePage } from '@inertiajs/react';
 import {
     Ban,
     BadgeCheck,
@@ -29,7 +29,7 @@ import {
 } from '@/components/ui/select';
 import { useTableQuery } from '@/hooks/use-table-query';
 import { useTranslation } from '@/hooks/use-translation';
-import { index, show } from '@/routes/admin/accounts';
+import { create, index, show } from '@/routes/admin/accounts';
 import type { AccountDirectoryRow, Column, Paginator } from '@/types';
 
 const ALL = 'all';
@@ -66,6 +66,7 @@ export default function AdminAccountsIndex({
     packages: { id: string; name: string }[];
 }) {
     const { t, locale } = useTranslation();
+    const permissions = usePage().props.permissions ?? {};
     const { getFilter, setFilter } = useTableQuery({ only: RELOAD_PROPS });
 
     const formatDate = (value: string | null) =>
@@ -273,6 +274,15 @@ export default function AdminAccountsIndex({
                 <PageHeader
                     title={t('accounts.title')}
                     description={t('accounts.description')}
+                    actions={
+                        permissions['account.create'] ? (
+                            <Button asChild>
+                                <Link href={create()}>
+                                    {t('nav.add_account')}
+                                </Link>
+                            </Button>
+                        ) : undefined
+                    }
                 />
 
                 {/* The same cards, seven to a row, as the Supplier workspace. */}
@@ -418,7 +428,7 @@ export default function AdminAccountsIndex({
 AdminAccountsIndex.layout = {
     breadcrumbs: [
         {
-            title: 'nav.accounts',
+            title: 'nav.partners',
             href: index(),
         },
     ],

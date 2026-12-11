@@ -7,6 +7,7 @@ import StatusPill from '@/components/status-pill';
 import { Button } from '@/components/ui/button';
 import { useTranslation } from '@/hooks/use-translation';
 import { edit, index, preview } from '@/routes/admin/kyc/batch-builder';
+import { settings as settingsHub } from '@/routes/admin';
 import type { KycBatch } from '@/types';
 
 /** Endpoints that go nowhere: the preview round refuses to store anything. */
@@ -127,6 +128,7 @@ export default function BatchPreview({
 
 BatchPreview.layout = {
     breadcrumbs: [
+        { title: 'settings.hub.title', href: settingsHub() },
         {
             title: 'nav.kyc_batches',
             href: index(),
