@@ -523,9 +523,10 @@ function Body({ data }: { data: OrderQuickViewData }) {
 
             {steps && (
                 <Section title={t('orders.admin.quick_view.status')}>
-                    {/* No orderId: the invoice prints from the actions at the top. */}
+                    {/* No orderId and no label button: both print from the actions at the top. */}
                     <StoreOrderStepsPanel
                         steps={steps}
+                        printLabel={false}
                         label={
                             order.shipments.find(
                                 (shipment) =>

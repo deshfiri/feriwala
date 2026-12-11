@@ -8,13 +8,14 @@ use App\Domain\Bank\Models\BdBankBranch;
 use App\Domain\Payout\Actions\ArchivePayoutMethod;
 use App\Domain\Payout\Actions\SavePayoutMethod;
 use App\Domain\Payout\Actions\SetDefaultPayoutMethod;
-use App\Domain\Payout\Enums\PayoutMethodStatus;
 use App\Domain\Payout\Enums\PayoutMethodType;
 use App\Domain\Payout\Enums\PayoutOwnerType;
 use App\Domain\Payout\Exceptions\PayoutMethodRefused;
 use App\Domain\Payout\Models\PayoutMethod;
 use App\Domain\Payout\Queries\PayoutMethodsForOwner;
+use App\Domain\Payout\Queries\PayoutMethodsPanel;
 use App\Http\Controllers\Controller;
+use App\Models\User;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Gate;
@@ -47,15 +48,9 @@ class PayoutMethodController extends Controller
     {
         $account = $this->businessAccountFor($request);
 
-        return Inertia::render('erp/payout-methods/index', [
-            'methods' => $this->methods->forOwner(PayoutOwnerType::BusinessAccount, $account->id)
-                ->map(fn (PayoutMethod $method) => $this->row($method))
-                ->values(),
-            'types' => $this->typeOptions(),
-            'can' => [
-                'create' => $request->user()?->can('create', PayoutMethod::class) ?? false,
-            ],
-        ]);
+        $user = $request->user();
+
+        return Inertia::render('erp/payout-methods/index', app(PayoutMethodsPanel::class)->for($account->id, $user instanceof User ? $user : null));
     }
 
     public function store(Request $request): RedirectResponse
@@ -213,37 +208,5 @@ class PayoutMethodController extends Controller
         }
 
         return [$bank->id, $branch->id];
-    }
-
-    /**
-     * @return list<array{value: string, label: string, fields: array<int, string>}>
-     */
-    protected function typeOptions(): array
-    {
-        return array_map(
-            fn (PayoutMethodType $case) => ['value' => $case->value, 'label' => $case->label(), 'fields' => $case->detailFields()],
-            PayoutMethodType::cases(),
-        );
-    }
-
-    /**
-     * @return array<string, mixed>
-     */
-    protected function row(PayoutMethod $method): array
-    {
-        return [
-            'id' => $method->public_id,
-            'type' => $method->type->value,
-            'type_label' => $method->type->label(),
-            'label' => $method->label,
-            'masked_number' => $method->maskedNumber(),
-            'bank_name' => $method->bank?->name,
-            'branch_name' => $method->branch?->name,
-            'is_default' => $method->is_default,
-            'is_active' => $method->status === PayoutMethodStatus::Active,
-            'status_label' => $method->status->label(),
-            'verified_at' => $method->verified_at?->toIso8601String(),
-            'created_at' => $method->created_at->toIso8601String(),
-        ];
     }
 }

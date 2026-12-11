@@ -115,7 +115,7 @@ return [
             'clear' => 'পার্টনার ও ওয়েবসাইট মুছুন',
             'range' => ':from থেকে :to (ঢাকা সময়)',
             'all_time_until' => ':to পর্যন্ত সব সময়',
-            'compared' => ':from থেকে :to এর সাথে তুলনা',
+            'compared' => ':range-এর সাথে তুলনা',
             'reset' => 'রিসেট',
             'clear_partner' => 'পার্টনার মুছুন',
             'clear_website' => 'ওয়েবসাইট মুছুন',

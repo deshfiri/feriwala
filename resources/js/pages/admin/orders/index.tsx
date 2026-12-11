@@ -9,6 +9,8 @@ import MoneyAmount from '@/components/money-amount';
 import PageContainer from '@/components/page-container';
 import PageHeader from '@/components/page-header';
 import EmptyState from '@/components/states/empty-state';
+import PaymentCell from '@/components/orders/payment-cell';
+import SuccessRateCell from '@/components/orders/success-rate-cell';
 import StatusPill from '@/components/status-pill';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -59,8 +61,6 @@ type OrderRow = {
         parcels: number | null;
         tone: StatusTone;
     } | null;
-    /** How often the invoice and the label were printed; 0 is not yet. */
-    printed: { invoice: number; label: number };
     /** Booked with a courier: only then can its shipping label print. */
     parcel_booked: boolean;
     /** The one step it can take next; null when there is none now. */
@@ -141,6 +141,17 @@ const ADVANCED: (keyof Filters)[] = [
 ];
 
 const PUBLIC_ID = /^[0-9A-Za-z]{26}$/;
+
+/** How each payment state reads at a glance, in the colours the rest of Banij uses. */
+const PAYMENT_TONES: Record<string, StatusTone> = {
+    awaiting: 'warning',
+    confirming: 'info',
+    paid: 'success',
+    failed: 'danger',
+    cancelled: 'neutral',
+    reconciliation: 'warning',
+    refunded: 'info',
+};
 
 /**
  * Every order on the platform, for the staff who review them (§18.4) — storefront
@@ -275,58 +286,44 @@ export default function AdminOrders({
         });
     };
 
-    const status = (row: OrderRow) => (
-        <div className="min-w-0 space-y-1 whitespace-nowrap">
-            <StatusPill
-                tone={row.stage_tone}
-                label={t(`orders.stages.${row.stage}`)}
-            />
-            {/* The detailed status behind the stage, for the staff who work it. */}
-            <div
-                className="text-muted-foreground text-xs"
-                data-test="order-detail-status"
-            >
-                {t(`orders.statuses.${row.status}`)}
-            </div>
-            {row.needs_attention && (
-                <div className="text-warning-foreground text-xs font-medium">
-                    {t('orders.admin.needs_attention')}
-                </div>
-            )}
-            {row.stuck_days !== null && (
-                <div
-                    className="text-warning-foreground flex items-center gap-1 text-xs font-medium"
-                    data-test="order-stuck"
-                >
-                    <TimerOff className="size-3.5" aria-hidden="true" />
-                    {t('orders.stuck.badge')} ·{' '}
-                    {t('orders.stuck.in_stage', {
-                        days:
-                            row.stuck_days === 1
-                                ? t('orders.stuck.one_day')
-                                : t('orders.stuck.days', {
-                                      count: row.stuck_days,
-                                  }),
-                    })}
-                </div>
-            )}
-        </div>
-    );
+    const status = (row: OrderRow) => {
+        const stage = t(`orders.stages.${row.stage}`);
+        const days =
+            row.stuck_days === null
+                ? null
+                : row.stuck_days === 1
+                  ? t('orders.stuck.one_day')
+                  : t('orders.stuck.days', { count: row.stuck_days });
 
-    const payment = (row: OrderRow) =>
-        row.payment ? (
-            <div className="max-w-[10rem] min-w-0">
-                <div className="truncate text-sm">
-                    {t(`orders.payment_states.${row.payment}`)}
-                </div>
-                {row.payment_method && (
-                    <div className="text-muted-foreground truncate text-xs">
-                        {t(
-                            `orders.admin.payment_methods.${row.payment_method}`,
-                        )}
+        return (
+            <div className="min-w-0 space-y-1">
+                <StatusPill tone={row.stage_tone} label={stage} />
+                {row.needs_attention && (
+                    <div className="text-warning text-xs font-medium whitespace-nowrap">
+                        {t('orders.admin.needs_attention')}
+                    </div>
+                )}
+                {days !== null && (
+                    <div
+                        className="text-warning flex items-center gap-1 text-xs font-medium whitespace-nowrap"
+                        title={t('orders.stuck.in_stage', { days })}
+                        data-test="order-stuck"
+                    >
+                        <TimerOff className="size-3.5" aria-hidden="true" />
+                        {t('orders.stuck.badge')} · {days}
                     </div>
                 )}
             </div>
+        );
+    };
+
+    const payment = (row: OrderRow) =>
+        row.payment ? (
+            <PaymentCell
+                tone={PAYMENT_TONES[row.payment] ?? 'neutral'}
+                label={t(`orders.payment_states.${row.payment}`)}
+                method={row.payment_method}
+            />
         ) : (
             <span className="text-muted-foreground text-sm">—</span>
         );
@@ -414,33 +411,12 @@ export default function AdminOrders({
             key: 'success_rate',
             header: t('orders.admin.columns_extra.success_rate'),
             priority: 'tertiary',
-            cell: (row) =>
-                row.success_rate && row.success_rate.rate !== null ? (
-                    <div
-                        className="flex flex-col items-start gap-0.5"
-                        data-test="order-success-rate"
-                    >
-                        <StatusPill
-                            tone={row.success_rate.tone}
-                            label={t('orders.admin.success_rate.score', {
-                                rate: String(row.success_rate.rate),
-                            })}
-                        />
-                        {row.success_rate.parcels !== null && (
-                            <span className="text-muted-foreground text-xs tabular-nums">
-                                {t('orders.admin.success_rate.parcels', {
-                                    count: String(row.success_rate.parcels),
-                                })}
-                            </span>
-                        )}
-                    </div>
-                ) : (
-                    <span className="text-muted-foreground text-xs">
-                        {row.source === 'website'
-                            ? t('orders.admin.success_rate.unchecked')
-                            : '—'}
-                    </span>
-                ),
+            cell: (row) => (
+                <SuccessRateCell
+                    rate={row.success_rate}
+                    checkable={row.source === 'website'}
+                />
+            ),
         },
         {
             key: 'courier',
@@ -472,34 +448,6 @@ export default function AdminOrders({
             hiddenByDefault: true,
             cell: (row) => (
                 <span className="text-sm">{row.district ?? '—'}</span>
-            ),
-        },
-        {
-            key: 'printed',
-            header: t('orders.admin.printing.column'),
-            priority: 'tertiary',
-            cell: (row) => (
-                <div className="flex flex-col gap-0.5 text-xs whitespace-nowrap">
-                    {(['invoice', 'label'] as const).map((kind) => (
-                        <span
-                            key={kind}
-                            className={cn(
-                                'tabular-nums',
-                                row.printed[kind] === 0 &&
-                                    'text-muted-foreground',
-                            )}
-                            data-test={`order-printed-${kind}`}
-                        >
-                            {t(`orders.admin.printing.${kind}`)}
-                            {': '}
-                            {row.printed[kind] > 0
-                                ? t('orders.admin.printing.times', {
-                                      count: String(row.printed[kind]),
-                                  })
-                                : '—'}
-                        </span>
-                    ))}
-                </div>
             ),
         },
         {

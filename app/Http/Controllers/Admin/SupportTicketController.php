@@ -13,6 +13,7 @@ use App\Domain\SupportTicket\Models\SupportDepartment;
 use App\Domain\SupportTicket\Models\SupportNotificationDelivery;
 use App\Domain\SupportTicket\Models\SupportTicket;
 use App\Domain\SupportTicket\Queries\SupportAttachmentResponse;
+use App\Domain\SupportTicket\Queries\SupportPartnerPanel;
 use App\Domain\SupportTicket\Queries\SupportStaffDirectory;
 use App\Domain\SupportTicket\Queries\SupportTicketList;
 use App\Domain\SupportTicket\Queries\SupportTicketThread;
@@ -67,7 +68,7 @@ class SupportTicketController extends Controller
         ]);
     }
 
-    public function show(Request $request, string $ticket, SupportTicketThread $thread, SupportStaffDirectory $staff): Response
+    public function show(Request $request, string $ticket, SupportTicketThread $thread, SupportStaffDirectory $staff, SupportPartnerPanel $partner): Response
     {
         $user = $this->staff($request);
         $record = $this->ticket($user, $ticket);
@@ -76,11 +77,15 @@ class SupportTicketController extends Controller
 
         return Inertia::render('admin/support/show', [
             ...$thread->forStaff($record),
+            // The partner beside the conversation, with a way into their account.
+            'partner' => $partner->for($record, $user),
+            'me' => $user->public_id,
             'options' => $this->options($staff),
             'can' => [
                 'reply' => $this->access->staffMayReply($user, $record),
                 'edit' => $this->access->staffMayEdit($user, $record),
                 'assign' => $this->access->staffMayAssign($user, $record),
+                'transfer' => $this->access->staffMayTransfer($user, $record),
             ],
             'limits' => [
                 'max_files' => (int) config('support.attachments.max_files'),
@@ -181,7 +186,7 @@ class SupportTicketController extends Controller
     {
         $user = $this->staff($request);
         $record = $this->ticket($user, $ticket);
-        abort_unless($this->access->staffMayAssign($user, $record), 403);
+        abort_unless($this->access->staffMayTransfer($user, $record), 403);
 
         $validated = $request->validate([
             'department' => ['nullable', 'string', 'max:40'],
