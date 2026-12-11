@@ -33,7 +33,6 @@ import SupplierPayableController from '@/actions/App/Http/Controllers/Admin/Supp
 import { index, show } from '@/routes/admin/supplier-payables';
 import { confirm as confirmPassword } from '@/routes/password';
 import type { Column, Paginator } from '@/types';
-import SupplierPageTabs from '@/components/suppliers/supplier-page-tabs';
 
 const ALL = 'all';
 const RELOAD_PROPS = ['payables'];
@@ -145,8 +144,6 @@ export default function AdminSupplierPayablesIndex({
                     title={t('supplier.admin.payables.title')}
                     description={t('supplier.admin.payables.description')}
                 />
-
-                <SupplierPageTabs set="payments" />
 
                 {can.settle && !passwordConfirmed && (
                     <div className="border-border bg-muted/30 flex flex-wrap items-center justify-between gap-2 rounded-lg border p-3 text-sm">

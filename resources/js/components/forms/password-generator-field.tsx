@@ -109,11 +109,6 @@ export default function PasswordGeneratorField({
                             ? t('common.password_generator.mismatch')
                             : undefined)
                     }
-                    hint={
-                        generated
-                            ? t('common.password_generator.auto_confirmed')
-                            : undefined
-                    }
                     required={required}
                 >
                     {(field) => (

@@ -16,7 +16,6 @@ const translations = {
             copy: 'Copy',
             copied: 'Copied',
             copy_failed: 'Could not copy.',
-            auto_confirmed: 'Confirmed automatically.',
             mismatch: 'The two passwords do not match.',
         },
     },
@@ -85,9 +84,10 @@ describe('PasswordGeneratorField', () => {
         expect(confirmation().value).toBe(password().value);
         expect(confirmation()).toHaveAttribute('readonly');
         expect(password()).toHaveAttribute('type', 'text');
+        // No helper line under the confirmation box.
         expect(
-            screen.getByText('Confirmed automatically.'),
-        ).toBeInTheDocument();
+            screen.queryByText(/confirmed automatically/i),
+        ).not.toBeInTheDocument();
     });
 
     it('regenerates a different password', () => {

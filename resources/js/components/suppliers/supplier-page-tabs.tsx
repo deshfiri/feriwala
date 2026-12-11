@@ -72,7 +72,7 @@ export function supplierPagesFor(
 
 /**
  * Links across the supplier pages that share one menu entry (Products &
- * Offers, Payments), so moving between them is one click on the page itself
+ * Offers), so moving between them is one click on the page itself
  * rather than another line in the sidebar. Real links, so each page keeps its
  * own address, history and permission check.
  */
