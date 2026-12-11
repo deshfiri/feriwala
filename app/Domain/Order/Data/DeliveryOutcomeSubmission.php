@@ -18,6 +18,7 @@ final readonly class DeliveryOutcomeSubmission
 {
     /**
      * @param  array<string, Money>  $split  shared responsibility: each party's part, keyed by party value
+     * @param  array<string, int>  $keptQuantities  a partial delivery: units the customer kept, by order line public id (D65)
      */
     public function __construct(
         public DeliveryOutcome $outcome,
@@ -31,5 +32,6 @@ final readonly class DeliveryOutcomeSubmission
         public ?string $courierReference = null,
         public ?string $remarks = null,
         public ?string $evidencePath = null,
+        public array $keptQuantities = [],
     ) {}
 }

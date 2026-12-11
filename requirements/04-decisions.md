@@ -2828,3 +2828,36 @@ the undelivered refund (D56).
 
 **Where it shows.** These parcels appear in the Returns queue as "Back from courier", visible to
 whoever may see returns, with their own receive page.
+
+## D65 — Partial delivery with what was kept, and damaged returns (2026-12-11) — **amends D55 and D62**
+
+**Instructed by the Project Owner**, and confirmed against a worked example.
+
+**Partial delivery (cash on delivery).** In the delivery outcome, staff enter how many of each
+item the customer kept, and the COD actually collected. Leaving the amount empty means the kept
+items' full price plus delivery.
+
+- Banij takes the kept units' wholesale cost, the delivery charge and its usual fees (the 1% COD
+  charge on what was collected).
+- What is left is the Partner's profit, after the usual 24 hours. If nothing is left, nothing is
+  paid. If the amount is short, the shortfall is the Partner's to pay (`cod_shortfall`).
+- A reduced amount needs a reason, as for a delivered order.
+- The units not kept carry the return charge (50% of delivery by default), on whoever staff say
+  is responsible. They wait in Returns as "Back from courier" with only the returned quantities.
+  The kept units are marked sold.
+- Worked example: 2 × ৳1,300 + ৳120 delivery, wholesale ৳750. The customer keeps 1.
+  - Collected ৳1,420: Banij ৳750 + ৳120 + ৳14.20, Partner ৳535.80.
+  - Collected ৳800: the Partner owes ৳78.
+  - The return charge is ৳60.
+- Orders paid online are not recorded this way. Record them as delivered and open a return.
+- A partial delivery recorded without kept quantities (a bulk update, a courier status) keeps its
+  D55 meaning: nothing kept, delivery charge only.
+
+**Damaged returns.** When a parcel coming back from the courier is received and an item is
+damaged, staff say who is responsible: Partner or Banij. The charge is the item's wholesale cost,
+as a `return_damage` delivery charge:
+
+- **Partner:** taken from the Partner's wallet, or owed if the wallet cannot cover it.
+- **Banij:** recorded as Banij's loss.
+- **The Partner's own stock, Partner responsible:** no charge. The damaged unit is already their
+  loss.
