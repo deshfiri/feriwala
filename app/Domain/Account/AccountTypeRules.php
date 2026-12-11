@@ -7,7 +7,10 @@ use App\Domain\Billing\Enums\GatewayOwnership;
 use App\Domain\Catalog\WholesalePriceResolver;
 use App\Domain\Inventory\Models\StockReservation;
 use App\Domain\Order\Data\WebsiteOrderQuote;
+use App\Domain\Order\Exceptions\OrderRevisionRefused;
 use App\Domain\Order\Exceptions\WebsiteOrderRefused;
+use App\Domain\Order\Models\Order;
+use App\Domain\Order\Models\OrderItem;
 use App\Domain\Wallet\WalletPaymentMethod;
 use App\Support\Money\Money;
 
@@ -95,5 +98,56 @@ class AccountTypeRules
         $available = WalletPaymentMethod::spendable($account, $required) ?? Money::zero($required->currency);
 
         throw WebsiteOrderRefused::insufficientPartnerBalance($required, $available);
+    }
+
+    /**
+     * What a Conditional account's wallet must cover for an order as it stands
+     * (D67): the wholesale price of every line filled from central stock, plus
+     * the delivery charge. Lines from the Partner's own stock count for nothing.
+     *
+     * @param  iterable<OrderItem>  $items
+     */
+    public function walletCoverForItems(iterable $items, Money $delivery): Money
+    {
+        $required = $delivery;
+
+        foreach ($items as $item) {
+            if ($item->quantity < 1 || $item->stockReservation?->isPartnerSourced() === true) {
+                continue;
+            }
+
+            $unit = $item->calculated_wholesale_unit_price
+                ?? ($item->product === null ? null : $this->wholesalePrices->calculatedUnitPrice($item->product, $item->variant, $item->quantity));
+
+            if ($unit !== null) {
+                $required = $required->plus($unit->multipliedBy($item->quantity));
+            }
+        }
+
+        return $required;
+    }
+
+    /**
+     * Refuse an order change that a Conditional account's wallet cannot cover
+     * (D67). Only a change that raises what must be covered is checked: an
+     * edit that takes items away or lowers the price never fails for a wallet
+     * that has since run down. Orders paid online through Banij's gateway are
+     * not checked, as at placement.
+     *
+     * @throws OrderRevisionRefused
+     */
+    public function assertCanAmend(BusinessAccount $account, Order $order, Money $before, Money $after): void
+    {
+        if (! $this->requiresWalletCover($account) || ! $order->isCashOnDelivery() || ! $after->greaterThan($before)) {
+            return;
+        }
+
+        if (WalletPaymentMethod::canCover($account, $after)) {
+            return;
+        }
+
+        $available = WalletPaymentMethod::spendable($account, $after) ?? Money::zero($after->currency);
+
+        throw OrderRevisionRefused::walletCover($after, $available);
     }
 }
