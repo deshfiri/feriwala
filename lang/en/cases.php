@@ -29,6 +29,7 @@ return [
         'return' => 'Return',
         'exchange' => 'Exchange',
         'damage' => 'Damage',
+        'courier_return' => 'Back from courier',
     ],
 
     'parties' => [
@@ -49,6 +50,7 @@ return [
         'return' => 'Returns',
         'exchange' => 'Exchanges',
         'damage' => 'Damages',
+        'courier_return' => 'Back from courier',
         'waiting' => ':count waiting',
     ],
 
@@ -303,6 +305,7 @@ return [
     ],
 
     'flash' => [
+        'courier_return_received' => 'Parcel received. Its units are back in stock or set aside as damaged.',
         'opened_by_staff' => ':reference is open. Work it from here.',
         'approved' => 'Request approved.',
         'rejected' => 'Rejected.',
@@ -324,6 +327,10 @@ return [
     ],
 
     'errors' => [
+        'courier_return_closed' => 'This parcel is no longer waiting to be received.',
+        'courier_return_over_counted' => 'More units of BPC :sku were counted than went out with the parcel.',
+        'courier_return_note_required' => 'Some units did not come back. Add a note saying what happened to them.',
+        'courier_return_stock_missing' => 'The units of BPC :sku are not recorded as sent out, so they cannot be taken back into stock.',
         'wallet_cannot_cover' => 'The wallet cannot cover that yet.',
         'damage_delivery_balance_too_low' => 'Your wallet balance does not cover the delivery charge. Top up your wallet and try again.',
         'exchange_must_be_whole' => 'An exchange is approved for every item asked for, or refused. Refuse it and ask again for fewer.',
@@ -508,6 +515,45 @@ return [
             'withdrawn' => 'Your request was withdrawn.',
             'delivery_requested' => 'Delivery requested and paid. We will send it and tell you when it is on its way.',
             'received' => 'Thank you. We recorded that you received it.',
+        ],
+    ],
+
+    'courier_return' => [
+        'title' => 'Back from courier :reference',
+        'description' => 'This order was not delivered, so its parcel is coming back from the courier. When it arrives, count each item back into stock or as damaged.',
+        'reason' => 'Why it is coming back',
+        'order' => 'Order',
+        'partner' => 'Partner',
+        'store' => 'Store',
+        'opened_at' => 'Expected since',
+        'received_at' => 'Received',
+        'received_by' => 'Received by',
+        'note' => 'Note',
+        'cancelled' => 'Not coming back',
+        'cancel_reasons' => [
+            'sent_again' => 'The order was sent to the customer again, so this parcel is not coming back.',
+            'delivered' => 'The order was delivered after all, so nothing is coming back.',
+        ],
+        'lines' => [
+            'title' => 'Items in the parcel',
+            'bpc' => 'BPC',
+            'product' => 'Product',
+            'source' => 'Goes back to',
+            'sent' => 'Sent',
+            'restock' => 'Back in stock',
+            'damaged' => 'Damaged',
+        ],
+        'sources' => [
+            'partner' => 'Partner\'s own stock',
+            'vendor' => 'Vendor stock',
+            'warehouse' => 'Warehouse',
+        ],
+        'receive' => [
+            'title' => 'Receive the parcel',
+            'help' => 'Count every item. Good items go back into stock and can be sold again; damaged items are set aside and never sold. If something did not come back, say what happened in the note.',
+            'note_help' => 'Required when some items did not come back.',
+            'submit' => 'Receive parcel',
+            'money' => 'No money moves here. Delivery and return charges are recorded with the delivery outcome.',
         ],
     ],
 ];

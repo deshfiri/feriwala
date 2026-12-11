@@ -11,11 +11,14 @@ import type { Money } from '@/lib/money';
 
 export type CaseKind = 'return' | 'exchange' | 'damage';
 
+/** A kind in the Returns queue: the case kinds, and parcels coming back from the courier. */
+export type QueueKind = CaseKind | 'courier_return';
+
 export type Responsibility = 'partner' | 'banij';
 
 export type QueueRow = {
     id: string;
-    kind: CaseKind;
+    kind: QueueKind;
     legacy: boolean;
     reference: string;
     order: { reference: string; id: string };

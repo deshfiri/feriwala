@@ -103,6 +103,36 @@ class ReturnRefused extends RuntimeException
         ]);
     }
 
+    /** The parcel coming back from the courier was already received, or is no longer expected. */
+    public static function courierReturnClosed(): self
+    {
+        return new self(409, 'courier_return_closed', 'This parcel is no longer waiting to be received.');
+    }
+
+    /** More units counted in for a line than went out with the parcel. */
+    public static function courierReturnOverCounted(string $sku): self
+    {
+        return new self(422, 'courier_return_over_counted', sprintf(
+            'More units of BPC %s were counted than went out with the parcel.',
+            $sku,
+        ), ['sku' => $sku]);
+    }
+
+    /** Some units did not come back: say what happened to them. */
+    public static function courierReturnNoteRequired(): self
+    {
+        return new self(422, 'courier_return_note_required', 'Some units did not come back. Add a note saying what happened to them.');
+    }
+
+    /** The units of a line cannot be found where the order took them from. */
+    public static function courierReturnStockMissing(string $sku): self
+    {
+        return new self(409, 'courier_return_stock_missing', sprintf(
+            'The units of BPC %s are not recorded as sent out, so they cannot be taken back into stock.',
+            $sku,
+        ), ['sku' => $sku]);
+    }
+
     /**
      * The units were never recorded as sold, so there is nothing to bring back.
      *
