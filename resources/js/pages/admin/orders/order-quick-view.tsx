@@ -9,7 +9,6 @@ import OrderCustomerCard from '@/components/order-customer-card';
 import type { OrderCustomerDetails } from '@/components/order-customer-card';
 import {
     ShippingLabelSizePicker,
-    StaffShippingLabelPanel,
     useShippingLabelSize,
 } from '@/components/shipping-label';
 import type { StaffShippingLabel } from '@/components/shipping-label';
@@ -784,66 +783,6 @@ function Body({ data }: { data: OrderQuickViewData }) {
                     </p>
                 )}
             </Section>
-
-            {data.can.manage_shipments && (
-                <Section title={t('orders.admin.quick_view.courier')}>
-                    {order.shipments.length === 0 ? (
-                        <p className="text-muted-foreground text-sm">
-                            {t('orders.admin.quick_view.no_shipment')}
-                        </p>
-                    ) : (
-                        <ul className="space-y-3">
-                            {order.shipments.map((shipment) => (
-                                <li
-                                    key={shipment.id}
-                                    className="space-y-2 rounded-md border p-3"
-                                >
-                                    <div className="flex flex-wrap items-center justify-between gap-2">
-                                        <CourierLogo
-                                            name={shipment.provider}
-                                            logo={shipment.provider_logo}
-                                            className="text-sm font-medium"
-                                        />
-                                        <StatusPill
-                                            tone={shipment.status_tone}
-                                            label={shipment.status_label}
-                                        />
-                                    </div>
-                                    <dl className="space-y-1">
-                                        <Row
-                                            label={t(
-                                                'orders.admin.quick_view.tracking',
-                                            )}
-                                        >
-                                            <span className="font-mono">
-                                                {shipment.tracking_number ??
-                                                    '—'}
-                                            </span>
-                                        </Row>
-                                        {shipment.consignment_id && (
-                                            <Row
-                                                label={t(
-                                                    'orders.admin.quick_view.consignment',
-                                                )}
-                                            >
-                                                <span className="font-mono">
-                                                    {shipment.consignment_id}
-                                                </span>
-                                            </Row>
-                                        )}
-                                    </dl>
-                                    {shipment.label && (
-                                        <StaffShippingLabelPanel
-                                            label={shipment.label}
-                                            compact
-                                        />
-                                    )}
-                                </li>
-                            ))}
-                        </ul>
-                    )}
-                </Section>
-            )}
 
             {data.customer_contacts && (
                 <Section title={t('orders.contacts.title')}>
