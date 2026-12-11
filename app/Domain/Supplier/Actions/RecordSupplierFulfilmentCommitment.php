@@ -41,7 +41,7 @@ class RecordSupplierFulfilmentCommitment
     public function forAllocation(OrderItemAllocation $allocation): SupplierFulfilmentCommitment
     {
         if ($allocation->supplier_offer_id === null) {
-            throw new LogicException('Only a Supplier offer allocation can carry a fulfilment commitment.');
+            throw new LogicException('Only a Vendor offer allocation can carry a fulfilment commitment.');
         }
 
         $existing = SupplierFulfilmentCommitment::query()

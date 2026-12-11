@@ -304,7 +304,7 @@ describe('what it refuses rather than guess', function () {
             'storefront_order_reference' => null,
         ]);
 
-        expect(fn () => receivableCalculate($order))->toThrow(PlatformReceivableRefused::class, 'Store Order');
+        expect(fn () => receivableCalculate($order))->toThrow(PlatformReceivableRefused::class, 'Storefront Order');
     });
 
     it('refuses a delivery charge that is not the one the order froze', function () {

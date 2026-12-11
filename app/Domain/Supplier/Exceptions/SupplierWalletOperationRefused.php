@@ -16,7 +16,7 @@ class SupplierWalletOperationRefused extends RuntimeException
     public static function insufficientBalance(Money $requested, Money $available): self
     {
         return new self(sprintf(
-            'This Supplier wallet has %s available and %s was requested.',
+            'This Vendor wallet has %s available and %s was requested.',
             $available->format(),
             $requested->format(),
         ));
@@ -25,7 +25,7 @@ class SupplierWalletOperationRefused extends RuntimeException
     public static function currencyMismatch(string $wallet, string $amount): self
     {
         return new self(sprintf(
-            'This Supplier wallet is in %s and the amount is in %s. There is no conversion.',
+            'This Vendor wallet is in %s and the amount is in %s. There is no conversion.',
             $wallet,
             $amount,
         ));
@@ -33,7 +33,7 @@ class SupplierWalletOperationRefused extends RuntimeException
 
     public static function notPositive(): self
     {
-        return new self('A Supplier wallet movement must be for a positive amount.');
+        return new self('A Vendor wallet movement must be for a positive amount.');
     }
 
     public static function reasonRequired(SupplierLedgerEntryType $type): self

@@ -37,7 +37,7 @@ class SubmitSupplierListing
     public function handle(Supplier $supplier, SupplierProductListing $listing, bool $suppressNotification = false): SupplierProductListing
     {
         if (! $supplier->isOperational()) {
-            throw new InvalidArgumentException('Only an approved Supplier may submit a listing request.');
+            throw new InvalidArgumentException('Only an approved Vendor may submit a listing request.');
         }
 
         $listing = $this->database->transaction(function () use ($supplier, $listing) {
@@ -45,7 +45,7 @@ class SubmitSupplierListing
             $locked = SupplierProductListing::query()->lockForUpdate()->findOrFail($listing->id);
 
             if ($locked->supplier_id !== $supplier->id) {
-                throw new InvalidArgumentException('This listing does not belong to this Supplier.');
+                throw new InvalidArgumentException('This listing does not belong to this Vendor.');
             }
 
             if (! $locked->isEditableBySupplier()) {

@@ -40,7 +40,7 @@ use Illuminate\Support\Facades\Route;
  * route gated by `auth` (default guard), or vice versa (D25 authentication
  * boundary).
  */
-Route::prefix('supplier')
+Route::prefix('vendor')
     ->name('supplier.')
     ->middleware('noindex')
     ->group(function () {

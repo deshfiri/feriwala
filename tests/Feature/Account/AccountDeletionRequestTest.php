@@ -68,8 +68,8 @@ describe('nobody deletes their own account, or asks to', function () {
         expect(Route::has('supplier.account-deletion.store'))->toBeFalse()
             ->and(Route::has('mobile.v1.supplier.account-deletion.store'))->toBeFalse();
 
-        $this->delete('/supplier/profile')->assertStatus(405);
-        $this->post('/supplier/account-deletion', ['reason' => 'We have stopped trading.', 'current_password' => 'password'])->assertNotFound();
+        $this->delete('/vendor/profile')->assertStatus(405);
+        $this->post('/vendor/account-deletion', ['reason' => 'We have stopped trading.', 'current_password' => 'password'])->assertNotFound();
 
         expect(AccountDeletionRequest::query()->count())->toBe(0)
             ->and($supplier->fresh())->not->toBeNull();

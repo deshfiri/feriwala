@@ -34,7 +34,7 @@ class FakeDataSeeder extends Seeder
             $this->partner($n);
         }
 
-        $this->command->info(sprintf('Fake data: %d Suppliers and %d Partners (password: password).', self::COUNT, self::COUNT));
+        $this->command->info(sprintf('Fake data: %d Vendors and %d Partners (password: password).', self::COUNT, self::COUNT));
     }
 
     protected function supplier(int $n): void

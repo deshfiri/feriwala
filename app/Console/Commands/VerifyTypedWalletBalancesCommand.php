@@ -115,7 +115,7 @@ class VerifyTypedWalletBalancesCommand extends Command
         $problems = [];
 
         foreach (self::WALLETS as $table => $definition) {
-            $alias = $table === 'wallets' ? 'wallet' : 'supplier wallet';
+            $alias = $table === 'wallets' ? 'wallet' : 'vendor wallet';
 
             foreach ($before['tables'][$table] ?? [] as $id => $row) {
                 $label = "{$alias}#{$id}";

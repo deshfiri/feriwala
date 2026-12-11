@@ -52,7 +52,7 @@ class SubmitSupplierKyc
             $submission = $locked->kycSubmissions()->first();
 
             if ($submission === null || ! $submission->status->isEditable()) {
-                throw new InvalidArgumentException('There is no editable Supplier KYC round to submit.');
+                throw new InvalidArgumentException('There is no editable Vendor KYC round to submit.');
             }
 
             $missing = $this->missingRequirements($submission);
@@ -75,7 +75,7 @@ class SubmitSupplierKyc
             $expectedFrom = $isResubmission ? SupplierStatus::CorrectionRequired : SupplierStatus::KycPending;
 
             if ($locked->status !== $expectedFrom) {
-                throw new InvalidArgumentException('The Supplier is not in a state that allows KYC submission.');
+                throw new InvalidArgumentException('The Vendor is not in a state that allows KYC submission.');
             }
 
             $locked->transitionWithHistory(

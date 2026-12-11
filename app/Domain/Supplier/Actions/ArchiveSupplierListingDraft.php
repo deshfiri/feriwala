@@ -19,7 +19,7 @@ class ArchiveSupplierListingDraft
     public function handle(Supplier $supplier, SupplierProductListing $listing): SupplierProductListing
     {
         if ($listing->supplier_id !== $supplier->id) {
-            throw new InvalidArgumentException('This listing does not belong to this Supplier.');
+            throw new InvalidArgumentException('This listing does not belong to this Vendor.');
         }
 
         if ($listing->status !== ListingStatus::Draft) {
@@ -28,7 +28,7 @@ class ArchiveSupplierListingDraft
 
         $listing->transitionWithHistory(
             ListingStatus::Archived,
-            new StatusChange(reason: 'Draft withdrawn by the Supplier.'),
+            new StatusChange(reason: 'Draft withdrawn by the Vendor.'),
             ['source' => SupplierStatusChangeSource::Supplier],
         );
 

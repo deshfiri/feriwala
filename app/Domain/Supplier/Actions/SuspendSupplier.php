@@ -33,7 +33,7 @@ class SuspendSupplier
     public function handle(Supplier $supplier, int $decidedBy, string $reason, ?string $userVisibleNote = null): Supplier
     {
         if (trim($reason) === '') {
-            throw new InvalidArgumentException('Suspending a Supplier requires a recorded reason.');
+            throw new InvalidArgumentException('Suspending a Vendor requires a recorded reason.');
         }
 
         $locked = $this->database->transaction(function () use ($supplier, $decidedBy, $reason, $userVisibleNote) {
@@ -41,7 +41,7 @@ class SuspendSupplier
             $locked = Supplier::query()->lockForUpdate()->findOrFail($supplier->id);
 
             if ($locked->status !== SupplierStatus::Approved) {
-                throw new InvalidArgumentException('Only an approved Supplier can be suspended.');
+                throw new InvalidArgumentException('Only an approved Vendor can be suspended.');
             }
 
             $locked->transitionWithHistory(

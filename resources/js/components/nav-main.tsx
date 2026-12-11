@@ -6,6 +6,15 @@ import {
     CollapsibleTrigger,
 } from '@/components/ui/collapsible';
 import {
+    DropdownMenu,
+    DropdownMenuContent,
+    DropdownMenuGroup,
+    DropdownMenuItem,
+    DropdownMenuLabel,
+    DropdownMenuSeparator,
+    DropdownMenuTrigger,
+} from '@/components/ui/dropdown-menu';
+import {
     SidebarGroup,
     SidebarGroupLabel,
     SidebarMenu,
@@ -14,6 +23,7 @@ import {
     SidebarMenuSub,
     SidebarMenuSubButton,
     SidebarMenuSubItem,
+    useSidebar,
 } from '@/components/ui/sidebar';
 import {
     useCurrentUrl,
@@ -57,6 +67,20 @@ const activeItemClasses = cn(
     'data-[active=true]:bg-nav-active data-[active=true]:text-nav-active-foreground data-[active=true]:[&>svg]:text-nav-active-foreground data-[active=true]:hover:bg-nav-active data-[active=true]:hover:text-nav-active-foreground relative data-[active=true]:font-semibold',
 );
 
+/**
+ * On a phone the sidebar is a sheet over the page. Choosing a page closes it,
+ * so the page the person asked for is what they see next.
+ */
+function useCloseOnPick(): () => void {
+    const { isMobile, setOpenMobile } = useSidebar();
+
+    return () => {
+        if (isMobile) {
+            setOpenMobile(false);
+        }
+    };
+}
+
 function NavBadgePill({ badge }: { badge: NavBadge }) {
     return (
         <span
@@ -82,6 +106,7 @@ function NavLink({
     isCurrentUrl: IsCurrentUrlFn;
 }) {
     const isActive = item.isActive ?? isCurrentUrl(item.href);
+    const closeOnPick = useCloseOnPick();
 
     return (
         <SidebarMenuItem>
@@ -95,6 +120,7 @@ function NavLink({
                     href={item.href}
                     prefetch
                     aria-current={isActive ? 'page' : undefined}
+                    onClick={closeOnPick}
                 >
                     {item.icon && <item.icon aria-hidden="true" />}
                     <span className="capitalize">{item.title}</span>
@@ -125,6 +151,19 @@ function NavBranch({
     const holdsCurrentPage =
         isCurrentOrParentUrl(item.href) ||
         children.some((child) => holdsPage(child, isCurrentUrl));
+    const { state, isMobile } = useSidebar();
+
+    // Collapsed to icons there is no room to unfold a section, so its pages
+    // open beside the rail instead.
+    if (state === 'collapsed' && !isMobile) {
+        return (
+            <NavFlyout
+                item={item}
+                holdsCurrentPage={holdsCurrentPage}
+                isCurrentUrl={isCurrentUrl}
+            />
+        );
+    }
 
     return (
         <Collapsible
@@ -136,7 +175,7 @@ function NavBranch({
                 <CollapsibleTrigger asChild>
                     <SidebarMenuButton
                         className={cn(itemClasses, activeItemClasses)}
-                        isActive={isCurrentUrl(item.href)}
+                        isActive={holdsCurrentPage}
                         tooltip={{ children: item.title }}
                     >
                         {item.icon && <item.icon aria-hidden="true" />}
@@ -185,8 +224,17 @@ function holdsPage(item: NavItem, isCurrentUrl: IsCurrentUrlFn): boolean {
     );
 }
 
+/*
+ * A page inside a section is the same solid brand block as a top-level page,
+ * and the main menu holding it stays filled too, so the rail always says both
+ * which menu you are in and which page of it.
+ */
 const subButtonClasses =
-    'text-sidebar-foreground data-[active=true]:bg-nav-active data-[active=true]:text-nav-active-foreground data-[active=true]:hover:bg-nav-active data-[active=true]:hover:text-nav-active-foreground h-8 rounded-md px-2.5 data-[active=true]:font-semibold';
+    'text-sidebar-foreground h-8 rounded-md px-2.5 [&>svg]:text-muted-foreground hover:[&>svg]:text-sidebar-accent-foreground data-[active=true]:bg-nav-active data-[active=true]:text-nav-active-foreground data-[active=true]:font-semibold data-[active=true]:[&>svg]:text-nav-active-foreground data-[active=true]:hover:bg-nav-active data-[active=true]:hover:text-nav-active-foreground';
+
+/** A section that holds the page open now: a quieter cue than the page itself. */
+const holdingClasses =
+    'text-foreground font-semibold [&>svg]:text-brand hover:[&>svg]:text-brand';
 
 /** One page inside a section. */
 function NavSubLink({
@@ -197,6 +245,7 @@ function NavSubLink({
     isCurrentUrl: IsCurrentUrlFn;
 }) {
     const active = item.isActive ?? isCurrentUrl(item.href);
+    const closeOnPick = useCloseOnPick();
 
     return (
         <SidebarMenuSubItem>
@@ -209,7 +258,9 @@ function NavSubLink({
                     href={item.href}
                     prefetch
                     aria-current={active ? 'page' : undefined}
+                    onClick={closeOnPick}
                 >
+                    {item.icon && <item.icon aria-hidden="true" />}
                     <span className="capitalize">{item.title}</span>
                     {item.badge && <NavBadgePill badge={item.badge} />}
                 </Link>
@@ -229,19 +280,25 @@ function NavSubBranch({
     item: NavItem;
     isCurrentUrl: IsCurrentUrlFn;
 }) {
+    const holding = holdsPage(item, isCurrentUrl);
+
     return (
         <Collapsible
             asChild
             className="group/subcollapsible"
-            defaultOpen={holdsPage(item, isCurrentUrl)}
+            defaultOpen={holding}
         >
             <SidebarMenuSubItem>
                 <CollapsibleTrigger asChild>
                     <SidebarMenuSubButton
                         asChild
-                        className="text-sidebar-foreground h-8 cursor-pointer rounded-md px-2.5"
+                        className={cn(
+                            'text-sidebar-foreground [&>svg]:text-muted-foreground hover:[&>svg]:text-sidebar-accent-foreground h-8 cursor-pointer rounded-md px-2.5',
+                            holding && holdingClasses,
+                        )}
                     >
                         <button type="button">
+                            {item.icon && <item.icon aria-hidden="true" />}
                             <span className="capitalize">{item.title}</span>
                             <ChevronRight
                                 aria-hidden="true"
@@ -263,6 +320,84 @@ function NavSubBranch({
                 </CollapsibleContent>
             </SidebarMenuSubItem>
         </Collapsible>
+    );
+}
+
+/**
+ * A section while the rail is collapsed to icons: its icon opens a menu beside
+ * the rail with every page under it, nested sections as labelled groups. The
+ * icon is lit while the page open now is one of them, so the rail still says
+ * where you are.
+ */
+function NavFlyout({
+    item,
+    holdsCurrentPage,
+    isCurrentUrl,
+}: {
+    item: NavItem;
+    holdsCurrentPage: boolean;
+    isCurrentUrl: IsCurrentUrlFn;
+}) {
+    const page = (child: NavItem) => {
+        const active = child.isActive ?? isCurrentUrl(child.href);
+
+        return (
+            <DropdownMenuItem key={child.title} asChild>
+                <Link
+                    href={child.href}
+                    prefetch
+                    aria-current={active ? 'page' : undefined}
+                    className={cn(
+                        'cursor-pointer',
+                        active &&
+                            'bg-nav-active text-nav-active-foreground [&>svg]:text-nav-active-foreground font-semibold',
+                    )}
+                >
+                    {child.icon && <child.icon aria-hidden="true" />}
+                    <span className="capitalize">{child.title}</span>
+                </Link>
+            </DropdownMenuItem>
+        );
+    };
+
+    return (
+        <SidebarMenuItem>
+            <DropdownMenu>
+                <DropdownMenuTrigger asChild>
+                    <SidebarMenuButton
+                        className={cn(itemClasses, activeItemClasses)}
+                        isActive={holdsCurrentPage}
+                        tooltip={{ children: item.title }}
+                    >
+                        {item.icon && <item.icon aria-hidden="true" />}
+                        <span className="capitalize">{item.title}</span>
+                    </SidebarMenuButton>
+                </DropdownMenuTrigger>
+                <DropdownMenuContent
+                    side="right"
+                    align="start"
+                    sideOffset={8}
+                    className="max-h-[80vh] min-w-56 overflow-y-auto"
+                >
+                    <DropdownMenuLabel className="capitalize">
+                        {item.title}
+                    </DropdownMenuLabel>
+                    <DropdownMenuSeparator />
+                    {(item.items ?? []).map((child) =>
+                        child.items && child.items.length > 0 ? (
+                            <DropdownMenuGroup key={child.title}>
+                                <DropdownMenuLabel className="text-muted-foreground text-2xs pt-2 font-semibold tracking-wider uppercase">
+                                    {child.title}
+                                </DropdownMenuLabel>
+                                {child.items.map(page)}
+                            </DropdownMenuGroup>
+                        ) : (
+                            page(child)
+                        ),
+                    )}
+                </DropdownMenuContent>
+            </DropdownMenu>
+        </SidebarMenuItem>
     );
 }
 

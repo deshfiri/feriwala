@@ -42,7 +42,7 @@ enum SupplyMode: string
         return match ($this) {
             self::ReadyStock => null,
             self::OnDemand => 'Available on demand',
-            self::PreOrder => 'Subject to Supplier confirmation',
+            self::PreOrder => 'Subject to Vendor confirmation',
         };
     }
 

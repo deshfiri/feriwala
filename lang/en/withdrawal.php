@@ -84,14 +84,14 @@ return [
 
         'limits' => [
             'title' => 'Withdrawal limits',
-            'description' => 'The platform default withdrawal minimum and maximum, and any account or Supplier that needs its own.',
+            'description' => 'The platform default withdrawal minimum and maximum, and any account or Vendor that needs its own.',
             'account_section' => 'Partner defaults',
-            'supplier_section' => 'Supplier defaults',
+            'supplier_section' => 'Vendor defaults',
             'override_section' => 'Set an override',
             'minimum' => 'Minimum',
             'maximum' => 'Maximum',
             'no_maximum' => 'No maximum',
-            'owner_public_id' => 'Account or Supplier reference',
+            'owner_public_id' => 'Account or Vendor reference',
             'save' => 'Save',
             'set_override' => 'Set override',
         ],

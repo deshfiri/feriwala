@@ -239,7 +239,7 @@ describe('adding a Supplier', function () {
         $this->actingAs($this->manager)
             ->getJson(route('admin.suppliers.kyc-preview', ['business_type' => 'private_limited', 'country_code' => 'BD']))
             ->assertOk()
-            ->assertJsonPath('batch.name', 'Supplier KYC')
+            ->assertJsonPath('batch.name', 'Vendor KYC')
             ->assertJsonPath('source', 'default')
             ->assertJsonPath('groups.0.name', 'Identity Verification')
             ->assertJsonPath('groups.0.rule', 'any')
@@ -262,7 +262,7 @@ describe('adding a Supplier', function () {
 
         $this->actingAs($this->manager)
             ->getJson(route('admin.suppliers.kyc-preview', ['business_type' => 'sole_proprietorship']))
-            ->assertJsonPath('batch.name', 'Supplier KYC');
+            ->assertJsonPath('batch.name', 'Vendor KYC');
     });
 
     it('keeps the KYC preview to those who may add Suppliers', function () {

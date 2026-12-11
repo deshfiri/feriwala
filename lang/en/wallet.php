@@ -321,7 +321,7 @@ return [
 
         'adjusted' => 'Adjustment :reference posted.',
         'converted' => 'Platform credit converted to withdrawable money.',
-        'supplier_adjusted' => 'Supplier wallet adjustment posted.',
+        'supplier_adjusted' => 'Vendor wallet adjustment posted.',
         'reversed' => 'Reversal :reference posted.',
         'nothing_to_reverse' => 'Nothing has been posted for this movement, so there is nothing to reverse.',
     ],

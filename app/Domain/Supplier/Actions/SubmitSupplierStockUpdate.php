@@ -22,7 +22,7 @@ class SubmitSupplierStockUpdate
     public function handle(Supplier $supplier, SupplierOffer $offer, int $requestedQuantity, ?string $note = null): SupplierStockUpdate
     {
         if ($offer->supplier_id !== $supplier->id) {
-            throw new InvalidArgumentException('This offer does not belong to this Supplier.');
+            throw new InvalidArgumentException('This offer does not belong to this Vendor.');
         }
 
         if ($requestedQuantity < 0) {

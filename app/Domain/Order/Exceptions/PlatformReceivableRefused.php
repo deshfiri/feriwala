@@ -15,7 +15,7 @@ class PlatformReceivableRefused extends RuntimeException
 {
     public static function notAStoreOrder(): self
     {
-        return new self('Only a Store Order has a platform receivable.');
+        return new self('Only a Storefront Order has a platform receivable.');
     }
 
     public static function noLines(): self

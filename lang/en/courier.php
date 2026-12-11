@@ -10,7 +10,7 @@ return [
             'uncertain' => 'Booking outcome unknown',
         ],
         'refused' => [
-            'not_store_order' => 'Only Store Orders can be booked with a courier.',
+            'not_store_order' => 'Only Storefront Orders can be booked with a courier.',
             'unsupported_currency' => 'Courier bookings are in Taka only.',
             'missing_recipient' => 'This order has no recipient name to send to the courier.',
             'bad_phone' => 'This order has no valid Bangladesh mobile number to send to the courier.',

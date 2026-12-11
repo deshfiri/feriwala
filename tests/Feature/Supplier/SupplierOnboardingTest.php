@@ -218,8 +218,8 @@ describe('creating a Supplier', function () {
     });
 
     it('is staff-only: there is no way for a Supplier to register', function () {
-        $this->get('/supplier/register')->assertForbidden();
-        $this->post('/supplier/register', onboardingPayload())->assertForbidden();
+        $this->get('/vendor/register')->assertForbidden();
+        $this->post('/vendor/register', onboardingPayload())->assertForbidden();
         $this->postJson('/api/mobile/v1/supplier/auth/register', onboardingPayload())->assertNotFound();
 
         $this->actingAs(testPlatformStaff(PlatformRole::SmsManager))

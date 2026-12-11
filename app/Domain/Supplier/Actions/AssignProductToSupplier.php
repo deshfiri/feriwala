@@ -55,15 +55,15 @@ class AssignProductToSupplier
     public function handle(User $actor, Product $product, ?ProductVariant $variant, Supplier $supplier, Money $baseRate, array $terms = []): SupplierOffer
     {
         if (! ProductSupplierPolicy::canAssign($actor)) {
-            throw new AuthorizationException('You may not assign Products to Suppliers.');
+            throw new AuthorizationException('You may not assign Products to Vendors.');
         }
 
         if (! $baseRate->isPositive()) {
-            throw new InvalidArgumentException('The Supplier Base Price must be greater than zero.');
+            throw new InvalidArgumentException('The Vendor Base Price must be greater than zero.');
         }
 
         if (! $supplier->isOperational()) {
-            throw new InvalidArgumentException('Only an approved Supplier can be assigned a Product.');
+            throw new InvalidArgumentException('Only an approved Vendor can be assigned a Product.');
         }
 
         if ($variant !== null && $variant->product_id !== $product->id) {
@@ -71,7 +71,7 @@ class AssignProductToSupplier
         }
 
         if ($variant === null && $product->variants()->where('is_active', true)->exists()) {
-            throw new InvalidArgumentException('Choose the variation this Supplier has.');
+            throw new InvalidArgumentException('Choose the variation this Vendor has.');
         }
 
         $mode = $terms['supply_mode'] ?? SupplyMode::ReadyStock;
@@ -84,7 +84,7 @@ class AssignProductToSupplier
         $platformRate = $variant?->effectiveWholesalePrice() ?? $product->wholesale_price;
 
         if ($platformRate->currency !== $baseRate->currency) {
-            throw new InvalidArgumentException('The Supplier Base Price must use the Product\'s currency.');
+            throw new InvalidArgumentException('The Vendor Base Price must use the Product\'s currency.');
         }
 
         // A base price above the wholesale price is not refused and nothing is
@@ -93,7 +93,7 @@ class AssignProductToSupplier
         // {@see hasNoMargin()}).
         $offerPlatformRate = $platformRate;
 
-        $reason = $this->clean($terms['reason'] ?? null) ?? 'Assigned to the Supplier by staff.';
+        $reason = $this->clean($terms['reason'] ?? null) ?? 'Assigned to the Vendor by staff.';
 
         return $this->database->transaction(function () use ($actor, $product, $variant, $supplier, $baseRate, $offerPlatformRate, $mode, $quantity, $terms, $reason) {
             // Everyone assigning on this Product queues here, so the duplicate
@@ -140,7 +140,7 @@ class AssignProductToSupplier
                 'currency_code' => $baseRate->currency->value,
                 'effective_from' => now(),
                 'changed_by' => $actor->id,
-                'reason' => 'Initial Supplier Base Price set at assignment. '.$reason,
+                'reason' => 'Initial Vendor Base Price set at assignment. '.$reason,
                 'created_at' => now(),
             ]);
 

@@ -304,7 +304,7 @@ describe('erasing a Supplier', function () {
             ->and($supplier->email)->toBe($email)
             ->and($result->retained)->toHaveKey('suppliers.email')
             ->and($supplier->mobile)->toStartWith('+999')
-            ->and($supplier->business_name)->toStartWith('Closed supplier ERASED-')
+            ->and($supplier->business_name)->toStartWith('Closed vendor ERASED-')
             ->and($supplier->contact_person_name)->toBe('Closed')
             ->and($supplier->trade_licence_number)->toBeNull()
             ->and($supplier->status)->toBe(SupplierStatus::Closed)

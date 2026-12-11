@@ -305,7 +305,7 @@ class ManageProducts
             $this->database->table('supplier_product_listings')->where('connected_product_id', $locked->id)->exists()
             || $this->database->table('supplier_product_listing_items')->whereIn('connected_product_variant_id', $variantIds)->exists()
         ) {
-            throw CatalogRefused::productHasBusinessHistory('a supplier listing is connected to it');
+            throw CatalogRefused::productHasBusinessHistory('a vendor listing is connected to it');
         }
 
         if (
@@ -317,7 +317,7 @@ class ManageProducts
         if (
             SupplierOffer::query()->where('product_id', $locked->id)->orWhereIn('product_variant_id', $variantIds)->exists()
         ) {
-            throw CatalogRefused::productHasBusinessHistory('a supplier has offered it');
+            throw CatalogRefused::productHasBusinessHistory('a vendor has offered it');
         }
 
         if (

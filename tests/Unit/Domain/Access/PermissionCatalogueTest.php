@@ -91,11 +91,11 @@ describe('groupedByModule', function () {
         ]));
 
         expect($groups->pluck('module'))
-            ->toContain('Supplier KYC')
-            ->toContain('Suppliers');
+            ->toContain('Vendor KYC')
+            ->toContain('Vendors');
 
-        $supplierKyc = $groups->firstWhere('module', 'Supplier KYC');
-        $supplier = $groups->firstWhere('module', 'Suppliers');
+        $supplierKyc = $groups->firstWhere('module', 'Vendor KYC');
+        $supplier = $groups->firstWhere('module', 'Vendors');
 
         expect($supplierKyc['actions'])->toBe(['Review', 'View'])
             ->and($supplier['actions'])->toBe(['Approve']);

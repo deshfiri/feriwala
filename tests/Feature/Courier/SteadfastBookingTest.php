@@ -232,7 +232,7 @@ describe('a booking that is refused before any call', function () {
         Http::assertNothingSent();
         expect(CourierBookingAttempt::query()->count())->toBe(0);
     })->with([
-        'a wholesale order' => [['source' => OrderSource::ErpWholesale], 'Only Store Orders'],
+        'a wholesale order' => [['source' => OrderSource::ErpWholesale], 'Only Storefront Orders'],
         // Booked once the order is Confirmed (D50).
         'an order not yet confirmed' => [['status' => OrderStatus::PaymentPending], 'Confirm this order'],
         'no recipient' => [['customer' => ['mobile' => '+8801712345678']], 'no recipient name'],

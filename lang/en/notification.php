@@ -168,7 +168,7 @@ return [
          */
         'supplier.kyc_submitted' => [
             'title' => 'Your verification documents were received',
-            'description' => 'We will review your Supplier application and let you know the outcome.',
+            'description' => 'We will review your Vendor application and let you know the outcome.',
         ],
 
         'supplier.kyc_correction_requested' => [
@@ -177,22 +177,22 @@ return [
         ],
 
         'supplier.approved' => [
-            'title' => 'Your Supplier account is now active',
+            'title' => 'Your Vendor account is now active',
             'description' => 'Your account is approved. Sign in to start submitting product listing requests.',
         ],
 
         'supplier.rejected' => [
-            'title' => 'Your Supplier application was not approved',
+            'title' => 'Your Vendor application was not approved',
             'description' => 'Contact support to find out what is needed to reapply.',
         ],
 
         'supplier.suspended' => [
-            'title' => 'Your Supplier account has been suspended',
+            'title' => 'Your Vendor account has been suspended',
             'description' => 'Contact support to find out what is needed to restore access.',
         ],
 
         'supplier.account_created' => [
-            'title' => 'A Banij Supplier account has been opened for you',
+            'title' => 'A Banij Vendor account has been opened for you',
             'description' => 'Sign in with your email address or mobile number and the password our team gave you. If you have not received a password yet, use the set-password link we sent separately.',
         ],
 
@@ -202,8 +202,8 @@ return [
         ],
 
         'supplier.deactivated' => [
-            'title' => 'Your Supplier account has been deactivated',
-            'description' => 'You can no longer sign in to the Supplier panel. Contact support if you think this is a mistake.',
+            'title' => 'Your Vendor account has been deactivated',
+            'description' => 'You can no longer sign in to the Vendor panel. Contact support if you think this is a mistake.',
         ],
 
         'supplier.document_expiring' => [
@@ -217,7 +217,7 @@ return [
         ],
 
         'supplier.reactivated' => [
-            'title' => 'Your Supplier account has been reactivated',
+            'title' => 'Your Vendor account has been reactivated',
             'description' => 'You can resume submitting and managing listings.',
         ],
 
@@ -265,28 +265,28 @@ return [
             'description' => 'A business has submitted its KYC documents.',
         ],
         'queue.supplier_kyc' => [
-            'title' => 'New Supplier application to review',
-            'description' => 'A Supplier has submitted its application.',
+            'title' => 'New Vendor application to review',
+            'description' => 'A Vendor has submitted its application.',
         ],
         'queue.supplier_listing' => [
-            'title' => 'New Supplier listing to review',
-            'description' => 'A Supplier has submitted a product listing.',
+            'title' => 'New Vendor listing to review',
+            'description' => 'A Vendor has submitted a product listing.',
         ],
         'queue.supplier_listing_lot' => [
-            'title' => 'New Supplier listing lot to review',
-            'description' => 'A Supplier has submitted a batch of listings.',
+            'title' => 'New Vendor listing lot to review',
+            'description' => 'A Vendor has submitted a batch of listings.',
         ],
         'queue.supplier_stock_update' => [
             'title' => 'New availability update to review',
-            'description' => 'A Supplier has asked to change the stock it offers.',
+            'description' => 'A Vendor has asked to change the stock it offers.',
         ],
         'queue.account_withdrawal' => [
             'title' => 'New withdrawal request',
             'description' => 'A partner has requested a withdrawal.',
         ],
         'queue.supplier_withdrawal' => [
-            'title' => 'New Supplier withdrawal request',
-            'description' => 'A Supplier has requested a withdrawal.',
+            'title' => 'New Vendor withdrawal request',
+            'description' => 'A Vendor has requested a withdrawal.',
         ],
         'queue.order_return' => [
             'title' => 'New return request',
@@ -473,8 +473,8 @@ return [
             'description' => 'Someone has asked to have their account erased.',
         ],
         'queue.supplier_deletion' => [
-            'title' => 'New Supplier deletion request',
-            'description' => 'A Supplier has asked to have its account erased.',
+            'title' => 'New Vendor deletion request',
+            'description' => 'A Vendor has asked to have its account erased.',
         ],
         'decision.deletion.rejected' => [
             'title' => 'Your deletion request was not approved',

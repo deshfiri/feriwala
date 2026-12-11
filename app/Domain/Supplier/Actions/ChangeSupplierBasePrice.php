@@ -28,11 +28,11 @@ class ChangeSupplierBasePrice
     public function handle(User $actor, SupplierOffer $offer, Money $baseRate, string $reason): SupplierOffer
     {
         if (! ProductSupplierPolicy::canEditOffer($actor)) {
-            throw new AuthorizationException('You may not change a Supplier Base Price.');
+            throw new AuthorizationException('You may not change a Vendor Base Price.');
         }
 
         if (! $baseRate->isPositive()) {
-            throw new InvalidArgumentException('The Supplier Base Price must be greater than zero.');
+            throw new InvalidArgumentException('The Vendor Base Price must be greater than zero.');
         }
 
         // The platform rate is carried over untouched; a base price above it
