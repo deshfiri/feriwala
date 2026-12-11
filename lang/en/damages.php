@@ -107,12 +107,12 @@ return [
         'confirm_text' => 'This is a report, not a decision. Our team looks at the item or the evidence and then decides who bears the loss. You cannot decide that yourself.',
         'submit' => 'Report damage',
         'cannot_report' => 'Damage cannot be reported on this order',
-        'supplier_backed' => 'This item is supplied by a Supplier. Damage on Supplier-supplied items cannot be reported here yet; please contact support.',
+        'supplier_backed' => 'This item is supplied by a Vendor. Damage on Vendor-supplied items cannot be reported here yet; please contact support.',
         'refusals' => [
             'order_not_delivered' => 'Damage can only be reported on an order that has been delivered.',
             'damage_window_closed' => 'The time to report damage on this order has passed.',
             'nothing_reportable' => 'Everything on this order has already been reported.',
-            'supplier_backed' => 'The items on this order are supplied by a Supplier, which cannot be reported here yet.',
+            'supplier_backed' => 'The items on this order are supplied by a Vendor, which cannot be reported here yet.',
         ],
         'flash' => [
             'reported' => 'Your damage report was sent. We will tell you what happens next.',

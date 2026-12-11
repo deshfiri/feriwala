@@ -21,7 +21,7 @@ enum OfferOrigin: string
     public function label(): string
     {
         return match ($this) {
-            self::SupplierListing => 'Supplier listing',
+            self::SupplierListing => 'Vendor listing',
             self::AdminAssignment => 'Assigned by Banij',
         };
     }

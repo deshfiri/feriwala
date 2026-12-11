@@ -29,7 +29,7 @@ return [
 
     'background' => [
         'title' => 'Background colour',
-        'description' => 'The page background behind the panels in the light theme, across the ERP, Admin and Supplier panels. Cards stay white. Dark mode keeps its own background.',
+        'description' => 'The page background behind the panels in the light theme, across the ERP, Admin and Vendor panels. Cards stay white. Dark mode keeps its own background.',
         'state_custom' => 'Custom',
         'state_default' => 'White',
         'preview_card' => 'A card on this background',
@@ -65,7 +65,7 @@ return [
 
     'button' => [
         'title' => 'Button colour',
-        'description' => 'Used for buttons, checkboxes and switches across the ERP, Admin and Supplier panels. Until you choose one, buttons follow the accent colour.',
+        'description' => 'Used for buttons, checkboxes and switches across the ERP, Admin and Vendor panels. Until you choose one, buttons follow the accent colour.',
         'state_custom' => 'Custom',
         'state_default' => 'Follows accent',
         'preview_primary' => 'Save changes',
@@ -79,7 +79,7 @@ return [
 
     'accent' => [
         'title' => 'Accent colour',
-        'description' => 'Used for the current menu item, tabs, badges, focus rings and highlights across the ERP, Admin and Supplier panels. Buttons follow it too unless you set a button colour.',
+        'description' => 'Used for the current menu item, tabs, badges, focus rings and highlights across the ERP, Admin and Vendor panels. Buttons follow it too unless you set a button colour.',
         'state_custom' => 'Custom',
         'presets' => 'Presets',
         'custom' => 'Custom colour',

@@ -121,7 +121,7 @@ return [
         'damaged_quantity' => ':count damaged',
         'disposition' => 'Where it went',
         'replaced_with' => 'Replaced by :name × :count',
-        'supplier_backed' => 'Supplied by a Supplier: a damage on it is settled with the Supplier and cannot be opened here.',
+        'supplier_backed' => 'Supplied by a Vendor: a damage on it is settled with the Vendor and cannot be opened here.',
         'received_count' => 'received :count',
     ],
 
@@ -299,7 +299,7 @@ return [
     ],
 
     'warnings' => [
-        'supplier_backed' => 'One or more items were supplied by a Supplier. A damage on them cannot be opened or finalized here, because the Supplier stock ledger has no movement for it. It is settled with the Supplier.',
+        'supplier_backed' => 'One or more items were supplied by a Vendor. A damage on them cannot be opened or finalized here, because the Vendor stock ledger has no movement for it. It is settled with the Vendor.',
     ],
 
     'flash' => [
@@ -335,7 +335,7 @@ return [
         'damage_address_not_allowed' => 'Choose one of your own saved addresses.',
         'damage_not_in_that_state' => 'This item is not at a stage where that can be done.',
         'damage_not_dispatched' => 'This item has not been dispatched yet.',
-        'damage_supplier_backed' => 'An item supplied by a Supplier is settled with the Supplier, not here.',
+        'damage_supplier_backed' => 'An item supplied by a Vendor is settled with the Vendor, not here.',
         'damage_loss_exceeds_maximum' => 'The loss cannot be more than the item was worth when it was sold (:maximum).',
         'order_not_returnable' => 'This order cannot be returned in its current state.',
         'return_window_closed' => 'The time to send this order back has passed.',

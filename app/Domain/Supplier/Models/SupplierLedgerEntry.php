@@ -81,13 +81,13 @@ class SupplierLedgerEntry extends Model
     {
         static::updating(function (): never {
             throw new \RuntimeException(
-                'A Supplier ledger entry cannot be changed. Post a correcting entry instead.'
+                'A Vendor ledger entry cannot be changed. Post a correcting entry instead.'
             );
         });
 
         static::deleting(function (): never {
             throw new \RuntimeException(
-                'A Supplier ledger entry cannot be deleted. Post a reversing entry instead.'
+                'A Vendor ledger entry cannot be deleted. Post a reversing entry instead.'
             );
         });
     }

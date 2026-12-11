@@ -6,38 +6,63 @@ import { edit as adminSupportSignature } from '@/routes/admin/support/signature'
 import { usePage } from '@inertiajs/react';
 import {
     Activity,
+    ArrowDownToLine,
+    BadgeCheck,
     Banknote,
-    LifeBuoy,
     Boxes,
+    Bug,
     Building2,
+    CalendarClock,
     ClipboardList,
     Contact,
     CreditCard,
+    FolderTree,
+    Gauge,
     Globe,
+    Handshake,
     HardDrive,
+    History,
+    Inbox,
+    KeyRound,
+    Landmark,
+    Layers,
     LayoutGrid,
     Library,
+    LifeBuoy,
     ListOrdered,
     MapPin,
+    Megaphone,
     MonitorSmartphone,
     Network,
     Package,
     PackageCheck,
+    PackageOpen,
+    PackageSearch,
     PackageX,
     Palette,
-    Settings,
+    PenLine,
     Receipt,
     ReceiptText,
+    RefreshCw,
+    RotateCcw,
+    Settings,
+    Settings2,
     Share2,
     ShieldCheck,
     ShoppingBag,
+    SlidersHorizontal,
+    Split,
+    Store,
+    Tag,
     Truck,
     Undo2,
+    UserCog,
     UserRound,
     Users,
+    UsersRound,
     Wallet as WalletIcon,
+    Warehouse,
     Weight,
-    Megaphone,
 } from 'lucide-react';
 
 import { useTranslation } from '@/hooks/use-translation';
@@ -126,6 +151,13 @@ import type { NavGroup, NavItem } from '@/types';
  * Flatten nested sidebar branches for command-palette search.
  * The sidebar can stay grouped while every real destination remains searchable.
  */
+/** The icon each Vendor Finance page carries in the sidebar. */
+const SUPPLIER_FINANCE_ICONS: Record<string, NavItem['icon']> = {
+    payables: ReceiptText,
+    wallets: WalletIcon,
+    withdrawals: ArrowDownToLine,
+};
+
 function flattenNavItems(items: NavItem[]): NavItem[] {
     return items.flatMap((item) => {
         if (!item.items || item.items.length === 0) {
@@ -193,9 +225,10 @@ export function useNavigation(): {
                 title,
                 href: items[0].href,
                 icon,
-                items: items.map(({ title: label, href }) => ({
+                items: items.map(({ title: label, href, icon: own }) => ({
                     title: label,
                     href,
+                    icon: own,
                 })),
             },
         ];
@@ -454,8 +487,20 @@ export function useNavigation(): {
      * (components/suppliers/supplier-page-tabs.tsx); the line stays lit on
      * any of them and opens the first this person may see.
      */
-    const currentPath = new URL(page.url ?? '/', 'http://localhost').pathname;
-    const supplierSet = (set: SupplierPageSet, title: string): NavItem[] => {
+    const currentLocation = new URL(page.url ?? '/', 'http://localhost');
+    const currentPath = currentLocation.pathname;
+    /*
+     * Store and wholesale orders are the one order list filtered to a section
+     * (`?section=`), so each line is lit by its section, not by the path the
+     * three share.
+     */
+    const orderSection = currentLocation.searchParams.get('section');
+    const onOrderList = currentPath === adminOrders().url;
+    const supplierSet = (
+        set: SupplierPageSet,
+        title: string,
+        icon: NavItem['icon'],
+    ): NavItem[] => {
         const pages = supplierPagesFor(set, permissions);
 
         return pages.length === 0
@@ -464,6 +509,7 @@ export function useNavigation(): {
                   {
                       title,
                       href: pages[0].href,
+                      icon,
                       isActive: pages.some(
                           (candidate) =>
                               currentPath === candidate.href ||
@@ -474,11 +520,23 @@ export function useNavigation(): {
     };
     const supplierChildren: NavItem[] = [
         ...(permissions['supplier.view']
-            ? [{ title: t('nav.suppliers'), href: supplierApplications() }]
+            ? [
+                  {
+                      title: t('nav.suppliers'),
+                      href: supplierApplications(),
+                      icon: UsersRound,
+                  },
+              ]
             : []),
-        ...supplierSet('products', t('nav.supplier_products')),
+        ...supplierSet('products', t('nav.supplier_products'), PackageSearch),
         ...(permissions['supplier_pricing.view']
-            ? [{ title: t('nav.allocations'), href: supplierAllocations() }]
+            ? [
+                  {
+                      title: t('nav.allocations'),
+                      href: supplierAllocations(),
+                      icon: Split,
+                  },
+              ]
             : []),
     ];
 
@@ -491,13 +549,31 @@ export function useNavigation(): {
         currentPath === href || currentPath.startsWith(`${href}/`);
     const partnerFinance: NavItem[] = [
         ...(permissions['payment.view']
-            ? [{ title: t('nav.payments'), href: paymentLog() }]
+            ? [
+                  {
+                      title: t('nav.payments'),
+                      href: paymentLog(),
+                      icon: CreditCard,
+                  },
+              ]
             : []),
         ...(permissions['wallet.view']
-            ? [{ title: t('nav.wallets_short'), href: accountWallets() }]
+            ? [
+                  {
+                      title: t('nav.wallets_short'),
+                      href: accountWallets(),
+                      icon: WalletIcon,
+                  },
+              ]
             : []),
         ...(permissions['withdrawal.view']
-            ? [{ title: t('nav.withdrawals'), href: accountWithdrawals() }]
+            ? [
+                  {
+                      title: t('nav.withdrawals'),
+                      href: accountWithdrawals(),
+                      icon: ArrowDownToLine,
+                  },
+              ]
             : []),
     ];
     const supplierFinance: NavItem[] = supplierPagesFor(
@@ -506,6 +582,7 @@ export function useNavigation(): {
     ).map((tab) => ({
         title: t(`nav.supplier_tabs.${tab.key}`),
         href: tab.href,
+        icon: SUPPLIER_FINANCE_ICONS[tab.key],
         isActive: lit(tab.href),
     }));
     const financeSections: NavItem[] = [
@@ -515,6 +592,7 @@ export function useNavigation(): {
                       title: t('nav.sections.partner_finance'),
                       href: partnerFinance[0].href,
                       items: partnerFinance,
+                      icon: Handshake,
                   },
               ]
             : []),
@@ -524,6 +602,7 @@ export function useNavigation(): {
                       title: t('nav.sections.supplier_finance'),
                       href: supplierFinance[0].href,
                       items: supplierFinance,
+                      icon: Landmark,
                   },
               ]
             : []),
@@ -565,12 +644,22 @@ export function useNavigation(): {
                                             {
                                                 title: t('nav.orders'),
                                                 href: adminOrders(),
+                                                icon: ClipboardList,
+                                                isActive:
+                                                    onOrderList &&
+                                                    orderSection !== 'store' &&
+                                                    orderSection !==
+                                                        'wholesale',
                                             },
                                             {
                                                 title: t('nav.store_orders'),
                                                 href: adminOrders({
                                                     query: { section: 'store' },
                                                 }),
+                                                icon: Store,
+                                                isActive:
+                                                    onOrderList &&
+                                                    orderSection === 'store',
                                             },
                                             {
                                                 title: t(
@@ -581,6 +670,11 @@ export function useNavigation(): {
                                                         section: 'wholesale',
                                                     },
                                                 }),
+                                                icon: PackageOpen,
+                                                isActive:
+                                                    onOrderList &&
+                                                    orderSection ===
+                                                        'wholesale',
                                             },
                                             // Every order that did not reach its customer (D56).
                                             {
@@ -588,6 +682,7 @@ export function useNavigation(): {
                                                     'nav.undelivered_orders',
                                                 ),
                                                 href: undeliveredOrders(),
+                                                icon: PackageX,
                                             },
                                         ]
                                       : []),
@@ -598,6 +693,7 @@ export function useNavigation(): {
                                             {
                                                 title: t('nav.cases'),
                                                 href: adminCases(),
+                                                icon: RotateCcw,
                                             },
                                         ]
                                       : []),
@@ -620,6 +716,7 @@ export function useNavigation(): {
                                             {
                                                 title: t('nav.shipments'),
                                                 href: shipments(),
+                                                icon: Truck,
                                             },
                                         ]
                                       : []),
@@ -649,10 +746,12 @@ export function useNavigation(): {
                                   {
                                       title: t('nav.partner_websites'),
                                       href: adminWebsites(),
+                                      icon: Globe,
                                   },
                                   {
                                       title: t('nav.store_updates'),
                                       href: storeUpdates(),
+                                      icon: RefreshCw,
                                   },
                               ],
                           },
@@ -673,18 +772,22 @@ export function useNavigation(): {
                                   {
                                       title: t('nav.products'),
                                       href: productCatalogue(),
+                                      icon: Package,
                                   },
                                   {
                                       title: t('nav.product_categories'),
                                       href: productCategories(),
+                                      icon: FolderTree,
                                   },
                                   {
                                       title: t('nav.brands'),
                                       href: productBrands(),
+                                      icon: Tag,
                                   },
                                   {
                                       title: t('nav.attributes'),
                                       href: productAttributes(),
+                                      icon: SlidersHorizontal,
                                   },
                               ],
                           },
@@ -701,22 +804,27 @@ export function useNavigation(): {
                                   {
                                       title: t('nav.stock'),
                                       href: stockLevels(),
+                                      icon: Boxes,
                                   },
                                   {
                                       title: t('nav.warehouses'),
                                       href: warehouses(),
+                                      icon: Warehouse,
                                   },
                                   {
                                       title: t('nav.reservations'),
                                       href: stockReservations(),
+                                      icon: CalendarClock,
                                   },
                                   {
                                       title: t('nav.availability'),
                                       href: stockAvailability(),
+                                      icon: Gauge,
                                   },
                                   {
                                       title: t('nav.allocations'),
                                       href: stockAllocations(),
+                                      icon: Split,
                                   },
                               ],
                           },
@@ -757,12 +865,14 @@ export function useNavigation(): {
                                             {
                                                 title: t('nav.partners'),
                                                 href: accountDirectory(),
+                                                icon: Users,
                                             },
                                             {
                                                 title: t(
                                                     'nav.activation_approvals',
                                                 ),
                                                 href: activationQueue(),
+                                                icon: BadgeCheck,
                                             },
                                         ]
                                       : []),
@@ -771,6 +881,7 @@ export function useNavigation(): {
                                             {
                                                 title: t('nav.kyc_review'),
                                                 href: kycQueue(),
+                                                icon: ShieldCheck,
                                             },
                                         ]
                                       : []),
@@ -786,7 +897,7 @@ export function useNavigation(): {
                           {
                               title: t('nav.sections.supplier_management'),
                               href: supplierChildren[0].href,
-                              icon: Truck,
+                              icon: Store,
                               items: supplierChildren,
                           },
                       ]
@@ -845,6 +956,7 @@ export function useNavigation(): {
                                             {
                                                 title: t('nav.support_tickets'),
                                                 href: adminSupport(),
+                                                icon: Inbox,
                                             },
                                             ...(permissions['support.create']
                                                 ? [
@@ -853,6 +965,7 @@ export function useNavigation(): {
                                                               'nav.support_signature',
                                                           ),
                                                           href: adminSupportSignature(),
+                                                          icon: PenLine,
                                                       },
                                                   ]
                                                 : []),
@@ -865,6 +978,7 @@ export function useNavigation(): {
                                                               'nav.support_settings',
                                                           ),
                                                           href: adminSupportSettings(),
+                                                          icon: Settings2,
                                                       },
                                                   ]
                                                 : []),
@@ -924,10 +1038,12 @@ export function useNavigation(): {
                                             {
                                                 title: t('nav.kyc_batches'),
                                                 href: kycBatches(),
+                                                icon: Layers,
                                             },
                                             {
                                                 title: t('nav.all_settings'),
                                                 href: settingsHub(),
+                                                icon: Settings2,
                                             },
                                         ],
                                     }
@@ -956,10 +1072,12 @@ export function useNavigation(): {
                                             {
                                                 title: t('nav.roles'),
                                                 href: roles(),
+                                                icon: KeyRound,
                                             },
                                             {
                                                 title: t('nav.platform_staff'),
                                                 href: platformStaffIndex(),
+                                                icon: UserCog,
                                             },
                                         ]
                                       : []),
@@ -968,10 +1086,12 @@ export function useNavigation(): {
                                             {
                                                 title: t('nav.activity_log'),
                                                 href: activityLog(),
+                                                icon: History,
                                             },
                                             {
                                                 title: t('nav.error_reports'),
                                                 href: errorReports(),
+                                                icon: Bug,
                                             },
                                         ]
                                       : []),

@@ -111,7 +111,7 @@ class DashboardAccessController extends Controller
             actorId: $administrator->id,
             auditableType: Supplier::class,
             auditableId: $supplier->id,
-            reason: 'Administrator opened the Supplier\'s portal.',
+            reason: 'Administrator opened the Vendor\'s portal.',
             module: 'supplier',
             isSensitive: true,
         ));

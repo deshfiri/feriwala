@@ -30,7 +30,7 @@ class SupplierAllocationRefused extends RuntimeException
 
     public function __construct(public readonly string $reason, public readonly int $available = 0)
     {
-        parent::__construct('A Supplier allocation was refused: '.$reason.'.');
+        parent::__construct('A Vendor allocation was refused: '.$reason.'.');
     }
 
     public static function noPreferredOffer(): self

@@ -2791,3 +2791,28 @@ sits has changed.
 
 The All suppliers / Drafts tabs on the Suppliers page are shown only while at least one draft
 exists.
+
+## D63 — Suppliers are called Vendors (2026-12-11)
+
+Everywhere a person reads it, a Supplier is now a **Vendor** (Bangla: ভেন্ডর). This covers:
+
+- every English and Bangla line;
+- page titles, menus and breadcrumbs;
+- emails, notifications and error messages;
+- reference and permission labels;
+- the default KYC batch ("Vendor KYC");
+- web addresses: `/vendor/…` for the portal, `/admin/vendors…` and `/admin/vendor-…` for staff.
+
+Old `/supplier…` and `/admin/supplier…` addresses redirect permanently to the new ones, with the query string kept.
+
+Wording that was stored as data (KYC batch, group and requirement texts, a fulfilment status label) was renamed by a migration. Each active KYC batch that changed was published again as a new version. Earlier versions are immutable and keep their wording.
+
+Unchanged, because they are not read by people and renaming them would put data or contracts at risk:
+
+- code names, database tables and columns;
+- permission keys, route names, enum values and audit action names;
+- the mobile API (`/api/mobile/v1/supplier/…`) and the frozen storefront contract.
+
+Content that staff wrote themselves, such as a storefront privacy policy, is theirs to edit.
+
+Sidebar (with D61): every line at every depth has an icon. While the rail is collapsed to icons, a section opens its pages beside the rail. On a phone, choosing a page closes the menu.

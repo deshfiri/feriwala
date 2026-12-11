@@ -26,8 +26,8 @@ return [
         'description' => 'Open an account on someone\'s behalf. The owner sets their own password from an emailed link. If they cannot, you can set one for them from the account page.',
     ],
     'supplier' => [
-        'title' => 'Add Supplier',
-        'description' => 'Open a Supplier account on their behalf. The Supplier sets their own password from an emailed link.',
+        'title' => 'Add Vendor',
+        'description' => 'Open a Vendor account on their behalf. The Vendor sets their own password from an emailed link.',
     ],
 
     'fields' => [

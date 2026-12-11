@@ -30,7 +30,7 @@ return [
     'label_making' => 'The label is being made. Refresh in a moment.',
     'pack_then_move' => 'Print the label and the invoice, pack the parcel, then move it on.',
 
-    'title' => 'Store Orders',
+    'title' => 'Storefront Orders',
     'partner_description' => 'Orders placed on your storefronts. You can follow every step; confirming, packing and dispatching are done by Banij.',
     'admin_description' => 'Orders from every Partner storefront. Each can take only its next step.',
     'search' => 'Search by order or storefront reference',
@@ -49,8 +49,8 @@ return [
     'cancel_reason' => 'Reason for cancelling',
     'cancel' => 'Cancel order',
     'cancelled_notice' => 'This order was cancelled. The steps above show how far it had got.',
-    'back' => 'Back to Store Orders',
-    'empty' => 'No Store Orders yet',
+    'back' => 'Back to Storefront Orders',
+    'empty' => 'No Storefront Orders yet',
     'empty_help' => 'Orders placed on a storefront appear here.',
     'no_matches' => 'No orders match',
     'no_matches_help' => 'Try removing a filter.',
@@ -114,7 +114,7 @@ return [
     ],
     'by' => ['staff' => 'Banij staff', 'system' => 'System'],
     'courier' => ['courier_booked' => 'Courier Booked', 'picked_up' => 'Picked Up', 'in_transit' => 'In Transit', 'out_for_delivery' => 'Out for Delivery'],
-    'nav' => 'Store Orders',
+    'nav' => 'Storefront Orders',
     // The one status a Partner reads, from placement to the customer's door.
     'progress' => [
         'pending' => 'Pending',
@@ -154,14 +154,14 @@ return [
         'mark_delivered' => 'Mark Delivered',
     ],
     'refused' => [
-        'not_store_order' => 'This is not a Store Order.',
+        'not_store_order' => 'This is not a Storefront Order.',
         'wrong_step' => '\':action\' is not the next step: the order is at \':current\'.',
         'reason_required' => 'A reason is required to cancel an order.',
         'cannot_cancel_now' => 'This order cannot be cancelled now. Once dispatched it follows the return process.',
         'not_yet_dispatched' => 'Pack and ship the order first: the courier can be booked while it is processing, but the parcel is handed over only once it is shipped.',
         'label_first' => 'Book the courier and generate the shipping label first: an order moves to Processing only once its parcel is booked and labelled.',
         'stock_not_held' => 'The stock held for :sku is no longer reserved, so this order cannot be dispatched.',
-        'use_actions' => 'A Store Order moves only through its workflow actions.',
+        'use_actions' => 'A Storefront Order moves only through its workflow actions.',
     ],
     'notes' => [
         'reinstated' => 'Your order is going ahead after all.',
@@ -177,7 +177,7 @@ return [
         ...array_map(fn ($c) => $c->value, OrderFulfillmentStatus::cases()),
         ...array_map(fn ($c) => $c->value, OrderCourierStatus::cases()),
         ...array_map(fn ($c) => $c->value, OrderDeliveryStatus::cases()),
-    ])->unique()->mapWithKeys(fn ($value) => [$value => Str::headline($value)])->all(),
+    ])->unique()->mapWithKeys(fn ($value) => [$value => Str::headline(str_replace('supplier', 'vendor', $value))])->all(),
 
     'other_changes' => 'Hold, cancel or report a problem',
 ];

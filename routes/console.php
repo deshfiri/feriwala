@@ -328,7 +328,7 @@ Schedule::call(fn () => app(ExpireOverdueFulfilmentCommitments::class)->handle()
     ->hourly()
     ->onOneServer()
     ->withoutOverlapping()
-    ->description('Cancel Supplier fulfilment commitments past their confirmation deadline');
+    ->description('Cancel Vendor fulfilment commitments past their confirmation deadline');
 
 /*
  * Confirmation codes the SMS provider did not take (§6.2, P6-10). Only those:

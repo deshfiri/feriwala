@@ -115,10 +115,10 @@ it('tells a dotted module value apart from the plain one it prefixes', function 
             $groups = collect($page->toArray()['props']['permissionGroups']);
 
             expect($groups->pluck('module'))
-                ->toContain('Supplier KYC')
-                ->toContain('Suppliers');
+                ->toContain('Vendor KYC')
+                ->toContain('Vendors');
 
-            $supplierKyc = $groups->firstWhere('module', 'Supplier KYC');
+            $supplierKyc = $groups->firstWhere('module', 'Vendor KYC');
 
             expect($supplierKyc['actions'])->toContain('View')
                 ->and($supplierKyc['actions'])->toContain('Review');

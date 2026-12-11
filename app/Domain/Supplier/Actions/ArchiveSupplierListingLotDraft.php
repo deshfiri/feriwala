@@ -24,7 +24,7 @@ class ArchiveSupplierListingLotDraft
     public function handle(Supplier $supplier, SupplierProductListingLot $lot): SupplierProductListingLot
     {
         if ($lot->supplier_id !== $supplier->id) {
-            throw new InvalidArgumentException('This lot does not belong to this Supplier.');
+            throw new InvalidArgumentException('This lot does not belong to this Vendor.');
         }
 
         if ($lot->status !== LotStatus::Draft) {
@@ -37,7 +37,7 @@ class ArchiveSupplierListingLotDraft
 
         $lot->transitionWithHistory(
             LotStatus::Closed,
-            new StatusChange(reason: 'Empty draft lot discarded by the Supplier.'),
+            new StatusChange(reason: 'Empty draft lot discarded by the Vendor.'),
             ['source' => SupplierStatusChangeSource::Supplier],
         );
 

@@ -65,7 +65,7 @@ class RequestSupplierKycCorrection
         }
 
         if (trim($userVisibleFeedback) === '') {
-            throw new InvalidArgumentException('Tell the Supplier what to fix — without it they will resubmit the same thing.');
+            throw new InvalidArgumentException('Tell the Vendor what to fix — without it they will resubmit the same thing.');
         }
 
         $supplier = $this->database->transaction(function () use ($submission, $reviewerId, $userVisibleFeedback, $internalReason) {
@@ -73,7 +73,7 @@ class RequestSupplierKycCorrection
             $locked = Supplier::query()->lockForUpdate()->findOrFail($submission->supplier_id);
 
             if (! $locked->status->awaitsDecision()) {
-                throw new InvalidArgumentException('This Supplier is not awaiting a KYC decision.');
+                throw new InvalidArgumentException('This Vendor is not awaiting a KYC decision.');
             }
 
             $submission->transitionTo(SupplierKycStatus::CorrectionRequired)->save();

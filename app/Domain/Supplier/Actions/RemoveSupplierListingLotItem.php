@@ -27,7 +27,7 @@ class RemoveSupplierListingLotItem
     public function handle(Supplier $supplier, SupplierProductListing $listing): SupplierProductListing
     {
         if ($listing->supplier_id !== $supplier->id) {
-            throw new InvalidArgumentException('This product entry does not belong to this Supplier.');
+            throw new InvalidArgumentException('This product entry does not belong to this Vendor.');
         }
 
         if (! in_array($listing->status, [ListingStatus::Draft, ListingStatus::CorrectionRequired], true)) {
@@ -36,7 +36,7 @@ class RemoveSupplierListingLotItem
 
         $listing->transitionWithHistory(
             ListingStatus::Archived,
-            new StatusChange(reason: 'Removed from the lot by the Supplier.'),
+            new StatusChange(reason: 'Removed from the lot by the Vendor.'),
             ['source' => SupplierStatusChangeSource::Supplier],
         );
 

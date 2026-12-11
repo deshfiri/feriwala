@@ -67,9 +67,9 @@ return [
     ],
 
     'sources' => [
-        'offers' => 'Supplier offers',
+        'offers' => 'Vendor offers',
         'stock' => 'Warehouse stock',
-        'no_offers' => 'No Supplier offers on these products.',
+        'no_offers' => 'No Vendor offers on these products.',
         'no_stock' => 'No warehouse stock on these products.',
         'available' => ':count available',
     ],

@@ -278,6 +278,26 @@ describe('the next step, named after where the order goes', () => {
         expect(nextButton().disabled).toBe(false);
     });
 
+    it('leaves the invoice to the page when given no order, as the quick view does', () => {
+        // The quick view prints the invoice from its own actions at the top.
+        render(
+            <StoreOrderStepsPanel
+                steps={steps('mark_packed', 'Packed', courier({ shipment }), {
+                    may_book: true,
+                    has_label: true,
+                })}
+                label={readyLabel}
+            />,
+        );
+
+        expect(
+            document.querySelector('[data-test="processing-print-invoice"]'),
+        ).toBeNull();
+        expect(
+            document.querySelector('[data-test="processing-print-label"]'),
+        ).not.toBeNull();
+    });
+
     it('keeps the label and the invoice to print once the order is Packed', () => {
         render(
             <StoreOrderStepsPanel

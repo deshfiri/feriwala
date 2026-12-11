@@ -406,7 +406,7 @@ class EraseAccount
         // `suppliers.email` is locked once written by a database guard, and erasing
         // does not get past it: the address stays, the login is closed and the
         // password is unusable. It is reported as retained rather than forced.
-        $run->retain('suppliers.email', 'locked once written by a database guard; the supplier is closed and cannot sign in');
+        $run->retain('suppliers.email', 'locked once written by a database guard; the vendor is closed and cannot sign in');
 
         $run->update('suppliers', fn (Builder $q) => $q->where('id', $id), [
             'email_verified_at' => null,
@@ -416,7 +416,7 @@ class EraseAccount
             'mobile_verified_at' => null,
             'password' => $run->isPreview() ? '' : Hash::make(Str::random(64)),
             'remember_token' => null,
-            'business_name' => 'Closed supplier '.$tombstone,
+            'business_name' => 'Closed vendor '.$tombstone,
             'contact_person_name' => 'Closed',
             'business_address' => 'Deleted',
             'trade_licence_number' => null,
@@ -464,7 +464,7 @@ class EraseAccount
         }
 
         if (! $fresh->canTransitionTo(SupplierStatus::Closed)) {
-            $run->note('The Supplier could not be moved to Closed from its current status; its sign-in is closed regardless.');
+            $run->note('The Vendor could not be moved to Closed from its current status; its sign-in is closed regardless.');
 
             return;
         }

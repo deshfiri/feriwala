@@ -15,7 +15,7 @@ enum SupplierStatusChangeSource: string
     public function label(): string
     {
         return match ($this) {
-            self::Supplier => 'Supplier',
+            self::Supplier => 'Vendor',
             self::Staff => 'Staff',
             self::System => 'System',
             self::Scheduler => 'Scheduled check',

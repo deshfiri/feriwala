@@ -166,7 +166,7 @@ class ErrorPresenter
 
         return match (true) {
             str_contains($text, 'package') => ErrorKind::PackageFeature,
-            str_contains($text, 'supplier account') && str_contains($text, 'approved') => ErrorKind::SupplierNotApproved,
+            (str_contains($text, 'vendor account') || str_contains($text, 'supplier account')) && str_contains($text, 'approved') => ErrorKind::SupplierNotApproved,
             str_contains($text, 'verif') || str_contains($text, 'kyc') => ErrorKind::AccountUnverified,
             str_contains($text, 'suspend') || str_contains($text, 'inactive') => ErrorKind::AccountInactive,
             default => $kind,
@@ -193,7 +193,7 @@ class ErrorPresenter
     /** Which panel the person is in, so a button leads somewhere they can open. */
     protected function audience(Request $request): string
     {
-        if ($request->user('supplier') instanceof Supplier || $request->is('supplier', 'supplier/*')) {
+        if ($request->user('supplier') instanceof Supplier || $request->is('vendor', 'vendor/*')) {
             return 'supplier';
         }
 
