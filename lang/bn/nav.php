@@ -85,7 +85,7 @@ return [
     'storefront_policies' => 'স্টোরফ্রন্ট নীতিমালা',
     'marketing_tracking' => 'মার্কেটিং ও ট্র্যাকিং',
     'referral_settings' => 'পার্টনার নেটওয়ার্ক সেটিংস',
-    'referral_commissions' => 'পার্টনার নেটওয়ার্ক কমিশন',
+    'referral_commissions' => 'পার্টনার নেটওয়ার্ক',
     'referral_chains' => 'পার্টনার নেটওয়ার্ক চেইন',
     'referrals' => 'পার্টনার নেটওয়ার্ক',
     'accounts' => 'অ্যাকাউন্ট',
