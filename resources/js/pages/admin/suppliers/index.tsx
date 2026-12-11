@@ -6,7 +6,7 @@ import {
     FileClock,
     FileText,
     ShieldQuestion,
-    Truck,
+    Store,
     Users,
 } from 'lucide-react';
 import ConfirmButton from '@/components/confirm/confirm-button';
@@ -458,7 +458,7 @@ export default function AdminSuppliersIndex({
                         }
                         emptyState={
                             <EmptyState
-                                icon={Truck}
+                                icon={Store}
                                 title={t(
                                     'supplier.admin.suppliers.empty_title',
                                 )}
