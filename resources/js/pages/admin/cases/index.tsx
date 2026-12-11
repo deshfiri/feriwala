@@ -1,11 +1,12 @@
 import { Head, Link } from '@inertiajs/react';
-import { Undo2 } from 'lucide-react';
+import { PackageSearch, Undo2 } from 'lucide-react';
 import DataTable from '@/components/data-table/data-table';
 import NativeSelect from '@/components/forms/native-select';
 import PageContainer from '@/components/page-container';
 import PageHeader from '@/components/page-header';
 import EmptyState from '@/components/states/empty-state';
 import StatusPill from '@/components/status-pill';
+import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { useTableQuery } from '@/hooks/use-table-query';
 import { useTranslation } from '@/hooks/use-translation';
@@ -31,6 +32,8 @@ type Props = {
         search: string | null;
     };
     counts: QueueCounts;
+    /** Everything still on its way back and not yet received, across every kind. */
+    waiting_to_receive?: number;
     options: {
         kinds: QueueKind[];
         partners: { id: string; name: string }[];
@@ -38,6 +41,9 @@ type Props = {
         statuses: { value: string; label: string; kind: string }[];
     };
 };
+
+/** The one filter for everything on its way back, whatever its kind (D64). */
+const WAITING_TO_RECEIVE = 'waiting_to_receive';
 
 const TABS = [
     { key: 'all', type: undefined },
@@ -68,7 +74,13 @@ function link(row: QueueRow) {
  * names the step it is waiting for — as a step this person may take, or as who it
  * is waiting on — and never carries a customer's name, number or address.
  */
-export default function AdminCases({ cases, filters, counts, options }: Props) {
+export default function AdminCases({
+    cases,
+    filters,
+    counts,
+    waiting_to_receive: waitingToReceive = 0,
+    options,
+}: Props) {
     const { t, locale } = useTranslation();
     const { setFilter } = useTableQuery({
         only: ['cases', 'filters', 'counts'],
@@ -255,16 +267,51 @@ export default function AdminCases({ cases, filters, counts, options }: Props) {
         </div>
     );
 
-    const statusOptions = options.statuses.filter(
-        (option) =>
-            activeType === undefined ||
-            (activeType === 'damage' || activeType === 'courier_return'
-                ? option.kind === activeType
-                : option.kind === 'return'),
+    // Kinds share stage names ("Waiting to receive", "Received"). Across every
+    // kind each name is offered once: the first, shared choice covers them all.
+    const statusOptions = options.statuses
+        .filter(
+            (option) =>
+                option.kind === 'all' ||
+                activeType === undefined ||
+                (activeType === 'damage' || activeType === 'courier_return'
+                    ? option.kind === activeType
+                    : option.kind === 'return'),
+        )
+        .filter(
+            (option, index, all) =>
+                activeType !== undefined ||
+                all.findIndex((other) => other.label === option.label) ===
+                    index,
+        );
+    const showingWaiting = filters.status === WAITING_TO_RECEIVE;
+
+    const waitingButton = (
+        <Button
+            type="button"
+            size="sm"
+            variant={showingWaiting ? 'default' : 'outline'}
+            aria-pressed={showingWaiting}
+            title={t('cases.receiving.hint')}
+            onClick={() =>
+                setFilter(
+                    'status',
+                    showingWaiting ? undefined : WAITING_TO_RECEIVE,
+                )
+            }
+            data-test="cases-waiting-to-receive"
+        >
+            <PackageSearch className="size-4" aria-hidden="true" />
+            {t('cases.receiving.button')}
+            <span className="bg-background/20 rounded-full px-1.5 text-xs tabular-nums">
+                {waitingToReceive.toLocaleString(locale)}
+            </span>
+        </Button>
     );
 
     const filterBar = (
         <div className="flex flex-wrap items-center gap-2">
+            {waitingButton}
             <NativeSelect
                 size="sm"
                 aria-label={t('cases.filters.status')}
@@ -382,7 +429,12 @@ export default function AdminCases({ cases, filters, counts, options }: Props) {
                     rowKey={(row) => `${row.kind}-${row.id}`}
                     caption={t('cases.caption')}
                     searchPlaceholder={t('cases.search')}
-                    onlyReload={['cases', 'filters', 'counts']}
+                    onlyReload={[
+                        'cases',
+                        'filters',
+                        'counts',
+                        'waiting_to_receive',
+                    ]}
                     filters={filterBar}
                     renderCard={(row) => (
                         <div className="space-y-2">

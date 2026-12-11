@@ -2853,3 +2853,20 @@ Unchanged, because they are not read by people and renaming them would put data 
 Content that staff wrote themselves, such as a storefront privacy policy, is theirs to edit.
 
 Sidebar (with D61): every line at every depth has an icon. While the rail is collapsed to icons, a section opens its pages beside the rail. On a phone, choosing a page closes the menu.
+
+## D64 — One "Waiting to receive" for everything coming back (2026-12-11)
+
+**Instructed by the Project Owner:** it does not matter whether the customer received the product.
+Whatever is coming back to Banij waits in Returns until staff confirm they have it.
+
+Three things come back, and all of them already had a receive step:
+
+- a customer return or exchange, after the customer had the goods (D35);
+- a damaged item sent back for inspection (D35);
+- an undelivered parcel brought back by the courier (D62).
+
+They now use the same words. "**Waiting to receive**" means on its way back and not yet confirmed. "**Received**" means a member of staff has received it. This applies on every screen and in both languages.
+
+The Returns workspace has one **Waiting to receive** button. It shows how many items, of every kind the viewer may see, are on their way back, and lists them together with their kind beside each. The status filter offers "Waiting to receive" and "Received" once each, covering every kind.
+
+Nothing about receiving changes. Each kind keeps its own receive step and what follows it: inspection, then refund or exchange for a customer return, and back to stock or damaged for a courier parcel. A delivered order can only come back through a customer return. That is why the courier return opens only for an order that was never delivered.

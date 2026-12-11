@@ -42,6 +42,29 @@ class CaseQueue
     /** Stages of a return that somebody has to act on. */
     protected const RETURN_OPEN = ['requested', 'approved', 'waiting_for_parcel', 'parcel_received', 'under_inspection', 'inspection_approved', 'settlement_pending'];
 
+    /**
+     * One filter for everything still coming back to Banij, whatever its kind
+     * (D64): a customer return's parcel, a damaged item sent back, and an
+     * undelivered parcel from the courier. Nothing counts as back until staff
+     * receive it.
+     */
+    public const WAITING_TO_RECEIVE = 'waiting_to_receive';
+
+    /** The stage of each kind that means "on its way back, not yet received". */
+    protected const WAITING_STATUSES = ['waiting_for_parcel', 'awaiting_receipt'];
+
+    /** And its counterpart: received by staff, whatever the kind. */
+    public const RECEIVED = 'received_back';
+
+    /** The stage of each kind that means "back with Banij, confirmed". */
+    protected const RECEIVED_STATUSES = ['parcel_received', 'received'];
+
+    /** @var array<string, list<string>> */
+    protected const SHARED_STAGES = [
+        self::WAITING_TO_RECEIVE => self::WAITING_STATUSES,
+        self::RECEIVED => self::RECEIVED_STATUSES,
+    ];
+
     /** Stages of a damage that somebody has to act on. */
     protected const DAMAGE_OPEN = ['reported', 'awaiting_receipt', 'received', 'under_inspection', 'liability_review', 'financial_posting_pending', 'dispatch_requested', 'dispatched'];
 
@@ -63,7 +86,9 @@ class CaseQueue
         $query = DB::query()
             ->fromSub($this->union(), 'cases')
             ->whereIn('kind', $type === null ? $kinds : [$type])
-            ->when($this->known($filters['status'] ?? null), fn (Builder $q, string $status) => $q->where('status', $status))
+            ->when($this->known($filters['status'] ?? null), fn (Builder $q, string $status) => isset(self::SHARED_STAGES[$status])
+                ? $q->whereIn('status', self::SHARED_STAGES[$status])
+                : $q->where('status', $status))
             ->when($filters['partner'] ?? null, fn (Builder $q, string $partner) => $q->where('partner_public_id', $partner))
             ->when($filters['store'] ?? null, fn (Builder $q, string $store) => $q->where('store_public_id', $store))
             ->when(in_array($filters['responsibility'] ?? null, ['partner', 'banij'], true), fn (Builder $q) => $q->where('responsible_party', $filters['responsibility']))
@@ -134,6 +159,25 @@ class CaseQueue
     }
 
     /**
+     * How many things the viewer may see are on their way back and not yet
+     * received, across every kind.
+     */
+    public function waitingToReceive(User $viewer): int
+    {
+        $kinds = $this->visibleKinds($viewer);
+
+        if ($kinds === []) {
+            return 0;
+        }
+
+        return DB::query()
+            ->fromSub($this->union(), 'cases')
+            ->whereIn('kind', $kinds)
+            ->whereIn('status', self::WAITING_STATUSES)
+            ->count();
+    }
+
+    /**
      * The Partners and stores that have cases, for the filters — only those in a
      * kind the viewer may see.
      *
@@ -167,7 +211,10 @@ class CaseQueue
     public function statuses(User $viewer): array
     {
         $kinds = $this->visibleKinds($viewer);
-        $options = [];
+        $options = $kinds === [] ? [] : [
+            ['value' => self::WAITING_TO_RECEIVE, 'label' => __('cases.filters.waiting_to_receive'), 'kind' => 'all'],
+            ['value' => self::RECEIVED, 'label' => __('cases.filters.received'), 'kind' => 'all'],
+        ];
 
         if (array_intersect(['return', 'exchange'], $kinds) !== []) {
             foreach (ReturnStatus::cases() as $status) {
@@ -352,6 +399,10 @@ class CaseQueue
     {
         if ($status === null || $status === '') {
             return null;
+        }
+
+        if (isset(self::SHARED_STAGES[$status])) {
+            return $status;
         }
 
         return ReturnStatus::tryFrom($status) !== null || DamageStatus::tryFrom($status) !== null || CourierReturnStatus::tryFrom($status) !== null ? $status : null;
