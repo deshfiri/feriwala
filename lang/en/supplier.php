@@ -835,6 +835,7 @@ return [
             'pending_kyc' => 'Pending KYC',
             'under_review' => 'Under review',
             'awaiting_approval' => 'Awaiting approval',
+            'in_review' => 'In review',
             'suspended' => 'Suspended',
             'rejected' => 'Rejected',
             'expiring_documents' => 'Expiring documents',

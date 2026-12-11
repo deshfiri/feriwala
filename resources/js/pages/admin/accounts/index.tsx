@@ -1,11 +1,23 @@
 import { Head, Link } from '@inertiajs/react';
-import { Building2 } from 'lucide-react';
+import {
+    Ban,
+    BadgeCheck,
+    Building2,
+    CalendarClock,
+    CalendarX,
+    CreditCard,
+    FileText,
+    ShieldQuestion,
+} from 'lucide-react';
+import type { LucideIcon } from 'lucide-react';
 import PhoneText from '@/components/phone-text';
 import CopyableText from '@/components/copyable-text';
 import DataTable from '@/components/data-table/data-table';
 import PageContainer from '@/components/page-container';
 import PageHeader from '@/components/page-header';
 import EmptyState from '@/components/states/empty-state';
+import StatCard from '@/components/stat-card';
+import type { StatCardTone } from '@/components/stat-card';
 import StatusPill from '@/components/status-pill';
 import { Button } from '@/components/ui/button';
 import {
@@ -71,45 +83,61 @@ export default function AdminAccountsIndex({
         key: string;
         label: string;
         count: number;
+        icon: LucideIcon;
+        tone: StatCardTone;
         state?: string;
     }[] = [
         {
             key: 'kyc_pending',
             label: t('accounts.summary.kyc_pending'),
             count: summary.kyc_pending,
+            icon: FileText,
+            tone: 'info',
         },
         {
             key: 'payment_pending',
             label: t('accounts.summary.payment_pending'),
             count: summary.payment_pending,
+            icon: CreditCard,
+            tone: 'warning',
         },
         {
             key: 'approval_pending',
             label: t('accounts.summary.approval_pending'),
             count: summary.approval_pending,
+            icon: CalendarClock,
+            tone: 'warning',
         },
         {
             key: 'active',
             label: t('accounts.summary.active'),
             count: summary.active,
+            icon: BadgeCheck,
+            tone: 'success',
             state: 'trading',
         },
         {
             key: 'suspended',
             label: t('accounts.summary.suspended'),
             count: summary.suspended,
+            icon: Ban,
+            tone: 'danger',
             state: 'halted',
         },
         {
             key: 'expired',
             label: t('accounts.summary.expired'),
             count: summary.expired,
+            icon: CalendarX,
+            tone: 'danger',
             state: 'expired',
         },
         {
             key: 'reverification_required',
             label: t('accounts.summary.reverification_required'),
             count: summary.reverification_required,
+            icon: ShieldQuestion,
+            tone: 'info',
         },
     ];
 
@@ -247,6 +275,7 @@ export default function AdminAccountsIndex({
                     description={t('accounts.description')}
                 />
 
+                {/* The same cards, seven to a row, as the Supplier workspace. */}
                 <div className="grid grid-cols-2 gap-3 sm:grid-cols-4 xl:grid-cols-7">
                     {tiles.map((tile) => (
                         <button
@@ -257,14 +286,17 @@ export default function AdminAccountsIndex({
                                     ? setFilter('state', tile.state)
                                     : setFilter('state', undefined)
                             }
-                            className="border-border hover:bg-accent focus-visible:ring-ring rounded-lg border p-3 text-left transition focus-visible:ring-2 focus-visible:outline-none"
+                            className="focus-visible:ring-ring h-full rounded-xl text-left focus-visible:ring-2 focus-visible:outline-none"
+                            data-test={`account-tile-${tile.key}`}
                         >
-                            <div className="text-2xl font-semibold tabular-nums">
-                                {tile.count.toLocaleString(locale)}
-                            </div>
-                            <div className="text-muted-foreground text-xs">
-                                {tile.label}
-                            </div>
+                            <StatCard
+                                className="hover:bg-accent/40 h-full transition"
+                                label={tile.label}
+                                value={tile.count.toLocaleString(locale)}
+                                icon={tile.icon}
+                                tone={tile.tone}
+                                size="compact"
+                            />
                         </button>
                     ))}
                 </div>

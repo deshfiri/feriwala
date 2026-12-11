@@ -65,6 +65,9 @@ class SupplierController extends Controller
 {
     protected const SORTABLE = ['submitted_at', 'created_at'];
 
+    /** A status filter of its own: Under review and Awaiting approval together. */
+    public const IN_REVIEW = 'in_review';
+
     public function index(Request $request, InternationalMobile $mobiles): Response
     {
         Gate::authorize('viewAny', Supplier::class);
@@ -77,6 +80,11 @@ class SupplierController extends Controller
             ->when(
                 SupplierStatus::tryFrom($status) !== null,
                 fn ($query) => $query->where('status', $status),
+            )
+            // The "In review" card: under review or awaiting the final approval.
+            ->when(
+                $status === self::IN_REVIEW,
+                fn ($query) => $query->whereIn('status', [SupplierStatus::UnderReview->value, SupplierStatus::AwaitingApproval->value]),
             )
             ->when($request->string('search')->toString(), function ($query, string $search) use ($mobiles) {
                 $search = trim($search);
@@ -154,10 +162,13 @@ class SupplierController extends Controller
                 'search', 'status', 'kyc', 'mobile_verified', 'email_verified', 'business_type',
                 'created_from', 'created_to', 'expiring', 'view',
             ]),
-            'statuses' => array_map(
-                fn (SupplierStatus $case) => ['value' => $case->value, 'label' => $case->label()],
-                SupplierStatus::cases(),
-            ),
+            'statuses' => [
+                ...array_map(
+                    fn (SupplierStatus $case) => ['value' => $case->value, 'label' => $case->label()],
+                    SupplierStatus::cases(),
+                ),
+                ['value' => self::IN_REVIEW, 'label' => __('supplier.dashboard_admin.stats.in_review')],
+            ],
             'kyc_statuses' => array_map(
                 fn (SupplierKycStatus $case) => ['value' => $case->value, 'label' => $case->label()],
                 SupplierKycStatus::cases(),
@@ -184,6 +195,8 @@ class SupplierController extends Controller
             'pending_kyc' => $count(SupplierStatus::KycPending, SupplierStatus::CorrectionRequired),
             'under_review' => $count(SupplierStatus::UnderReview),
             'awaiting_approval' => $count(SupplierStatus::AwaitingApproval),
+            // One card for both review stages.
+            'in_review' => $count(SupplierStatus::UnderReview, SupplierStatus::AwaitingApproval),
             'suspended' => $count(SupplierStatus::Suspended),
             'rejected' => $count(SupplierStatus::Rejected),
             'expiring_documents' => (int) DB::query()->fromSub($this->expiringDocuments()->select('k.supplier_id')->distinct(), 'e')->count(),
