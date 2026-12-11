@@ -77,6 +77,7 @@ use Inertia\Testing\AssertableInertia as Assert;
  */
 
 beforeEach(function () {
+    waiveWalletCoverCheck();
     // Every scenario lives on one clock: orders are placed and paid the
     // morning of 1 November, delivered later that day, so the 24-hour hold is
     // measured from facts in a known order.

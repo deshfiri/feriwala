@@ -2,6 +2,7 @@
 
 namespace App\Domain\Order\Actions;
 
+use App\Domain\Account\AccountTypeRules;
 use App\Domain\Account\Models\BusinessAccount;
 use App\Domain\Billing\Actions\PreparePaymentAttempt;
 use App\Domain\Billing\Actions\RecordPaymentFromQuote;
@@ -41,14 +42,17 @@ use App\Domain\Website\CheckoutVerification;
 use App\Domain\Website\Models\Website;
 use App\Domain\Website\Models\WebsiteCustomer;
 use App\Domain\Website\Queries\ResolveWebsitePriceRule;
+use App\Notifications\Account\OrderRefusedForWalletBalance;
 use App\Support\Concurrency\DistributedLock;
 use App\Support\Concurrency\Exceptions\LockTimeout;
+use App\Support\Money\Currency;
 use App\Support\Money\Money;
 use App\Support\StatusHistory\StatusChange;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\DatabaseManager;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Str;
 use LogicException;
 use Throwable;
@@ -100,6 +104,7 @@ class PlaceWebsiteOrder
         protected DistributedLock $lock,
         protected ReservationWindows $windows,
         protected WholesalePriceResolver $wholesalePrices,
+        protected AccountTypeRules $accountTypes,
         protected ResolveWebsitePriceRule $priceRules,
         protected Entitlements $entitlements,
         protected ChooseWebsiteOrderGateway $gatewayChoice,
@@ -213,11 +218,19 @@ class PlaceWebsiteOrder
         // delivery rate in force (D37) are the ones the order is written
         // with, and a claim that no longer matches them is refused with the
         // fresh figures, never placed at a different amount.
-        $order = $this->database->transaction(function () use ($website, $submission, $key) {
-            $quote = $this->authoritativeQuote($website, $submission);
+        try {
+            $order = $this->database->transaction(function () use ($website, $submission, $key) {
+                $quote = $this->authoritativeQuote($website, $submission);
 
-            return $this->write($website, $submission, $quote, $key);
-        });
+                return $this->write($website, $submission, $quote, $key);
+            });
+        } catch (WebsiteOrderRefused $refused) {
+            if ($refused->isInsufficientPartnerBalance()) {
+                $this->tellPartnerAboutBalance($website, $refused);
+            }
+
+            throw $refused;
+        }
 
         // Looked at before it can be confirmed, so a risky one waits for a person.
         $this->protection->assess($order, $submission);
@@ -298,15 +311,29 @@ class PlaceWebsiteOrder
         // The order is the use: cancelling it gives the use back (D44).
         $quote->coupon?->uses()->create(['order_id' => $order->id, 'website_customer_id' => $customer->id]);
 
-        $nonConditional = $account->isNonConditional();
-
-        if ($nonConditional) {
+        // Banij's pricing rules: on every line of a Non-Conditional account, as
+        // always, and on a Conditional account's lines filled from central stock
+        // (Banij's goods), once placement knows which those are. What a
+        // Conditional account bought, it prices freely.
+        if ($account->isNonConditional()) {
             $this->assertPricedWithinRules($account, $quote);
         }
 
         $reservations = $this->reserve($order, $website, $quote, $submission->reservationKind());
 
-        $this->writeLines($order, $quote, $reservations, $nonConditional);
+        if (! $account->isNonConditional()) {
+            $this->assertPricedWithinRules($account, $quote, $reservations);
+        }
+
+        // The one difference between the account types: a Conditional account's
+        // wallet must cover the wholesale price and delivery before a cash-on-
+        // delivery order is taken. Refused here, inside the transaction, nothing
+        // is kept. (An online order is checked once its gateway is known.)
+        if ($submission->isCashOnDelivery()) {
+            $this->accountTypes->assertCanTakeOrder($account, $quote, $reservations);
+        }
+
+        $this->writeLines($order, $quote, $reservations);
 
         /*
          * A cash-on-delivery payment names no gateway: the money is collected
@@ -326,6 +353,10 @@ class PlaceWebsiteOrder
              * frozen on the payment now and never inferred later.
              */
             $choice = $this->gatewayChoice->handle($website, $order, $quote, $reservations, $submission->gateway);
+
+            // Paid to Banij's gateway: Banij receives the whole amount, so no
+            // wallet cover is asked. Paid to the partner's own: it is.
+            $this->accountTypes->assertCanTakeOrder($account, $quote, $reservations, $choice->ownership);
 
             // A gateway that needs the payer's full postal address (EPS) gets the
             // customer's own or none: refused now, with what is missing, rather
@@ -448,11 +479,18 @@ class PlaceWebsiteOrder
      *
      * @throws WebsiteOrderRefused
      */
-    protected function assertPricedWithinRules(BusinessAccount $account, WebsiteOrderQuote $quote): void
+    /**
+     * @param  array<int, StockReservation>|null  $centralOnly  when given, only lines these reservations filled from central stock are checked
+     */
+    protected function assertPricedWithinRules(BusinessAccount $account, WebsiteOrderQuote $quote, ?array $centralOnly = null): void
     {
         $package = $this->entitlements->activePackage($account)?->package;
 
-        foreach ($quote->lines as $line) {
+        foreach ($quote->lines as $position => $line) {
+            if ($centralOnly !== null && ($centralOnly[$position] ?? null)?->isPartnerSourced() !== false) {
+                continue;
+            }
+
             $terms = $this->priceRules->for($line->product, $package);
 
             if ($terms->suggested?->equals($line->unitPrice) === true) {
@@ -560,14 +598,10 @@ class PlaceWebsiteOrder
                         $kind,
                         $reference,
                     );
-                } catch (InventoryRefused $refused) {
-                    // A Non-Conditional account sells what it never bought: the
-                    // line is filled from central stock, and Banij recovers
-                    // its cost from the sale's proceeds.
-                    if (! $website->businessAccount->isNonConditional()) {
-                        throw $refused;
-                    }
-
+                } catch (InventoryRefused) {
+                    // Where the account's own units run out, the line is filled
+                    // from central stock, and Banij recovers its cost from the
+                    // sale's proceeds — for every account type.
                     $reservations[$position] = $this->reservations->reserve(
                         $line->product,
                         $line->variant,
@@ -599,6 +633,27 @@ class PlaceWebsiteOrder
     }
 
     /**
+     * The shopper was told only that the shop cannot take the order; the
+     * partner is told why, at most once an hour, so a sale lost to a low
+     * wallet balance never goes unnoticed.
+     */
+    protected function tellPartnerAboutBalance(Website $website, WebsiteOrderRefused $refused): void
+    {
+        $account = $website->businessAccount;
+
+        if (! Cache::add('conditional-balance-refusal:'.$account->id, true, now()->addHour())) {
+            return;
+        }
+
+        $currency = Currency::from((string) ($refused->internal['required']['currency'] ?? 'BDT'));
+
+        $account->owner?->notify(new OrderRefusedForWalletBalance(
+            Money::fromDecimal((string) ($refused->internal['required']['amount'] ?? '0'), $currency),
+            Money::fromDecimal((string) ($refused->internal['available']['amount'] ?? '0'), $currency),
+        ));
+    }
+
+    /**
      * Snapshot every line as it sold: what, how many, at what price, its tax at
      * the rate in force, the website selection it came from, and the stock held.
      *
@@ -609,13 +664,13 @@ class PlaceWebsiteOrder
      * @param  array<int, StockReservation>  $reservations
      * @return Collection<int, OrderItem>
      */
-    protected function writeLines(Order $order, WebsiteOrderQuote $quote, array $reservations, bool $nonConditional): Collection
+    protected function writeLines(Order $order, WebsiteOrderQuote $quote, array $reservations): Collection
     {
         $items = collect();
 
         foreach ($quote->lines as $position => $line) {
             $taxed = ! $line->tax->isZero();
-            $fromCentral = $nonConditional && ! $reservations[$position]->isPartnerSourced();
+            $fromCentral = ! $reservations[$position]->isPartnerSourced();
 
             $items->push($order->items()->create([
                 'line_number' => $position + 1,

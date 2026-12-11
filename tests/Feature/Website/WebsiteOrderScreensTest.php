@@ -61,6 +61,8 @@ beforeEach(function () {
         PackageFeature::DropshippingEnabled->value => '1',
         PackageFeature::ProductPublishLimit->value => null,
     ]);
+    // A Conditional account takes cash on delivery only with wallet cover.
+    websiteTestWallet($this->account, '100000.00');
 
     $this->website = Website::factory()->forAccount($this->account)->active()->create(['name' => 'Ayesha Fashion', 'sms_verification_enabled' => true]);
     $this->selection = websiteOrderScreensSelection($this->website);

@@ -10,8 +10,11 @@ use App\Support\Money\Currency;
 use App\Support\Money\Money;
 
 /**
- * A connected storefront sells what the partner bought — the products in
- * "My products" — and nothing else, whatever else is published on the website.
+ * A connected storefront of a Conditional account sells every product published
+ * on the website, bought or not, exactly as a Non-Conditional one does: what
+ * the partner has not bought is sold from central stock. (The one difference
+ * between the account types, wallet cover for an order, is tested in
+ * NonConditionalPublishingTest.)
  */
 beforeEach(function () {
     $this->account = websiteTestAccount(extra: [
@@ -29,7 +32,7 @@ beforeEach(function () {
 /**
  * A published selection of a fresh product on the test website.
  */
-function purchasedOnlySelection(Website $website): WebsiteProduct
+function wholeCatalogueSelection(Website $website): WebsiteProduct
 {
     return WebsiteProduct::create([
         'website_id' => $website->id,
@@ -43,36 +46,34 @@ function purchasedOnlySelection(Website $website): WebsiteProduct
     ]);
 }
 
-it('lists and serves only the products the partner bought', function () {
-    $bought = purchasedOnlySelection($this->website);
-    $notBought = purchasedOnlySelection($this->website);
+it('lists and serves every published product, bought or not', function () {
+    $bought = wholeCatalogueSelection($this->website);
+    $notBought = wholeCatalogueSelection($this->website);
     websiteTestPurchase($this->account, $bought->product);
 
     storefrontCall($this->credential, $this->secret, 'products')
         ->assertOk()
-        ->assertJsonCount(1, 'data')
-        ->assertJsonPath('data.0.id', $bought->product->public_id);
+        ->assertJsonCount(2, 'data');
 
     storefrontCall($this->credential, $this->secret, 'products/'.$bought->product->public_id)->assertOk();
-    storefrontCall($this->credential, $this->secret, 'products/'.$notBought->product->public_id)->assertNotFound();
+    storefrontCall($this->credential, $this->secret, 'products/'.$notBought->product->public_id)->assertOk();
 });
 
-it('stops listing a product when its purchase is unpaid or cancelled', function () {
-    $unpaid = purchasedOnlySelection($this->website);
-    $cancelled = purchasedOnlySelection($this->website);
+it('keeps listing a product whose purchase is unpaid or cancelled', function () {
+    $unpaid = wholeCatalogueSelection($this->website);
+    $cancelled = wholeCatalogueSelection($this->website);
     websiteTestPurchase($this->account, $unpaid->product, ['paid_at' => null]);
     websiteTestPurchase($this->account, $cancelled->product, ['cancelled_at' => now()]);
 
-    storefrontCall($this->credential, $this->secret, 'products')->assertOk()->assertJsonCount(0, 'data');
+    storefrontCall($this->credential, $this->secret, 'products')->assertOk()->assertJsonCount(2, 'data');
 });
 
-it('refuses to quote a product the partner has not bought', function () {
-    $notBought = purchasedOnlySelection($this->website);
+it('quotes a product the partner has not bought', function () {
+    $notBought = wholeCatalogueSelection($this->website);
 
     storefrontCall($this->credential, $this->secret, 'checkout/quote', method: 'POST', body: (string) json_encode([
         'items' => [['sku' => $notBought->product->sku, 'quantity' => 1]],
         'payment_method' => 'online',
     ]), overrides: ['headers' => ['Content-Type' => 'application/json']])
-        ->assertStatus(422)
-        ->assertJsonPath('error.code', 'product_unavailable');
+        ->assertOk();
 });

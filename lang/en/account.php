@@ -21,6 +21,17 @@ return [
         'submit' => 'Save changes',
     ],
 
+    'account_type' => [
+        'action' => 'Change account type',
+        'title' => 'Change account type',
+        'description' => 'Both types work the same way. A Conditional account can take a website or manual order only when its wallet covers the wholesale price and delivery charge, unless the customer pays online through Banij.',
+        'field' => 'Account type',
+        'reason' => 'Reason',
+        'reason_help' => 'Recorded in the audit trail. Not shown to the account.',
+        'submit' => 'Save',
+        'changed' => 'Account type updated.',
+    ],
+
     'detail' => [
         'title' => 'Business account',
         'back_to_queue' => 'Back to queue',
@@ -35,16 +46,6 @@ return [
         'activated_at' => 'Activated',
         'identity_status' => 'Sign-in status',
 
-        'account_type' => [
-            'action' => 'Change account type',
-            'title' => 'Change account type',
-            'description' => 'Decide whether this account funds a wholesale order\'s product cost upfront, or only after delivery.',
-            'field' => 'Account type',
-            'reason' => 'Reason',
-            'reason_help' => 'Recorded in the audit trail. Not shown to the account.',
-            'submit' => 'Save',
-            'changed' => 'Account type updated.',
-        ],
         'verification' => 'Verification history',
         'verification_help' => 'Every verification this account has been through, newest first. Ones an administrator asked for show the reason and the instructions that were sent.',
         'no_verification' => 'This account has never submitted verification.',

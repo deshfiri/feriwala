@@ -22,8 +22,10 @@ describe('the specification', function () {
         // posting a damage loss and a Partner's own damaged items — and Edit
         // customer details, Edit addresses, Revise items, Revise financials and
         // Replace for order revisions (D38) — and Manage staff, so an Admin
-        // runs the team below them without redefining what a role may do.
-        expect(PermissionAction::cases())->toHaveCount(42);
+        // runs the team below them without redefining what a role may do —
+        // and Send verification code, Verify mobile, Verify email, Manage
+        // credentials and Deactivate for staff-run Supplier onboarding.
+        expect(PermissionAction::cases())->toHaveCount(47);
     });
 
     it('defines exactly the twenty-one administrative roles in §32.1', function () {

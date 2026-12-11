@@ -68,6 +68,7 @@ use Illuminate\Support\Str;
  * way delivery will. Everything after that is the returns flow as it runs.
  */
 beforeEach(function () {
+    waiveWalletCoverCheck();
     $this->seed(RolesAndPermissionsSeeder::class);
 
     $settings = app(SettingsRepository::class);

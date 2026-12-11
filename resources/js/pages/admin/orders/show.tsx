@@ -132,6 +132,8 @@ export type AdminOrderDetail = {
         total: Money;
         /** A Non-Conditional account's declared resale/COD amount (D-new). */
         resale_amount: Money | null;
+        /** The product cost waits on this line's proceeds, whatever the account type. */
+        defers_product_cost?: boolean;
         /**
          * This line's reseller-earning settlement (D-new): two independent
          * facts, `Delivered` and the COD cash actually collected, neither of
@@ -609,8 +611,9 @@ export default function AdminOrder({
                                                     </div>
                                                 ),
                                             )}
-                                            {order.account_type ===
-                                                'non_conditional' &&
+                                            {(order.account_type ===
+                                                'non_conditional' ||
+                                                line.defers_product_cost) &&
                                                 line.resale_amount && (
                                                     <ProceedsBlock
                                                         line={line}

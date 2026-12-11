@@ -2,6 +2,7 @@
 
 namespace App\Domain\Catalog;
 
+use App\Domain\Account\AccountTypeRules;
 use App\Domain\Account\Models\BusinessAccount;
 use App\Domain\Catalog\Models\Product;
 use App\Domain\Order\Enums\OrderSource;
@@ -33,26 +34,26 @@ class PurchasedProducts
     }
 
     /**
-     * Whether the account may put this product on a website: a Non-Conditional
-     * account sells straight from the catalogue and Banij recovers the
-     * product cost from the order's collected proceeds; a Conditional account
-     * must have bought it first.
+     * Whether the account may put this product on a website: every account
+     * type sells straight from the catalogue, and Banij recovers the product
+     * cost from the order's collected proceeds. (A Conditional account's
+     * wallet must cover each order instead: {@see AccountTypeRules}.)
      */
     public function maySell(BusinessAccount $account, Product $product): bool
     {
-        return $account->isNonConditional() || $this->has($account, $product);
+        return true;
     }
 
     /**
-     * Restrict a product query to what the account may sell on a website: all
-     * of it for a Non-Conditional account, only what it bought otherwise.
+     * Restrict a product query to what the account may sell on a website: the
+     * whole catalogue, for every account type.
      *
      * @param  Builder<Product>  $products
      * @return Builder<Product>
      */
     public function onlySellable(Builder $products, BusinessAccount $account): Builder
     {
-        return $account->isNonConditional() ? $products : $this->only($products, $account);
+        return $products;
     }
 
     /**

@@ -73,6 +73,7 @@ use Illuminate\Support\Str;
  * refund of ৳5,200, and what each party is and is not charged.
  */
 beforeEach(function () {
+    waiveWalletCoverCheck();
     $this->seed(RolesAndPermissionsSeeder::class);
 
     $settings = app(SettingsRepository::class);

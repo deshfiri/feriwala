@@ -85,11 +85,11 @@ class PartnerStockAvailability
             ->get(['product_id', 'product_variant_id', 'available', 'updated_at'])
             ->keyBy(fn (object $row) => $row->product_id.':'.($row->product_variant_id ?? ''));
 
-        // A Non-Conditional account owns nothing it has not bought: where its
-        // own units run out, the storefront sells from central stock instead.
+        // Where an account's own units run out, the storefront sells from
+        // central stock instead — for every account type.
         // It counts what is allocated to this account too — the figure the ERP
         // catalogue shows it — so both sides say the same thing.
-        $central = $account?->isNonConditional() === true ? $this->units->forUnits($units, $account) : [];
+        $central = $account !== null ? $this->units->forUnits($units, $account) : [];
 
         $answers = [];
 
@@ -138,12 +138,12 @@ class PartnerStockAvailability
             )
             SQL;
 
-        if ($account?->isNonConditional() === true) {
+        if ($account !== null) {
             [$centralSql, $centralBindings] = $this->units->inStockSql($productColumn, $account);
 
             return ["({$sql} OR {$centralSql})", [$account->id, ...$centralBindings]];
         }
 
-        return [$sql, [$account->id ?? 0]];
+        return [$sql, [0]];
     }
 }

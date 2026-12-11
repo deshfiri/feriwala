@@ -37,6 +37,7 @@ use App\Domain\Settings\Enums\SettingType;
 use App\Domain\Settings\SettingsRepository;
 use App\Domain\Wallet\Models\LedgerEntry;
 use App\Domain\Website\Actions\ManageWebhookEndpoint;
+use App\Domain\Website\CodTerms;
 use App\Domain\Website\Enums\CredentialScope;
 use App\Domain\Website\Enums\DomainRoutingStatus;
 use App\Domain\Website\Enums\WebhookEvent;
@@ -1336,11 +1337,9 @@ describe('the checkout quote (P2 H1–H3)', function () {
             ->assertJsonPath('error.code', 'insufficient_stock');
     });
 
-    it('never counts another partner\'s units, or central stock, as the shop\'s own', function () {
+    it('never counts another partner\'s units as the shop\'s own', function () {
         app(PartnerStock::class)->move($this->stock->refresh(), StockBucket::Available, null, 19, PartnerStockMovementType::Adjustment);
         websiteTestOwns(websiteTestAccount(), $this->selection->product, 500);
-        $warehouse = Warehouse::create(['code' => 'DHK', 'name' => 'Dhaka', 'is_default' => true]);
-        StockItem::create(['warehouse_id' => $warehouse->id, 'product_id' => $this->selection->product_id, 'available' => 500]);
 
         $quote = websiteOrderQuote()->assertOk()
             ->assertJsonPath('data.items.0.availability.quantity', 1)
@@ -1351,16 +1350,16 @@ describe('the checkout quote (P2 H1–H3)', function () {
             ->assertJsonPath('error.code', 'insufficient_stock');
     });
 
-    it('lets a Non-Conditional shop reserve from central stock, as placement does', function () {
+    it('lets every shop reserve from central stock, as placement does', function (AccountType $type) {
         app(PartnerStock::class)->move($this->stock->refresh(), StockBucket::Available, null, 19, PartnerStockMovementType::Adjustment);
-        $this->website->businessAccount->forceFill(['account_type' => AccountType::NonConditional])->save();
+        $this->website->businessAccount->forceFill(['account_type' => $type])->save();
         $warehouse = Warehouse::create(['code' => 'DHK', 'name' => 'Dhaka', 'is_default' => true]);
         StockItem::create(['warehouse_id' => $warehouse->id, 'product_id' => $this->selection->product_id, 'available' => 500]);
 
         websiteOrderQuote()->assertOk()
             ->assertJsonPath('data.items.0.availability.in_stock', true)
             ->assertJsonPath('data.items.0.availability.reservable', true);
-    });
+    })->with([AccountType::Conditional, AccountType::NonConditional]);
 
     it('answers cash on delivery the way placement does', function () {
         $this->website->forceFill(['payment_config' => ['cod' => ['enabled' => false]]])->save();
@@ -1558,4 +1557,21 @@ describe('delivery zones and areas (D46)', function () {
         websiteOrderQuote(['delivery' => ['area_id' => $id]])->assertStatus(422);
         websiteOrderSubmit(['shipping_address' => ['area_id' => $id]])->assertStatus(422);
     })->with(['area:26:nowhere', 'area:26:closed', 'area:', 'area:26:']);
+});
+
+describe('a Conditional account with an empty wallet', function () {
+    it('still takes an order the shopper pays online to Banij, which receives the whole amount', function () {
+        expect($this->account->isNonConditional())->toBeFalse();
+
+        websiteOrderSubmit()->assertCreated();
+    });
+
+    it('refuses a cash-on-delivery order its wallet cannot cover, in neutral words', function () {
+        app(SettingsRepository::class)->define(CodTerms::ENABLED, 'orders', SettingType::Boolean, true);
+
+        websiteOrderSubmit(['payment' => ['method' => 'cod']])
+            ->assertStatus(409)
+            ->assertJsonPath('error.code', 'website_not_accepting_orders')
+            ->assertJsonMissingPath('error.details.available');
+    });
 });
