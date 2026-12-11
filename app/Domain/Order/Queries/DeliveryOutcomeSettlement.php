@@ -34,6 +34,11 @@ use RoundingMode;
  *     the adjustment are recorded. The adjustment comes out of the Partner's
  *     profit alone (see {@see StorefrontProfitCalculator}); no charge is raised
  *     here. A profit below zero is charged when the 24-hour hold ends.
+ *   - **Partially delivered, COD** (D65): staff say how many units of each line
+ *     the customer kept and what was collected. Banij's share is the kept
+ *     units' wholesale cost, the delivery charge and its fees; the rest is the
+ *     Partner's profit, a shortfall the Partner's to pay (as for a reduced COD
+ *     collection). The units not kept carry the return charge.
  *   - **Not kept** (delivery charge only, failed, returning, returned): no sales
  *     revenue. The original delivery charge less what the customer paid is a
  *     delivery shortfall. The return charge (the configured share of the
@@ -54,7 +59,7 @@ class DeliveryOutcomeSettlement
      *     outcome: DeliveryOutcome, delivery_status: OrderDeliveryStatus, payment_method: string,
      *     original_cod: Money, collected_cod: Money|null, cod_adjustment: Money, adjustment_reason: string|null,
      *     original_delivery: Money, delivery_collected: Money|null, delivery_shortfall: Money,
-     *     product_acceptance: ProductAcceptance|null, return_status: ReturnProgress,
+     *     product_acceptance: ProductAcceptance|null, kept_quantities: array<int, int>|null, return_status: ReturnProgress,
      *     return_percent: string|null, return_charge: Money, return_charge_payable: bool,
      *     responsibility: ChargeResponsibility|null, split: array<string, Money>,
      *     charges: list<array{kind: DeliveryChargeKind, party: ChargeParty, amount: Money}>,
@@ -99,8 +104,37 @@ class DeliveryOutcomeSettlement
         $originalDelivery = $order->delivery;
         $notKept = $outcome->isUndelivered() && ! $this->wasDelivered($order);
 
-        if ($outcome === DeliveryOutcome::PartiallyDelivered && $submission->productAcceptance === ProductAcceptance::Accepted) {
-            throw new InvalidArgumentException(__('delivery_outcome.refused.partial_acceptance_unsupported'));
+        /*
+         * A partial delivery (D65): the customer kept some units and paid for
+         * them at the door. Banij takes the kept units' wholesale cost, the
+         * delivery charge and its fees out of what was collected; the rest is
+         * the Partner's profit, and a shortfall is the Partner's to pay. The
+         * units not kept come back and carry the return charge.
+         */
+        // Without kept quantities (a bulk update, a courier's word) a partial
+        // delivery keeps its earlier meaning: nothing kept, delivery charge only.
+        $partial = $outcome === DeliveryOutcome::PartiallyDelivered && $notKept && $submission->keptQuantities !== [];
+        $kept = null;
+        $returned = null;
+
+        if ($partial) {
+            if ($online) {
+                throw new InvalidArgumentException(__('delivery_outcome.refused.partial_online_unsupported'));
+            }
+
+            [$kept, $returned] = $this->keptQuantities($order, $submission->keptQuantities);
+            $keptTotal = $this->profits->totals($order, $this->profits->lines($order, $returned), null, $zero)['selling'];
+            $collectedCod = $submission->collectedCod ?? $keptTotal;
+
+            if ($collectedCod->isNegative() || $collectedCod->greaterThan($keptTotal)) {
+                throw new InvalidArgumentException(__('delivery_outcome.refused.partial_collected_out_of_range', ['total' => $keptTotal->toDecimal()]));
+            }
+
+            $adjustment = $keptTotal->minus($collectedCod);
+
+            if ($adjustment->isPositive() && $reason === null) {
+                throw new InvalidArgumentException(__('delivery_outcome.refused.adjustment_reason_required'));
+            }
         }
 
         $deliveryCollected = null;
@@ -111,17 +145,20 @@ class DeliveryOutcomeSettlement
         $payable = false;
 
         if ($notKept) {
-            $deliveryCollected = $online ? $originalDelivery : ($submission->deliveryChargeCollected ?? $zero);
+            // A partial delivery's delivery charge is inside what was collected.
+            if (! $partial) {
+                $deliveryCollected = $online ? $originalDelivery : ($submission->deliveryChargeCollected ?? $zero);
 
-            if ($deliveryCollected->isNegative() || $deliveryCollected->greaterThan($originalDelivery)) {
-                throw new InvalidArgumentException(__('delivery_outcome.refused.delivery_collected_out_of_range', ['charge' => $originalDelivery->toDecimal()]));
+                if ($deliveryCollected->isNegative() || $deliveryCollected->greaterThan($originalDelivery)) {
+                    throw new InvalidArgumentException(__('delivery_outcome.refused.delivery_collected_out_of_range', ['charge' => $originalDelivery->toDecimal()]));
+                }
+
+                if ($outcome === DeliveryOutcome::DeliveryChargeCollected && ! $deliveryCollected->isPositive()) {
+                    throw new InvalidArgumentException(__('delivery_outcome.refused.delivery_charge_not_collected'));
+                }
+
+                $shortfall = $originalDelivery->minus($deliveryCollected);
             }
-
-            if ($outcome === DeliveryOutcome::DeliveryChargeCollected && ! $deliveryCollected->isPositive()) {
-                throw new InvalidArgumentException(__('delivery_outcome.refused.delivery_charge_not_collected'));
-            }
-
-            $shortfall = $originalDelivery->minus($deliveryCollected);
 
             $returnStatus = match ($outcome) {
                 DeliveryOutcome::Returned => ReturnProgress::Confirmed,
@@ -169,7 +206,8 @@ class DeliveryOutcomeSettlement
             'original_delivery' => $originalDelivery,
             'delivery_collected' => $deliveryCollected,
             'delivery_shortfall' => $shortfall,
-            'product_acceptance' => $notKept ? ProductAcceptance::Refused : ($outcome->isDelivered() ? ProductAcceptance::Accepted : null),
+            'product_acceptance' => $partial ? ProductAcceptance::Partial : ($notKept ? ProductAcceptance::Refused : ($outcome->isDelivered() ? ProductAcceptance::Accepted : null)),
+            'kept_quantities' => $kept,
             'return_status' => $returnStatus,
             'return_percent' => $percent,
             'return_charge' => $returnCharge,
@@ -177,8 +215,54 @@ class DeliveryOutcomeSettlement
             'responsibility' => $total->isPositive() ? $responsibility : null,
             'split' => $split,
             'charges' => $charges,
-            'preview' => $this->preview($order, $outcome, $online, $collectedCod, $adjustment, $deliveryCollected, $returnCharge, $payable, $charges, $zero),
+            'preview' => $this->preview($order, $outcome, $online, $collectedCod, $adjustment, $deliveryCollected, $returnCharge, $payable, $charges, $zero, $returned),
         ];
+    }
+
+    /**
+     * What a partial delivery kept, line by line, checked against the order:
+     * every line answered, none above what was sent, something kept and
+     * something not.
+     *
+     * @param  array<string, int>  $given  by order line public id
+     * @return array{0: array<int, int>, 1: array<int, int>} kept by line id, returned by line id
+     */
+    protected function keptQuantities(Order $order, array $given): array
+    {
+        $kept = [];
+        $returned = [];
+        $sent = 0;
+        $keptTotal = 0;
+
+        foreach ($order->items as $item) {
+            $value = $given[$item->public_id] ?? null;
+
+            if ($value === null) {
+                throw new InvalidArgumentException(__('delivery_outcome.refused.partial_kept_required'));
+            }
+
+            if ($value < 0 || $value > $item->quantity) {
+                throw new InvalidArgumentException(__('delivery_outcome.refused.partial_kept_out_of_range', ['product' => $item->product_name, 'quantity' => $item->quantity]));
+            }
+
+            $kept[$item->id] = $value;
+            $sent += $item->quantity;
+            $keptTotal += $value;
+
+            if ($item->quantity - $value > 0) {
+                $returned[$item->id] = $item->quantity - $value;
+            }
+        }
+
+        if ($keptTotal === 0) {
+            throw new InvalidArgumentException(__('delivery_outcome.refused.partial_nothing_kept'));
+        }
+
+        if ($keptTotal >= $sent) {
+            throw new InvalidArgumentException(__('delivery_outcome.refused.partial_everything_kept'));
+        }
+
+        return [$kept, $returned];
     }
 
     /** Whether the order was ever delivered: a later return is a D35 case, not this. */
@@ -260,9 +344,10 @@ class DeliveryOutcomeSettlement
      * The settlement preview staff review before confirming.
      *
      * @param  list<array{kind: DeliveryChargeKind, party: ChargeParty, amount: Money}>  $charges
+     * @param  array<int, int>|null  $returned  a partial delivery's units not kept, by order line id
      * @return array<string, Money|string|null>
      */
-    protected function preview(Order $order, DeliveryOutcome $outcome, bool $online, ?Money $collectedCod, Money $adjustment, ?Money $deliveryCollected, Money $returnCharge, bool $payable, array $charges, Money $zero): array
+    protected function preview(Order $order, DeliveryOutcome $outcome, bool $online, ?Money $collectedCod, Money $adjustment, ?Money $deliveryCollected, Money $returnCharge, bool $payable, array $charges, Money $zero, ?array $returned = null): array
     {
         $partnerCharges = array_reduce(
             array_filter($charges, fn (array $charge) => $charge['party'] === ChargeParty::Partner),
@@ -277,8 +362,8 @@ class DeliveryOutcomeSettlement
         $profit = null;
         $collected = $online ? ($order->payment->amount ?? $order->total) : ($collectedCod ?? $deliveryCollected ?? $zero);
 
-        if ($outcome->isDelivered() && $order->source === OrderSource::Website) {
-            $totals = $this->profits->totals($order, $this->profits->lines($order), null, $adjustment);
+        if (($outcome->isDelivered() || $returned !== null) && $order->source === OrderSource::Website) {
+            $totals = $this->profits->totals($order, $this->profits->lines($order, $returned), null, $adjustment);
             $productCost = $totals['cost'] ?? $zero;
             $codCharge = $totals['cod_charge'];
             $gatewayFee = $totals['gateway_fee'];

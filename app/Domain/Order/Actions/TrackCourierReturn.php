@@ -135,6 +135,47 @@ class TrackCourierReturn
         return $return;
     }
 
+    /**
+     * A partial delivery is recorded (D65): only the units the customer did
+     * not keep are coming back. The waiting parcel's lines are brought to
+     * those quantities; a line nothing comes back from is dropped. Nothing
+     * changes once the parcel has been received.
+     *
+     * @param  array<int, int>  $returned  units coming back, by order line id
+     */
+    public function expectOnly(Order $order, array $returned): void
+    {
+        $waiting = CourierReturn::query()
+            ->where('order_id', $order->id)
+            ->where('status', CourierReturnStatus::WaitingForParcel->value)
+            ->lockForUpdate()
+            ->first();
+
+        if ($waiting === null) {
+            return;
+        }
+
+        foreach ($waiting->items()->get() as $line) {
+            $quantity = $returned[$line->order_item_id] ?? 0;
+
+            if ($quantity < 1) {
+                $line->delete();
+
+                continue;
+            }
+
+            $line->forceFill(['quantity_sent' => min($quantity, $line->quantity_sent)])->save();
+        }
+
+        if (! $waiting->items()->exists()) {
+            $waiting->forceFill([
+                'status' => CourierReturnStatus::Cancelled,
+                'cancelled_at' => CarbonImmutable::now(),
+                'cancel_reason' => CourierReturn::CANCELLED_DELIVERED,
+            ])->save();
+        }
+    }
+
     protected function failedBefore(Order $order): bool
     {
         return $order->deliveryStatusHistory()
