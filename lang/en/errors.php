@@ -12,6 +12,7 @@ return [
         'reload' => 'Refresh page',
         'home' => 'Go to dashboard',
         'back' => 'Go back',
+        'code' => 'Error code :status',
     ],
 
     'actions' => [
