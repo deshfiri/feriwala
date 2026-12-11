@@ -13,7 +13,14 @@ const page = {
     url: '/admin/orders',
     props: {
         translations: {
-            orders: { admin: { success_rate: { score: ':rate/100' } } },
+            orders: {
+                admin: { success_rate: { score: ':rate/100' } },
+                stuck: {
+                    badge: 'Stuck',
+                    days: ':count days',
+                    in_stage: 'In this stage for :days',
+                },
+            },
         },
     },
 };
@@ -21,6 +28,7 @@ const replace = vi.fn();
 // What the list's search box holds, as the table's query hook reports it.
 const tableQuery = { search: '', setSearch: vi.fn() };
 const setFilters = vi.fn();
+const setFilter = vi.fn();
 const post = vi.fn();
 
 vi.mock('@inertiajs/react', async () => {
@@ -63,7 +71,7 @@ vi.mock('@/hooks/use-table-query', () => ({
         setSearch: tableQuery.setSearch,
         sort: null,
         toggleSort: vi.fn(),
-        setFilter: vi.fn(),
+        setFilter,
         setFilters,
         goToPage: vi.fn(),
         clearAll: vi.fn(),
@@ -102,6 +110,7 @@ function props() {
                     stage: 'pending',
                     stage_tone: 'neutral' as const,
                     needs_attention: false,
+                    stuck_days: null as number | null,
                     payment: 'awaiting',
                     payment_method: 'cod',
                     courier: null,
@@ -145,6 +154,7 @@ function props() {
             to: null,
             printing: null,
             section: null,
+            stuck: false,
         },
         counts: { all: 7, pending: 3, on_hold: 2 },
         section_counts: { all: 7, store: 5, wholesale: 2 },
@@ -557,6 +567,23 @@ describe('the admin order list', () => {
             document.querySelector('[data-test="order-success-rate"]')
                 ?.textContent,
         ).toContain('92/100');
+    });
+
+    it('marks a stuck order with its days in the stage, and toggles the stuck filter', () => {
+        const base = props();
+        base.orders.data[0].stuck_days = 9;
+
+        render(<AdminOrders {...base} />);
+
+        expect(
+            document.querySelector('[data-test="order-stuck"]')?.textContent,
+        ).toContain('Stuck · In this stage for 9 days');
+
+        fireEvent.click(
+            document.querySelector('[data-test="orders-stuck-filter"]')!,
+        );
+
+        expect(setFilter).toHaveBeenCalledWith('stuck', 1);
     });
 
     it('ignores a view parameter that is not an order id', () => {

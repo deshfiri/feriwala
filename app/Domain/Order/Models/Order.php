@@ -97,6 +97,7 @@ use LogicException;
  * @property OrderFulfillmentStatus $fulfillment_status
  * @property OrderCourierStatus $courier_status
  * @property OrderStage $stage the one status everybody sees, worked out from the tracks above (D50)
+ * @property CarbonImmutable|null $stage_changed_at when the stage last changed (D58)
  * @property OrderDeliveryStatus $delivery_status
  * @property string|null $customer_note
  * @property IntendedResaleChannel|null $intended_resale_channel
@@ -167,6 +168,7 @@ class Order extends Model
             'paid_at' => 'immutable_datetime',
             'cancelled_at' => 'immutable_datetime',
             'held_at' => 'immutable_datetime',
+            'stage_changed_at' => 'immutable_datetime',
             // Where a manual hold stopped the order, so releasing it goes back there (D50).
             'hold_resume' => 'array',
             'created_at' => 'immutable_datetime',
@@ -194,6 +196,11 @@ class Order extends Model
         static::saving(function (Order $order): void {
             if (! $order->exists || $order->isDirty(self::STAGE_TRACKS)) {
                 $order->stage = $order->workOutStage();
+            }
+
+            // How long it has stood where it is, for stuck-order alerts (D58).
+            if (! $order->exists || $order->isDirty('stage')) {
+                $order->stage_changed_at = CarbonImmutable::now();
             }
         });
 
@@ -235,9 +242,11 @@ class Order extends Model
         $stage = $this->workOutStage();
 
         if ($this->getRawOriginal('stage') !== $stage->value) {
-            static::query()->whereKey($this->id)->update(['stage' => $stage->value]);
+            $now = CarbonImmutable::now();
+            static::query()->whereKey($this->id)->update(['stage' => $stage->value, 'stage_changed_at' => $now]);
             $this->stage = $stage;
-            $this->syncOriginalAttribute('stage');
+            $this->stage_changed_at = $now;
+            $this->syncOriginalAttributes(['stage', 'stage_changed_at']);
         }
 
         return $stage;

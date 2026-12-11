@@ -16,6 +16,7 @@ use App\Domain\Order\Enums\OrderStage;
 use App\Domain\Order\Enums\OrderStatus;
 use App\Domain\Order\Models\Order;
 use App\Domain\Order\Models\OrderPrint;
+use App\Domain\Order\StuckOrderThresholds;
 use App\Domain\Website\Models\Website;
 use Carbon\CarbonImmutable;
 use Illuminate\Contracts\Database\Eloquent\Builder;
@@ -37,6 +38,8 @@ use Illuminate\Support\Facades\DB;
  */
 class AdminOrderIndex
 {
+    public function __construct(protected StuckOrderThresholds $stuck) {}
+
     /** Sortable columns, by the column key the table sends. */
     public const SORTS = [
         'reference' => 'orders.reference',
@@ -57,7 +60,7 @@ class AdminOrderIndex
     public const SECTIONS = ['store', 'wholesale'];
 
     /**
-     * @return array{tab: string, search: string|null, status: string|null, source: string|null, website: string|null, partner: string|null, payment: string|null, method: string|null, courier: string|null, tracking: string|null, product: string|null, district: string|null, area: string|null, from: string|null, to: string|null, printing: string|null, section: string|null, sort: string|null, direction: string}
+     * @return array{tab: string, search: string|null, status: string|null, source: string|null, website: string|null, partner: string|null, payment: string|null, method: string|null, courier: string|null, tracking: string|null, product: string|null, district: string|null, area: string|null, from: string|null, to: string|null, printing: string|null, section: string|null, sort: string|null, direction: string, stuck: bool}
      */
     public static function filters(Request $request): array
     {
@@ -103,13 +106,15 @@ class AdminOrderIndex
             'section' => in_array($request->string('section')->toString(), self::SECTIONS, true) ? $request->string('section')->toString() : null,
             'sort' => array_key_exists($sort, self::SORTS) ? $sort : null,
             'direction' => $request->string('direction')->toString() === 'asc' ? 'asc' : 'desc',
+            // Only the orders standing too long in their stage (D58).
+            'stuck' => $request->boolean('stuck'),
         ];
     }
 
     /**
      * One page of the list.
      *
-     * @param  array{tab: string, search: string|null, status: string|null, source: string|null, website: string|null, partner: string|null, payment: string|null, method: string|null, courier: string|null, tracking: string|null, product: string|null, district: string|null, area: string|null, from: string|null, to: string|null, printing: string|null, section: string|null, sort: string|null, direction: string}  $filters
+     * @param  array{tab: string, search: string|null, status: string|null, source: string|null, website: string|null, partner: string|null, payment: string|null, method: string|null, courier: string|null, tracking: string|null, product: string|null, district: string|null, area: string|null, from: string|null, to: string|null, printing: string|null, section: string|null, sort: string|null, direction: string, stuck: bool}  $filters
      * @return LengthAwarePaginator<int, Order>
      */
     public function paginate(array $filters, int $perPage): LengthAwarePaginator
@@ -153,7 +158,7 @@ class AdminOrderIndex
      * One grouped read over the statuses, folded into tabs here — not one
      * count per tab.
      *
-     * @param  array{tab: string, search: string|null, status: string|null, source: string|null, website: string|null, partner: string|null, payment: string|null, method: string|null, courier: string|null, tracking: string|null, product: string|null, district: string|null, area: string|null, from: string|null, to: string|null, printing: string|null, section: string|null, sort: string|null, direction: string}  $filters
+     * @param  array{tab: string, search: string|null, status: string|null, source: string|null, website: string|null, partner: string|null, payment: string|null, method: string|null, courier: string|null, tracking: string|null, product: string|null, district: string|null, area: string|null, from: string|null, to: string|null, printing: string|null, section: string|null, sort: string|null, direction: string, stuck: bool}  $filters
      * @return array<string, int>
      */
     public function counts(array $filters): array
@@ -178,7 +183,7 @@ class AdminOrderIndex
     /**
      * How many orders each section would show under the other filters.
      *
-     * @param  array{tab: string, search: string|null, status: string|null, source: string|null, website: string|null, partner: string|null, payment: string|null, method: string|null, courier: string|null, tracking: string|null, product: string|null, district: string|null, area: string|null, from: string|null, to: string|null, printing: string|null, section: string|null, sort: string|null, direction: string}  $filters
+     * @param  array{tab: string, search: string|null, status: string|null, source: string|null, website: string|null, partner: string|null, payment: string|null, method: string|null, courier: string|null, tracking: string|null, product: string|null, district: string|null, area: string|null, from: string|null, to: string|null, printing: string|null, section: string|null, sort: string|null, direction: string, stuck: bool}  $filters
      * @return array{all: int, store: int, wholesale: int}
      */
     public function sectionCounts(array $filters): array
@@ -231,7 +236,7 @@ class AdminOrderIndex
     /**
      * Every filter but the tab and the single status.
      *
-     * @param  array{tab: string, search: string|null, status: string|null, source: string|null, website: string|null, partner: string|null, payment: string|null, method: string|null, courier: string|null, tracking: string|null, product: string|null, district: string|null, area: string|null, from: string|null, to: string|null, printing: string|null, section: string|null, sort: string|null, direction: string}  $filters
+     * @param  array{tab: string, search: string|null, status: string|null, source: string|null, website: string|null, partner: string|null, payment: string|null, method: string|null, courier: string|null, tracking: string|null, product: string|null, district: string|null, area: string|null, from: string|null, to: string|null, printing: string|null, section: string|null, sort: string|null, direction: string, stuck: bool}  $filters
      * @return EloquentBuilder<Order>
      */
     protected function filtered(array $filters): EloquentBuilder
@@ -241,6 +246,7 @@ class AdminOrderIndex
         $timezone = (string) config('app.timezone');
 
         return Order::query()
+            ->when($filters['stuck'], fn (EloquentBuilder $query) => $this->stuck->scope($query))
             ->when($needsPayment, fn (Builder $query) => $query->leftJoin('payments as p', 'p.id', '=', 'orders.payment_id'))
             ->when($filters['section'] === 'store', fn (Builder $query) => $query->where('orders.source', OrderSource::Website->value))
             ->when($filters['section'] === 'wholesale', fn (Builder $query) => $query->where('orders.source', '!=', OrderSource::Website->value))

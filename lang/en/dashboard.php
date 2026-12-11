@@ -43,6 +43,7 @@ return [
         ],
         'cards' => [
             'orders_processing' => 'Orders confirmed or being processed',
+            'orders_stuck' => 'Orders stuck in one stage',
             'low_stock' => 'Stock items at or below their low-stock line',
             'reconciliation' => 'Payments needing reconciliation',
             'failed_updates' => 'Websites whose last store update failed',

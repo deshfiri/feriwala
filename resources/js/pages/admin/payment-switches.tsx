@@ -12,6 +12,7 @@ import PaymentGatewayController from '@/actions/App/Http/Controllers/Admin/Payme
 import PaymentGatewayFeeController from '@/actions/App/Http/Controllers/Admin/PaymentGatewayFeeController';
 import ReturnChargeRateController from '@/actions/App/Http/Controllers/Admin/ReturnChargeRateController';
 import DeliveryAttemptLimitController from '@/actions/App/Http/Controllers/Admin/DeliveryAttemptLimitController';
+import StuckOrderThresholdController from '@/actions/App/Http/Controllers/Admin/StuckOrderThresholdController';
 import GatewayFeeCard from '@/components/payment/gateway-fee-card';
 import ReturnChargeRateCard, {
     type ReturnChargeSettings,
@@ -19,6 +20,9 @@ import ReturnChargeRateCard, {
 import DeliveryAttemptLimitCard, {
     type DeliveryAttemptSettings,
 } from '@/components/payment/delivery-attempt-limit-card';
+import StuckOrderThresholdsCard, {
+    type StuckOrderSettings,
+} from '@/components/payment/stuck-order-thresholds-card';
 import type { GatewayFeeSettings } from '@/components/payment/gateway-fee-card';
 import StorefrontPaymentHubController from '@/actions/App/Http/Controllers/Admin/StorefrontPaymentHubController';
 import SubmitButton from '@/components/forms/submit-button';
@@ -88,6 +92,8 @@ type Props = {
     return_charge?: ReturnChargeSettings;
     /** How many delivery attempts an order gets (D56). */
     delivery_attempts?: DeliveryAttemptSettings;
+    /** Days in one stage before an order is flagged as stuck (D58). */
+    stuck_orders?: StuckOrderSettings;
 };
 
 /**
@@ -134,6 +140,7 @@ export default function PaymentSwitches({
     gateway_fee: gatewayFee,
     return_charge: returnCharge,
     delivery_attempts: deliveryAttempts,
+    stuck_orders: stuckOrders,
 }: Props) {
     const { t } = useTranslation();
     const confirm = useConfirm();
@@ -338,6 +345,14 @@ export default function PaymentSwitches({
                         limit={deliveryAttempts}
                         canManage={can.manage}
                         form={DeliveryAttemptLimitController.update.form()}
+                    />
+                )}
+
+                {stuckOrders && (
+                    <StuckOrderThresholdsCard
+                        thresholds={stuckOrders}
+                        canManage={can.manage}
+                        form={StuckOrderThresholdController.update.form()}
                     />
                 )}
 
