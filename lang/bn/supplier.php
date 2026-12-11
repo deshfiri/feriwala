@@ -835,6 +835,7 @@ return [
             'pending_kyc' => 'কেওয়াইসি অপেক্ষমাণ',
             'under_review' => 'পর্যালোচনাধীন',
             'awaiting_approval' => 'অনুমোদনের অপেক্ষায়',
+            'in_review' => 'পর্যালোচনায়',
             'suspended' => 'স্থগিত',
             'rejected' => 'প্রত্যাখ্যাত',
             'expiring_documents' => 'মেয়াদ শেষ হচ্ছে এমন ডকুমেন্ট',
