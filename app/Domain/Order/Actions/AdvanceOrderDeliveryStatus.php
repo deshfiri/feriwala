@@ -28,6 +28,10 @@ use InvalidArgumentException;
  * the order delivered (closes P13-26), and reaching `FailedDelivery`,
  * `Cancelled` or `Returned` cancels any that are still `Pending`.
  *
+ * {@see TrackCourierReturn} runs in the same transaction too: an undelivered
+ * order that went out with a courier is expected back, and one sent again or
+ * delivered after all is not.
+ *
  * {@see SynchronizeDeliverySuccessFeesWithDelivery} and {@see
  * SynchronizeOrderProceedsWithDelivery} run here too (D-new): reaching
  * `Delivered` is what charges the Delivery Success Fee against every
@@ -54,6 +58,7 @@ class AdvanceOrderDeliveryStatus
         protected SynchronizeDeliverySuccessFeesWithDelivery $deliverySuccessFees,
         protected SynchronizeOrderProceedsWithDelivery $orderProceeds,
         protected SettleStorefrontProfit $storefrontProfit,
+        protected TrackCourierReturn $courierReturns,
     ) {}
 
     public function handle(
@@ -91,6 +96,9 @@ class AdvanceOrderDeliveryStatus
             $this->supplierPayables->handle($locked, $to, $reason);
             $this->deliverySuccessFees->handle($locked, $to);
             $this->orderProceeds->handle($locked, $to);
+
+            // Undelivered after going out with a courier: the parcel is expected back in Returns.
+            $this->courierReturns->handle($locked, $to);
 
             // The Partner's Storefront profit reads Delivered from the history
             // row just written; brought up to date once this commits.

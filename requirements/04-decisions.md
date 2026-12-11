@@ -2792,6 +2792,43 @@ sits has changed.
 The All suppliers / Drafts tabs on the Suppliers page are shown only while at least one draft
 exists.
 
+## D62 — Parcels coming back from the courier (return to origin) (2026-12-11) — **closes the D56 gap**
+
+**Instructed by the Project Owner:** an order that fails delivery, comes back or is cancelled at
+the courier waits in Returns for its parcel. When the parcel arrives, staff put each item back in
+stock or mark it damaged.
+
+**When it opens.** It opens on any delivery move to failed delivery, return in progress,
+returned, cancelled, partially delivered, or refunded after a failed attempt. A courier update, a
+delivery outcome (D55) or a bulk update (D60) all count. Two conditions apply:
+
+- The order must have a shipment, and lines whose stock was committed to it.
+- The order must never have been delivered. Goods coming back after delivery are a customer's
+  return, which is a D35 case.
+
+Each order waits for at most one parcel at a time. Its reference is `RTO-<order reference>`, then
+`-2`, `-3` for later attempts. Orders that were already undelivered when this shipped were opened
+as waiting.
+
+**When it closes.** If the order is sent again (D56), or delivered after all, the waiting parcel
+is cancelled and nothing is received. A later failure opens a new one.
+
+**Receiving.** Staff with `return.receive` count each line:
+
+- Units back in stock return to where the order took them from: the Partner's own stock, the
+  Vendor offer's stock, or the warehouse.
+- Damaged units are put in the damaged bucket and are never sold.
+- Units come back out of processing, or out of sold where a delivery was later corrected.
+- A line can never take in more units than went out.
+- If some units did not come back, a note is required.
+- Receiving is done once, and every movement has its own idempotency key.
+
+**No money.** Delivery and return charges stay with the delivery outcome (D55). Refunds stay with
+the undelivered refund (D56).
+
+**Where it shows.** These parcels appear in the Returns queue as "Back from courier", visible to
+whoever may see returns, with their own receive page.
+
 ## D63 — Suppliers are called Vendors (2026-12-11)
 
 Everywhere a person reads it, a Supplier is now a **Vendor** (Bangla: ভেন্ডর). This covers:

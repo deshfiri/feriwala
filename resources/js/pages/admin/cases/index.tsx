@@ -11,11 +11,12 @@ import { useTableQuery } from '@/hooks/use-table-query';
 import { useTranslation } from '@/hooks/use-translation';
 import { cn } from '@/lib/utils';
 import { index as casesIndex } from '@/routes/admin/cases';
+import { show as showCourierReturn } from '@/routes/admin/cases/courier-returns';
 import { show as showDamage } from '@/routes/admin/cases/damages';
 import { show as showReturn } from '@/routes/admin/cases/returns';
 import { show as showLegacyReturn } from '@/routes/admin/returns';
 import type { Column, Paginator } from '@/types';
-import type { CaseKind, QueueCounts, QueueRow } from '@/types/cases';
+import type { QueueCounts, QueueKind, QueueRow } from '@/types/cases';
 
 type Props = {
     cases: Paginator<QueueRow>;
@@ -31,7 +32,7 @@ type Props = {
     };
     counts: QueueCounts;
     options: {
-        kinds: CaseKind[];
+        kinds: QueueKind[];
         partners: { id: string; name: string }[];
         stores: { id: string; name: string }[];
         statuses: { value: string; label: string; kind: string }[];
@@ -43,11 +44,16 @@ const TABS = [
     { key: 'return', type: 'return' },
     { key: 'exchange', type: 'exchange' },
     { key: 'damage', type: 'damage' },
+    { key: 'courier_return', type: 'courier_return' },
 ] as const;
 
 function link(row: QueueRow) {
     if (row.kind === 'damage') {
         return showDamage(row.id);
+    }
+
+    if (row.kind === 'courier_return') {
+        return showCourierReturn(row.id);
     }
 
     return row.legacy ? showLegacyReturn(row.id) : showReturn(row.id);
@@ -252,8 +258,8 @@ export default function AdminCases({ cases, filters, counts, options }: Props) {
     const statusOptions = options.statuses.filter(
         (option) =>
             activeType === undefined ||
-            (activeType === 'damage'
-                ? option.kind === 'damage'
+            (activeType === 'damage' || activeType === 'courier_return'
+                ? option.kind === activeType
                 : option.kind === 'return'),
     );
 
