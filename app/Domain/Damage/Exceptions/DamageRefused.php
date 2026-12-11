@@ -80,7 +80,7 @@ class DamageRefused extends RuntimeException
 
     public static function supplierBacked(): self
     {
-        return new self(422, 'damage_supplier_backed', 'Damage on an item supplied by a Supplier is settled with the Supplier, not here.');
+        return new self(422, 'damage_supplier_backed', 'Damage on an item supplied by a Vendor is settled with the Vendor, not here.');
     }
 
     public static function forbidden(): self

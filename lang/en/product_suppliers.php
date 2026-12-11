@@ -3,21 +3,21 @@
 return [
     'assigned' => ':name now holds this Product.',
     'no_margin_warning' => 'Note: the base price is above the Product\'s wholesale price, so it leaves no margin.',
-    'price_changed' => 'The Supplier Base Price was updated.',
+    'price_changed' => 'The Vendor Base Price was updated.',
     'assigned_by' => 'Assigned by :name on :date',
-    'listed' => 'From the Supplier\'s approved listing',
+    'listed' => 'From the Vendor\'s approved listing',
     'updated' => 'Updated :date',
 
     'errors' => [
         'product_not_found' => 'That Product could not be found.',
-        'supplier_not_found' => 'That Supplier could not be found.',
+        'supplier_not_found' => 'That Vendor could not be found.',
         'variant_not_found' => 'That variation could not be found.',
     ],
 
     'fields' => [
-        'supplier' => 'Supplier',
+        'supplier' => 'Vendor',
         'variant' => 'Variation',
-        'base_price' => 'Supplier Base Price',
+        'base_price' => 'Vendor Base Price',
         'supply_mode' => 'Supply mode',
         'quantity' => 'Available quantity',
         'capacity_label' => 'Fulfilment capacity (optional)',
@@ -36,11 +36,11 @@ return [
     ],
 
     'section' => [
-        'title' => 'Suppliers',
-        'description' => 'The Suppliers that hold this Product and what each is paid per unit. Prices, stock and approval are the Supplier offer\'s own; the Product\'s platform prices are not changed here.',
-        'assign' => 'Assign to Supplier',
-        'none' => 'No Supplier holds this Product yet.',
-        'view' => 'View supplier',
+        'title' => 'Vendors',
+        'description' => 'The Vendors that hold this Product and what each is paid per unit. Prices, stock and approval are the Vendor offer\'s own; the Product\'s platform prices are not changed here.',
+        'assign' => 'Assign to Vendor',
+        'none' => 'No Vendor holds this Product yet.',
+        'view' => 'View vendor',
         'view_product' => 'View product',
         'edit_price' => 'Edit price',
         'suspend' => 'Suspend',
@@ -48,35 +48,35 @@ return [
     ],
 
     'assign_dialog' => [
-        'title' => 'Assign to Supplier',
-        'description' => 'Choose an approved Supplier and the price payable to them for one unit. This becomes the Supplier\'s offer on this Product.',
-        'none' => 'No Supplier chosen',
-        'choose' => 'Choose supplier',
-        'use_supplier' => 'Use this supplier',
+        'title' => 'Assign to Vendor',
+        'description' => 'Choose an approved Vendor and the price payable to them for one unit. This becomes the Vendor\'s offer on this Product.',
+        'none' => 'No Vendor chosen',
+        'choose' => 'Choose vendor',
+        'use_supplier' => 'Use this vendor',
         'pick_variant' => 'Choose a variation',
-        'price_help' => 'Payable to the Supplier per unit, in Taka. A price above the Product\'s wholesale price is allowed, with a margin warning.',
+        'price_help' => 'Payable to the Vendor per unit, in Taka. A price above the Product\'s wholesale price is allowed, with a margin warning.',
         'confirm' => 'Assign',
     ],
 
     'price_dialog' => [
-        'title' => 'Change Supplier Base Price',
+        'title' => 'Change Vendor Base Price',
         'description' => 'A new price version is recorded. Allocations and payables already made keep the price they were made at.',
         'confirm' => 'Save price',
     ],
 
     'status_dialog' => [
         'suspend_title' => 'Suspend this offer',
-        'suspend_description' => 'The Supplier cannot be chosen for new allocations until it is reactivated.',
+        'suspend_description' => 'The Vendor cannot be chosen for new allocations until it is reactivated.',
         'reactivate_title' => 'Reactivate this offer',
-        'reactivate_description' => 'The Supplier can be chosen for allocations again.',
+        'reactivate_description' => 'The Vendor can be chosen for allocations again.',
     ],
 
     'picker' => [
-        'title' => 'Choose a supplier',
-        'description' => 'Approved Suppliers. Search by name, reference, email or mobile.',
-        'search' => 'Search suppliers',
-        'none' => 'No Supplier matches.',
-        'failed' => 'Suppliers could not be loaded.',
+        'title' => 'Choose a vendor',
+        'description' => 'Approved Vendors. Search by name, reference, email or mobile.',
+        'search' => 'Search vendors',
+        'none' => 'No Vendor matches.',
+        'failed' => 'Vendors could not be loaded.',
         'select' => 'Select',
         'selected' => 'Selected',
         'done' => 'Done',
@@ -86,7 +86,7 @@ return [
 
     'supplier_section' => [
         'title' => 'Products',
-        'description' => 'The Products this Supplier holds, from approved listings and from assignment.',
-        'none' => 'This Supplier holds no Product yet.',
+        'description' => 'The Products this Vendor holds, from approved listings and from assignment.',
+        'none' => 'This Vendor holds no Product yet.',
     ],
 ];

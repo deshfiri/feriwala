@@ -27,7 +27,7 @@ class ReactivateSupplier
     public function handle(Supplier $supplier, int $decidedBy, string $reason, ?string $userVisibleNote = null): Supplier
     {
         if (trim($reason) === '') {
-            throw new InvalidArgumentException('Reactivating a Supplier requires a recorded reason.');
+            throw new InvalidArgumentException('Reactivating a Vendor requires a recorded reason.');
         }
 
         $locked = $this->database->transaction(function () use ($supplier, $decidedBy, $reason, $userVisibleNote) {
@@ -35,7 +35,7 @@ class ReactivateSupplier
             $locked = Supplier::query()->lockForUpdate()->findOrFail($supplier->id);
 
             if ($locked->status !== SupplierStatus::Suspended) {
-                throw new InvalidArgumentException('Only a suspended Supplier can be reactivated.');
+                throw new InvalidArgumentException('Only a suspended Vendor can be reactivated.');
             }
 
             $locked->transitionWithHistory(

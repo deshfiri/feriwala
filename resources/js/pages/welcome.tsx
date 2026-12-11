@@ -106,7 +106,7 @@ export default function Welcome() {
 
                                         {/* SUPPLIER */}
                                         <a
-                                            href="/supplier/register"
+                                            href="/vendor/register"
                                             className="inline-flex h-[52px] items-center justify-center rounded-xl border border-slate-200 bg-white px-8 text-sm font-semibold text-slate-700 shadow-[0_1px_2px_rgba(0,0,0,0.03)] transition-all hover:border-slate-300 hover:bg-slate-50"
                                         >
                                             Become a Supplier

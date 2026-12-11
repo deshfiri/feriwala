@@ -18,11 +18,11 @@ use Symfony\Component\HttpKernel\Exception\HttpException;
  */
 
 test('public supplier self-registration is closed with a 403 and creates nothing', function () {
-    $this->get('/supplier/register')
+    $this->get('/vendor/register')
         ->assertForbidden()
         ->assertSee(__('supplier.auth.registration_closed'));
 
-    $this->post('/supplier/register', [
+    $this->post('/vendor/register', [
         'business_name' => 'Acme Wholesale',
         'contact_person_name' => 'Jamal Uddin',
         'business_address' => '12 Motijheel, Dhaka',
@@ -40,7 +40,7 @@ test('public supplier self-registration is closed with a 403 and creates nothing
 test('supplier registration is refused to a signed-in supplier as well', function () {
     Auth::guard('supplier')->login(Supplier::factory()->create());
 
-    $this->get('/supplier/register')->assertForbidden();
+    $this->get('/vendor/register')->assertForbidden();
 });
 
 test('the supplier sign in page is the shared Banij login page in its supplier mode', function () {
@@ -148,7 +148,7 @@ test('the operational gate refuses every non-approved supplier status', function
         SupplierStatus::Approved => Supplier::factory()->create(),
     };
 
-    $request = Request::create('/supplier/test');
+    $request = Request::create('/vendor/test');
     Auth::guard('supplier')->setUser($supplier);
     $request->setUserResolver(fn ($guard = null) => Auth::guard($guard ?? 'supplier')->user());
 

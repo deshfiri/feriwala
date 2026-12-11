@@ -192,7 +192,7 @@ class SupplierKycDocumentStore
 
         if ($submission === null || ! $submission->status->isEditable()) {
             throw new InvalidArgumentException(
-                'Only a document on an editable Supplier KYC round can be removed.'
+                'Only a document on an editable Vendor KYC round can be removed.'
             );
         }
 

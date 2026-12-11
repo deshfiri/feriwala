@@ -45,7 +45,7 @@ class ProductSupplierPolicy
     /**
      * @throws AuthorizationException
      */
-    public static function authorize(bool $allowed, string $message = 'You may not change which Suppliers have a Product.'): void
+    public static function authorize(bool $allowed, string $message = 'You may not change which Vendors have a Product.'): void
     {
         if (! $allowed) {
             throw new AuthorizationException($message);

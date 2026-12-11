@@ -48,8 +48,8 @@ return [
         ],
         'audiences' => [
             'account' => 'Partners',
-            'supplier' => 'Suppliers',
-            'both' => 'Partners and Suppliers',
+            'supplier' => 'Vendors',
+            'both' => 'Partners and Vendors',
         ],
         'rules' => [
             'all' => 'All options required',
@@ -76,7 +76,7 @@ return [
     /* The batch template list, builder and preview. */
     'builder' => [
         'list_title' => 'KYC batches',
-        'list_help' => 'Reusable verification forms for Partners and Suppliers. Build one, preview it, publish it, then switch it on.',
+        'list_help' => 'Reusable verification forms for Partners and Vendors. Build one, preview it, publish it, then switch it on.',
         'new_batch' => 'New batch',
         'create_title' => 'New KYC batch',
         'create_help' => 'Give it a name and say who it is for. You will build its groups next.',
@@ -111,13 +111,13 @@ return [
         'description' => 'Description',
         'description_bn' => 'Description (Bangla)',
         'audience' => 'Asked of',
-        'audience_help' => 'A Partner batch is never shown to a Supplier, and the other way round.',
+        'audience_help' => 'A Partner batch is never shown to a Vendor, and the other way round.',
         'selfie' => 'Live selfie',
         'selfie_help' => 'Taken with the camera. Not asked, optional, or required.',
         'selfie_upload' => 'Allow uploading a photo if the camera is not available',
         'selfie_upload_help' => 'Off by default: the selfie must then be taken with the camera.',
         'applicability' => 'Which Partners it applies to',
-        'applicability_help' => 'No rules means everyone. With rules, any one that matches is enough. Partners are matched by package and country; Suppliers by business type and country, and a Supplier matching no rule gets the default batch.',
+        'applicability_help' => 'No rules means everyone. With rules, any one that matches is enough. Partners are matched by package and country; Vendors by business type and country, and a Vendor matching no rule gets the default batch.',
         'add_rule' => 'Add a rule',
         'package' => 'Package',
         'country' => 'Country',
@@ -179,8 +179,8 @@ return [
         'preview_help' => 'This is the form an applicant would see. Nothing here can be filled in or sent.',
         'uncovered_title' => 'Some applicants still see the older individual-document form',
         'uncovered_account' => 'Partners: no batch is switched on as their default.',
-        'uncovered_supplier' => 'Suppliers: no batch is switched on as their default.',
-        'uncovered_help' => 'Switch a batch on and make it the default — a batch for "Partners and Suppliers" serves both. An applicant who has not uploaded anything yet moves onto it the next time they open the form; one who has already uploaded keeps the older form until staff open a new round for them.',
+        'uncovered_supplier' => 'Vendors: no batch is switched on as their default.',
+        'uncovered_help' => 'Switch a batch on and make it the default — a batch for "Partners and Vendors" serves both. An applicant who has not uploaded anything yet moves onto it the next time they open the form; one who has already uploaded keeps the older form until staff open a new round for them.',
         'legacy_notice' => 'This screen holds a batch and its criteria only. Groups, the options inside them and each option\'s evidence slots are built under KYC batches.',
         'legacy_link' => 'Open KYC batches',
         'outline_title' => 'Structure at a glance',
@@ -230,7 +230,7 @@ return [
         'use_default' => 'Use the default batch',
         'use_earlier' => 'Use the earlier requirements',
         'partner_help' => 'A batch is the whole request: its groups and items replace choosing documents one by one.',
-        'supplier_help' => 'Choose which verification form this Supplier completes. Only possible before they have provided anything.',
+        'supplier_help' => 'Choose which verification form this Vendor completes. Only possible before they have provided anything.',
     ],
 
     'review' => [
@@ -278,11 +278,11 @@ return [
 
         'rules' => [
             'heading' => 'Who is asked',
-            'help' => 'Leave empty to ask everyone. Otherwise the batch applies to anyone who matches any one rule. For Partners a rule names a package and/or country; for Suppliers, a business type and/or country. A Supplier matching no rule gets the default batch.',
+            'help' => 'Leave empty to ask everyone. Otherwise the batch applies to anyone who matches any one rule. For Partners a rule names a package and/or country; for Vendors, a business type and/or country. A Vendor matching no rule gets the default batch.',
             'everyone' => 'Asked of everyone.',
             'any_package' => 'Any package',
             'any_country' => 'Any country',
-            'business_type' => 'Supplier business type',
+            'business_type' => 'Vendor business type',
             'any_business_type' => 'Any business type',
             'add' => 'Add a rule',
         ],
@@ -346,8 +346,8 @@ return [
 
         'audience' => [
             'account' => 'Partners',
-            'supplier' => 'Suppliers',
-            'both' => 'Partners & Suppliers',
+            'supplier' => 'Vendors',
+            'both' => 'Partners & Vendors',
         ],
 
         'form' => [
@@ -355,7 +355,7 @@ return [
             'batch_placeholder' => 'Choose a batch',
             'batch_help' => 'The batch this criterion belongs to. It is asked of whoever the batch is asked of.',
             'audience' => 'Asked of',
-            'audience_help' => 'Package and country rules below apply to Partners only. A Supplier is asked for every active requirement marked for them.',
+            'audience_help' => 'Package and country rules below apply to Partners only. A Vendor is asked for every active requirement marked for them.',
             'create_title' => 'New requirement',
             'edit_title' => 'Edit requirement',
             'description' => 'Applicants see the name and instructions exactly as written here.',

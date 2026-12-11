@@ -12,7 +12,7 @@ class SupplierWithdrawalRefused extends RuntimeException
 {
     public static function supplierNotOperational(): self
     {
-        return new self('Only an operational Supplier may request a withdrawal.');
+        return new self('Only an operational Vendor may request a withdrawal.');
     }
 
     public static function belowMinimum(Money $requested, Money $minimum): self
@@ -35,7 +35,7 @@ class SupplierWithdrawalRefused extends RuntimeException
 
     public static function payoutMethodNotUsable(): self
     {
-        return new self('This payout method belongs to a different Supplier or is archived.');
+        return new self('This payout method belongs to a different Vendor or is archived.');
     }
 
     public static function illegalTransition(string $reference, string $from): self

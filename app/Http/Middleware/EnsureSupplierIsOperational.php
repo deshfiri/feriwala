@@ -25,7 +25,7 @@ class EnsureSupplierIsOperational
         $supplier = $request->user('supplier');
 
         if (! $supplier instanceof Supplier || ! $supplier->isOperational()) {
-            throw RestrictedAccess::because(ErrorKind::SupplierNotApproved, __('Your Supplier account is not yet approved for this action.'));
+            throw RestrictedAccess::because(ErrorKind::SupplierNotApproved, __('Your Vendor account is not yet approved for this action.'));
         }
 
         return $next($request);

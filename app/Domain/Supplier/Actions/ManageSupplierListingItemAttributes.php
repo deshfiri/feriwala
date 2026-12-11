@@ -36,7 +36,7 @@ class ManageSupplierListingItemAttributes
         $listing = $variant->listing;
 
         if ($listing->supplier_id !== $supplier->id) {
-            throw new InvalidArgumentException('This variation does not belong to this Supplier.');
+            throw new InvalidArgumentException('This variation does not belong to this Vendor.');
         }
 
         if (! $listing->isEditableBySupplier()) {

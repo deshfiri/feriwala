@@ -72,7 +72,7 @@ class SupplierOfferStock extends Model
             StockBucket::Sold => 'sold_quantity',
             StockBucket::Returned => 'returned_quantity',
             StockBucket::Damaged => 'damaged_quantity',
-            StockBucket::Allocated => throw new InvalidArgumentException('Supplier stock is never allocated to an account.'),
+            StockBucket::Allocated => throw new InvalidArgumentException('Vendor stock is never allocated to an account.'),
         };
     }
 

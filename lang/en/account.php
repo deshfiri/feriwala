@@ -151,7 +151,7 @@ return [
     ],
 
     /*
-     * Opening a partner's or a Supplier's own dashboard as its holder.
+     * Opening a partner's or a Vendor's own dashboard as its holder.
      */
     'dashboard_access' => [
         'open' => 'Open dashboard',

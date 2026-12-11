@@ -135,7 +135,7 @@ class SearchAllocationSources
 
             $reason = match (true) {
                 $offer->currency_code !== $currency->value => 'This offer is priced in '.$offer->currency_code.'.',
-                $atp < $quantity => 'This Supplier has '.$atp.' of the '.$quantity.' needed.',
+                $atp < $quantity => 'This Vendor has '.$atp.' of the '.$quantity.' needed.',
                 default => null,
             };
 

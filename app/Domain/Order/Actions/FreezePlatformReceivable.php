@@ -52,7 +52,7 @@ class FreezePlatformReceivable
         $breakdown = $this->calculator->calculate($order, $quote->delivery, $quote->deliveryTax);
 
         if ($order->website_id === null) {
-            throw new LogicException('A Store Order belongs to a Storefront.');
+            throw new LogicException('A Storefront Order belongs to a Storefront.');
         }
 
         // The type the placement decision was made under. Read here only when the

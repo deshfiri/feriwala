@@ -85,7 +85,7 @@ class ExpireOverdueFulfilmentCommitments
                 return false;
             }
 
-            $reason = 'The Supplier confirmation deadline passed without a response.';
+            $reason = 'The Vendor confirmation deadline passed without a response.';
 
             $this->advance->cancel($locked, null, $reason, SupplierStatusChangeSource::System);
 

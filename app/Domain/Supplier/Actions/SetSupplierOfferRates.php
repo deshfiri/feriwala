@@ -35,7 +35,7 @@ class SetSupplierOfferRates
         }
 
         if ($supplierRate->currency !== $platformRate->currency) {
-            throw new InvalidArgumentException('The Supplier Rate and Platform Rate must use the same currency.');
+            throw new InvalidArgumentException('The Vendor Rate and Platform Rate must use the same currency.');
         }
 
         if ($supplierRate->isNegative() || $platformRate->isNegative()) {

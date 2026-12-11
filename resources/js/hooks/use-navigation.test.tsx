@@ -1033,3 +1033,95 @@ describe('admin sidebar organisation', () => {
         expect(sidebarTitles).not.toContain('nav.kyc_batches');
     });
 });
+
+/** Every sidebar line, at any depth, carries an icon. */
+describe('sidebar icons', () => {
+    let root: Root;
+
+    beforeEach(() => {
+        globalThis.IS_REACT_ACT_ENVIRONMENT = true;
+        root = createRoot(document.createElement('div'));
+    });
+
+    afterEach(() => {
+        act(() => root.unmount());
+        titles = [];
+    });
+
+    const everything = new Proxy({}, { get: () => true });
+
+    it.each([
+        ['platform staff', null],
+        [
+            'a partner',
+            {
+                status: 'active',
+                allowsWholesale: true,
+                allowsDropshipping: true,
+                allowsWebsites: true,
+                managesStaff: true,
+                managesSupport: true,
+                viewsOrders: true,
+                viewsReferrals: true,
+                holdsAllocatedStock: true,
+            },
+        ],
+    ])('gives %s an icon on every line', (_who, account) => {
+        page.props = { translations: {}, permissions: everything, account };
+        act(() => root.render(<Harness />));
+
+        expect(sidebarItems.length).toBeGreaterThan(5);
+        expect(
+            sidebarItems
+                .filter((item) => item.icon === undefined)
+                .map((item) => item.title),
+        ).toEqual([]);
+    });
+});
+
+/** Store and wholesale orders are the order list's sections, each lit by its own. */
+describe('order list sections', () => {
+    let root: Root;
+
+    beforeEach(() => {
+        globalThis.IS_REACT_ACT_ENVIRONMENT = true;
+        root = createRoot(document.createElement('div'));
+    });
+
+    afterEach(() => {
+        act(() => root.unmount());
+        titles = [];
+        delete (page as { url?: string }).url;
+    });
+
+    const lit = () =>
+        sidebarItems
+            .filter((item) =>
+                [
+                    'nav.orders',
+                    'nav.store_orders',
+                    'nav.wholesale_orders',
+                ].includes(item.title),
+            )
+            .filter((item) => item.isActive)
+            .map((item) => item.title);
+
+    it.each([
+        ['/admin/orders', ['nav.orders']],
+        ['/admin/orders?section=store', ['nav.store_orders']],
+        [
+            '/admin/orders?section=wholesale&status=pending',
+            ['nav.wholesale_orders'],
+        ],
+    ])('lights only the matching line on %s', (url, expected) => {
+        Object.assign(page, { url });
+        page.props = {
+            translations: {},
+            permissions: { 'order.view': true },
+            account: null,
+        };
+        act(() => root.render(<Harness />));
+
+        expect(lit()).toEqual(expected);
+    });
+});

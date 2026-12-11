@@ -6,7 +6,7 @@ return [
         'bpc' => 'BPC',
         'no_variants' => 'No variations',
         'variants' => ':count variation(s): :labels',
-        'sources' => ':suppliers Supplier source(s) · :warehouses Warehouse source(s)',
+        'sources' => ':suppliers Vendor source(s) · :warehouses Warehouse source(s)',
     ],
 
     'search' => [

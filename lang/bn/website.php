@@ -717,7 +717,7 @@ return [
         'domain_submit' => 'নিবন্ধন সংরক্ষণ করুন',
         'hosting_title' => 'হোস্টিং মেয়াদ লিখে রাখুন',
         'hosting_plan' => 'প্ল্যান',
-        'hosting_provider' => 'সরবরাহকারী',
+        'hosting_provider' => 'ভেন্ডর',
         'hosting_submit' => 'মেয়াদ সংরক্ষণ করুন',
         'term_months' => 'মেয়াদ (মাস)',
         'no_moves' => 'ওয়েবসাইটটি বন্ধ। এখন আর কিছু পরিবর্তন করা যায় না।',

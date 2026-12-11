@@ -229,7 +229,7 @@ class DecideSupplierListing
         }
 
         if (! $supplierRate->isPositive()) {
-            throw new InvalidArgumentException('The Supplier Base Price must be greater than zero.');
+            throw new InvalidArgumentException('The Vendor Base Price must be greater than zero.');
         }
 
         $platformRate = $itemDecision['platform_rate'] instanceof Money
@@ -282,7 +282,7 @@ class DecideSupplierListing
             'changed_by' => $reviewer->id,
             'reason' => $supplierRate->equals($proposedRate)
                 ? 'Initial pricing set at listing approval.'
-                : "Initial pricing set at listing approval; Supplier Base Price confirmed at {$supplierRate->toDecimal()} against the {$proposedRate->toDecimal()} proposed.",
+                : "Initial pricing set at listing approval; Vendor Base Price confirmed at {$supplierRate->toDecimal()} against the {$proposedRate->toDecimal()} proposed.",
             'created_at' => now(),
         ]);
 
@@ -345,7 +345,7 @@ class DecideSupplierListing
                 'currency_code' => $currency->value,
                 'effective_from' => now(),
                 'changed_by' => $reviewer->id,
-                'reason' => 'Supplier Base Price set at listing approval of an existing offer.',
+                'reason' => 'Vendor Base Price set at listing approval of an existing offer.',
                 'created_at' => now(),
             ]);
         }
@@ -431,9 +431,9 @@ class DecideSupplierListing
             'actor_type' => 'staff',
             'actor_id' => $reviewer->id,
             'reason' => match (true) {
-                $requested === null => "Opening availability approved at {$approved}; the Supplier did not declare a quantity.",
+                $requested === null => "Opening availability approved at {$approved}; the Vendor did not declare a quantity.",
                 $approved === $requested => 'Opening availability from the approved listing item.',
-                default => "Opening availability approved at {$approved}; the Supplier asked to supply {$requested}.",
+                default => "Opening availability approved at {$approved}; the Vendor asked to supply {$requested}.",
             },
             'idempotency_key' => 'supplier-offer-opening:'.$item->public_id,
             'created_at' => now(),

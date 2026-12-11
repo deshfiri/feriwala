@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 
-import { render, screen } from '@testing-library/react';
+import { fireEvent, render, screen } from '@testing-library/react';
+import { Receipt } from 'lucide-react';
 import { describe, expect, it, vi } from 'vitest';
 import { TooltipProvider } from '@/components/ui/tooltip';
 import type { NavGroup } from '@/types';
@@ -51,10 +52,10 @@ vi.mock('@inertiajs/react', async () => {
     };
 });
 
-function renderNav(groups: NavGroup[]) {
+function renderNav(groups: NavGroup[], { collapsed = false } = {}) {
     return render(
         <TooltipProvider>
-            <SidebarProvider>
+            <SidebarProvider defaultOpen={!collapsed}>
                 <SidebarMenu>
                     <NavMain groups={groups} />
                 </SidebarMenu>
@@ -143,11 +144,11 @@ describe('NavMain nested sections', () => {
                         },
                         {
                             title: 'Supplier Finance',
-                            href: '/supplier-payables',
+                            href: '/vendor-payables',
                             items: [
                                 {
                                     title: 'Payables',
-                                    href: '/supplier-payables',
+                                    href: '/vendor-payables',
                                 },
                             ],
                         },
@@ -173,5 +174,115 @@ describe('NavMain nested sections', () => {
         expect(
             screen.queryByRole('link', { name: 'Payables' }),
         ).not.toBeInTheDocument();
+    });
+});
+
+describe('NavMain sub-item icons', () => {
+    it('draws a sub-item’s icon beside its name, hidden from screen readers', () => {
+        currentUrl = '/payables';
+        renderNav([
+            {
+                label: 'Administration',
+                items: [
+                    {
+                        title: 'Finance',
+                        href: '/payables',
+                        items: [
+                            {
+                                title: 'Payables',
+                                href: '/payables',
+                                icon: Receipt,
+                            },
+                        ],
+                    },
+                ],
+            },
+        ]);
+
+        const link = screen.getByRole('link', {
+            name: 'Payables',
+            current: 'page',
+        });
+        const icon = link.querySelector('svg');
+        expect(icon).not.toBeNull();
+        expect(icon).toHaveAttribute('aria-hidden', 'true');
+    });
+});
+
+describe('NavMain collapsed to icons', () => {
+    const finance: NavGroup[] = [
+        {
+            label: 'Administration',
+            items: [
+                {
+                    title: 'Finance',
+                    href: '/payments',
+                    items: [
+                        {
+                            title: 'Partner Finance',
+                            href: '/payments',
+                            items: [
+                                { title: 'Payments', href: '/payments' },
+                                { title: 'Wallets', href: '/wallets' },
+                            ],
+                        },
+                        { title: 'Payables', href: '/payables' },
+                    ],
+                },
+            ],
+        },
+    ];
+
+    it('opens a section’s pages beside the rail, nested sections included', () => {
+        currentUrl = '/wallets';
+        renderNav(finance, { collapsed: true });
+
+        const trigger = screen.getByRole('button', { name: 'Finance' });
+        // Lit while the page open now is inside it.
+        expect(trigger).toHaveAttribute('data-active', 'true');
+
+        fireEvent.keyDown(trigger, { key: 'Enter' });
+
+        expect(screen.getByText('Partner Finance')).toBeInTheDocument();
+        expect(
+            screen.getByRole('menuitem', { name: 'Wallets' }),
+        ).toHaveAttribute('aria-current', 'page');
+        expect(
+            screen.getByRole('menuitem', { name: 'Payables' }),
+        ).toHaveAttribute('href', '/payables');
+    });
+});
+
+describe('NavMain nested selection', () => {
+    it('fills both the main menu and the page open now inside it', () => {
+        // Not the section's first page: the main menu is filled all the same.
+        currentUrl = '/wallets';
+        renderNav([
+            {
+                label: 'Administration',
+                items: [
+                    {
+                        title: 'Finance',
+                        href: '/payments',
+                        items: [
+                            { title: 'Payments', href: '/payments' },
+                            { title: 'Wallets', href: '/wallets' },
+                        ],
+                    },
+                ],
+            },
+        ]);
+
+        expect(screen.getByRole('button', { name: 'Finance' })).toHaveAttribute(
+            'data-active',
+            'true',
+        );
+        expect(
+            screen.getByRole('link', { name: 'Wallets', current: 'page' }),
+        ).toHaveAttribute('data-active', 'true');
+        // Still one page announced as current to a screen reader.
+        expect(document.querySelectorAll('[aria-current="page"]')).toHaveLength(
+            1,
+        );
     });
 });

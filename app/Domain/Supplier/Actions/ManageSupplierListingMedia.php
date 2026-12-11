@@ -193,7 +193,7 @@ class ManageSupplierListingMedia
     protected function assertOwnedAndEditable(Supplier $supplier, SupplierProductListing $listing): void
     {
         if ($listing->supplier_id !== $supplier->id) {
-            throw new InvalidArgumentException('This listing does not belong to this Supplier.');
+            throw new InvalidArgumentException('This listing does not belong to this Vendor.');
         }
 
         $this->assertEditable($listing);

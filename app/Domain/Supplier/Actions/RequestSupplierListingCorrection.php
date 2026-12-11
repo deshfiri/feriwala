@@ -27,7 +27,7 @@ class RequestSupplierListingCorrection
     public function handle(SupplierProductListing $listing, int $reviewerId, string $userVisibleFeedback, ?string $internalReason = null): SupplierProductListing
     {
         if (trim($userVisibleFeedback) === '') {
-            throw new InvalidArgumentException('Tell the Supplier what to fix before requesting a correction.');
+            throw new InvalidArgumentException('Tell the Vendor what to fix before requesting a correction.');
         }
 
         $listing = $this->database->transaction(function () use ($listing, $reviewerId, $userVisibleFeedback, $internalReason) {

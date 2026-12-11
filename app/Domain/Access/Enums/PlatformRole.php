@@ -69,7 +69,7 @@ enum PlatformRole: string
             self::ReportViewer => 'Report Viewer',
             self::SystemAdministrator => 'System Administrator',
             self::BackupManager => 'Backup Manager',
-            self::SupplierManager => 'Supplier Manager',
+            self::SupplierManager => 'Vendor Manager',
         };
     }
 

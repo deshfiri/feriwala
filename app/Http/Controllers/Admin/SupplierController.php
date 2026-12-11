@@ -632,7 +632,7 @@ class SupplierController extends Controller
             throw ValidationException::withMessages(['note' => $e->getMessage()]);
         }
 
-        return to_route('admin.suppliers.index')->with('success', 'Supplier approved.');
+        return to_route('admin.suppliers.index')->with('success', 'Vendor approved.');
     }
 
     public function reject(Request $request, Supplier $supplier, RejectSupplierKyc $action): RedirectResponse
@@ -655,7 +655,7 @@ class SupplierController extends Controller
             throw ValidationException::withMessages(['reason' => $e->getMessage()]);
         }
 
-        return to_route('admin.suppliers.index')->with('success', 'Supplier rejected.');
+        return to_route('admin.suppliers.index')->with('success', 'Vendor rejected.');
     }
 
     public function suspend(Request $request, Supplier $supplier, SuspendSupplier $action): RedirectResponse
@@ -676,7 +676,7 @@ class SupplierController extends Controller
             throw ValidationException::withMessages(['reason' => $e->getMessage()]);
         }
 
-        return back()->with('success', 'Supplier suspended.');
+        return back()->with('success', 'Vendor suspended.');
     }
 
     public function reactivate(Request $request, Supplier $supplier, ReactivateSupplier $action): RedirectResponse
@@ -697,6 +697,6 @@ class SupplierController extends Controller
             throw ValidationException::withMessages(['reason' => $e->getMessage()]);
         }
 
-        return back()->with('success', 'Supplier reactivated.');
+        return back()->with('success', 'Vendor reactivated.');
     }
 }

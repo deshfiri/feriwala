@@ -57,7 +57,7 @@ export function guessSpec(pathname: string): PageSpec {
         actions: true,
     };
 
-    if (last === 'dashboard' || pattern === '/supplier' || pattern === '/') {
+    if (last === 'dashboard' || pattern === '/vendor' || pattern === '/') {
         return { ...base, shape: 'dashboard', stats: 4, sections: 2 };
     }
 
