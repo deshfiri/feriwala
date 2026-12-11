@@ -55,6 +55,7 @@ use App\Domain\Order\Queries\AdminOrderIndex;
 use App\Domain\Order\Queries\AllocationSourceCandidates;
 use App\Domain\Order\Queries\CodConfirmationState;
 use App\Domain\Order\Queries\OrderAddressPlace;
+use App\Domain\Order\Queries\OrderCustomerContactLog;
 use App\Domain\Order\Queries\OrderCustomerDetails;
 use App\Domain\Order\Queries\OrderDeliveryPanel;
 use App\Domain\Order\Queries\OrderRevisionEligibility;
@@ -349,6 +350,8 @@ class OrderController extends Controller
                 'print_labels' => Gate::forUser($actor)->allows('viewAny', Shipment::class),
                 'add_note' => Gate::forUser($actor)->allows('transition', $record),
             ],
+            // Calls and messages with the customer (D59).
+            'customer_contacts' => app(OrderCustomerContactLog::class)->for($record, $actor),
             // Hold, release, cancel and take a cancellation back, each back to the step it was at (D50).
             'order_actions' => $this->orderActions($record, $actor),
             'urls' => [
@@ -413,6 +416,8 @@ class OrderController extends Controller
         $canOpenProducts = CatalogPolicy::canViewAny($actor);
 
         return Inertia::render('admin/orders/show', [
+            // Calls and messages with the customer (D59).
+            'customer_contacts' => app(OrderCustomerContactLog::class)->for($record, $actor),
             'order' => [
                 'id' => $record->public_id,
                 'reference' => $record->reference,
