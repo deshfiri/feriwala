@@ -7,6 +7,7 @@ use App\Domain\Access\Enums\PermissionModule;
 use App\Domain\Access\PermissionCatalogue;
 use App\Domain\Cases\CaseNextAction;
 use App\Domain\Damage\Enums\DamageStatus;
+use App\Domain\Order\Enums\CourierReturnStatus;
 use App\Domain\Order\Enums\ReturnStatus;
 use App\Models\User;
 use Carbon\CarbonImmutable;
@@ -18,9 +19,10 @@ use Illuminate\Support\Facades\DB;
 /**
  * Returns, exchanges and damages in one queue, for the staff who work them (D35).
  *
- * **One list, three kinds.** A return and an exchange are rows of `order_returns`
+ * **One list, four kinds.** A return and an exchange are rows of `order_returns`
  * (an exchange is a return case that also sent a replacement order); a damage is a
- * row of `order_damages`. They are read as one set so the staff member sees a day's
+ * row of `order_damages`; a parcel coming back from the courier undelivered is a
+ * row of `courier_returns`, seen by whoever may see returns. They are read as one set so the staff member sees a day's
  * work in one place, ordered by what somebody has to act on first and then by
  * newest — not three screens to remember to check.
  *
@@ -179,13 +181,19 @@ class CaseQueue
             }
         }
 
+        if (in_array('courier_return', $kinds, true)) {
+            foreach (CourierReturnStatus::cases() as $status) {
+                $options[] = ['value' => $status->value, 'label' => $status->label(), 'kind' => 'courier_return'];
+            }
+        }
+
         return $options;
     }
 
     /**
      * The kinds of case this person holds the view permission for.
      *
-     * @return list<'return'|'exchange'|'damage'>
+     * @return list<'return'|'exchange'|'damage'|'courier_return'>
      */
     public function visibleKinds(User $viewer): array
     {
@@ -195,6 +203,7 @@ class CaseQueue
             'return' => PermissionModule::ReturnCase,
             'exchange' => PermissionModule::Exchange,
             'damage' => PermissionModule::Damage,
+            'courier_return' => PermissionModule::ReturnCase,
         ] as $kind => $module) {
             if ($viewer->can(PermissionCatalogue::name($module, PermissionAction::View))) {
                 $kinds[] = $kind;
@@ -205,7 +214,7 @@ class CaseQueue
     }
 
     /**
-     * Every case as one set of rows, the same columns from both tables.
+     * Every case as one set of rows, the same columns from every table.
      */
     protected function union(): Builder
     {
@@ -258,13 +267,37 @@ class CaseQueue
             ->selectRaw('d.product_name as product_name')
             ->selectRaw('d.variant_label as variant_label');
 
-        return $returns->unionAll($damages);
+        $courierReturns = DB::table('courier_returns as c')
+            ->join('orders as o', 'o.id', '=', 'c.order_id')
+            ->join('business_accounts as a', 'a.id', '=', 'c.business_account_id')
+            ->leftJoin('websites as w', 'w.id', '=', 'c.website_id')
+            ->selectRaw("'courier_return' as kind")
+            ->selectRaw('c.id as record_id')
+            ->selectRaw('c.public_id as public_id')
+            ->selectRaw('c.reference as reference')
+            ->selectRaw('c.status as status')
+            ->selectRaw('null::varchar as responsible_party')
+            ->selectRaw('2 as workflow_version')
+            ->selectRaw('c.opened_at as submitted_at')
+            ->selectRaw('o.reference as order_reference')
+            ->selectRaw('o.public_id as order_public_id')
+            ->selectRaw('null::varchar as exchange_reference')
+            ->selectRaw('a.public_id as partner_public_id')
+            ->selectRaw('a.name as partner_name')
+            ->selectRaw('w.public_id as store_public_id')
+            ->selectRaw('w.name as store_name')
+            ->selectRaw('(select coalesce(sum(i.quantity_sent), 0) from courier_return_items i where i.courier_return_id = c.id) as quantity')
+            ->selectRaw('(select count(*) from courier_return_items i where i.courier_return_id = c.id) as line_count')
+            ->selectRaw('(select oi.product_name from courier_return_items i join order_items oi on oi.id = i.order_item_id where i.courier_return_id = c.id order by i.id limit 1) as product_name')
+            ->selectRaw('(select oi.variant_label from courier_return_items i join order_items oi on oi.id = i.order_item_id where i.courier_return_id = c.id order by i.id limit 1) as variant_label');
+
+        return $returns->unionAll($damages)->unionAll($courierReturns);
     }
 
     /**
      * Whether a case is still waiting for somebody, in SQL.
      *
-     * Built only from the two constant lists above, never from input.
+     * Built only from the constant lists above, never from input.
      *
      * @return literal-string
      */
@@ -273,7 +306,7 @@ class CaseQueue
         $returns = "'".implode("','", self::RETURN_OPEN)."'";
         $damages = "'".implode("','", self::DAMAGE_OPEN)."'";
 
-        return "(case when kind = 'damage' then status in ({$damages}) else (workflow_version >= 2 and status in ({$returns})) end)";
+        return "(case when kind = 'damage' then status in ({$damages}) when kind = 'courier_return' then status = 'waiting_for_parcel' else (workflow_version >= 2 and status in ({$returns})) end)";
     }
 
     /**
@@ -282,16 +315,18 @@ class CaseQueue
      */
     protected function row(User $viewer, object $row): array
     {
-        $status = $row->kind === 'damage'
-            ? DamageStatus::from($row->status)
-            : ReturnStatus::from($row->status);
+        $status = match ($row->kind) {
+            'damage' => DamageStatus::from($row->status),
+            'courier_return' => CourierReturnStatus::from($row->status),
+            default => ReturnStatus::from($row->status),
+        };
 
         $version = (int) $row->workflow_version;
 
         return [
             'id' => $row->public_id,
             'kind' => $row->kind,
-            'legacy' => $row->kind !== 'damage' && $version < 2,
+            'legacy' => in_array($row->kind, ['return', 'exchange'], true) && $version < 2,
             'reference' => $row->reference,
             'order' => ['reference' => $row->order_reference, 'id' => $row->order_public_id],
             'exchange_order' => $row->exchange_reference,
@@ -319,7 +354,7 @@ class CaseQueue
             return null;
         }
 
-        return ReturnStatus::tryFrom($status) !== null || DamageStatus::tryFrom($status) !== null ? $status : null;
+        return ReturnStatus::tryFrom($status) !== null || DamageStatus::tryFrom($status) !== null || CourierReturnStatus::tryFrom($status) !== null ? $status : null;
     }
 
     protected function date(?string $value): ?string

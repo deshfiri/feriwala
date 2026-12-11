@@ -412,6 +412,12 @@ return [
         'suspended' => 'স্থগিত',
     ],
 
+    'courier_return' => [
+        'waiting_for_parcel' => 'পার্সেলের অপেক্ষায়',
+        'received' => 'গ্রহণ করা হয়েছে',
+        'cancelled' => 'ফেরত আসছে না',
+    ],
+
     'damage' => [
         'reported' => 'জানানো হয়েছে',
         'awaiting_receipt' => 'পণ্যের অপেক্ষায়',

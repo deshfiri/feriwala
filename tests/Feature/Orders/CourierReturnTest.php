@@ -1,0 +1,320 @@
+<?php
+
+use App\Domain\Access\Enums\PermissionAction;
+use App\Domain\Access\Enums\PermissionModule;
+use App\Domain\Access\PermissionCatalogue;
+use App\Domain\Account\VerificationCodes;
+use App\Domain\Courier\Enums\CourierProviderCode;
+use App\Domain\Courier\Models\CourierProvider;
+use App\Domain\Courier\Models\Shipment;
+use App\Domain\Inventory\Enums\StockReservationStatus;
+use App\Domain\Inventory\Models\StockItem;
+use App\Domain\Inventory\StockReservations;
+use App\Domain\Order\Actions\AdvanceOrderDeliveryStatus;
+use App\Domain\Order\Actions\ConfirmCodOrder;
+use App\Domain\Order\Actions\PlaceWebsiteOrder;
+use App\Domain\Order\Actions\ReceiveCourierReturn;
+use App\Domain\Order\Actions\SendCodConfirmationCode;
+use App\Domain\Order\Actions\TrackCourierReturn;
+use App\Domain\Order\Data\WebsiteOrderSubmission;
+use App\Domain\Order\Enums\CourierReturnStatus;
+use App\Domain\Order\Enums\OrderCourierStatus;
+use App\Domain\Order\Enums\OrderDeliveryStatus;
+use App\Domain\Order\Enums\OrderStatusChangeSource;
+use App\Domain\Order\Exceptions\ReturnRefused;
+use App\Domain\Order\Models\CourierReturn;
+use App\Domain\Order\Models\Order;
+use App\Domain\Order\Models\OrderDeliveryCharge;
+use App\Domain\Website\Data\WebsiteCustomerDetails;
+use App\Domain\Website\Enums\WebsiteProductStatus;
+use App\Domain\Website\Enums\WebsiteSyncStatus;
+use App\Domain\Website\Models\WebsiteProduct;
+use App\Support\Money\Currency;
+use App\Support\Money\Money;
+use App\Support\StatusHistory\StatusChange;
+use Illuminate\Support\Str;
+use Inertia\Testing\AssertableInertia as Assert;
+
+/*
+ * A parcel coming back from the courier undelivered (return to origin): it is
+ * expected in Returns as soon as the order fails, comes back or is cancelled
+ * at the courier, and staff receive it line by line into stock or damaged
+ * stock. Nothing about money moves here.
+ *
+ * The world is the case fixture's: a Partner selling from 30 units of their
+ * own stock at ৳2,600, ৳80 delivery.
+ */
+
+beforeEach(function () {
+    caseTestSetUp();
+});
+
+/** An order for `$quantity`, confirmed, its stock committed, and handed to a courier. */
+function courierReturnShipped(?WebsiteProduct $selection = null, int $quantity = 3, bool $withShipment = true): Order
+{
+    $selection ??= test()->selection;
+    $money = fn (string $amount) => Money::fromDecimal($amount, Currency::BDT);
+    $address = ['line1' => 'House 12', 'city' => 'Dhaka', 'country' => 'BD'];
+    $subtotal = bcmul('2600.00', (string) $quantity, 2);
+
+    [$order] = app(PlaceWebsiteOrder::class)->handle(test()->website, new WebsiteOrderSubmission(
+        deliveryLocation: deliveryTestLocation(),
+        reference: 'SF-RTO-'.Str::upper(Str::random(6)),
+        idempotencyKey: (string) Str::uuid(),
+        customer: new WebsiteCustomerDetails(name: 'Ayesha Rahman', mobile: '+88017'.random_int(10000000, 99999999)),
+        shippingAddress: $address,
+        billingAddress: $address,
+        items: [['sku' => $selection->product->sku, 'quantity' => $quantity]],
+        claimedUnitPrices: [$money('2600.00')],
+        claimedTotals: [
+            'subtotal' => $money($subtotal),
+            'discount' => $money('0.00'),
+            'shipping' => $money('80.00'),
+            'tax' => $money('0.00'),
+            'grand_total' => $money(bcadd($subtotal, '80.00', 2)),
+        ],
+        paymentMethod: 'cod',
+    ));
+
+    $code = app(VerificationCodes::class)->issue(SendCodConfirmationCode::PURPOSE, $order->public_id);
+    app(ConfirmCodOrder::class)->handle($order, $code);
+
+    foreach ($order->refresh()->items()->with('stockReservation')->get() as $line) {
+        if ($line->stockReservation->status === StockReservationStatus::Active) {
+            app(StockReservations::class)->commit($line->stockReservation);
+        }
+    }
+
+    if ($withShipment) {
+        Shipment::create([
+            'order_id' => $order->id,
+            'courier_provider_id' => CourierProvider::query()->where('code', CourierProviderCode::Manual->value)->firstOrFail()->id,
+            'warehouse_id' => test()->warehouse->id,
+            'status' => OrderCourierStatus::Assigned,
+            'tracking_number' => 'RTO-'.Str::upper(Str::random(8)),
+            'currency_code' => 'BDT',
+            'delivery_charge' => $money('80.00'),
+            'cod_amount' => $money('0.00'),
+        ]);
+    }
+
+    foreach ([OrderDeliveryStatus::CourierAssigned, OrderDeliveryStatus::Shipped] as $step) {
+        $order->refresh()->moveDeliveryTo($step, new StatusChange(reason: 'Handed to the courier by the test.'), OrderStatusChangeSource::Staff);
+    }
+
+    return $order->refresh();
+}
+
+function courierReturnMove(Order $order, OrderDeliveryStatus $to): void
+{
+    app(AdvanceOrderDeliveryStatus::class)->handle($order->refresh(), $to, test()->orderManager, 'Customer was not at home.');
+}
+
+function courierReturnFor(Order $order): CourierReturn
+{
+    return CourierReturn::query()->where('order_id', $order->id)->latest('id')->firstOrFail();
+}
+
+/** @return array<string, array{restock: int, damaged: int}> */
+function courierReturnCounts(CourierReturn $return, int $restock, int $damaged): array
+{
+    $line = $return->items()->firstOrFail();
+
+    return [$line->public_id => ['restock' => $restock, 'damaged' => $damaged]];
+}
+
+describe('expecting the parcel back', function () {
+    it('waits in Returns for the parcel as soon as a dispatched order fails delivery', function () {
+        $order = courierReturnShipped();
+
+        courierReturnMove($order, OrderDeliveryStatus::FailedDelivery);
+
+        $return = courierReturnFor($order);
+        expect($return->status)->toBe(CourierReturnStatus::WaitingForParcel)
+            ->and($return->reason)->toBe('failed_delivery')
+            ->and($return->reference)->toBe('RTO-'.$order->reference)
+            ->and($return->items)->toHaveCount(1)
+            ->and($return->items->first()->quantity_sent)->toBe(3);
+
+        $this->actingAs($this->orderManager)->get(route('admin.cases.index', ['type' => 'courier_return']))
+            ->assertOk()
+            ->assertInertia(fn (Assert $page) => $page
+                ->component('admin/cases/index')
+                ->where('counts.courier_return', ['total' => 1, 'actionable' => 1])
+                ->has('cases.data', 1)
+                ->where('cases.data.0.kind', 'courier_return')
+                ->where('cases.data.0.reference', $return->reference)
+                ->where('cases.data.0.quantity', 3)
+                ->where('cases.data.0.next_action.key', 'receive_parcel'));
+    });
+
+    it('keeps one parcel expected while the order moves on to coming back and returned, with the latest reason', function () {
+        $order = courierReturnShipped();
+
+        courierReturnMove($order, OrderDeliveryStatus::FailedDelivery);
+        courierReturnMove($order, OrderDeliveryStatus::ReturnRequested);
+        courierReturnMove($order, OrderDeliveryStatus::Returned);
+
+        expect(CourierReturn::query()->where('order_id', $order->id)->count())->toBe(1)
+            ->and(courierReturnFor($order)->reason)->toBe('returned');
+    });
+
+    it('expects the goods back from an order cancelled after the courier was booked', function () {
+        $order = courierReturnShipped();
+        $order->refresh()->moveDeliveryTo(OrderDeliveryStatus::FailedDelivery, new StatusChange(reason: 'test'), OrderStatusChangeSource::Staff);
+
+        courierReturnMove($order, OrderDeliveryStatus::Cancelled);
+
+        expect(courierReturnFor($order)->reason)->toBe('cancelled');
+    });
+
+    it('expects nothing from an order that was never handed to a courier, or that was delivered', function () {
+        $neverBooked = courierReturnShipped(withShipment: false);
+        courierReturnMove($neverBooked, OrderDeliveryStatus::FailedDelivery);
+
+        $delivered = courierReturnShipped();
+        foreach ([OrderDeliveryStatus::OutForDelivery, OrderDeliveryStatus::Delivered] as $step) {
+            $delivered->refresh()->moveDeliveryTo($step, new StatusChange(reason: 'test'), OrderStatusChangeSource::Staff);
+        }
+        // A customer's return after delivery is a return case (D35), not a parcel the courier failed to deliver.
+        courierReturnMove($delivered, OrderDeliveryStatus::ReturnRequested);
+
+        expect(CourierReturn::query()->count())->toBe(0);
+    });
+
+    it('stops expecting it when the order goes out again or is delivered after all, and expects the next failure afresh', function () {
+        $order = courierReturnShipped();
+        courierReturnMove($order, OrderDeliveryStatus::FailedDelivery);
+        $first = courierReturnFor($order);
+
+        app(TrackCourierReturn::class)->handle($order->refresh(), OrderDeliveryStatus::CourierAssigned);
+
+        expect($first->refresh()->status)->toBe(CourierReturnStatus::Cancelled)
+            ->and($first->cancel_reason)->toBe('sent_again');
+
+        app(TrackCourierReturn::class)->handle($order->refresh(), OrderDeliveryStatus::FailedDelivery);
+        $second = courierReturnFor($order);
+
+        expect($second->id)->not->toBe($first->id)
+            ->and($second->reference)->toBe('RTO-'.$order->reference.'-2');
+
+        app(TrackCourierReturn::class)->handle($order->refresh(), OrderDeliveryStatus::Delivered);
+
+        expect($second->refresh()->cancel_reason)->toBe('delivered');
+    });
+});
+
+describe('receiving the parcel', function () {
+    it('puts good units back into the Partner\'s own stock and sets damaged ones apart, once', function () {
+        $order = courierReturnShipped();
+        courierReturnMove($order, OrderDeliveryStatus::FailedDelivery);
+        $return = courierReturnFor($order);
+        $line = $return->items()->firstOrFail();
+
+        $stock = $this->stock->refresh();
+        [$available, $damaged] = [$stock->available, $stock->damaged];
+        expect($stock->processing)->toBe(3);
+
+        $this->actingAs($this->orderManager)
+            ->post(route('admin.cases.courier-returns.receipt', $return->public_id), [
+                'lines' => [['id' => $line->public_id, 'restock' => 2, 'damaged' => 1]],
+            ])
+            ->assertSessionHasNoErrors();
+
+        $stock = $this->stock->refresh();
+        expect($stock->processing)->toBe(0)
+            ->and($stock->available)->toBe($available + 2)
+            ->and($stock->damaged)->toBe($damaged + 1)
+            ->and($return->refresh()->status)->toBe(CourierReturnStatus::Received)
+            ->and($return->received_by)->toBe($this->orderManager->id)
+            ->and($line->refresh()->restocked_quantity)->toBe(2)
+            ->and($line->damaged_quantity)->toBe(1);
+
+        // Sent twice: nothing moves twice.
+        app(ReceiveCourierReturn::class)->handle($this->orderManager, $return, courierReturnCounts($return, 2, 1));
+
+        expect($this->stock->refresh()->available)->toBe($available + 2)
+            ->and($this->stock->damaged)->toBe($damaged + 1);
+    });
+
+    it('puts units drawn from the warehouse back on the warehouse\'s shelf', function () {
+        $selection = WebsiteProduct::create([
+            'website_id' => $this->website->id,
+            'business_account_id' => $this->account->id,
+            'product_id' => websiteTestProduct()->id,
+            'status' => WebsiteProductStatus::Published,
+            'sync_status' => WebsiteSyncStatus::Pending,
+            'currency_code' => 'BDT',
+            'price' => Money::fromDecimal('2600.00'),
+            'published_at' => now(),
+        ]);
+        $shelf = StockItem::create(['warehouse_id' => $this->warehouse->id, 'product_id' => $selection->product_id, 'available' => 10]);
+
+        $order = courierReturnShipped($selection, 2);
+        expect($shelf->refresh()->processing)->toBe(2);
+
+        courierReturnMove($order, OrderDeliveryStatus::FailedDelivery);
+        $return = courierReturnFor($order);
+        app(ReceiveCourierReturn::class)->handle($this->orderManager, $return, courierReturnCounts($return, 2, 0));
+
+        expect($shelf->refresh()->processing)->toBe(0)
+            ->and($shelf->available)->toBe(10);
+    });
+
+    it('refuses more units than went out, and asks for a note when some did not come back', function () {
+        $order = courierReturnShipped();
+        courierReturnMove($order, OrderDeliveryStatus::FailedDelivery);
+        $return = courierReturnFor($order);
+
+        expect(fn () => app(ReceiveCourierReturn::class)->handle($this->orderManager, $return, courierReturnCounts($return, 3, 1)))
+            ->toThrow(ReturnRefused::class, 'More units');
+
+        expect(fn () => app(ReceiveCourierReturn::class)->handle($this->orderManager, $return, courierReturnCounts($return, 2, 0)))
+            ->toThrow(ReturnRefused::class, 'Add a note');
+
+        expect($return->refresh()->status)->toBe(CourierReturnStatus::WaitingForParcel)
+            ->and($this->stock->refresh()->processing)->toBe(3);
+
+        app(ReceiveCourierReturn::class)->handle($this->orderManager, $return, courierReturnCounts($return, 2, 0), 'One unit lost by the courier.');
+
+        expect($return->refresh()->received_note)->toBe('One unit lost by the courier.')
+            ->and($this->stock->refresh()->processing)->toBe(1);
+    });
+
+    it('is not for staff who may only look at returns, and moves no money', function () {
+        $order = courierReturnShipped();
+        courierReturnMove($order, OrderDeliveryStatus::FailedDelivery);
+        $return = courierReturnFor($order);
+        $charges = OrderDeliveryCharge::query()->count();
+
+        $looker = caseTestStaffWith([PermissionCatalogue::name(PermissionModule::ReturnCase, PermissionAction::View)]);
+
+        $this->actingAs($looker)->get(route('admin.cases.courier-returns.show', $return->public_id))
+            ->assertOk()
+            ->assertInertia(fn (Assert $page) => $page
+                ->component('admin/cases/courier-return')
+                ->where('courier_return.lines.0.source', 'partner')
+                ->where('can.receive', false));
+
+        $this->actingAs($looker)
+            ->post(route('admin.cases.courier-returns.receipt', $return->public_id), [
+                'lines' => [['id' => $return->items()->firstOrFail()->public_id, 'restock' => 3, 'damaged' => 0]],
+            ])
+            ->assertForbidden();
+
+        app(ReceiveCourierReturn::class)->handle($this->orderManager, $return, courierReturnCounts($return, 3, 0));
+
+        expect(OrderDeliveryCharge::query()->count())->toBe($charges)
+            ->and($return->refresh()->status)->toBe(CourierReturnStatus::Received);
+    });
+
+    it('cannot receive a parcel that is no longer coming back', function () {
+        $order = courierReturnShipped();
+        courierReturnMove($order, OrderDeliveryStatus::FailedDelivery);
+        $return = courierReturnFor($order);
+        app(TrackCourierReturn::class)->handle($order->refresh(), OrderDeliveryStatus::CourierAssigned);
+
+        expect(fn () => app(ReceiveCourierReturn::class)->handle($this->orderManager, $return, courierReturnCounts($return, 3, 0)))
+            ->toThrow(ReturnRefused::class, 'no longer waiting');
+    });
+});

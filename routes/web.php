@@ -16,6 +16,7 @@ use App\Http\Controllers\Admin\CompanyProfileController;
 use App\Http\Controllers\Admin\ContactVerificationController;
 use App\Http\Controllers\Admin\ContentLibraryController;
 use App\Http\Controllers\Admin\CourierBookingController;
+use App\Http\Controllers\Admin\CourierReturnController;
 use App\Http\Controllers\Admin\CourierSettingsController;
 use App\Http\Controllers\Admin\CustomerHistoryController as AdminCustomerHistoryController;
 use App\Http\Controllers\Admin\DamageCaseActionController;
@@ -2196,6 +2197,9 @@ Route::middleware(['auth', 'noindex', 'two-factor'])
         Route::get('cases', [AdminCaseController::class, 'index'])->name('cases.index');
         Route::get('cases/returns/{return}', [AdminCaseController::class, 'showReturn'])->name('cases.returns.show');
         Route::get('cases/damages/{damage}', [AdminCaseController::class, 'showDamage'])->name('cases.damages.show');
+        // A parcel coming back from the courier undelivered: received into stock or damaged stock.
+        Route::get('cases/courier-returns/{courierReturn}', [CourierReturnController::class, 'show'])->name('cases.courier-returns.show');
+        Route::post('cases/courier-returns/{courierReturn}/receipt', [CourierReturnController::class, 'receive'])->name('cases.courier-returns.receipt');
 
         Route::prefix('cases/returns/{return}')->name('cases.returns.')->group(function () {
             Route::post('approval', [ReturnCaseActionController::class, 'approve'])->name('approval');
