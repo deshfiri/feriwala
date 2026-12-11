@@ -521,6 +521,7 @@ return [
     'product_acceptance' => [
         'accepted' => 'Accepted',
         'refused' => 'Refused',
+        'partial' => 'Partly accepted',
     ],
 
     'return_progress' => [
@@ -549,6 +550,7 @@ return [
         'return_charge' => 'Return charge',
         'cod_shortfall' => 'COD shortfall',
         'redelivery' => 'Resend delivery',
+        'return_damage' => 'Damaged return',
     ],
 
     'undelivered_refund_status' => [

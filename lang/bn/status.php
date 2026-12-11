@@ -505,6 +505,7 @@ return [
     'product_acceptance' => [
         'accepted' => 'গ্রহণ করেছেন',
         'refused' => 'প্রত্যাখ্যান করেছেন',
+        'partial' => 'আংশিক গ্রহণ',
     ],
 
     'return_progress' => [
@@ -533,6 +534,7 @@ return [
         'return_charge' => 'রিটার্ন চার্জ',
         'cod_shortfall' => 'COD ঘাটতি',
         'redelivery' => 'পুনরায় ডেলিভারি',
+        'return_damage' => 'ক্ষতিগ্রস্ত ফেরত',
     ],
 
     'undelivered_refund_status' => [

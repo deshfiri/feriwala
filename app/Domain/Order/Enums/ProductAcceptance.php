@@ -12,6 +12,9 @@ enum ProductAcceptance: string
     case Accepted = 'accepted';
     case Refused = 'refused';
 
+    /** Some units kept, the rest refused: a partial delivery (D65). */
+    case Partial = 'partial';
+
     protected static function statusLabelGroup(): string
     {
         return 'product_acceptance';

@@ -7,6 +7,7 @@ use App\Domain\Access\Enums\PermissionModule;
 use App\Domain\Access\PermissionCatalogue;
 use App\Domain\Audit\Actions\RecordAuditLog;
 use App\Domain\Audit\Data\AuditEntry;
+use App\Domain\Catalog\WholesalePriceResolver;
 use App\Domain\Inventory\Data\MovementContext;
 use App\Domain\Inventory\Enums\PartnerStockMovementType;
 use App\Domain\Inventory\Enums\StockBucket;
@@ -15,12 +16,16 @@ use App\Domain\Inventory\Exceptions\InventoryRefused;
 use App\Domain\Inventory\Models\StockReservation;
 use App\Domain\Inventory\PartnerStock;
 use App\Domain\Inventory\StockLedger;
+use App\Domain\Order\Enums\ChargeParty;
 use App\Domain\Order\Enums\CourierReturnStatus;
+use App\Domain\Order\Enums\DeliveryChargeKind;
 use App\Domain\Order\Exceptions\ReturnRefused;
 use App\Domain\Order\Models\CourierReturn;
 use App\Domain\Order\Models\CourierReturnItem;
+use App\Domain\Order\Models\OrderItem;
 use App\Domain\Supplier\SupplierStockLedger;
 use App\Models\User;
+use App\Support\Money\Money;
 use Carbon\CarbonImmutable;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Database\DatabaseManager;
@@ -39,8 +44,11 @@ use Illuminate\Database\DatabaseManager;
  * twice. A line can never take in more units than went out, and when some
  * units did not come back staff must say what happened to them.
  *
- * **No money.** Charges are the delivery outcome's (D55) and refunds the
- * undelivered refund's (D56).
+ * **Damaged units are charged to whoever is responsible** (D65): staff say
+ * Partner or Banij. The charge is the damaged units' wholesale cost, posted
+ * like any delivery charge: from the Partner's wallet (owed when it cannot
+ * cover), or recorded as Banij's own loss. Every other charge stays the
+ * delivery outcome's (D55) and refunds the undelivered refund's (D56).
  */
 class ReceiveCourierReturn
 {
@@ -50,6 +58,8 @@ class ReceiveCourierReturn
         protected SupplierStockLedger $supplierLedger,
         protected RecordAuditLog $audit,
         protected DatabaseManager $database,
+        protected PostDeliveryCharge $charges,
+        protected WholesalePriceResolver $wholesalePrices,
     ) {}
 
     /**
@@ -58,7 +68,7 @@ class ReceiveCourierReturn
      * @throws ReturnRefused
      * @throws AuthorizationException
      */
-    public function handle(User $actor, CourierReturn $return, array $counts, ?string $note = null): CourierReturn
+    public function handle(User $actor, CourierReturn $return, array $counts, ?string $note = null, ?ChargeParty $damageResponsibility = null): CourierReturn
     {
         if (! $actor->can(PermissionCatalogue::name(PermissionModule::ReturnCase, PermissionAction::Receive))) {
             throw new AuthorizationException('This account may not receive a returned parcel.');
@@ -66,7 +76,11 @@ class ReceiveCourierReturn
 
         $note = $note === null ? null : (trim($note) === '' ? null : trim($note));
 
-        return $this->database->transaction(function () use ($actor, $return, $counts, $note) {
+        if ($damageResponsibility !== null && ! in_array($damageResponsibility, [ChargeParty::Partner, ChargeParty::Banij], true)) {
+            throw ReturnRefused::courierReturnDamageResponsibilityRequired();
+        }
+
+        return $this->database->transaction(function () use ($actor, $return, $counts, $note, $damageResponsibility) {
             /** @var CourierReturn $locked */
             $locked = CourierReturn::query()->lockForUpdate()->findOrFail($return->id);
 
@@ -98,9 +112,20 @@ class ReceiveCourierReturn
                 throw ReturnRefused::courierReturnNoteRequired();
             }
 
+            $damaged = $items->contains(fn (CourierReturnItem $item) => $item->damaged_quantity > 0);
+
+            if ($damaged && $damageResponsibility === null) {
+                throw ReturnRefused::courierReturnDamageResponsibilityRequired();
+            }
+
             foreach ($items as $item) {
                 $this->move($locked, $item, StockBucket::Available, $item->restocked_quantity, $actor);
                 $this->move($locked, $item, StockBucket::Damaged, $item->damaged_quantity, $actor);
+
+                if ($item->damaged_quantity > 0 && $damageResponsibility !== null) {
+                    $item->forceFill(['damage_responsibility' => $damageResponsibility->value])->save();
+                    $this->chargeDamage($locked, $item, $damageResponsibility, $actor);
+                }
             }
 
             $locked->forceFill([
@@ -124,6 +149,7 @@ class ReceiveCourierReturn
                         'restocked' => $item->restocked_quantity,
                         'damaged' => $item->damaged_quantity,
                     ])->all(),
+                    'damage_responsibility' => $damaged ? $damageResponsibility->value : null,
                 ],
                 note: $note,
                 accountId: $locked->business_account_id,
@@ -132,6 +158,55 @@ class ReceiveCourierReturn
 
             return $locked;
         });
+    }
+
+    /**
+     * The damaged units' wholesale cost, on whoever staff say is responsible.
+     * Once per returned line, whatever arrives twice.
+     */
+    protected function chargeDamage(CourierReturn $return, CourierReturnItem $item, ChargeParty $party, User $actor): void
+    {
+        $orderItem = $item->orderItem;
+
+        // The Partner's own units, damaged on the Partner's account: the loss is
+        // already theirs in the damaged unit itself, never charged twice.
+        if ($party === ChargeParty::Partner && $orderItem->stockReservation?->isPartnerSourced() === true) {
+            return;
+        }
+
+        $unit = $this->unitCost($orderItem);
+
+        if ($unit === null) {
+            return;
+        }
+
+        $this->charges->handle(
+            order: $return->order,
+            kind: DeliveryChargeKind::ReturnDamage,
+            party: $party,
+            amount: $unit->multipliedBy($item->damaged_quantity),
+            reason: __('cases.courier_return.receive.damage_reason', [
+                'quantity' => $item->damaged_quantity,
+                'product' => $orderItem->product_name,
+                'reference' => $return->reference,
+            ]),
+            actor: $actor,
+            subject: 'courier-return-item:'.$item->public_id,
+        );
+    }
+
+    /** What one unit of the line costs at wholesale: frozen at placement, else today's price. */
+    protected function unitCost(OrderItem $orderItem): ?Money
+    {
+        if ($orderItem->calculated_wholesale_unit_price !== null) {
+            return $orderItem->calculated_wholesale_unit_price;
+        }
+
+        if ($orderItem->product === null) {
+            return null;
+        }
+
+        return $this->wholesalePrices->calculatedUnitPrice($orderItem->product, $orderItem->variant, $orderItem->quantity);
     }
 
     /**
