@@ -58,4 +58,45 @@ class MarkPartnerStockSold
             }
         }
     }
+
+    /**
+     * A partial delivery (D65): only the units the customer kept are sold. The
+     * rest stay in processing until the parcel comes back and is received.
+     * Keyed by the order line, so a correction moves nothing twice.
+     *
+     * @param  array<int, int>  $kept  units kept, by order line id
+     */
+    public function kept(Order $order, array $kept): void
+    {
+        if (! in_array($order->source, [OrderSource::Website, OrderSource::Exchange], true)) {
+            return;
+        }
+
+        foreach ($order->items()->with('stockReservation.partnerStock')->get() as $item) {
+            $quantity = min($item->quantity, $kept[$item->id] ?? 0);
+            $reservation = $item->stockReservation;
+
+            if ($quantity < 1 || $reservation === null || ! $reservation->isPartnerSourced() || $reservation->partnerStock === null) {
+                continue;
+            }
+
+            try {
+                $this->stock->move(
+                    $reservation->partnerStock,
+                    StockBucket::Processing,
+                    StockBucket::Sold,
+                    $quantity,
+                    PartnerStockMovementType::Adjustment,
+                    new MovementContext(
+                        reason: 'Partly delivered on '.$order->reference.'.',
+                        sourceType: 'order_item',
+                        sourceId: $item->id,
+                        idempotencyKey: 'partially-delivered-line:'.$item->public_id,
+                    ),
+                );
+            } catch (InventoryRefused) {
+                // Nothing committed to move (never dispatched through the workflow): leave it.
+            }
+        }
+    }
 }
