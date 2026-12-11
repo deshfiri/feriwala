@@ -32,6 +32,8 @@ import {
 import { Spinner } from '@/components/ui/spinner';
 import { useTranslation } from '@/hooks/use-translation';
 import { usePrintLabels } from '@/pages/admin/orders/print-labels';
+import BulkDeliveryOutcomeDialog from '@/pages/admin/orders/bulk-delivery-outcome-dialog';
+import type { BulkDeliveryOptions } from '@/pages/admin/orders/bulk-delivery-outcome-dialog';
 import {
     book as bulkBook,
     steps as bulkSteps,
@@ -40,7 +42,7 @@ import { print as printInvoices } from '@/routes/admin/orders/invoices';
 
 /** What one bulk action did, order by order. */
 export type BulkResult = {
-    kind: 'steps' | 'labels' | 'booking';
+    kind: 'steps' | 'labels' | 'booking' | 'delivery';
     changed: number;
     unchanged: number;
     refused: { id: string; reference: string; reason: string }[];
@@ -90,6 +92,7 @@ export default function OrderBulkActions({
     canStep,
     canLabels,
     canBook = false,
+    delivery,
     bookedIds,
     nextSteps,
     onDone,
@@ -100,6 +103,8 @@ export default function OrderBulkActions({
     canLabels: boolean;
     /** May book the courier (orders left in Processing or Packed unbooked). */
     canBook?: boolean;
+    /** Recording one delivery outcome for every selected order (D60); absent when not allowed. */
+    delivery?: BulkDeliveryOptions;
     /** The selected orders whose parcel is booked with a courier. */
     bookedIds: string[];
     /** Each selected order's next step, as the list shows it. */
@@ -109,6 +114,7 @@ export default function OrderBulkActions({
 }) {
     const { t } = useTranslation();
     const [moving, setMoving] = useState(false);
+    const [deliveryOpen, setDeliveryOpen] = useState(false);
     const [labelSize, setLabelSize] = useShippingLabelSize();
     const { print, preparing } = usePrintLabels();
     const tooMany = ids.length > BULK_LIMIT;
@@ -256,6 +262,18 @@ export default function OrderBulkActions({
                 </Button>
             )}
 
+            {delivery && delivery.outcomes.length > 0 && (
+                <Button
+                    size="sm"
+                    variant="outline"
+                    onClick={() => setDeliveryOpen(true)}
+                    data-test="bulk-delivery"
+                >
+                    <PackageCheck aria-hidden="true" />
+                    {t('delivery_outcome.bulk.open')}
+                </Button>
+            )}
+
             <Button asChild size="sm" variant="outline">
                 <a
                     href={invoiceUrl}
@@ -302,6 +320,18 @@ export default function OrderBulkActions({
                 <X aria-hidden="true" />
                 {t('orders.admin.bulk.clear')}
             </Button>
+
+            {deliveryOpen && delivery && (
+                <BulkDeliveryOutcomeDialog
+                    ids={ids}
+                    options={delivery}
+                    onClose={() => setDeliveryOpen(false)}
+                    onDone={(result) => {
+                        setDeliveryOpen(false);
+                        onDone(result);
+                    }}
+                />
+            )}
 
             {moving && (
                 <ConfirmNextStep

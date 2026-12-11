@@ -8,9 +8,13 @@ use App\Domain\Courier\Exceptions\ShipmentLabelRefused;
 use App\Domain\Courier\Models\Shipment;
 use App\Domain\Courier\Models\ShipmentLabel;
 use App\Domain\Order\Actions\AdvanceOrdersInBulk;
+use App\Domain\Order\Actions\RecordDeliveryOutcomesInBulk;
 use App\Domain\Order\Actions\RecordOrderPrints;
+use App\Domain\Order\Enums\ChargeResponsibility;
+use App\Domain\Order\Enums\DeliveryOutcome;
 use App\Domain\Order\Enums\OrderCourierStatus;
 use App\Domain\Order\Enums\OrderStepAction;
+use App\Domain\Order\Enums\ReturnProgress;
 use App\Domain\Order\Models\Order;
 use App\Domain\Order\Models\OrderPrint;
 use App\Domain\Order\Queries\OrderInvoiceDocument;
@@ -91,6 +95,63 @@ class OrderBulkController extends Controller
         ]);
 
         return back();
+    }
+
+    /**
+     * The same delivery outcome for every selected order (D60). Each order is
+     * recorded on its own and answers to `order.edit` on its own.
+     */
+    public function delivery(Request $request, RecordDeliveryOutcomesInBulk $bulk): RedirectResponse
+    {
+        $actor = $this->actor($request);
+
+        Gate::forUser($actor)->authorize('viewAny', Order::class);
+
+        $validated = $request->validate([
+            'orders' => ['required', 'array', 'min:1', 'max:'.RecordDeliveryOutcomesInBulk::LIMIT],
+            'orders.*' => ['required', 'string', 'size:26'],
+            'outcome' => ['required', Rule::in(array_map(fn (DeliveryOutcome $outcome) => $outcome->value, RecordDeliveryOutcomesInBulk::OUTCOMES))],
+            'responsibility' => ['nullable', Rule::in(array_map(fn (ChargeResponsibility $party) => $party->value, self::bulkResponsibilities()))],
+            'return_status' => ['nullable', Rule::in([ReturnProgress::Pending->value, ReturnProgress::Confirmed->value])],
+            'remarks' => ['nullable', 'string', 'max:2000'],
+        ]);
+
+        $outcome = DeliveryOutcome::from($validated['outcome']);
+
+        $result = $bulk->handle(
+            $actor,
+            array_values($validated['orders']),
+            $outcome,
+            isset($validated['responsibility']) ? ChargeResponsibility::from($validated['responsibility']) : null,
+            isset($validated['return_status']) ? ReturnProgress::from($validated['return_status']) : null,
+            $validated['remarks'] ?? null,
+        );
+
+        Inertia::flash([
+            'toast' => [
+                'type' => $result['refused'] === [] ? 'success' : 'warning',
+                'message' => __('delivery_outcome.bulk.summary', [
+                    'outcome' => $outcome->label(),
+                    'changed' => $result['changed'],
+                    'unchanged' => $result['unchanged'],
+                    'refused' => count($result['refused']),
+                ]),
+            ],
+            'bulk_result' => $result,
+        ]);
+
+        return back();
+    }
+
+    /**
+     * Who can bear the charges of a bulk outcome: one party for every order,
+     * so never a shared split, which is worked out per order.
+     *
+     * @return list<ChargeResponsibility>
+     */
+    public static function bulkResponsibilities(): array
+    {
+        return [ChargeResponsibility::Partner, ChargeResponsibility::Banij, ChargeResponsibility::Customer, ChargeResponsibility::Courier];
     }
 
     /**

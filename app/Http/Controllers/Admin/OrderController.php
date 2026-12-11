@@ -23,6 +23,7 @@ use App\Domain\Order\Actions\CancelUnpaidOrderByStaff;
 use App\Domain\Order\Actions\EvaluateOrderProceedsEligibility;
 use App\Domain\Order\Actions\HoldOrder;
 use App\Domain\Order\Actions\RecordCodCollection;
+use App\Domain\Order\Actions\RecordDeliveryOutcomesInBulk;
 use App\Domain\Order\Actions\ReviseOrderDetails;
 use App\Domain\Order\Actions\TakeOrderStep;
 use App\Domain\Order\Data\AllocationCandidate;
@@ -30,6 +31,8 @@ use App\Domain\Order\Data\RevisableOrderState;
 use App\Domain\Order\DispatchGate;
 use App\Domain\Order\Enums\AdminOrderTab;
 use App\Domain\Order\Enums\AllocationSourceType;
+use App\Domain\Order\Enums\ChargeResponsibility;
+use App\Domain\Order\Enums\DeliveryOutcome;
 use App\Domain\Order\Enums\OrderCourierStatus;
 use App\Domain\Order\Enums\OrderDeliveryStatus;
 use App\Domain\Order\Enums\OrderFulfillmentStatus;
@@ -211,6 +214,12 @@ class OrderController extends Controller
             'payment_states' => array_map(fn (OrderPaymentState $state) => $state->value, OrderPaymentState::cases()),
             'payment_methods' => AdminOrderIndex::METHODS,
             'printing_options' => AdminOrderIndex::PRINTING,
+            // One delivery outcome for many orders at once (D60).
+            'bulk_delivery' => [
+                'outcomes' => array_map(fn (DeliveryOutcome $outcome) => $outcome->value, RecordDeliveryOutcomesInBulk::OUTCOMES),
+                'responsibilities' => array_map(fn (ChargeResponsibility $party) => $party->value, OrderBulkController::bulkResponsibilities()),
+                'undelivered' => array_values(array_map(fn (DeliveryOutcome $outcome) => $outcome->value, array_filter(RecordDeliveryOutcomesInBulk::OUTCOMES, fn (DeliveryOutcome $outcome) => $outcome->isUndelivered()))),
+            ],
             'can_bulk' => [
                 'step' => $actor->can(PermissionCatalogue::name(PermissionModule::Order, PermissionAction::Edit)),
                 'labels' => Gate::forUser($actor)->allows('viewAny', Shipment::class),
