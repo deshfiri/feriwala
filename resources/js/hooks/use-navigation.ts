@@ -1147,7 +1147,7 @@ export function useNavigation(): {
                 supplierPagesFor(set, permissions).map((tab) => ({
                     title: t(`nav.supplier_tabs.${tab.key}`),
                     href: tab.href,
-                    icon: Truck,
+                    icon: Store,
                 })),
             ),
         },

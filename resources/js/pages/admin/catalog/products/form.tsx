@@ -6,8 +6,8 @@ import {
     Info,
     Layers,
     Search,
+    Store,
     Tag,
-    Truck,
 } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import ProductController from '@/actions/App/Http/Controllers/Admin/ProductController';
@@ -210,7 +210,7 @@ export default function ProductForm({
                   {
                       key: 'suppliers',
                       label: t('catalog.products.tabs.suppliers'),
-                      icon: Truck,
+                      icon: Store,
                   },
               ]
             : []),
