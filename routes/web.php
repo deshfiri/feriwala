@@ -113,6 +113,7 @@ use App\Http\Controllers\Admin\SupplierStockController;
 use App\Http\Controllers\Admin\SupplierWalletAdjustmentController;
 use App\Http\Controllers\Admin\SupplierWalletController;
 use App\Http\Controllers\Admin\SupplierWithdrawalController;
+use App\Http\Controllers\Admin\SupportSavedReplyController;
 use App\Http\Controllers\Admin\SupportSettingsController;
 use App\Http\Controllers\Admin\SupportSignatureController;
 use App\Http\Controllers\Admin\SupportTicketController as AdminSupportTicketController;
@@ -2186,6 +2187,11 @@ Route::middleware(['auth', 'noindex', 'two-factor'])
         Route::put('support/settings/assignment', [SupportSettingsController::class, 'updateAssignment'])->name('support.settings.assignment.update');
         Route::put('support/settings/signature', [SupportSettingsController::class, 'updateCompanySignature'])->name('support.settings.signature.update');
         Route::put('support/settings/agents/{agent}/signature', [SupportSettingsController::class, 'updateAgentSignature'])->name('support.settings.agents.signature.update');
+        // Saved replies: sent again from the reply box with "/".
+        Route::get('support/saved-replies', [SupportSavedReplyController::class, 'index'])->name('support.saved-replies.index');
+        Route::post('support/saved-replies', [SupportSavedReplyController::class, 'store'])->name('support.saved-replies.store');
+        Route::put('support/saved-replies/{reply}', [SupportSavedReplyController::class, 'update'])->name('support.saved-replies.update');
+        Route::delete('support/saved-replies/{reply}', [SupportSavedReplyController::class, 'destroy'])->name('support.saved-replies.destroy');
         // An agent's own signature on the emails their replies send.
         Route::get('support/signature', [SupportSignatureController::class, 'edit'])->name('support.signature.edit');
         Route::put('support/signature', [SupportSignatureController::class, 'update'])->name('support.signature.update');
