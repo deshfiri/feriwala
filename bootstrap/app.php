@@ -3,6 +3,7 @@
 use App\Domain\Catalog\Policies\CatalogPolicy;
 use App\Domain\Inventory\Policies\InventoryPolicy;
 use App\Http\Middleware\ApplyConfiguredSessionLifetime;
+use App\Http\Middleware\CompressUploadedImages;
 use App\Http\Middleware\DefaultReasonUnlessSecurity;
 use App\Http\Middleware\EnsureAccountIsEntitled;
 use App\Http\Middleware\EnsureBusinessAccountIsActivated;
@@ -55,6 +56,10 @@ return Application::configure(basePath: dirname(__DIR__))
     )
     ->withMiddleware(function (Middleware $middleware): void {
         $middleware->encryptCookies(except: ['appearance', 'sidebar_state']);
+
+        // Global, for web, storefront and mobile alike: every uploaded photo
+        // is under 2 MB before any rule or store sees it (D66).
+        $middleware->append(CompressUploadedImages::class);
 
         /*
          * Prepended, not appended: `StartSession` reads `session.lifetime` when

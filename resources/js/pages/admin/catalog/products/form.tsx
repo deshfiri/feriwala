@@ -9,7 +9,7 @@ import {
     Store,
     Tag,
 } from 'lucide-react';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import ProductController from '@/actions/App/Http/Controllers/Admin/ProductController';
 import DescriptionEditor from '@/components/forms/description-editor';
 import FormField from '@/components/forms/form-field';
@@ -46,6 +46,8 @@ import MerchandisingSection from './merchandising-section';
 import EligibilitySection from './eligibility-section';
 import StatusPanel from './status-panel';
 import MediaSection from './media-section';
+import NewProductMedia from './new-product-media';
+import NewProductVariants from './new-product-variants';
 import PriceTiersSection from './price-tiers-section';
 import ProductHeader from './product-header';
 import TrashReasonDialog from './trash-reason-dialog';
@@ -72,6 +74,8 @@ type Props = {
     merchandising: MerchandisingState | null;
     related_matches?: RelatedProductRow[];
     seo_preview: SeoPreview | null;
+    /** The category kept from the product just saved with "Save and add another". */
+    prefill_category?: string | null;
 };
 
 const selectClass =
@@ -128,6 +132,8 @@ const FIELD_TAB: Record<string, string> = {
     box_height_cm: 'logistics',
     is_fragile: 'logistics',
     file: 'media',
+    media: 'media',
+    variant_values: 'variants',
     meta_title: 'seo',
     meta_description: 'seo',
     meta_keywords: 'seo',
@@ -171,6 +177,7 @@ export default function ProductForm({
     merchandising,
     related_matches,
     seo_preview,
+    prefill_category = null,
 }: Props) {
     const { t } = useTranslation();
     const page = usePage<{ errors: Record<string, string> }>();
@@ -179,6 +186,16 @@ export default function ProductForm({
     const editing = product !== null;
     const writable = editing ? can.edit : can.create;
 
+    // A new product's photos and variation options, sent with its first save
+    // (D66), and whether a fresh form should open straight after.
+    const [newMedia, setNewMedia] = useState<File[]>([]);
+    const [newValues, setNewValues] = useState<string[]>([]);
+    const then = useRef<'another' | null>(null);
+
+    // `media.2` belongs to the same tab as `media`.
+    const tabOf = (key: string) =>
+        FIELD_TAB[key] ?? FIELD_TAB[key.split('.')[0]];
+
     const TABS = [
         { key: 'basic', label: t('catalog.products.tabs.basic'), icon: Info },
         {
@@ -186,20 +203,18 @@ export default function ProductForm({
             label: t('catalog.products.tabs.pricing'),
             icon: Tag,
         },
-        ...(editing
-            ? [
-                  {
-                      key: 'variants',
-                      label: t('catalog.products.tabs.variants'),
-                      icon: Layers,
-                  },
-                  {
-                      key: 'media',
-                      label: t('catalog.products.tabs.media'),
-                      icon: ImageIcon,
-                  },
-              ]
-            : []),
+        // On a new product too (D66): its photos and options go with the
+        // first save instead of waiting for a second visit.
+        {
+            key: 'variants',
+            label: t('catalog.products.tabs.variants'),
+            icon: Layers,
+        },
+        {
+            key: 'media',
+            label: t('catalog.products.tabs.media'),
+            icon: ImageIcon,
+        },
         {
             key: 'logistics',
             label: t('catalog.products.tabs.logistics'),
@@ -230,7 +245,7 @@ export default function ProductForm({
         }
 
         const owning = keys
-            .map((key) => FIELD_TAB[key])
+            .map(tabOf)
             .find((tab): tab is string => Boolean(tab));
 
         if (owning && owning !== activeTab) {
@@ -242,7 +257,7 @@ export default function ProductForm({
 
     const tabsWithErrors = new Set(
         Object.keys(errors)
-            .map((key) => FIELD_TAB[key])
+            .map(tabOf)
             .filter((tab): tab is string => Boolean(tab)),
     );
 
@@ -278,6 +293,21 @@ export default function ProductForm({
                         ? ProductController.update.form(product.id)
                         : ProductController.store.form())}
                     options={{ preserveScroll: true }}
+                    transform={(data) =>
+                        editing
+                            ? data
+                            : {
+                                  ...data,
+                                  media: newMedia,
+                                  variant_values: newValues,
+                                  ...(then.current
+                                      ? { after_save: then.current }
+                                      : {}),
+                              }
+                    }
+                    onFinish={() => {
+                        then.current = null;
+                    }}
                 >
                     {({ errors: formErrors, processing }) => (
                         <div className="space-y-5 sm:space-y-6">
@@ -292,6 +322,20 @@ export default function ProductForm({
                                 }
                                 processing={processing}
                                 canSave={writable}
+                                onSaveAndAddAnother={
+                                    editing
+                                        ? undefined
+                                        : () => {
+                                              then.current = 'another';
+                                          }
+                                }
+                                duplicateUrl={
+                                    editing && can.create
+                                        ? ProductController.duplicate.url(
+                                              product.id,
+                                          )
+                                        : null
+                                }
                                 canDelete={
                                     editing &&
                                     can.delete &&
@@ -578,6 +622,7 @@ export default function ProductForm({
                                                         className={selectClass}
                                                         defaultValue={
                                                             product?.category_id ??
+                                                            prefill_category ??
                                                             ''
                                                         }
                                                     >
@@ -878,11 +923,74 @@ export default function ProductForm({
                                         errors={formErrors}
                                     />
                                 </SectionTabPanel>
+
+                                {!editing && (
+                                    <SectionTabPanel
+                                        tab="variants"
+                                        active={activeTab}
+                                        keepMounted
+                                    >
+                                        <SectionCard
+                                            title={t(
+                                                'catalog.variants.new_title',
+                                            )}
+                                            description={t(
+                                                'catalog.variants.new_help',
+                                            )}
+                                        >
+                                            <NewProductVariants
+                                                attributes={attributes}
+                                                picked={newValues}
+                                                onChange={setNewValues}
+                                                max={variant_builder_max}
+                                                error={
+                                                    formErrors.variant_values
+                                                }
+                                            />
+                                        </SectionCard>
+                                    </SectionTabPanel>
+                                )}
+
+                                {!editing && (
+                                    <SectionTabPanel
+                                        tab="media"
+                                        active={activeTab}
+                                        keepMounted
+                                    >
+                                        <SectionCard
+                                            title={t('catalog.media.new_title')}
+                                            description={t(
+                                                'catalog.media.new_help',
+                                            )}
+                                        >
+                                            <NewProductMedia
+                                                files={newMedia}
+                                                onChange={setNewMedia}
+                                                limits={media_limits}
+                                                errors={formErrors}
+                                            />
+                                        </SectionCard>
+                                    </SectionTabPanel>
+                                )}
                             </fieldset>
 
                             {writable && (
                                 <div className="bg-background/95 fixed inset-x-0 bottom-0 z-40 border-t px-4 py-3 [padding-bottom:calc(0.75rem+env(safe-area-inset-bottom))] backdrop-blur lg:sticky lg:bottom-4 lg:mt-2 lg:rounded-xl lg:border lg:px-5 lg:shadow-sm">
                                     <div className="mx-auto flex max-w-[96rem] items-center justify-end gap-3">
+                                        {!editing && (
+                                            <Button
+                                                type="submit"
+                                                variant="outline"
+                                                disabled={processing}
+                                                onClick={() => {
+                                                    then.current = 'another';
+                                                }}
+                                            >
+                                                {t(
+                                                    'catalog.products.save_and_add_another',
+                                                )}
+                                            </Button>
+                                        )}
                                         <Button
                                             type="submit"
                                             disabled={processing}

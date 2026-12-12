@@ -2904,6 +2904,41 @@ as a `return_damage` delivery charge:
 - **The Partner's own stock, Partner responsible:** no charge. The damaged unit is already their
   loss.
 
+## D66 — Photos under 2 MB, everything on R2, and adding a product in one go (2026-12-12)
+
+**Instructed by the Project Owner:** make adding products easier; compress every uploaded image to under 2 MB; keep every uploaded file (tickets, products, profile photos, logos, everything) on Cloudflare R2.
+
+**Compression.** Every JPEG, PNG or WebP over 2 MB is made smaller twice over:
+
+- in the browser before it is sent, which is quicker on mobile data and means a large photo is never refused for its size;
+- on the server, for whatever still arrives larger (the mobile apps, an old page).
+
+The server step is global middleware that runs before validation, so each screen's own type and size rules judge the compressed file.
+
+How a photo is compressed:
+
+- It keeps its format: a PNG keeps its transparency.
+- It is turned upright from the camera's orientation note.
+- It is held to 2560 pixels on its longest side, at the best quality that fits.
+- A photo already under 2 MB, a PDF and a video are left byte for byte.
+- A live KYC selfie (`captured_live`) is never touched, because it is evidence and its recorded camera size describes those pixels.
+- Other KYC photos are compressed like everything else.
+
+**R2.** Every upload writes through the managed storage (`StoreManagedFile` / `ManagedStorage`), which uses R2 whenever R2 is switched on. Delivery evidence, the one upload that wrote straight to the server's own disk, now goes through it as a private file.
+
+Each deploy moves files saved before R2 was switched on, with `storage:migrate-to-r2 --mode=migrate`. Files already on R2 are skipped. The deploy also reports whether the server can compress photos (PHP GD with WebP).
+
+A storefront logo or banner, and the platform's own branding, saved before the managed storage existed have no recorded size to verify a copy against. They are not moved; uploading them again puts them on R2.
+
+**Adding a product.**
+
+- The new-product screen takes the product's photos (several at once, dragged or picked, the first as the main photo) and the attribute values to build its variations from. All of it is saved in the same step.
+- A pick that would build more than the variation limit refuses the whole save.
+- A photo that fails after the product is saved is named in the message and does not undo the product.
+- "Save and add another" opens a fresh form with the same category.
+- A saved product's photo upload takes several files at once.
+- **Duplicate** makes a draft copy through the same create, variation and photo actions: details, pricing, selling guidance, logistics, SEO, variations with their own SKUs, and photos written as files of its own. It does not copy the lifecycle, Vendors, stock, quantity pricing, eligibility, featuring or related products, which are decided per product.
+
 ## D67 — Partial delivery on orders paid online, and the wallet check when an order changes (2026-12-11) — **amends D65 and the Conditional account rule**
 
 **Partial delivery, paid online.** Staff enter the kept quantities as for cash on delivery (D65).

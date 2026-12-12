@@ -37,6 +37,8 @@ use App\Domain\Order\ReturnChargeRate;
 use App\Domain\Package\Enums\PackageFeature;
 use App\Domain\Settings\Enums\SettingType;
 use App\Domain\Settings\SettingsRepository;
+use App\Domain\Storage\Enums\StorageVisibility;
+use App\Domain\Storage\Models\StoredFile;
 use App\Domain\Wallet\Models\Wallet;
 use App\Domain\Website\CodTerms;
 use App\Domain\Website\Data\WebsiteCustomerDetails;
@@ -50,8 +52,10 @@ use App\Support\StatusHistory\StatusChange;
 use Carbon\CarbonImmutable;
 use Database\Seeders\RolesAndPermissionsSeeder;
 use Illuminate\Database\QueryException;
+use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 use Inertia\Testing\AssertableInertia as Assert;
 
@@ -509,6 +513,28 @@ describe('the Update delivery status modal', function () {
                 ->where('delivery_settlement.history.0.collected_cod.amount', '2520.00')
                 ->where('delivery_settlement.history.0.cod_adjustment.amount', '200.00')
                 ->where('delivery_settlement.history.0.courier_reference', 'CN-7781'));
+    });
+
+    it('keeps the evidence photo in managed storage, where R2 takes it when R2 is on (D66)', function () {
+        Storage::fake('private');
+        $order = deliveryOutcomeShippedOrder();
+
+        $this->actingAs($this->staff)
+            ->post(route('admin.orders.delivery-outcome.store', $order->public_id), [
+                'outcome' => DeliveryOutcome::Delivered->value,
+                'collected_cod' => '2720.00',
+                'evidence' => UploadedFile::fake()->image('pod.jpg', 400, 300),
+            ])
+            ->assertSessionHasNoErrors();
+
+        $path = OrderDeliveryOutcome::query()->where('order_id', $order->id)->value('evidence_path');
+        $stored = StoredFile::query()->where('path', $path)->first();
+
+        expect($path)->toStartWith('delivery-evidence/'.$order->public_id.'/')
+            ->and($stored?->disk)->toBe('private')
+            ->and($stored?->visibility)->toBe(StorageVisibility::Private)
+            ->and($stored?->created_by)->toBe($this->staff->id);
+        Storage::disk('private')->assertExists($path);
     });
 
     it('turns a refused outcome into a form error and keeps nothing', function () {

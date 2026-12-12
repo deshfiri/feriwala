@@ -1730,6 +1730,9 @@ Route::middleware(['auth', 'noindex', 'two-factor'])
             ->name('catalog.products.destroy');
         Route::get('catalog/products/{product}/barcode', [ProductController::class, 'barcode'])
             ->name('catalog.products.barcode');
+        // A new draft copied from this one (D66).
+        Route::post('catalog/products/{product}/duplicate', [ProductController::class, 'duplicate'])
+            ->name('catalog.products.duplicate');
 
         /*
          * Trash (urgent product-management fix). Reversible until Permanent
