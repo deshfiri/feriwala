@@ -1,7 +1,8 @@
 import { Form } from '@inertiajs/react';
 import { Pencil } from 'lucide-react';
-import { useState } from 'react';
+import { useState, type ReactNode } from 'react';
 import ManagedSupplierController from '@/actions/App/Http/Controllers/Admin/ManagedSupplierController';
+import CountryText from '@/components/country-text';
 import FormField from '@/components/forms/form-field';
 import PasswordGeneratorField from '@/components/forms/password-generator-field';
 import ReasonTextarea from '@/components/forms/reason-textarea';
@@ -88,7 +89,7 @@ export type AuditRow = {
     created_at: string;
 };
 
-function Detail({ label, value }: { label: string; value: string | null }) {
+function Detail({ label, value }: { label: string; value: ReactNode }) {
     return (
         <div>
             <dt className="text-muted-foreground text-xs">{label}</dt>
@@ -177,7 +178,10 @@ export function ProfileSection({
                         label={f('business_type')}
                         value={supplier.business_type_label}
                     />
-                    <Detail label={f('country')} value={supplier.country} />
+                    <Detail
+                        label={f('country')}
+                        value={<CountryText country={supplier.country} />}
+                    />
                     <Detail
                         label={f('business_registration_number')}
                         value={supplier.business_registration_number}

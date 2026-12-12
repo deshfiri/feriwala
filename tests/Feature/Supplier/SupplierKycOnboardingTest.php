@@ -113,7 +113,8 @@ it('waits for approval once every document is verified, and only then may be act
         ->and($fresh->kyc_verified_at)->not->toBeNull();
     Notification::assertSentTo($supplier, SupplierKycVerified::class);
 
-    $this->actingAs($this->admin, 'web')->get(route('admin.suppliers.show', $supplier))
+    // The review page shows each document's standing after the decision.
+    $this->actingAs($this->admin, 'web')->get(route('admin.suppliers.kyc.review', $supplier))
         ->assertInertia(fn (Assert $page) => $page
             ->where('supplier.status', 'awaiting_approval')
             ->where('documents.0.status', 'verified')

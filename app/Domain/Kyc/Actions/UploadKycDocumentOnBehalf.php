@@ -211,11 +211,22 @@ class UploadKycDocumentOnBehalf
      */
     protected function storeValueForPartner(KycSubmission $submission, User $actor, string $target, string $value, string $reason, int $accountId): void
     {
-        [, $requirement, $slot] = $this->parseTarget($target);
+        [$kind, $requirement, $slot] = $this->parseTarget($target);
 
         try {
-            $this->evidence->value(new PartnerKycRound($submission, $this->partnerStore), $requirement, $slot, $value);
-        } catch (KycEvidenceRefused $refused) {
+            if ($kind === 'type') {
+                // A number on the flat list (a TIN), kept as the applicant's own would be.
+                $type = KycDocumentType::query()->where('key', $requirement)->forAccounts()->active()->first();
+
+                if ($type === null) {
+                    throw new InvalidArgumentException(__('kyc.batch.refused.unknown_slot'));
+                }
+
+                $submission->fields()->updateOrCreate(['kyc_document_type_id' => $type->id], ['value' => $value]);
+            } else {
+                $this->evidence->value(new PartnerKycRound($submission, $this->partnerStore), $requirement, $slot, $value);
+            }
+        } catch (KycEvidenceRefused|InvalidArgumentException $refused) {
             throw new KycUploadRefused($target, $refused->getMessage());
         }
 
@@ -227,11 +238,21 @@ class UploadKycDocumentOnBehalf
      */
     protected function storeValueForSupplier(SupplierKycSubmission $submission, User $actor, string $target, string $value, string $reason): void
     {
-        [, $requirement, $slot] = $this->parseTarget($target);
+        [$kind, $requirement, $slot] = $this->parseTarget($target);
 
         try {
-            $this->evidence->value(new SupplierKycRound($submission, $this->supplierStore), $requirement, $slot, $value);
-        } catch (KycEvidenceRefused $refused) {
+            if ($kind === 'type') {
+                $rule = $submission->requirements()->where('key', $requirement)->first();
+
+                if ($rule === null || ! $rule->requires_value) {
+                    throw new InvalidArgumentException(__('kyc.batch.refused.unknown_slot'));
+                }
+
+                $submission->fields()->updateOrCreate(['key' => $rule->key], ['value' => $value]);
+            } else {
+                $this->evidence->value(new SupplierKycRound($submission, $this->supplierStore), $requirement, $slot, $value);
+            }
+        } catch (KycEvidenceRefused|InvalidArgumentException $refused) {
             throw new KycUploadRefused($target, $refused->getMessage());
         }
 
@@ -419,12 +440,13 @@ class UploadKycDocumentOnBehalf
                 ? $submission->documents()->with('documentType:id,key')->get()->map(fn ($document) => $document->documentType?->key)->filter()->all()
                 : $submission->documents()->pluck('document_type')->all();
 
+            // Everything the flat list asks for: a file, a typed value (a TIN), or both.
             return $submission->requirements()
-                ->where('requires_file', true)
+                ->whereAny(['requires_file', 'requires_value'], '=', true)
                 ->get()
                 ->map(fn ($requirement) => [
                     'value' => 'type:'.$requirement->key,
-                    'kind' => 'file',
+                    'kind' => $requirement->requires_file ? 'file' : 'value',
                     'option' => $requirement->name,
                     'label' => $requirement->name,
                     'group' => null,
