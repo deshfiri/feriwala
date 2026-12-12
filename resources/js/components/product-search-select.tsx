@@ -1,4 +1,4 @@
-import { Search, X } from 'lucide-react';
+import { Package, Search, X } from 'lucide-react';
 import { useEffect, useId, useRef, useState } from 'react';
 import type { KeyboardEvent } from 'react';
 import MoneyAmount from '@/components/money-amount';
@@ -7,7 +7,15 @@ import { useTranslation } from '@/hooks/use-translation';
 import type { Money } from '@/lib/money';
 import { cn } from '@/lib/utils';
 
-export type ProductOption = { sku: string; label: string; price: Money };
+export type ProductOption = {
+    sku: string;
+    label: string;
+    price: Money;
+    /** The product's (or its variation's) photo, when it has one. */
+    image?: string | null;
+    /** Units left to sell, as the storefront's inventory answers; null when unknown. */
+    stock?: number | null;
+};
 
 /**
  * A product picker you can type into.
@@ -162,7 +170,7 @@ export default function ProductSearchSelect({
                 <ul
                     id={listId}
                     role="listbox"
-                    className="bg-popover text-popover-foreground absolute z-50 mt-1 max-h-60 w-full overflow-y-auto rounded-md border shadow-md"
+                    className="bg-popover text-popover-foreground absolute z-50 mt-1 max-h-80 w-full overflow-y-auto rounded-md border shadow-md"
                 >
                     {results.length === 0 ? (
                         <li className="text-muted-foreground px-3 py-2 text-sm">
@@ -186,12 +194,38 @@ export default function ProductSearchSelect({
                                     index === active && 'bg-accent',
                                 )}
                             >
-                                <span className="min-w-0">
+                                <ProductThumb
+                                    src={option.image ?? null}
+                                    label={option.label}
+                                />
+                                <span className="min-w-0 flex-1">
                                     <span className="block truncate">
                                         {option.label}
                                     </span>
                                     <span className="text-muted-foreground text-xs">
                                         {option.sku}
+                                        {typeof option.stock === 'number' && (
+                                            <>
+                                                {' · '}
+                                                <span
+                                                    className={cn(
+                                                        option.stock <= 0 &&
+                                                            'text-destructive',
+                                                    )}
+                                                >
+                                                    {option.stock > 0
+                                                        ? t(
+                                                              'store_orders.create.in_stock',
+                                                              {
+                                                                  count: option.stock,
+                                                              },
+                                                          )
+                                                        : t(
+                                                              'store_orders.create.out_of_stock',
+                                                          )}
+                                                </span>
+                                            </>
+                                        )}
                                     </span>
                                 </span>
                                 <MoneyAmount amount={option.price} />
@@ -201,5 +235,39 @@ export default function ProductSearchSelect({
                 </ul>
             )}
         </div>
+    );
+}
+
+/** A product's small photo, or a quiet placeholder when it has none. */
+export function ProductThumb({
+    src,
+    label,
+    className,
+}: {
+    src: string | null;
+    label: string;
+    className?: string;
+}) {
+    return src ? (
+        <img
+            src={src}
+            alt=""
+            title={label}
+            loading="lazy"
+            className={cn(
+                'bg-muted size-10 shrink-0 rounded-md border object-cover',
+                className,
+            )}
+        />
+    ) : (
+        <span
+            aria-hidden="true"
+            className={cn(
+                'bg-muted text-muted-foreground flex size-10 shrink-0 items-center justify-center rounded-md border',
+                className,
+            )}
+        >
+            <Package className="size-4" />
+        </span>
     );
 }

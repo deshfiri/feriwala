@@ -52,6 +52,13 @@ readonly class WebsiteOrderSubmission
         public ?ClientSignals $client = null,
         /** Taken by the Partner for their customer, not by the customer on the storefront. */
         public bool $isManual = false,
+        /**
+         * How long the customer has to pay an online order the Partner took for
+         * them (D68), in minutes, within the online reservation bounds; null
+         * for the platform's own window. The customer pays from a link, not at
+         * a checkout they are sitting at, so the Partner sets the time.
+         */
+        public ?int $paymentWindowMinutes = null,
     ) {}
 
     public function isCashOnDelivery(): bool

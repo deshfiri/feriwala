@@ -107,6 +107,13 @@ return [
             'body' => 'Your order :order has been cancelled. If you paid for it, your refund is on its way.',
             'sms' => ':shop: your order :order was cancelled.',
         ],
+        'payment_link' => [
+            'subject' => 'Pay for your order :order',
+            'body' => ':shop has taken your order :order. The total is :amount. Pay securely online with the button below.',
+            'button' => 'Pay :amount now',
+            'deadline' => 'Please pay by :deadline. After that the order is cancelled.',
+            'sms' => ':shop: pay :amount for order :order by :deadline: :url',
+        ],
     ],
 
     /*
@@ -135,6 +142,7 @@ return [
             'order_dispatched' => 'On its way',
             'order_delivered' => 'Delivered',
             'order_cancelled' => 'Order cancelled',
+            'payment_link' => 'Payment requested',
         ],
     ],
 ];

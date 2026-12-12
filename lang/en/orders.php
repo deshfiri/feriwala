@@ -207,8 +207,6 @@ return [
     // Every order the business has, from every source, in one list (D29).
     'unified' => [
         'list_sections' => [
-            'label' => 'Order sections',
-            'all' => 'All orders',
             'store' => 'Storefront orders',
             'wholesale' => 'Wholesale orders',
             'store_description' => 'Orders your customers placed on your stores. Their invoices and labels carry your shop\'s brand, powered by Banij.',
@@ -219,6 +217,10 @@ return [
         'search' => 'Search by order number, customer or phone',
         'empty' => 'No orders yet',
         'empty_help' => 'Orders from your websites and connected stores appear here as they arrive.',
+        'search_wholesale' => 'Search by order number',
+        'empty_wholesale' => 'No wholesale orders yet',
+        'empty_wholesale_help' => 'Orders you place from the wholesale catalogue appear here.',
+        'buy_wholesale' => 'Buy wholesale',
         'empty_filtered' => 'No orders match these filters.',
         'export' => 'Export CSV',
         'all_sources' => 'All sources',

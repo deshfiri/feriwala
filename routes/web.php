@@ -156,6 +156,7 @@ use App\Http\Controllers\Erp\KycDocumentController;
 use App\Http\Controllers\Erp\KycEvidenceController;
 use App\Http\Controllers\Erp\MobileVerificationController;
 use App\Http\Controllers\Erp\MyProductWebsiteController;
+use App\Http\Controllers\Erp\NewStoreOrderController as ErpNewStoreOrderController;
 use App\Http\Controllers\Erp\NotificationController;
 use App\Http\Controllers\Erp\OnboardingApplicationController;
 use App\Http\Controllers\Erp\OnboardingController;
@@ -167,6 +168,7 @@ use App\Http\Controllers\Erp\ReferralController;
 use App\Http\Controllers\Erp\StaffInvitationController;
 use App\Http\Controllers\Erp\StoreOrderController as ErpStoreOrderController;
 use App\Http\Controllers\Erp\StoreOrderLabelController;
+use App\Http\Controllers\Erp\StoreOrderPaymentLinkController as ErpStoreOrderPaymentLinkController;
 use App\Http\Controllers\Erp\SupportTicketController as PartnerSupportTicketController;
 use App\Http\Controllers\Erp\WalletController;
 use App\Http\Controllers\Erp\WalletTopUpController;
@@ -808,7 +810,12 @@ Route::middleware(['auth', 'business.activated'])->group(function () {
         Route::get('store-orders/products', [ErpStoreOrderController::class, 'products'])->name('store-orders.products');
         Route::post('store-orders/quote', [ErpStoreOrderController::class, 'quote'])->name('store-orders.quote');
         Route::post('store-orders', [ErpStoreOrderController::class, 'store'])->name('store-orders.store');
+        // The New order page (D68): earlier customers to reuse, and an earlier order to repeat.
+        Route::get('store-orders/create', [ErpNewStoreOrderController::class, 'create'])->name('store-orders.create');
+        Route::get('store-orders/customers', [ErpNewStoreOrderController::class, 'customers'])->name('store-orders.customers');
         Route::get('store-orders/{order}', [ErpStoreOrderController::class, 'show'])->name('store-orders.show');
+        // An online order's payment link: a fresh one to copy, or sent again to the customer (D68).
+        Route::post('store-orders/{order}/payment-link', ErpStoreOrderPaymentLinkController::class)->middleware('throttle:30,1')->name('store-orders.payment-link');
         // The printable label for a parcel of the Partner's own order; self-scoped in the query.
         Route::get('store-orders/{order}/shipments/{shipment}/label', [StoreOrderLabelController::class, 'show'])->name('store-orders.shipments.label');
         Route::post('store-orders/{order}/confirmation', [ErpStoreOrderController::class, 'confirm'])->name('store-orders.confirm');

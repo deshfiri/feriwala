@@ -15,6 +15,8 @@ use App\Domain\Order\Queries\CreatableStorefronts;
 use App\Domain\Order\Queries\OrderTimeline;
 use App\Domain\Order\Queries\PartnerOrderEditor;
 use App\Domain\Order\Queries\PartnerOrderQuickView;
+use App\Domain\Package\Entitlements;
+use App\Domain\Package\Enums\PackageFeature;
 use App\Domain\Risk\Queries\CustomerSuccessRates;
 use App\Domain\Risk\RiskSettings;
 use App\Domain\Website\Models\Website;
@@ -28,7 +30,9 @@ use Inertia\Response;
 use Symfony\Component\HttpFoundation\StreamedResponse;
 
 /**
- * The business's orders, from every source, in one place (D29).
+ * The business's orders, from every source (D29), as two separate lists
+ * (D68): storefront orders (its websites and connected stores) and its own
+ * wholesale orders.
  *
  * Read-only, and the reader needs `order:view` in their own account. Every
  * query starts from that account; an order of another business is not found.
@@ -49,10 +53,22 @@ class OrderController extends Controller
         protected CreatableStorefronts $creatable,
     ) {}
 
-    public function index(Request $request, CustomerSuccessRates $successRates, RiskSettings $risk): Response
+    /**
+     * Storefront orders and wholesale orders are two separate lists (D68): the
+     * page always shows one of them, never both mixed. Without a section, the
+     * list a source belongs to, else storefront orders — unless the business
+     * has only ever placed wholesale orders.
+     */
+    public function index(Request $request, CustomerSuccessRates $successRates, RiskSettings $risk, Entitlements $entitlements): Response
     {
         $account = $this->readerAccount($request);
         $filters = $this->filters($request);
+        $filters['section'] ??= $this->defaultSection($account, $filters['source']);
+
+        // A source from the other list is not this list's.
+        if ($filters['source'] !== null && ! in_array($filters['source'], BusinessOrderIndex::SECTIONS[$filters['section']], true)) {
+            $filters['source'] = null;
+        }
         $orders = $this->orders->paginate($account, $filters, self::PER_PAGE);
 
         // Each storefront order's customer, as the couriers last rated them (D47),
@@ -71,8 +87,6 @@ class OrderController extends Controller
         return Inertia::render('orders/index', [
             'orders' => $orders,
             'filters' => $filters,
-            // Store orders and wholesale orders, each its own section of the list.
-            'section_counts' => $this->orders->sectionCounts($account, $filters),
             'options' => [
                 ...$this->orders->options($account),
                 'sources' => array_map(fn (string $source) => [
@@ -80,10 +94,37 @@ class OrderController extends Controller
                     'label' => __('orders.unified.sources.'.$source),
                 ], BusinessOrderIndex::SOURCES),
             ],
-            // The "New order" popup: only the storefronts this person may take an order on.
+            // The "New order" page: only the storefronts this person may take an order on.
             'creatable_storefronts' => $request->user() instanceof User ? $this->creatable->for($request->user(), $account->id) : [],
-            'create_urls' => $this->creatable->urls(),
+            'create_urls' => [
+                ...$this->creatable->urls(),
+                // Buying wholesale, for a business whose package allows it.
+                'wholesale' => $account->canTransact() && $entitlements->allows($account, PackageFeature::WholesaleEnabled)
+                    ? route('catalog.wholesale.index')
+                    : null,
+            ],
         ]);
+    }
+
+    /**
+     * The list to open when none was asked for.
+     *
+     * @return 'store'|'wholesale'
+     */
+    protected function defaultSection(BusinessAccount $account, ?string $source): string
+    {
+        foreach (BusinessOrderIndex::SECTIONS as $section => $sources) {
+            if ($source !== null && in_array($source, $sources, true)) {
+                return $section;
+            }
+        }
+
+        $counts = $this->orders->sectionCounts($account, [
+            'search' => null, 'source' => null, 'store' => null, 'status' => null, 'payment' => null,
+            'from' => null, 'to' => null, 'sort' => 'placed_at', 'direction' => 'desc', 'section' => null,
+        ]);
+
+        return $counts['store'] === 0 && $counts['wholesale'] > 0 ? 'wholesale' : 'store';
     }
 
     /**
