@@ -6,11 +6,15 @@ use App\Concerns\ResolvesBusinessAccount;
 use App\Domain\Account\Enums\AddressType;
 use App\Domain\Account\Models\UserAddress;
 use App\Domain\Address\Enums\AddressOwnerType;
+use App\Domain\Address\Enums\ClientAddressType;
 use App\Domain\Address\Models\SharedAddress;
 use App\Domain\Address\Queries\SharedAddressesForOwner;
 use App\Domain\Catalog\Enums\SalesChannel;
+use App\Domain\Catalog\Models\Product;
 use App\Domain\Catalog\Models\ProductAttributeValue;
+use App\Domain\Catalog\Models\ProductMedia;
 use App\Domain\Catalog\ProductEligibility;
+use App\Domain\Catalog\ProductMediaStore;
 use App\Domain\Order\Actions\PlaceWholesaleOrder;
 use App\Domain\Order\Enums\IntendedResaleChannel;
 use App\Domain\Wallet\WalletPaymentMethod;
@@ -26,8 +30,11 @@ use App\Domain\Wholesale\Queries\PriceCheckout;
 use App\Http\Controllers\Controller;
 use App\Integrations\Payment\PaymentGatewayManager;
 use App\Models\User;
+use App\Support\Localization\InternationalMobile;
+use Illuminate\Database\Eloquent\Collection as EloquentCollection;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Gate;
 use Illuminate\Validation\ValidationException;
 use Inertia\Inertia;
 use Inertia\Response;
@@ -82,6 +89,10 @@ class WholesaleCheckoutController extends Controller
         $standing = $wallet['sufficient'] ? [...$methods, WalletPaymentMethod::NAME] : $methods;
         $book = $this->addressBook($account->id, $quote->billingAddress, $addresses, $useAddress);
 
+        // Each line's photo, read in one query for the whole cart.
+        (new EloquentCollection(array_map(fn (CartLineQuote $line) => $line->item->product, $quote->cart->lines)))
+            ->load(['media' => fn ($media) => $media->where('type', ProductMedia::TYPE_IMAGE)->orderBy('position')]);
+
         return Inertia::render('wholesale/checkout', [
             'checkout' => [
                 'fingerprint' => $fingerprint,
@@ -113,6 +124,12 @@ class WholesaleCheckoutController extends Controller
                 ],
                 'address_book' => $book['rows'],
                 'selected_address_id' => $book['selected'],
+                // Adding an address without leaving checkout: the address book's own form.
+                'new_address' => [
+                    'can_create' => Gate::forUser($this->person($request))->allows('create', SharedAddress::class),
+                    'types' => array_map(fn (ClientAddressType $type) => $type->value, ClientAddressType::cases()),
+                    'dialling_codes' => app(InternationalMobile::class)->options(),
+                ],
                 'ready_to_confirm' => $quote->isReadyToConfirm(),
                 // An order from this cart already waiting for payment (P4-9).
                 'pending_order' => $pending === null ? null : [
@@ -375,9 +392,21 @@ class WholesaleCheckoutController extends Controller
                 ->pluck('value')
                 ->implode(' / '),
             'quantity' => $item->quantity,
+            'image' => $this->photo($item->product, $variant?->id),
             'unit_price' => $line->unitPrice?->jsonSerialize(),
             'line_total' => $line->lineTotal?->jsonSerialize(),
         ];
+    }
+
+    /**
+     * The variation's own photo, else the product's first.
+     */
+    protected function photo(Product $product, ?int $variantId): ?string
+    {
+        $media = ($variantId === null ? null : $product->media->firstWhere('product_variant_id', $variantId))
+            ?? $product->media->first();
+
+        return $media instanceof ProductMedia ? app(ProductMediaStore::class)->url($media->path, $media->disk) : null;
     }
 
     protected function person(Request $request): User

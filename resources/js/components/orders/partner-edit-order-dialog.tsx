@@ -266,34 +266,39 @@ export default function PartnerEditOrderDialog({
 
                         <div className="min-h-0 flex-1 space-y-6 overflow-y-auto p-4 sm:p-6">
                             <SectionTabPanel tab="customer" active={tab}>
-                                <div className="grid gap-4 sm:grid-cols-2">
-                                    {customerText('name')}
-                                    {customerText('email')}
-                                    <OrderPhoneField
-                                        id="partner-customer-mobile"
-                                        label={t('orders.amend.mobile')}
-                                        value={customer.mobile ?? null}
-                                        codes={codes}
-                                        disabled={form.processing}
-                                        error={errors['customer.mobile']}
-                                        onChange={(value) =>
-                                            setCustomer({
-                                                ...customer,
-                                                mobile: value,
-                                            })
-                                        }
-                                    />
-                                    {Object.keys(customer)
-                                        .filter(
-                                            (field) =>
-                                                ![
-                                                    'name',
-                                                    'email',
-                                                    'mobile',
-                                                ].includes(field),
-                                        )
-                                        .map((field) => customerText(field))}
-                                </div>
+                                {/* An order kept without customer details (a wholesale order) edits only its note. */}
+                                {editor.form.customer && (
+                                    <div className="grid gap-4 sm:grid-cols-2">
+                                        {customerText('name')}
+                                        {customerText('email')}
+                                        <OrderPhoneField
+                                            id="partner-customer-mobile"
+                                            label={t('orders.amend.mobile')}
+                                            value={customer.mobile ?? null}
+                                            codes={codes}
+                                            disabled={form.processing}
+                                            error={errors['customer.mobile']}
+                                            onChange={(value) =>
+                                                setCustomer({
+                                                    ...customer,
+                                                    mobile: value,
+                                                })
+                                            }
+                                        />
+                                        {Object.keys(customer)
+                                            .filter(
+                                                (field) =>
+                                                    ![
+                                                        'name',
+                                                        'email',
+                                                        'mobile',
+                                                    ].includes(field),
+                                            )
+                                            .map((field) =>
+                                                customerText(field),
+                                            )}
+                                    </div>
+                                )}
                                 <div className="grid gap-1.5">
                                     <Label htmlFor="partner-edit-note">
                                         {t('orders.revision.customer_note')}

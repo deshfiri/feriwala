@@ -192,75 +192,79 @@ export default function AreaPicker({
         };
     }, [district, areasUrl]);
 
+    // Side by side only when the picker itself has room (a narrow form column
+    // or a dialog on a phone stacks them), not merely when the screen does.
     return (
-        <div className="grid gap-4 sm:grid-cols-2">
-            <div className="grid content-start gap-2">
-                <Label htmlFor={`${idPrefix}-district`}>
-                    {t('address.fields.district')}
-                </Label>
-                <SearchSelect
-                    id={`${idPrefix}-district`}
-                    value={district}
-                    loading={districts === null}
-                    options={(districts ?? []).map((one) => ({
-                        id: one.id,
-                        label: named(one.name),
-                        words: [one.name.en, one.name.bn, ...one.aliases],
-                    }))}
-                    onSelect={(option) => {
-                        if (option.id !== district) {
-                            start.current = null;
-                            setDistrict(option.id);
-                            setAreas(null);
-                            setArea('');
-                            onPick?.('');
-                        }
-                    }}
-                />
-            </div>
-
-            <div className="grid content-start gap-2">
-                <Label htmlFor={`${idPrefix}-area`}>
-                    {t('address.fields.area')}
-                </Label>
-                <SearchSelect
-                    id={`${idPrefix}-area`}
-                    value={area}
-                    disabled={district === ''}
-                    loading={areas === null}
-                    invalid={error !== undefined}
-                    placeholder={
-                        district === ''
-                            ? t('address.select.district_first')
-                            : undefined
-                    }
-                    options={(areas ?? []).map((one) => ({
-                        id: one.id,
-                        label: named(one.name),
-                        words: [one.name.en, one.name.bn, ...one.aliases],
-                    }))}
-                    onSelect={(option) => {
-                        if (option.id !== area) {
-                            // Another area: its own postcode, not one saved for the last.
-                            setOwnPostcode(null);
-                        }
-
-                        setArea(option.id);
-                        onPick?.(option.id);
-                    }}
-                />
-                <input type="hidden" name={name} value={area} />
-                <InputError message={error} />
-                {keepsPostcode && postcodeError && (
-                    <InputError message={postcodeError} />
-                )}
-                {postcodeName !== undefined && (
-                    <input
-                        type="hidden"
-                        name={postcodeName}
-                        value={area !== '' && chosen ? currentPostcode : ''}
+        <div className="@container">
+            <div className="grid gap-4 @lg:grid-cols-2">
+                <div className="grid min-w-0 content-start gap-2">
+                    <Label htmlFor={`${idPrefix}-district`}>
+                        {t('address.fields.district')}
+                    </Label>
+                    <SearchSelect
+                        id={`${idPrefix}-district`}
+                        value={district}
+                        loading={districts === null}
+                        options={(districts ?? []).map((one) => ({
+                            id: one.id,
+                            label: named(one.name),
+                            words: [one.name.en, one.name.bn, ...one.aliases],
+                        }))}
+                        onSelect={(option) => {
+                            if (option.id !== district) {
+                                start.current = null;
+                                setDistrict(option.id);
+                                setAreas(null);
+                                setArea('');
+                                onPick?.('');
+                            }
+                        }}
                     />
-                )}
+                </div>
+
+                <div className="grid min-w-0 content-start gap-2">
+                    <Label htmlFor={`${idPrefix}-area`}>
+                        {t('address.fields.area')}
+                    </Label>
+                    <SearchSelect
+                        id={`${idPrefix}-area`}
+                        value={area}
+                        disabled={district === ''}
+                        loading={areas === null}
+                        invalid={error !== undefined}
+                        placeholder={
+                            district === ''
+                                ? t('address.select.district_first')
+                                : undefined
+                        }
+                        options={(areas ?? []).map((one) => ({
+                            id: one.id,
+                            label: named(one.name),
+                            words: [one.name.en, one.name.bn, ...one.aliases],
+                        }))}
+                        onSelect={(option) => {
+                            if (option.id !== area) {
+                                // Another area: its own postcode, not one saved for the last.
+                                setOwnPostcode(null);
+                            }
+
+                            setArea(option.id);
+                            onPick?.(option.id);
+                        }}
+                    />
+                    <input type="hidden" name={name} value={area} />
+                    <InputError message={error} />
+                    {keepsPostcode && postcodeError && (
+                        <InputError message={postcodeError} />
+                    )}
+                    {postcodeName !== undefined && (
+                        <input
+                            type="hidden"
+                            name={postcodeName}
+                            value={area !== '' && chosen ? currentPostcode : ''}
+                        />
+                    )}
+                </div>
             </div>
         </div>
     );

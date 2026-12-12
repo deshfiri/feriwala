@@ -164,11 +164,29 @@ describe('the account\'s own invoices', function () {
             ->get(route('subscription.invoices.index'))
             ->assertOk()
             ->assertInertia(fn (Assert $page) => $page
-                ->component('settings/invoices')
+                ->component('finance/invoices')
                 ->has('invoices.data', 1)
                 ->where('invoices.data.0.is_paid', false)
                 ->has('invoices.data.0.number'),
             );
+    });
+
+    it('lives under Finance, and the old Settings address still leads there', function () {
+        invoiceTestPayment($this->account, 'renewal:one');
+        $invoice = Invoice::query()->firstOrFail();
+
+        expect(route('subscription.invoices.index', absolute: false))->toBe('/invoices');
+
+        $this->actingAs($this->account->owner)
+            ->get('/settings/invoices')
+            ->assertRedirect('/invoices')
+            ->assertStatus(301);
+        $this->actingAs($this->account->owner)
+            ->get('/settings/invoices/'.$invoice->public_id)
+            ->assertRedirect('/invoices/'.$invoice->public_id);
+        $this->actingAs($this->account->owner)
+            ->get('/settings/receipts')
+            ->assertRedirect('/receipts');
     });
 
     it('shows one in full, itemised', function () {
@@ -179,7 +197,7 @@ describe('the account\'s own invoices', function () {
             ->get(route('subscription.invoices.show', $invoice->public_id))
             ->assertOk()
             ->assertInertia(fn (Assert $page) => $page
-                ->component('settings/invoice')
+                ->component('finance/invoice')
                 ->has('invoice.lines', 3)
                 ->where('invoice.subtotal.amount', '4000.00'),
             );

@@ -217,7 +217,7 @@ describe('reaching it', function () {
             ->get(route('subscription.invoices.index'))
             ->assertOk()
             ->assertInertia(fn (Assert $page) => $page
-                ->component('settings/invoices')
+                ->component('finance/invoices')
                 ->has('invoices.data', 1)
                 ->where('invoices.data.0.is_paid', false),
             );

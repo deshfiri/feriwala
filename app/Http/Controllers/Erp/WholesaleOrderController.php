@@ -11,13 +11,17 @@ use App\Domain\Order\Actions\ChangeOrderPaymentMethod;
 use App\Domain\Order\Actions\InitiateOrderPayment;
 use App\Domain\Order\Actions\PayOrderFromWallet;
 use App\Domain\Order\Actions\PlaceWholesaleOrder;
+use App\Domain\Order\Actions\ReviseOrderDetails;
 use App\Domain\Order\Enums\IntendedResaleChannel;
 use App\Domain\Order\Enums\OrderStatus;
 use App\Domain\Order\Enums\UnpaidOrderCancellation;
 use App\Domain\Order\Exceptions\OrderRefused;
 use App\Domain\Order\Models\Order;
+use App\Domain\Order\Queries\PartnerOrderEditor;
+use App\Domain\Order\Queries\StoreOrderTimeline;
 use App\Domain\Order\Queries\WholesaleOrderTracking;
 use App\Domain\Wallet\WalletPaymentMethod;
+use App\Http\Controllers\Concerns\RevisesOrderDetailsForAccount;
 use App\Http\Controllers\Controller;
 use App\Integrations\Payment\Exceptions\GatewayUnavailable;
 use App\Integrations\Payment\GatewayNavigation;
@@ -50,6 +54,7 @@ use Symfony\Component\HttpFoundation\Response as SymfonyResponse;
 class WholesaleOrderController extends Controller
 {
     use ResolvesBusinessAccount;
+    use RevisesOrderDetailsForAccount;
 
     public function __construct(
         protected WholesaleOrderTracking $tracking,
@@ -72,12 +77,16 @@ class WholesaleOrderController extends Controller
         ]);
     }
 
-    public function show(Request $request, string $order): Response
+    public function show(Request $request, string $order, StoreOrderTimeline $timeline, PartnerOrderEditor $editor): Response
     {
         $record = $this->orderFor($request, $order);
 
         return Inertia::render('wholesale/orders/show', [
             'order' => $this->tracking->detail($record),
+            // The same step-by-step progress a storefront order's page shows.
+            'timeline' => ['next_action' => null] + $timeline->forPartner($record),
+            // Correcting where it goes and the note until packing starts, as on a storefront order.
+            'editor' => $editor->for($record, $this->mayRevise($request, $record), route('wholesale.orders.details', $record->public_id)),
             // What the buyer can switch to while the order still waits for payment.
             'payment_methods' => $this->canPay($record) ? $this->methodsFor($record) : [],
             'can' => [
@@ -299,6 +308,25 @@ class WholesaleOrderController extends Controller
             && in_array($payment->status, [PaymentStatus::Draft, PaymentStatus::Initiated], true)
             && $payment->expires_at !== null
             && $payment->expires_at->isFuture();
+    }
+
+    /**
+     * Correct the order's addresses or note before it is packed (D38, D68):
+     * never its items or what it costs.
+     */
+    public function revise(Request $request, string $order, ReviseOrderDetails $revise): RedirectResponse
+    {
+        $record = $this->orderFor($request, $order);
+
+        abort_unless($this->mayRevise($request, $record), 403);
+
+        return $this->reviseDetailsForAccount($request, $record, $revise);
+    }
+
+    /** Whoever may cancel the account's wholesale orders may correct their details. */
+    protected function mayRevise(Request $request, Order $order): bool
+    {
+        return $this->person($request)->can('cancel', $order);
     }
 
     protected function canCancel(Request $request, Order $order): bool

@@ -156,9 +156,9 @@ export default function DashboardFilterBar({
                     className="space-y-1 text-sm sm:text-right"
                     data-test="dashboard-period"
                 >
-                    <p className="text-foreground inline-flex items-center gap-2 text-base font-semibold">
+                    <p className="text-foreground inline-flex items-center gap-1.5 text-sm font-medium">
                         <CalendarDays
-                            className="text-muted-foreground size-4"
+                            className="text-muted-foreground size-3.5"
                             aria-hidden
                         />
                         {filters.from ? (

@@ -82,6 +82,8 @@ export type WholesaleOrderLine = {
     sku: string;
     variant: string | null;
     quantity: number;
+    /** The variation's photo, else the product's first; null without one. */
+    image?: string | null;
     unit_price: Money;
     subtotal: Money;
     discount: Money;

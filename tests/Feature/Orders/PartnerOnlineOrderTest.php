@@ -3,9 +3,11 @@
 use App\Domain\Billing\Enums\FeeType;
 use App\Domain\Billing\Enums\PaymentStatus;
 use App\Domain\Billing\Models\PaymentLinkToken;
+use App\Domain\Catalog\Models\ProductMedia;
 use App\Domain\Inventory\Enums\StockReservationStatus;
 use App\Domain\Inventory\Models\StockReservation;
 use App\Domain\Inventory\Models\Warehouse;
+use App\Domain\Notification\Website\SendWebsiteOrderNotification;
 use App\Domain\Order\Actions\ExpireUnpaidOrders;
 use App\Domain\Order\Enums\OrderSource;
 use App\Domain\Order\Enums\OrderStatus;
@@ -23,6 +25,7 @@ use App\Support\Money\Currency;
 use App\Support\Money\Money;
 use Carbon\CarbonImmutable;
 use Database\Seeders\RolesAndPermissionsSeeder;
+use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Notifications\AnonymousNotifiable;
 use Illuminate\Support\Facades\Notification;
@@ -130,7 +133,10 @@ describe('an order to be paid online', function () {
             ->and($link->expires_at->equalTo($payment->expires_at))->toBeTrue();
 
         Notification::assertSentOnDemand(OrderPaymentRequest::class, function (OrderPaymentRequest $message, array $channels, AnonymousNotifiable $to) {
-            return $message->channels === ['mail', 'sms']
+            // Queued after commit: placing the order never waits on mail or SMS.
+            return $message instanceof ShouldQueue
+                && $message->afterCommit === true
+                && $message->channels === ['mail', 'sms']
                 && str_starts_with($message->url, rtrim((string) config('app.url'), '/').'/pay/')
                 && $message->shop === 'Alpha shop'
                 && $to->routes['mail'] === 'ayesha@example.com'
@@ -342,5 +348,59 @@ describe('the New order page', function () {
             ->assertJsonPath('data.0.sku', $this->selection->product->sku)
             ->assertJsonPath('data.0.stock', 20)
             ->assertJsonPath('data.0.image', null);
+    });
+});
+
+/*
+ * The customer's email in the storefront's own look: its colour and logo, the
+ * order number, and each product with its photo — compact.
+ */
+describe('the storefront order email', function () {
+    it('lists each product with its photo, the order number and the date', function () {
+        ProductMedia::create([
+            'product_id' => $this->selection->product_id,
+            'type' => 'image',
+            'disk' => 'public',
+            'path' => 'catalog/products/demo/1.png',
+            'mime_type' => 'image/png',
+            'size_bytes' => 100,
+            'position' => 1,
+        ]);
+        $order = partnerOnlineOrder();
+
+        $summary = SendWebsiteOrderNotification::summaryOf($order);
+
+        expect($summary['reference'])->toBe((string) ($order->storefront_order_reference ?? $order->reference))
+            ->and($summary['placed_on'])->not->toBe('')
+            ->and($summary['lines'][0]['image'])->toContain('catalog/products/demo/1.png');
+    });
+
+    it('draws the shop\'s colour, logo, order number and the product photo, and nothing of Banij', function () {
+        $html = view('mail.storefront', [
+            'brand' => ['name' => 'Alpha shop', 'logo_url' => 'https://alpha.example/logo.png', 'color' => '#7c3aed', 'address' => 'Dhaka', 'phone' => '01712345678', 'email' => null, 'home_url' => 'https://alpha.example'],
+            'badge' => ['label' => 'Order confirmed', 'tone' => 'success'],
+            'greeting' => 'Thank you, Ayesha',
+            'introLines' => ['Your order is confirmed.'],
+            'outroLines' => [],
+            'salutation' => null,
+            'code' => null,
+            'lang' => 'en',
+            'summary' => [
+                'reference' => 'SF-1001',
+                'placed_on' => '12 Dec 2026',
+                'lines' => [['name' => 'Cotton Panjabi', 'variant' => 'Navy / L', 'quantity' => 2, 'total' => '৳2,980.00', 'image' => 'https://cdn.example/panjabi.png']],
+                'totals' => [['label' => 'subtotal', 'value' => '৳2,980.00', 'grand' => false], ['label' => 'total', 'value' => '৳3,100.00', 'grand' => true]],
+                'address' => ['House 4, Road 2', 'Mirpur, Dhaka'],
+                'payment' => 'cod',
+            ],
+        ])->render();
+
+        expect($html)->toContain('#7c3aed')
+            ->toContain('https://alpha.example/logo.png')
+            ->toContain('Order SF-1001')
+            ->toContain('https://cdn.example/panjabi.png')
+            ->toContain('৳3,100.00')
+            ->not->toContain('Banij')
+            ->and(substr_count($html, 'max-width:520px'))->toBe(1);
     });
 });

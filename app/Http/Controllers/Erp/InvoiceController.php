@@ -53,7 +53,7 @@ class InvoiceController extends Controller
             ->paginate(self::PER_PAGE)
             ->withQueryString();
 
-        return Inertia::render('settings/invoices', [
+        return Inertia::render('finance/invoices', [
             'invoices' => [
                 'data' => $invoices->getCollection()
                     ->map(fn (Invoice $invoice) => $this->payload->summary($invoice))
@@ -70,7 +70,7 @@ class InvoiceController extends Controller
         $account = $this->businessAccountFor($request);
         $detail = $this->payload->detail($this->find($account, $invoice), $account);
 
-        return Inertia::render('settings/invoice', [
+        return Inertia::render('finance/invoice', [
             'invoice' => $detail,
             'document' => $this->document->invoice($detail, $account),
         ]);

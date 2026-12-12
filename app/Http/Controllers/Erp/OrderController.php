@@ -30,9 +30,9 @@ use Inertia\Response;
 use Symfony\Component\HttpFoundation\StreamedResponse;
 
 /**
- * The business's orders, from every source (D29), as two separate lists
- * (D68): storefront orders (its websites and connected stores) and its own
- * wholesale orders.
+ * The business's orders, from every source, in one place (D29): all of them,
+ * or one of its two lists (D68) — storefront orders (its websites and
+ * connected stores) or its own wholesale orders.
  *
  * Read-only, and the reader needs `order:view` in their own account. Every
  * query starts from that account; an order of another business is not found.
@@ -54,29 +54,27 @@ class OrderController extends Controller
     ) {}
 
     /**
-     * Storefront orders and wholesale orders are two separate lists (D68): the
-     * page always shows one of them, never both mixed. Without a section, the
-     * list a source belongs to, else storefront orders — unless the business
-     * has only ever placed wholesale orders.
+     * All orders, or one list of them (D68): storefront orders or wholesale
+     * orders, each with its own way of adding one.
      */
     public function index(Request $request, CustomerSuccessRates $successRates, RiskSettings $risk, Entitlements $entitlements): Response
     {
         $account = $this->readerAccount($request);
         $filters = $this->filters($request);
-        $filters['section'] ??= $this->defaultSection($account, $filters['source']);
 
         // A source from the other list is not this list's.
-        if ($filters['source'] !== null && ! in_array($filters['source'], BusinessOrderIndex::SECTIONS[$filters['section']], true)) {
+        if ($filters['section'] !== null && $filters['source'] !== null && ! in_array($filters['source'], BusinessOrderIndex::SECTIONS[$filters['section']], true)) {
             $filters['source'] = null;
         }
         $orders = $this->orders->paginate($account, $filters, self::PER_PAGE);
 
-        // Each storefront order's customer, as the couriers last rated them (D47),
+        // Each order's delivery number, as the couriers last rated it (D47) — a
+        // storefront customer's, or the business's own on a wholesale order —
         // like the admin list: only while staff let Partners see customer history.
         if ($risk->on('partner_history')) {
             $models = Order::query()
                 ->where('business_account_id', $account->id)
-                ->whereIn('public_id', collect($orders->items())->where('kind', 'website')->pluck('id')->all())
+                ->whereIn('public_id', collect($orders->items())->whereIn('kind', ['website', 'wholesale'])->pluck('id')->all())
                 ->get();
             $rates = $successRates->for($models);
             $byPublicId = $models->mapWithKeys(fn (Order $order) => [$order->public_id => $rates[$order->id] ?? null])->all();
@@ -87,6 +85,8 @@ class OrderController extends Controller
         return Inertia::render('orders/index', [
             'orders' => $orders,
             'filters' => $filters,
+            // All orders and each list, with how many each would show under the other filters.
+            'section_counts' => $this->orders->sectionCounts($account, $filters),
             'options' => [
                 ...$this->orders->options($account),
                 'sources' => array_map(fn (string $source) => [
@@ -100,31 +100,10 @@ class OrderController extends Controller
                 ...$this->creatable->urls(),
                 // Buying wholesale, for a business whose package allows it.
                 'wholesale' => $account->canTransact() && $entitlements->allows($account, PackageFeature::WholesaleEnabled)
-                    ? route('catalog.wholesale.index')
+                    ? route('catalog.index')
                     : null,
             ],
         ]);
-    }
-
-    /**
-     * The list to open when none was asked for.
-     *
-     * @return 'store'|'wholesale'
-     */
-    protected function defaultSection(BusinessAccount $account, ?string $source): string
-    {
-        foreach (BusinessOrderIndex::SECTIONS as $section => $sources) {
-            if ($source !== null && in_array($source, $sources, true)) {
-                return $section;
-            }
-        }
-
-        $counts = $this->orders->sectionCounts($account, [
-            'search' => null, 'source' => null, 'store' => null, 'status' => null, 'payment' => null,
-            'from' => null, 'to' => null, 'sort' => 'placed_at', 'direction' => 'desc', 'section' => null,
-        ]);
-
-        return $counts['store'] === 0 && $counts['wholesale'] > 0 ? 'wholesale' : 'store';
     }
 
     /**

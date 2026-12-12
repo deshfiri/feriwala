@@ -571,7 +571,7 @@ export function ProductTile({
             className="flex w-full flex-col gap-0 overflow-hidden py-0"
             data-test="partner-product-card"
         >
-            <div className="bg-muted flex aspect-[4/3] items-center justify-center overflow-hidden">
+            <div className="bg-muted flex aspect-square items-center justify-center overflow-hidden">
                 {product.image ? (
                     <img
                         src={product.image.url}

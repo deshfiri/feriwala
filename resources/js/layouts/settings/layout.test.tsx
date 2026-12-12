@@ -36,7 +36,7 @@ const { default: SettingsLayout } = await import('./layout');
  * paid — are both linked here whenever there is an account to hold them.
  */
 describe('the settings sidebar', () => {
-    it('offers the billing documents to an account, both of them', () => {
+    it('offers an account its package, with invoices and receipts left to Finance in the main sidebar', () => {
         page.props.account = { allowsStaff: false, managesStaff: false };
 
         render(<SettingsLayout>content</SettingsLayout>);
@@ -47,13 +47,20 @@ describe('the settings sidebar', () => {
             'common.settings.nav.profile',
             'common.settings.nav.security',
             'common.settings.nav.package',
-            'common.settings.nav.invoices',
-            'common.settings.nav.receipts',
             'common.settings.nav.appearance',
         ]) {
             expect(
                 screen.getByRole('link', { name: item }),
             ).toBeInTheDocument();
+        }
+
+        for (const item of [
+            'common.settings.nav.invoices',
+            'common.settings.nav.receipts',
+        ]) {
+            expect(
+                screen.queryByRole('link', { name: item }),
+            ).not.toBeInTheDocument();
         }
 
         expect(

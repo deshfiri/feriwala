@@ -1,6 +1,7 @@
 import { Head, Link } from '@inertiajs/react';
 import EmptyState from '@/components/states/empty-state';
-import Heading from '@/components/heading';
+import PageContainer from '@/components/page-container';
+import PageHeader from '@/components/page-header';
 import MoneyAmount from '@/components/money-amount';
 import StatusPill from '@/components/status-pill';
 import { DocumentActions } from '@/components/billing-document';
@@ -47,9 +48,8 @@ export default function Receipts({ receipts }: Props) {
         <>
             <Head title={t('package.receipts.title')} />
 
-            <div className="space-y-6">
-                <Heading
-                    variant="small"
+            <PageContainer>
+                <PageHeader
                     title={t('package.receipts.title')}
                     description={t('package.receipts.description')}
                 />
@@ -123,7 +123,7 @@ export default function Receipts({ receipts }: Props) {
                         ))}
                     </ul>
                 )}
-            </div>
+            </PageContainer>
         </>
     );
 }

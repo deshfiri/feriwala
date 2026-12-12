@@ -463,6 +463,8 @@ return [
         'not_set' => 'Not set',
         'featured' => 'Featured',
         'related' => 'Related products',
+        'specifications' => 'Specifications',
+        'photos' => 'Product photos',
     ],
 
     'eligibility' => [

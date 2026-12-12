@@ -96,7 +96,7 @@ describe('the invoice', function () {
             ->get(route('subscription.invoices.show', $invoice->public_id))
             ->assertOk()
             ->assertInertia(fn (Assert $page) => $page
-                ->component('settings/invoice')
+                ->component('finance/invoice')
                 ->where('document.kind', 'invoice')
                 ->where('document.number', $invoice->number)
                 ->where('document.issuer.legal_name', 'Winter Technologies Limited')

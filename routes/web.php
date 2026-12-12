@@ -169,6 +169,7 @@ use App\Http\Controllers\Erp\StaffInvitationController;
 use App\Http\Controllers\Erp\StoreOrderController as ErpStoreOrderController;
 use App\Http\Controllers\Erp\StoreOrderLabelController;
 use App\Http\Controllers\Erp\StoreOrderPaymentLinkController as ErpStoreOrderPaymentLinkController;
+use App\Http\Controllers\Erp\StoreOrderSettlementController as ErpStoreOrderSettlementController;
 use App\Http\Controllers\Erp\SupportTicketController as PartnerSupportTicketController;
 use App\Http\Controllers\Erp\WalletController;
 use App\Http\Controllers\Erp\WalletTopUpController;
@@ -605,6 +606,9 @@ Route::middleware(['auth', 'business.activated'])->group(function () {
             ->name('wholesale.orders.payment.store');
         Route::post('wholesale/orders/{order}/cancellation', [WholesaleOrderController::class, 'cancel'])
             ->name('wholesale.orders.cancellation.store');
+        // Correcting where it goes and the note before packing (D68).
+        Route::post('wholesale/orders/{order}/details', [WholesaleOrderController::class, 'revise'])
+            ->name('wholesale.orders.details');
 
         /*
          * The business's own referrals (D24, P7-10, P7-18). Self-scoped
@@ -814,6 +818,10 @@ Route::middleware(['auth', 'business.activated'])->group(function () {
         Route::get('store-orders/create', [ErpNewStoreOrderController::class, 'create'])->name('store-orders.create');
         Route::get('store-orders/customers', [ErpNewStoreOrderController::class, 'customers'])->name('store-orders.customers');
         Route::get('store-orders/{order}', [ErpStoreOrderController::class, 'show'])->name('store-orders.show');
+        // A delivered order's settlement statement: on screen, as a PDF and to print.
+        Route::get('store-orders/{order}/settlement', [ErpStoreOrderSettlementController::class, 'show'])->name('store-orders.settlement');
+        Route::get('store-orders/{order}/settlement/pdf', [ErpStoreOrderSettlementController::class, 'download'])->name('store-orders.settlement.pdf');
+        Route::get('store-orders/{order}/settlement/print', [ErpStoreOrderSettlementController::class, 'print'])->name('store-orders.settlement.print');
         // An online order's payment link: a fresh one to copy, or sent again to the customer (D68).
         Route::post('store-orders/{order}/payment-link', ErpStoreOrderPaymentLinkController::class)->middleware('throttle:30,1')->name('store-orders.payment-link');
         // The printable label for a parcel of the Partner's own order; self-scoped in the query.

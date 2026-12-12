@@ -1,27 +1,24 @@
 import { Form, Head, Link } from '@inertiajs/react';
-import {
-    ArrowLeft,
-    ImageOff,
-    Paperclip,
-    ShoppingBasket,
-    Zap,
-} from 'lucide-react';
+import { ArrowLeft, ImageOff, Paperclip, Play, Store } from 'lucide-react';
 import { useRef, useState } from 'react';
 import WholesaleCartController from '@/actions/App/Http/Controllers/Erp/WholesaleCartController';
 import WebsiteProductController from '@/actions/App/Http/Controllers/Erp/WebsiteProductController';
 import { RICH_TEXT } from '@/components/forms/rich-text-editor';
 import BlockView from '@/components/content-library/block-view';
+import DetailList, { DetailItem } from '@/components/detail-list';
+import NativeSelect from '@/components/forms/native-select';
+import QuantityStepper from '@/components/forms/quantity-stepper';
 import InputError from '@/components/input-error';
 import MoneyAmount from '@/components/money-amount';
+import Notice from '@/components/notice';
 import PageContainer from '@/components/page-container';
-import PageHeader from '@/components/page-header';
 import SectionCard from '@/components/section-card';
 import StatusPill from '@/components/status-pill';
 import { Button } from '@/components/ui/button';
-import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Spinner } from '@/components/ui/spinner';
 import { useTranslation } from '@/hooks/use-translation';
+import { cn } from '@/lib/utils';
 import { index as productsIndex } from '@/routes/catalog';
 import { show as wholesaleShow } from '@/routes/catalog/wholesale';
 import { show as cartShow } from '@/routes/wholesale/cart';
@@ -82,13 +79,6 @@ export default function CatalogueProduct({
     stock_enforced: stockEnforced = true,
 }: Props) {
     const { t } = useTranslation();
-    const [active, setActive] = useState(0);
-    const [broken, setBroken] = useState<Set<number>>(() => new Set());
-
-    const current =
-        product.media[active] && !broken.has(active)
-            ? product.media[active]
-            : undefined;
 
     return (
         <>
@@ -97,293 +87,138 @@ export default function CatalogueProduct({
             <PageContainer>
                 <Link
                     href={productsIndex()}
-                    className="text-muted-foreground hover:text-foreground inline-flex items-center gap-1.5 text-sm"
+                    className="text-muted-foreground hover:text-foreground inline-flex w-fit items-center gap-1.5 text-sm"
                 >
                     <ArrowLeft className="size-4" aria-hidden="true" />
                     {t('partner_products.title')}
                 </Link>
 
-                <PageHeader
-                    title={product.name}
-                    description={`${product.category}${product.brand ? ` · ${product.brand}` : ''}`}
-                />
+                {/*
+                 * One column on a phone, two from `lg`. `grid-cols-1` and the
+                 * `min-w-0` columns matter: an implicit `auto` column grows to
+                 * a photo's own pixel width, which pushed the gallery past the
+                 * page's edge.
+                 */}
+                <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-[minmax(0,11fr)_minmax(0,9fr)] xl:gap-8">
+                    <Gallery product={product} />
 
-                {modes.partner_selling && !canPublish && (
-                    <SectionCard
-                        title={t('catalog.websites.title')}
-                        description={t('catalog.websites.buy_first')}
-                    >
+                    <div className="min-w-0 space-y-4">
+                        <Summary product={product} modes={modes} />
+
                         {modes.wholesale && (
-                            <Button size="sm" asChild>
-                                <Link href={wholesaleShow(product.slug)}>
-                                    {t('partner_products.actions.order')}
-                                </Link>
-                            </Button>
-                        )}
-                    </SectionCard>
-                )}
-
-                {modes.partner_selling && productId && websites.length > 0 && (
-                    <SectionCard
-                        title={t('catalog.websites.title')}
-                        description={t('catalog.websites.description')}
-                    >
-                        <ul className="divide-border divide-y">
-                            {websites.map((website) => (
-                                <li
-                                    key={website.id}
-                                    className="flex flex-wrap items-center justify-between gap-3 py-3 first:pt-0 last:pb-0"
-                                >
-                                    <div className="min-w-0">
-                                        <div className="truncate text-sm font-medium">
-                                            {website.name}
-                                        </div>
-                                        {website.selected && (
-                                            <div className="text-muted-foreground text-xs">
-                                                {t('catalog.websites.already')}
-                                            </div>
-                                        )}
-                                    </div>
-
-                                    {website.selected ? (
-                                        <Button
-                                            size="sm"
-                                            variant="ghost"
-                                            asChild
-                                        >
-                                            <Link
-                                                href={websiteProducts(
-                                                    website.id,
-                                                )}
-                                            >
-                                                {t('catalog.websites.manage')}
-                                            </Link>
-                                        </Button>
-                                    ) : (
-                                        <Form
-                                            {...WebsiteProductController.store.form(
-                                                website.id,
-                                            )}
-                                            options={{
-                                                preserveScroll: true,
-                                            }}
-                                            transform={(data) => ({
-                                                ...data,
-                                                product: productId,
-                                            })}
-                                        >
-                                            {({ processing, errors }) => (
-                                                <div className="space-y-1">
-                                                    <Button
-                                                        type="submit"
-                                                        size="sm"
-                                                        disabled={processing}
-                                                    >
-                                                        {processing && (
-                                                            <Spinner />
-                                                        )}
-                                                        {t(
-                                                            'catalog.websites.add',
-                                                        )}
-                                                    </Button>
-                                                    <InputError
-                                                        message={errors.product}
-                                                    />
-                                                </div>
-                                            )}
-                                        </Form>
-                                    )}
-                                </li>
-                            ))}
-                        </ul>
-                    </SectionCard>
-                )}
-
-                <div className="grid gap-6 lg:grid-cols-2">
-                    <div className="space-y-3">
-                        <div className="bg-muted flex aspect-square items-center justify-center overflow-hidden rounded-xl border">
-                            {current ? (
-                                current.type === 'image' ? (
-                                    <img
-                                        src={current.url}
-                                        alt={current.alt ?? product.name}
-                                        className="size-full object-contain"
-                                        onError={() =>
-                                            setBroken((prev) =>
-                                                new Set(prev).add(active),
-                                            )
-                                        }
-                                    />
-                                ) : (
-                                    <video
-                                        src={current.url}
-                                        controls
-                                        preload="metadata"
-                                        className="size-full"
-                                        aria-label={current.alt ?? product.name}
-                                    />
-                                )
-                            ) : (
-                                <span className="text-muted-foreground flex flex-col items-center gap-1 text-sm">
-                                    <ImageOff
-                                        className="size-8"
-                                        aria-hidden="true"
-                                    />
-                                    {t('catalog.browse.no_image')}
-                                </span>
-                            )}
-                        </div>
-
-                        {product.media.length > 1 && (
-                            <ul className="flex flex-wrap gap-2">
-                                {product.media.map((item, index) => (
-                                    <li key={item.url}>
-                                        <button
-                                            type="button"
-                                            onClick={() => setActive(index)}
-                                            aria-pressed={index === active}
-                                            aria-label={
-                                                item.alt ?? product.name
-                                            }
-                                            className="bg-muted focus-visible:ring-ring aria-pressed:border-foreground size-16 overflow-hidden rounded-md border-2 focus-visible:ring-2 focus-visible:outline-none"
-                                        >
-                                            {item.type === 'image' &&
-                                            !broken.has(index) ? (
-                                                <img
-                                                    src={item.url}
-                                                    alt=""
-                                                    className="size-full object-cover"
-                                                    onError={() =>
-                                                        setBroken((prev) =>
-                                                            new Set(prev).add(
-                                                                index,
-                                                            ),
-                                                        )
-                                                    }
-                                                />
-                                            ) : item.type === 'image' ? (
-                                                <ImageOff
-                                                    className="text-muted-foreground m-auto size-4"
-                                                    aria-hidden="true"
-                                                />
-                                            ) : (
-                                                <span className="text-muted-foreground text-xs">
-                                                    ▶
-                                                </span>
-                                            )}
-                                        </button>
-                                    </li>
-                                ))}
-                            </ul>
-                        )}
-                    </div>
-
-                    <div className="space-y-4">
-                        <div className="flex flex-wrap items-center gap-2">
-                            <p className="text-muted-foreground font-mono text-xs">
-                                {t('catalog.browse.sku', { sku: product.sku })}
-                            </p>
-                            {modes.wholesale && (
-                                <StatusPill
-                                    tone="info"
-                                    label={t(
-                                        'partner_products.modes.wholesale',
-                                    )}
-                                />
-                            )}
-                            {modes.partner_selling && (
-                                <StatusPill
-                                    tone="success"
-                                    label={t(
-                                        'partner_products.modes.partner_selling',
-                                    )}
-                                />
-                            )}
-                            <StatusPill
-                                tone="neutral"
-                                label={t(
-                                    product.package_scope === 'selected'
-                                        ? 'partner_products.details.package_selected'
-                                        : 'partner_products.details.package_all',
-                                )}
+                            <AddToCart
+                                product={product}
+                                stockEnforced={stockEnforced}
                             />
-                        </div>
-
-                        {product.short_description && (
-                            <p>{product.short_description}</p>
-                        )}
-
-                        {modes.wholesale && (
-                            <>
-                                <WholesaleTerms product={product} />
-                                <AddToCart
-                                    product={product}
-                                    stockEnforced={stockEnforced}
-                                />
-                            </>
                         )}
                         {modes.partner_selling && (
                             <SellingGuidance product={product} />
                         )}
+
+                        {modes.partner_selling && !canPublish && (
+                            <Notice
+                                tone="info"
+                                title={t('catalog.websites.title')}
+                                action={
+                                    modes.wholesale ? (
+                                        <Button size="sm" asChild>
+                                            <Link
+                                                href={wholesaleShow(
+                                                    product.slug,
+                                                )}
+                                            >
+                                                {t(
+                                                    'partner_products.actions.order',
+                                                )}
+                                            </Link>
+                                        </Button>
+                                    ) : undefined
+                                }
+                            >
+                                {t('catalog.websites.buy_first')}
+                            </Notice>
+                        )}
+
+                        {modes.partner_selling &&
+                            productId &&
+                            websites.length > 0 && (
+                                <WebsitesCard
+                                    websites={websites}
+                                    productId={productId}
+                                />
+                            )}
+
+                        {product.description_html && (
+                            <SectionCard title={t('catalog.browse.details')}>
+                                {/* Cleaned to the description allowlist on the server. */}
+                                <div
+                                    className={cn(RICH_TEXT, 'max-w-prose')}
+                                    data-test="product-description"
+                                    dangerouslySetInnerHTML={{
+                                        __html: product.description_html,
+                                    }}
+                                />
+                            </SectionCard>
+                        )}
+
+                        {product.variants.length > 0 && (
+                            <Variations product={product} modes={modes} />
+                        )}
+                        <SectionCard
+                            title={t('catalog.browse.specifications')}
+                            className="min-w-0"
+                        >
+                            <DetailList columns={1}>
+                                <DetailItem
+                                    label={t('partner_products.details.bpc')}
+                                >
+                                    <span className="font-mono">
+                                        {product.sku}
+                                    </span>
+                                </DetailItem>
+                                <DetailItem
+                                    label={t('catalog.browse.category')}
+                                >
+                                    {product.category}
+                                </DetailItem>
+                                {product.brand && (
+                                    <DetailItem
+                                        label={t('catalog.browse.brand')}
+                                    >
+                                        {product.brand}
+                                    </DetailItem>
+                                )}
+                                {modes.wholesale && (
+                                    <DetailItem
+                                        label={t(
+                                            'catalog.browse.order_quantity',
+                                        )}
+                                    >
+                                        {orderRule(product, t)}
+                                    </DetailItem>
+                                )}
+                                {product.variants.length > 0 && (
+                                    <DetailItem
+                                        label={t('catalog.browse.variations')}
+                                    >
+                                        {product.variants.length}
+                                    </DetailItem>
+                                )}
+                                <DetailItem
+                                    label={t(
+                                        'partner_products.details.package',
+                                    )}
+                                >
+                                    {t(
+                                        product.package_scope === 'selected'
+                                            ? 'partner_products.details.package_selected'
+                                            : 'partner_products.details.package_all',
+                                    )}
+                                </DetailItem>
+                            </DetailList>
+                        </SectionCard>
                     </div>
                 </div>
-
-                {product.variants.length > 0 && (
-                    <SectionCard title={t('catalog.browse.variations')}>
-                        <ul className="divide-border divide-y">
-                            {product.variants.map((variant) => (
-                                <li
-                                    key={variant.sku}
-                                    className="flex flex-wrap items-start justify-between gap-2 py-2 text-sm"
-                                >
-                                    <div className="min-w-0 space-y-1">
-                                        <span>
-                                            {variant.label}
-                                            <span className="text-muted-foreground ml-2 font-mono text-xs">
-                                                {variant.sku}
-                                            </span>
-                                        </span>
-                                        {variant.quantity_pricing &&
-                                            variant.quantity_pricing.length >
-                                                0 && (
-                                                <p className="text-muted-foreground text-xs">
-                                                    {variant.quantity_pricing
-                                                        .map((band) =>
-                                                            t(
-                                                                'catalog.browse.band',
-                                                                {
-                                                                    count: band.min_quantity,
-                                                                    amount: band
-                                                                        .unit_price
-                                                                        .formatted,
-                                                                },
-                                                            ),
-                                                        )
-                                                        .join(' · ')}
-                                                </p>
-                                            )}
-                                    </div>
-                                    <div className="space-y-1 text-right">
-                                        {variant.wholesale_price && (
-                                            <MoneyAmount
-                                                amount={variant.wholesale_price}
-                                            />
-                                        )}
-                                        {modes.wholesale &&
-                                            variant.in_stock !== undefined && (
-                                                <StockLine
-                                                    inStock={variant.in_stock}
-                                                    available={
-                                                        variant.available ?? 0
-                                                    }
-                                                />
-                                            )}
-                                    </div>
-                                </li>
-                            ))}
-                        </ul>
-                    </SectionCard>
-                )}
 
                 {content.length > 0 && (
                     <SectionCard
@@ -422,7 +257,7 @@ export default function CatalogueProduct({
                                         </div>
 
                                         {item.body && (
-                                            <p className="text-sm whitespace-pre-line">
+                                            <p className="max-w-prose text-sm whitespace-pre-line">
                                                 {item.body}
                                             </p>
                                         )}
@@ -433,7 +268,7 @@ export default function CatalogueProduct({
                                                 <img
                                                     src={item.attachment.url}
                                                     alt=""
-                                                    className="max-h-48 rounded-md border object-cover"
+                                                    className="max-h-48 max-w-full rounded-lg border object-cover"
                                                     onError={(event) => {
                                                         event.currentTarget.style.display =
                                                             'none';
@@ -447,7 +282,7 @@ export default function CatalogueProduct({
                                                         }
                                                         target="_blank"
                                                         rel="noreferrer"
-                                                        className="text-primary bg-muted/50 inline-flex items-center gap-1.5 rounded-md border px-2.5 py-1.5 text-sm underline"
+                                                        className="text-primary bg-muted/50 inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1.5 text-sm underline"
                                                     >
                                                         <Paperclip
                                                             className="size-4"
@@ -483,26 +318,13 @@ export default function CatalogueProduct({
                         title={t('catalog.browse.related')}
                         contentClassName="p-0"
                     >
-                        <ul className="grid gap-4 p-4 sm:grid-cols-2 lg:grid-cols-4">
+                        <ul className="grid grid-cols-1 gap-4 p-4 sm:grid-cols-2 lg:grid-cols-4">
                             {related.map((item) => (
-                                <li key={item.slug} className="flex">
+                                <li key={item.slug} className="flex min-w-0">
                                     <ProductTile product={item} />
                                 </li>
                             ))}
                         </ul>
-                    </SectionCard>
-                )}
-
-                {product.description_html && (
-                    <SectionCard title={t('catalog.browse.details')}>
-                        {/* Cleaned to the description allowlist on the server. */}
-                        <div
-                            className={RICH_TEXT}
-                            data-test="product-description"
-                            dangerouslySetInnerHTML={{
-                                __html: product.description_html,
-                            }}
-                        />
                     </SectionCard>
                 )}
             </PageContainer>
@@ -510,92 +332,377 @@ export default function CatalogueProduct({
     );
 }
 
-function WholesaleTerms({ product }: { product: BrowseDetail }) {
+type Translate = ReturnType<typeof useTranslation>['t'];
+
+/** "Between 10 and 500 units in one order", or "At least 10…". */
+const orderRule = (product: BrowseDetail, t: Translate) =>
+    product.max_order_quantity
+        ? t('catalog.browse.order_between', {
+              min: product.min_order_quantity ?? 1,
+              max: product.max_order_quantity,
+          })
+        : t('catalog.browse.order_at_least', {
+              min: product.min_order_quantity ?? 1,
+          });
+
+/**
+ * The product's photos and videos: one large frame that always keeps its
+ * square inside the column, and a strip of thumbnails that scrolls sideways
+ * rather than pushing the page wider. Sticks beside the buying panel on a
+ * wide screen.
+ */
+function Gallery({ product }: { product: BrowseDetail }) {
     const { t } = useTranslation();
+    const [active, setActive] = useState(0);
+    const [broken, setBroken] = useState<Set<number>>(() => new Set());
+
+    const current =
+        product.media[active] && !broken.has(active)
+            ? product.media[active]
+            : undefined;
 
     return (
-        <SectionCard>
-            <div className="space-y-4">
-                {product.wholesale_price && (
-                    <div>
-                        <p className="text-muted-foreground text-xs">
-                            {t('catalog.browse.wholesale_price')}
-                        </p>
-                        <MoneyAmount
-                            amount={product.wholesale_price}
-                            size="large"
+        <section
+            aria-label={t('catalog.browse.photos')}
+            className="bg-card w-full min-w-0 space-y-3 rounded-2xl border p-3 shadow-sm sm:p-4 lg:sticky lg:top-6 lg:max-w-[44rem]"
+        >
+            <div className="bg-muted relative aspect-square w-full overflow-hidden rounded-xl">
+                {current ? (
+                    current.type === 'image' ? (
+                        <img
+                            src={current.url}
+                            alt={current.alt ?? product.name}
+                            className="absolute inset-0 size-full object-cover"
+                            data-test="product-photo"
+                            onError={() =>
+                                setBroken((prev) => new Set(prev).add(active))
+                            }
                         />
-                    </div>
+                    ) : (
+                        <video
+                            src={current.url}
+                            controls
+                            preload="metadata"
+                            className="absolute inset-0 size-full object-contain"
+                            aria-label={current.alt ?? product.name}
+                        />
+                    )
+                ) : (
+                    <span className="text-muted-foreground absolute inset-0 flex flex-col items-center justify-center gap-1 text-sm">
+                        <ImageOff className="size-8" aria-hidden="true" />
+                        {t('catalog.browse.no_image')}
+                    </span>
                 )}
+            </div>
 
-                {product.in_stock !== undefined && (
-                    <div>
-                        <p className="text-muted-foreground mb-1 text-xs">
-                            {t('catalog.browse.stock')}
-                        </p>
-                        {product.available === null ? (
-                            <StatusPill
-                                tone={product.in_stock ? 'success' : 'warning'}
-                                label={t(
-                                    product.in_stock
-                                        ? 'catalog.browse.in_stock'
-                                        : 'catalog.browse.out_of_stock',
+            {product.media.length > 1 && (
+                <ul className="-mx-1 flex gap-2 overflow-x-auto px-1 pb-1">
+                    {product.media.map((item, index) => (
+                        <li key={item.url} className="shrink-0">
+                            <button
+                                type="button"
+                                onClick={() => setActive(index)}
+                                aria-pressed={index === active}
+                                aria-label={item.alt ?? product.name}
+                                className={cn(
+                                    'bg-muted focus-visible:ring-ring relative flex size-16 items-center justify-center overflow-hidden rounded-lg border-2 transition focus-visible:ring-2 focus-visible:outline-none sm:size-20',
+                                    index === active
+                                        ? 'border-primary'
+                                        : 'hover:border-foreground/30 border-transparent',
                                 )}
-                            />
-                        ) : (
-                            <StockLine
-                                inStock={product.in_stock}
-                                available={product.available ?? 0}
-                            />
-                        )}
-                    </div>
-                )}
+                            >
+                                {item.type === 'image' && !broken.has(index) ? (
+                                    <img
+                                        src={item.url}
+                                        alt=""
+                                        className="absolute inset-0 size-full object-cover"
+                                        onError={() =>
+                                            setBroken((prev) =>
+                                                new Set(prev).add(index),
+                                            )
+                                        }
+                                    />
+                                ) : item.type === 'image' ? (
+                                    <ImageOff
+                                        className="text-muted-foreground size-4"
+                                        aria-hidden="true"
+                                    />
+                                ) : (
+                                    <Play
+                                        className="text-muted-foreground size-5"
+                                        aria-hidden="true"
+                                    />
+                                )}
+                            </button>
+                        </li>
+                    ))}
+                </ul>
+            )}
+        </section>
+    );
+}
 
-                <div>
-                    <p className="text-muted-foreground text-xs">
-                        {t('catalog.browse.order_quantity')}
-                    </p>
-                    <p className="text-sm">
-                        {product.max_order_quantity
-                            ? t('catalog.browse.order_between', {
-                                  min: product.min_order_quantity ?? 1,
-                                  max: product.max_order_quantity,
-                              })
-                            : t('catalog.browse.order_at_least', {
-                                  min: product.min_order_quantity ?? 1,
-                              })}
-                    </p>
+/**
+ * Name, how the account may use the product, and — for wholesale — the price,
+ * stock and quantity prices, all as the server sent them.
+ */
+function Summary({
+    product,
+    modes,
+}: {
+    product: BrowseDetail;
+    modes: Props['modes'];
+}) {
+    const { t } = useTranslation();
+    const tiers = product.quantity_pricing ?? [];
+
+    return (
+        <section className="bg-card space-y-5 rounded-2xl border p-5 shadow-sm sm:p-6">
+            <div className="space-y-3">
+                <p className="text-muted-foreground text-sm">
+                    {product.category}
+                    {product.brand && ` · ${product.brand}`}
+                </p>
+                <h1 className="text-2xl font-semibold tracking-tight text-balance break-words sm:text-3xl">
+                    {product.name}
+                </h1>
+                <div className="flex flex-wrap items-center gap-2">
+                    {modes.wholesale && (
+                        <StatusPill
+                            tone="info"
+                            label={t('partner_products.modes.wholesale')}
+                        />
+                    )}
+                    {modes.partner_selling && (
+                        <StatusPill
+                            tone="success"
+                            label={t('partner_products.modes.partner_selling')}
+                        />
+                    )}
+                    <span className="text-muted-foreground font-mono text-xs">
+                        {t('catalog.browse.sku', { sku: product.sku })}
+                    </span>
                 </div>
+            </div>
 
-                {product.quantity_pricing &&
-                    product.quantity_pricing.length > 0 && (
-                        <div>
-                            <p className="text-muted-foreground mb-1 text-xs">
-                                {t('catalog.browse.quantity_pricing_title')}
+            {product.short_description && (
+                <p className="text-muted-foreground max-w-prose leading-relaxed">
+                    {product.short_description}
+                </p>
+            )}
+
+            {modes.wholesale && (
+                <div className="space-y-4 border-t pt-5">
+                    <div className="flex flex-wrap items-end justify-between gap-3">
+                        {product.wholesale_price && (
+                            <div>
+                                <p className="text-muted-foreground text-xs font-medium">
+                                    {t('catalog.browse.wholesale_price')}
+                                </p>
+                                <MoneyAmount
+                                    amount={product.wholesale_price}
+                                    size="large"
+                                />
+                            </div>
+                        )}
+
+                        {product.in_stock !== undefined &&
+                            (product.available === null ? (
+                                <StatusPill
+                                    tone={
+                                        product.in_stock ? 'success' : 'warning'
+                                    }
+                                    label={t(
+                                        product.in_stock
+                                            ? 'catalog.browse.in_stock'
+                                            : 'catalog.browse.out_of_stock',
+                                    )}
+                                />
+                            ) : (
+                                <StockLine
+                                    inStock={product.in_stock}
+                                    available={product.available ?? 0}
+                                />
+                            ))}
+                    </div>
+
+                    <p className="text-muted-foreground text-sm">
+                        {orderRule(product, t)}
+                    </p>
+
+                    {tiers.length > 0 && (
+                        <div className="space-y-2">
+                            <p className="text-sm font-medium">
+                                {t('catalog.browse.quantity_pricing')}
                             </p>
-                            <ul className="divide-border divide-y rounded-md border">
-                                {product.quantity_pricing.map((band) => (
+                            <ul
+                                className="grid grid-cols-2 gap-2 sm:grid-cols-3"
+                                aria-label={t(
+                                    'catalog.browse.quantity_pricing_title',
+                                )}
+                            >
+                                {tiers.map((band) => (
                                     <li
                                         key={band.min_quantity}
-                                        className="flex justify-between gap-2 px-3 py-2 text-sm"
+                                        className="bg-muted/40 min-w-0 rounded-lg border px-3 py-2"
                                     >
-                                        <span>
+                                        <p className="text-muted-foreground text-xs">
                                             {t('catalog.browse.from_units', {
                                                 count: band.min_quantity,
                                             })}
-                                        </span>
-                                        <span>
+                                        </p>
+                                        <p className="text-sm font-semibold tabular-nums">
                                             {t('catalog.browse.each', {
                                                 amount: band.unit_price
                                                     .formatted,
                                             })}
-                                        </span>
+                                        </p>
                                     </li>
                                 ))}
                             </ul>
                         </div>
                     )}
-            </div>
+                </div>
+            )}
+        </section>
+    );
+}
+
+/** Each variation with its price, quantity prices and stock. */
+function Variations({
+    product,
+    modes,
+}: {
+    product: BrowseDetail;
+    modes: Props['modes'];
+}) {
+    const { t } = useTranslation();
+
+    return (
+        <SectionCard title={t('catalog.browse.variations')}>
+            <ul className="space-y-2">
+                {product.variants.map((variant) => (
+                    <li
+                        key={variant.sku}
+                        className="flex flex-wrap items-start justify-between gap-3 rounded-lg border px-4 py-3 text-sm"
+                    >
+                        <div className="min-w-0 space-y-1">
+                            <p className="font-medium break-words">
+                                {variant.label || variant.sku}
+                            </p>
+                            <p className="text-muted-foreground font-mono text-xs">
+                                {variant.sku}
+                            </p>
+                            {variant.quantity_pricing &&
+                                variant.quantity_pricing.length > 0 && (
+                                    <p className="text-muted-foreground text-xs">
+                                        {variant.quantity_pricing
+                                            .map((band) =>
+                                                t('catalog.browse.band', {
+                                                    count: band.min_quantity,
+                                                    amount: band.unit_price
+                                                        .formatted,
+                                                }),
+                                            )
+                                            .join(' · ')}
+                                    </p>
+                                )}
+                        </div>
+                        <div className="space-y-1 text-right">
+                            {variant.wholesale_price && (
+                                <MoneyAmount amount={variant.wholesale_price} />
+                            )}
+                            {modes.wholesale &&
+                                variant.in_stock !== undefined && (
+                                    <StockLine
+                                        inStock={variant.in_stock}
+                                        available={variant.available ?? 0}
+                                    />
+                                )}
+                        </div>
+                    </li>
+                ))}
+            </ul>
+        </SectionCard>
+    );
+}
+
+/** The account's storefronts, and putting this product on one (§15, P5-1). */
+function WebsitesCard({
+    websites,
+    productId,
+}: {
+    websites: NonNullable<Props['websites']>;
+    productId: string;
+}) {
+    const { t } = useTranslation();
+
+    return (
+        <SectionCard
+            title={t('catalog.websites.title')}
+            description={t('catalog.websites.description')}
+        >
+            <ul className="space-y-2">
+                {websites.map((website) => (
+                    <li
+                        key={website.id}
+                        className="border-border flex flex-wrap items-center justify-between gap-3 rounded-xl border p-3"
+                        data-test="product-website"
+                    >
+                        <div className="flex min-w-0 items-center gap-3">
+                            <span className="bg-muted text-muted-foreground flex size-9 shrink-0 items-center justify-center rounded-lg">
+                                <Store className="size-4" aria-hidden="true" />
+                            </span>
+                            <div className="min-w-0 space-y-1">
+                                <div className="truncate text-sm font-semibold">
+                                    {website.name}
+                                </div>
+                                {website.selected && (
+                                    <StatusPill
+                                        tone="success"
+                                        label={t('catalog.websites.already')}
+                                    />
+                                )}
+                            </div>
+                        </div>
+
+                        {website.selected ? (
+                            <Button size="sm" variant="outline" asChild>
+                                <Link href={websiteProducts(website.id)}>
+                                    {t('catalog.websites.manage')}
+                                </Link>
+                            </Button>
+                        ) : (
+                            <Form
+                                {...WebsiteProductController.store.form(
+                                    website.id,
+                                )}
+                                options={{
+                                    preserveScroll: true,
+                                }}
+                                transform={(data) => ({
+                                    ...data,
+                                    product: productId,
+                                })}
+                            >
+                                {({ processing, errors }) => (
+                                    <div className="space-y-1">
+                                        <Button
+                                            type="submit"
+                                            size="sm"
+                                            disabled={processing}
+                                        >
+                                            {processing && <Spinner />}
+                                            {t('catalog.websites.add')}
+                                        </Button>
+                                        <InputError message={errors.product} />
+                                    </div>
+                                )}
+                            </Form>
+                        )}
+                    </li>
+                ))}
+            </ul>
         </SectionCard>
     );
 }
@@ -654,125 +761,105 @@ function AddToCart({
                             defaultValue="0"
                         />
 
-                        <fieldset className="space-y-3">
-                            <legend className="text-muted-foreground mb-1 text-xs font-medium tracking-wide uppercase">
+                        <fieldset className="space-y-4">
+                            <legend className="sr-only">
                                 {t('wholesale.order.what')}
                             </legend>
 
-                            <div className="grid gap-3 sm:grid-cols-2">
-                                {hasVariants && (
-                                    <div className="grid gap-2 sm:col-span-2">
-                                        <Label htmlFor="cart-variant">
-                                            {t('wholesale.cart.variation')}
-                                        </Label>
-                                        <select
-                                            id="cart-variant"
-                                            name="variant"
-                                            required
-                                            defaultValue=""
-                                            className="border-input bg-background focus-visible:ring-ring h-9 w-full rounded-md border px-3 text-sm focus-visible:ring-2 focus-visible:outline-none"
-                                        >
-                                            <option value="" disabled>
-                                                {t(
-                                                    'wholesale.cart.choose_variation',
-                                                )}
-                                            </option>
-                                            {product.variants.map((variant) => (
-                                                <option
-                                                    key={variant.sku}
-                                                    value={variant.sku}
-                                                >
-                                                    {variant.label ||
-                                                        variant.sku}
-                                                    {variant.in_stock
-                                                        ? ''
-                                                        : ` — ${t('catalog.browse.out_of_stock')}`}
-                                                </option>
-                                            ))}
-                                        </select>
-                                        <InputError message={errors.variant} />
-                                    </div>
-                                )}
-
+                            {hasVariants && (
                                 <div className="grid gap-2">
-                                    <Label htmlFor="cart-quantity">
-                                        {t('wholesale.cart.add_quantity')}
+                                    <Label htmlFor="cart-variant">
+                                        {t('wholesale.cart.variation')}
                                     </Label>
-                                    <Input
-                                        id="cart-quantity"
-                                        name="quantity"
-                                        type="number"
-                                        inputMode="numeric"
-                                        min={min}
-                                        max={max ?? undefined}
-                                        step={1}
-                                        defaultValue={min}
+                                    <NativeSelect
+                                        id="cart-variant"
+                                        name="variant"
                                         required
-                                    />
-                                    <p className="text-muted-foreground text-xs">
-                                        {max
-                                            ? t(
-                                                  'wholesale.order.quantity_range',
-                                                  {
-                                                      min,
-                                                      max,
-                                                  },
-                                              )
-                                            : t(
-                                                  'wholesale.order.quantity_min',
-                                                  {
-                                                      min,
-                                                  },
-                                              )}
-                                    </p>
-                                    <InputError
-                                        message={
-                                            errors.quantity ?? errors.product
-                                        }
-                                    />
+                                        defaultValue=""
+                                    >
+                                        <option value="" disabled>
+                                            {t(
+                                                'wholesale.cart.choose_variation',
+                                            )}
+                                        </option>
+                                        {product.variants.map((variant) => (
+                                            <option
+                                                key={variant.sku}
+                                                value={variant.sku}
+                                            >
+                                                {variant.label || variant.sku}
+                                                {variant.in_stock
+                                                    ? ''
+                                                    : ` — ${t('catalog.browse.out_of_stock')}`}
+                                            </option>
+                                        ))}
+                                    </NativeSelect>
+                                    <InputError message={errors.variant} />
                                 </div>
+                            )}
+
+                            <div className="grid gap-2">
+                                <Label htmlFor="cart-quantity">
+                                    {t('wholesale.cart.add_quantity')}
+                                </Label>
+                                <QuantityStepper
+                                    id="cart-quantity"
+                                    name="quantity"
+                                    defaultValue={min}
+                                    min={min}
+                                    max={max}
+                                    size="large"
+                                    label={t('wholesale.cart.add_quantity')}
+                                    invalid={errors.quantity !== undefined}
+                                />
+                                <p className="text-muted-foreground text-xs">
+                                    {max
+                                        ? t('wholesale.order.quantity_range', {
+                                              min,
+                                              max,
+                                          })
+                                        : t('wholesale.order.quantity_min', {
+                                              min,
+                                          })}
+                                </p>
+                                <InputError
+                                    message={errors.quantity ?? errors.product}
+                                />
                             </div>
                         </fieldset>
 
-                        <div className="space-y-2 border-t pt-4">
-                            <div className="flex flex-wrap items-center gap-3">
+                        <div className="space-y-3 border-t pt-5">
+                            <div className="grid gap-3 sm:grid-cols-2">
                                 <Button
                                     type="submit"
-                                    onClick={choose('1')}
-                                    disabled={processing || unavailable}
-                                >
-                                    {processing ? (
-                                        <Spinner />
-                                    ) : (
-                                        <Zap
-                                            className="size-4"
-                                            aria-hidden="true"
-                                        />
-                                    )}
-                                    {t('wholesale.order.now')}
-                                </Button>
-                                <Button
-                                    type="submit"
-                                    variant="outline"
+                                    size="lg"
+                                    className="bg-brand text-brand-foreground hover:bg-brand/90 w-full"
                                     onClick={choose('0')}
                                     disabled={processing || unavailable}
+                                    data-test="add-to-cart"
                                 >
-                                    <ShoppingBasket
-                                        className="size-4"
-                                        aria-hidden="true"
-                                    />
                                     {t('wholesale.cart.add')}
                                 </Button>
+                                <Button
+                                    type="submit"
+                                    size="lg"
+                                    className="w-full"
+                                    onClick={choose('1')}
+                                    disabled={processing || unavailable}
+                                    data-test="order-now"
+                                >
+                                    {processing && <Spinner />}
+                                    {t('wholesale.order.now')}
+                                </Button>
+                            </div>
+                            <div className="flex justify-end">
                                 <Link
                                     href={cartShow()}
-                                    className="text-sm underline-offset-4 hover:underline"
+                                    className="text-sm font-medium underline-offset-4 hover:underline"
                                 >
                                     {t('wholesale.cart.view_cart')}
                                 </Link>
                             </div>
-                            <p className="text-muted-foreground text-xs">
-                                {t('wholesale.order.now_hint')}
-                            </p>
                         </div>
                     </>
                 )}
@@ -823,9 +910,12 @@ function SellingGuidance({ product }: { product: BrowseDetail }) {
 
     return (
         <SectionCard title={t('catalog.browse.selling_guidance')}>
-            <dl className="grid grid-cols-3 gap-3 text-sm">
+            <dl className="grid grid-cols-1 gap-2 text-sm sm:grid-cols-3">
                 {rows.map(([key, amount]) => (
-                    <div key={key}>
+                    <div
+                        key={key}
+                        className="bg-muted/40 min-w-0 space-y-1 rounded-lg border px-3 py-2"
+                    >
                         <dt className="text-muted-foreground text-xs">
                             {t(`catalog.browse.${key}`)}
                         </dt>

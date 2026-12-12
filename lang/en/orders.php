@@ -170,6 +170,7 @@ return [
     ],
 
     'invoice' => [
+        'download' => 'Download PDF',
         'view' => 'View invoice :number',
         'none' => 'The invoice is issued once your payment is confirmed.',
     ],
@@ -207,13 +208,12 @@ return [
     // Every order the business has, from every source, in one list (D29).
     'unified' => [
         'list_sections' => [
+            'label' => 'Order sections',
+            'all' => 'All orders',
             'store' => 'Storefront orders',
             'wholesale' => 'Wholesale orders',
-            'store_description' => 'Orders your customers placed on your stores. Their invoices and labels carry your shop\'s brand, powered by Banij.',
-            'wholesale_description' => 'Your own wholesale orders from Banij. Their invoices and labels carry Banij\'s brand.',
         ],
         'title' => 'Orders',
-        'description' => 'Every order from your websites, your connected stores and your wholesale purchases.',
         'search' => 'Search by order number, customer or phone',
         'empty' => 'No orders yet',
         'empty_help' => 'Orders from your websites and connected stores appear here as they arrive.',

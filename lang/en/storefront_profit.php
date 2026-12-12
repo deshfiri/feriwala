@@ -185,4 +185,28 @@ return [
     ],
 
     'empty' => 'No Storefront profits match.',
+
+    // A delivered storefront order's settlement statement for its Partner.
+    'statement' => [
+        'title' => 'Settlement statement',
+        'order' => 'Order',
+        'for' => 'Statement for',
+        'storefront' => 'Storefront',
+        'delivered_on' => 'Delivered on',
+        'paid_on' => 'Paid to wallet on',
+        'pays_on' => 'Pays to wallet on',
+        'payment' => 'Customer paid by',
+        'payment_cod' => 'Cash on delivery',
+        'payment_online' => 'Online payment',
+        'delivery_paid' => 'Delivery charge paid by the customer',
+        'customer_paid' => 'Customer paid',
+        'product_cost' => 'Less: product cost (wholesale price)',
+        'delivery_charge' => 'Less: delivery charge',
+        'cod_charge' => 'Less: cash on delivery charge (:percent%)',
+        'gateway_fee' => 'Less: payment gateway fee',
+        'your_profit' => 'Your profit',
+        'thanks' => 'Thank you for selling with Banij.',
+        'view' => 'View settlement statement',
+        'none' => 'The settlement statement is ready once the order is delivered.',
+    ],
 ];

@@ -15,7 +15,7 @@ import { cn } from '@/lib/utils';
  * Every figure arrives formatted; nothing is added up here (§36.1).
  */
 export type BillingDocumentData = {
-    kind: 'invoice' | 'receipt';
+    kind: 'invoice' | 'receipt' | 'settlement';
     title: string;
     number_label: string;
     number: string;

@@ -1,12 +1,15 @@
 import { Form, Head, Link } from '@inertiajs/react';
-import { ArrowLeft, Check, CreditCard, MapPin } from 'lucide-react';
-import { useState } from 'react';
+import { ArrowLeft, Check, CreditCard, MapPin, Plus } from 'lucide-react';
+import { useEffect, useRef, useState } from 'react';
+import AddressController from '@/actions/App/Http/Controllers/Erp/AddressController';
 import WholesaleCheckoutController from '@/actions/App/Http/Controllers/Erp/WholesaleCheckoutController';
+import AddressDialog from '@/components/address-book/address-dialog';
 import WholesaleOrderController from '@/actions/App/Http/Controllers/Erp/WholesaleOrderController';
 import ConfirmButton from '@/components/confirm/confirm-button';
 import InputError from '@/components/input-error';
 import LineThumb from '@/components/line-thumb';
 import MoneyAmount from '@/components/money-amount';
+import Notice from '@/components/notice';
 import PageContainer from '@/components/page-container';
 import PageHeader from '@/components/page-header';
 import SectionCard from '@/components/section-card';
@@ -18,6 +21,7 @@ import { useTranslation } from '@/hooks/use-translation';
 import { isPositive } from '@/lib/money';
 import { cn } from '@/lib/utils';
 import { index as addressesIndex } from '@/routes/addresses';
+import { areas, districts } from '@/routes/locations';
 import { show as cartShow } from '@/routes/wholesale/cart';
 import { show } from '@/routes/wholesale/checkout';
 import { show as orderShow } from '@/routes/wholesale/orders';
@@ -59,7 +63,7 @@ export default function WholesaleCheckout({ checkout }: Props) {
 
                 <CheckoutSteps checkout={checkout} />
 
-                <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_23rem]">
+                <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_24rem]">
                     <div className="min-w-0 space-y-6">
                         <SectionCard
                             title={t('wholesale.checkout.items')}
@@ -74,6 +78,8 @@ export default function WholesaleCheckout({ checkout }: Props) {
                                         <LineThumb
                                             name={line.name}
                                             quantity={line.quantity}
+                                            image={line.image}
+                                            className="size-16"
                                         />
                                         <div className="min-w-0 flex-1">
                                             <p className="leading-snug font-medium">
@@ -247,19 +253,6 @@ export default function WholesaleCheckout({ checkout }: Props) {
                                 </div>
                             )}
                         </SectionCard>
-
-                        {!checkout.ready_to_confirm && (
-                            <p
-                                role="status"
-                                className="border-warning bg-warning-subtle flex gap-2 rounded-lg border p-3 text-sm"
-                            >
-                                <MapPin
-                                    className="mt-0.5 size-4 shrink-0"
-                                    aria-hidden="true"
-                                />
-                                {t('wholesale.checkout.addresses_needed')}
-                            </p>
-                        )}
 
                         {checkout.pending_order && (
                             <PendingOrderNotice
@@ -651,22 +644,62 @@ function SummaryRow({
     );
 }
 
+/** Stable on purpose: the area picker refetches whenever this changes. */
+const districtsUrl = districts.url();
+const areasUrl = (district: string) => areas.url({ query: { district } });
+
 /**
- * The one address this checkout uses, chosen from the Partner's saved addresses.
+ * Where this order goes: one of the Partner's saved addresses, or a new one
+ * added here with the address book's own form (saved to Addresses, then chosen).
  *
- * Addresses are kept in the Addresses tab and nowhere else; choosing one here
- * sets both billing and delivery. The page sends the chosen address's identifier
- * and nothing else.
+ * Choosing an address sets both billing and delivery. The page sends the chosen
+ * address's identifier and nothing else; the delivery charge comes back from the
+ * server.
  */
 function AddressPicker({ checkout }: { checkout: CheckoutSummary }) {
     const { t } = useTranslation();
     const book = checkout.address_book;
+    const [mode, setMode] = useState<'saved' | 'new'>(
+        book.length === 0 ? 'new' : 'saved',
+    );
+    const [adding, setAdding] = useState(false);
+    const [justAdded, setJustAdded] = useState<string | null>(null);
+    const known = useRef(new Set(book.map((entry) => entry.id)));
     const [chosen, setChosen] = useState(
         checkout.selected_address_id ??
             book.find((entry) => entry.is_default)?.id ??
             book[0]?.id ??
             '',
     );
+
+    // An address just added from here comes back in the book: choose it.
+    useEffect(() => {
+        const fresh = book.find((entry) => !known.current.has(entry.id));
+        book.forEach((entry) => known.current.add(entry.id));
+
+        if (fresh) {
+            setChosen(fresh.id);
+            setJustAdded(fresh.id);
+            setMode('saved');
+        }
+    }, [book]);
+
+    const choices = [
+        {
+            key: 'saved' as const,
+            icon: MapPin,
+            title: t('wholesale.checkout.address.saved_tab'),
+            help: t('wholesale.checkout.address.saved_tab_help', {
+                count: book.length,
+            }),
+        },
+        {
+            key: 'new' as const,
+            icon: Plus,
+            title: t('wholesale.checkout.address.new_tab'),
+            help: t('wholesale.checkout.address.new_tab_help'),
+        },
+    ];
 
     return (
         <SectionCard
@@ -680,92 +713,230 @@ function AddressPicker({ checkout }: { checkout: CheckoutSummary }) {
                 </Button>
             }
         >
-            {book.length === 0 ? (
-                <p className="text-muted-foreground text-sm">
-                    {t('wholesale.checkout.address.none_saved')}
-                </p>
-            ) : (
-                <Form
-                    {...WholesaleCheckoutController.useAddress.form()}
-                    options={{ preserveScroll: true }}
-                    className="space-y-3"
-                >
-                    {({ errors, processing }) => (
-                        <>
-                            <fieldset className="space-y-2">
-                                <legend className="sr-only">
-                                    {t('wholesale.checkout.address.choose')}
-                                </legend>
-                                {book.map((entry) => (
-                                    <label
-                                        key={entry.id}
-                                        className={cn(
-                                            'flex cursor-pointer items-start gap-3 rounded-md border p-3 text-sm',
-                                            chosen === entry.id
-                                                ? 'border-brand bg-brand-subtle'
-                                                : 'border-input hover:bg-muted',
+            <div
+                role="radiogroup"
+                aria-label={t('wholesale.checkout.address.choose')}
+                className="mb-5 grid gap-3 sm:grid-cols-2"
+            >
+                {choices.map((choice) => {
+                    const selected = mode === choice.key;
+                    const Icon = choice.icon;
+
+                    return (
+                        <button
+                            key={choice.key}
+                            type="button"
+                            role="radio"
+                            aria-checked={selected}
+                            onClick={() => setMode(choice.key)}
+                            data-test={`delivery-${choice.key}`}
+                            className={cn(
+                                'focus-visible:ring-ring flex items-center gap-3 rounded-xl border p-4 text-left transition-colors focus-visible:ring-2 focus-visible:outline-none',
+                                selected
+                                    ? 'border-brand bg-brand-subtle ring-brand/20 ring-2'
+                                    : 'border-border hover:bg-muted/60',
+                            )}
+                        >
+                            <span
+                                className={cn(
+                                    'flex size-10 shrink-0 items-center justify-center rounded-lg',
+                                    selected
+                                        ? 'bg-brand text-brand-foreground'
+                                        : 'bg-muted text-muted-foreground',
+                                )}
+                            >
+                                <Icon className="size-5" aria-hidden="true" />
+                            </span>
+                            <span className="min-w-0">
+                                <span className="block text-sm font-semibold">
+                                    {choice.title}
+                                </span>
+                                <span className="text-muted-foreground block text-xs">
+                                    {choice.help}
+                                </span>
+                            </span>
+                        </button>
+                    );
+                })}
+            </div>
+
+            {mode === 'saved' &&
+                (book.length === 0 ? (
+                    <p className="text-muted-foreground text-sm">
+                        {t('wholesale.checkout.address.none_saved')}
+                    </p>
+                ) : (
+                    <Form
+                        {...WholesaleCheckoutController.useAddress.form()}
+                        options={{ preserveScroll: true }}
+                        className="space-y-4"
+                    >
+                        {({ errors, processing }) => (
+                            <>
+                                {justAdded && (
+                                    <Notice
+                                        tone="success"
+                                        inset
+                                        title={t(
+                                            'wholesale.checkout.address.just_added_title',
                                         )}
                                     >
-                                        <input
-                                            type="radio"
-                                            name="address"
-                                            value={entry.id}
-                                            checked={chosen === entry.id}
-                                            onChange={() => setChosen(entry.id)}
-                                            className="accent-brand mt-1"
-                                        />
-                                        <span className="min-w-0 space-y-0.5">
-                                            <span className="block font-medium">
-                                                {entry.contact_name}
-                                                {entry.is_default && (
-                                                    <span className="text-muted-foreground ml-2 text-xs font-normal">
+                                        {t(
+                                            'wholesale.checkout.address.just_added',
+                                        )}
+                                    </Notice>
+                                )}
+                                <fieldset className="grid gap-3 sm:grid-cols-2">
+                                    <legend className="sr-only">
+                                        {t('wholesale.checkout.address.choose')}
+                                    </legend>
+                                    {book.map((entry) => {
+                                        const selected = chosen === entry.id;
+
+                                        return (
+                                            <label
+                                                key={entry.id}
+                                                className={cn(
+                                                    'relative flex cursor-pointer flex-col gap-1 rounded-xl border p-4 text-sm transition-colors',
+                                                    selected
+                                                        ? 'border-brand bg-brand-subtle ring-brand/20 ring-2'
+                                                        : 'border-border hover:bg-muted/60',
+                                                )}
+                                                data-test="checkout-address"
+                                            >
+                                                <input
+                                                    type="radio"
+                                                    name="address"
+                                                    value={entry.id}
+                                                    checked={selected}
+                                                    onChange={() =>
+                                                        setChosen(entry.id)
+                                                    }
+                                                    className="sr-only"
+                                                />
+                                                <span className="flex items-start justify-between gap-2">
+                                                    <span className="min-w-0 font-semibold">
+                                                        {entry.contact_name}
+                                                    </span>
+                                                    <span
+                                                        aria-hidden="true"
+                                                        className={cn(
+                                                            'flex size-5 shrink-0 items-center justify-center rounded-full border',
+                                                            selected
+                                                                ? 'border-brand bg-brand text-brand-foreground'
+                                                                : 'border-input',
+                                                        )}
+                                                    >
+                                                        {selected && (
+                                                            <Check className="size-3.5" />
+                                                        )}
+                                                    </span>
+                                                </span>
+                                                <span className="text-muted-foreground tabular-nums">
+                                                    {entry.contact_mobile}
+                                                </span>
+                                                <span className="leading-snug">
+                                                    {entry.line}
+                                                </span>
+                                                <span className="text-muted-foreground leading-snug">
+                                                    {entry.place}
+                                                </span>
+                                                <span className="mt-1 flex flex-wrap gap-1.5">
+                                                    {entry.is_default && (
+                                                        <StatusPill
+                                                            tone="neutral"
+                                                            label={t(
+                                                                'wholesale.checkout.address.default',
+                                                            )}
+                                                        />
+                                                    )}
+                                                    {entry.id ===
+                                                        checkout.selected_address_id && (
+                                                        <StatusPill
+                                                            tone="success"
+                                                            label={t(
+                                                                'wholesale.checkout.address.in_use',
+                                                            )}
+                                                        />
+                                                    )}
+                                                </span>
+                                                {!entry.has_postcode && (
+                                                    <span className="text-warning text-xs">
                                                         {t(
-                                                            'wholesale.checkout.address.default',
+                                                            'wholesale.checkout.address.postcode_missing',
                                                         )}
                                                     </span>
                                                 )}
-                                            </span>
-                                            <span className="text-muted-foreground block tabular-nums">
-                                                {entry.contact_mobile}
-                                            </span>
-                                            <span className="block">
-                                                {entry.line}
-                                            </span>
-                                            <span className="block">
-                                                {entry.place}
-                                            </span>
-                                            {!entry.has_postcode && (
-                                                <span className="text-warning block text-xs">
-                                                    {t(
-                                                        'wholesale.checkout.address.postcode_missing',
-                                                    )}
-                                                </span>
-                                            )}
-                                        </span>
-                                    </label>
-                                ))}
-                            </fieldset>
+                                            </label>
+                                        );
+                                    })}
+                                </fieldset>
 
-                            <InputError message={errors.address} />
+                                <InputError message={errors.address} />
 
-                            <Button
-                                type="submit"
-                                disabled={
-                                    processing ||
-                                    chosen === '' ||
-                                    chosen === checkout.selected_address_id
-                                }
-                            >
-                                {processing && <Spinner />}
-                                {t('wholesale.checkout.address.use')}
-                            </Button>
-                        </>
+                                <Button
+                                    type="submit"
+                                    size="lg"
+                                    className="w-full sm:w-auto"
+                                    disabled={
+                                        processing ||
+                                        chosen === '' ||
+                                        chosen === checkout.selected_address_id
+                                    }
+                                    data-test="use-address"
+                                >
+                                    {processing ? (
+                                        <Spinner />
+                                    ) : (
+                                        <MapPin aria-hidden="true" />
+                                    )}
+                                    {t('wholesale.checkout.address.use')}
+                                </Button>
+                            </>
+                        )}
+                    </Form>
+                ))}
+
+            {mode === 'new' && (
+                <div className="border-border bg-muted/30 flex flex-col items-start gap-3 rounded-xl border border-dashed p-5">
+                    <div className="space-y-1">
+                        <p className="font-semibold">
+                            {t('wholesale.checkout.address.new_title')}
+                        </p>
+                        <p className="text-muted-foreground text-sm">
+                            {checkout.new_address?.can_create
+                                ? t('wholesale.checkout.address.new_help')
+                                : t('wholesale.checkout.address.no_permission')}
+                        </p>
+                    </div>
+                    {checkout.new_address?.can_create && (
+                        <Button
+                            type="button"
+                            onClick={() => setAdding(true)}
+                            data-test="add-checkout-address"
+                        >
+                            <Plus aria-hidden="true" />
+                            {t('wholesale.checkout.address.add_new')}
+                        </Button>
                     )}
-                </Form>
+                </div>
+            )}
+
+            {checkout.new_address?.can_create && (
+                <AddressDialog
+                    open={adding}
+                    onOpenChange={setAdding}
+                    types={checkout.new_address.types}
+                    diallingCodes={checkout.new_address.dialling_codes}
+                    form={AddressController.store.form()}
+                    districtsUrl={districtsUrl}
+                    areasUrl={areasUrl}
+                />
             )}
         </SectionCard>
     );
 }
+
 WholesaleCheckout.layout = {
     breadcrumbs: [
         {

@@ -25,6 +25,7 @@ return [
         'registered' => 'Registered address',
         'pickup' => 'Pickup address',
         'return' => 'Return address',
+        'residential' => 'Residential address',
     ],
 
     'postcode' => [

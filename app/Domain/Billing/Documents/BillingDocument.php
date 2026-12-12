@@ -5,6 +5,9 @@ namespace App\Domain\Billing\Documents;
 use App\Domain\Account\Models\BusinessAccount;
 use App\Domain\Billing\Data\PaymentReceipt;
 use App\Domain\Billing\Queries\InvoicePayload;
+use App\Domain\Order\Models\Order;
+use App\Domain\Order\Models\OrderItem;
+use App\Domain\Order\Queries\StorefrontProfitSummary;
 use App\Support\Money\AmountInWords;
 use App\Support\Money\Currency;
 use App\Support\Money\Money;
@@ -107,6 +110,99 @@ class BillingDocument
             'refunds' => [],
             'notes' => $paid ? [] : [__('package.document.unpaid_note')],
             'thanks' => __('package.document.thanks_invoice'),
+            'generated_at' => $this->dateTime(CarbonImmutable::now()),
+        ];
+    }
+
+    /**
+     * A delivered storefront order's settlement statement for its Partner: what
+     * the customer bought and paid, what Banij kept, and the Partner's profit
+     * (D12, D34). Every figure is the one frozen on the order's profit record
+     * ({@see StorefrontProfitSummary::present()}); nothing is worked out here.
+     *
+     * @param  array<string, mixed>  $profit  {@see StorefrontProfitSummary::present()}
+     * @return array<string, mixed>
+     */
+    public function settlement(array $profit, Order $order, BusinessAccount $account, bool $embedLogo = false): array
+    {
+        /** @var array<string, mixed> $breakdown */
+        $breakdown = $profit['breakdown'] ?? [];
+        $amount = fn (string $key): ?Money => is_array($breakdown[$key] ?? null) ? self::money($breakdown[$key]) : null;
+        $result = is_array($profit['profit'] ?? null) ? self::money($profit['profit']) : null;
+        $currency = $result !== null ? $result->currency : Currency::from($order->currency_code);
+        $paid = ($profit['settlement'] ?? null) === 'paid';
+        $online = ($profit['payment_method'] ?? 'cod') === 'online';
+
+        $lines = $order->items->map(fn (OrderItem $item) => [
+            'label' => $item->product_name.' × '.$item->quantity,
+            'value' => $item->line_total->format(false),
+            'deduction' => false,
+        ])->values()->all();
+
+        if (($delivery = $amount('delivery')) !== null && $delivery->isPositive()) {
+            $lines[] = ['label' => __('storefront_profit.statement.delivery_paid'), 'value' => $delivery->format(false), 'deduction' => false];
+        }
+
+        $less = fn (string $label, ?Money $value): ?array => $value !== null && $value->isPositive()
+            ? ['label' => $label, 'value' => '−'.$value->format(false), 'grand' => false]
+            : null;
+        $gatewayFee = ($breakdown['gateway_fee_payer'] ?? null) === 'customer' ? null : $amount('gateway_fee');
+
+        $totals = array_values(array_filter([
+            ($collected = $amount('customer_collection')) !== null
+                ? ['label' => __('storefront_profit.statement.customer_paid'), 'value' => $collected->format(false), 'grand' => false]
+                : null,
+            $less(__('storefront_profit.statement.product_cost'), $amount('cost')),
+            $less(__('storefront_profit.statement.delivery_charge'), $amount('delivery')),
+            $online
+                ? $less(__('storefront_profit.statement.gateway_fee'), $gatewayFee)
+                : $less(__('storefront_profit.statement.cod_charge', ['percent' => (string) ($breakdown['cod_charge_percent'] ?? '0')]), $amount('cod_charge')),
+            ['label' => __('storefront_profit.statement.your_profit'), 'value' => $result?->format(false) ?? '—', 'grand' => true],
+        ]));
+
+        $meta = array_values(array_filter([
+            $profit['delivered_at'] ?? null
+                ? ['label' => __('storefront_profit.statement.delivered_on'), 'value' => $this->date((string) $profit['delivered_at']), 'mono' => false]
+                : null,
+            $paid && ($profit['released_at'] ?? null)
+                ? ['label' => __('storefront_profit.statement.paid_on'), 'value' => $this->date((string) $profit['released_at']), 'mono' => false]
+                : (($profit['release_at'] ?? null)
+                    ? ['label' => __('storefront_profit.statement.pays_on'), 'value' => $this->date((string) $profit['release_at']), 'mono' => false]
+                    : null),
+            ['label' => __('storefront_profit.statement.payment'), 'value' => __('storefront_profit.statement.payment_'.($online ? 'online' : 'cod')), 'mono' => false],
+            ['label' => __('package.document.currency'), 'value' => $currency->value, 'mono' => false],
+        ]));
+
+        return [
+            'kind' => 'settlement',
+            'title' => __('storefront_profit.statement.title'),
+            'number_label' => __('storefront_profit.statement.order'),
+            'number' => $order->reference,
+            'status' => [
+                'label' => (string) ($profit['status_label'] ?? ''),
+                'tone' => $paid ? 'paid' : 'due',
+            ],
+            'is_sandbox' => false,
+            'issuer' => $this->parties->issuer($embedLogo),
+            'customer' => $this->parties->customer($account),
+            'customer_label' => __('storefront_profit.statement.for'),
+            'meta' => $meta,
+            'details' => array_values(array_filter([
+                $order->website?->name ? ['label' => __('storefront_profit.statement.storefront'), 'value' => $order->website->name, 'mono' => false] : null,
+                ['label' => __('storefront_profit.statement.order'), 'value' => $order->reference, 'mono' => true, 'href' => route('store-orders.show', $order->public_id)],
+            ])),
+            'currency' => $currency->value,
+            'lines' => $lines,
+            'totals' => $totals,
+            'grand_total' => $result?->format(false) ?? '—',
+            'amount_in_words' => $result !== null && ! $result->isNegative() ? AmountInWords::for($result) : '',
+            'tax' => [],
+            'refunds' => [],
+            'notes' => array_values(array_filter([
+                is_string($profit['description'] ?? null) ? $profit['description'] : null,
+                is_string($profit['reason'] ?? null) ? $profit['reason'] : null,
+            ])),
+            'thanks' => __('storefront_profit.statement.thanks'),
             'generated_at' => $this->dateTime(CarbonImmutable::now()),
         ];
     }

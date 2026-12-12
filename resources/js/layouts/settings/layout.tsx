@@ -1,10 +1,8 @@
 import { Link, usePage } from '@inertiajs/react';
 import {
-    FileText,
     MapPin,
     Package,
     Palette,
-    Receipt,
     ShieldCheck,
     UserRound,
     Users,
@@ -21,8 +19,6 @@ import { edit as editSecurity } from '@/routes/security';
 import { index as staff } from '@/routes/staff';
 import { show as subscription } from '@/routes/subscription';
 import { edit as billingAddress } from '@/routes/subscription/billing-address';
-import { index as invoices } from '@/routes/subscription/invoices';
-import { index as receipts } from '@/routes/subscription/receipts';
 import type { NavItem } from '@/types';
 
 export default function SettingsLayout({ children }: PropsWithChildren) {
@@ -60,29 +56,7 @@ export default function SettingsLayout({ children }: PropsWithChildren) {
                       href: subscription(),
                       icon: Package,
                   },
-                  /*
-                   * Beside the package, and on the same terms. The activation
-                   * invoice is issued when the payment is recorded, so an
-                   * applicant who has not paid yet already has a document to
-                   * read — and a screen only reachable by typing its address is
-                   * not reachable.
-                   */
-                  {
-                      title: t('common.settings.nav.invoices'),
-                      href: invoices(),
-                      icon: FileText,
-                  },
-                  /*
-                   * And the receipts beside them: an invoice is what somebody
-                   * is asked to pay, a receipt is the proof they did. The
-                   * screen existed and nothing linked to it, which is the same
-                   * as not having it.
-                   */
-                  {
-                      title: t('common.settings.nav.receipts'),
-                      href: receipts(),
-                      icon: Receipt,
-                  },
+                  // Invoices and receipts are under Finance in the sidebar (D68).
                   /*
                    * The address every online payment is made with: kept once,
                    * changed here.
@@ -117,14 +91,7 @@ export default function SettingsLayout({ children }: PropsWithChildren) {
     const groupOf = (item: NavItem) => {
         const url = toUrl(item.href);
 
-        if (
-            [
-                toUrl(subscription()),
-                toUrl(invoices()),
-                toUrl(receipts()),
-                toUrl(billingAddress()),
-            ].includes(url)
-        ) {
+        if ([toUrl(subscription()), toUrl(billingAddress())].includes(url)) {
             return 'billing';
         }
 

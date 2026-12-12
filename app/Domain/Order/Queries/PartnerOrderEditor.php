@@ -21,7 +21,7 @@ class PartnerOrderEditor
     /**
      * @return array{url: string, number: int, can_edit: bool, closed_message: string|null, form: array<string, mixed>, places: array<string, mixed>, dialling_codes: array<int, mixed>}
      */
-    public function for(Order $order, bool $managesStore): array
+    public function for(Order $order, bool $managesStore, ?string $url = null): array
     {
         $editable = fn (?array $values, array $fields) => $values === null ? null : array_intersect_key(
             $values,
@@ -33,7 +33,7 @@ class PartnerOrderEditor
         $closed = __('orders.revision.refused.account_window_closed');
 
         return [
-            'url' => route('store-orders.details', $order->public_id),
+            'url' => $url ?? route('store-orders.details', $order->public_id),
             'number' => $order->revision_number,
             'can_edit' => $open && $managesStore,
             // Why there is no Edit button, when the order has moved on.

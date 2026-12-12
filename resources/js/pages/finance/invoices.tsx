@@ -1,6 +1,7 @@
 import { Head, Link } from '@inertiajs/react';
 import { ReceiptText } from 'lucide-react';
-import Heading from '@/components/heading';
+import PageContainer from '@/components/page-container';
+import PageHeader from '@/components/page-header';
 import MoneyAmount from '@/components/money-amount';
 import EmptyState from '@/components/states/empty-state';
 import StatusPill from '@/components/status-pill';
@@ -51,11 +52,8 @@ export default function Invoices({ invoices }: Props) {
         <>
             <Head title={t('package.invoices.title')} />
 
-            <h1 className="sr-only">{t('package.invoices.title')}</h1>
-
-            <div className="space-y-6">
-                <Heading
-                    variant="small"
+            <PageContainer>
+                <PageHeader
                     title={t('package.invoices.title')}
                     description={t('package.invoices.description')}
                 />
@@ -119,7 +117,7 @@ export default function Invoices({ invoices }: Props) {
                         ))}
                     </ul>
                 )}
-            </div>
+            </PageContainer>
         </>
     );
 }
