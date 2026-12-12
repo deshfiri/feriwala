@@ -4,6 +4,7 @@ use App\Domain\Access\Enums\PlatformRole;
 use App\Domain\Account\Enums\AccountStatus;
 use App\Domain\Catalog\Actions\GenerateVariants;
 use App\Domain\Catalog\Actions\ManageProductMedia;
+use App\Domain\Catalog\Actions\SetPriceTiers;
 use App\Domain\Catalog\Enums\ProductStatus;
 use App\Domain\Catalog\Models\Brand;
 use App\Domain\Catalog\Models\Category;
@@ -11,6 +12,7 @@ use App\Domain\Catalog\Models\Product;
 use App\Domain\Catalog\Models\ProductAttribute;
 use App\Domain\Catalog\Models\ProductAttributeValue;
 use App\Domain\Catalog\Models\ProductMedia;
+use App\Domain\Catalog\Models\ProductPriceTier;
 use App\Support\Money\Currency;
 use App\Support\Money\Money;
 use Database\Seeders\RolesAndPermissionsSeeder;
@@ -131,6 +133,38 @@ describe('a new product with its photos and variations on the first save', funct
         expect(Product::query()->where('name', 'Cotton Panjabi')->exists())->toBeFalse();
     });
 
+    it('saves quantity pricing with the product, exactly as typed', function () {
+        $this->actingAs($this->manager)->post(route('admin.catalog.products.store'), quickAddPayload([
+            'tiers' => [
+                ['min_quantity' => '50', 'unit_price' => '2100.50'],
+                ['min_quantity' => '10', 'unit_price' => '2300'],
+            ],
+        ]))->assertSessionHasNoErrors();
+
+        $product = Product::query()->where('name', 'Cotton Panjabi')->firstOrFail();
+        $tiers = ProductPriceTier::query()->where('product_id', $product->id)->orderBy('min_quantity')->get();
+
+        expect($tiers->map(fn (ProductPriceTier $tier) => [$tier->product_variant_id, $tier->min_quantity, $tier->unit_price->toDecimal()])->all())
+            ->toBe([[null, 10, '2300.00'], [null, 50, '2100.50']]);
+    });
+
+    it('refuses the whole save when a quantity price is above the price before it', function () {
+        $this->actingAs($this->manager)->post(route('admin.catalog.products.store'), quickAddPayload([
+            'tiers' => [['min_quantity' => '10', 'unit_price' => '2600.00']],
+        ]))->assertSessionHasErrors('tiers');
+
+        expect(Product::query()->where('name', 'Cotton Panjabi')->exists())->toBeFalse()
+            ->and(ProductPriceTier::query()->count())->toBe(0);
+    });
+
+    it('refuses a quantity band below two units or without a price', function () {
+        $this->actingAs($this->manager)->post(route('admin.catalog.products.store'), quickAddPayload([
+            'tiers' => [['min_quantity' => '1', 'unit_price' => '']],
+        ]))->assertSessionHasErrors(['tiers.0.min_quantity', 'tiers.0.unit_price']);
+
+        expect(Product::query()->where('name', 'Cotton Panjabi')->exists())->toBeFalse();
+    });
+
     it('offers the attributes on the new product screen', function () {
         $this->actingAs($this->manager)->get(route('admin.catalog.products.create'))
             ->assertInertia(fn (Assert $page) => $page
@@ -230,6 +264,21 @@ describe('duplicating a product', function () {
             // Files of its own, with the same pictures in them.
             ->and($copyMedia[0]->path)->not->toBe($sourceMedia[0]->path)
             ->and(Storage::disk('public')->get($copyMedia[0]->path))->toBe(Storage::disk('public')->get($sourceMedia[0]->path));
+    });
+
+    it('copies the quantity pricing of the product and of each variation', function () {
+        $medium = $this->source->variants()->orderBy('sort_order')->firstOrFail();
+
+        app(SetPriceTiers::class)->handle($this->manager, $this->source, null, [['min_quantity' => 10, 'unit_price' => '2300.00']]);
+        app(SetPriceTiers::class)->handle($this->manager, $this->source, $medium, [['min_quantity' => 20, 'unit_price' => '2250.00']]);
+
+        $this->actingAs($this->manager)->post(route('admin.catalog.products.duplicate', $this->source->public_id));
+        $copy = Product::query()->where('name', 'Cotton Panjabi (copy)')->firstOrFail();
+
+        $copyTiers = ProductPriceTier::query()->where('product_id', $copy->id)->with('variant')->orderBy('min_quantity')->get();
+
+        expect($copyTiers->map(fn (ProductPriceTier $tier) => [$tier->variant?->combination_key, $tier->min_quantity, $tier->unit_price->toDecimal()])->all())
+            ->toBe([[null, 10, '2300.00'], [$medium->combination_key, 20, '2250.00']]);
     });
 
     it('leaves the original exactly as it was, and deleting a copy photo keeps the original one', function () {
