@@ -100,7 +100,23 @@ export default function CatalogueProduct({
                  * page's edge.
                  */}
                 <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-[minmax(0,11fr)_minmax(0,9fr)] xl:gap-8">
-                    <Gallery product={product} />
+                    {/* The photos, and the product's description right under them. */}
+                    <div className="min-w-0 space-y-4 lg:max-w-[44rem]">
+                        <Gallery product={product} />
+
+                        {product.description_html && (
+                            <SectionCard title={t('catalog.browse.details')}>
+                                {/* Cleaned to the description allowlist on the server. */}
+                                <div
+                                    className={cn(RICH_TEXT, 'max-w-prose')}
+                                    data-test="product-description"
+                                    dangerouslySetInnerHTML={{
+                                        __html: product.description_html,
+                                    }}
+                                />
+                            </SectionCard>
+                        )}
+                    </div>
 
                     <div className="min-w-0 space-y-4">
                         <Summary product={product} modes={modes} />
@@ -147,19 +163,6 @@ export default function CatalogueProduct({
                                     productId={productId}
                                 />
                             )}
-
-                        {product.description_html && (
-                            <SectionCard title={t('catalog.browse.details')}>
-                                {/* Cleaned to the description allowlist on the server. */}
-                                <div
-                                    className={cn(RICH_TEXT, 'max-w-prose')}
-                                    data-test="product-description"
-                                    dangerouslySetInnerHTML={{
-                                        __html: product.description_html,
-                                    }}
-                                />
-                            </SectionCard>
-                        )}
 
                         {product.variants.length > 0 && (
                             <Variations product={product} modes={modes} />
@@ -364,7 +367,7 @@ function Gallery({ product }: { product: BrowseDetail }) {
     return (
         <section
             aria-label={t('catalog.browse.photos')}
-            className="bg-card w-full min-w-0 space-y-3 rounded-2xl border p-3 shadow-sm sm:p-4 lg:sticky lg:top-6 lg:max-w-[44rem]"
+            className="bg-card w-full min-w-0 space-y-3 rounded-2xl border p-3 shadow-sm sm:p-4"
         >
             <div className="bg-muted relative aspect-square w-full overflow-hidden rounded-xl">
                 {current ? (
