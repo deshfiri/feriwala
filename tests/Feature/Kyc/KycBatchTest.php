@@ -150,11 +150,16 @@ describe('managing batches', function () {
         $type = kycBatchTestType($batch, 'nid');
 
         $this->actingAs($this->admin)
-            ->patch(route('admin.kyc.batches.update', $batch->public_id), kycBatchTestPayload(['audience' => 'both']))
+            ->patch(route('admin.kyc.batches.update', $batch->public_id), kycBatchTestPayload(['audience' => 'supplier']))
             ->assertSessionHasNoErrors();
 
-        expect($batch->refresh()->audience)->toBe(KycAudience::Both)
-            ->and($type->refresh()->audience)->toBe(KycAudience::Both);
+        expect($batch->refresh()->audience)->toBe(KycAudience::Supplier)
+            ->and($type->refresh()->audience)->toBe(KycAudience::Supplier);
+
+        // Partner KYC and vendor KYC are separate batches: never one for both.
+        $this->actingAs($this->admin)
+            ->patch(route('admin.kyc.batches.update', $batch->public_id), kycBatchTestPayload(['audience' => 'both']))
+            ->assertSessionHasErrors('audience');
     });
 
     it('replaces the rules wholesale on save', function () {
@@ -237,7 +242,7 @@ describe('criteria in batches', function () {
     }
 
     it('puts a new criterion in the chosen batch and asks it of the same people', function () {
-        $batch = kycBatchTestBatch('both_kinds', 'Both', state: ['audience' => KycAudience::Both]);
+        $batch = kycBatchTestBatch('vendor_kinds', 'Vendors', state: ['audience' => KycAudience::Supplier]);
 
         $this->actingAs($this->admin)
             ->post(route('admin.kyc.document-types.store'), kycBatchTestCriterion(['batch' => $batch->public_id]))
@@ -246,7 +251,7 @@ describe('criteria in batches', function () {
         $type = KycDocumentType::query()->where('key', 'national_id')->sole();
 
         expect($type->kyc_batch_id)->toBe($batch->id)
-            ->and($type->audience)->toBe(KycAudience::Both);
+            ->and($type->audience)->toBe(KycAudience::Supplier);
     });
 
     it('refuses a batch that is archived or does not exist', function () {

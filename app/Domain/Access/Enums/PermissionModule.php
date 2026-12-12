@@ -104,7 +104,7 @@ enum PermissionModule: string
             self::Catalog => 'Product catalog',
             self::Inventory => 'Inventory',
             self::Wholesale => 'Wholesale',
-            self::Dropshipping => 'Dropshipping',
+            self::Dropshipping => 'Partner Selling',
             self::Website => 'Partner websites',
             self::Order => 'Orders',
             self::Fulfillment => 'Fulfillment',

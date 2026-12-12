@@ -64,6 +64,7 @@ return [
             'declaration' => 'Declaration',
         ],
         'copy_of' => 'Copy of :name',
+        'for_vendors' => ':name (Vendors)',
         'created' => 'Batch created. Build its groups, then preview and activate it.',
         'details_saved' => 'Batch details saved.',
         'structure_saved' => 'Groups saved. Publish to make them live.',
@@ -76,7 +77,7 @@ return [
     /* The batch template list, builder and preview. */
     'builder' => [
         'list_title' => 'KYC batches',
-        'list_help' => 'Reusable verification forms for Partners and Vendors. Build one, preview it, publish it, then switch it on.',
+        'list_help' => 'Verification forms, kept separate for Partners and for Vendors. Build one, preview it, publish it, then switch it on.',
         'new_batch' => 'New batch',
         'create_title' => 'New KYC batch',
         'create_help' => 'Give it a name and say who it is for. You will build its groups next.',
@@ -111,7 +112,7 @@ return [
         'description' => 'Description',
         'description_bn' => 'Description (Bangla)',
         'audience' => 'Asked of',
-        'audience_help' => 'A Partner batch is never shown to a Vendor, and the other way round.',
+        'audience_help' => 'Partner KYC and Vendor KYC are separate batches: a Partner batch is never shown to a Vendor, and the other way round.',
         'selfie' => 'Live selfie',
         'selfie_help' => 'Taken with the camera. Not asked, optional, or required.',
         'selfie_upload' => 'Allow uploading a photo if the camera is not available',
@@ -180,7 +181,7 @@ return [
         'uncovered_title' => 'Some applicants still see the older individual-document form',
         'uncovered_account' => 'Partners: no batch is switched on as their default.',
         'uncovered_supplier' => 'Vendors: no batch is switched on as their default.',
-        'uncovered_help' => 'Switch a batch on and make it the default — a batch for "Partners and Vendors" serves both. An applicant who has not uploaded anything yet moves onto it the next time they open the form; one who has already uploaded keeps the older form until staff open a new round for them.',
+        'uncovered_help' => 'Switch a batch on and make it the default for its side — Partners and Vendors each need their own. An applicant who has not uploaded anything yet moves onto it the next time they open the form; one who has already uploaded keeps the older form until staff open a new round for them.',
         'legacy_notice' => 'This screen holds a batch and its criteria only. Groups, the options inside them and each option\'s evidence slots are built under KYC batches.',
         'legacy_link' => 'Open KYC batches',
         'outline_title' => 'Structure at a glance',
@@ -468,6 +469,7 @@ return [
         'submitting' => 'Submitting…',
         'optional' => '(optional)',
         'provided' => 'Provided',
+        'missing' => 'Missing',
         'upload' => 'Upload',
         'replace' => 'Replace :name',
         'number' => 'Number',
@@ -512,6 +514,10 @@ return [
 
     /* The applicant's grouped form for a round on a batch version (D30). */
     'batch_form' => [
+        'drop_hint' => 'or drag the file here',
+        'your_progress' => 'Your progress',
+        'optional_group' => 'Optional — add these if you have them.',
+        'nothing_provided' => 'Nothing provided.',
         'batch_label' => 'Verification batch',
         'summary' => ':done of :total required groups complete',
         'locked' => 'This verification is with our team, so it can no longer be edited.',
@@ -576,6 +582,52 @@ return [
     /*
      * Staff uploading a document on an applicant's behalf.
      */
+    // Admin → a partner's or vendor's KYC, managed on the screen they fill in.
+    // Admin → a partner's or vendor's page: where their KYC stands.
+    'standing' => [
+        'title' => 'KYC',
+        'help' => 'The current verification round, and the way to fill it in for them or decide it.',
+        'not_started' => 'Not started',
+        'batch' => 'Verification batch',
+        'document_list' => 'Document list',
+        'documents' => 'Files uploaded',
+        'due' => 'Due',
+        'submitted' => 'Sent for review',
+        'reviewed' => 'Reviewed',
+    ],
+
+    // Admin → a vendor's KYC review, on its own page.
+    'review_page' => [
+        'title' => 'KYC review · :name',
+        'back' => 'Back to vendor',
+    ],
+
+    'manage' => [
+        'action' => 'Manage KYC',
+        'title' => 'KYC · :name',
+        'back_partner' => 'Back to partner',
+        'back_vendor' => 'Back to vendor',
+        'round_status' => 'KYC: :status',
+        'due' => 'Due :date',
+        'help_partner' => 'You are filling in this partner\'s KYC for them, on the same form they see. Each file is marked as added by Banij staff and recorded in the audit log. When everything is in, send it for review; the KYC team approves it in KYC Review.',
+        'help_vendor' => 'You are filling in this vendor\'s KYC for them, on the same form they see. Each file is marked as added by Banij staff and recorded in the audit log. When everything is in, send it for review; the vendor team approves it on the vendor\'s page.',
+        'feedback' => 'What the reviewer asked for',
+        'added_by_staff' => 'Added by staff',
+        'ready' => 'Everything required is in',
+        'ready_help' => 'Send it to the KYC team to review and approve.',
+        'send' => 'Send for review',
+        'nothing' => 'Nothing is asked for in this KYC round.',
+        'with_team_title' => 'With the KYC team',
+        'with_team_help' => 'This KYC has been sent for review, so it cannot be changed now. The team approves it or sends it back for corrections.',
+        'approved_title' => 'KYC approved',
+        'approved_help' => 'This KYC has been approved.',
+        'open_review' => 'Open the review',
+        'locked' => 'This KYC is with the review team and cannot be changed.',
+        'saved' => 'Saved.',
+        'sent' => 'Sent to the KYC team for review.',
+        'audit_reason' => 'Added by Banij staff from the admin KYC screen.',
+    ],
+
     'upload_on_behalf' => [
         'action' => 'Upload document',
         'title' => 'Upload a document on their behalf',

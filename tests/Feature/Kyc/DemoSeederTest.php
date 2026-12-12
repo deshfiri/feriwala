@@ -25,10 +25,12 @@ it('seeds a catalogue covering every scoping shape', function () {
     // so every branch of §7.2 resolution has something real to exercise.
     // The six older criteria, and the five options of the example Standard KYC
     // batch (National ID, Passport, Driving Licence, Trade Licence, Business
-    // Address), which are all active, and the six of the default Supplier KYC
-    // batch (National ID, Passport, Driving Licence, Trade Licence, TIN, BIN).
-    expect(KycDocumentType::query()->count())->toBe(17)
-        ->and(KycDocumentType::query()->active()->count())->toBe(16)
+    // Address), which are all active, the same five again in its separate copy
+    // for Vendors (partner and vendor KYC are separate batches), and the six of
+    // the default Supplier KYC batch (National ID, Passport, Driving Licence,
+    // Trade Licence, TIN, BIN).
+    expect(KycDocumentType::query()->count())->toBe(22)
+        ->and(KycDocumentType::query()->active()->count())->toBe(21)
         ->and(KycDocumentType::query()->where('key', 'trade_licence')->first()->scopes)
         ->toHaveCount(1)
         ->and(KycDocumentType::query()->where('key', 'company_registration')->first()->scopes->first()->package_public_id)
@@ -76,8 +78,8 @@ it('opens the requirement catalogue for the KYC manager', function () {
         ->assertOk()
         ->assertInertia(fn (Assert $page) => $page
             ->component('admin/kyc/document-types')
-            // The six older criteria, five Standard KYC and six Supplier KYC options.
-            ->has('types', 17)
+            // The six older criteria, five Standard KYC options, the same five in its vendors' copy, and six Supplier KYC options.
+            ->has('types', 22)
             ->where('can.create', true),
         );
 });

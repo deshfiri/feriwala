@@ -1,16 +1,17 @@
-import { Form, Head, Link } from '@inertiajs/react';
+import { Form, Head } from '@inertiajs/react';
 import {
-    ArrowLeft,
+    Activity,
     BadgeCheck,
+    Building2,
+    CalendarDays,
     ExternalLink,
-    Eye,
-    FileText,
-    Upload,
+    History,
+    KeyRound,
+    Package,
+    ShieldCheck,
 } from 'lucide-react';
 import { useState } from 'react';
-import StaffKycUploadDialog from '@/components/kyc/staff-kyc-upload-dialog';
 import CompleteSupplierDialog from './complete-supplier-dialog';
-import * as kycUpload from '@/routes/admin/suppliers/kyc-upload';
 import ContactVerificationCard, {
     type ContactState,
     type VerificationHistoryEntry,
@@ -23,14 +24,12 @@ import type {
 import {
     AuditSection,
     DeactivateSection,
-    DocumentStatusSection,
     NotesSection,
     ProfileSection,
     SecuritySection,
 } from './onboarding-sections';
 import type {
     AuditRow,
-    DocumentStatusRow,
     SupplierNoteRow,
     SupplierProfile,
 } from './onboarding-sections';
@@ -38,28 +37,28 @@ import ConfirmButton from '@/components/confirm/confirm-button';
 import FormField from '@/components/forms/form-field';
 import SubmitButton from '@/components/forms/submit-button';
 import TextArea from '@/components/forms/text-area';
+import AccountSummary from '@/components/admin/account-summary';
+import KycStandingCard, {
+    type KycStanding,
+} from '@/components/admin/kyc-standing-card';
+import CopyableText from '@/components/copyable-text';
+import Notice from '@/components/notice';
 import PageContainer from '@/components/page-container';
 import PageHeader from '@/components/page-header';
 import SectionCard from '@/components/section-card';
+import SectionTabs, { SectionTabPanel } from '@/components/section-tabs';
 import StatusPill from '@/components/status-pill';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Spinner } from '@/components/ui/spinner';
 import { useTranslation } from '@/hooks/use-translation';
+import { useUrlTab } from '@/hooks/use-url-tab';
 import type { StatusTone } from '@/lib/status';
 import ManagedSupplierController from '@/actions/App/Http/Controllers/Admin/ManagedSupplierController';
 import { index } from '@/routes/admin/suppliers';
-import type { KycBatchForReview, SupplierProductsState } from '@/types';
+import type { SupplierProductsState } from '@/types';
 import AssignedProductsSection from './assigned-products-section';
-import BatchReview from '@/components/kyc/batch-review';
-import NativeSelect from '@/components/forms/native-select';
-import { evidenceReview, evidenceValue } from '@/routes/admin/suppliers/kyc';
-import { store as assignBatch } from '@/routes/admin/suppliers/kyc/batch';
-import { show as documentShow } from '@/routes/admin/suppliers/kyc/documents';
-import { store as correction } from '@/routes/admin/suppliers/kyc/correction';
-import { store as approval } from '@/routes/admin/suppliers/approval';
 import { store as reactivation } from '@/routes/admin/suppliers/reactivation';
-import { store as rejection } from '@/routes/admin/suppliers/rejection';
 import { store as suspension } from '@/routes/admin/suppliers/suspension';
 
 type Props = {
@@ -85,8 +84,8 @@ type Props = {
         can_upload_kyc_document: boolean;
         can_suspend: boolean;
         can_reactivate: boolean;
+        kyc_verified_at?: string | null;
     };
-    documents?: DocumentStatusRow[];
     profile_form?: SupplierProfileValues | null;
     form_options?: SupplierFormOptions & {
         check_methods: { value: string; label: string }[];
@@ -95,28 +94,10 @@ type Props = {
     verification_history?: VerificationHistoryEntry[];
     notes?: SupplierNoteRow[];
     audit?: AuditRow[];
-    round: {
-        id: string;
-        status_label: string;
-        awaits_review: boolean;
-        can_request_correction: boolean;
-        documents: {
-            id: string;
-            type: string;
-            label: string;
-            original_name: string;
-            size_bytes: number;
-            mime_type: string;
-        }[];
-        fields: { label: string; value: string }[];
-        missing_required: string[];
-    } | null;
-    /** A round on a batch version (D30), reviewed group by group; null for the flat list. */
-    batch?: KycBatchForReview | null;
-    /** The batch templates a round may be opened against; empty without permission. */
-    kyc_batches?: { id: string; name: string; is_default: boolean }[];
-    /** The round is empty, so it may still be moved to another template. */
-    can_assign_batch?: boolean;
+    /** A round waiting for a decision, marked on the KYC tab. */
+    kyc_awaits_decision?: boolean;
+    /** Where the KYC stands, as on a partner's page. */
+    kyc: KycStanding;
     /** Email/mobile standing, including what staff confirmed by hand. */
     contact: ContactState;
     /** Staff-only: Products this Supplier has; null without product_supplier.view. */
@@ -142,14 +123,11 @@ const RAW_ROOT =
 export default function AdminSupplierShow({
     dashboard_url: dashboardUrl,
     supplier,
-    round,
-    batch = null,
-    kyc_batches = [],
-    can_assign_batch = false,
+    kyc,
+    kyc_awaits_decision = false,
     contact,
     assigned_products,
     status_history,
-    documents = [],
     profile_form = null,
     form_options,
     verification_links = null,
@@ -158,13 +136,17 @@ export default function AdminSupplierShow({
     audit = [],
 }: Props) {
     const { t, locale } = useTranslation();
-    const [uploading, setUploading] = useState(false);
     const [completing, setCompleting] = useState(false);
-
-    const formatSize = (bytes: number) =>
-        bytes < 1024
-            ? `${bytes} B`
-            : `${Math.round(bytes / 1024).toLocaleString(locale)} KB`;
+    const [tab, setTab] = useUrlTab(
+        ['overview', 'kyc', 'products', 'access', 'activity'] as const,
+        'overview',
+    );
+    const date = (value: string | null) =>
+        value === null
+            ? '—'
+            : new Date(value).toLocaleDateString(locale, {
+                  dateStyle: 'medium',
+              });
 
     const decisionForm = (
         route: { form: (id: string) => object },
@@ -240,6 +222,8 @@ export default function AdminSupplierShow({
         </Form>
     );
 
+    const decisionsOpen = kyc_awaits_decision;
+
     return (
         <>
             <Head title={supplier.business_name} />
@@ -247,15 +231,31 @@ export default function AdminSupplierShow({
             <PageContainer>
                 <PageHeader
                     title={supplier.business_name}
-                    description={supplier.reference}
-                    actions={
+                    back={{
+                        href: index(),
+                        label: t('supplier.admin.suppliers.back'),
+                    }}
+                    meta={
                         <>
+                            <CopyableText
+                                value={supplier.reference}
+                                label={t('supplier.admin.suppliers.reference')}
+                            />
                             <StatusPill
                                 tone={supplier.status_tone}
                                 label={supplier.status_label}
                             />
+                            {supplier.business_type_label && (
+                                <span className="text-muted-foreground text-xs">
+                                    {supplier.business_type_label}
+                                </span>
+                            )}
+                        </>
+                    }
+                    actions={
+                        <>
                             {dashboardUrl !== null && (
-                                <Button size="sm" asChild>
+                                <Button variant="outline" size="sm" asChild>
                                     <a
                                         href={dashboardUrl}
                                         target="_blank"
@@ -264,10 +264,7 @@ export default function AdminSupplierShow({
                                             'account.dashboard_access.open_hint',
                                         )}
                                     >
-                                        <ExternalLink
-                                            className="size-4"
-                                            aria-hidden="true"
-                                        />
+                                        <ExternalLink aria-hidden="true" />
                                         {t('account.dashboard_access.open')}
                                     </a>
                                 </Button>
@@ -278,379 +275,107 @@ export default function AdminSupplierShow({
                                     onClick={() => setCompleting(true)}
                                     data-test="open-complete-supplier"
                                 >
-                                    <BadgeCheck
-                                        aria-hidden="true"
-                                        className="size-4"
-                                    />
+                                    <BadgeCheck aria-hidden="true" />
                                     {t('supplier.complete.action')}
                                 </Button>
                             )}
-                            <Button variant="outline" size="sm" asChild>
-                                <Link href={index()}>
-                                    <ArrowLeft
-                                        className="size-4"
-                                        aria-hidden="true"
-                                    />
-                                    {t('supplier.admin.suppliers.back')}
-                                </Link>
-                            </Button>
                         </>
                     }
                 />
 
-                <div className="grid gap-6 lg:grid-cols-3">
-                    <div className="space-y-6 lg:col-span-2">
-                        {form_options ? (
-                            <ProfileSection
-                                supplier={supplier}
-                                form={profile_form}
-                                options={form_options}
-                            />
-                        ) : null}
+                <AccountSummary
+                    items={[
+                        {
+                            key: 'status',
+                            label: t('account.summary.status'),
+                            value: supplier.status_label,
+                            icon: Activity,
+                            tone: supplier.status_tone,
+                        },
+                        {
+                            key: 'kyc',
+                            label: t('account.summary.kyc'),
+                            value: kyc.status_label,
+                            hint: kyc.batch ?? undefined,
+                            icon: ShieldCheck,
+                            tone: kyc.status_tone,
+                        },
+                        {
+                            key: 'products',
+                            label: t('account.summary.products'),
+                            value: String(
+                                assigned_products?.offers.length ?? 0,
+                            ),
+                            icon: Package,
+                            tone: 'brand',
+                        },
+                        {
+                            key: 'since',
+                            label: t('account.summary.since'),
+                            value: date(supplier.created_at),
+                            hint: supplier.kyc_verified_at
+                                ? t('account.summary.verified_on', {
+                                      date: date(supplier.kyc_verified_at),
+                                  })
+                                : undefined,
+                            icon: CalendarDays,
+                            tone: 'info',
+                        },
+                    ]}
+                />
 
-                        <ContactVerificationCard
-                            contact={contact}
-                            canVerify={supplier.can_verify_contact}
-                            canVerifyEmail={
-                                supplier.can_verify_email ??
-                                supplier.can_verify_contact
-                            }
-                            canVerifyMobile={
-                                supplier.can_verify_mobile ??
-                                supplier.can_verify_contact
-                            }
-                            canSendCode={supplier.can_send_code ?? false}
-                            sendCodeForm={(channel) =>
-                                ContactVerificationController.sendForSupplier.form(
-                                    { supplier: supplier.id, channel },
-                                )
-                            }
-                            resetForm={(channel) =>
-                                ContactVerificationController.resetForSupplier.form(
-                                    { supplier: supplier.id, channel },
-                                )
-                            }
-                            links={verification_links}
-                            checkMethods={form_options?.check_methods}
-                            history={verification_history}
-                            evidenceUrl={(event) =>
-                                ContactVerificationController.evidenceForSupplier.url(
-                                    { supplier: supplier.id, event },
-                                )
-                            }
-                            canManageSetup={supplier.can_manage_setup}
-                            verifyForm={ManagedSupplierController.verifyContact.form(
-                                supplier.id,
-                            )}
-                            sendLinkForm={ManagedSupplierController.sendSetupLink.form(
-                                supplier.id,
-                            )}
-                            revokeLinkForm={ManagedSupplierController.revokeSetupLink.form(
-                                supplier.id,
-                            )}
+                <SectionTabs
+                    items={[
+                        {
+                            key: 'overview',
+                            label: t('managed_accounts.tabs.overview'),
+                            icon: Building2,
+                        },
+                        {
+                            key: 'kyc',
+                            label: t('managed_accounts.tabs.kyc'),
+                            icon: ShieldCheck,
+                            hasError: decisionsOpen,
+                        },
+                        {
+                            key: 'products',
+                            label: t('managed_accounts.tabs.products'),
+                            icon: Package,
+                        },
+                        {
+                            key: 'access',
+                            label: t('managed_accounts.tabs.access'),
+                            icon: KeyRound,
+                        },
+                        {
+                            key: 'activity',
+                            label: t('managed_accounts.tabs.activity'),
+                            icon: History,
+                        },
+                    ]}
+                    active={tab}
+                    onChange={setTab}
+                />
+
+                <SectionTabPanel tab="overview" active={tab}>
+                    {form_options ? (
+                        <ProfileSection
+                            supplier={supplier}
+                            form={profile_form}
+                            options={form_options}
                         />
+                    ) : null}
 
-                        <DocumentStatusSection documents={documents} />
-
-                        {batch && (
-                            <BatchReview
-                                batch={batch}
-                                withExpiry
-                                verdictUrl={evidenceReview.url(supplier.id)}
-                                documentUrl={(id) =>
-                                    documentShow.url([supplier.id, id])
-                                }
-                                revealUrl={(requirement, slot) =>
-                                    evidenceValue.url(supplier.id, {
-                                        query: { requirement, slot },
-                                    })
-                                }
-                            />
-                        )}
-
-                        {!batch && (
-                            <SectionCard
-                                title={t('supplier.admin.suppliers.evidence')}
-                            >
-                                {round !== null && round.fields.length > 0 && (
-                                    <dl className="border-border mb-4 grid gap-3 border-b pb-4 text-sm sm:grid-cols-2">
-                                        {round.fields.map((field) => (
-                                            <div key={field.label}>
-                                                <dt className="text-muted-foreground text-xs">
-                                                    {field.label}
-                                                </dt>
-                                                <dd className="font-medium break-words">
-                                                    {field.value}
-                                                </dd>
-                                            </div>
-                                        ))}
-                                    </dl>
-                                )}
-
-                                {round !== null &&
-                                    round.missing_required.length > 0 && (
-                                        <p
-                                            role="alert"
-                                            className="text-danger mb-4 text-sm font-medium"
-                                        >
-                                            {t(
-                                                'supplier.admin.suppliers.missing_required',
-                                                {
-                                                    items: round.missing_required.join(
-                                                        ', ',
-                                                    ),
-                                                },
-                                            )}
-                                        </p>
-                                    )}
-
-                                {round === null ||
-                                (round.documents.length === 0 &&
-                                    round.fields.length === 0) ? (
-                                    <p className="text-muted-foreground text-sm">
-                                        {t(
-                                            'supplier.admin.suppliers.no_evidence',
-                                        )}
-                                    </p>
-                                ) : (
-                                    <ul className="divide-border divide-y">
-                                        {round.documents.map((document) => (
-                                            <li
-                                                key={document.id}
-                                                className="flex flex-wrap items-center gap-3 py-2.5 first:pt-0 last:pb-0"
-                                            >
-                                                <FileText
-                                                    className="text-muted-foreground size-4 shrink-0"
-                                                    aria-hidden="true"
-                                                />
-                                                <div className="min-w-0 flex-1">
-                                                    <p className="truncate text-sm font-medium">
-                                                        {document.label}
-                                                    </p>
-                                                    <p className="text-muted-foreground truncate text-xs">
-                                                        {document.original_name}{' '}
-                                                        ·{' '}
-                                                        {formatSize(
-                                                            document.size_bytes,
-                                                        )}
-                                                    </p>
-                                                </div>
-                                                <Button
-                                                    variant="ghost"
-                                                    size="sm"
-                                                    asChild
-                                                >
-                                                    <a
-                                                        href={documentShow.url([
-                                                            supplier.id,
-                                                            document.id,
-                                                        ])}
-                                                        target="_blank"
-                                                        rel="noreferrer"
-                                                    >
-                                                        <Eye
-                                                            className="size-4"
-                                                            aria-hidden="true"
-                                                        />
-                                                        {t(
-                                                            'supplier.admin.suppliers.view_document',
-                                                        )}
-                                                    </a>
-                                                </Button>
-                                            </li>
-                                        ))}
-                                    </ul>
-                                )}
-                            </SectionCard>
-                        )}
-
-                        {assigned_products && (
-                            <AssignedProductsSection
-                                assigned={assigned_products}
-                            />
-                        )}
-
+                    {(supplier.can_suspend || supplier.can_reactivate) && (
                         <SectionCard
-                            title={t('supplier.admin.suppliers.history')}
+                            title={t('account.status_card.title')}
+                            description={t('account.status_card.help')}
                         >
-                            <ol className="divide-border divide-y text-sm">
-                                {status_history.map((change, position) => (
-                                    <li
-                                        key={position}
-                                        className="space-y-0.5 py-3 first:pt-0 last:pb-0"
-                                    >
-                                        <div className="flex flex-wrap justify-between gap-2">
-                                            <span className="font-medium">
-                                                {change.new_status}
-                                            </span>
-                                            <span className="text-muted-foreground text-xs">
-                                                {change.changed_by ?? '—'} ·{' '}
-                                                {new Date(
-                                                    change.changed_at,
-                                                ).toLocaleString(locale)}
-                                            </span>
-                                        </div>
-                                        {change.reason && (
-                                            <p>{change.reason}</p>
-                                        )}
-                                        {change.public_note && (
-                                            <p className="text-muted-foreground">
-                                                {change.public_note}
-                                            </p>
-                                        )}
-                                    </li>
-                                ))}
-                            </ol>
-                        </SectionCard>
-
-                        <SecuritySection supplier={supplier} />
-
-                        <NotesSection
-                            supplierId={supplier.id}
-                            notes={notes}
-                            canAdd={supplier.can_edit}
-                        />
-
-                        <AuditSection entries={audit} />
-
-                        {supplier.can_deactivate && (
-                            <DeactivateSection supplierId={supplier.id} />
-                        )}
-                    </div>
-
-                    <aside className="space-y-6 lg:col-span-1">
-                        {can_assign_batch && kyc_batches.length > 0 && (
-                            <SectionCard
-                                title={t('kyc.assign.title')}
-                                description={t('kyc.assign.supplier_help')}
-                            >
-                                <Form
-                                    {...assignBatch.form(supplier.id)}
-                                    options={{ preserveScroll: true }}
-                                    className="space-y-3"
-                                >
-                                    {({ processing, errors }) => (
-                                        <>
-                                            <FormField
-                                                label={t('kyc.assign.label')}
-                                                error={errors.batch}
-                                            >
-                                                {(control) => (
-                                                    <NativeSelect
-                                                        {...control}
-                                                        name="batch"
-                                                        defaultValue={
-                                                            batch
-                                                                ? ''
-                                                                : (kyc_batches.find(
-                                                                      (one) =>
-                                                                          one.is_default,
-                                                                  )?.id ?? '')
-                                                        }
-                                                        required
-                                                    >
-                                                        <option
-                                                            value=""
-                                                            disabled
-                                                        >
-                                                            {t(
-                                                                'kyc.assign.choose',
-                                                            )}
-                                                        </option>
-                                                        {kyc_batches.map(
-                                                            (option) => (
-                                                                <option
-                                                                    key={
-                                                                        option.id
-                                                                    }
-                                                                    value={
-                                                                        option.id
-                                                                    }
-                                                                >
-                                                                    {
-                                                                        option.name
-                                                                    }
-                                                                    {option.is_default
-                                                                        ? ` (${t('kyc.builder.default_badge')})`
-                                                                        : ''}
-                                                                </option>
-                                                            ),
-                                                        )}
-                                                    </NativeSelect>
-                                                )}
-                                            </FormField>
-                                            <SubmitButton
-                                                processing={processing}
-                                                variant="outline"
-                                            >
-                                                {t('kyc.assign.submit')}
-                                            </SubmitButton>
-                                        </>
-                                    )}
-                                </Form>
-                            </SectionCard>
-                        )}
-
-                        {supplier.can_upload_kyc_document && (
-                            <SectionCard
-                                title={t('kyc.upload_on_behalf.action')}
-                                description={t(
-                                    'kyc.upload_on_behalf.description',
-                                )}
-                            >
-                                <Button
-                                    variant="secondary"
-                                    size="sm"
-                                    onClick={() => setUploading(true)}
-                                >
-                                    <Upload
-                                        aria-hidden="true"
-                                        className="size-4"
-                                    />
-                                    {t('kyc.upload_on_behalf.action')}
-                                </Button>
-                            </SectionCard>
-                        )}
-
-                        <SectionCard
-                            title={t('supplier.admin.suppliers.decision')}
-                        >
-                            {round?.awaits_review && supplier.can_decide ? (
-                                <div className="space-y-6">
-                                    {decisionForm(
-                                        approval,
-                                        t('supplier.admin.suppliers.approve'),
-                                        [
-                                            {
-                                                name: 'note',
-                                                label: t(
-                                                    'supplier.admin.suppliers.note',
-                                                ),
-                                            },
-                                        ],
-                                    )}
-                                    {round.can_request_correction &&
-                                        decisionForm(
-                                            correction,
-                                            t(
-                                                'supplier.admin.suppliers.request_correction',
-                                            ),
-                                            [
-                                                {
-                                                    name: 'feedback',
-                                                    label: t(
-                                                        'supplier.admin.suppliers.feedback',
-                                                    ),
-                                                    // On a batch the rejected slots and
-                                                    // their notes are added, so it may be empty.
-                                                    required: !batch,
-                                                },
-                                            ],
-                                            'outline',
-                                        )}
-                                    {decisionForm(
-                                        rejection,
-                                        t('supplier.admin.suppliers.reject'),
+                            <div className="max-w-md">
+                                {supplier.can_suspend &&
+                                    decisionForm(
+                                        suspension,
+                                        t('supplier.admin.suppliers.suspend'),
                                         [
                                             {
                                                 name: 'reason',
@@ -668,65 +393,136 @@ export default function AdminSupplierShow({
                                         ],
                                         'destructive',
                                     )}
-                                </div>
-                            ) : !supplier.can_suspend &&
-                              !supplier.can_reactivate ? (
-                                <p className="text-muted-foreground text-sm">
-                                    {supplier.can_decide
-                                        ? t(
-                                              'supplier.admin.suppliers.nothing_to_decide',
-                                          )
-                                        : t(
-                                              'supplier.admin.suppliers.not_permitted',
-                                          )}
-                                </p>
-                            ) : null}
-
-                            {supplier.can_suspend &&
-                                decisionForm(
-                                    suspension,
-                                    t('supplier.admin.suppliers.suspend'),
-                                    [
-                                        {
-                                            name: 'reason',
-                                            label: t(
-                                                'supplier.admin.suppliers.reason',
-                                            ),
-                                            required: true,
-                                        },
-                                        {
-                                            name: 'note',
-                                            label: t(
-                                                'supplier.admin.suppliers.note',
-                                            ),
-                                        },
-                                    ],
-                                    'destructive',
-                                )}
-
-                            {supplier.can_reactivate &&
-                                decisionForm(
-                                    reactivation,
-                                    t('supplier.admin.suppliers.reactivate'),
-                                    [
-                                        {
-                                            name: 'reason',
-                                            label: t(
-                                                'supplier.admin.suppliers.reason',
-                                            ),
-                                            required: true,
-                                        },
-                                        {
-                                            name: 'note',
-                                            label: t(
-                                                'supplier.admin.suppliers.note',
-                                            ),
-                                        },
-                                    ],
-                                )}
+                                {supplier.can_reactivate &&
+                                    decisionForm(
+                                        reactivation,
+                                        t(
+                                            'supplier.admin.suppliers.reactivate',
+                                        ),
+                                        [
+                                            {
+                                                name: 'reason',
+                                                label: t(
+                                                    'supplier.admin.suppliers.reason',
+                                                ),
+                                                required: true,
+                                            },
+                                            {
+                                                name: 'note',
+                                                label: t(
+                                                    'supplier.admin.suppliers.note',
+                                                ),
+                                            },
+                                        ],
+                                    )}
+                            </div>
                         </SectionCard>
-                    </aside>
-                </div>
+                    )}
+
+                    {supplier.can_deactivate && (
+                        <DeactivateSection supplierId={supplier.id} />
+                    )}
+                </SectionTabPanel>
+
+                <SectionTabPanel tab="kyc" active={tab}>
+                    <KycStandingCard kyc={kyc} />
+                </SectionTabPanel>
+
+                <SectionTabPanel tab="products" active={tab}>
+                    {assigned_products ? (
+                        <AssignedProductsSection assigned={assigned_products} />
+                    ) : (
+                        <Notice tone="neutral">
+                            {t('supplier.admin.suppliers.no_products_access')}
+                        </Notice>
+                    )}
+                </SectionTabPanel>
+
+                <SectionTabPanel tab="access" active={tab}>
+                    <ContactVerificationCard
+                        contact={contact}
+                        canVerify={supplier.can_verify_contact}
+                        canVerifyEmail={
+                            supplier.can_verify_email ??
+                            supplier.can_verify_contact
+                        }
+                        canVerifyMobile={
+                            supplier.can_verify_mobile ??
+                            supplier.can_verify_contact
+                        }
+                        canSendCode={supplier.can_send_code ?? false}
+                        sendCodeForm={(channel) =>
+                            ContactVerificationController.sendForSupplier.form({
+                                supplier: supplier.id,
+                                channel,
+                            })
+                        }
+                        resetForm={(channel) =>
+                            ContactVerificationController.resetForSupplier.form(
+                                { supplier: supplier.id, channel },
+                            )
+                        }
+                        links={verification_links}
+                        checkMethods={form_options?.check_methods}
+                        history={verification_history}
+                        evidenceUrl={(event) =>
+                            ContactVerificationController.evidenceForSupplier.url(
+                                { supplier: supplier.id, event },
+                            )
+                        }
+                        canManageSetup={supplier.can_manage_setup}
+                        verifyForm={ManagedSupplierController.verifyContact.form(
+                            supplier.id,
+                        )}
+                        sendLinkForm={ManagedSupplierController.sendSetupLink.form(
+                            supplier.id,
+                        )}
+                        revokeLinkForm={ManagedSupplierController.revokeSetupLink.form(
+                            supplier.id,
+                        )}
+                    />
+
+                    <SecuritySection supplier={supplier} />
+                </SectionTabPanel>
+
+                <SectionTabPanel tab="activity" active={tab}>
+                    <SectionCard title={t('supplier.admin.suppliers.history')}>
+                        <ol className="divide-border divide-y text-sm">
+                            {status_history.map((change, position) => (
+                                <li
+                                    key={position}
+                                    className="space-y-0.5 py-3 first:pt-0 last:pb-0"
+                                >
+                                    <div className="flex flex-wrap justify-between gap-2">
+                                        <span className="font-medium">
+                                            {change.new_status}
+                                        </span>
+                                        <span className="text-muted-foreground text-xs">
+                                            {change.changed_by ?? '—'} ·{' '}
+                                            {new Date(
+                                                change.changed_at,
+                                            ).toLocaleString(locale)}
+                                        </span>
+                                    </div>
+                                    {change.reason && <p>{change.reason}</p>}
+                                    {change.public_note && (
+                                        <p className="text-muted-foreground">
+                                            {change.public_note}
+                                        </p>
+                                    )}
+                                </li>
+                            ))}
+                        </ol>
+                    </SectionCard>
+
+                    <NotesSection
+                        supplierId={supplier.id}
+                        notes={notes}
+                        canAdd={supplier.can_edit}
+                    />
+
+                    <AuditSection entries={audit} />
+                </SectionTabPanel>
             </PageContainer>
 
             {supplier.can_complete && (
@@ -736,14 +532,6 @@ export default function AdminSupplierShow({
                     onOpenChange={setCompleting}
                 />
             )}
-
-            <StaffKycUploadDialog
-                targetsUrl={kycUpload.targets.url(supplier.id)}
-                storeForm={kycUpload.store.form(supplier.id)}
-                canVerify={supplier.can_upload_kyc_document}
-                open={uploading}
-                onOpenChange={setUploading}
-            />
         </>
     );
 }
