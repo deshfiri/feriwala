@@ -121,6 +121,8 @@ return [
      * the labels around an order, in the shop's name.
      */
     'storefront_mail' => [
+        'order_number' => 'Order :reference',
+        'placed_on' => 'Placed :date',
         'items' => 'Your order',
         'quantity' => 'Qty :quantity',
         'totals' => [

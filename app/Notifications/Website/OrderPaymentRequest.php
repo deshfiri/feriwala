@@ -9,6 +9,8 @@ use App\Domain\Notification\MailSettings;
 use App\Domain\Notification\Website\StorefrontMailBrand;
 use App\Integrations\Sms\Data\SmsMessage;
 use App\Support\Localization\Locale;
+use Illuminate\Bus\Queueable;
+use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Notifications\Messages\MailMessage;
 use Illuminate\Notifications\Notification;
 
@@ -17,9 +19,15 @@ use Illuminate\Notifications\Notification;
  * (D68): the link, the amount and the time it stays open. By email in the
  * shop's name (free) and by SMS charged to the shop owner's wallet, as every
  * other message a website sends its customer (D42).
+ *
+ * Queued, and only once the order is committed: placing an order or pressing
+ * "Send link again" never waits on the mail server or the SMS provider, and a
+ * slow or failing one cannot turn a placed order into an error on screen.
  */
-class OrderPaymentRequest extends Notification
+class OrderPaymentRequest extends Notification implements ShouldQueue
 {
+    use Queueable;
+
     /**
      * @param  list<string>  $channels  'mail' and/or 'sms', as the Partner chose
      * @param  array<string, mixed>|null  $summary  the order as the email lists it, already formatted
@@ -38,7 +46,9 @@ class OrderPaymentRequest extends Notification
         public readonly string $dedupeKey,
         public readonly Locale $language,
         public readonly ?array $summary = null,
-    ) {}
+    ) {
+        $this->afterCommit();
+    }
 
     /**
      * @return list<string>

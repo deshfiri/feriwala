@@ -5,6 +5,7 @@ import {
     DocumentActions,
     type BillingDocumentData,
 } from '@/components/billing-document';
+import PageContainer from '@/components/page-container';
 import { Button } from '@/components/ui/button';
 import { useTranslation } from '@/hooks/use-translation';
 import {
@@ -61,7 +62,7 @@ export default function Receipt({ receipt, document }: Props) {
 
             <h1 className="sr-only">{receipt.number}</h1>
 
-            <div className="space-y-5">
+            <PageContainer>
                 <div className="flex flex-wrap items-center justify-between gap-3">
                     <Button asChild variant="ghost" size="sm" className="-ml-2">
                         <Link href={receiptIndex()}>
@@ -90,7 +91,7 @@ export default function Receipt({ receipt, document }: Props) {
                 )}
 
                 <BillingDocument document={document} />
-            </div>
+            </PageContainer>
         </>
     );
 }

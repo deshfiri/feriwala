@@ -2,6 +2,8 @@
 
 namespace App\Domain\Notification\Website;
 
+use App\Domain\Catalog\Models\ProductMedia;
+use App\Domain\Catalog\ProductMediaStore;
 use App\Domain\Notification\Enums\WebsiteNotificationEvent;
 use App\Domain\Order\Enums\OrderSource;
 use App\Domain\Order\Models\Order;
@@ -103,11 +105,22 @@ class SendWebsiteOrderNotification implements ShouldQueue
      * it is paid — every figure the server's own, formatted, never worked out
      * in the template.
      *
-     * @return array{lines: list<array{name: string, variant: string|null, quantity: int, total: string}>, totals: list<array{label: string, value: string, grand: bool}>, address: list<string>, payment: string}
+     * Each line carries its product's photo (the variation's, else the
+     * product's first) as an absolute address the mail client can load.
+     *
+     * @return array{reference: string, placed_on: string, lines: list<array{name: string, variant: string|null, quantity: int, total: string, image: string|null}>, totals: list<array{label: string, value: string, grand: bool}>, address: list<string>, payment: string}
      */
     public static function summaryOf(Order $order): array
     {
-        $order->loadMissing('items');
+        $order->loadMissing(['items.product.media' => fn ($media) => $media->where('type', ProductMedia::TYPE_IMAGE)->orderBy('position')]);
+        $images = app(ProductMediaStore::class);
+        $photo = function (OrderItem $item) use ($images): ?string {
+            $media = $item->product?->media;
+            $chosen = $media === null ? null
+                : (($item->product_variant_id === null ? null : $media->firstWhere('product_variant_id', $item->product_variant_id)) ?? $media->first());
+
+            return $chosen instanceof ProductMedia ? $images->url($chosen->path, $chosen->disk) : null;
+        };
         $totals = [['label' => 'subtotal', 'value' => $order->subtotal->format(), 'grand' => false]];
 
         if (! $order->discount->isZero()) {
@@ -118,11 +131,14 @@ class SendWebsiteOrderNotification implements ShouldQueue
         $totals[] = ['label' => 'total', 'value' => $order->total->format(), 'grand' => true];
 
         return [
+            'reference' => (string) ($order->storefront_order_reference ?? $order->reference),
+            'placed_on' => $order->placed_at->timezone((string) config('app.timezone'))->format('d M Y'),
             'lines' => array_values($order->items->map(fn (OrderItem $item) => [
                 'name' => (string) $item->product_name,
                 'variant' => $item->variant_label,
                 'quantity' => (int) $item->quantity,
                 'total' => $item->line_total->format(),
+                'image' => $photo($item),
             ])->all()),
             'totals' => $totals,
             'address' => PartnerOrderQuickView::addressLines($order->shipping_address),

@@ -1,3 +1,5 @@
+import { Link } from '@inertiajs/react';
+import { FileText } from 'lucide-react';
 import MoneyAmount from '@/components/money-amount';
 import SectionCard from '@/components/section-card';
 import StatusPill from '@/components/status-pill';
@@ -6,6 +8,7 @@ import {
     type StorefrontProfitSummary,
 } from '@/components/storefront-profit-card';
 import { useTranslation } from '@/hooks/use-translation';
+import { settlement } from '@/routes/store-orders';
 import type { StatusTone } from '@/lib/status';
 import type { Paginator } from '@/types/data-table';
 
@@ -104,6 +107,21 @@ export function StorefrontProfitSettlements({
                                     <StorefrontProfitBreakdownList
                                         profit={row}
                                     />
+                                    {row.order && row.delivered_at && (
+                                        <Link
+                                            href={settlement(row.order.id)}
+                                            className="inline-flex items-center gap-1.5 text-xs font-medium underline-offset-4 hover:underline"
+                                            data-test="settlement-statement-link"
+                                        >
+                                            <FileText
+                                                className="size-3.5"
+                                                aria-hidden="true"
+                                            />
+                                            {t(
+                                                'storefront_profit.statement.view',
+                                            )}
+                                        </Link>
+                                    )}
                                 </div>
                             </details>
                         </li>

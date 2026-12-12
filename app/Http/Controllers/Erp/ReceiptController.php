@@ -59,7 +59,7 @@ class ReceiptController extends Controller
             ->paginate(self::PER_PAGE)
             ->withQueryString();
 
-        return Inertia::render('settings/receipts', [
+        return Inertia::render('finance/receipts', [
             'receipts' => [
                 'data' => $payments->getCollection()
                     ->map(fn (Payment $payment) => $this->summary($payment))
@@ -78,7 +78,7 @@ class ReceiptController extends Controller
         $account = $this->businessAccountFor($request);
         [$record, $receipt] = $this->find($account, $payment);
 
-        return Inertia::render('settings/receipt', [
+        return Inertia::render('finance/receipt', [
             'receipt' => [...$receipt->toArray(), 'id' => $record->public_id],
             'document' => $this->document->receipt($receipt, $account),
         ]);

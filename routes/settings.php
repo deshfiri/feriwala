@@ -52,6 +52,13 @@ Route::middleware(['auth', 'business.activated'])->group(function () {
      * needed. Self-scoped — the account comes from the membership, so there is
      * no subscription identifier in either URL.
      */
+    // Invoices and receipts live under Finance now (D68); the old Settings
+    // addresses keep working for anything that still links to them.
+    Route::get('settings/invoices', fn () => redirect('/invoices', 301));
+    Route::get('settings/invoices/{rest}', fn (string $rest) => redirect('/invoices/'.$rest, 301))->where('rest', '.*');
+    Route::get('settings/receipts', fn () => redirect('/receipts', 301));
+    Route::get('settings/receipts/{rest}', fn (string $rest) => redirect('/receipts/'.$rest, 301))->where('rest', '.*');
+
     /*
      * Invoices and package payment history (§8.2).
      *
@@ -59,13 +66,13 @@ Route::middleware(['auth', 'business.activated'])->group(function () {
      * account still deciding whether to pay, or one whose term has lapsed,
      * needs to be able to read what it was billed.
      */
-    Route::get('settings/invoices', [InvoiceController::class, 'index'])
+    Route::get('invoices', [InvoiceController::class, 'index'])
         ->name('subscription.invoices.index');
-    Route::get('settings/invoices/{invoice}', [InvoiceController::class, 'show'])
+    Route::get('invoices/{invoice}', [InvoiceController::class, 'show'])
         ->name('subscription.invoices.show');
-    Route::get('settings/invoices/{invoice}/pdf', [InvoiceController::class, 'download'])
+    Route::get('invoices/{invoice}/pdf', [InvoiceController::class, 'download'])
         ->name('subscription.invoices.pdf');
-    Route::get('settings/invoices/{invoice}/print', [InvoiceController::class, 'print'])
+    Route::get('invoices/{invoice}/print', [InvoiceController::class, 'print'])
         ->name('subscription.invoices.print');
 
     /*
@@ -74,13 +81,13 @@ Route::middleware(['auth', 'business.activated'])->group(function () {
      * prefix for the same reason: an account needs to be able to produce proof
      * of what it has paid whatever state it is in.
      */
-    Route::get('settings/receipts', [ReceiptController::class, 'index'])
+    Route::get('receipts', [ReceiptController::class, 'index'])
         ->name('subscription.receipts.index');
-    Route::get('settings/receipts/{payment}', [ReceiptController::class, 'show'])
+    Route::get('receipts/{payment}', [ReceiptController::class, 'show'])
         ->name('subscription.receipts.show');
-    Route::get('settings/receipts/{payment}/pdf', [ReceiptController::class, 'download'])
+    Route::get('receipts/{payment}/pdf', [ReceiptController::class, 'download'])
         ->name('subscription.receipts.pdf');
-    Route::get('settings/receipts/{payment}/print', [ReceiptController::class, 'print'])
+    Route::get('receipts/{payment}/print', [ReceiptController::class, 'print'])
         ->name('subscription.receipts.print');
 
     /*

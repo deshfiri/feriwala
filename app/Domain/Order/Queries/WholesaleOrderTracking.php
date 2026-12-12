@@ -4,6 +4,8 @@ namespace App\Domain\Order\Queries;
 
 use App\Domain\Account\Models\BusinessAccount;
 use App\Domain\Billing\Enums\PaymentStatus;
+use App\Domain\Catalog\Models\ProductMedia;
+use App\Domain\Catalog\ProductMediaStore;
 use App\Domain\Inventory\Enums\StockReservationStatus;
 use App\Domain\Order\Enums\OrderPaymentState;
 use App\Domain\Order\Enums\OrderSource;
@@ -86,6 +88,9 @@ class WholesaleOrderTracking
     {
         $payment = $order->payment;
         $invoice = $payment?->invoice;
+        // Each line's photo, read in one query for the whole order.
+        $order->loadMissing(['items.product.media' => fn ($media) => $media->where('type', ProductMedia::TYPE_IMAGE)->orderBy('position')]);
+        $images = app(ProductMediaStore::class);
 
         return [
             ...$this->summary($order),
@@ -99,6 +104,7 @@ class WholesaleOrderTracking
                 'sku' => $item->sku,
                 'variant' => $item->variant_label,
                 'quantity' => $item->quantity,
+                'image' => $this->photo($item, $images),
                 'unit_price' => $item->unit_price->jsonSerialize(),
                 'subtotal' => $item->line_subtotal->jsonSerialize(),
                 'discount' => $item->discount->jsonSerialize(),
@@ -218,5 +224,22 @@ class WholesaleOrderTracking
         return Order::query()
             ->where('business_account_id', $account->id)
             ->where('source', OrderSource::ErpWholesale);
+    }
+
+    /**
+     * The line's variation photo, else its product's first; none for a
+     * product since deleted.
+     */
+    protected function photo(OrderItem $item, ProductMediaStore $images): ?string
+    {
+        $media = $item->product?->media;
+
+        if ($media === null) {
+            return null;
+        }
+
+        $chosen = ($item->product_variant_id === null ? null : $media->firstWhere('product_variant_id', $item->product_variant_id)) ?? $media->first();
+
+        return $chosen instanceof ProductMedia ? $images->url($chosen->path, $chosen->disk) : null;
     }
 }

@@ -1,3 +1,4 @@
+import { Wallet } from 'lucide-react';
 import { useState } from 'react';
 
 /**
@@ -26,6 +27,22 @@ export default function GatewayName({
 }) {
     const [failed, setFailed] = useState(false);
     const logo = GATEWAY_LOGOS[name];
+
+    // The wallet is Banij's own, so it carries Banij's wallet mark, not a logo file.
+    if (name === 'wallet') {
+        return (
+            <span className="inline-flex items-center gap-2 font-medium">
+                <span
+                    aria-hidden="true"
+                    className="bg-brand-subtle text-brand flex size-7 items-center justify-center rounded-md"
+                    data-test="wallet-icon"
+                >
+                    <Wallet className="size-4" />
+                </span>
+                {label}
+            </span>
+        );
+    }
 
     if (!logo || failed) {
         return <span className="font-medium uppercase">{label}</span>;

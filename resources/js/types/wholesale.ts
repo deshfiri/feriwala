@@ -1,3 +1,4 @@
+import type { DiallingCode } from '@/components/forms/phone-field';
 import type { Money } from '@/lib/money';
 import type { IntendedResaleChannel } from '@/types/orders';
 import type { GatewayFx } from '@/components/gateway-fx-note';
@@ -54,6 +55,8 @@ export type CheckoutLine = {
     sku: string;
     variant: string | null;
     quantity: number;
+    /** The variation's photo, else the product's first; null without one. */
+    image?: string | null;
     unit_price: Money;
     line_total: Money;
 };
@@ -142,6 +145,12 @@ export type CheckoutSummary = {
     addresses: Record<CheckoutAddressType, CheckoutAddress | null>;
     address_book: CheckoutAddressBookEntry[];
     selected_address_id: string | null;
+    /** Adding an address without leaving checkout, with the address book's own form. */
+    new_address?: {
+        can_create: boolean;
+        types: string[];
+        dialling_codes: DiallingCode[];
+    };
     ready_to_confirm: boolean;
     /** An order from this cart already waiting for payment (P4-9). */
     pending_order: { id: string; reference: string } | null;

@@ -5,8 +5,10 @@ import {
     CreditCard,
     History,
     Minus,
+    PackagePlus,
     Plus,
     RotateCcw,
+    Store,
     Trash2,
 } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
@@ -18,8 +20,12 @@ import Textarea from '@/components/forms/textarea';
 import InputError from '@/components/input-error';
 import MoneyAmount from '@/components/money-amount';
 import MoneyInput from '@/components/money-input';
+import Notice from '@/components/notice';
 import PageContainer from '@/components/page-container';
 import PageHeader from '@/components/page-header';
+import SectionCard from '@/components/section-card';
+import EmptyState from '@/components/states/empty-state';
+import StatusPill from '@/components/status-pill';
 import ProductSearchSelect, {
     ProductThumb,
 } from '@/components/product-search-select';
@@ -139,6 +145,7 @@ export default function NewStoreOrder({
 }: Props) {
     const { t } = useTranslation();
     const [token, setToken] = useState(() => crypto.randomUUID());
+    const [connectionLost, setConnectionLost] = useState(false);
     const [lines, setLines] = useState<Line[]>(() =>
         (prefill?.items ?? []).map((item) => ({
             sku: item.sku,
@@ -415,8 +422,14 @@ export default function NewStoreOrder({
                   }),
         }));
 
+        setConnectionLost(false);
         form.post(urls.store, {
             preserveScroll: true,
+            // No answer reached the page: the order may still have been placed.
+            // The same token places it once, so pressing Place again is safe.
+            onNetworkError: () => {
+                setConnectionLost(true);
+            },
             onError: (formErrors) => {
                 if ('expected_total' in formErrors) {
                     setRequote((count) => count + 1);
@@ -448,6 +461,11 @@ export default function NewStoreOrder({
         shownQuote?.lines.find((line) => line.sku === sku.toUpperCase()) ??
         shownQuote?.lines.find((line) => line.sku === sku);
 
+    // The photo the picker showed, for the summary's lines.
+    const imageOf = (sku: string) =>
+        lines.find((line) => line.sku.toUpperCase() === sku.toUpperCase())
+            ?.image ?? null;
+
     return (
         <>
             <Head title={t('store_orders.create.page_title')} />
@@ -478,33 +496,39 @@ export default function NewStoreOrder({
                 />
 
                 {storefronts.length === 0 ? (
-                    <p className="text-muted-foreground rounded-xl border p-6 text-sm">
-                        {t('store_orders.create.no_storefronts')}
-                    </p>
+                    <SectionCard>
+                        <EmptyState
+                            icon={Store}
+                            title={t(
+                                'store_orders.create.no_storefronts_title',
+                            )}
+                            description={t(
+                                'store_orders.create.no_storefronts',
+                            )}
+                        />
+                    </SectionCard>
                 ) : (
                     <form
                         onSubmit={submit}
-                        className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_24rem] lg:items-start"
+                        className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_24rem] lg:items-start"
                     >
-                        <div className="space-y-5">
+                        <div className="min-w-0 space-y-6">
                             {prefill && (
-                                <p
-                                    className="bg-surface-subtle flex items-center gap-2 rounded-lg border px-4 py-3 text-sm"
-                                    data-test="repeating-order"
-                                >
-                                    <History
-                                        className="text-muted-foreground size-4 shrink-0"
-                                        aria-hidden="true"
-                                    />
-                                    {t('store_orders.create.repeating', {
-                                        reference: prefill.from_reference,
-                                    })}
-                                </p>
+                                <div data-test="repeating-order">
+                                    <Notice tone="info" icon={History}>
+                                        {t('store_orders.create.repeating', {
+                                            reference: prefill.from_reference,
+                                        })}
+                                    </Notice>
+                                </div>
                             )}
 
                             <Step
                                 number={1}
                                 title={t('store_orders.create.customer')}
+                                description={t(
+                                    'store_orders.create.step_customer_help',
+                                )}
                             >
                                 <div className="grid gap-1.5">
                                     <Label htmlFor="new-order-storefront">
@@ -582,6 +606,9 @@ export default function NewStoreOrder({
                             <Step
                                 number={2}
                                 title={t('store_orders.create.address')}
+                                description={t(
+                                    'store_orders.create.step_address_help',
+                                )}
                             >
                                 <AreaPicker
                                     key={address.key}
@@ -609,191 +636,109 @@ export default function NewStoreOrder({
                             <Step
                                 number={3}
                                 title={t('store_orders.create.items')}
+                                description={t(
+                                    'store_orders.create.step_products_help',
+                                )}
+                                actions={
+                                    lines.length > 0 ? (
+                                        <span className="bg-muted text-muted-foreground rounded-full px-2.5 py-1 text-xs font-medium tabular-nums">
+                                            {t(
+                                                'store_orders.create.lines_count',
+                                                { count: lines.length },
+                                            )}
+                                        </span>
+                                    ) : undefined
+                                }
                             >
-                                <ProductSearchSelect
-                                    value=""
-                                    selectedLabel={null}
-                                    searchUrl={productsUrl}
-                                    disabled={storefront === ''}
-                                    ariaLabel={t('store_orders.create.product')}
-                                    onSelect={addProduct}
-                                    onClear={() => undefined}
-                                />
+                                <div className="grid gap-1.5">
+                                    <ProductSearchSelect
+                                        value=""
+                                        selectedLabel={null}
+                                        searchUrl={productsUrl}
+                                        disabled={storefront === ''}
+                                        ariaLabel={t(
+                                            'store_orders.create.product',
+                                        )}
+                                        onSelect={addProduct}
+                                        onClear={() => undefined}
+                                    />
+                                    <p className="text-muted-foreground text-xs">
+                                        {storefront === ''
+                                            ? t(
+                                                  'store_orders.create.pick_storefront_first',
+                                              )
+                                            : t(
+                                                  'store_orders.create.product_search_help',
+                                              )}
+                                    </p>
+                                </div>
 
                                 {lines.length === 0 ? (
-                                    <p className="text-muted-foreground rounded-lg border border-dashed px-4 py-6 text-center text-sm">
-                                        {t(
+                                    <EmptyState
+                                        icon={PackagePlus}
+                                        title={t(
+                                            'store_orders.create.products_empty_title',
+                                        )}
+                                        description={t(
                                             'store_orders.create.products_empty',
                                         )}
-                                    </p>
+                                        className="rounded-xl border border-dashed py-8"
+                                    />
                                 ) : (
-                                    <ul
-                                        className="divide-y rounded-lg border"
-                                        data-test="order-lines"
-                                    >
-                                        {lines.map((line) => {
-                                            const priced = quoteLine(line.sku);
-                                            const each =
-                                                priced?.unit_price ??
-                                                line.price;
-                                            const quantity = Number(
-                                                line.quantity,
-                                            );
-
-                                            return (
-                                                <li
+                                    <div className="overflow-hidden rounded-xl border">
+                                        <div
+                                            aria-hidden="true"
+                                            className="bg-surface-subtle text-muted-foreground hidden grid-cols-[minmax(0,1fr)_8.5rem_7rem_2.25rem] items-center gap-4 border-b px-4 py-2 text-xs font-medium sm:grid"
+                                        >
+                                            <span>
+                                                {t(
+                                                    'store_orders.create.product',
+                                                )}
+                                            </span>
+                                            <span className="text-center">
+                                                {t(
+                                                    'store_orders.create.quantity',
+                                                )}
+                                            </span>
+                                            <span className="text-end">
+                                                {t(
+                                                    'store_orders.create.line_total',
+                                                )}
+                                            </span>
+                                            <span />
+                                        </div>
+                                        <ul
+                                            className="divide-y"
+                                            data-test="order-lines"
+                                        >
+                                            {lines.map((line) => (
+                                                <OrderLineRow
                                                     key={line.sku}
-                                                    className="flex flex-wrap items-center gap-3 p-3 sm:flex-nowrap"
-                                                    data-test="order-line"
-                                                >
-                                                    <ProductThumb
-                                                        src={line.image}
-                                                        label={line.label}
-                                                        className="size-12"
-                                                    />
-                                                    <div className="min-w-0 flex-1">
-                                                        <p className="truncate text-sm font-medium">
-                                                            {line.label}
-                                                        </p>
-                                                        <p className="text-muted-foreground text-xs">
-                                                            {line.sku}
-                                                            {each &&
-                                                                ` · ${t(
-                                                                    'store_orders.create.each',
-                                                                    {
-                                                                        amount: each.formatted,
-                                                                    },
-                                                                )}`}
-                                                        </p>
-                                                        {line.stock !==
-                                                            null && (
-                                                            <p
-                                                                className={cn(
-                                                                    'text-xs',
-                                                                    line.stock <
-                                                                        Math.max(
-                                                                            1,
-                                                                            quantity,
-                                                                        )
-                                                                        ? 'text-destructive'
-                                                                        : 'text-muted-foreground',
-                                                                )}
-                                                            >
-                                                                {line.stock > 0
-                                                                    ? t(
-                                                                          'store_orders.create.in_stock',
-                                                                          {
-                                                                              count: line.stock,
-                                                                          },
-                                                                      )
-                                                                    : t(
-                                                                          'store_orders.create.out_of_stock',
-                                                                      )}
-                                                            </p>
-                                                        )}
-                                                    </div>
-
-                                                    <div className="flex items-center gap-1">
-                                                        <Button
-                                                            type="button"
-                                                            variant="outline"
-                                                            size="icon"
-                                                            className="size-8"
-                                                            onClick={() =>
-                                                                step(
+                                                    line={line}
+                                                    priced={quoteLine(line.sku)}
+                                                    pricing={quoting.processing}
+                                                    onQuantity={(quantity) =>
+                                                        setQuantity(
+                                                            line.sku,
+                                                            quantity,
+                                                        )
+                                                    }
+                                                    onStep={(by) =>
+                                                        step(line.sku, by)
+                                                    }
+                                                    onRemove={() =>
+                                                        setLines((previous) =>
+                                                            previous.filter(
+                                                                (other) =>
+                                                                    other.sku !==
                                                                     line.sku,
-                                                                    -1,
-                                                                )
-                                                            }
-                                                            disabled={
-                                                                quantity <= 1
-                                                            }
-                                                            aria-label={t(
-                                                                'store_orders.create.decrease',
-                                                            )}
-                                                        >
-                                                            <Minus aria-hidden="true" />
-                                                        </Button>
-                                                        <Input
-                                                            type="number"
-                                                            min={1}
-                                                            max={MAX_QUANTITY}
-                                                            inputMode="numeric"
-                                                            className="h-8 w-16 text-center tabular-nums"
-                                                            value={
-                                                                line.quantity
-                                                            }
-                                                            onChange={(event) =>
-                                                                setQuantity(
-                                                                    line.sku,
-                                                                    event.target
-                                                                        .value,
-                                                                )
-                                                            }
-                                                            aria-label={t(
-                                                                'store_orders.create.quantity',
-                                                            )}
-                                                        />
-                                                        <Button
-                                                            type="button"
-                                                            variant="outline"
-                                                            size="icon"
-                                                            className="size-8"
-                                                            onClick={() =>
-                                                                step(
-                                                                    line.sku,
-                                                                    1,
-                                                                )
-                                                            }
-                                                            aria-label={t(
-                                                                'store_orders.create.increase',
-                                                            )}
-                                                        >
-                                                            <Plus aria-hidden="true" />
-                                                        </Button>
-                                                    </div>
-
-                                                    <div className="w-24 text-end text-sm">
-                                                        {priced ? (
-                                                            <MoneyAmount
-                                                                amount={
-                                                                    priced.line_total
-                                                                }
-                                                            />
-                                                        ) : (
-                                                            <span className="text-muted-foreground">
-                                                                —
-                                                            </span>
-                                                        )}
-                                                    </div>
-
-                                                    <Button
-                                                        type="button"
-                                                        variant="ghost"
-                                                        size="icon"
-                                                        className="size-8"
-                                                        onClick={() =>
-                                                            setLines(
-                                                                (previous) =>
-                                                                    previous.filter(
-                                                                        (
-                                                                            other,
-                                                                        ) =>
-                                                                            other.sku !==
-                                                                            line.sku,
-                                                                    ),
-                                                            )
-                                                        }
-                                                        aria-label={t(
-                                                            'store_orders.create.remove_line',
-                                                        )}
-                                                    >
-                                                        <Trash2 aria-hidden="true" />
-                                                    </Button>
-                                                </li>
-                                            );
-                                        })}
-                                    </ul>
+                                                            ),
+                                                        )
+                                                    }
+                                                />
+                                            ))}
+                                        </ul>
+                                    </div>
                                 )}
 
                                 <InputError
@@ -804,6 +749,9 @@ export default function NewStoreOrder({
                             <Step
                                 number={4}
                                 title={t('store_orders.paying.title')}
+                                description={t(
+                                    'store_orders.create.step_payment_help',
+                                )}
                             >
                                 <div
                                     role="radiogroup"
@@ -884,7 +832,7 @@ export default function NewStoreOrder({
 
                                 {online && (
                                     <div
-                                        className="space-y-4 rounded-lg border p-4"
+                                        className="bg-surface-subtle space-y-4 rounded-xl border p-4"
                                         data-test="online-options"
                                     >
                                         <div className="grid gap-2">
@@ -1011,194 +959,232 @@ export default function NewStoreOrder({
                             </Step>
                         </div>
 
-                        <aside className="bg-surface-subtle space-y-4 rounded-xl border p-5 lg:sticky lg:top-4">
-                            <h2 className="text-base font-semibold">
-                                {t('store_orders.create.summary')}
-                            </h2>
-
-                            {shownQuote ? (
-                                <ul className="divide-y text-sm">
-                                    {shownQuote.lines.map((line) => (
-                                        <li
-                                            key={line.sku}
-                                            className="flex justify-between gap-3 py-2"
-                                        >
-                                            <span className="min-w-0">
-                                                <span className="block truncate font-medium">
-                                                    {line.name}
-                                                </span>
-                                                <span className="text-muted-foreground text-xs">
-                                                    {line.quantity} ×{' '}
-                                                    {line.unit_price.formatted}
-                                                </span>
-                                            </span>
-                                            <MoneyAmount
-                                                amount={line.line_total}
-                                            />
-                                        </li>
-                                    ))}
-                                </ul>
-                            ) : (
-                                <p className="text-muted-foreground text-sm">
-                                    {picked.length > 0 && quoting.processing
-                                        ? t('store_orders.create.pricing')
-                                        : t(
-                                              'store_orders.create.summary_empty',
-                                          )}
-                                </p>
-                            )}
-
-                            <MoneyInput
-                                id="new-order-discount"
-                                name="discount"
-                                label={t('store_orders.create.discount_label')}
-                                value={form.data.discount}
-                                onChange={(value) =>
-                                    form.setData('discount', value)
-                                }
-                                helpText={t(
-                                    'store_orders.create.discount_help',
-                                )}
-                                error={errors.discount ?? quoteErrors.discount}
-                                disabled={storefront === ''}
-                            />
-
-                            {shownQuote && (
-                                <dl className="space-y-1.5 border-t pt-3 text-sm">
-                                    <SummaryRow
-                                        label={t(
-                                            'store_orders.create.subtotal',
-                                        )}
-                                    >
-                                        <MoneyAmount
-                                            amount={shownQuote.subtotal}
-                                        />
-                                    </SummaryRow>
-                                    {shownQuote.discount.amount !== '0.00' && (
-                                        <SummaryRow
-                                            label={t(
-                                                'store_orders.create.discount',
-                                            )}
-                                        >
-                                            <MoneyAmount
-                                                amount={shownQuote.discount}
-                                                direction="debit"
-                                            />
-                                        </SummaryRow>
-                                    )}
-                                    <SummaryRow
-                                        label={`${t('store_orders.create.delivery')}${
-                                            shownQuote.delivery_area
-                                                ? ` (${shownQuote.delivery_area.label})`
-                                                : ''
-                                        }`}
-                                    >
-                                        {shownQuote.delivery === null ? (
-                                            <span className="text-muted-foreground text-xs">
-                                                {t(
-                                                    'store_orders.create.delivery_pick_place',
-                                                )}
-                                            </span>
-                                        ) : shownQuote.delivery_free ? (
-                                            t('delivery_charges.free')
-                                        ) : (
-                                            <MoneyAmount
-                                                amount={shownQuote.delivery}
-                                            />
-                                        )}
-                                    </SummaryRow>
-                                    {shownQuote.delivery_weight && (
-                                        <p className="text-muted-foreground text-end text-xs">
-                                            {t(
-                                                'store_orders.create.delivery_weight',
-                                                {
-                                                    kg: String(
-                                                        shownQuote
-                                                            .delivery_weight
-                                                            .grams / 1000,
-                                                    ),
-                                                    amount: shownQuote
-                                                        .delivery_weight.charge
-                                                        .formatted,
-                                                },
-                                            )}
-                                        </p>
-                                    )}
-                                    <SummaryRow
-                                        label={t('store_orders.create.tax')}
-                                    >
-                                        <MoneyAmount amount={shownQuote.tax} />
-                                    </SummaryRow>
-                                    {shownQuote.payment_fee && (
-                                        <SummaryRow
-                                            label={t(
-                                                'store_orders.create.payment_fee',
-                                            )}
-                                        >
-                                            <MoneyAmount
-                                                amount={shownQuote.payment_fee}
-                                            />
-                                        </SummaryRow>
-                                    )}
-                                    {shownQuote.total !== null && (
-                                        <div className="flex items-center justify-between border-t pt-3 font-semibold">
-                                            <dt>
-                                                {online
-                                                    ? t(
-                                                          'store_orders.create.total_online',
-                                                      )
-                                                    : t(
-                                                          'store_orders.create.total',
-                                                      )}
-                                            </dt>
-                                            <dd data-test="order-total">
-                                                <MoneyAmount
-                                                    amount={shownQuote.total}
-                                                    size="large"
-                                                />
-                                            </dd>
-                                        </div>
-                                    )}
-                                </dl>
-                            )}
-                            <InputError message={errors.expected_total} />
-
-                            <div className="grid gap-1.5">
-                                <Label htmlFor="new-order-note">
-                                    {t('store_orders.create.note')}
-                                </Label>
-                                <Textarea
-                                    id="new-order-note"
-                                    value={form.data.note}
-                                    onChange={(event) =>
-                                        form.setData('note', event.target.value)
-                                    }
-                                    maxLength={1000}
-                                />
-                                <InputError message={errors.note} />
-                            </div>
-
-                            <p className="text-muted-foreground text-xs">
-                                {online
-                                    ? t('store_orders.paying.window_help')
-                                    : t('store_orders.create.cod_notice')}
-                            </p>
-
-                            <Button
-                                type="submit"
-                                className="w-full"
-                                disabled={!canPlace}
-                                data-test="place-store-order"
+                        <aside className="lg:sticky lg:top-4">
+                            <SectionCard
+                                title={t('store_orders.create.summary')}
+                                contentClassName="space-y-4"
                             >
-                                {form.processing
-                                    ? t('store_orders.create.submitting')
-                                    : t('store_orders.create.submit')}
-                            </Button>
-                            {!canPlace && !form.processing && (
-                                <p className="text-muted-foreground text-center text-xs">
-                                    {t('store_orders.create.ready_hint')}
+                                {shownQuote ? (
+                                    <ul className="space-y-3 text-sm">
+                                        {shownQuote.lines.map((line) => (
+                                            <li
+                                                key={line.sku}
+                                                className="flex items-center gap-3"
+                                            >
+                                                <ProductThumb
+                                                    src={imageOf(line.sku)}
+                                                    label={line.name}
+                                                    className="size-10 rounded-lg"
+                                                />
+                                                <span className="min-w-0 flex-1">
+                                                    <span className="block truncate font-medium">
+                                                        {line.name}
+                                                    </span>
+                                                    <span className="text-muted-foreground text-xs tabular-nums">
+                                                        {line.quantity} ×{' '}
+                                                        {
+                                                            line.unit_price
+                                                                .formatted
+                                                        }
+                                                    </span>
+                                                </span>
+                                                <MoneyAmount
+                                                    amount={line.line_total}
+                                                />
+                                            </li>
+                                        ))}
+                                    </ul>
+                                ) : (
+                                    <p className="text-muted-foreground bg-surface-subtle rounded-lg border border-dashed px-4 py-5 text-center text-sm">
+                                        {picked.length > 0 && quoting.processing
+                                            ? t('store_orders.create.pricing')
+                                            : t(
+                                                  'store_orders.create.summary_empty',
+                                              )}
+                                    </p>
+                                )}
+
+                                <MoneyInput
+                                    id="new-order-discount"
+                                    name="discount"
+                                    label={t(
+                                        'store_orders.create.discount_label',
+                                    )}
+                                    value={form.data.discount}
+                                    onChange={(value) =>
+                                        form.setData('discount', value)
+                                    }
+                                    helpText={t(
+                                        'store_orders.create.discount_help',
+                                    )}
+                                    error={
+                                        errors.discount ?? quoteErrors.discount
+                                    }
+                                    disabled={storefront === ''}
+                                />
+
+                                {shownQuote && (
+                                    <dl className="space-y-2 border-t pt-4 text-sm">
+                                        <SummaryRow
+                                            label={t(
+                                                'store_orders.create.subtotal',
+                                            )}
+                                        >
+                                            <MoneyAmount
+                                                amount={shownQuote.subtotal}
+                                            />
+                                        </SummaryRow>
+                                        {shownQuote.discount.amount !==
+                                            '0.00' && (
+                                            <SummaryRow
+                                                label={t(
+                                                    'store_orders.create.discount',
+                                                )}
+                                            >
+                                                <MoneyAmount
+                                                    amount={shownQuote.discount}
+                                                    direction="debit"
+                                                />
+                                            </SummaryRow>
+                                        )}
+                                        <SummaryRow
+                                            label={`${t('store_orders.create.delivery')}${
+                                                shownQuote.delivery_area
+                                                    ? ` (${shownQuote.delivery_area.label})`
+                                                    : ''
+                                            }`}
+                                        >
+                                            {shownQuote.delivery === null ? (
+                                                <span className="text-muted-foreground text-xs">
+                                                    {t(
+                                                        'store_orders.create.delivery_pick_place',
+                                                    )}
+                                                </span>
+                                            ) : shownQuote.delivery_free ? (
+                                                t('delivery_charges.free')
+                                            ) : (
+                                                <MoneyAmount
+                                                    amount={shownQuote.delivery}
+                                                />
+                                            )}
+                                        </SummaryRow>
+                                        {shownQuote.delivery_weight && (
+                                            <p className="text-muted-foreground text-end text-xs">
+                                                {t(
+                                                    'store_orders.create.delivery_weight',
+                                                    {
+                                                        kg: String(
+                                                            shownQuote
+                                                                .delivery_weight
+                                                                .grams / 1000,
+                                                        ),
+                                                        amount: shownQuote
+                                                            .delivery_weight
+                                                            .charge.formatted,
+                                                    },
+                                                )}
+                                            </p>
+                                        )}
+                                        <SummaryRow
+                                            label={t('store_orders.create.tax')}
+                                        >
+                                            <MoneyAmount
+                                                amount={shownQuote.tax}
+                                            />
+                                        </SummaryRow>
+                                        {shownQuote.payment_fee && (
+                                            <SummaryRow
+                                                label={t(
+                                                    'store_orders.create.payment_fee',
+                                                )}
+                                            >
+                                                <MoneyAmount
+                                                    amount={
+                                                        shownQuote.payment_fee
+                                                    }
+                                                />
+                                            </SummaryRow>
+                                        )}
+                                        {shownQuote.total !== null && (
+                                            <div className="bg-surface-subtle mt-3 flex items-center justify-between gap-3 rounded-lg border px-3 py-3 font-semibold">
+                                                <dt>
+                                                    {online
+                                                        ? t(
+                                                              'store_orders.create.total_online',
+                                                          )
+                                                        : t(
+                                                              'store_orders.create.total',
+                                                          )}
+                                                </dt>
+                                                <dd data-test="order-total">
+                                                    <MoneyAmount
+                                                        amount={
+                                                            shownQuote.total
+                                                        }
+                                                        size="large"
+                                                    />
+                                                </dd>
+                                            </div>
+                                        )}
+                                    </dl>
+                                )}
+                                <InputError message={errors.expected_total} />
+
+                                <div className="grid gap-1.5">
+                                    <Label htmlFor="new-order-note">
+                                        {t('store_orders.create.note')}
+                                    </Label>
+                                    <Textarea
+                                        id="new-order-note"
+                                        value={form.data.note}
+                                        onChange={(event) =>
+                                            form.setData(
+                                                'note',
+                                                event.target.value,
+                                            )
+                                        }
+                                        maxLength={1000}
+                                    />
+                                    <InputError message={errors.note} />
+                                </div>
+
+                                <p className="text-muted-foreground text-xs">
+                                    {online
+                                        ? t('store_orders.paying.window_help')
+                                        : t('store_orders.create.cod_notice')}
                                 </p>
-                            )}
+
+                                <Button
+                                    type="submit"
+                                    size="lg"
+                                    className="w-full"
+                                    disabled={!canPlace}
+                                    data-test="place-store-order"
+                                >
+                                    {form.processing
+                                        ? t('store_orders.create.submitting')
+                                        : t('store_orders.create.submit')}
+                                </Button>
+                                {!canPlace && !form.processing && (
+                                    <p className="text-muted-foreground text-center text-xs">
+                                        {t('store_orders.create.ready_hint')}
+                                    </p>
+                                )}
+                                {connectionLost && !form.processing && (
+                                    <Notice
+                                        tone="warning"
+                                        role="alert"
+                                        inset
+                                        className="text-left"
+                                    >
+                                        <span data-test="connection-lost">
+                                            {t(
+                                                'store_orders.create.connection_lost',
+                                            )}
+                                        </span>
+                                    </Notice>
+                                )}
+                            </SectionCard>
                         </aside>
                     </form>
                 )}
@@ -1207,29 +1193,175 @@ export default function NewStoreOrder({
     );
 }
 
-/** One numbered block of the order form. */
+/** One numbered block of the order form, as a panel. */
 function Step({
     number,
     title,
+    description,
+    actions,
     children: content,
 }: {
     number: number;
     title: string;
+    description: string;
+    actions?: ReactNode;
     children: ReactNode;
 }) {
     return (
-        <section className="bg-card space-y-4 rounded-xl border p-5">
-            <h2 className="flex items-center gap-2.5 text-sm font-semibold">
+        <SectionCard
+            title={title}
+            description={description}
+            actions={actions}
+            // The customer, area and product lists open over the panel's edge.
+            className="overflow-visible"
+            contentClassName="space-y-4"
+            leading={
                 <span
                     aria-hidden="true"
-                    className="bg-primary text-primary-foreground flex size-6 items-center justify-center rounded-full text-xs"
+                    className="bg-primary text-primary-foreground flex size-8 items-center justify-center rounded-full text-sm font-semibold tabular-nums"
                 >
                     {number}
                 </span>
-                {title}
-            </h2>
+            }
+        >
             {content}
-        </section>
+        </SectionCard>
+    );
+}
+
+/**
+ * One product on the order: its photo, name, BPC and stock, the quantity
+ * stepper, and the line total exactly as the server priced it.
+ */
+function OrderLineRow({
+    line,
+    priced,
+    pricing,
+    onQuantity,
+    onStep,
+    onRemove,
+}: {
+    line: Line;
+    priced: Quote['lines'][number] | undefined;
+    pricing: boolean;
+    onQuantity: (quantity: string) => void;
+    onStep: (by: number) => void;
+    onRemove: () => void;
+}) {
+    const { t } = useTranslation();
+    const quantity = Number(line.quantity);
+    const each = priced?.unit_price ?? line.price;
+
+    return (
+        <li
+            className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-4 gap-y-3 px-4 py-3.5 sm:grid-cols-[minmax(0,1fr)_8.5rem_7rem_2.25rem]"
+            data-test="order-line"
+        >
+            <div className="flex min-w-0 items-center gap-3">
+                <ProductThumb
+                    src={line.image}
+                    label={line.label}
+                    className="size-14 rounded-lg"
+                />
+                <div className="min-w-0 space-y-1">
+                    <p className="line-clamp-2 text-sm leading-snug font-medium">
+                        {line.label}
+                    </p>
+                    <p className="text-muted-foreground font-mono text-xs">
+                        {line.sku}
+                    </p>
+                    <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
+                        {line.stock !== null && (
+                            <StatusPill
+                                tone={
+                                    line.stock <= 0
+                                        ? 'danger'
+                                        : line.stock < Math.max(1, quantity)
+                                          ? 'warning'
+                                          : 'success'
+                                }
+                                label={
+                                    line.stock <= 0
+                                        ? t('store_orders.create.out_of_stock')
+                                        : line.stock < Math.max(1, quantity)
+                                          ? t('store_orders.create.only_left', {
+                                                count: line.stock,
+                                            })
+                                          : t('store_orders.create.in_stock', {
+                                                count: line.stock,
+                                            })
+                                }
+                            />
+                        )}
+                        {each && (
+                            <span className="text-muted-foreground text-xs tabular-nums">
+                                {t('store_orders.create.each', {
+                                    amount: each.formatted,
+                                })}
+                            </span>
+                        )}
+                    </div>
+                </div>
+            </div>
+
+            <Button
+                type="button"
+                variant="ghost"
+                size="icon"
+                className="text-muted-foreground hover:text-danger size-9 self-start justify-self-end sm:order-4 sm:self-center"
+                onClick={onRemove}
+                aria-label={t('store_orders.create.remove_line')}
+            >
+                <Trash2 aria-hidden="true" />
+            </Button>
+
+            <div className="border-input bg-background focus-within:border-ring focus-within:ring-ring/50 flex h-9 w-fit items-center rounded-lg border shadow-xs focus-within:ring-[3px] sm:order-2 sm:justify-self-center">
+                <Button
+                    type="button"
+                    variant="ghost"
+                    size="icon"
+                    className="size-9 rounded-e-none"
+                    onClick={() => onStep(-1)}
+                    disabled={quantity <= 1}
+                    aria-label={t('store_orders.create.decrease')}
+                >
+                    <Minus aria-hidden="true" />
+                </Button>
+                <Input
+                    type="number"
+                    min={1}
+                    max={MAX_QUANTITY}
+                    inputMode="numeric"
+                    className="h-full w-14 [appearance:textfield] rounded-none border-0 border-x text-center tabular-nums shadow-none focus-visible:ring-0 [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none"
+                    value={line.quantity}
+                    onChange={(event) => onQuantity(event.target.value)}
+                    aria-label={t('store_orders.create.quantity')}
+                />
+                <Button
+                    type="button"
+                    variant="ghost"
+                    size="icon"
+                    className="size-9 rounded-s-none"
+                    onClick={() => onStep(1)}
+                    aria-label={t('store_orders.create.increase')}
+                >
+                    <Plus aria-hidden="true" />
+                </Button>
+            </div>
+
+            <div
+                className={cn(
+                    'text-end text-sm font-medium sm:order-3',
+                    pricing && 'opacity-60',
+                )}
+            >
+                {priced ? (
+                    <MoneyAmount amount={priced.line_total} />
+                ) : (
+                    <span className="text-muted-foreground">—</span>
+                )}
+            </div>
+        </li>
     );
 }
 
@@ -1260,26 +1392,39 @@ function MethodCard({
             onClick={onSelect}
             data-test={test}
             className={cn(
-                'focus-visible:ring-ring flex items-start gap-3 rounded-lg border p-4 text-start transition-colors focus-visible:ring-2 focus-visible:outline-none',
+                'focus-visible:ring-ring flex items-start gap-3 rounded-xl border p-4 text-start transition-colors focus-visible:ring-2 focus-visible:outline-none',
                 selected
                     ? 'border-primary bg-primary/5 ring-primary ring-1'
-                    : 'hover:bg-accent',
+                    : 'bg-card hover:bg-accent/60',
                 disabled && 'cursor-not-allowed opacity-60',
             )}
         >
             <span
                 className={cn(
-                    'mt-0.5 [&_svg]:size-5',
-                    selected ? 'text-primary' : 'text-muted-foreground',
+                    'flex size-9 shrink-0 items-center justify-center rounded-lg border [&_svg]:size-4',
+                    selected
+                        ? 'bg-primary text-primary-foreground border-primary'
+                        : 'bg-surface-subtle text-muted-foreground',
                 )}
             >
                 {icon}
             </span>
-            <span className="min-w-0">
-                <span className="block text-sm font-medium">{title}</span>
-                <span className="text-muted-foreground block text-xs">
+            <span className="min-w-0 flex-1 space-y-0.5">
+                <span className="block text-sm font-semibold">{title}</span>
+                <span className="text-muted-foreground block text-xs leading-relaxed">
                     {help}
                 </span>
+            </span>
+            <span
+                aria-hidden="true"
+                className={cn(
+                    'mt-0.5 flex size-4 shrink-0 items-center justify-center rounded-full border',
+                    selected ? 'border-primary' : 'border-input',
+                )}
+            >
+                {selected && (
+                    <span className="bg-primary size-2 rounded-full" />
+                )}
             </span>
         </button>
     );
@@ -1296,7 +1441,7 @@ function SummaryRow({
     return (
         <div className="flex justify-between gap-3">
             <dt className="text-muted-foreground">{label}</dt>
-            <dd className="text-end">{value}</dd>
+            <dd className="text-end tabular-nums">{value}</dd>
         </div>
     );
 }

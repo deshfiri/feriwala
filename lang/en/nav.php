@@ -73,6 +73,7 @@ return [
     'dropshipping_catalogue' => 'Partner Selling Products',
     'websites' => 'My websites',
     'stores' => 'Connected stores',
+    'all_orders' => 'All orders',
     'customers' => 'Customers',
     'staff' => 'Staff',
     'profile' => 'Profile',

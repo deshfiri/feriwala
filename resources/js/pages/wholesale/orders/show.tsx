@@ -2,10 +2,10 @@ import { Form, Head, Link, useForm } from '@inertiajs/react';
 import {
     AlertTriangle,
     ArrowLeft,
-    Check,
     CheckCircle2,
     Clock,
     CreditCard,
+    Download,
     FileText,
     MapPin,
     Receipt,
@@ -20,18 +20,25 @@ import InputError from '@/components/input-error';
 import LineThumb from '@/components/line-thumb';
 import MoneyAmount from '@/components/money-amount';
 import PageContainer from '@/components/page-container';
+import PageHeader from '@/components/page-header';
+import PartnerEditOrderDialog, {
+    type PartnerOrderEditorData,
+} from '@/components/orders/partner-edit-order-dialog';
 import SectionCard from '@/components/section-card';
 import StatusPill from '@/components/status-pill';
+import StoreOrderTimeline from '@/components/store-order-timeline';
+import type { StoreOrderTimelineData } from '@/components/store-order-timeline';
 import { Button } from '@/components/ui/button';
-import { Card } from '@/components/ui/card';
 import { Spinner } from '@/components/ui/spinner';
 import { useTranslation } from '@/hooks/use-translation';
 import { isPositive } from '@/lib/money';
 import { cn } from '@/lib/utils';
-import { show as invoiceShow } from '@/routes/subscription/invoices';
+import {
+    pdf as invoicePdf,
+    show as invoiceShow,
+} from '@/routes/subscription/invoices';
 import { index } from '@/routes/wholesale/orders';
 import type {
-    OrderStatusValue,
     WholesaleOrderAbilities,
     WholesaleOrderDetail,
 } from '@/types/orders';
@@ -44,16 +51,6 @@ type Props = {
     order: WholesaleOrderDetail;
     payment_methods?: PaymentMethodChoice[];
 };
-
-/** Once an order is in any of these, it has left the warehouse. */
-const DELIVERED: OrderStatusValue[] = ['delivered', 'completed'];
-const SHIPPED: OrderStatusValue[] = [
-    ...DELIVERED,
-    'ready_for_pickup',
-    'courier_assigned',
-    'shipped',
-    'in_transit',
-];
 
 /**
  * One wholesale order, followed by the account that placed it (§10.2, P4-9–P4-12).
@@ -68,7 +65,15 @@ export default function WholesaleOrder({
     order,
     payment_methods = [],
     can = { pay: false, cancel: false },
-}: Props & { can?: WholesaleOrderAbilities }) {
+    timeline,
+    editor,
+}: Props & {
+    can?: WholesaleOrderAbilities;
+    /** Correcting where it goes and the note until packing starts. */
+    editor?: PartnerOrderEditorData | null;
+    /** The same step-by-step progress a storefront order's page shows. */
+    timeline?: StoreOrderTimelineData;
+}) {
     const { t, locale } = useTranslation();
     const title = t('orders.order_title', { reference: order.reference });
     const placed = [
@@ -87,20 +92,52 @@ export default function WholesaleOrder({
             <Head title={title} />
 
             <PageContainer>
-                <Link
-                    href={index()}
-                    className="text-muted-foreground hover:text-foreground inline-flex items-center gap-1.5 text-sm"
-                >
-                    <ArrowLeft className="size-4" aria-hidden="true" />
-                    {t('orders.back')}
-                </Link>
+                <PageHeader
+                    title={title}
+                    description={placed}
+                    actions={
+                        <div className="flex flex-wrap items-center gap-2">
+                            <Button asChild variant="outline" size="sm">
+                                <Link href={index()}>
+                                    <ArrowLeft aria-hidden="true" />
+                                    {t('orders.back')}
+                                </Link>
+                            </Button>
+                            {editor?.can_edit && (
+                                <PartnerEditOrderDialog
+                                    editor={editor}
+                                    reference={order.reference}
+                                    size="sm"
+                                />
+                            )}
+                        </div>
+                    }
+                />
 
-                <Hero order={order} title={title} placed={placed} />
+                {editor && !editor.can_edit && editor.closed_message && (
+                    <p className="text-muted-foreground -mt-2 text-xs">
+                        {t('orders.partner_view.edit_closed')}
+                    </p>
+                )}
 
                 <OrderState order={order} />
 
-                <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_23rem]">
+                <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_24rem]">
                     <div className="min-w-0 space-y-6">
+                        <SectionCard
+                            title={t('store_orders.timeline')}
+                            actions={
+                                <StatusPill
+                                    tone={order.status_tone}
+                                    label={t(`orders.statuses.${order.status}`)}
+                                />
+                            }
+                        >
+                            {timeline ? (
+                                <StoreOrderTimeline timeline={timeline} />
+                            ) : null}
+                        </SectionCard>
+
                         <SectionCard
                             title={t('orders.sections.items')}
                             description={t('orders.lines.count', {
@@ -117,6 +154,8 @@ export default function WholesaleOrder({
                                         <LineThumb
                                             name={line.name}
                                             quantity={line.quantity}
+                                            image={line.image}
+                                            className="size-16"
                                         />
                                         <div className="min-w-0 flex-1 space-y-0.5">
                                             <p className="leading-snug font-medium">
@@ -198,7 +237,7 @@ export default function WholesaleOrder({
                         <Timeline order={order} />
                     </div>
 
-                    <div className="space-y-6 lg:sticky lg:top-20">
+                    <div className="space-y-6 lg:sticky lg:top-20 lg:self-start">
                         {(can.pay || can.cancel) && (
                             <OrderActions
                                 order={order}
@@ -212,128 +251,6 @@ export default function WholesaleOrder({
                 </div>
             </PageContainer>
         </>
-    );
-}
-
-/**
- * The order at a glance: what it is, where it stands, what it comes to.
- */
-function Hero({
-    order,
-    title,
-    placed,
-}: {
-    order: WholesaleOrderDetail;
-    title: string;
-    placed: string;
-}) {
-    const { t } = useTranslation();
-
-    return (
-        <Card className="gap-0 overflow-hidden py-0">
-            <div className="flex flex-wrap items-start justify-between gap-x-8 gap-y-4 p-5 sm:p-6">
-                <div className="min-w-0 space-y-2">
-                    <div className="flex flex-wrap items-center gap-2.5">
-                        <h1 className="text-2xl font-semibold tracking-tight break-all">
-                            {title}
-                        </h1>
-                        <StatusPill
-                            tone={order.status_tone}
-                            label={t(`orders.statuses.${order.status}`)}
-                        />
-                    </div>
-                    <p className="text-muted-foreground text-sm">{placed}</p>
-                </div>
-
-                <div className="sm:text-right">
-                    <p className="text-muted-foreground text-xs font-medium tracking-wide uppercase">
-                        {t('orders.hero.total')}
-                    </p>
-                    <MoneyAmount amount={order.totals.total} size="large" />
-                    <p className="text-muted-foreground mt-0.5 text-xs">
-                        {t('orders.lines.count', { count: order.lines.length })}
-                    </p>
-                </div>
-            </div>
-
-            <ProgressTrack order={order} />
-        </Card>
-    );
-}
-
-/**
- * Placed → Paid → Shipped → Delivered.
- *
- * Reads only what the server already says (`status`, `paid_at`); an order that
- * was cancelled or put on hold has no happy path to show, so the track steps
- * aside for the state notice below.
- */
-function ProgressTrack({ order }: { order: WholesaleOrderDetail }) {
-    const { t } = useTranslation();
-
-    if (order.status === 'cancelled' || order.status === 'on_hold') {
-        return null;
-    }
-
-    const steps = [
-        { key: 'placed', done: true },
-        { key: 'paid', done: order.paid_at !== null },
-        { key: 'shipped', done: SHIPPED.includes(order.status) },
-        { key: 'delivered', done: DELIVERED.includes(order.status) },
-    ];
-    const current = steps.findIndex((step) => !step.done);
-
-    return (
-        <ol
-            aria-label={t('orders.track.label')}
-            className="bg-muted/50 grid grid-cols-4 gap-2 border-t px-5 py-4 sm:px-6"
-        >
-            {steps.map((step, position) => (
-                <li
-                    key={step.key}
-                    aria-current={position === current ? 'step' : undefined}
-                    className="flex flex-col gap-2"
-                >
-                    <span
-                        className={cn(
-                            'h-1 rounded-full',
-                            step.done
-                                ? 'bg-brand'
-                                : position === current
-                                  ? 'bg-brand/35'
-                                  : 'bg-border',
-                        )}
-                    />
-                    <span className="flex items-center gap-1.5 text-xs font-medium">
-                        {step.done ? (
-                            <Check
-                                className="text-brand size-3.5"
-                                aria-hidden="true"
-                            />
-                        ) : (
-                            <span
-                                aria-hidden="true"
-                                className={cn(
-                                    'size-2 rounded-full',
-                                    position === current
-                                        ? 'bg-brand/60'
-                                        : 'bg-border',
-                                )}
-                            />
-                        )}
-                        <span
-                            className={
-                                step.done || position === current
-                                    ? 'text-foreground'
-                                    : 'text-muted-foreground'
-                            }
-                        >
-                            {t(`orders.track.${step.key}`)}
-                        </span>
-                    </span>
-                </li>
-            ))}
-        </ol>
     );
 }
 
@@ -624,14 +541,31 @@ function PaymentCard({ order }: Props) {
 
             <div className="border-border mt-4 border-t pt-4">
                 {order.invoice ? (
-                    <Button asChild variant="outline" className="w-full">
-                        <Link href={invoiceShow(order.invoice.id)}>
-                            <FileText className="size-4" aria-hidden="true" />
-                            {t('orders.invoice.view', {
-                                number: order.invoice.number,
-                            })}
-                        </Link>
-                    </Button>
+                    <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-1 xl:grid-cols-2">
+                        <Button asChild variant="outline" className="w-full">
+                            <Link href={invoiceShow(order.invoice.id)}>
+                                <FileText
+                                    className="size-4"
+                                    aria-hidden="true"
+                                />
+                                {t('orders.invoice.view', {
+                                    number: order.invoice.number,
+                                })}
+                            </Link>
+                        </Button>
+                        <Button asChild variant="outline" className="w-full">
+                            <a
+                                href={invoicePdf(order.invoice.id).url}
+                                data-test="wholesale-invoice-pdf"
+                            >
+                                <Download
+                                    className="size-4"
+                                    aria-hidden="true"
+                                />
+                                {t('orders.invoice.download')}
+                            </a>
+                        </Button>
+                    </div>
                 ) : (
                     <p className="text-muted-foreground text-xs">
                         {t('orders.invoice.none')}

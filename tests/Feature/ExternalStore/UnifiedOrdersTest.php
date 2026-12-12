@@ -6,6 +6,9 @@ use App\Domain\ExternalStore\Enums\ExternalStoreStatus;
 use App\Domain\Order\Enums\OrderSource;
 use App\Domain\Order\Enums\OrderStatusChangeSource;
 use App\Domain\Order\Models\Order;
+use App\Domain\Risk\Enums\RiskListKind;
+use App\Domain\Risk\Models\CourierCustomerCheck;
+use App\Domain\Risk\RiskFingerprint;
 use App\Domain\Website\Models\Website;
 use App\Domain\Website\Models\WebsiteCustomer;
 use App\Models\User;
@@ -47,7 +50,7 @@ function unifiedOrdersWebsiteOrder(BusinessAccount $account, string $customer = 
 }
 
 describe('the list', function () {
-    it('opens on the storefront orders — website and external, each marked with its source — and never mixes in wholesale', function () {
+    it('shows website, external and wholesale orders together under All orders, each marked with its source', function () {
         $website = unifiedOrdersWebsiteOrder($this->account);
         $wholesale = Order::factory()->create(['business_account_id' => $this->account->id]);
         $external = externalStoreRecordOrder($this->store);
@@ -57,11 +60,11 @@ describe('the list', function () {
             ->assertOk()
             ->assertInertia(fn (Assert $page) => $page
                 ->component('orders/index')
-                ->where('filters.section', 'store')
-                ->missing('section_counts')
-                ->has('orders.data', 2)
-                ->where('orders.total', 2)
-                ->where('orders.data', fn ($rows) => collect($rows)->pluck('kind')->sort()->values()->all() === ['external', 'website'])
+                ->where('filters.section', null)
+                ->where('section_counts', ['all' => 3, 'store' => 2, 'wholesale' => 1])
+                ->has('orders.data', 3)
+                ->where('orders.total', 3)
+                ->where('orders.data', fn ($rows) => collect($rows)->pluck('kind')->sort()->values()->all() === ['external', 'website', 'wholesale'])
                 ->where('orders.data', fn ($rows) => collect($rows)->firstWhere('id', $external->public_id)['href'] === route('orders.external.show', $external->public_id))
                 ->where('orders.data', fn ($rows) => collect($rows)->firstWhere('id', $website->public_id)['store'] === 'Ayesha Fashion'));
 
@@ -92,19 +95,14 @@ describe('the list', function () {
                 ->has('orders.data', 1)
                 ->where('orders.data.0.id', $wholesale->public_id));
 
-        // An unknown section is no way to see both: it is the storefront list.
+        // An unknown section shows all orders.
         $this->actingAs($this->owner)
             ->get(route('orders.index', ['section' => 'everything']))
             ->assertInertia(fn (Assert $page) => $page
-                ->where('filters.section', 'store')
-                ->has('orders.data', 2));
+                ->where('filters.section', null)
+                ->has('orders.data', 3));
 
-        // Asking for a source opens the list it belongs to; one from the other list is dropped.
-        $this->actingAs($this->owner)
-            ->get(route('orders.index', ['source' => 'wholesale']))
-            ->assertInertia(fn (Assert $page) => $page
-                ->where('filters.section', 'wholesale')
-                ->has('orders.data', 1));
+        // A source from the other list is dropped.
         $this->actingAs($this->owner)
             ->get(route('orders.index', ['section' => 'store', 'source' => 'wholesale']))
             ->assertInertia(fn (Assert $page) => $page
@@ -112,15 +110,31 @@ describe('the list', function () {
                 ->has('orders.data', 2));
     });
 
-    it('opens on the wholesale orders for a business that has only those, with the way to buy more', function () {
-        Order::factory()->create(['business_account_id' => $this->account->id]);
+    it('shows a wholesale order\'s delivery number with its courier success rate, like a storefront order', function () {
+        // The buyer's own number on the order, as a wholesale order records it.
+        $wholesale = Order::factory()->create(['business_account_id' => $this->account->id]);
+        CourierCustomerCheck::query()->create([
+            'mobile_hash' => app(RiskFingerprint::class)->of(RiskListKind::Mobile, '+88'.$wholesale->customer['mobile']),
+            'provider' => 'steadfast',
+            'records' => [[
+                'courier' => 'steadfast', 'total' => 20, 'delivered' => 19,
+                'returned' => 1, 'success_rate' => null, 'rating' => null, 'reports' => 0,
+            ]],
+            'checked_at' => now(),
+        ]);
 
         $this->actingAs($this->owner)
-            ->get(route('orders.index'))
+            ->get(route('orders.index', ['section' => 'wholesale']))
             ->assertInertia(fn (Assert $page) => $page
-                ->where('filters.section', 'wholesale')
-                ->has('orders.data', 1)
-                ->has('create_urls.wholesale'));
+                ->where('orders.data.0.id', $wholesale->public_id)
+                ->where('orders.data.0.success_rate', ['rate' => 95, 'parcels' => 20, 'tone' => 'success']));
+    });
+
+    it('offers buying wholesale, to a business whose package allows it', function () {
+        $this->actingAs($this->owner)
+            ->get(route('orders.index', ['section' => 'wholesale']))
+            // The one Products catalogue, not a second wholesale-only list.
+            ->assertInertia(fn (Assert $page) => $page->where('create_urls.wholesale', route('catalog.index')));
     });
 
     it('shows and filters an order of Banij\'s by its stage, the same words the admin list uses', function () {

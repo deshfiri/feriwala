@@ -25,6 +25,7 @@ return [
         'registered' => 'নিবন্ধিত ঠিকানা',
         'pickup' => 'পিকআপ ঠিকানা',
         'return' => 'রিটার্ন ঠিকানা',
+        'residential' => 'আবাসিক ঠিকানা',
     ],
 
     'postcode' => [

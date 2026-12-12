@@ -13,6 +13,7 @@ use App\Domain\Catalog\Enums\PackageScope;
 use App\Domain\Catalog\Enums\ProductStatus;
 use App\Domain\Catalog\Models\Category;
 use App\Domain\Catalog\Models\Product;
+use App\Domain\Catalog\Models\ProductMedia;
 use App\Domain\Inventory\Enums\StockBucket;
 use App\Domain\Inventory\Enums\StockMovementType;
 use App\Domain\Inventory\Models\StockItem;
@@ -183,6 +184,33 @@ describe('payment method and summary', function () {
                 ->where('checkout.confirmation', null)
                 ->where('checkout.ready_to_confirm', true)
                 ->where('checkout.total.amount', '20000.00'));
+    });
+});
+
+describe('the checkout page', function () {
+    it('shows each line with its photo, and lets the person add a delivery address there', function () {
+        ProductMedia::create([
+            'product_id' => $this->kettle->id,
+            'type' => 'image',
+            'disk' => 'public',
+            'path' => "catalog/products/{$this->kettle->public_id}/1.png",
+            'mime_type' => 'image/png',
+            'size_bytes' => 100,
+            'position' => 1,
+        ]);
+
+        $this->get(route('wholesale.checkout.show'))
+            ->assertOk()
+            ->assertInertia(fn (Assert $page) => $page
+                ->where('checkout.lines.0.image', fn (?string $url) => $url !== null && str_contains($url, $this->kettle->public_id.'/1.png'))
+                ->where('checkout.new_address.can_create', true)
+                ->where('checkout.new_address.types', fn ($types) => count($types) > 0)
+                ->has('checkout.new_address.dialling_codes'));
+    });
+
+    it('shows a line without a photo as having none', function () {
+        $this->get(route('wholesale.checkout.show'))
+            ->assertInertia(fn (Assert $page) => $page->where('checkout.lines.0.image', null));
     });
 });
 

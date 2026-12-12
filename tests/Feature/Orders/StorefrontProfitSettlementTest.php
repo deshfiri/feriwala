@@ -1478,3 +1478,57 @@ describe('the payment gateway fee (D54)', function () {
             ->toThrow(QueryException::class);
     });
 });
+
+/*
+ * The Partner's settlement statement for a delivered storefront order: what the
+ * customer paid, what Banij kept and the profit, as the server froze them — on
+ * screen, as a PDF and to print, like an invoice. Only their own, only delivered.
+ */
+describe('the settlement statement', function () {
+    it('states what the customer paid, what Banij kept and the Partner\'s profit', function () {
+        [$account, $website] = storefrontProfitPartner(AccountType::NonConditional);
+        $order = storefrontProfitPlace($website, 2, '2600.00');
+        storefrontProfitDeliver($order, CarbonImmutable::parse('2026-11-01 10:00:00'));
+        storefrontProfitConfirmCod($order);
+
+        $this->actingAs($account->owner)
+            ->get(route('store-orders.show', $order->public_id))
+            ->assertInertia(fn (Assert $page) => $page->where('urls.settlement', route('store-orders.settlement', $order->public_id)));
+
+        $this->actingAs($account->owner)
+            ->get(route('store-orders.settlement', $order->public_id))
+            ->assertOk()
+            ->assertInertia(fn (Assert $page) => $page
+                ->component('store-orders/settlement')
+                ->where('document.kind', 'settlement')
+                ->where('document.number', $order->reference)
+                ->where('document.grand_total', '2,148.00')
+                ->where('document.totals', fn ($rows) => collect($rows)->firstWhere('grand', true)['label'] === __('storefront_profit.statement.your_profit')
+                    && collect($rows)->contains(fn ($row) => $row['label'] === __('storefront_profit.statement.product_cost') && $row['value'] === '−3,000.00')));
+
+        $this->actingAs($account->owner)
+            ->get(route('store-orders.settlement.pdf', $order->public_id))
+            ->assertOk()
+            ->assertHeader('Content-Type', 'application/pdf');
+    });
+
+    it('has no statement before delivery, and none for another Partner', function () {
+        [$account, $website] = storefrontProfitPartner(AccountType::NonConditional);
+        $order = storefrontProfitPlace($website, 1, '2600.00');
+
+        $this->actingAs($account->owner)
+            ->get(route('store-orders.show', $order->public_id))
+            ->assertInertia(fn (Assert $page) => $page->where('urls.settlement', null));
+        $this->actingAs($account->owner)
+            ->get(route('store-orders.settlement', $order->public_id))
+            ->assertNotFound();
+
+        storefrontProfitDeliver($order, CarbonImmutable::parse('2026-11-01 10:00:00'));
+        storefrontProfitConfirmCod($order);
+        [$other] = storefrontProfitPartner(AccountType::NonConditional);
+
+        $this->actingAs($other->owner)
+            ->get(route('store-orders.settlement', $order->public_id))
+            ->assertNotFound();
+    });
+});

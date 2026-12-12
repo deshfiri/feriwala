@@ -1126,7 +1126,7 @@ describe('order list sections', () => {
     });
 });
 
-/** A Partner's storefront and wholesale orders are two separate lists, never one mixed list (D68). */
+/** A Partner has all orders, and the storefront and wholesale lists each on a line of its own (D68). */
 describe('partner order lists', () => {
     let root: Root;
 
@@ -1145,14 +1145,17 @@ describe('partner order lists', () => {
     const lit = () =>
         sidebarItems
             .filter((item) =>
-                ['nav.store_orders', 'nav.wholesale_orders'].includes(
-                    item.title,
-                ),
+                [
+                    'nav.all_orders',
+                    'nav.store_orders',
+                    'nav.wholesale_orders',
+                ].includes(item.title),
             )
             .filter((item) => item.isActive)
             .map((item) => item.title);
 
     it.each([
+        ['/orders', ['nav.all_orders']],
         ['/orders?section=store', ['nav.store_orders']],
         ['/orders?section=wholesale&status=pending', ['nav.wholesale_orders']],
     ])('offers each list on its own line, lit on %s', (url, expected) => {
@@ -1171,9 +1174,9 @@ describe('partner order lists', () => {
         };
         act(() => root.render(<Harness />));
 
+        expect(sidebarTitles).toContain('nav.all_orders');
         expect(sidebarTitles).toContain('nav.store_orders');
         expect(sidebarTitles).toContain('nav.wholesale_orders');
-        expect(sidebarTitles).not.toContain('nav.all_orders');
         expect(lit()).toEqual(expected);
     });
 });

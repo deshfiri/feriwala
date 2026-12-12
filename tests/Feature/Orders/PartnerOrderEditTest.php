@@ -202,3 +202,76 @@ describe('the orders list and View drawer', function () {
             ->assertJsonPath('data.editor', null);
     });
 });
+
+/*
+ * The account's own wholesale order (D68): the same "Edit order" — where it
+ * goes and the note, never what it costs — until the order reaches processing,
+ * and the same step-by-step progress as a storefront order's page.
+ */
+describe('editing a wholesale order', function () {
+    it('lets the owner correct the delivery address and note of a paid order, as one revision', function () {
+        $order = Order::factory()->create(['business_account_id' => $this->account->id, 'status' => OrderStatus::Paid]);
+        $totalBefore = $order->total->toDecimal();
+
+        $this->actingAs($this->owner)
+            ->post(route('wholesale.orders.details', $order->public_id), [
+                'shipping_address' => [...$order->shipping_address, 'line_1' => 'Shop 4, Market Road'],
+                'customer_note' => 'Call before delivery.',
+                'reason' => 'Our shop moved to the market road.',
+                'base_revision' => 0,
+                'idempotency_key' => (string) Str::uuid(),
+            ])
+            ->assertSessionHasNoErrors()
+            ->assertRedirect();
+
+        $order->refresh();
+
+        expect($order->shipping_address['line_1'])->toBe('Shop 4, Market Road')
+            ->and($order->customer_note)->toBe('Call before delivery.')
+            ->and($order->total->toDecimal())->toBe($totalBefore)
+            ->and($order->revisions()->sole()->requested_by)->toBe($this->owner->id);
+    });
+
+    it('refuses once the order has reached processing', function () {
+        $order = Order::factory()->create(['business_account_id' => $this->account->id, 'status' => OrderStatus::Processing]);
+
+        $this->actingAs($this->owner)
+            ->post(route('wholesale.orders.details', $order->public_id), [
+                'customer_note' => 'Too late.',
+                'reason' => 'Trying after packing began.',
+                'base_revision' => 0,
+                'idempotency_key' => (string) Str::uuid(),
+            ])
+            ->assertSessionHasErrors(['revision' => __('orders.revision.refused.account_window_closed')]);
+
+        expect($order->refresh()->revisions()->count())->toBe(0);
+    });
+
+    it('never reaches another account\'s wholesale order', function () {
+        $other = testBusinessAccount(AccountStatus::Active);
+        $order = Order::factory()->create(['business_account_id' => $other->id, 'status' => OrderStatus::Paid]);
+
+        $this->actingAs($this->owner)
+            ->post(route('wholesale.orders.details', $order->public_id), [
+                'customer_note' => 'Not mine.',
+                'reason' => 'Trying another account.',
+                'base_revision' => 0,
+                'idempotency_key' => (string) Str::uuid(),
+            ])
+            ->assertNotFound();
+    });
+
+    it('shows the order with its step-by-step progress and the edit form', function () {
+        $order = Order::factory()->create(['business_account_id' => $this->account->id, 'status' => OrderStatus::Paid]);
+
+        $this->actingAs($this->owner)
+            ->get(route('wholesale.orders.show', $order->public_id))
+            ->assertOk()
+            ->assertInertia(fn (Assert $page) => $page
+                ->component('wholesale/orders/show')
+                ->has('timeline.steps')
+                ->where('timeline.next_action', null)
+                ->where('editor.can_edit', true)
+                ->where('editor.url', route('wholesale.orders.details', $order->public_id)));
+    });
+});

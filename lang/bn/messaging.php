@@ -121,6 +121,8 @@ return [
      * the labels around an order, in the shop's name.
      */
     'storefront_mail' => [
+        'order_number' => 'অর্ডার :reference',
+        'placed_on' => ':date তারিখে দেওয়া',
         'items' => 'আপনার অর্ডার',
         'quantity' => 'পরিমাণ :quantity',
         'totals' => [

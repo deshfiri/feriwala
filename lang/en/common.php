@@ -241,4 +241,6 @@ return [
         'copy_failed' => 'Could not copy. Show the password and copy it by hand.',
         'mismatch' => 'The two passwords do not match.',
     ],
+    'decrease' => 'One fewer',
+    'increase' => 'One more',
 ];

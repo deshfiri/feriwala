@@ -228,3 +228,121 @@ describe('wholesale checkout payment', () => {
         ).not.toBeInTheDocument();
     });
 });
+
+/**
+ * Where the order goes: a saved address, or a new one added from checkout with
+ * the address book's own form. Only the chosen address's identifier is sent.
+ */
+describe('wholesale checkout delivery address', () => {
+    const saved = [
+        {
+            id: '01HOME',
+            is_default: true,
+            contact_name: 'Karim Uddin',
+            contact_mobile: '01712345678',
+            line: 'House 12, Road 5',
+            place: 'Mirpur, Dhaka, 1216',
+            has_postcode: true,
+        },
+        {
+            id: '01SHOP',
+            is_default: false,
+            contact_name: 'Karim Store',
+            contact_mobile: '01812345678',
+            line: 'Shop 4, Market Road',
+            place: 'Uttara, Dhaka',
+            has_postcode: false,
+        },
+    ];
+    const newAddress = {
+        can_create: true,
+        types: ['home'],
+        dialling_codes: [],
+    };
+    const byTest = (id: string) =>
+        Array.from(document.querySelectorAll(`[data-test="${id}"]`));
+
+    it('lists saved addresses as cards, marking the one in use, and sends only its identifier', () => {
+        render(
+            <WholesaleCheckout
+                checkout={checkout({
+                    address_book: saved,
+                    selected_address_id: '01HOME',
+                    new_address: newAddress,
+                })}
+            />,
+        );
+
+        expect(byTest('checkout-address')).toHaveLength(2);
+        expect(
+            screen.getByText('wholesale.checkout.address.in_use'),
+        ).toBeInTheDocument();
+        expect(
+            screen.getByText('wholesale.checkout.address.postcode_missing'),
+        ).toBeInTheDocument();
+
+        const form = (byTest('use-address')[0] as HTMLElement).closest(
+            'form',
+        ) as HTMLFormElement;
+        const names = Array.from(form.querySelectorAll('[name]')).map((field) =>
+            field.getAttribute('name'),
+        );
+        expect(new Set(names)).toEqual(new Set(['address']));
+    });
+
+    it('opens on adding a new address when none is saved', () => {
+        render(
+            <WholesaleCheckout
+                checkout={checkout({
+                    address_book: [],
+                    new_address: newAddress,
+                })}
+            />,
+        );
+
+        expect(byTest('add-checkout-address')).toHaveLength(1);
+        expect(byTest('checkout-address')).toHaveLength(0);
+    });
+
+    it('tells a person who may not add addresses whom to ask', () => {
+        render(
+            <WholesaleCheckout
+                checkout={checkout({
+                    address_book: [],
+                    new_address: { ...newAddress, can_create: false },
+                })}
+            />,
+        );
+
+        expect(byTest('add-checkout-address')).toHaveLength(0);
+        expect(
+            screen.getByText('wholesale.checkout.address.no_permission'),
+        ).toBeInTheDocument();
+    });
+});
+
+describe('wholesale checkout wallet', () => {
+    it('shows the wallet with its icon among the ways to pay', () => {
+        render(
+            <WholesaleCheckout
+                checkout={checkout({
+                    confirmation: null,
+                    payment_methods: [
+                        { name: 'sslcommerz', label: 'SSLCommerz' },
+                        {
+                            name: 'wallet',
+                            label: 'Wallet',
+                            balance: money('50000.00'),
+                            sufficient: true,
+                        },
+                    ],
+                })}
+            />,
+        );
+
+        expect(
+            document.querySelectorAll('[data-test="wallet-icon"]').length,
+        ).toBeGreaterThan(0);
+        expect(screen.getAllByText('Wallet').length).toBeGreaterThan(0);
+    });
+});

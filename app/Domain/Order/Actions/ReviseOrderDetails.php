@@ -117,11 +117,12 @@ class ReviseOrderDetails
 
     /**
      * Whether the business that owns `$order` may still correct its details:
-     * a Storefront order that has not reached processing.
+     * a Storefront order, or its own wholesale order (D68), that has not
+     * reached processing.
      */
     public static function accountMayRevise(Order $order): bool
     {
-        return in_array($order->source, [OrderSource::Website, OrderSource::Exchange], true)
+        return in_array($order->source, [OrderSource::Website, OrderSource::Exchange, OrderSource::ErpWholesale], true)
             && in_array(StoreOrderStep::for($order->status), [StoreOrderStep::Pending, StoreOrderStep::Confirmed], true)
             && $order->status !== OrderStatus::Draft;
     }

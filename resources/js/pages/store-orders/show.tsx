@@ -1,5 +1,5 @@
 import { Head, Link, useForm } from '@inertiajs/react';
-import { ArrowLeft, Repeat } from 'lucide-react';
+import { ArrowLeft, FileText, Repeat } from 'lucide-react';
 import type { FormEvent } from 'react';
 import ConfirmButton from '@/components/confirm/confirm-button';
 import InputError from '@/components/input-error';
@@ -82,6 +82,8 @@ type Props = {
         resend_code?: string;
         /** A fresh payment link, or the link sent again (D68). */
         payment_link?: string;
+        /** The settlement statement, once the order is delivered. */
+        settlement?: string | null;
         /** The New order page, filled in from this order. */
         repeat?: string;
     };
@@ -180,6 +182,17 @@ export default function StoreOrderShow({
                                     {t('store_orders.back')}
                                 </Link>
                             </Button>
+                            {urls.settlement && (
+                                <Button asChild variant="outline" size="sm">
+                                    <Link
+                                        href={urls.settlement}
+                                        data-test="settlement-statement"
+                                    >
+                                        <FileText aria-hidden="true" />
+                                        {t('storefront_profit.statement.view')}
+                                    </Link>
+                                </Button>
+                            )}
                             {can.repeat && urls.repeat && (
                                 <Button asChild variant="outline" size="sm">
                                     <Link

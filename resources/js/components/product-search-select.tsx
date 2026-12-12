@@ -2,6 +2,7 @@ import { Package, Search, X } from 'lucide-react';
 import { useEffect, useId, useRef, useState } from 'react';
 import type { KeyboardEvent } from 'react';
 import MoneyAmount from '@/components/money-amount';
+import StatusPill from '@/components/status-pill';
 import { Input } from '@/components/ui/input';
 import { useTranslation } from '@/hooks/use-translation';
 import type { Money } from '@/lib/money';
@@ -154,7 +155,7 @@ export default function ProductSearchSelect({
                 aria-autocomplete="list"
                 aria-label={ariaLabel}
                 autoComplete="off"
-                className="pl-9"
+                className="h-10 pl-9"
                 placeholder={t('store_orders.create.product_search')}
                 value={term}
                 disabled={disabled}
@@ -170,10 +171,10 @@ export default function ProductSearchSelect({
                 <ul
                     id={listId}
                     role="listbox"
-                    className="bg-popover text-popover-foreground absolute z-50 mt-1 max-h-80 w-full overflow-y-auto rounded-md border shadow-md"
+                    className="bg-popover text-popover-foreground absolute z-50 mt-1.5 max-h-80 w-full overflow-y-auto rounded-xl border p-1 shadow-lg"
                 >
                     {results.length === 0 ? (
-                        <li className="text-muted-foreground px-3 py-2 text-sm">
+                        <li className="text-muted-foreground px-3 py-3 text-sm">
                             {loading
                                 ? t('store_orders.create.searching')
                                 : t('store_orders.create.no_products')}
@@ -190,30 +191,32 @@ export default function ProductSearchSelect({
                                 }}
                                 onMouseEnter={() => setActive(index)}
                                 className={cn(
-                                    'flex cursor-pointer items-center justify-between gap-3 px-3 py-2 text-sm',
+                                    'flex cursor-pointer items-center gap-3 rounded-lg px-2.5 py-2 text-sm',
                                     index === active && 'bg-accent',
                                 )}
                             >
                                 <ProductThumb
                                     src={option.image ?? null}
                                     label={option.label}
+                                    className="size-11 rounded-lg"
                                 />
-                                <span className="min-w-0 flex-1">
-                                    <span className="block truncate">
+                                <span className="min-w-0 flex-1 space-y-1">
+                                    <span className="block truncate font-medium">
                                         {option.label}
                                     </span>
-                                    <span className="text-muted-foreground text-xs">
-                                        {option.sku}
+                                    <span className="flex flex-wrap items-center gap-2">
+                                        <span className="text-muted-foreground font-mono text-xs">
+                                            {option.sku}
+                                        </span>
                                         {typeof option.stock === 'number' && (
-                                            <>
-                                                {' · '}
-                                                <span
-                                                    className={cn(
-                                                        option.stock <= 0 &&
-                                                            'text-destructive',
-                                                    )}
-                                                >
-                                                    {option.stock > 0
+                                            <StatusPill
+                                                tone={
+                                                    option.stock > 0
+                                                        ? 'success'
+                                                        : 'danger'
+                                                }
+                                                label={
+                                                    option.stock > 0
                                                         ? t(
                                                               'store_orders.create.in_stock',
                                                               {
@@ -222,13 +225,15 @@ export default function ProductSearchSelect({
                                                           )
                                                         : t(
                                                               'store_orders.create.out_of_stock',
-                                                          )}
-                                                </span>
-                                            </>
+                                                          )
+                                                }
+                                            />
                                         )}
                                     </span>
                                 </span>
-                                <MoneyAmount amount={option.price} />
+                                <span className="shrink-0 text-end font-medium">
+                                    <MoneyAmount amount={option.price} />
+                                </span>
                             </li>
                         ))
                     )}

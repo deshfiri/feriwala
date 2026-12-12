@@ -240,7 +240,7 @@ describe('an account sees only its own', function () {
             ->get(route('subscription.receipts.index'))
             ->assertOk()
             ->assertInertia(fn (Assert $page) => $page
-                ->component('settings/receipts')
+                ->component('finance/receipts')
                 ->has('receipts.data', 1),
             );
     });
@@ -252,7 +252,7 @@ describe('an account sees only its own', function () {
             ->get(route('subscription.receipts.show', $payment->public_id))
             ->assertOk()
             ->assertInertia(fn (Assert $page) => $page
-                ->component('settings/receipt')
+                ->component('finance/receipt')
                 ->where('receipt.payment_reference', $payment->reference),
             );
     });

@@ -1,7 +1,9 @@
-import { Form, Head, Link } from '@inertiajs/react';
+import { Form, Head, Link, useForm } from '@inertiajs/react';
 import { AlertTriangle, ImageOff, ShoppingBasket, Trash2 } from 'lucide-react';
+import { useEffect, useRef } from 'react';
 import WholesaleCartController from '@/actions/App/Http/Controllers/Erp/WholesaleCartController';
 import ConfirmButton from '@/components/confirm/confirm-button';
+import QuantityStepper from '@/components/forms/quantity-stepper';
 import InputError from '@/components/input-error';
 import MoneyAmount from '@/components/money-amount';
 import PageContainer from '@/components/page-container';
@@ -10,7 +12,6 @@ import SectionCard from '@/components/section-card';
 import EmptyState from '@/components/states/empty-state';
 import PermissionDeniedState from '@/components/states/permission-denied-state';
 import { Button } from '@/components/ui/button';
-import { Input } from '@/components/ui/input';
 import { Spinner } from '@/components/ui/spinner';
 import { useTranslation } from '@/hooks/use-translation';
 import { index as wholesaleIndex } from '@/routes/catalog';
@@ -81,7 +82,7 @@ export default function WholesaleCart({ facility_allowed, cart }: Props) {
                         }
                     />
                 ) : (
-                    <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_20rem]">
+                    <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_24rem]">
                         <div className="min-w-0 space-y-4">
                             {cart.has_price_changes && (
                                 <div
@@ -153,56 +154,63 @@ export default function WholesaleCart({ facility_allowed, cart }: Props) {
                             </SectionCard>
                         </div>
 
-                        <SectionCard title={t('wholesale.cart.summary')}>
-                            <dl className="space-y-3 text-sm">
-                                <div className="flex justify-between gap-3">
-                                    <dt className="text-muted-foreground">
-                                        {t('wholesale.cart.lines', {
-                                            count: cart.line_count,
-                                        })}
-                                    </dt>
-                                </div>
-                                <div className="flex items-baseline justify-between gap-3">
-                                    <dt className="font-medium">
-                                        {t('wholesale.cart.subtotal')}
-                                    </dt>
-                                    <dd>
-                                        <MoneyAmount
-                                            amount={cart.subtotal}
-                                            size="large"
-                                        />
-                                    </dd>
-                                </div>
-                            </dl>
-                            <p className="text-muted-foreground mt-3 text-xs">
-                                {t('wholesale.cart.subtotal_help')}
-                            </p>
+                        <div className="space-y-4 lg:sticky lg:top-20 lg:self-start">
+                            <SectionCard title={t('wholesale.cart.summary')}>
+                                <dl className="space-y-3 text-sm">
+                                    <div className="flex items-baseline justify-between gap-3">
+                                        <dt className="text-muted-foreground">
+                                            {t('wholesale.cart.lines', {
+                                                count: cart.line_count,
+                                            })}
+                                        </dt>
+                                    </div>
+                                    <div className="bg-muted/60 -mx-5 flex items-baseline justify-between gap-3 border-t px-5 py-4">
+                                        <dt className="font-medium">
+                                            {t('wholesale.cart.subtotal')}
+                                        </dt>
+                                        <dd>
+                                            <MoneyAmount
+                                                amount={cart.subtotal}
+                                                size="large"
+                                            />
+                                        </dd>
+                                    </div>
+                                </dl>
+                                <p className="text-muted-foreground mt-3 text-xs">
+                                    {t('wholesale.cart.subtotal_help')}
+                                </p>
 
-                            <div className="mt-4 space-y-2">
-                                {cart.ready_for_checkout ? (
-                                    <Button asChild className="w-full">
-                                        <Link href={checkoutShow()}>
-                                            {t('wholesale.cart.checkout')}
-                                        </Link>
-                                    </Button>
-                                ) : (
-                                    <>
+                                <div className="mt-4 space-y-2">
+                                    {cart.ready_for_checkout ? (
                                         <Button
-                                            type="button"
+                                            asChild
+                                            size="lg"
                                             className="w-full"
-                                            disabled
                                         >
-                                            {t('wholesale.cart.checkout')}
+                                            <Link href={checkoutShow()}>
+                                                {t('wholesale.cart.checkout')}
+                                            </Link>
                                         </Button>
-                                        <p className="text-muted-foreground text-xs">
-                                            {t(
-                                                'wholesale.cart.checkout_blocked',
-                                            )}
-                                        </p>
-                                    </>
-                                )}
-                            </div>
-                        </SectionCard>
+                                    ) : (
+                                        <>
+                                            <Button
+                                                type="button"
+                                                size="lg"
+                                                className="w-full"
+                                                disabled
+                                            >
+                                                {t('wholesale.cart.checkout')}
+                                            </Button>
+                                            <p className="text-muted-foreground text-xs">
+                                                {t(
+                                                    'wholesale.cart.checkout_blocked',
+                                                )}
+                                            </p>
+                                        </>
+                                    )}
+                                </div>
+                            </SectionCard>
+                        </div>
                     </div>
                 )}
             </PageContainer>
@@ -212,6 +220,22 @@ export default function WholesaleCart({ facility_allowed, cart }: Props) {
 
 function CartLineRow({ line }: { line: CartLine }) {
     const { t } = useTranslation();
+
+    // A changed quantity is saved on its own, a moment after the last press,
+    // and the server prices the line again: nothing is priced here.
+    const quantity = useForm({ quantity: line.quantity });
+    const pending = useRef<number | undefined>(undefined);
+    const changeQuantity = (value: number) => {
+        window.clearTimeout(pending.current);
+        pending.current = window.setTimeout(() => {
+            quantity.transform(() => ({ quantity: value }));
+            quantity.submit(WholesaleCartController.update(line.id), {
+                preserveScroll: true,
+            });
+        }, 400);
+    };
+
+    useEffect(() => () => window.clearTimeout(pending.current), []);
 
     const problem = (code: CartProblem) =>
         t(`wholesale.problems.${code}`, {
@@ -312,42 +336,22 @@ function CartLineRow({ line }: { line: CartLine }) {
                 )}
 
                 <div className="flex flex-wrap items-start gap-2">
-                    <Form
-                        {...WholesaleCartController.update.form(line.id)}
-                        options={{ preserveScroll: true }}
-                        className="flex flex-wrap items-start gap-2"
-                    >
-                        {({ errors, processing }) => (
-                            <>
-                                <div className="grid gap-1">
-                                    <Input
-                                        name="quantity"
-                                        type="number"
-                                        inputMode="numeric"
-                                        min={1}
-                                        step={1}
-                                        defaultValue={line.quantity}
-                                        aria-label={t(
-                                            'wholesale.cart.quantity',
-                                        )}
-                                        className="w-24"
-                                    />
-                                    <InputError message={errors.quantity} />
-                                </div>
-
-                                <Button
-                                    type="submit"
-                                    variant="outline"
-                                    size="sm"
-                                    disabled={processing}
-                                    className="h-9"
-                                >
-                                    {processing && <Spinner />}
-                                    {t('wholesale.cart.update')}
-                                </Button>
-                            </>
-                        )}
-                    </Form>
+                    <div className="grid gap-1">
+                        <div className="flex items-center gap-2">
+                            <QuantityStepper
+                                key={line.quantity}
+                                name="quantity"
+                                defaultValue={line.quantity}
+                                min={line.min_order_quantity}
+                                max={line.max_order_quantity}
+                                label={t('wholesale.cart.quantity')}
+                                invalid={quantity.errors.quantity !== undefined}
+                                onCommit={changeQuantity}
+                            />
+                            {quantity.processing && <Spinner />}
+                        </div>
+                        <InputError message={quantity.errors.quantity} />
+                    </div>
 
                     <Form
                         {...WholesaleCartController.destroy.form(line.id)}

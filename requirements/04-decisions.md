@@ -2998,3 +2998,16 @@ The server prices every change (D54 fee included); the page shows its figures an
 - **Wholesale orders:** the business's own purchases from Banij. Has a Buy wholesale button when the package allows it, and no store or customer columns.
 
 The sidebar has one line for each list. "All orders" is gone. Without a section, the list opens on the kind the requested source belongs to, otherwise on storefront orders, unless the business has only wholesale orders. The export follows the list on screen. The admin panel's order review is unchanged.
+
+**Amended 2026-12-12** (Project Owner: "Bring back the all … when we are adding order, in wholesale and storefront, those will be just different").
+
+- **All orders is back** as the Partner's first Orders line, with the All / Storefront / Wholesale tabs and their counts. Storefront orders and Wholesale orders keep their own lines.
+- Each list keeps its own way of adding an order. Storefront orders has **New order**. Wholesale orders has **Buy wholesale**, when the package allows it. All orders offers both.
+- The payment-link email and SMS are **queued after the order commits**. Placing an order, or sending the link again, never waits on the mail server or the SMS provider.
+- If the connection drops while placing, the page says the order may already be placed. Pressing Place again is safe, because the page's token places the order once.
+- **Wholesale checkout** shows each line's photo. The delivery address is either a saved address or a new one added from checkout with the address book's own form; the new address is saved to Addresses and chosen.
+- **Wholesale order page** shows the same step-by-step progress as a storefront order. The Partner may correct its addresses and note until processing (the same revision rule as D38; never items or money).
+- **Settlement statement.** Every delivered storefront order has a statement in the invoice layout, on screen, as a PDF and to print. It lists what the customer paid, what Banij kept (product cost at wholesale price, delivery charge, COD charge or gateway fee) and the Partner's profit, with when it is paid to the wallet. The figures are the ones frozen on the order's profit record.
+- **Invoices and receipts** are under Finance (`/invoices`, `/receipts`); the old Settings addresses redirect.
+- **Courier success rate** shows for wholesale orders too, from the number on the order.
+- **Storefront emails** are a compact card in the shop's own colour and logo, with the order number and each product's photo.

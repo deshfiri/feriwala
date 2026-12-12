@@ -459,6 +459,8 @@ return [
         'not_set' => 'নির্ধারিত নয়',
         'featured' => 'ফিচার্ড',
         'related' => 'সম্পর্কিত পণ্য',
+        'specifications' => 'বিবরণী',
+        'photos' => 'পণ্যের ছবি',
     ],
 
     'eligibility' => [
