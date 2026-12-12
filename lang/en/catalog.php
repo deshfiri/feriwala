@@ -505,6 +505,15 @@ return [
         'no_longer_applies' => 'Above the base price, so the base price is charged instead',
         'uses_product' => 'No tiers of its own: the whole product’s tiers apply to this variation.',
         'saved' => 'Quantity pricing saved.',
+        'new_help' => 'Tiers for single variations can be set once the product is saved.',
+        'covers' => 'For orders of :from–:to units',
+        'covers_one' => 'For orders of exactly :from units',
+        'covers_open' => 'For orders of :from units and more',
+        'below' => 'Below :quantity units, the base price applies.',
+        'at_least_two' => 'Start from 2 units or more.',
+        'repeated' => 'This starting quantity is used twice.',
+        'unsaved' => 'Unsaved changes',
+        'not_allowed' => 'You may not set quantity pricing.',
     ],
 
     'media' => [

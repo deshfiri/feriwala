@@ -9,6 +9,7 @@ use App\Domain\Catalog\Actions\GenerateVariants;
 use App\Domain\Catalog\Actions\ManageProductMedia;
 use App\Domain\Catalog\Actions\ManageProducts;
 use App\Domain\Catalog\Actions\PublishProductContent;
+use App\Domain\Catalog\Actions\SetPriceTiers;
 use App\Domain\Catalog\Enums\ProductStatus;
 use App\Domain\Catalog\Enums\SalesChannel;
 use App\Domain\Catalog\Exceptions\CatalogRefused;
@@ -306,7 +307,7 @@ class ProductController extends Controller
         ]);
     }
 
-    public function store(SaveProductRequest $request, GenerateVariants $generateVariants, ManageProductMedia $media): RedirectResponse
+    public function store(SaveProductRequest $request, GenerateVariants $generateVariants, ManageProductMedia $media, SetPriceTiers $setTiers): RedirectResponse
     {
         $actor = $this->actor($request);
 
@@ -314,13 +315,34 @@ class ProductController extends Controller
 
         $values = array_values((array) $request->validated('variant_values', []));
 
+        /** @var array<int, array{min_quantity: int|string, unit_price: string}> $tiers */
+        $tiers = array_map(fn (array $tier) => [
+            'min_quantity' => $tier['min_quantity'],
+            'unit_price' => DecimalAmount::parse($tier['unit_price'])->toDecimal(),
+        ], array_values((array) $request->validated('tiers', [])));
+
+        // Quantity pricing is a wholesale price (§12): the same edit
+        // permission its own screen asks for.
+        if ($tiers !== [] && ! CatalogPolicy::canEdit($actor)) {
+            throw ValidationException::withMessages(['tiers' => __('catalog.tiers.not_allowed')]);
+        }
+
         /*
-         * The product and its variations are one step: a pick that would build
-         * too many combinations refuses the whole save, rather than leaving a
+         * The product, its variations and its quantity pricing are one step: a
+         * pick that would build too many combinations, or a band priced above
+         * the one before it, refuses the whole save rather than leaving a
          * product behind that the person thinks was never made.
          */
-        $product = DB::transaction(function () use ($actor, $request, $values, $generateVariants) {
+        $product = DB::transaction(function () use ($actor, $request, $values, $tiers, $generateVariants, $setTiers) {
             $product = $this->products->create($actor, $request->productAttributes());
+
+            if ($tiers !== []) {
+                try {
+                    $setTiers->handle($actor, $product, null, $tiers);
+                } catch (CatalogRefused $refused) {
+                    throw ValidationException::withMessages(['tiers' => $refused->getMessage()]);
+                }
+            }
 
             if ($values !== []) {
                 try {

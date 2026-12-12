@@ -1,25 +1,21 @@
 import { router, usePage } from '@inertiajs/react';
-import { Plus, Trash2 } from 'lucide-react';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useState } from 'react';
 import ProductPriceTierController from '@/actions/App/Http/Controllers/Admin/ProductPriceTierController';
-import AlertError from '@/components/alert-error';
-import InputError from '@/components/input-error';
 import MoneyAmount from '@/components/money-amount';
 import SectionCard from '@/components/section-card';
 import StatusPill from '@/components/status-pill';
 import { Button } from '@/components/ui/button';
-import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { useTranslation } from '@/hooks/use-translation';
 import type { PriceTierScope, ProductDetail } from '@/types';
+import TierRowsEditor, { filledTierRows, tierRow } from './tier-rows-editor';
+import type { TierRow } from './tier-rows-editor';
 
 type Props = {
     product: ProductDetail;
     scopes: PriceTierScope[];
     canEdit: boolean;
 };
-
-type Row = { key: number; min_quantity: string; unit_price: string };
 
 const selectClass =
     'border-input bg-background focus-visible:ring-ring h-9 w-full rounded-md border px-3 text-sm focus-visible:ring-2 focus-visible:outline-none sm:w-72';
@@ -43,15 +39,12 @@ export default function PriceTiersSection({ product, scopes, canEdit }: Props) {
         scopes.find((candidate) => (candidate.variant_id ?? '') === scopeId) ??
         scopes[0];
 
-    const nextKey = useRef(0);
-    const toRows = (source: PriceTierScope | undefined): Row[] =>
-        (source?.tiers ?? []).map((tier) => ({
-            key: nextKey.current++,
-            min_quantity: String(tier.min_quantity),
-            unit_price: tier.unit_price.amount,
-        }));
+    const toRows = (source: PriceTierScope | undefined): TierRow[] =>
+        (source?.tiers ?? []).map((tier) =>
+            tierRow(String(tier.min_quantity), tier.unit_price.amount),
+        );
 
-    const [rows, setRows] = useState<Row[]>(() => toRows(scope));
+    const [rows, setRows] = useState<TierRow[]>(() => toRows(scope));
     const [processing, setProcessing] = useState(false);
 
     // Re-seeded from the server whenever the scope changes or a save returns.
@@ -70,26 +63,15 @@ export default function PriceTiersSection({ product, scopes, canEdit }: Props) {
         scope.tiers.length === 0 &&
         productScope.tiers.length > 0;
 
-    const update = (
-        key: number,
-        field: keyof Omit<Row, 'key'>,
-        value: string,
-    ) =>
-        setRows((current) =>
-            current.map((row) =>
-                row.key === key ? { ...row, [field]: value } : row,
-            ),
-        );
+    const saved = JSON.stringify(filledTierRows(toRows(scope)));
+    const changed = JSON.stringify(filledTierRows(rows)) !== saved;
 
     const save = () =>
         router.put(
             ProductPriceTierController.update.url(product.id),
             {
                 variant_id: scope.variant_id,
-                tiers: rows.map((row) => ({
-                    min_quantity: row.min_quantity,
-                    unit_price: row.unit_price,
-                })),
+                tiers: filledTierRows(rows),
             },
             {
                 preserveScroll: true,
@@ -134,14 +116,45 @@ export default function PriceTiersSection({ product, scopes, canEdit }: Props) {
                     })}
                 </p>
 
-                {scope.tiers.length === 0 ? (
+                {canEdit ? (
+                    <TierRowsEditor
+                        rows={rows}
+                        onChange={setRows}
+                        errors={errors}
+                        emptyText={
+                            inheritsProduct
+                                ? t('catalog.tiers.uses_product')
+                                : undefined
+                        }
+                        notApplying={scope.tiers
+                            .filter((tier) => !tier.applies)
+                            .map((tier) => tier.min_quantity)}
+                    >
+                        <Button
+                            type="button"
+                            size="sm"
+                            disabled={processing || !changed}
+                            onClick={save}
+                        >
+                            {t('catalog.tiers.save')}
+                        </Button>
+                        {changed && (
+                            <span
+                                className="text-muted-foreground text-xs"
+                                data-test="tier-unsaved"
+                            >
+                                {t('catalog.tiers.unsaved')}
+                            </span>
+                        )}
+                    </TierRowsEditor>
+                ) : scope.tiers.length === 0 ? (
                     <p className="text-muted-foreground text-sm">
                         {inheritsProduct
                             ? t('catalog.tiers.uses_product')
                             : t('catalog.tiers.empty')}
                     </p>
                 ) : (
-                    <ul className="divide-border divide-y rounded-md border">
+                    <ul className="divide-border divide-y rounded-lg border">
                         {scope.tiers.map((tier) => (
                             <li
                                 key={tier.min_quantity}
@@ -166,128 +179,6 @@ export default function PriceTiersSection({ product, scopes, canEdit }: Props) {
                             </li>
                         ))}
                     </ul>
-                )}
-
-                {canEdit && (
-                    <div className="space-y-3 rounded-lg border border-dashed p-4">
-                        {errors.tiers && <AlertError errors={[errors.tiers]} />}
-
-                        {rows.map((row, index) => (
-                            <div
-                                key={row.key}
-                                className="grid items-start gap-2 sm:grid-cols-[1fr_1fr_auto]"
-                            >
-                                <div className="grid gap-1">
-                                    <Label htmlFor={`tier-${row.key}-quantity`}>
-                                        {t('catalog.tiers.from')}
-                                    </Label>
-                                    <Input
-                                        id={`tier-${row.key}-quantity`}
-                                        type="number"
-                                        inputMode="numeric"
-                                        min={2}
-                                        step={1}
-                                        className="tabular-nums"
-                                        value={row.min_quantity}
-                                        onChange={(event) =>
-                                            update(
-                                                row.key,
-                                                'min_quantity',
-                                                event.target.value,
-                                            )
-                                        }
-                                    />
-                                    <InputError
-                                        message={
-                                            errors[
-                                                `tiers.${index}.min_quantity`
-                                            ]
-                                        }
-                                    />
-                                </div>
-                                <div className="grid gap-1">
-                                    <Label htmlFor={`tier-${row.key}-price`}>
-                                        {t('catalog.tiers.unit_price')}
-                                    </Label>
-                                    <div className="relative">
-                                        <span
-                                            aria-hidden="true"
-                                            className="text-muted-foreground pointer-events-none absolute inset-y-0 left-0 flex items-center pl-3 text-sm"
-                                        >
-                                            ৳
-                                        </span>
-                                        <Input
-                                            id={`tier-${row.key}-price`}
-                                            type="text"
-                                            inputMode="decimal"
-                                            pattern="^\d+(\.\d{1,2})?$"
-                                            placeholder="0.00"
-                                            className="pl-7 tabular-nums"
-                                            value={row.unit_price}
-                                            onChange={(event) =>
-                                                update(
-                                                    row.key,
-                                                    'unit_price',
-                                                    event.target.value,
-                                                )
-                                            }
-                                        />
-                                    </div>
-                                    <InputError
-                                        message={
-                                            errors[`tiers.${index}.unit_price`]
-                                        }
-                                    />
-                                </div>
-                                <Button
-                                    type="button"
-                                    variant="ghost"
-                                    size="icon"
-                                    className="mt-6"
-                                    aria-label={t('catalog.tiers.remove')}
-                                    onClick={() =>
-                                        setRows((current) =>
-                                            current.filter(
-                                                (candidate) =>
-                                                    candidate.key !== row.key,
-                                            ),
-                                        )
-                                    }
-                                >
-                                    <Trash2 className="size-4" />
-                                </Button>
-                            </div>
-                        ))}
-
-                        <div className="flex flex-wrap gap-2">
-                            <Button
-                                type="button"
-                                variant="outline"
-                                size="sm"
-                                onClick={() =>
-                                    setRows((current) => [
-                                        ...current,
-                                        {
-                                            key: nextKey.current++,
-                                            min_quantity: '',
-                                            unit_price: '',
-                                        },
-                                    ])
-                                }
-                            >
-                                <Plus className="size-4" aria-hidden="true" />
-                                {t('catalog.tiers.add')}
-                            </Button>
-                            <Button
-                                type="button"
-                                size="sm"
-                                disabled={processing}
-                                onClick={save}
-                            >
-                                {t('catalog.tiers.save')}
-                            </Button>
-                        </div>
-                    </div>
                 )}
             </div>
         </SectionCard>
