@@ -1,17 +1,4 @@
 import { router } from '@inertiajs/react';
-import {
-    CircleAlert,
-    Clock,
-    Copy,
-    Check,
-    Lock,
-    Package,
-    SearchX,
-    ServerCrash,
-    ShieldAlert,
-    Wallet,
-    type LucideIcon,
-} from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { Button } from '@/components/ui/button';
 import {
@@ -106,7 +93,7 @@ function kindWords(kind: string): {
 }
 
 function labels(): Record<string, string> {
-    return { ...FALLBACK.labels, ...(lastTranslations.labels ?? {}) };
+    return { ...FALLBACK.labels, ...lastTranslations.labels };
 }
 
 /** An error built on this side, when the answer was not one of ours. */
@@ -153,17 +140,6 @@ function parse(data: unknown): BanijError | null {
 
     return error && typeof error.title === 'string' ? error : null;
 }
-
-const ICONS: Record<string, LucideIcon> = {
-    package: Package,
-    lock: Lock,
-    account: ShieldAlert,
-    wallet: Wallet,
-    search: SearchX,
-    time: Clock,
-    warning: CircleAlert,
-    server: ServerCrash,
-};
 
 /**
  * The one place a failed request is explained, on every Banij screen: when
@@ -254,7 +230,6 @@ export default function ErrorDialogHost() {
         }
     };
 
-    const Icon = ICONS[error?.tone ?? 'server'] ?? CircleAlert;
     const words = error?.labels ?? labels();
 
     return (
@@ -264,28 +239,28 @@ export default function ErrorDialogHost() {
                     className="gap-0 overflow-hidden p-0 sm:max-w-md"
                     data-error-kind={error.kind}
                 >
-                    <DialogHeader className="gap-1.5 px-6 pt-6 text-left sm:text-left">
-                        <span
-                            className={cn(
-                                'mb-2.5 flex size-10 items-center justify-center rounded-lg',
-                                error.tone === 'server'
-                                    ? 'bg-destructive/10 text-destructive'
-                                    : 'bg-brand/10 text-brand',
-                            )}
-                        >
-                            <Icon className="size-5" aria-hidden="true" />
-                        </span>
-                        <DialogTitle className="text-lg leading-snug">
+                    {/* The kind of problem in colour along the top — never an icon. */}
+                    <span
+                        aria-hidden="true"
+                        className={cn(
+                            'block h-1 w-full',
+                            error.tone === 'server'
+                                ? 'bg-destructive'
+                                : 'bg-brand',
+                        )}
+                    />
+                    <DialogHeader className="gap-1 px-5 pt-5 text-left sm:text-left">
+                        <DialogTitle className="text-base leading-snug font-semibold">
                             {error.title}
                         </DialogTitle>
-                        <DialogDescription className="text-sm leading-relaxed">
+                        <DialogDescription className="text-muted-foreground text-sm leading-relaxed">
                             {error.reason}
                         </DialogDescription>
                     </DialogHeader>
 
-                    <div className="px-6 pt-5 pb-6">
-                        <div className="border-t pt-5 text-left text-sm">
-                            <p className="text-foreground mb-1 font-semibold">
+                    <div className="px-5 pt-4 pb-5">
+                        <div className="bg-surface-subtle rounded-lg px-3.5 py-3 text-left text-sm">
+                            <p className="text-foreground mb-0.5 text-xs font-semibold">
                                 {words.solution}
                             </p>
                             <p className="text-foreground leading-relaxed">
@@ -308,18 +283,13 @@ export default function ErrorDialogHost() {
                                     className="h-7 px-2"
                                     onClick={() => void copy()}
                                 >
-                                    {copied ? (
-                                        <Check aria-hidden="true" />
-                                    ) : (
-                                        <Copy aria-hidden="true" />
-                                    )}
                                     {copied ? words.copied : words.copy}
                                 </Button>
                             </div>
                         )}
                     </div>
 
-                    <DialogFooter className="flex-col-reverse gap-2 border-t px-6 py-4 sm:flex-row sm:justify-end">
+                    <DialogFooter className="flex-col-reverse gap-2 border-t px-5 py-3 sm:flex-row sm:justify-end">
                         {error.support && (
                             <Button
                                 type="button"

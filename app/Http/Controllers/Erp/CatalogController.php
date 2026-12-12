@@ -26,6 +26,7 @@ use App\Domain\Inventory\StockEnforcement;
 use App\Domain\Storage\ManagedStorage;
 use App\Domain\Website\Models\Website;
 use App\Domain\Website\Models\WebsiteProduct;
+use App\Domain\Website\WebsiteImageStore;
 use App\Http\Controllers\Controller;
 use App\Support\Money\Currency;
 use App\Support\Money\Money;
@@ -608,7 +609,7 @@ class CatalogController extends Controller
             ->forAccount($account)
             ->open()
             ->orderBy('name')
-            ->get(['id', 'public_id', 'name']);
+            ->get(['id', 'public_id', 'name', 'logo_path']);
 
         if ($websites->isEmpty()) {
             return [];
@@ -624,6 +625,8 @@ class CatalogController extends Controller
             ->map(fn (Website $website) => [
                 'id' => $website->public_id,
                 'name' => $website->name,
+                // The shop's own logo, shown in place of an icon; null without one.
+                'logo' => app(WebsiteImageStore::class)->url($website->logo_path),
                 'selected' => in_array($website->id, $selected, true),
             ])
             ->values()

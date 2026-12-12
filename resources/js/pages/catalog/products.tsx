@@ -15,6 +15,7 @@ import { Input } from '@/components/ui/input';
 import { useConfirm } from '@/hooks/use-confirm';
 import { useTableQuery } from '@/hooks/use-table-query';
 import { useTranslation } from '@/hooks/use-translation';
+import { cn } from '@/lib/utils';
 import type { Money } from '@/lib/money';
 import {
     index,
@@ -566,41 +567,50 @@ export function ProductTile({
     const wholesale = product.wholesale;
     const selling = product.partner_selling;
 
+    const firstTier = wholesale?.tiers[0];
+
     return (
         <Card
-            className="flex w-full flex-col gap-0 overflow-hidden py-0"
+            className="group/card hover:border-foreground/15 flex w-full flex-col gap-0 overflow-hidden py-0 transition-shadow hover:shadow-md"
             data-test="partner-product-card"
         >
-            <div className="bg-muted flex aspect-square items-center justify-center overflow-hidden">
+            {/* The photo, square, with what the product is for on top of it. */}
+            <Link
+                href={productShow(product.slug)}
+                className="bg-muted relative block aspect-square overflow-hidden"
+                tabIndex={-1}
+                aria-hidden="true"
+            >
                 {product.image ? (
                     <img
                         src={product.image.url}
-                        alt={product.image.alt ?? product.name}
-                        className="size-full object-cover"
+                        alt=""
+                        className="size-full object-cover transition-transform duration-300 group-hover/card:scale-[1.03]"
                         loading="lazy"
                     />
                 ) : (
-                    <span className="text-muted-foreground flex flex-col items-center gap-1 text-xs">
+                    <span className="text-muted-foreground flex size-full flex-col items-center justify-center gap-1 text-xs">
                         <ImageOff className="size-6" aria-hidden="true" />
                         {t('catalog.browse.no_image')}
                     </span>
                 )}
-            </div>
-
-            <div className="flex flex-1 flex-col gap-3 p-4">
-                <div className="flex flex-wrap gap-1.5">
-                    {product.modes.wholesale && (
-                        <StatusPill
-                            tone="info"
-                            label={t('partner_products.modes.wholesale')}
-                        />
-                    )}
-                    {product.modes.partner_selling && (
-                        <StatusPill
-                            tone="success"
-                            label={t('partner_products.modes.partner_selling')}
-                        />
-                    )}
+                <span className="absolute inset-x-2 top-2 flex flex-wrap items-start justify-between gap-1">
+                    <span className="flex flex-wrap gap-1">
+                        {product.modes.wholesale && (
+                            <StatusPill
+                                tone="info"
+                                label={t('partner_products.modes.wholesale')}
+                            />
+                        )}
+                        {product.modes.partner_selling && (
+                            <StatusPill
+                                tone="success"
+                                label={t(
+                                    'partner_products.modes.partner_selling',
+                                )}
+                            />
+                        )}
+                    </span>
                     {wholesale && (
                         <StatusPill
                             tone={wholesale.in_stock ? 'success' : 'warning'}
@@ -611,10 +621,16 @@ export function ProductTile({
                             )}
                         />
                     )}
-                </div>
+                </span>
+            </Link>
 
-                <div className="min-w-0 space-y-0.5">
-                    <h3 className="line-clamp-2 leading-snug font-medium">
+            <div className="flex flex-1 flex-col gap-3 p-4">
+                <div className="min-w-0 space-y-1">
+                    <p className="text-muted-foreground truncate text-[11px] font-medium tracking-wide uppercase">
+                        {product.category}
+                        {product.brand ? ` · ${product.brand}` : ''}
+                    </p>
+                    <h3 className="line-clamp-2 min-h-[2.5rem] text-sm leading-5 font-semibold">
                         <Link
                             href={productShow(product.slug)}
                             className="focus-visible:ring-ring rounded-sm hover:underline focus-visible:ring-2 focus-visible:outline-none"
@@ -622,15 +638,12 @@ export function ProductTile({
                             {product.name}
                         </Link>
                     </h3>
-                    <p className="text-muted-foreground truncate text-xs">
+                    <p className="text-muted-foreground font-mono text-[11px]">
                         {t('partner_products.details.bpc')} {product.bpc}
-                        {' · '}
-                        {product.category}
-                        {product.brand ? ` · ${product.brand}` : ''}
                     </p>
                 </div>
 
-                <dl className="space-y-1.5 text-sm">
+                <dl className="bg-surface-subtle space-y-1.5 rounded-lg p-3 text-sm">
                     {wholesale && (
                         <PriceRow
                             label={t('partner_products.price.wholesale')}
@@ -638,44 +651,54 @@ export function ProductTile({
                         />
                     )}
                     {selling && (
-                        <>
-                            <PriceRow
-                                label={t('partner_products.price.suggested')}
-                                amount={selling.suggested_selling_price}
-                            />
-                            <div className="text-muted-foreground flex justify-between gap-3 text-xs">
-                                <dt>{t('partner_products.price.minimum')}</dt>
-                                <dd>
-                                    {selling.minimum_selling_price ? (
-                                        <MoneyAmount
-                                            amount={
-                                                selling.minimum_selling_price
-                                            }
-                                            size="small"
-                                        />
-                                    ) : (
-                                        t('partner_products.price.not_set')
-                                    )}
-                                </dd>
-                            </div>
-                            <div className="text-muted-foreground flex justify-between gap-3 text-xs">
-                                <dt>{t('partner_products.price.maximum')}</dt>
-                                <dd>
-                                    {selling.maximum_selling_price ? (
-                                        <MoneyAmount
-                                            amount={
-                                                selling.maximum_selling_price
-                                            }
-                                            size="small"
-                                        />
-                                    ) : (
-                                        t('partner_products.price.not_set')
-                                    )}
-                                </dd>
-                            </div>
-                        </>
+                        <PriceRow
+                            label={t('partner_products.price.suggested')}
+                            amount={selling.suggested_selling_price}
+                        />
                     )}
+                    {selling &&
+                        (selling.minimum_selling_price ||
+                            selling.maximum_selling_price) && (
+                            <div className="text-muted-foreground flex justify-between gap-3 text-xs">
+                                <dt>
+                                    {t('partner_products.price.minimum')} /{' '}
+                                    {t('partner_products.price.maximum')}
+                                </dt>
+                                <dd className="tabular-nums">
+                                    {selling.minimum_selling_price?.formatted ??
+                                        t('partner_products.price.not_set')}
+                                    {' – '}
+                                    {selling.maximum_selling_price?.formatted ??
+                                        t('partner_products.price.not_set')}
+                                </dd>
+                            </div>
+                        )}
                 </dl>
+
+                <div className="text-muted-foreground flex flex-wrap items-center gap-x-3 gap-y-1 text-xs">
+                    {wholesale && (
+                        <span>
+                            {t('partner_products.details.min_order')}:{' '}
+                            {t('partner_products.details.units', {
+                                count: wholesale.min_order_quantity,
+                            })}
+                        </span>
+                    )}
+                    {product.variant_count > 0 && (
+                        <span>
+                            {t('partner_products.details.variations')}:{' '}
+                            {product.variant_count}
+                        </span>
+                    )}
+                    {firstTier && (
+                        <span className="bg-brand-subtle text-brand rounded-full px-2 py-0.5 font-medium">
+                            {t('partner_products.details.tier', {
+                                count: firstTier.min_quantity,
+                                amount: firstTier.unit_price.formatted,
+                            })}
+                        </span>
+                    )}
+                </div>
 
                 {scope === 'mine' && product.ownership && (
                     <OwnershipPanel
@@ -684,80 +707,7 @@ export function ProductTile({
                     />
                 )}
 
-                <details className="text-muted-foreground group border-t pt-2 text-xs">
-                    <summary className="focus-visible:ring-ring cursor-pointer rounded-sm select-none focus-visible:ring-2 focus-visible:outline-none">
-                        {t('partner_products.details.more')}
-                    </summary>
-                    <dl className="mt-2 space-y-1">
-                        {wholesale && (
-                            <>
-                                <DetailRow
-                                    label={t(
-                                        'partner_products.details.min_order',
-                                    )}
-                                    value={t('partner_products.details.units', {
-                                        count: wholesale.min_order_quantity,
-                                    })}
-                                />
-                                {wholesale.max_order_quantity !== null && (
-                                    <DetailRow
-                                        label={t(
-                                            'partner_products.details.max_order',
-                                        )}
-                                        value={t(
-                                            'partner_products.details.units',
-                                            {
-                                                count: wholesale.max_order_quantity,
-                                            },
-                                        )}
-                                    />
-                                )}
-                                {wholesale.tiers.length > 0 && (
-                                    <div>
-                                        <dt>
-                                            {t(
-                                                'partner_products.details.tiers',
-                                            )}
-                                        </dt>
-                                        <dd>
-                                            <ul className="mt-0.5 space-y-0.5">
-                                                {wholesale.tiers.map((tier) => (
-                                                    <li key={tier.min_quantity}>
-                                                        {t(
-                                                            'partner_products.details.tier',
-                                                            {
-                                                                count: tier.min_quantity,
-                                                                amount: tier
-                                                                    .unit_price
-                                                                    .formatted,
-                                                            },
-                                                        )}
-                                                    </li>
-                                                ))}
-                                            </ul>
-                                        </dd>
-                                    </div>
-                                )}
-                            </>
-                        )}
-                        {product.variant_count > 0 && (
-                            <DetailRow
-                                label={t('partner_products.details.variations')}
-                                value={String(product.variant_count)}
-                            />
-                        )}
-                        <DetailRow
-                            label={t('partner_products.details.package')}
-                            value={t(
-                                product.package_scope === 'selected'
-                                    ? 'partner_products.details.package_selected'
-                                    : 'partner_products.details.package_all',
-                            )}
-                        />
-                    </dl>
-                </details>
-
-                <div className="mt-auto flex flex-wrap gap-2 pt-1">
+                <div className="mt-auto grid grid-cols-2 gap-2 pt-1">
                     {wholesale && !reorderElsewhere && (
                         <Button asChild size="sm">
                             <Link href={wholesaleShow(product.slug)}>
@@ -774,7 +724,12 @@ export function ProductTile({
                             </Link>
                         </Button>
                     )}
-                    <Button asChild size="sm" variant="ghost">
+                    <Button
+                        asChild
+                        size="sm"
+                        variant="outline"
+                        className={cn(!wholesale && 'col-span-2')}
+                    >
                         <Link href={productShow(product.slug)}>
                             {t('partner_products.actions.view')}
                         </Link>
@@ -796,15 +751,6 @@ function PriceRow({ label, amount }: { label: string; amount: Money | null }) {
                     <span className="text-muted-foreground text-xs">—</span>
                 )}
             </dd>
-        </div>
-    );
-}
-
-function DetailRow({ label, value }: { label: string; value: string }) {
-    return (
-        <div className="flex justify-between gap-3">
-            <dt>{label}</dt>
-            <dd className="text-foreground">{value}</dd>
         </div>
     );
 }

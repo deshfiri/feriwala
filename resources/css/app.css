@@ -579,3 +579,109 @@ html:not(.dark) {
 :lang(bn) [class*='tracking-'] {
     letter-spacing: normal;
 }
+
+/*
+ * Buttons (vendored `ui/button`, skinned here by its slot and height class):
+ * a little shorter than shadcn's defaults so they read as wider than tall,
+ * a firmer label, a soft lift on the solid ones and a press on click.
+ */
+[data-slot='button'] {
+    font-weight: 600;
+    letter-spacing: -0.005em;
+    transition:
+        background-color 0.15s ease,
+        color 0.15s ease,
+        border-color 0.15s ease,
+        box-shadow 0.15s ease,
+        transform 0.08s ease;
+}
+
+[data-slot='button']:active:not(:disabled) {
+    transform: translateY(1px);
+}
+
+[data-slot='button'].h-8 {
+    height: 1.875rem;
+    font-size: 0.8125rem;
+}
+
+[data-slot='button'].h-9 {
+    height: 2.125rem;
+}
+
+[data-slot='button'].h-10 {
+    height: 2.375rem;
+}
+
+[data-slot='button'].h-11 {
+    height: 2.625rem;
+}
+
+[data-slot='button'].bg-primary,
+[data-slot='button'].bg-brand,
+[data-slot='button'].bg-destructive {
+    box-shadow:
+        inset 0 1px 0 rgb(255 255 255 / 0.1),
+        0 1px 2px rgb(0 0 0 / 0.14);
+}
+
+[data-slot='button'].border-input:hover:not(:disabled) {
+    border-color: color-mix(in srgb, var(--foreground) 22%, transparent);
+}
+
+/*
+ * Pop-up notifications (sonner): one Banij card, words only. The kind of
+ * message is the coloured edge and the title — no icon, ever.
+ */
+[data-sonner-toaster] {
+    --width: 340px;
+}
+
+[data-sonner-toast] [data-icon] {
+    display: none !important;
+}
+
+[data-sonner-toaster] [data-sonner-toast][data-styled='true'] {
+    gap: 2px;
+    padding: 11px 14px;
+    border-radius: 12px;
+    border: 1px solid var(--border);
+    border-left: 3px solid var(--color-info);
+    background: var(--popover);
+    color: var(--popover-foreground);
+    box-shadow: 0 10px 28px -12px rgb(0 0 0 / 0.28);
+    font-size: 13px;
+    line-height: 1.4;
+}
+
+[data-sonner-toast][data-type='success'] {
+    border-left-color: var(--color-success) !important;
+}
+
+[data-sonner-toast][data-type='error'] {
+    border-left-color: var(--color-danger) !important;
+}
+
+[data-sonner-toast][data-type='warning'] {
+    border-left-color: var(--color-warning) !important;
+}
+
+[data-sonner-toast][data-type='info'],
+[data-sonner-toast][data-type='loading'] {
+    border-left-color: var(--color-info) !important;
+}
+
+[data-sonner-toast] [data-title] {
+    font-weight: 600;
+}
+
+[data-sonner-toast] [data-description] {
+    color: var(--muted-foreground);
+    font-size: 12px;
+}
+
+[data-sonner-toast] [data-button] {
+    height: 1.75rem;
+    border-radius: 8px;
+    font-weight: 600;
+}
