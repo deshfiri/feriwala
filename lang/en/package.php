@@ -230,6 +230,22 @@ return [
         'tax_included' => 'included in the prices above',
     ],
 
+    'documents' => [
+        'title' => 'Invoices and receipts',
+        'description' => 'What you were billed, and proof of what you paid, in one place.',
+        'tabs' => [
+            'invoices' => 'Invoices',
+            'receipts' => 'Receipts',
+        ],
+        'search_invoices' => 'Search by invoice number or payment reference',
+        'search_receipts' => 'Search by receipt number',
+        'all' => 'All',
+        'purpose' => 'For',
+        'from' => 'From',
+        'to' => 'To',
+        'no_match' => 'Nothing matches',
+    ],
+
     'receipts' => [
         'title' => 'Receipts',
         'description' => 'Proof of what you have actually paid, and when.',

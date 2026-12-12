@@ -2,6 +2,7 @@
 
 namespace App\Concerns;
 
+use App\Domain\Website\WebsiteSections;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 
@@ -34,18 +35,21 @@ trait ScopesWebsiteRoutes
     }
 
     /**
-     * Back to a page shown in parts, at the part the form was on: its
-     * `?section=`, as the address the form was sent from names it.
+     * Back to a page shown in parts, at the part the form was on: the part
+     * the address the form was sent from names — `/settings/{part}`, or the
+     * older `?section=`.
      */
     protected function toSection(Request $request, string $route, string $website): RedirectResponse
     {
-        parse_str((string) parse_url((string) $request->headers->get('referer'), PHP_URL_QUERY), $query);
-        $section = $query['section'] ?? null;
+        $referer = (string) $request->headers->get('referer');
+        parse_str((string) parse_url($referer, PHP_URL_QUERY), $query);
+        $section = preg_match('#/settings/([a-z]{1,20})/?$#', (string) parse_url($referer, PHP_URL_PATH), $match) === 1
+            ? $match[1]
+            : ($query['section'] ?? null);
 
-        return to_route($this->named($route), [
-            'website' => $website,
-            ...(is_string($section) && preg_match('/^[a-z]{1,20}$/', $section) === 1 ? ['section' => $section] : []),
-        ]);
+        return WebsiteSections::isSetting($section)
+            ? to_route($this->named('websites.settings.section'), ['website' => $website, 'section' => $section])
+            : to_route($this->named($route), ['website' => $website]);
     }
 
     /**

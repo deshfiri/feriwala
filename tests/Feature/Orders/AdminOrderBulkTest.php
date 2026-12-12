@@ -387,7 +387,7 @@ describe('sections', function () {
         $wholesale = Order::factory()->create(['business_account_id' => $this->website->business_account_id]);
 
         $this->actingAs($this->manager)
-            ->get(route('admin.orders.index', ['section' => 'store']))
+            ->get(route('admin.orders.storefront'))
             ->assertInertia(fn (Assert $page) => $page
                 ->where('filters.section', 'store')
                 ->where('section_counts', ['all' => 2, 'store' => 1, 'wholesale' => 1])
@@ -395,13 +395,25 @@ describe('sections', function () {
                 ->where('orders.data.0.id', $store->public_id));
 
         $this->actingAs($this->manager)
-            ->get(route('admin.orders.index', ['section' => 'wholesale']))
+            ->get(route('admin.orders.wholesale'))
             ->assertInertia(fn (Assert $page) => $page
                 ->has('orders.data', 1)
                 ->where('orders.data.0.id', $wholesale->public_id));
 
+        // Each list has its own address; the older ?section= addresses move there.
+        expect(route('admin.orders.storefront', absolute: false))->toBe('/admin/orders/storefront')
+            ->and(route('admin.orders.wholesale', absolute: false))->toBe('/admin/orders/wholesale');
+
+        $this->actingAs($this->manager)
+            ->get('/admin/orders?section=store&search=SF')
+            ->assertRedirect(route('admin.orders.storefront', ['search' => 'SF']));
+
         $this->actingAs($this->manager)
             ->get(route('admin.orders.index', ['section' => 'everything']))
+            ->assertRedirect(route('admin.orders.index'));
+
+        $this->actingAs($this->manager)
+            ->get(route('admin.orders.index'))
             ->assertInertia(fn (Assert $page) => $page
                 ->where('filters.section', null)
                 ->has('orders.data', 2));
@@ -452,7 +464,7 @@ describe('label printing', function () {
         DB::table('shipments')->where('id', $parcel->id)->update(['tracking_number' => null, 'external_id' => null]);
 
         $this->actingAs($this->looker)
-            ->get(route('admin.orders.index', ['section' => 'store']))
+            ->get(route('admin.orders.storefront'))
             ->assertInertia(fn (Assert $page) => $page
                 ->where('orders.data', fn ($rows) => collect($rows)->firstWhere('id', $booked->public_id)['parcel_booked'] === true
                     && collect($rows)->firstWhere('id', $waiting->public_id)['parcel_booked'] === false));

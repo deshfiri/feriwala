@@ -14,7 +14,7 @@ import { useTableQuery } from '@/hooks/use-table-query';
 import { useTranslation } from '@/hooks/use-translation';
 import { show as showCustomerHistory } from '@/routes/orders/customer-history';
 import { orderPaymentTone } from '@/lib/website-order';
-import { index as websitesIndex } from '@/routes/websites';
+import { go as manageWebsiteGo } from '@/routes/websites';
 import { show as orderShow } from '@/routes/websites/orders';
 import type { Column, Paginator } from '@/types';
 import type { WebsiteOrderRow } from '@/types/website-order';
@@ -258,8 +258,8 @@ export default function WebsiteOrders({
 WebsiteOrders.layout = {
     breadcrumbs: [
         {
-            title: 'nav.websites',
-            href: websitesIndex(),
+            title: 'nav.manage_websites',
+            href: manageWebsiteGo('manage'),
         },
     ],
 };

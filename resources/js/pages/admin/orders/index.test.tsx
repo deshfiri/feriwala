@@ -30,6 +30,7 @@ const tableQuery = { search: '', setSearch: vi.fn() };
 const setFilters = vi.fn();
 const setFilter = vi.fn();
 const post = vi.fn();
+const visitList = vi.fn();
 
 vi.mock('@inertiajs/react', async () => {
     const { createElement } = await import('react');
@@ -49,7 +50,7 @@ vi.mock('@inertiajs/react', async () => {
                 { href: typeof href === 'string' ? href : href.url, ...rest },
                 children as never,
             ),
-        router: { replace, get: vi.fn(), post, on: () => () => {} },
+        router: { replace, get: visitList, post, on: () => () => {} },
         useForm: () => ({
             data: { note: '' },
             setData: vi.fn(),
@@ -616,19 +617,23 @@ describe('the admin order list', () => {
                 ?.textContent,
         ).toContain('5');
 
+        window.history.replaceState(
+            null,
+            '',
+            '/admin/orders?source=website&website=01SHOP&status=pending',
+        );
         fireEvent.click(
             document.querySelector(
                 '[data-test="order-section-wholesale"]',
             ) as HTMLElement,
         );
 
-        // Leaving a section leaves its source, and a wholesale order has no storefront.
-        expect(setFilters).toHaveBeenCalledWith({
-            section: 'wholesale',
-            source: undefined,
-            partner: undefined,
-            website: undefined,
-        });
+        // Each list at its own address. Leaving a section leaves its source,
+        // and a wholesale order has no storefront; the rest comes along.
+        expect(visitList.mock.calls.at(-1)?.[0]).toBe(
+            '/admin/orders/wholesale?status=pending',
+        );
+        window.history.replaceState(null, '', '/');
     });
 
     it('offers no step button for ticked orders with no step to take, and says why', () => {

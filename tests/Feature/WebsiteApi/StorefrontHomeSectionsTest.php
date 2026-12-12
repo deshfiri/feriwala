@@ -306,7 +306,7 @@ it('gives the settings page the sections, labels and product search', function (
     homeSectionSelection($this->website, 'Red saree');
 
     $this->actingAs($this->account->owner)
-        ->get(route('websites.settings.edit', ['website' => $this->website->public_id, 'section' => 'home']))
+        ->get(route('websites.settings.section', ['website' => $this->website->public_id, 'section' => 'home']))
         ->assertInertia(fn (Assert $page) => $page
             ->has('home.sections', count(HomeSections::keys()))
             ->where('home.sections.1.key', 'new_arrivals')

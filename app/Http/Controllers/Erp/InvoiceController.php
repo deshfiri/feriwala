@@ -7,7 +7,9 @@ use App\Domain\Account\Models\BusinessAccount;
 use App\Domain\Billing\Documents\BillingDocument;
 use App\Domain\Billing\Documents\BillingPdf;
 use App\Domain\Billing\Documents\BillingPrintPage;
+use App\Domain\Billing\Enums\PaymentStatus;
 use App\Domain\Billing\Models\Invoice;
+use App\Domain\Billing\Queries\DocumentFilters;
 use App\Domain\Billing\Queries\InvoicePayload;
 use App\Http\Controllers\Controller;
 use Illuminate\Http\Request;
@@ -43,8 +45,19 @@ class InvoiceController extends Controller
     {
         $account = $this->businessAccountFor($request);
 
+        $filters = DocumentFilters::from($request, ['paid', 'unpaid']);
+        $settled = [PaymentStatus::Paid, PaymentStatus::PartiallyRefunded];
+
         $invoices = Invoice::query()
             ->where('business_account_id', $account->id)
+            ->when($filters['search'], fn ($query, string $term) => $query->where(fn ($inner) => $inner
+                ->where('number', 'ilike', DocumentFilters::like($term))
+                ->orWhereHas('payment', fn ($payment) => $payment->where('reference', 'ilike', DocumentFilters::like($term)))))
+            // Paid is the payment's word, as the list's own pill reads it.
+            ->when($filters['status'] === 'paid', fn ($query) => $query->whereHas('payment', fn ($payment) => $payment->whereIn('status', $settled)))
+            ->when($filters['status'] === 'unpaid', fn ($query) => $query->whereDoesntHave('payment', fn ($payment) => $payment->whereIn('status', $settled)))
+            ->when($filters['from'], fn ($query, string $day) => $query->whereDate('issued_at', '>=', $day))
+            ->when($filters['to'], fn ($query, string $day) => $query->whereDate('issued_at', '<=', $day))
             ->with('payment')
             ->orderByDesc('issued_at')
             // A stable tie-break: several invoices can be issued in the same
@@ -60,8 +73,12 @@ class InvoiceController extends Controller
                     ->all(),
                 'current_page' => $invoices->currentPage(),
                 'last_page' => $invoices->lastPage(),
+                'per_page' => $invoices->perPage(),
+                'from' => $invoices->firstItem(),
+                'to' => $invoices->lastItem(),
                 'total' => $invoices->total(),
             ],
+            'filters' => $filters,
         ]);
     }
 

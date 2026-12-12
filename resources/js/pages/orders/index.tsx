@@ -1,4 +1,4 @@
-import { Head, Link } from '@inertiajs/react';
+import { Head, Link, router } from '@inertiajs/react';
 import { Download, Eye, PackageOpen, Plus, ShoppingBag } from 'lucide-react';
 import { useState } from 'react';
 import CustomerHistoryButton from '@/components/customer-history/customer-history-button';
@@ -17,7 +17,12 @@ import { Input } from '@/components/ui/input';
 import { useTableQuery } from '@/hooks/use-table-query';
 import { useTranslation } from '@/hooks/use-translation';
 import { cn } from '@/lib/utils';
-import { exportMethod as ordersExport, index } from '@/routes/orders';
+import {
+    exportMethod as ordersExport,
+    index,
+    storefront as storefrontOrders,
+    wholesale as wholesaleOrders,
+} from '@/routes/orders';
 import { show as showCustomerHistory } from '@/routes/orders/customer-history';
 import type { Column, Paginator } from '@/types';
 import type { BusinessOrderRow } from '@/types/stores';
@@ -86,10 +91,31 @@ export default function OrdersIndex({
         kind: BusinessOrderRow['kind'];
         id: string;
     } | null>(null);
-    const { setFilter, setFilters } = useTableQuery({
+    const { setFilter } = useTableQuery({
         only: ['orders', 'filters', 'section_counts'],
     });
     const wholesale = filters.section === 'wholesale';
+    // Each list has its own address. The other filters come along; a
+    // section's sources are its own, so leaving it leaves the source.
+    const openSection = (section: Section | null) => {
+        const kept = Object.fromEntries(
+            Object.entries(filters).filter(
+                ([key, value]) =>
+                    value !== null &&
+                    value !== '' &&
+                    !['section', 'source'].includes(key) &&
+                    !(key === 'store' && section === 'wholesale'),
+            ),
+        ) as Record<string, string>;
+        const target =
+            section === 'store'
+                ? storefrontOrders
+                : section === 'wholesale'
+                  ? wholesaleOrders
+                  : index;
+
+        router.get(target.url({ query: kept }), {}, { preserveScroll: true });
+    };
     const sectionSources = filters.section
         ? options.sources.filter((source) =>
               SECTION_SOURCES[filters.section as Section].includes(
@@ -380,17 +406,7 @@ export default function OrdersIndex({
                                 role="tab"
                                 aria-selected={selected}
                                 data-test={`order-section-${key}`}
-                                onClick={() =>
-                                    // A section's sources are its own: leaving it leaves the source.
-                                    setFilters({
-                                        section: section ?? undefined,
-                                        source: undefined,
-                                        store:
-                                            section === 'wholesale'
-                                                ? undefined
-                                                : (filters.store ?? undefined),
-                                    })
-                                }
+                                onClick={() => openSection(section)}
                                 className={cn(
                                     'focus-visible:ring-ring flex items-center gap-2 rounded-md px-3 py-1.5 text-sm whitespace-nowrap focus-visible:ring-2 focus-visible:outline-none',
                                     selected

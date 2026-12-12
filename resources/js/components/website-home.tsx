@@ -1,33 +1,19 @@
 import { Link } from '@inertiajs/react';
-import {
-    Bell,
-    Check,
-    Circle,
-    CreditCard,
-    GalleryHorizontalEnd,
-    Info,
-    Mail,
-    Megaphone,
-    PackageSearch,
-    Palette,
-    Share2,
-    ShoppingBag,
-    TicketPercent,
-} from 'lucide-react';
-import type { LucideIcon } from 'lucide-react';
+import { Check, Circle } from 'lucide-react';
 import Notice from '@/components/notice';
 import SectionCard from '@/components/section-card';
 import StatusPill from '@/components/status-pill';
 import { Button } from '@/components/ui/button';
 import { useTranslation } from '@/hooks/use-translation';
 import { websiteHealthTone } from '@/lib/website';
-import { show } from '@/routes/websites';
-import { index as coupons } from '@/routes/websites/coupons';
-import { index as marketing } from '@/routes/websites/marketing';
+import {
+    overviewUrl,
+    settingsUrl,
+    type OverviewSection,
+    type SettingsSection,
+} from '@/lib/website-sections';
 import { index as messages } from '@/routes/websites/messages';
-import { index as businessOrders } from '@/routes/orders';
 import { index as products } from '@/routes/websites/products';
-import { edit as settings } from '@/routes/websites/settings';
 import type { WebsiteDetail } from '@/types/website';
 
 export type WebsiteFigures = {
@@ -56,10 +42,8 @@ export default function WebsiteHome({
     canManage,
 }: Props) {
     const { t, locale } = useTranslation();
-    const section = (name: string) =>
-        settings.url(website.id, { query: { section: name } });
-    const part = (name: string) =>
-        show.url(website.id, { query: { section: name } });
+    const section = (name: SettingsSection) => settingsUrl(website.id, name);
+    const part = (name: OverviewSection) => overviewUrl(website.id, name);
     const unread = website.unread_messages ?? 0;
 
     const todo: { key: string; done: boolean; href: string }[] = [
@@ -96,39 +80,6 @@ export default function WebsiteHome({
             : []),
     ];
     const done = todo.filter((item) => item.done).length;
-
-    const tasks: { place: string; icon: LucideIcon; href: string }[] = [
-        {
-            place: 'products',
-            icon: PackageSearch,
-            href: products.url(website.id),
-        },
-        {
-            place: 'orders',
-            icon: ShoppingBag,
-            // On the main Orders page, filtered to this website (D68).
-            href: businessOrders.url({
-                query: { section: 'store', store: `website:${website.id}` },
-            }),
-        },
-        {
-            place: 'coupons',
-            icon: TicketPercent,
-            href: coupons.url(website.id),
-        },
-        { place: 'design', icon: Palette, href: section('design') },
-        { place: 'home', icon: GalleryHorizontalEnd, href: section('home') },
-        { place: 'details', icon: Info, href: section('details') },
-        { place: 'social', icon: Share2, href: section('social') },
-        { place: 'messages', icon: Mail, href: messages.url(website.id) },
-        { place: 'notifications', icon: Bell, href: section('notifications') },
-        { place: 'checkout', icon: CreditCard, href: section('checkout') },
-        {
-            place: 'marketing',
-            icon: Megaphone,
-            href: marketing.url(website.id),
-        },
-    ];
 
     return (
         <>
@@ -239,39 +190,6 @@ export default function WebsiteHome({
                         ))}
                     </ul>
                 </SectionCard>
-            )}
-
-            {canManage && (
-                <section aria-labelledby="website-tasks" className="space-y-3">
-                    <h2 id="website-tasks" className="font-semibold">
-                        {t('website.home.tasks')}
-                    </h2>
-                    <ul className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
-                        {tasks.map(({ place, icon: Icon, href }) => (
-                            <li key={place}>
-                                <Link
-                                    href={href}
-                                    className="bg-card hover:border-primary/50 hover:bg-primary/5 flex h-full items-start gap-3 rounded-xl border p-4 transition-colors"
-                                >
-                                    <span className="bg-primary/10 text-primary grid size-10 shrink-0 place-items-center rounded-lg">
-                                        <Icon
-                                            aria-hidden="true"
-                                            className="size-5"
-                                        />
-                                    </span>
-                                    <span className="min-w-0">
-                                        <span className="block text-sm font-semibold">
-                                            {t(`website.menu.${place}`)}
-                                        </span>
-                                        <span className="text-muted-foreground block text-xs">
-                                            {t(`website.menu.help.${place}`)}
-                                        </span>
-                                    </span>
-                                </Link>
-                            </li>
-                        ))}
-                    </ul>
-                </section>
             )}
 
             <div className="bg-card flex flex-wrap items-center gap-x-4 gap-y-2 rounded-xl border p-4 text-sm">

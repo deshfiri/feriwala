@@ -1,7 +1,9 @@
 import { Link, router, usePage } from '@inertiajs/react';
 import {
     Bell,
+    Check,
     ChevronDown,
+    ChevronsUpDown,
     CreditCard,
     ExternalLink,
     GalleryHorizontalEnd,
@@ -10,36 +12,50 @@ import {
     Mail,
     Megaphone,
     PackageSearch,
+    Plus,
     Palette,
     Plug,
-    Power,
+    CircleFadingArrowUp,
     Receipt,
+    Settings,
     Share2,
     ShoppingBag,
     TicketPercent,
 } from 'lucide-react';
 import type { LucideIcon } from 'lucide-react';
 import type { ReactNode } from 'react';
-import NativeSelect from '@/components/forms/native-select';
 import PageContainer from '@/components/page-container';
 import StatusPill from '@/components/status-pill';
+import { Button } from '@/components/ui/button';
+import {
+    DropdownMenu,
+    DropdownMenuContent,
+    DropdownMenuItem,
+    DropdownMenuLabel,
+    DropdownMenuSeparator,
+    DropdownMenuTrigger,
+} from '@/components/ui/dropdown-menu';
 import { useTranslation } from '@/hooks/use-translation';
 import { websiteStatusTone } from '@/lib/website';
+import { titleCase } from '@/lib/title-case';
 import { cn } from '@/lib/utils';
 import { show as adminShow } from '@/routes/admin/websites';
 import { index as adminMarketing } from '@/routes/admin/websites/marketing';
 import { index as adminMessages } from '@/routes/admin/websites/messages';
 import { index as adminProducts } from '@/routes/admin/websites/products';
-import { edit as adminSettings } from '@/routes/admin/websites/settings';
-import { show } from '@/routes/websites';
+import { create as createWebsite, show } from '@/routes/websites';
 import { index as coupons } from '@/routes/websites/coupons';
 import { show as integration } from '@/routes/websites/integration';
 import { index as marketing } from '@/routes/websites/marketing';
 import { index as messages } from '@/routes/websites/messages';
 import { index as orders } from '@/routes/websites/orders';
 import { index as products } from '@/routes/websites/products';
-import { edit as settings } from '@/routes/websites/settings';
-import type { OverviewSection, SettingsSection } from '@/lib/website-sections';
+import {
+    overviewUrl,
+    settingsUrl,
+    type OverviewSection,
+    type SettingsSection,
+} from '@/lib/website-sections';
 
 /** Every place the menu leads to. */
 export type WebsitePlace =
@@ -108,20 +124,31 @@ export default function WebsiteWorkspace({
     const switcher =
         (
             usePage().props as {
-                website_switcher?: { id: string; name: string }[];
+                website_switcher?: SwitchWebsite[];
+                website_can_add?: boolean;
             }
         ).website_switcher ?? [];
+    const canAdd =
+        (usePage().props as { website_can_add?: boolean }).website_can_add ??
+        false;
     const standalone = scope === 'partner' && DAY_TO_DAY.includes(current);
     const groups = menu(website.id, scope === 'admin', canManage);
     const here = groups
         .flatMap((group) => group.items)
         .find((item) => item.place === current);
     const Here = here?.icon ?? LayoutDashboard;
+    // The same place on another of the account's websites.
+    const samePlace = (id: string) =>
+        menu(id, scope === 'admin', canManage)
+            .flatMap((group) => group.items)
+            .find((item) => item.place === current)?.href ??
+        placeUrl[current]?.(id) ??
+        show.url(id);
 
     const nav = groups.map((group) => (
         <div key={group.key}>
-            <p className="text-muted-foreground text-2xs mb-1 px-2.5 font-semibold tracking-wide uppercase">
-                {t(`website.menu.group.${group.key}`)}
+            <p className="text-muted-foreground mb-1 px-2.5 text-xs font-semibold">
+                {titleCase(t(`website.menu.group.${group.key}`))}
             </p>
             <ul className="space-y-0.5">
                 {group.items.map(({ place, icon: Icon, href }) => (
@@ -131,10 +158,12 @@ export default function WebsiteWorkspace({
                             aria-current={
                                 place === current ? 'page' : undefined
                             }
+                            // Drawn as the main sidebar draws its lines: the
+                            // page open now in the solid brand fill.
                             className={cn(
-                                'hover:bg-muted flex min-h-10 items-center gap-2.5 rounded-lg px-2.5 py-1.5 text-sm transition-colors lg:min-h-9',
+                                'hover:bg-muted [&>svg]:text-muted-foreground flex min-h-10 items-center gap-2.5 rounded-lg px-2.5 py-1.5 text-sm font-medium transition-colors lg:min-h-9',
                                 place === current &&
-                                    'bg-primary/10 text-primary hover:bg-primary/10 font-semibold',
+                                    'bg-nav-active text-nav-active-foreground hover:bg-nav-active hover:text-nav-active-foreground [&>svg]:text-nav-active-foreground font-semibold',
                             )}
                         >
                             <Icon
@@ -142,7 +171,7 @@ export default function WebsiteWorkspace({
                                 className="size-4 shrink-0"
                             />
                             <span className="min-w-0 flex-1">
-                                {t(`website.menu.${place}`)}
+                                {titleCase(t(`website.menu.${place}`))}
                             </span>
                             {place === 'messages' &&
                                 (website.unread_messages ?? 0) > 0 && (
@@ -159,81 +188,128 @@ export default function WebsiteWorkspace({
 
     return (
         <PageContainer>
-            <div className="bg-card flex flex-wrap items-center gap-x-4 gap-y-3 rounded-xl border p-4">
-                {website.logo_url ? (
-                    <span className="grid h-11 max-w-28 shrink-0 place-items-center overflow-hidden rounded-lg border bg-white p-1.5">
-                        <img
-                            src={website.logo_url}
-                            alt=""
-                            className="max-h-8 max-w-full object-contain"
-                        />
-                    </span>
-                ) : (
-                    <span
-                        aria-hidden="true"
-                        className="bg-primary/10 text-primary grid size-11 shrink-0 place-items-center rounded-xl text-lg font-bold"
-                    >
-                        {website.name.slice(0, 1).toUpperCase()}
-                    </span>
-                )}
-                <div className="min-w-0 flex-1">
-                    <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1">
-                        <p className="truncate font-semibold">{website.name}</p>
-                        {website.status && website.status_label && (
-                            <StatusPill
-                                tone={websiteStatusTone(website.status)}
-                                label={website.status_label}
+            {!standalone && (
+                <div className="bg-card flex flex-wrap items-center gap-x-4 gap-y-3 rounded-xl border p-4">
+                    {website.logo_url ? (
+                        <span className="grid h-11 max-w-28 shrink-0 place-items-center overflow-hidden rounded-lg border bg-white p-1.5">
+                            <img
+                                src={website.logo_url}
+                                alt=""
+                                className="max-h-8 max-w-full object-contain"
                             />
+                        </span>
+                    ) : (
+                        <span
+                            aria-hidden="true"
+                            className="bg-primary/10 text-primary grid size-11 shrink-0 place-items-center rounded-xl text-lg font-bold"
+                        >
+                            {website.name.slice(0, 1).toUpperCase()}
+                        </span>
+                    )}
+                    <div className="min-w-0 flex-1">
+                        <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1">
+                            {scope === 'partner' ? (
+                                <WebsiteSwitcher
+                                    current={website}
+                                    websites={switcher}
+                                    canAdd={canAdd}
+                                    hrefFor={samePlace}
+                                />
+                            ) : (
+                                <p className="truncate font-semibold">
+                                    {website.name}
+                                </p>
+                            )}
+                            {website.status && website.status_label && (
+                                <StatusPill
+                                    tone={websiteStatusTone(website.status)}
+                                    label={website.status_label}
+                                />
+                            )}
+                        </div>
+                        {website.host && (
+                            <p className="text-muted-foreground truncate text-xs">
+                                {website.host}
+                            </p>
                         )}
                     </div>
                     {website.host && (
-                        <p className="text-muted-foreground truncate text-xs">
-                            {website.host}
-                        </p>
+                        <a
+                            href={`//${website.host}`}
+                            target="_blank"
+                            rel="noreferrer"
+                            className="hover:bg-muted inline-flex min-h-9 w-full items-center justify-center gap-2 rounded-lg border px-3 text-sm font-medium sm:w-auto"
+                        >
+                            <ExternalLink
+                                aria-hidden="true"
+                                className="size-4"
+                            />
+                            {t('website.menu.visit')}
+                        </a>
                     )}
                 </div>
-                {website.host && (
-                    <a
-                        href={`//${website.host}`}
-                        target="_blank"
-                        rel="noreferrer"
-                        className="hover:bg-muted inline-flex min-h-9 w-full items-center justify-center gap-2 rounded-lg border px-3 text-sm font-medium sm:w-auto"
-                    >
-                        <ExternalLink aria-hidden="true" className="size-4" />
-                        {t('website.menu.visit')}
-                    </a>
-                )}
-            </div>
+            )}
 
             {standalone ? (
                 <div className="space-y-5">
-                    <div className="flex flex-wrap items-center gap-2">
-                        {switcher.length > 1 && placeUrl[current] && (
-                            <NativeSelect
-                                size="sm"
-                                aria-label={t('website.menu.switch')}
-                                value={website.id}
-                                onChange={(event) =>
-                                    router.visit(
-                                        placeUrl[current]!(event.target.value),
-                                    )
-                                }
-                                className="w-56"
-                                data-test="website-switcher"
+                    {/* One slim bar for the website these pages belong to:
+                        which one, its state, switching, and the way to its
+                        settings and its shop. The page's own title follows. */}
+                    <div
+                        className="bg-card flex flex-wrap items-center gap-x-3 gap-y-2 rounded-xl border px-4 py-2.5"
+                        data-test="website-bar"
+                    >
+                        {website.logo_url ? (
+                            <span className="grid h-9 max-w-24 shrink-0 place-items-center overflow-hidden rounded-md border bg-white px-1.5">
+                                <img
+                                    src={website.logo_url}
+                                    alt=""
+                                    className="max-h-6 max-w-full object-contain"
+                                />
+                            </span>
+                        ) : (
+                            <span
+                                aria-hidden="true"
+                                className="bg-brand-subtle text-brand grid size-9 shrink-0 place-items-center rounded-md text-sm font-bold"
                             >
-                                {switcher.map((one) => (
-                                    <option key={one.id} value={one.id}>
-                                        {one.name}
-                                    </option>
-                                ))}
-                            </NativeSelect>
+                                {website.name.slice(0, 1).toUpperCase()}
+                            </span>
                         )}
-                        <Link
-                            href={show.url(website.id)}
-                            className="hover:bg-muted inline-flex min-h-8 items-center gap-2 rounded-lg border px-3 text-sm font-medium"
-                        >
-                            {t('website.menu.manage')}
-                        </Link>
+                        <div className="flex min-w-0 items-center gap-2">
+                            <WebsiteSwitcher
+                                current={website}
+                                websites={switcher}
+                                canAdd={canAdd}
+                                hrefFor={samePlace}
+                                compact
+                            />
+                            {website.status && website.status_label && (
+                                <StatusPill
+                                    tone={websiteStatusTone(website.status)}
+                                    label={website.status_label}
+                                />
+                            )}
+                        </div>
+                        <div className="ms-auto flex flex-wrap items-center gap-2">
+                            <Button asChild variant="outline" size="sm">
+                                <Link href={show.url(website.id)}>
+                                    <Settings aria-hidden="true" />
+                                    {t('website.menu.manage')}
+                                </Link>
+                            </Button>
+                            {website.host && (
+                                <Button asChild variant="outline" size="sm">
+                                    <a
+                                        href={`//${website.host}`}
+                                        target="_blank"
+                                        rel="noreferrer"
+                                    >
+                                        <ExternalLink aria-hidden="true" />
+                                        {t('website.menu.visit')}
+                                    </a>
+                                </Button>
+                            )}
+                        </div>
                     </div>
                     <div className="[&_input[type=checkbox]]:accent-primary [&_input[type=radio]]:accent-primary min-w-0 space-y-5">
                         {children}
@@ -250,7 +326,7 @@ export default function WebsiteWorkspace({
                         <summary className="flex min-h-12 cursor-pointer list-none items-center gap-2.5 px-4 text-sm font-semibold [&::-webkit-details-marker]:hidden">
                             <Here aria-hidden="true" className="size-4" />
                             <span className="flex-1">
-                                {t(`website.menu.${current}`)}
+                                {titleCase(t(`website.menu.${current}`))}
                             </span>
                             <span className="text-muted-foreground text-xs font-normal">
                                 {t('website.menu.open')}
@@ -289,26 +365,21 @@ function menu(
     admin: boolean,
     canManage: boolean,
 ): { key: string; items: Item[] }[] {
+    // Each part at its own address (D68).
     const section = (place: SettingsSection, icon: LucideIcon): Item => ({
         place,
         icon,
-        href: (admin ? adminSettings : settings).url(id, {
-            query: { section: place },
-        }),
+        href: settingsUrl(id, place, admin),
     });
     const part = (place: OverviewSection, icon: LucideIcon): Item => ({
         place,
         icon,
-        href: admin
-            ? adminShow.url(id)
-            : show.url(id, {
-                  query: place === 'overview' ? {} : { section: place },
-              }),
+        href: admin ? adminShow.url(id) : overviewUrl(id, place),
     });
 
     const account: Item[] = admin
         ? []
-        : [part('billing', Receipt), part('status', Power)];
+        : [part('billing', Receipt), part('status', CircleFadingArrowUp)];
 
     if (!canManage) {
         return [
@@ -397,4 +468,119 @@ function menu(
                   ),
         }))
         .filter((group) => group.items.length > 0);
+}
+
+/** One of the account's websites, as the switcher lists it. */
+type SwitchWebsite = { id: string; name: string; favicon_url?: string | null };
+
+/** A website's favicon, or its first letter while it has none. */
+function WebsiteMark({ website }: { website: SwitchWebsite }) {
+    return website.favicon_url ? (
+        <img
+            src={website.favicon_url}
+            alt=""
+            className="size-6 shrink-0 rounded-md border bg-white object-contain p-0.5"
+        />
+    ) : (
+        <span
+            aria-hidden="true"
+            className="bg-brand-subtle text-brand grid size-6 shrink-0 place-items-center rounded-md text-xs font-bold"
+        >
+            {website.name.slice(0, 1).toUpperCase()}
+        </span>
+    );
+}
+
+/**
+ * The website's name, and the way to another of the account's websites: the
+ * same page opens on the one chosen. With room in the package, a new website
+ * is one step away.
+ */
+function WebsiteSwitcher({
+    current,
+    websites,
+    canAdd,
+    hrefFor,
+    compact = false,
+}: {
+    current: { id: string; name: string };
+    websites: SwitchWebsite[];
+    canAdd: boolean;
+    hrefFor: (id: string) => string;
+    compact?: boolean;
+}) {
+    const { t } = useTranslation();
+
+    return (
+        <DropdownMenu>
+            <DropdownMenuTrigger asChild>
+                <button
+                    type="button"
+                    aria-label={t('website.menu.switch')}
+                    className={cn(
+                        'hover:bg-muted focus-visible:ring-ring -mx-2 flex min-w-0 items-center gap-1.5 rounded-lg px-2 py-1 font-semibold transition-colors focus-visible:ring-2 focus-visible:outline-none',
+                        compact ? 'text-sm' : 'text-base',
+                    )}
+                    data-test="website-switcher"
+                >
+                    <span className="truncate">{current.name}</span>
+                    <ChevronsUpDown
+                        aria-hidden="true"
+                        className="text-muted-foreground size-4 shrink-0"
+                    />
+                </button>
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="start" sideOffset={6} className="w-64">
+                <DropdownMenuLabel className="text-muted-foreground text-xs font-medium">
+                    {t('website.menu.switch')}
+                </DropdownMenuLabel>
+                <DropdownMenuSeparator />
+                {websites.map((one) => (
+                    <DropdownMenuItem
+                        key={one.id}
+                        onSelect={() =>
+                            one.id !== current.id &&
+                            router.visit(hrefFor(one.id))
+                        }
+                        className={cn(
+                            'gap-2.5',
+                            one.id === current.id && 'font-semibold',
+                        )}
+                        data-test={`website-switch-${one.id}`}
+                    >
+                        <WebsiteMark website={one} />
+                        <span className="min-w-0 flex-1 truncate">
+                            {one.name}
+                        </span>
+                        {one.id === current.id && (
+                            <Check
+                                aria-hidden="true"
+                                className="text-brand size-4"
+                            />
+                        )}
+                    </DropdownMenuItem>
+                ))}
+                {canAdd && (
+                    <>
+                        <DropdownMenuSeparator />
+                        <DropdownMenuItem
+                            asChild
+                            className="gap-2.5"
+                            data-test="website-add"
+                        >
+                            <Link href={createWebsite.url()}>
+                                <span
+                                    aria-hidden="true"
+                                    className="grid size-6 shrink-0 place-items-center rounded-md border border-dashed"
+                                >
+                                    <Plus className="size-3.5" />
+                                </span>
+                                {t('website.menu.add')}
+                            </Link>
+                        </DropdownMenuItem>
+                    </>
+                )}
+            </DropdownMenuContent>
+        </DropdownMenu>
+    );
 }

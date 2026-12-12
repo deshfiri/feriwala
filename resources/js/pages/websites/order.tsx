@@ -22,7 +22,7 @@ import { show as showCustomerHistory } from '@/routes/orders/customer-history';
 import WebsiteOrderController from '@/actions/App/Http/Controllers/Erp/WebsiteOrderController';
 import { orderPaymentTone } from '@/lib/website-order';
 import type { StatusTone } from '@/lib/status';
-import { index as websitesIndex } from '@/routes/websites';
+import { go as manageWebsiteGo } from '@/routes/websites';
 import { index as ordersIndex } from '@/routes/websites/orders';
 import WebsiteOrderReturns from '@/components/website-order-returns';
 import type {
@@ -597,8 +597,8 @@ export default function WebsiteOrder({
 WebsiteOrder.layout = {
     breadcrumbs: [
         {
-            title: 'nav.websites',
-            href: websitesIndex(),
+            title: 'nav.manage_websites',
+            href: manageWebsiteGo('manage'),
         },
     ],
 };

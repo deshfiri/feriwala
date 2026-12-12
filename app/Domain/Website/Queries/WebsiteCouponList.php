@@ -62,6 +62,26 @@ class WebsiteCouponList
             ->all());
     }
 
+    /** The states a coupon can be in, as the list filters by them. */
+    public const STATES = ['on', 'off', 'scheduled', 'expired', 'used_up'];
+
+    /**
+     * The website's coupons narrowed by what was typed (code or description)
+     * and by state. A coupon's state depends on how often it was used, so it
+     * is narrowed after the list is built; a website holds a handful of
+     * coupons, not thousands.
+     *
+     * @return list<array<string, mixed>>
+     */
+    public function filtered(Website $website, ?string $search, ?string $state): array
+    {
+        $needle = $search === null ? '' : mb_strtolower(trim($search));
+
+        return array_values(array_filter($this->for($website), fn (array $coupon) => ($state === null || $coupon['state'] === $state)
+            && ($needle === '' || str_contains(mb_strtolower((string) $coupon['code']), $needle)
+                || str_contains(mb_strtolower((string) ($coupon['description'] ?? '')), $needle))));
+    }
+
     /**
      * The categories and brands of what this website sells, a subcategory
      * after the category above it.

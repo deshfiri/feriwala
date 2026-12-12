@@ -35,7 +35,25 @@ class WebsiteContactMessageController extends Controller
 
         Gate::authorize('manage', $record);
 
+        $search = trim($request->string('search')->toString());
+        $status = $request->string('status')->toString();
+        $filters = [
+            'search' => $search === '' ? null : mb_substr($search, 0, 120),
+            'status' => in_array($status, ['unread', 'read'], true) ? $status : null,
+        ];
+
         $page = $record->contactMessages()
+            ->when($filters['search'], function ($query, string $term) {
+                $like = '%'.str_replace(['\\', '%', '_'], ['\\\\', '\\%', '\\_'], $term).'%';
+                $query->where(fn ($inner) => $inner
+                    ->where('name', 'ilike', $like)
+                    ->orWhere('email', 'ilike', $like)
+                    ->orWhere('phone', 'ilike', $like)
+                    ->orWhere('subject', 'ilike', $like)
+                    ->orWhere('message', 'ilike', $like));
+            })
+            ->when($filters['status'] === 'unread', fn ($query) => $query->whereNull('read_at'))
+            ->when($filters['status'] === 'read', fn ($query) => $query->whereNotNull('read_at'))
             ->latest('created_at')
             ->latest('id')
             ->paginate(self::PER_PAGE)
@@ -60,8 +78,12 @@ class WebsiteContactMessageController extends Controller
                 ])->all(),
                 'current_page' => $page->currentPage(),
                 'last_page' => $page->lastPage(),
+                'per_page' => $page->perPage(),
+                'from' => $page->firstItem(),
+                'to' => $page->lastItem(),
                 'total' => $page->total(),
             ],
+            'filters' => $filters,
             'unread' => $record->contactMessages()->whereNull('read_at')->count(),
         ]);
     }

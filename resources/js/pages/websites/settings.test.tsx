@@ -44,7 +44,8 @@ vi.mock('@inertiajs/react', async () => {
         useForm: () => ({ post: vi.fn(), processing: false, errors: {} }),
         usePage: () => ({
             props: { translations: {} },
-            url: `/websites/01WEBSITE?section=${section}`,
+            // Each part at its own address (D68).
+            url: `/websites/01WEBSITE/settings/${section}`,
         }),
     };
 });
@@ -196,7 +197,7 @@ describe('website settings', () => {
         expect(value('name')).toEqual([]);
         expect(
             screen.getAllByRole('link', { current: 'page' })[0],
-        ).toHaveTextContent('website.menu.social');
+        ).toHaveTextContent(/website\.menu\.social/i);
     });
 
     it('offers to remove an image only once there is one', () => {

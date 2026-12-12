@@ -18,11 +18,11 @@ import StatusPill from '@/components/status-pill';
 import { Button } from '@/components/ui/button';
 import { useTranslation } from '@/hooks/use-translation';
 import { websiteHealthTone, websiteStatusTone } from '@/lib/website';
+import { settingsUrl } from '@/lib/website-sections';
 import { create, index, show } from '@/routes/websites';
 import { index as coupons } from '@/routes/websites/coupons';
-import { index as businessOrders } from '@/routes/orders';
+import { storefront as storefrontOrders } from '@/routes/orders';
 import { index as products } from '@/routes/websites/products';
-import { edit as settings } from '@/routes/websites/settings';
 import type {
     WebsiteAllocationCard,
     WebsiteEntitlement,
@@ -382,8 +382,8 @@ function shortcuts(id: string) {
             place: 'orders',
             icon: ShoppingBag,
             // On the main Orders page, filtered to this website (D68).
-            href: businessOrders.url({
-                query: { section: 'store', store: `website:${id}` },
+            href: storefrontOrders.url({
+                query: { store: `website:${id}` },
             }),
         },
         { place: 'products', icon: PackageSearch, href: products.url(id) },
@@ -391,7 +391,7 @@ function shortcuts(id: string) {
         {
             place: 'design',
             icon: Palette,
-            href: settings.url(id, { query: { section: 'design' } }),
+            href: settingsUrl(id, 'design'),
         },
     ];
 }

@@ -1,0 +1,103 @@
+import { Link } from '@inertiajs/react';
+import { Receipt, ReceiptText } from 'lucide-react';
+import type { ReactNode } from 'react';
+import PageContainer from '@/components/page-container';
+import PageHeader from '@/components/page-header';
+import { Input } from '@/components/ui/input';
+import { useTranslation } from '@/hooks/use-translation';
+import { cn } from '@/lib/utils';
+import { index as invoices } from '@/routes/subscription/invoices';
+import { index as receipts } from '@/routes/subscription/receipts';
+
+/** What both lists narrow by, as the server read it back. */
+export type DocumentFilters = {
+    search: string | null;
+    status: string | null;
+    from: string | null;
+    to: string | null;
+};
+
+/**
+ * Invoices and receipts, one page (D68): what was billed, and proof of what
+ * was paid, side by side as two tabs. Each tab keeps its own address, so a
+ * link to either still opens it.
+ */
+export function FinanceDocumentsFrame({
+    current,
+    children,
+}: {
+    current: 'invoices' | 'receipts';
+    children: ReactNode;
+}) {
+    const { t } = useTranslation();
+    const tabs = [
+        { key: 'invoices', href: invoices.url(), icon: Receipt },
+        { key: 'receipts', href: receipts.url(), icon: ReceiptText },
+    ] as const;
+
+    return (
+        <PageContainer>
+            <PageHeader
+                title={t('package.documents.title')}
+                description={t('package.documents.description')}
+            />
+
+            <nav
+                aria-label={t('package.documents.title')}
+                className="bg-muted inline-flex w-fit flex-wrap gap-1 rounded-lg p-1"
+            >
+                {tabs.map(({ key, href, icon: Icon }) => (
+                    <Link
+                        key={key}
+                        href={href}
+                        aria-current={key === current ? 'page' : undefined}
+                        data-test={`documents-tab-${key}`}
+                        className={cn(
+                            'focus-visible:ring-ring flex items-center gap-2 rounded-md px-3 py-1.5 text-sm whitespace-nowrap focus-visible:ring-2 focus-visible:outline-none',
+                            key === current
+                                ? 'bg-background text-foreground font-medium shadow-sm'
+                                : 'text-muted-foreground hover:text-foreground',
+                        )}
+                    >
+                        <Icon aria-hidden="true" className="size-4" />
+                        {t(`package.documents.tabs.${key}`)}
+                    </Link>
+                ))}
+            </nav>
+
+            {children}
+        </PageContainer>
+    );
+}
+
+/** The date range both lists share, beside their own filters. */
+export function DocumentDateRange({
+    filters,
+    setFilter,
+}: {
+    filters: DocumentFilters;
+    setFilter: (key: string, value: string | undefined) => void;
+}) {
+    const { t } = useTranslation();
+
+    return (
+        <>
+            {(['from', 'to'] as const).map((key) => (
+                <label key={key} className="flex items-center gap-1 text-sm">
+                    <span className="text-muted-foreground">
+                        {t(`package.documents.${key}`)}
+                    </span>
+                    <Input
+                        type="date"
+                        className="h-9 w-40"
+                        value={filters[key] ?? ''}
+                        onChange={(event) =>
+                            setFilter(key, event.target.value || undefined)
+                        }
+                        data-test={`documents-${key}`}
+                    />
+                </label>
+            ))}
+        </>
+    );
+}

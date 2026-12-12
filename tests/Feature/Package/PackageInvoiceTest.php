@@ -171,6 +171,38 @@ describe('the account\'s own invoices', function () {
             );
     });
 
+    it('narrows the list by number, paid or not, and date, keeping the filters', function () {
+        invoiceTestPayment($this->account, 'renewal:one');
+        $paidPayment = invoiceTestPayment($this->account, 'renewal:two');
+        $paidPayment->transitionTo(PaymentStatus::Initiated);
+        $paidPayment->transitionTo(PaymentStatus::Paid);
+        $paidPayment->forceFill(['completed_at' => now()])->save();
+        $paid = Invoice::query()->where('payment_id', $paidPayment->id)->firstOrFail();
+
+        $this->actingAs($this->account->owner)
+            ->get(route('subscription.invoices.index', ['status' => 'paid']))
+            ->assertInertia(fn (Assert $page) => $page
+                ->has('invoices.data', 1)
+                ->where('invoices.data.0.number', $paid->number)
+                ->where('filters', ['search' => null, 'status' => 'paid', 'from' => null, 'to' => null]));
+
+        $this->actingAs($this->account->owner)
+            ->get(route('subscription.invoices.index', ['status' => 'unpaid']))
+            ->assertInertia(fn (Assert $page) => $page->has('invoices.data', 1)->where('invoices.data.0.is_paid', false));
+
+        $this->actingAs($this->account->owner)
+            ->get(route('subscription.invoices.index', ['search' => $paid->number]))
+            ->assertInertia(fn (Assert $page) => $page->has('invoices.data', 1)->where('invoices.data.0.number', $paid->number));
+
+        // Nothing in the range: an empty list, the filters still there; a malformed date is ignored.
+        $this->actingAs($this->account->owner)
+            ->get(route('subscription.invoices.index', ['from' => now()->addDay()->toDateString(), 'to' => 'soon']))
+            ->assertInertia(fn (Assert $page) => $page
+                ->has('invoices.data', 0)
+                ->where('filters.from', now()->addDay()->toDateString())
+                ->where('filters.to', null));
+    });
+
     it('lives under Finance, and the old Settings address still leads there', function () {
         invoiceTestPayment($this->account, 'renewal:one');
         $invoice = Invoice::query()->firstOrFail();

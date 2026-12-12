@@ -37,6 +37,7 @@ vi.mock('@inertiajs/react', async () => {
                 { action, method: 'post' },
                 children({ errors: {}, processing: false }) as never,
             ),
+        router: { get: vi.fn(), on: vi.fn(() => () => {}) },
         usePage: () => ({ props: { translations: {} } }),
     };
 });
@@ -79,14 +80,19 @@ describe('contact messages', () => {
                     ],
                     current_page: 1,
                     last_page: 1,
+                    per_page: 20,
+                    from: 1,
+                    to: 1,
                     total: 1,
                 }}
+                filters={{ search: null, status: null }}
             />,
         );
 
-        expect(screen.getByText('Size question')).toBeInTheDocument();
+        // The table, and the same message as a card for a phone.
+        expect(screen.getAllByText('Size question')[0]).toBeInTheDocument();
         expect(
-            screen.getByText('Do you have the blue panjabi in XL?'),
+            screen.getAllByText('Do you have the blue panjabi in XL?')[0],
         ).toBeInTheDocument();
         expect(
             document.querySelector('a[href^="mailto:rahim@example.com"]'),
@@ -101,10 +107,26 @@ describe('contact messages', () => {
             <WebsiteMessages
                 website={website}
                 unread={0}
-                messages={{ data: [], current_page: 1, last_page: 1, total: 0 }}
+                messages={{
+                    data: [],
+                    current_page: 1,
+                    last_page: 1,
+                    per_page: 20,
+                    from: null,
+                    to: null,
+                    total: 0,
+                }}
+                filters={{ search: null, status: null }}
             />,
         );
 
         expect(screen.getByText('website.messages.empty')).toBeInTheDocument();
+        // The search and the read filter stay on screen.
+        expect(
+            screen.getByPlaceholderText('website.messages.search'),
+        ).toBeInTheDocument();
+        expect(
+            document.querySelector('[data-test="message-status-filter"]'),
+        ).not.toBeNull();
     });
 });

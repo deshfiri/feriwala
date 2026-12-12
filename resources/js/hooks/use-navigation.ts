@@ -104,7 +104,11 @@ import { index as kycQueue } from '@/routes/admin/kyc';
 import { index as kycBatches } from '@/routes/admin/kyc/batch-builder';
 import { index as kycRequirements } from '@/routes/admin/kyc/document-types';
 import { index as fraudProtection } from '@/routes/admin/fraud-protection';
-import { index as adminOrders } from '@/routes/admin/orders';
+import {
+    index as adminOrders,
+    storefront as adminStorefrontOrders,
+    wholesale as adminWholesaleOrders,
+} from '@/routes/admin/orders';
 import { index as undeliveredOrders } from '@/routes/admin/orders/undelivered';
 import { index as adminStorefrontProfits } from '@/routes/admin/storefront-profits';
 import { index as packageCatalogue } from '@/routes/admin/packages';
@@ -139,7 +143,11 @@ import { history as kycHistory } from '@/routes/kyc';
 import { index as payoutMethods } from '@/routes/payout-methods';
 import { edit as profileSettings } from '@/routes/profile';
 import { index as businessCustomers } from '@/routes/customers';
-import { index as businessOrders } from '@/routes/orders';
+import {
+    index as businessOrders,
+    storefront as businessStorefrontOrders,
+    wholesale as businessWholesaleOrders,
+} from '@/routes/orders';
 import { index as referrals } from '@/routes/referrals';
 import { edit as securitySettings } from '@/routes/security';
 import { index as staffDirectory } from '@/routes/staff';
@@ -243,8 +251,11 @@ export function useNavigation(): {
     // Where the Partner is, for the entries that are sections of one page.
     const partnerHere = new URL(page.url ?? '/', 'http://localhost');
     const partnerPath = partnerHere.pathname;
-    const partnerSection = partnerHere.searchParams.get('section');
-    const onPartnerOrders = partnerPath === businessOrders().url;
+    // Each order list has its own address, and an order opens beneath it.
+    const onPartnerList = (href: string) =>
+        partnerPath === href || partnerPath.startsWith(`${href}/`);
+    const onStoreOrders = onPartnerList(businessStorefrontOrders().url);
+    const onWholesaleOrders = onPartnerList(businessWholesaleOrders().url);
 
     const partnerItems = (from: NavItem[], drop: string[] = []): NavItem[] =>
         from.filter((item) => !drop.includes(item.title));
@@ -307,11 +318,8 @@ export function useNavigation(): {
                                                     href: businessOrders(),
                                                     icon: ClipboardList,
                                                     isActive:
-                                                        onPartnerOrders &&
-                                                        partnerSection !==
-                                                            'store' &&
-                                                        partnerSection !==
-                                                            'wholesale',
+                                                        partnerPath ===
+                                                        businessOrders().url,
                                                 },
                                                 ...(account.allowsWebsites ||
                                                 account.hasWebsites
@@ -320,19 +328,10 @@ export function useNavigation(): {
                                                               title: t(
                                                                   'nav.store_orders',
                                                               ),
-                                                              href: businessOrders(
-                                                                  {
-                                                                      query: {
-                                                                          section:
-                                                                              'store',
-                                                                      },
-                                                                  },
-                                                              ),
+                                                              href: businessStorefrontOrders(),
                                                               icon: Store,
                                                               isActive:
-                                                                  onPartnerOrders &&
-                                                                  partnerSection ===
-                                                                      'store',
+                                                                  onStoreOrders,
                                                           },
                                                       ]
                                                     : []),
@@ -343,19 +342,10 @@ export function useNavigation(): {
                                                               title: t(
                                                                   'nav.wholesale_orders',
                                                               ),
-                                                              href: businessOrders(
-                                                                  {
-                                                                      query: {
-                                                                          section:
-                                                                              'wholesale',
-                                                                      },
-                                                                  },
-                                                              ),
+                                                              href: businessWholesaleOrders(),
                                                               icon: PackageOpen,
                                                               isActive:
-                                                                  onPartnerOrders &&
-                                                                  partnerSection ===
-                                                                      'wholesale',
+                                                                  onWholesaleOrders,
                                                           },
                                                       ]
                                                     : []),
@@ -434,8 +424,19 @@ export function useNavigation(): {
                               ? section(t('nav.websites'), Globe, [
                                     {
                                         title: t('nav.manage_websites'),
-                                        href: websites(),
+                                        // Straight into the website last worked
+                                        // on; its page switches websites and
+                                        // leads to the full list.
+                                        href: websiteGo('manage'),
                                         icon: Globe,
+                                        isActive:
+                                            partnerPath === websites().url ||
+                                            (/^\/websites\/[^/]+/.test(
+                                                partnerPath,
+                                            ) &&
+                                                !/^\/websites\/[^/]+\/(products|coupons|messages)/.test(
+                                                    partnerPath,
+                                                )),
                                     },
                                     {
                                         title: t('nav.website_products'),
@@ -490,15 +491,19 @@ export function useNavigation(): {
                                         },
                                     ]
                                   : []),
+                              // Invoices and receipts, one page with a tab each (D68).
                               {
-                                  title: t('common.settings.nav.invoices'),
+                                  title: t('package.documents.title'),
                                   href: invoices(),
                                   icon: Receipt,
-                              },
-                              {
-                                  title: t('common.settings.nav.receipts'),
-                                  href: receipts(),
-                                  icon: ReceiptText,
+                                  isActive: [
+                                      invoices().url,
+                                      receipts().url,
+                                  ].some(
+                                      (href) =>
+                                          partnerPath === href ||
+                                          partnerPath.startsWith(`${href}/`),
+                                  ),
                               },
                           ]),
                           ...section(t('nav.groups.business'), Building2, [
@@ -595,12 +600,7 @@ export function useNavigation(): {
      */
     const currentLocation = new URL(page.url ?? '/', 'http://localhost');
     const currentPath = currentLocation.pathname;
-    /*
-     * Store and wholesale orders are the one order list filtered to a section
-     * (`?section=`), so each line is lit by its section, not by the path the
-     * three share.
-     */
-    const orderSection = currentLocation.searchParams.get('section');
+    // The order list and each of its two lists, each at its own address.
     const onOrderList = currentPath === adminOrders().url;
     const supplierSet = (
         set: SupplierPageSet,
@@ -751,36 +751,29 @@ export function useNavigation(): {
                                                 title: t('nav.orders'),
                                                 href: adminOrders(),
                                                 icon: ClipboardList,
-                                                isActive:
-                                                    onOrderList &&
-                                                    orderSection !== 'store' &&
-                                                    orderSection !==
-                                                        'wholesale',
+                                                isActive: onOrderList,
                                             },
                                             {
                                                 title: t('nav.store_orders'),
-                                                href: adminOrders({
-                                                    query: { section: 'store' },
-                                                }),
+                                                href: adminStorefrontOrders(),
                                                 icon: Store,
                                                 isActive:
-                                                    onOrderList &&
-                                                    orderSection === 'store',
+                                                    currentPath.startsWith(
+                                                        adminStorefrontOrders()
+                                                            .url,
+                                                    ),
                                             },
                                             {
                                                 title: t(
                                                     'nav.wholesale_orders',
                                                 ),
-                                                href: adminOrders({
-                                                    query: {
-                                                        section: 'wholesale',
-                                                    },
-                                                }),
+                                                href: adminWholesaleOrders(),
                                                 icon: PackageOpen,
                                                 isActive:
-                                                    onOrderList &&
-                                                    orderSection ===
-                                                        'wholesale',
+                                                    currentPath.startsWith(
+                                                        adminWholesaleOrders()
+                                                            .url,
+                                                    ),
                                             },
                                             // Every order that did not reach its customer (D56).
                                             {

@@ -19,6 +19,7 @@ use App\Domain\Website\Models\Website;
 use App\Domain\Website\Models\WebsiteCharge;
 use App\Domain\Website\Queries\WebsiteOverview;
 use App\Domain\Website\RequestedAddress;
+use App\Domain\Website\WebsiteSections;
 use App\Http\Controllers\Controller;
 use App\Models\User;
 use App\Support\Concurrency\Exceptions\LockTimeout;
@@ -174,8 +175,17 @@ class WebsiteController extends Controller
         return to_route('websites.show', $website->public_id);
     }
 
-    public function show(Request $request, string $website): Response
+    public function show(Request $request, string $website): Response|RedirectResponse
     {
+        // The older `?section=` address moves to the part's own.
+        if ($request->route('section') === null && is_string($old = $request->query('section'))) {
+            $slug = WebsiteSections::overviewSlug($old);
+
+            return $slug === null
+                ? to_route('websites.show', $website, 301)
+                : to_route('websites.section', ['website' => $website, 'section' => $slug], 301);
+        }
+
         $record = $this->websiteFor($request, $website);
         $person = $this->person($request);
 

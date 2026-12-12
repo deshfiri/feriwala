@@ -37,12 +37,23 @@ class WebsiteCouponController extends Controller
     public function index(Request $request, string $website): Response
     {
         $record = $this->websiteFor($request, $website);
+        $search = trim($request->string('search')->toString());
+        $state = $request->string('state')->toString();
+        $filters = [
+            'search' => $search === '' ? null : mb_substr($search, 0, 120),
+            'state' => in_array($state, WebsiteCouponList::STATES, true) ? $state : null,
+        ];
 
         return Inertia::render('websites/coupons', [
             // The account's other websites, to switch between on this page (D68).
             'website_switcher' => WebsiteShortcutController::switcherFor((int) $record->business_account_id),
             'website' => $this->overview->frame($record),
-            'coupons' => $this->coupons->for($record),
+            // Narrowed by the list's own search and state filter; the toolbar
+            // stays on screen when nothing matches.
+            'coupons' => $this->coupons->filtered($record, $filters['search'], $filters['state']),
+            'filters' => $filters,
+            'states' => array_map(fn (string $state) => ['value' => $state, 'label' => __('website.coupons.state.'.$state)], WebsiteCouponList::STATES),
+            'total' => $record->coupons()->count(),
             'choices' => $this->coupons->choices($record),
         ]);
     }

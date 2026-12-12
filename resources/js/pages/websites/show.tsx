@@ -19,8 +19,12 @@ import { Spinner } from '@/components/ui/spinner';
 import { useTranslation } from '@/hooks/use-translation';
 import WebsiteController from '@/actions/App/Http/Controllers/Erp/WebsiteController';
 import { websiteChargeTone, websiteStatusTone } from '@/lib/website';
-import { OVERVIEW_SECTIONS, useSection } from '@/lib/website-sections';
-import { index, show } from '@/routes/websites';
+import {
+    OVERVIEW_SECTIONS,
+    overviewUrl,
+    useSection,
+} from '@/lib/website-sections';
+import { go as manageWebsiteGo } from '@/routes/websites';
 import type {
     WebsiteDetail,
     WebsiteTimeLeft,
@@ -124,9 +128,7 @@ export default function WebsiteShow({
                             })}
                         >
                             <Link
-                                href={show.url(website.id, {
-                                    query: { section: 'status' },
-                                })}
+                                href={overviewUrl(website.id, 'status')}
                                 className="font-medium underline underline-offset-4"
                             >
                                 {t('store_updates.partner.title')}
@@ -386,8 +388,8 @@ export default function WebsiteShow({
 WebsiteShow.layout = {
     breadcrumbs: [
         {
-            title: 'nav.websites',
-            href: index(),
+            title: 'nav.manage_websites',
+            href: manageWebsiteGo('manage'),
         },
     ],
 };

@@ -15,7 +15,12 @@ vi.mock('@inertiajs/react', async () => {
         Head: () => null,
         Link: ({ children }: { children?: unknown }) =>
             createElement('a', { href: '#' }, children as never),
-        router: { patch: (...args: unknown[]) => patch(...args) },
+        router: {
+            patch: (...args: unknown[]) => patch(...args),
+            get: vi.fn(),
+            delete: vi.fn(),
+            on: vi.fn(() => () => {}),
+        },
         usePage: () => ({ props: { translations: {} } }),
         useForm: (initial: Record<string, unknown>) => {
             const [data, set] = useState(initial);
@@ -36,6 +41,10 @@ vi.mock('@inertiajs/react', async () => {
 const { default: WebsiteCoupons } = await import('./coupons');
 
 const website = { id: '01WEBSITE', name: 'Nasrin Fashion' } as never;
+const listProps = {
+    filters: { search: null, state: null },
+    states: [{ value: 'on', label: 'On' }],
+};
 const choices = {
     categories: [{ id: 'CAT', name: 'Kitchen' }],
     brands: [{ id: 'BRAND', name: 'Walton' }],
@@ -76,10 +85,37 @@ beforeEach(() => vi.clearAllMocks());
 describe('website coupons', () => {
     it('says so when there are none', () => {
         render(
-            <WebsiteCoupons website={website} coupons={[]} choices={choices} />,
+            <WebsiteCoupons
+                website={website}
+                coupons={[]}
+                choices={choices}
+                {...listProps}
+            />,
         );
 
         expect(screen.getByText('website.coupons.empty')).toBeInTheDocument();
+    });
+
+    it('keeps the search and state filter on screen, and says when nothing matches', () => {
+        render(
+            <WebsiteCoupons
+                website={website}
+                coupons={[]}
+                choices={choices}
+                filters={{ search: 'zzz', state: 'on' }}
+                states={listProps.states}
+            />,
+        );
+
+        expect(
+            screen.getByPlaceholderText('website.coupons.search'),
+        ).toBeInTheDocument();
+        expect(
+            document.querySelector('[data-test="coupon-state-filter"]'),
+        ).not.toBeNull();
+        expect(
+            screen.getByText('website.coupons.no_match'),
+        ).toBeInTheDocument();
     });
 
     it('lists a coupon and switches it off', () => {
@@ -88,25 +124,33 @@ describe('website coupons', () => {
                 website={website}
                 coupons={[coupon]}
                 choices={choices}
+                {...listProps}
             />,
         );
 
-        expect(screen.getByText('EID10')).toBeInTheDocument();
-        expect(screen.getByText('৳200.00')).toBeInTheDocument();
+        // The table, and the same coupon as a card for a phone.
+        expect(screen.getAllByText('EID10')[0]).toBeInTheDocument();
+        expect(screen.getAllByText('৳200.00')[0]).toBeInTheDocument();
         expect(screen.getByText(/Walton/)).toBeInTheDocument();
 
-        fireEvent.click(screen.getByRole('switch'));
+        fireEvent.click(screen.getAllByRole('switch')[0]);
 
         expect(patch.mock.calls[0][1]).toEqual({ is_active: false });
     });
 
     it('makes a new coupon for chosen categories', () => {
         render(
-            <WebsiteCoupons website={website} coupons={[]} choices={choices} />,
+            <WebsiteCoupons
+                website={website}
+                coupons={[]}
+                choices={choices}
+                {...listProps}
+            />,
         );
 
+        // The page's own button; the empty list offers the same one.
         fireEvent.click(
-            screen.getByRole('button', { name: 'website.coupons.add' }),
+            screen.getAllByRole('button', { name: 'website.coupons.add' })[0],
         );
         fireEvent.change(screen.getByLabelText(/website.coupons.field.code/), {
             target: { value: 'new5' },
@@ -140,11 +184,12 @@ describe('website coupons', () => {
                 website={website}
                 coupons={[coupon]}
                 choices={choices}
+                {...listProps}
             />,
         );
 
         fireEvent.click(
-            screen.getByRole('button', { name: 'website.coupons.edit' }),
+            screen.getAllByRole('button', { name: 'website.coupons.edit' })[0],
         );
         expect(screen.getByLabelText('Walton')).toBeChecked();
         fireEvent.click(
