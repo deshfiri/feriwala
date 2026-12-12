@@ -165,4 +165,23 @@ URL="$(env_get APP_URL)"
 if curl -fsS --max-time 20 "$URL/up" >/dev/null; then echo "$URL/up answers."; else echo "WARNING: $URL/up did not answer. Open the site and check."; fi
 
 trap - ERR
+
+# After the site is back up, and never able to fail the deploy: the release is
+# already live by now, and these only report and catch up (D66).
+step "Photos and files (compression, Cloudflare R2)"
+if php -r 'exit(function_exists("imagecreatefromstring") && function_exists("imagewebp") ? 0 : 1);'; then
+    echo "The server can compress photos over 2 MB."
+else
+    echo "WARNING: PHP's GD extension (with WebP) is missing, so the server cannot compress photos over 2 MB; browsers still do. Install php-gd."
+fi
+# Files saved before R2 was switched on are moved onto it; anything already on
+# R2 is skipped, so this only does work once.
+if R2_REPORT="$(timeout 900 php artisan storage:migrate-to-r2 --mode=migrate 2>&1)"; then
+    echo "Older files moved to R2 (counts by kind and result):"
+    printf '%s\n' "$R2_REPORT" | tail -40
+else
+    echo "Older files were not moved to R2 this time (R2 switched off, or the move stopped):"
+    printf '%s\n' "$R2_REPORT" | tail -10
+fi
+
 printf '\nDEPLOY OK: %s (%s)\n' "$(git rev-parse --short HEAD)" "$(git log -1 --format=%s)"

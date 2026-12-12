@@ -156,4 +156,14 @@ describe('every upload', function () {
             ->and($response->json('nested.0.name'))->toBe('small.jpg')
             ->and($response->json('pdf.size'))->toBe(3000 * 1024);
     });
+
+    it('keeps a live KYC selfie exactly as the camera took it', function () {
+        Route::post('/__test/selfie', fn (Request $request) => ['size' => $request->file('file')->getSize()]);
+        $selfie = imageCompressionNoisePhoto('image/jpeg');
+
+        $this->post('/__test/selfie', [
+            'file' => imageCompressionUpload($selfie, 'selfie.jpg'),
+            'captured_live' => '1',
+        ])->assertOk()->assertJsonPath('size', strlen($selfie));
+    });
 });

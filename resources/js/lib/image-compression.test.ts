@@ -145,6 +145,14 @@ describe('compressing a whole form', () => {
         expect((entries[2][1] as File).size).toBe(500);
     });
 
+    it('sends a live KYC selfie exactly as the camera took it', async () => {
+        const form = new FormData();
+        form.append('file', photo('selfie.jpg', 'image/jpeg', 9 * MB));
+        form.append('captured_live', '1');
+
+        expect(await compressFormData(form, fakeEncoder().encode)).toBe(form);
+    });
+
     it('hands back the very same form when there is nothing to compress', async () => {
         const form = new FormData();
         form.append('name', 'Kurta');

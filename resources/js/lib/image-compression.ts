@@ -139,6 +139,12 @@ export async function compressFormData(
 ): Promise<FormData> {
     const entries = Array.from(form.entries());
 
+    // A live KYC selfie goes up exactly as the camera took it: it is
+    // evidence, and its recorded frame size describes those very pixels.
+    if (['1', 'true'].includes(String(form.get('captured_live')))) {
+        return form;
+    }
+
     if (
         !entries.some(
             ([, value]) => value instanceof File && needsCompression(value),
