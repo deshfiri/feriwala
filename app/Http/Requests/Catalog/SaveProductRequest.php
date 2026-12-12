@@ -3,6 +3,7 @@
 namespace App\Http\Requests\Catalog;
 
 use App\Domain\Catalog\Actions\ManageProductMedia;
+use App\Domain\Catalog\Actions\SetPriceTiers;
 use App\Domain\Catalog\CentralProductFields;
 use App\Domain\Catalog\Enums\ItemCondition;
 use App\Domain\Catalog\Enums\WholesalePricingMethod;
@@ -220,7 +221,7 @@ class SaveProductRequest extends FormRequest
              * the system assigns are not, and are refused rather than ignored
              * (§12).
              */
-            ...CentralProductFields::rules($existing === null ? [...self::OWNED, 'media'] : self::OWNED, $this->all()),
+            ...CentralProductFields::rules($existing === null ? [...self::OWNED, 'media', 'tiers'] : self::OWNED, $this->all()),
 
             ...($existing === null ? $this->creationExtras() : []),
         ];
@@ -228,8 +229,9 @@ class SaveProductRequest extends FormRequest
 
     /**
      * What a new product can bring with it on its very first save (D66):
-     * its photos, the attribute values to build its variations from, and
-     * whether to open a fresh form for the next product afterwards. Each is
+     * its photos, the attribute values to build its variations from, its
+     * quantity pricing, and whether to open a fresh form for the next
+     * product afterwards. Each is
      * handed to the same action its own screen uses once the product exists.
      *
      * @return array<string, mixed>
@@ -241,6 +243,11 @@ class SaveProductRequest extends FormRequest
             'media.*' => ProductMediaStore::uploadRules(),
             'variant_values' => ['nullable', 'array', 'max:100'],
             'variant_values.*' => ['string', 'distinct', Rule::exists(ProductAttributeValue::class, 'public_id')],
+            // The same bands, and the same checks, as the quantity pricing
+            // screen (ProductPriceTierController) — whole-product only.
+            'tiers' => ['nullable', 'array', 'max:'.SetPriceTiers::MAX_TIERS],
+            'tiers.*.min_quantity' => ['required', 'integer', 'min:2', 'max:1000000', 'distinct'],
+            'tiers.*.unit_price' => ['required', new DecimalAmountRule],
             'after_save' => ['nullable', Rule::in(['another'])],
         ];
     }
@@ -349,9 +356,9 @@ class SaveProductRequest extends FormRequest
      */
     public function productAttributes(): array
     {
-        // The photos, variation values and what-next choice are not product
-        // columns; the controller hands each to its own action.
-        $validated = collect($this->validated())->except(['media', 'variant_values', 'after_save'])->all();
+        // The photos, variation values, quantity pricing and what-next choice
+        // are not product columns; the controller hands each to its own action.
+        $validated = collect($this->validated())->except(['media', 'variant_values', 'tiers', 'after_save'])->all();
 
         $validated['wholesale_pricing_method'] = $this->usesPercentagePricing()
             ? WholesalePricingMethod::Percentage->value
@@ -397,6 +404,8 @@ class SaveProductRequest extends FormRequest
             'suggested_selling_price' => 'suggested selling price',
             'minimum_selling_price' => 'minimum selling price',
             'maximum_selling_price' => 'maximum selling price',
+            'tiers.*.min_quantity' => 'starting quantity',
+            'tiers.*.unit_price' => 'unit price',
             'net_weight_grams' => 'net weight',
             'shipping_weight_grams' => 'shipping weight',
             'length_cm' => 'length',

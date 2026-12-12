@@ -2935,9 +2935,12 @@ A storefront logo or banner, and the platform's own branding, saved before the m
 - The new-product screen takes the product's photos (several at once, dragged or picked, the first as the main photo) and the attribute values to build its variations from. All of it is saved in the same step.
 - A pick that would build more than the variation limit refuses the whole save.
 - A photo that fails after the product is saved is named in the message and does not undo the product.
-- "Save and add another" opens a fresh form with the same category.
+- The new-product screen also takes the whole product's quantity pricing, saved through the same action and checks as its own screen. A band dearer than the one before it refuses the whole save. Tiers for single variations are set once the product is saved.
+- "Save and add another" opens a fresh form with the same category. Nothing typed or picked for the last product carries over.
 - A saved product's photo upload takes several files at once.
-- **Duplicate** makes a draft copy through the same create, variation and photo actions: details, pricing, selling guidance, logistics, SEO, variations with their own SKUs, and photos written as files of its own. It does not copy the lifecycle, Vendors, stock, quantity pricing, eligibility, featuring or related products, which are decided per product.
+- **Duplicate** makes a draft copy through the same create, variation, quantity pricing and photo actions: details, pricing, quantity pricing (the product's and each variation's), selling guidance, logistics, SEO, variations with their own SKUs, and photos written as files of its own. A tier table its own screen would refuse today is left out. It does not copy the lifecycle, Vendors, stock, eligibility, featuring or related products, which are decided per product.
+
+**Quantity pricing, one table everywhere** (amended 2026-12-12, Project Owner: "make the product tier adding more smooth and more accurate… always maintain a consistent UI"). The new-product screen and a saved product show the same editable table. Each row says which order sizes it covers, worked out from the starting quantities alone, and a band below 2 units or a starting quantity used twice is flagged as it is typed. Prices are sent exactly as typed and checked only by the server. A saved product's table saves only when something changed.
 
 ## D67 — Partial delivery on orders paid online, and the wallet check when an order changes (2026-12-11) — **amends D65 and the Conditional account rule**
 

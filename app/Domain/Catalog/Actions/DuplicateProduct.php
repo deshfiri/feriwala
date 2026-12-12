@@ -2,9 +2,11 @@
 
 namespace App\Domain\Catalog\Actions;
 
+use App\Domain\Catalog\Exceptions\CatalogRefused;
 use App\Domain\Catalog\Models\Product;
 use App\Domain\Catalog\Models\ProductAttributeValue;
 use App\Domain\Catalog\Models\ProductMedia;
+use App\Domain\Catalog\Models\ProductPriceTier;
 use App\Domain\Catalog\Models\ProductVariant;
 use App\Domain\Catalog\Policies\CatalogPolicy;
 use App\Domain\Storage\ManagedStorage;
@@ -20,14 +22,20 @@ use Throwable;
  * differs from one already in the catalogue by a colour or a price.
  *
  * Everything goes through the same actions a person would use by hand —
- * {@see ManageProducts}, {@see ManageVariants}, {@see ManageProductMedia} — so
+ * {@see ManageProducts}, {@see ManageVariants}, {@see SetPriceTiers},
+ * {@see ManageProductMedia} — so
  * the copy is checked, audited and stored exactly like a product made from
  * scratch. It gets its own SKU, barcode and link; its photos are copied into
  * files of its own, so deleting one product's photo never takes the other's.
  *
+ * Quantity pricing is copied for the whole product and for each variation,
+ * when the person may set it. A table its own screen would refuse today — a
+ * band left above a base price that was cut later — is left out rather than
+ * copied into a price nobody would be charged.
+ *
  * Not copied: what is decided per product after it exists — its lifecycle
- * (the copy starts as a draft), Vendors, stock, quantity pricing, who may sell
- * it, featuring and related products.
+ * (the copy starts as a draft), Vendors, stock, who may sell it, featuring and
+ * related products.
  */
 class DuplicateProduct
 {
@@ -35,6 +43,7 @@ class DuplicateProduct
         protected ManageProducts $products,
         protected ManageVariants $variants,
         protected GenerateVariants $generator,
+        protected SetPriceTiers $tiers,
         protected ManageProductMedia $media,
         protected ManagedStorage $storage,
         protected DatabaseManager $database,
@@ -51,6 +60,10 @@ class DuplicateProduct
 
             foreach ($source->variants->sortBy('sort_order') as $variant) {
                 $this->copyVariant($actor, $copy, $variant);
+            }
+
+            if (CatalogPolicy::canEdit($actor)) {
+                $this->copyTiers($actor, $source, $copy);
             }
 
             return $copy;
@@ -110,6 +123,42 @@ class DuplicateProduct
             'is_active' => $variant->is_active,
             ...$this->logistics($variant),
         ]);
+    }
+
+    /**
+     * Each quantity pricing table, on the copy's matching variation.
+     */
+    protected function copyTiers(User $actor, Product $source, Product $copy): void
+    {
+        $variantFor = $copy->variants()->get()->keyBy('combination_key');
+        $sourceKeys = $source->variants->pluck('combination_key', 'id');
+
+        $tables = ProductPriceTier::query()
+            ->where('product_id', $source->id)
+            ->orderBy('min_quantity')
+            ->get()
+            ->groupBy(fn (ProductPriceTier $tier) => (string) $tier->product_variant_id);
+
+        foreach ($tables as $sourceVariantId => $bands) {
+            $variant = null;
+
+            if ($sourceVariantId !== '') {
+                $variant = $variantFor->get($sourceKeys->get((int) $sourceVariantId));
+
+                if (! $variant instanceof ProductVariant) {
+                    continue;
+                }
+            }
+
+            try {
+                $this->tiers->handle($actor, $copy, $variant, $bands->map(fn (ProductPriceTier $tier) => [
+                    'min_quantity' => $tier->min_quantity,
+                    'unit_price' => $tier->unit_price->toDecimal(),
+                ])->values()->all());
+            } catch (CatalogRefused) {
+                continue;
+            }
+        }
     }
 
     /**
