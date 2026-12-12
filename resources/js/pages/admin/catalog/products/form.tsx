@@ -48,6 +48,8 @@ import StatusPanel from './status-panel';
 import MediaSection from './media-section';
 import NewProductMedia from './new-product-media';
 import NewProductVariants from './new-product-variants';
+import TierRowsEditor, { filledTierRows } from './tier-rows-editor';
+import type { TierRow } from './tier-rows-editor';
 import PriceTiersSection from './price-tiers-section';
 import ProductHeader from './product-header';
 import TrashReasonDialog from './trash-reason-dialog';
@@ -190,6 +192,7 @@ export default function ProductForm({
     // (D66), and whether a fresh form should open straight after.
     const [newMedia, setNewMedia] = useState<File[]>([]);
     const [newValues, setNewValues] = useState<string[]>([]);
+    const [newTiers, setNewTiers] = useState<TierRow[]>([]);
     const then = useRef<'another' | null>(null);
 
     // `media.2` belongs to the same tab as `media`.
@@ -292,7 +295,16 @@ export default function ProductForm({
                     {...(editing
                         ? ProductController.update.form(product.id)
                         : ProductController.store.form())}
-                    options={{ preserveScroll: true }}
+                    options={{
+                        preserveScroll: true,
+                        // A new product's save opens a fresh screen — its edit
+                        // page, or a blank form for the next one — so nothing
+                        // typed or picked for this one carries over. Kept only
+                        // when there are errors to correct.
+                        ...(editing
+                            ? {}
+                            : { preserveState: 'errors' as const }),
+                    }}
                     transform={(data) =>
                         editing
                             ? data
@@ -300,6 +312,7 @@ export default function ProductForm({
                                   ...data,
                                   media: newMedia,
                                   variant_values: newValues,
+                                  tiers: filledTierRows(newTiers),
                                   ...(then.current
                                       ? { after_save: then.current }
                                       : {}),
@@ -923,6 +936,37 @@ export default function ProductForm({
                                         errors={formErrors}
                                     />
                                 </SectionTabPanel>
+
+                                {!editing && (
+                                    <SectionTabPanel
+                                        tab="pricing"
+                                        active={activeTab}
+                                        keepMounted
+                                    >
+                                        <SectionCard
+                                            title={t('catalog.tiers.title')}
+                                            description={t(
+                                                'catalog.tiers.description',
+                                            )}
+                                        >
+                                            <div
+                                                className="space-y-4"
+                                                data-test="new-product-tiers"
+                                            >
+                                                <TierRowsEditor
+                                                    rows={newTiers}
+                                                    onChange={setNewTiers}
+                                                    errors={formErrors}
+                                                />
+                                                <p className="text-muted-foreground text-xs">
+                                                    {t(
+                                                        'catalog.tiers.new_help',
+                                                    )}
+                                                </p>
+                                            </div>
+                                        </SectionCard>
+                                    </SectionTabPanel>
+                                )}
 
                                 {!editing && (
                                     <SectionTabPanel
