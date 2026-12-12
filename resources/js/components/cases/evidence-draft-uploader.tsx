@@ -5,6 +5,7 @@ import InputError from '@/components/input-error';
 import { Button } from '@/components/ui/button';
 import { Spinner } from '@/components/ui/spinner';
 import { useTranslation } from '@/hooks/use-translation';
+import { compressImage } from '@/lib/image-compression';
 import { xsrfToken } from '@/lib/xsrf';
 import type { EvidenceFile } from '@/types/cases';
 
@@ -53,8 +54,10 @@ export default function EvidenceDraftUploader({
 
     const megabytes = Math.max(1, Math.floor(limits.max_bytes / (1024 * 1024)));
 
-    const upload = (file: File) => {
+    const upload = async (picked: File) => {
         const key = crypto.randomUUID();
+        // Photos go up under 2 MB (D66); the limits below judge what is sent.
+        const file = await compressImage(picked);
 
         if (!limits.mime_types.includes(file.type)) {
             setItems((all) => [
@@ -251,7 +254,9 @@ export default function EvidenceDraftUploader({
                 className="sr-only"
                 aria-label={t('cases.evidence.choose')}
                 onChange={(event) => {
-                    Array.from(event.target.files ?? []).forEach(upload);
+                    Array.from(event.target.files ?? []).forEach(
+                        (file) => void upload(file),
+                    );
                     event.target.value = '';
                 }}
                 disabled={full}

@@ -1,6 +1,7 @@
-import { Link } from '@inertiajs/react';
-import { ArrowLeft, ImageOff, MoreVertical, Trash2 } from 'lucide-react';
+import { Link, router } from '@inertiajs/react';
+import { ArrowLeft, Copy, ImageOff, MoreVertical, Trash2 } from 'lucide-react';
 import type { ReactNode } from 'react';
+import ConfirmButton from '@/components/confirm/confirm-button';
 import StatusPill from '@/components/status-pill';
 import { Button } from '@/components/ui/button';
 import {
@@ -23,6 +24,10 @@ type Props = {
     canDelete: boolean;
     onDelete: () => void;
     deleteError?: ReactNode;
+    /** Creating only: marks the save as "then open a fresh form" (D66). */
+    onSaveAndAddAnother?: () => void;
+    /** Editing, for whoever may create: copy this product as a new draft (D66). */
+    duplicateUrl?: string | null;
 };
 
 /**
@@ -41,6 +46,8 @@ export default function ProductHeader({
     canDelete,
     onDelete,
     deleteError,
+    onSaveAndAddAnother,
+    duplicateUrl = null,
 }: Props) {
     const { t } = useTranslation();
     const editing = product !== null;
@@ -98,7 +105,37 @@ export default function ProductHeader({
                     </p>
                 </div>
 
-                <div className="flex shrink-0 items-center gap-2">
+                <div className="flex shrink-0 flex-wrap items-center gap-2">
+                    {duplicateUrl && (
+                        <ConfirmButton
+                            type="button"
+                            variant="outline"
+                            confirm={{
+                                title: t('catalog.products.duplicate'),
+                                description: t(
+                                    'catalog.products.duplicate_confirm',
+                                ),
+                                confirmLabel: t('catalog.products.duplicate'),
+                                destructive: false,
+                            }}
+                            onClick={() => router.post(duplicateUrl)}
+                        >
+                            <Copy className="size-4" aria-hidden="true" />
+                            {t('catalog.products.duplicate')}
+                        </ConfirmButton>
+                    )}
+
+                    {canSave && onSaveAndAddAnother && (
+                        <Button
+                            type="submit"
+                            variant="outline"
+                            disabled={processing}
+                            onClick={onSaveAndAddAnother}
+                        >
+                            {t('catalog.products.save_and_add_another')}
+                        </Button>
+                    )}
+
                     {canSave && (
                         <Button type="submit" disabled={processing}>
                             {saveLabel}

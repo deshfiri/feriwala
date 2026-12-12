@@ -285,15 +285,23 @@ export default function MediaSection({
                                             image: limits.image_max_mb,
                                             video: limits.video_max_mb,
                                         })}
-                                        error={errors.file}
+                                        error={
+                                            errors.file ??
+                                            errors.files ??
+                                            Object.entries(errors).find(
+                                                ([key]) =>
+                                                    key.startsWith('files.'),
+                                            )?.[1]
+                                        }
                                         required
                                         className="sm:col-span-2"
                                     >
                                         {(field) => (
                                             <Input
                                                 {...field}
-                                                name="file"
+                                                name="files[]"
                                                 type="file"
+                                                multiple
                                                 accept={[
                                                     ...limits.image_types,
                                                     ...limits.video_types,
