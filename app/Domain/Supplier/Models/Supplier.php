@@ -11,6 +11,7 @@ use App\Domain\Supplier\Notifications\SupplierResetPassword;
 use App\Domain\Supplier\Notifications\SupplierVerifyEmail;
 use App\Models\User;
 use App\Support\References\ReferencePrefix;
+use App\Support\References\VendorNumber;
 use Carbon\CarbonImmutable;
 use Database\Factories\SupplierFactory;
 use Illuminate\Contracts\Auth\MustVerifyEmail;
@@ -23,6 +24,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
 use Laravel\Sanctum\HasApiTokens;
+use RuntimeException;
 
 /**
  * A Supplier: a wholly separate account domain from Client/Partner (D25,
@@ -138,6 +140,24 @@ class Supplier extends Authenticatable implements MustVerifyEmail
     public function referencePrefix(): ReferencePrefix
     {
         return ReferencePrefix::Supplier;
+    }
+
+    /**
+     * A vendor's reference is its vendor number, `BJV` and eight digits
+     * ({@see VendorNumber}), the counterpart of a partner's `BJ` number — not
+     * the dated `SUP-…` code other records carry.
+     */
+    public function generateReference(): string
+    {
+        for ($attempt = 0; $attempt < 10; $attempt++) {
+            $number = VendorNumber::generate();
+
+            if (! static::query()->where('reference', $number)->exists()) {
+                return $number;
+            }
+        }
+
+        throw new RuntimeException('Could not generate a unique vendor number after 10 attempts.');
     }
 
     protected static function newFactory(): SupplierFactory

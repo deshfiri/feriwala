@@ -4,6 +4,7 @@ use App\Domain\Access\Enums\PlatformRole;
 use App\Domain\Account\Enums\AccountStatus;
 use App\Domain\Kyc\Actions\ManageKycDocumentTypes;
 use App\Domain\Kyc\Enums\KycAudience;
+use App\Domain\Kyc\Enums\KycRoundPurpose;
 use App\Domain\Kyc\Enums\KycStatus;
 use App\Domain\Kyc\Models\KycBatch;
 use App\Domain\Kyc\Models\KycDocument;
@@ -20,6 +21,7 @@ use Database\Seeders\StandardKycBatchSeeder;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Notification;
+use Illuminate\Support\Facades\Route;
 use Illuminate\Support\Facades\Storage;
 use Inertia\Testing\AssertableInertia as Assert;
 
@@ -472,33 +474,15 @@ describe('opening a round against a chosen template', function () {
         expect(KycSubmission::query()->where('business_account_id', $account->id)->count())->toBe(1);
     });
 
-    it('pins a Supplier round while it is still empty, and not once evidence is in it', function () {
+    it('has no way to pick a Supplier\'s batch by hand: vendors follow the vendors\' default', function () {
         $batch = adminBatchLive($this->admin, 'supplier');
         $supplier = Supplier::factory()->kycPending()->create();
 
-        $this->actingAs($this->admin, 'web')->post(route('admin.suppliers.kyc.batch.store', $supplier), ['batch' => $batch->public_id])
-            ->assertSessionHasNoErrors();
+        expect(Route::has('admin.suppliers.kyc.batch.store'))->toBeFalse();
 
-        $round = SupplierKycSubmission::query()->where('supplier_id', $supplier->id)->sole();
+        $this->actingAs($this->admin, 'web')->get(route('admin.suppliers.kyc.manage', $supplier->public_id))->assertOk();
 
-        expect($round->kyc_batch_id)->toBe($batch->id);
-
-        $round->documents()->create([
-            'document_type' => adminBatchKey($batch, 'Passport'), 'slot_key' => 'photo_page', 'original_name' => 'p.jpg',
-            'mime_type' => 'image/jpeg', 'size_bytes' => 10, 'disk' => 'kyc', 'path' => 'x', 'checksum' => 'x', 'is_encrypted' => false,
-        ]);
-
-        $this->actingAs($this->admin, 'web')->post(route('admin.suppliers.kyc.batch.store', $supplier), ['batch' => $batch->public_id])
-            ->assertSessionHasErrors('batch');
-    });
-
-    it('is refused to staff who may not set a Supplier up', function () {
-        $batch = adminBatchLive($this->admin, 'supplier');
-        $supplier = Supplier::factory()->kycPending()->create();
-
-        $this->actingAs(User::factory()->staff()->create())
-            ->post(route('admin.suppliers.kyc.batch.store', $supplier), ['batch' => $batch->public_id])
-            ->assertForbidden();
+        expect(SupplierKycSubmission::query()->where('supplier_id', $supplier->id)->sole()->kyc_batch_id)->toBe($batch->id);
     });
 });
 
@@ -718,9 +702,10 @@ describe('reviewing a Supplier round group by group', function () {
     });
 
     it('shows the round as groups, for a reviewer only', function () {
-        $this->actingAs($this->admin, 'web')->get(route('admin.suppliers.show', $this->supplier))
+        $this->actingAs($this->admin, 'web')->get(route('admin.suppliers.kyc.review', $this->supplier))
             ->assertOk()
             ->assertInertia(fn (Assert $page) => $page
+                ->component('admin/suppliers/kyc-review')
                 ->where('batch.groups.0.key', 'identity')
                 ->where('batch.review.can_judge', true)
                 ->has('batch.review.problems', 2));
@@ -988,16 +973,26 @@ describe('a form opened before any batch was switched on', function () {
         expect($round->refresh()->kyc_batch_version_id)->toBeNull();
     });
 
-    it('leaves a later round on the form it was opened for', function () {
+    it('moves an untouched later round of onboarding onto the default batch, but leaves a re-verification on the form it was opened for', function () {
         $account = testBusinessAccount(AccountStatus::KycPending);
         $round = KycSubmission::create(['business_account_id' => $account->id, 'status' => KycStatus::Draft, 'round' => 2]);
 
         adminBatchLive($this->admin);
 
+        // Sent back during onboarding and nothing given yet: still the first pass.
         $this->actingAs($account->owner)->get(route('kyc.create'))
+            ->assertInertia(fn (Assert $page) => $page->where('batch.groups.0.key', 'identity'));
+
+        expect($round->refresh()->kyc_batch_version_id)->not->toBeNull();
+
+        // A re-verification was opened to ask for something specific.
+        $trading = testBusinessAccount(AccountStatus::KycPending);
+        $renewal = KycSubmission::create(['business_account_id' => $trading->id, 'status' => KycStatus::Draft, 'round' => 2, 'purpose' => KycRoundPurpose::Reverification]);
+
+        $this->actingAs($trading->owner)->get(route('kyc.create'))
             ->assertInertia(fn (Assert $page) => $page->where('batch', null));
 
-        expect($round->refresh()->kyc_batch_version_id)->toBeNull();
+        expect($renewal->refresh()->kyc_batch_version_id)->toBeNull();
     });
 
     it('moves a Supplier who has given nothing onto the default batch, and leaves one who has been sent', function () {
@@ -1053,10 +1048,8 @@ describe('a form opened before any batch was switched on', function () {
 
         expect($uncovered())->toBe(['supplier']);
 
-        // One batch for both serves the other audience too.
-        $both = adminBatchBuilt($this->admin, 'both', 'Both audiences');
-        $this->actingAs($this->admin, 'web')->patch(route('admin.kyc.batch-builder.active', $both), ['is_active' => 1]);
-        $this->actingAs($this->admin, 'web')->patch(route('admin.kyc.batch-builder.default', $both), ['is_default' => 1]);
+        // Vendors need a default batch of their own: the partners' never serves them.
+        adminBatchLive($this->admin, 'supplier');
 
         expect($uncovered())->toBe([]);
     });

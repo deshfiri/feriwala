@@ -556,6 +556,9 @@ return [
 
     'admin' => [
         'suppliers' => [
+            'reference' => 'Vendor ID',
+            'decision_help' => 'Approve the KYC, ask for corrections, or reject the application. Each decision is recorded.',
+            'no_products_access' => 'You do not have access to this vendor\'s products.',
             'title' => 'Vendor applications',
             'description' => 'Review Vendor applications, KYC evidence and account status.',
             'search_placeholder' => 'Search by business, email or mobile',

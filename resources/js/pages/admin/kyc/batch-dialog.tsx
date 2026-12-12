@@ -163,15 +163,18 @@ export default function BatchDialog({
                                     }
                                     className="border-input bg-background h-9 rounded-md border px-2 text-sm"
                                 >
-                                    {(
-                                        ['account', 'supplier', 'both'] as const
-                                    ).map((audience) => (
-                                        <option key={audience} value={audience}>
-                                            {t(
-                                                `kyc.document_types.audience.${audience}`,
-                                            )}
-                                        </option>
-                                    ))}
+                                    {(['account', 'supplier'] as const).map(
+                                        (audience) => (
+                                            <option
+                                                key={audience}
+                                                value={audience}
+                                            >
+                                                {t(
+                                                    `kyc.document_types.audience.${audience}`,
+                                                )}
+                                            </option>
+                                        ),
+                                    )}
                                 </select>
                                 <p className="text-muted-foreground text-xs">
                                     {t('kyc.batches.form.audience_help')}
