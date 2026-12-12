@@ -71,6 +71,7 @@ class WebsiteProductController extends Controller
         $published = WebsiteProduct::query()
             ->forAccount($record->businessAccount)
             ->published()
+            ->withLiveProduct()
             ->count();
 
         return Inertia::render('websites/products', [
@@ -256,6 +257,8 @@ class WebsiteProductController extends Controller
         $record = WebsiteProduct::query()
             ->where('website_id', $website->id)
             ->where('public_id', $selection)
+            // A product in the trash cannot be edited or published from here.
+            ->withLiveProduct()
             ->with(['website.businessAccount', 'product'])
             ->first();
 

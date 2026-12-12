@@ -60,6 +60,8 @@ class WebsiteCatalogue
 
         return WebsiteProduct::query()
             ->where('website_id', $website->id)
+            // A product in the trash is not listed until it is restored.
+            ->withLiveProduct()
             ->with([
                 'product:id,public_id,name,sku,slug,status,category_id',
                 'product.category:id,public_id,name',
