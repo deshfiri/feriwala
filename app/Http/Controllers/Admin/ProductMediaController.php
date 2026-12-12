@@ -12,7 +12,6 @@ use App\Domain\Catalog\Policies\CatalogPolicy;
 use App\Domain\Catalog\ProductMediaStore;
 use App\Http\Controllers\Controller;
 use App\Models\User;
-use Closure;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\UploadedFile;
@@ -49,37 +48,33 @@ class ProductMediaController extends Controller
              * kind's limit — never above what PHP accepts — rather than one
              * figure for both.
              */
-            'file' => [
-                'required', 'file',
-                'mimetypes:'.implode(',', [...ProductMediaStore::IMAGE_TYPES, ...ProductMediaStore::VIDEO_TYPES]),
-                function (string $attribute, mixed $value, Closure $fail): void {
-                    if (! $value instanceof UploadedFile) {
-                        return;
-                    }
-
-                    $type = ProductMediaStore::typeOf((string) $value->getMimeType());
-
-                    if ($type !== null && (int) $value->getSize() > ProductMediaStore::maxBytesFor($type)) {
-                        $fail(CatalogRefused::mediaTooLarge($type, (int) $value->getSize(), ProductMediaStore::maxBytesFor($type))->getMessage());
-                    }
-                },
-            ],
+            'file' => ['required_without:files', ...ProductMediaStore::uploadRules()],
+            // Several at once (D66), each judged exactly as a single one is.
+            'files' => ['required_without:file', 'array', 'max:'.ManageProductMedia::MAX_PER_PRODUCT],
+            'files.*' => ProductMediaStore::uploadRules(),
             'alt_text' => ['nullable', 'string', 'max:255'],
             'variant_id' => ['nullable', 'string', Rule::exists(ProductVariant::class, 'public_id')],
 
-            // The one file input a product endpoint owns (§12).
-            ...CentralProductFields::rules(['file'], $request->all()),
+            // The file inputs a product endpoint owns (§12).
+            ...CentralProductFields::rules(['file', 'files'], $request->all()),
         ], CentralProductFields::messages($request->all()));
 
-        /** @var UploadedFile $file */
-        $file = $request->file('file');
+        $files = array_values(array_filter(
+            [$request->file('file'), ...(array) $request->file('files', [])],
+            fn (mixed $file) => $file instanceof UploadedFile,
+        ));
 
-        try {
-            $this->media->add($actor, $record, $file, $validated['alt_text'] ?? null, $validated['variant_id'] ?? null);
-        } catch (CatalogRefused $refused) {
-            throw ValidationException::withMessages([
-                str_contains($refused->getMessage(), 'variation') ? 'variant_id' : 'file' => $refused->getMessage(),
-            ]);
+        foreach ($files as $file) {
+            try {
+                $this->media->add($actor, $record, $file, $validated['alt_text'] ?? null, $validated['variant_id'] ?? null);
+            } catch (CatalogRefused $refused) {
+                // The ones before it are already added; this one says why it was not.
+                throw ValidationException::withMessages([
+                    str_contains($refused->getMessage(), 'variation') ? 'variant_id' : 'file' => count($files) > 1
+                        ? $file->getClientOriginalName().': '.$refused->getMessage()
+                        : $refused->getMessage(),
+                ]);
+            }
         }
 
         Inertia::flash('toast', ['type' => 'success', 'message' => __('catalog.media.uploaded')]);

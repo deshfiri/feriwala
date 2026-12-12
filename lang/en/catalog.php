@@ -24,6 +24,10 @@ return [
         'edit_description' => 'Changes here are the catalogue’s own record. What was already ordered keeps the figures it was ordered at.',
         'read_only' => 'You can read this product but not change it.',
         'save' => 'Save product',
+        'save_and_add_another' => 'Save and add another',
+        'duplicate' => 'Duplicate',
+        'duplicate_confirm' => 'Make a copy of this product as a new draft? Its details, pricing, variations and photos are copied; it gets its own BPC and barcode.',
+        'copy_name' => ':name (copy)',
 
         'columns' => [
             'product' => 'Product',
@@ -215,6 +219,8 @@ return [
         'delete_confirm' => 'Move this product to Trash?',
 
         'created' => ':name created as a draft.',
+        'created_without_some_media' => ':name created as a draft, but some files were not added: :files',
+        'duplicated' => 'Copy made: :name. Change what is different, then save.',
         'sourcing_assigned' => 'Added to the sourcing group.',
         'sourcing_forbidden' => 'It was not added to a sourcing group: you may not change sourcing groups.',
         'sourcing_section' => 'Sourcing group',
@@ -502,6 +508,14 @@ return [
     ],
 
     'media' => [
+        'new_title' => 'Photos and videos',
+        'new_help' => 'Choose several at once or drag them in. The first one is the main photo. Large photos are made smaller automatically.',
+        'new_drop' => 'Drop photos and videos here, or click to choose',
+        'new_count' => ':count of :max added',
+        'new_main' => 'Main photo',
+        'new_remove' => 'Remove :name',
+        'new_make_main' => 'Make :name the main photo',
+        'files_help' => 'Choose one or several. Large photos are made smaller automatically.',
         'title' => 'Images and videos',
         'description' => 'Shown on partner storefronts in this order. The first image is the one listings use.',
         'upload' => 'Upload',
@@ -605,6 +619,11 @@ return [
     ],
 
     'variants' => [
+        'new_title' => 'Variations',
+        'new_help' => 'Tick the sizes, colours and other options this product comes in. A variation is made for every combination when you save, and you can set each one’s price afterwards.',
+        'new_count' => 'Variations to be made: :count',
+        'new_too_many' => 'That is :count combinations; up to :max can be made at once. Untick some options.',
+        'new_none' => 'There are no attributes yet. Add sizes, colours and the like under Catalog → Attributes.',
         'title' => 'Variations',
         'description' => 'One combination of attribute values each, with its own BPC. A combination cannot be changed once created — add a new variation and switch the old one off.',
         'add' => 'Add variation',

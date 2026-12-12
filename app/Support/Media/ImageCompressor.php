@@ -89,9 +89,7 @@ class ImageCompressor
 
             return $this->encodeUnderTarget($image, $mime);
         } finally {
-            if ($previousLimit !== false) {
-                ini_set('memory_limit', $previousLimit);
-            }
+            ini_set('memory_limit', (string) $previousLimit);
         }
     }
 
@@ -137,7 +135,7 @@ class ImageCompressor
             return $image;
         }
 
-        $canvas = imagecreatetruecolor($width, $height);
+        $canvas = imagecreatetruecolor(max(1, $width), max(1, $height));
 
         if ($mime !== 'image/jpeg') {
             imagealphablending($canvas, false);
