@@ -96,6 +96,34 @@ describe('the queue', function () {
         $find(['search' => '%'])->assertInertia(fn (Assert $page) => $page->has('cases.data', 0));
     });
 
+    it('gathers what is waiting to be received under one filter and one count, and what was received under another', function () {
+        $order = caseTestDeliveredOrder();
+        $waiting = caseTestAdvance(caseTestOpenReturn($order, 1), ReturnStatus::WaitingForParcel);
+        $received = caseTestAdvance(caseTestOpenReturn($order, 1, ReturnCaseType::Exchange), ReturnStatus::ParcelReceived);
+        caseTestDamageUnderReview(caseTestDeliveredOrder(), 1);
+
+        $find = fn (array $query) => $this->actingAs($this->viewer)->get(route('admin.cases.index', $query));
+
+        $find([])->assertInertia(fn (Assert $page) => $page
+            ->where('waiting_to_receive', 1)
+            ->where('options.statuses.0', ['value' => 'waiting_to_receive', 'label' => 'Waiting to receive', 'kind' => 'all'])
+            ->where('options.statuses.1', ['value' => 'received_back', 'label' => 'Received', 'kind' => 'all']));
+
+        $find(['status' => 'waiting_to_receive'])->assertInertia(fn (Assert $page) => $page
+            ->has('cases.data', 1)
+            ->where('cases.data.0.reference', $waiting->reference)
+            ->where('cases.data.0.status_label', 'Waiting to receive'));
+
+        $find(['status' => 'received_back'])->assertInertia(fn (Assert $page) => $page
+            ->has('cases.data', 1)
+            ->where('cases.data.0.reference', $received->reference)
+            ->where('cases.data.0.status_label', 'Received'));
+
+        // Staff who may see no returns are not told how many are on their way back.
+        $this->actingAs(caseTestStaffWith(['damage.view']))->get(route('admin.cases.index'))
+            ->assertInertia(fn (Assert $page) => $page->where('waiting_to_receive', 0));
+    });
+
     it('puts what is waiting for somebody first, and names the step only to whoever may take it', function () {
         $done = caseTestAdvance(caseTestOpenReturn(caseTestDeliveredOrder(), 1), ReturnStatus::InspectionApproved);
         $waiting = caseTestOpenReturn(caseTestDeliveredOrder(), 1);

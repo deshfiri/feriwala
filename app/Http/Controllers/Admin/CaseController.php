@@ -60,6 +60,7 @@ class CaseController extends Controller
             'cases' => $this->queue->page($viewer, $filters, $page),
             'filters' => $filters,
             'counts' => $this->queue->counts($viewer),
+            'waiting_to_receive' => $this->queue->waitingToReceive($viewer),
             'options' => [
                 ...$this->queue->filterOptions($viewer),
                 'statuses' => $this->queue->statuses($viewer),

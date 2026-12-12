@@ -195,8 +195,8 @@ return [
         'received' => 'গ্রহণ করা হয়েছে',
         'refunded' => 'অর্থ ফেরত দেওয়া হয়েছে',
         'cancelled' => 'বাতিল',
-        'waiting_for_parcel' => 'পার্সেলের অপেক্ষায়',
-        'parcel_received' => 'পার্সেল পৌঁছেছে',
+        'waiting_for_parcel' => 'গ্রহণের অপেক্ষায়',
+        'parcel_received' => 'গ্রহণ করা হয়েছে',
         'under_inspection' => 'যাচাই চলছে',
         'inspection_approved' => 'যাচাই অনুমোদিত',
         'inspection_rejected' => 'যাচাই প্রত্যাখ্যাত',
@@ -413,15 +413,15 @@ return [
     ],
 
     'courier_return' => [
-        'waiting_for_parcel' => 'পার্সেলের অপেক্ষায়',
+        'waiting_for_parcel' => 'গ্রহণের অপেক্ষায়',
         'received' => 'গ্রহণ করা হয়েছে',
         'cancelled' => 'ফেরত আসছে না',
     ],
 
     'damage' => [
         'reported' => 'জানানো হয়েছে',
-        'awaiting_receipt' => 'পণ্যের অপেক্ষায়',
-        'received' => 'গৃহীত',
+        'awaiting_receipt' => 'গ্রহণের অপেক্ষায়',
+        'received' => 'গ্রহণ করা হয়েছে',
         'under_inspection' => 'যাচাই চলছে',
         'liability_review' => 'দায় পর্যালোচনা',
         'approved' => 'অনুমোদিত',
