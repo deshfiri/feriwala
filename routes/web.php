@@ -547,7 +547,7 @@ Route::middleware(['auth', 'business.activated'])->group(function () {
             ->name('catalog.dropshipping.index');
         Route::get('catalog/partner-selling/{product}', [BusinessCatalogController::class, 'showDropshipping'])
             ->name('catalog.dropshipping.show');
-        Route::permanentRedirect('catalog/dropshipping', '/catalog/partner-selling');
+        Route::get('catalog/dropshipping', fn () => redirect('/catalog/partner-selling', 301));
         Route::get('catalog/dropshipping/{product}', fn (string $product) => redirect('/catalog/partner-selling/'.rawurlencode($product), 301));
 
         /*
