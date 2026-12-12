@@ -94,7 +94,7 @@ class SendWebsiteOrderNotification implements ShouldQueue
             businessAccountId: (int) $website->business_account_id,
             websiteId: (int) $website->id,
             language: Locale::default(),
-            summary: $this->summary($order),
+            summary: self::summaryOf($order),
         ));
     }
 
@@ -105,7 +105,7 @@ class SendWebsiteOrderNotification implements ShouldQueue
      *
      * @return array{lines: list<array{name: string, variant: string|null, quantity: int, total: string}>, totals: list<array{label: string, value: string, grand: bool}>, address: list<string>, payment: string}
      */
-    protected function summary(Order $order): array
+    public static function summaryOf(Order $order): array
     {
         $order->loadMissing('items');
         $totals = [['label' => 'subtotal', 'value' => $order->subtotal->format(), 'grand' => false]];
