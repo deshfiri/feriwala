@@ -582,8 +582,8 @@ html:not(.dark) {
 
 /*
  * Buttons (vendored `ui/button`, skinned here by its slot and height class):
- * a little shorter than shadcn's defaults so they read as wider than tall,
- * a firmer label, a soft lift on the solid ones and a press on click.
+ * one height everywhere, wider than tall, a firmer label, a soft lift on the
+ * solid ones and a press on click.
  */
 [data-slot='button'] {
     font-weight: 600;
@@ -600,21 +600,32 @@ html:not(.dark) {
     transform: translateY(1px);
 }
 
-[data-slot='button'].h-8 {
-    height: 1.875rem;
-    font-size: 0.8125rem;
+/*
+ * One height for every button in Banij, whatever size a screen asked for,
+ * so buttons side by side always line up; an icon-only button is the same
+ * square.
+ */
+[data-slot='button'].h-7,
+[data-slot='button'].h-8,
+[data-slot='button'].h-9,
+[data-slot='button'].h-10,
+[data-slot='button'].h-11,
+[data-slot='button'].h-12 {
+    height: 2.25rem;
 }
 
-[data-slot='button'].h-9 {
-    height: 2.125rem;
+/* The product page's own buying buttons keep their larger size. */
+[data-slot='button'][data-tall] {
+    height: 2.75rem;
+    font-size: 0.9375rem;
 }
 
-[data-slot='button'].h-10 {
-    height: 2.375rem;
-}
-
-[data-slot='button'].h-11 {
-    height: 2.625rem;
+[data-slot='button'].size-7,
+[data-slot='button'].size-8,
+[data-slot='button'].size-9,
+[data-slot='button'].size-10 {
+    width: 2.25rem;
+    height: 2.25rem;
 }
 
 [data-slot='button'].bg-primary,

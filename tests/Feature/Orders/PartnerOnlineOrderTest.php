@@ -372,7 +372,9 @@ describe('the storefront order email', function () {
 
         expect($summary['reference'])->toBe((string) ($order->storefront_order_reference ?? $order->reference))
             ->and($summary['placed_on'])->not->toBe('')
-            ->and($summary['lines'][0]['image'])->toContain('catalog/products/demo/1.png');
+            ->and($summary['lines'][0]['image'])->toContain('catalog/products/demo/1.png')
+            // Asked to pay, not yet paid: the email never says "Paid online" here.
+            ->and($summary['payment'])->toBe('online_due');
     });
 
     it('draws the shop\'s colour, logo, order number and the product photo, and nothing of Banij', function () {

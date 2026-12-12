@@ -683,12 +683,6 @@ function WebsitesCard({
                                 >
                                     {website.name}
                                 </div>
-                                {website.selected && (
-                                    <StatusPill
-                                        tone="success"
-                                        label={t('catalog.websites.already')}
-                                    />
-                                )}
                             </div>
                         </div>
 
@@ -715,8 +709,9 @@ function WebsitesCard({
                                     <div className="space-y-1">
                                         <Button
                                             type="submit"
-                                            size="sm"
+                                            className="bg-brand text-brand-foreground hover:bg-brand/90"
                                             disabled={processing}
+                                            data-test="add-to-website"
                                         >
                                             {processing && <Spinner />}
                                             {t('catalog.websites.add')}
@@ -863,6 +858,7 @@ function AddToCart({
                                     onClick={choose('0')}
                                     disabled={processing || unavailable}
                                     data-test="add-to-cart"
+                                    data-tall
                                 >
                                     {t('wholesale.cart.add')}
                                 </Button>
@@ -873,6 +869,7 @@ function AddToCart({
                                     onClick={choose('1')}
                                     disabled={processing || unavailable}
                                     data-test="order-now"
+                                    data-tall
                                 >
                                     {processing && <Spinner />}
                                     {t('wholesale.order.now')}

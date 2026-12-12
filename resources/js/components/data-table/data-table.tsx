@@ -53,6 +53,7 @@ export default function DataTable<T>({
     bulkActions,
     renderCard,
     renderTile,
+    tileGridClassName = 'gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4',
     viewStorageKey,
     emptyState,
     onRetry,
@@ -93,6 +94,8 @@ export default function DataTable<T>({
      * switch; the tile fills a responsive grid at every width.
      */
     renderTile?: (row: T) => ReactNode;
+    /** The tile grid's columns, when a screen wants other than the default. */
+    tileGridClassName?: string;
     /** Remembers the chosen view in this browser, per screen. */
     viewStorageKey?: string;
     emptyState?: ReactNode;
@@ -207,7 +210,7 @@ export default function DataTable<T>({
                     <div
                         role="status"
                         aria-busy="true"
-                        className="grid gap-4 p-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4"
+                        className={cn('grid p-4', tileGridClassName)}
                     >
                         <span className="sr-only">
                             {t('common.table.loading')}
@@ -257,7 +260,7 @@ export default function DataTable<T>({
 
         if (tiled && renderTile) {
             return (
-                <div className="grid gap-4 p-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
+                <div className={cn('grid p-4', tileGridClassName)}>
                     {rows.map((row) => {
                         const key = rowKey(row);
                         const isSelected = selection?.selected.has(key);

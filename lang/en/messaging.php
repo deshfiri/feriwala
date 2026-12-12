@@ -136,6 +136,7 @@ return [
         'payments' => [
             'cod' => 'Cash on delivery',
             'online' => 'Paid online',
+            'online_due' => 'To pay online',
         ],
         'visit_shop' => 'Visit our shop',
         'badges' => [

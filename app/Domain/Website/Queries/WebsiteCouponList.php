@@ -5,6 +5,8 @@ namespace App\Domain\Website\Queries;
 use App\Domain\Catalog\Models\Brand;
 use App\Domain\Catalog\Models\Category;
 use App\Domain\Catalog\Models\Product;
+use App\Domain\Catalog\Models\ProductMedia;
+use App\Domain\Catalog\ProductMediaStore;
 use App\Domain\Order\Enums\OrderStatus;
 use App\Domain\Website\Models\Website;
 use App\Domain\Website\Models\WebsiteCoupon;
@@ -32,7 +34,7 @@ class WebsiteCouponList
         $given = $this->given($website);
 
         return array_values($website->coupons()
-            ->with(['products:id,public_id,name,sku', 'categories:id,public_id,name', 'brands:id,public_id,name'])
+            ->with(['products:id,public_id,name,sku', 'products.media' => fn ($media) => $media->where('type', ProductMedia::TYPE_IMAGE)->orderBy('position'), 'categories:id,public_id,name', 'brands:id,public_id,name'])
             ->latest('id')
             ->get()
             ->map(fn (WebsiteCoupon $coupon) => [
@@ -91,7 +93,7 @@ class WebsiteCouponList
     /**
      * Products this website sells, by name or SKU.
      *
-     * @return list<array{id: string, name: string, sku: string}>
+     * @return list<array{id: string, name: string, sku: string, image: string|null}>
      */
     public function searchProducts(Website $website, string $term): array
     {
@@ -104,6 +106,7 @@ class WebsiteCouponList
             ->orderBy('name')
             ->limit(self::SEARCH_LIMIT)
             ->get(['id', 'public_id', 'name', 'sku'])
+            ->load(['media' => fn ($media) => $media->where('type', ProductMedia::TYPE_IMAGE)->orderBy('position')])
             ->map(fn (Product $product) => $this->product($product))
             ->all());
     }
@@ -179,11 +182,19 @@ class WebsiteCouponList
     }
 
     /**
-     * @return array{id: string, name: string, sku: string}
+     * @return array{id: string, name: string, sku: string, image: string|null}
      */
     protected function product(Product $product): array
     {
-        return ['id' => $product->public_id, 'name' => $product->name, 'sku' => $product->sku];
+        $photo = $product->relationLoaded('media') ? $product->media->first() : null;
+
+        return [
+            'id' => $product->public_id,
+            'name' => $product->name,
+            'sku' => $product->sku,
+            // Its first photo, for the picker; null without one.
+            'image' => $photo instanceof ProductMedia ? app(ProductMediaStore::class)->url($photo->path, $photo->disk) : null,
+        ];
     }
 
     protected static function trimPercent(string $percent): string
