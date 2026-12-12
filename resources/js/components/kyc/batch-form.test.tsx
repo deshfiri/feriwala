@@ -694,3 +694,105 @@ describe('the live selfie', () => {
         expect(view.textContent).toContain('kyc.batch_form.selfie_start');
     });
 });
+
+describe('one group at a time', () => {
+    const business = (overrides: Partial<KycBatchGroup> = {}) =>
+        group(
+            'all',
+            [
+                passport({
+                    chosen: true,
+                    key: 'licence_doc',
+                    name: 'Trade Licence',
+                }),
+            ],
+            {
+                key: 'business',
+                name: 'Business Verification',
+                selected: ['licence_doc'],
+                ...overrides,
+            },
+        );
+
+    const toggles = (view: HTMLElement) => [
+        ...view.querySelectorAll<HTMLButtonElement>('h2 button[aria-expanded]'),
+    ];
+
+    it('opens the first group still to do and folds the rest, each with an arrow to unfold', () => {
+        const view = mount(
+            batch([
+                group('any', [nid({ chosen: true }), passport(), licence()]),
+                business(),
+            ]),
+        );
+
+        const [identity, businessToggle] = toggles(view);
+
+        expect(identity.getAttribute('aria-expanded')).toBe('true');
+        expect(businessToggle.getAttribute('aria-expanded')).toBe('false');
+        expect(fileInputs(view)).toBe(2);
+
+        act(() => businessToggle.click());
+
+        expect(businessToggle.getAttribute('aria-expanded')).toBe('true');
+        expect(fileInputs(view)).toBe(3);
+
+        act(() => identity.click());
+
+        expect(identity.getAttribute('aria-expanded')).toBe('false');
+        expect(fileInputs(view)).toBe(1);
+    });
+
+    it('opens the next group once the open one is completed', () => {
+        const identityOpen = group('any', [
+            nid({ chosen: true }),
+            passport(),
+            licence(),
+        ]);
+        const view = mount(batch([identityOpen, business()]));
+
+        act(() => {
+            root.render(
+                <BatchKycForm
+                    batch={batch([
+                        {
+                            ...identityOpen,
+                            status: 'complete',
+                            satisfied: true,
+                            done: 1,
+                        },
+                        business(),
+                    ])}
+                    endpoints={endpoints}
+                />,
+            );
+        });
+
+        const [identity, businessToggle] = toggles(view);
+
+        expect(identity.getAttribute('aria-expanded')).toBe('false');
+        expect(businessToggle.getAttribute('aria-expanded')).toBe('true');
+    });
+
+    it('shows every group unfolded once the round is with the team', () => {
+        const view = mount(
+            batch(
+                [
+                    group('any', [
+                        nid({ chosen: true }),
+                        passport(),
+                        licence(),
+                    ]),
+                    business(),
+                ],
+                false,
+            ),
+        );
+
+        expect(
+            toggles(view).every(
+                (one) => one.getAttribute('aria-expanded') === 'true',
+            ),
+        ).toBe(true);
+    });
+});
