@@ -49,6 +49,8 @@ class PlaceStoreOrderRequest extends FormRequest
             'items.*.quantity' => ['required', 'integer', 'min:1', 'max:10000'],
             // How the customer pays (D68): on delivery, as before, or online
             // from a link, within a time the Partner picks from the offered ones.
+            // One of the storefront's own coupons, instead of a hand discount.
+            'coupon_code' => ['nullable', 'string', 'max:64'],
             'payment_method' => ['nullable', Rule::in(WebsiteCheckoutRules::METHODS)],
             'payment_window_minutes' => ['exclude_unless:payment_method,online', 'required', 'integer', Rule::in(PartnerPaymentWindows::choices())],
             'send_sms' => ['exclude_unless:payment_method,online', 'boolean'],

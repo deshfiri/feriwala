@@ -1163,6 +1163,8 @@ return [
             'payment_in_progress' => 'The customer is paying online right now. Wait for the payment to finish or expire.',
             'confirmation_required' => 'Confirm your password (and have two-factor turned on) to change what this order costs.',
             'account_window_closed' => 'This order has reached processing, so its details can no longer be changed here. Contact Banij support if something is wrong.',
+            'account_prices_staff_only' => 'Prices, the discount and the delivery charge are changed by Banij staff. Change the products and quantities only.',
+            'account_lines_cod_only' => 'Products can be changed here on a cash-on-delivery storefront order only. Contact Banij support for an order paid online.',
         ],
     ],
 
@@ -1320,6 +1322,15 @@ return [
      * customer's details and address, before processing (never items or money).
      */
     'partner_view' => [
+        'change_products' => 'Change products',
+        'change_products_title' => 'Change products on :reference',
+        'change_products_help' => 'Add a product, remove one or change a quantity before the order is processed. Banij prices every change at your storefront\'s prices and shows the new total before you save.',
+        'add_product' => 'Add a product',
+        'remove_product' => 'Remove :name',
+        'total_before' => 'Total now',
+        'total_after' => 'New total',
+        'profit_after' => 'Your profit after the change',
+        'save_products' => 'Save products',
         'view' => 'View',
         'open' => 'Quick view of :reference',
         'title' => 'Order :reference',

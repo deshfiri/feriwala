@@ -80,7 +80,7 @@ class PartnerOrderQuickView
                 'method' => $order->isCashOnDelivery() ? __('orders.partner_view.cod') : __('orders.partner_view.online'),
             ],
             'href' => $store && $order->website !== null
-                ? route('websites.orders.show', [$order->website->public_id, $order->public_id])
+                ? route('store-orders.show', $order->public_id)
                 : route('wholesale.orders.show', $order->public_id),
             'editor' => $editor,
         ];

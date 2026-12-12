@@ -181,7 +181,8 @@ describe('the orders list and View drawer', function () {
             ->assertJsonPath('data.number', $order->reference)
             ->assertJsonPath('data.status_detail', OrderStatus::New->label())
             ->assertJsonPath('data.editor.can_edit', true)
-            ->assertJsonPath('data.href', route('websites.orders.show', [$order->website->public_id, $order->public_id]));
+            // The order's own page is on the Orders page, not inside the website (D68).
+            ->assertJsonPath('data.href', route('store-orders.show', $order->public_id));
     });
 
     it('never opens another account\'s order in the drawer', function () {

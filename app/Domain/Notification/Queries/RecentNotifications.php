@@ -194,7 +194,7 @@ class RecentNotifications
             'decision.return.rejected' => is_string($data['case'] ?? null) && $user !== null
                 ? $this->caseHref('case.outcome.decision', ['kind' => 'return', 'case' => $data['case']], $user)
                 : (is_string($data['website'] ?? null) && is_string($data['order'] ?? null)
-                    ? route('websites.orders.show', [$data['website'], $data['order']])
+                    ? route('store-orders.show', $data['order'])
                     : null),
 
             // A staff member who raised the refund goes to the platform's

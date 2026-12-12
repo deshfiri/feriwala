@@ -131,11 +131,14 @@ class StoreOrderIndex
             'delivery' => $order->delivery_status->value,
             'progress' => $this->progress($order),
             // A delivered cash-on-delivery order is paid: the courier collected the
-            // cash. Still awaiting payment until the Partner's profit is credited.
-            'payment' => match (OrderPaymentState::withProfit($order)) {
-                OrderPaymentState::Paid => PaymentStatus::Paid->value,
-                OrderPaymentState::forOrder($order) => $order->payment?->status->value,
-                default => 'awaiting',
+            // cash. Still awaiting payment until the Partner's profit is credited;
+            // before delivery it is cash still to collect at the door, never the
+            // payment record's own "draft" — the same words staff see.
+            'payment' => match (true) {
+                OrderPaymentState::withProfit($order) === OrderPaymentState::Paid => PaymentStatus::Paid->value,
+                OrderPaymentState::withProfit($order) !== OrderPaymentState::forOrder($order) => 'awaiting',
+                $order->isCashOnDelivery() => 'cod_pending',
+                default => $order->payment?->status->value,
             },
             // How it is paid: at the door, online through Banij, or on the Partner's own gateway.
             'payment_method' => match (true) {

@@ -37,6 +37,7 @@ import {
     Package,
     PackageCheck,
     PackageOpen,
+    Mail,
     PackageSearch,
     PackageX,
     Palette,
@@ -54,6 +55,7 @@ import {
     SlidersHorizontal,
     Split,
     Store,
+    TicketPercent,
     Tag,
     Truck,
     Undo2,
@@ -143,7 +145,7 @@ import { edit as securitySettings } from '@/routes/security';
 import { index as staffDirectory } from '@/routes/staff';
 import { show as subscription } from '@/routes/subscription';
 import { show as wallet } from '@/routes/wallet';
-import { index as websites } from '@/routes/websites';
+import { go as websiteGo, index as websites } from '@/routes/websites';
 import { index as wholesaleOrders } from '@/routes/wholesale/orders';
 import { index as clientWithdrawals } from '@/routes/withdrawals';
 import type { NavGroup, NavItem } from '@/types';
@@ -426,14 +428,43 @@ export function useNavigation(): {
                                     },
                                 ]
                               : []),
+                          // Websites: managing each one (its settings), and the
+                          // day-to-day pages kept out of Manage website (D68).
                           ...(account.allowsWebsites || account.hasWebsites
-                              ? [
+                              ? section(t('nav.websites'), Globe, [
                                     {
-                                        title: t('nav.websites'),
+                                        title: t('nav.manage_websites'),
                                         href: websites(),
                                         icon: Globe,
                                     },
-                                ]
+                                    {
+                                        title: t('nav.website_products'),
+                                        href: websiteGo('products'),
+                                        icon: PackageSearch,
+                                        isActive:
+                                            /^\/websites\/[^/]+\/products/.test(
+                                                partnerPath,
+                                            ),
+                                    },
+                                    {
+                                        title: t('nav.website_coupons'),
+                                        href: websiteGo('coupons'),
+                                        icon: TicketPercent,
+                                        isActive:
+                                            /^\/websites\/[^/]+\/coupons/.test(
+                                                partnerPath,
+                                            ),
+                                    },
+                                    {
+                                        title: t('nav.website_messages'),
+                                        href: websiteGo('messages'),
+                                        icon: Mail,
+                                        isActive:
+                                            /^\/websites\/[^/]+\/messages/.test(
+                                                partnerPath,
+                                            ),
+                                    },
+                                ])
                               : []),
                           ...section(t('nav.groups.finance'), WalletIcon, [
                               ...(active

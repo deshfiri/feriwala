@@ -110,7 +110,7 @@ it('sends a partner\'s return decision to their own order screen', function () {
     $this->actingAs($partner)->get(route('dashboard'))->assertInertia(fn (Assert $page) => $page
         ->where('notifications.0.title', 'A return was not approved')
         ->where('notifications.0.description', 'Open the order to see the outcome. Reference RET-0001')
-        ->where('notifications.0.href', route('websites.orders.show', ['site-1', 'order-1'])),
+        ->where('notifications.0.href', route('store-orders.show', 'order-1')),
     );
 
     // Owner isolation: someone else's bell stays empty.

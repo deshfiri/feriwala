@@ -197,7 +197,7 @@ class CustomerDirectory
                 'status_tone' => $order->status->tone(),
                 'total' => $order->total->jsonSerialize(),
                 'placed_at' => $order->placed_at->toIso8601String(),
-                'href' => route('websites.orders.show', [$customer->website->public_id, $order->public_id]),
+                'href' => route('store-orders.show', $order->public_id),
             ])->all(),
         ];
     }

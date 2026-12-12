@@ -75,6 +75,8 @@ class WebsiteProductController extends Controller
             ->count();
 
         return Inertia::render('websites/products', [
+            // The account's other websites, to switch between on this page (D68).
+            'website_switcher' => WebsiteShortcutController::switcherFor((int) $record->business_account_id),
             'scope' => $this->scope(),
             'website' => $this->overview->frame($record),
             // The whole paginator, so the table has its range and page size.

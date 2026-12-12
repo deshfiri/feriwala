@@ -20,7 +20,7 @@ import { useTranslation } from '@/hooks/use-translation';
 import { websiteHealthTone, websiteStatusTone } from '@/lib/website';
 import { create, index, show } from '@/routes/websites';
 import { index as coupons } from '@/routes/websites/coupons';
-import { index as orders } from '@/routes/websites/orders';
+import { index as businessOrders } from '@/routes/orders';
 import { index as products } from '@/routes/websites/products';
 import { edit as settings } from '@/routes/websites/settings';
 import type {
@@ -378,7 +378,14 @@ function AllocationCard({
 /** The pages a shopkeeper opens most, straight from the card. */
 function shortcuts(id: string) {
     return [
-        { place: 'orders', icon: ShoppingBag, href: orders.url(id) },
+        {
+            place: 'orders',
+            icon: ShoppingBag,
+            // On the main Orders page, filtered to this website (D68).
+            href: businessOrders.url({
+                query: { section: 'store', store: `website:${id}` },
+            }),
+        },
         { place: 'products', icon: PackageSearch, href: products.url(id) },
         { place: 'coupons', icon: TicketPercent, href: coupons.url(id) },
         {

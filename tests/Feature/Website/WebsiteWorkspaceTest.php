@@ -1,6 +1,11 @@
 <?php
 
+use App\Domain\Account\Models\BusinessAccount;
+use App\Domain\Order\Enums\OrderSource;
+use App\Domain\Order\Models\Order;
 use App\Domain\Website\Models\Website;
+use App\Domain\Website\Models\WebsiteCustomer;
+use Illuminate\Support\Str;
 use Inertia\Testing\AssertableInertia as Assert;
 
 /**
@@ -57,3 +62,73 @@ it('keeps the bell\'s notifications beside the shop\'s own choice of customer me
             ->has('customer_notifications')
             ->etc());
 });
+
+/*
+ * Manage website is the website's settings only (D68): products, coupons and
+ * customer messages open from the main menu, and a website's orders open on
+ * the main Orders page.
+ */
+describe('the main menu\'s way into a website\'s day-to-day pages', function () {
+    it('opens products, coupons and messages on the account\'s website', function (string $place, string $route) {
+        $this->actingAs($this->account->owner)
+            ->get(route('websites.go', $place))
+            ->assertRedirect(route($route, $this->website->public_id));
+    })->with([
+        ['products', 'websites.products.index'],
+        ['coupons', 'websites.coupons.index'],
+        ['messages', 'websites.messages.index'],
+    ]);
+
+    it('knows no other place, and sends an account without a website to its websites', function () {
+        $this->actingAs($this->account->owner)->get('/websites/go/orders')->assertNotFound();
+
+        $bare = websiteTestAccount();
+        $this->actingAs($bare->owner)
+            ->get(route('websites.go', 'products'))
+            ->assertRedirect(route('websites.index'));
+    });
+
+    it('lets the page switch between the account\'s websites, and only its own', function () {
+        $account = websiteTestAccount(2);
+        $first = Website::factory()->forAccount($account)->active()->create(['name' => 'Alpha']);
+        $second = Website::factory()->forAccount($account)->active()->create(['name' => 'Beta']);
+        Website::factory()->forAccount(websiteTestAccount())->active()->create(['name' => 'Someone else']);
+
+        $this->actingAs($account->owner)
+            ->get(route('websites.products.index', $first->public_id))
+            ->assertInertia(fn (Assert $page) => $page
+                ->where('website_switcher', [
+                    ['id' => $first->public_id, 'name' => 'Alpha'],
+                    ['id' => $second->public_id, 'name' => 'Beta'],
+                ]));
+    });
+
+    it('opens a website\'s orders from the Orders list on the Orders page\'s own order view', function () {
+        $order = unifiedOrdersWebsiteOrderFor($this->account, $this->website);
+
+        $this->actingAs($this->account->owner)
+            ->get(route('orders.index', ['section' => 'store']))
+            ->assertInertia(fn (Assert $page) => $page
+                ->where('orders.data.0.href', route('store-orders.show', $order->public_id)));
+    });
+});
+
+function unifiedOrdersWebsiteOrderFor(BusinessAccount $account, Website $website): Order
+{
+    $buyer = WebsiteCustomer::create([
+        'website_id' => $website->id,
+        'mobile' => '+88017'.random_int(10000000, 99999999),
+        'name' => 'Ayesha Rahman',
+    ]);
+
+    return Order::factory()->create([
+        'source' => OrderSource::Website,
+        'business_account_id' => $account->id,
+        'website_id' => $website->id,
+        'website_customer_id' => $buyer->id,
+        'storefront_order_reference' => 'SF-'.Str::upper(Str::random(8)),
+        'placed_by' => null,
+        'cart_id' => null,
+        'customer' => ['name' => 'Ayesha Rahman', 'mobile' => $buyer->mobile],
+    ]);
+}

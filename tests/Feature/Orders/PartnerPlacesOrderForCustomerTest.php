@@ -10,6 +10,7 @@ use App\Domain\Location\Models\AddressArea;
 use App\Domain\Location\Models\BdLocation;
 use App\Domain\Order\Enums\OrderSource;
 use App\Domain\Order\Enums\OrderStatus;
+use App\Domain\Order\Enums\OrderStatusChangeSource;
 use App\Domain\Order\Models\Order;
 use App\Domain\Package\Enums\PackageFeature;
 use App\Domain\Settings\Enums\SettingType;
@@ -21,12 +22,14 @@ use App\Domain\Website\CodTerms;
 use App\Domain\Website\Enums\WebsiteProductStatus;
 use App\Domain\Website\Enums\WebsiteSyncStatus;
 use App\Domain\Website\Models\Website;
+use App\Domain\Website\Models\WebsiteCoupon;
 use App\Domain\Website\Models\WebsiteProduct;
 use App\Integrations\Sms\Contracts\SmsProvider;
 use App\Integrations\Sms\Data\SmsMessage;
 use App\Integrations\Sms\Data\SmsResult;
 use App\Support\Money\Currency;
 use App\Support\Money\Money;
+use App\Support\StatusHistory\StatusChange;
 use Database\Seeders\RolesAndPermissionsSeeder;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\QueryException;
@@ -552,5 +555,112 @@ describe('confirming with the customer\'s code', function () {
         $this->actingAs($stranger)->post(route('store-orders.confirm', $order->public_id), ['code' => partnerOrderTestCode()])->assertNotFound();
         $this->actingAs($stranger)->post(route('store-orders.resend-code', $order->public_id))->assertNotFound();
         expect($order->refresh()->status)->toBe(OrderStatus::CustomerVerificationPending);
+    });
+});
+
+/*
+ * The Partner's manual order (D68): a cash-on-delivery order reads as cash
+ * still to collect, never the payment record's "draft"; a storefront coupon
+ * prices it as at the shop's checkout; and until processing the Partner may
+ * change its products, at the storefront's own prices.
+ */
+describe('a manual order after it is placed', function () {
+    it('shows a cash-on-delivery order\'s payment as cash to collect, not a draft', function () {
+        $this->actingAs($this->partner)->post(route('store-orders.store'), partnerOrderTestBody())->assertSessionHasNoErrors();
+        $order = partnerOrderTestOrders()->sole();
+
+        $this->actingAs($this->partner)
+            ->get(route('store-orders.show', $order->public_id))
+            ->assertInertia(fn (Assert $page) => $page->where('order.payment', 'cod_pending'));
+    });
+
+    it('prices a storefront coupon, places the order with it, and says why a code does not apply', function () {
+        WebsiteCoupon::query()->create([
+            'website_id' => $this->website->id,
+            'code' => 'EID10',
+            'type' => 'percent',
+            'currency_code' => 'BDT',
+            'percent_off' => '10',
+        ]);
+
+        $this->actingAs($this->partner)->postJson(route('store-orders.quote'), [
+            'storefront' => $this->website->public_id,
+            'items' => [['sku' => $this->selection->product->sku, 'quantity' => 2]],
+            'coupon_code' => 'EID10',
+        ])->assertOk()
+            ->assertJsonPath('data.coupon', 'EID10')
+            ->assertJsonPath('data.discount.amount', '520.00');
+
+        $this->actingAs($this->partner)->postJson(route('store-orders.quote'), [
+            'storefront' => $this->website->public_id,
+            'items' => [['sku' => $this->selection->product->sku, 'quantity' => 2]],
+            'coupon_code' => 'NOPE',
+        ])->assertStatus(422)
+            ->assertJsonValidationErrors(['coupon_code' => __('store_orders.create.coupon_refused.unknown')]);
+
+        $this->actingAs($this->partner)->post(route('store-orders.store'), partnerOrderTestBody(['coupon_code' => 'EID10']))
+            ->assertSessionHasNoErrors();
+
+        $order = partnerOrderTestOrders()->sole();
+        expect($order->discount->toDecimal())->toBe('520.00')
+            ->and($order->coupon_code)->toBe('EID10');
+    });
+
+    it('lets the Partner change the products before processing, priced by the server, as one revision', function () {
+        $this->actingAs($this->partner)->post(route('store-orders.store'), partnerOrderTestBody())->assertSessionHasNoErrors();
+        $order = partnerOrderTestOrders()->sole();
+        $line = $order->items()->sole();
+        $before = $order->total->toDecimal();
+
+        $this->actingAs($this->partner)
+            ->get(route('store-orders.show', $order->public_id))
+            ->assertInertia(fn (Assert $page) => $page
+                ->where('editor.lines.items.0.id', $line->public_id)
+                ->where('editor.lines.urls.save', route('store-orders.lines', $order->public_id)));
+
+        $this->actingAs($this->partner)->postJson(route('store-orders.lines.preview', $order->public_id), [
+            'lines' => [['id' => $line->public_id, 'quantity' => 3]],
+            'base_revision' => 0,
+        ])->assertOk()->assertJsonPath('data.ok', true);
+
+        expect($order->refresh()->items()->sole()->quantity)->toBe(2);
+
+        $this->actingAs($this->partner)->post(route('store-orders.lines', $order->public_id), [
+            'lines' => [['id' => $line->public_id, 'quantity' => 3]],
+            'reason' => 'The customer asked for one more.',
+            'base_revision' => 0,
+            'idempotency_key' => (string) Str::uuid(),
+        ])->assertSessionHasNoErrors();
+
+        $order->refresh();
+        expect($order->items()->where('quantity', 3)->count())->toBe(1)
+            ->and($order->total->toDecimal())->not->toBe($before)
+            ->and($order->revisions()->sole()->requested_by)->toBe($this->partner->id);
+    });
+
+    it('never lets the Partner set a price, nor change products after processing', function () {
+        $this->actingAs($this->partner)->post(route('store-orders.store'), partnerOrderTestBody())->assertSessionHasNoErrors();
+        $order = partnerOrderTestOrders()->sole();
+        $line = $order->items()->sole();
+
+        // A price sent alongside is ignored: the line keeps the storefront's price.
+        $this->actingAs($this->partner)->post(route('store-orders.lines', $order->public_id), [
+            'lines' => [['id' => $line->public_id, 'quantity' => 3, 'unit_price' => '1.00']],
+            'reason' => 'Trying to set my own price.',
+            'base_revision' => 0,
+            'idempotency_key' => (string) Str::uuid(),
+        ])->assertSessionHasNoErrors();
+        expect($order->refresh()->items()->where('quantity', 3)->sole()->unit_price->toDecimal())->toBe($line->unit_price->toDecimal());
+
+        // Confirmed, then into processing, the way an order really moves.
+        $order->refresh()->moveTo(OrderStatus::Confirmed, StatusChange::bySystem('Confirmed for the test.'), OrderStatusChangeSource::System);
+        $order->refresh()->moveTo(OrderStatus::Processing, StatusChange::bySystem('Processing for the test.'), OrderStatusChangeSource::System);
+
+        $this->actingAs($this->partner)->post(route('store-orders.lines', $order->public_id), [
+            'lines' => [['id' => $order->items()->sole()->public_id, 'quantity' => 1]],
+            'reason' => 'Too late, it is being packed.',
+            'base_revision' => 1,
+            'idempotency_key' => (string) Str::uuid(),
+        ])->assertSessionHasErrors('revision');
     });
 });
