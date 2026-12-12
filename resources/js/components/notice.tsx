@@ -1,10 +1,4 @@
-import {
-    AlertTriangle,
-    CheckCircle2,
-    Info,
-    XCircle,
-    type LucideIcon,
-} from 'lucide-react';
+import type { LucideIcon } from 'lucide-react';
 import type { ReactNode } from 'react';
 import { cn } from '@/lib/utils';
 
@@ -18,28 +12,22 @@ const toneSurfaces: Record<NoticeTone, string> = {
     neutral: 'bg-surface-subtle',
 };
 
-const toneMarks: Record<NoticeTone, string> = {
-    info: 'text-info',
-    success: 'text-success',
-    warning: 'text-warning',
-    danger: 'text-danger',
-    neutral: 'text-muted-foreground',
-};
-
-const toneIcons: Record<NoticeTone, LucideIcon> = {
-    info: Info,
-    success: CheckCircle2,
-    warning: AlertTriangle,
-    danger: XCircle,
-    neutral: Info,
+/** The tone's own edge: how a notice is marked, in place of an icon. */
+const toneEdges: Record<NoticeTone, string> = {
+    info: 'border-l-info',
+    success: 'border-l-success',
+    warning: 'border-l-warning',
+    danger: 'border-l-danger',
+    neutral: 'border-l-muted-foreground/40',
 };
 
 /**
  * Something the reader has to know before they carry on (§33.9, §33.10).
  *
  * A shortfall, a payment waiting on reconciliation, a round that was sent back.
- * Stated in words with a title and a mark beside them, never by tinting a figure
- * — the tint is only the second carrier of the meaning.
+ * Stated in words with a title, and marked by its tone's coloured edge — no
+ * icon (Banij's notices carry none). The tint is only the second carrier of
+ * the meaning.
  *
  * `inset` is for a notice sitting inside a card. It takes the tighter corner a
  * nested box should have; one on the page canvas matches the cards around it.
@@ -53,7 +41,6 @@ export default function Notice({
     title,
     children,
     action,
-    icon,
     inset = false,
     role = 'status',
     className,
@@ -63,28 +50,23 @@ export default function Notice({
     children?: ReactNode;
     /** Buttons or links that resolve what the notice describes. */
     action?: ReactNode;
+    /** Accepted for older callers and not drawn: notices carry no icon. */
     icon?: LucideIcon;
     inset?: boolean;
     role?: 'status' | 'alert' | 'note';
     className?: string;
 }) {
-    const Icon = icon ?? toneIcons[tone];
-
     return (
         <div
             role={role}
             className={cn(
-                'flex gap-3 border px-4 py-3.5',
+                'flex gap-3 border border-l-[3px] px-4 py-3',
                 inset ? 'rounded-lg' : 'rounded-xl',
                 toneSurfaces[tone],
+                toneEdges[tone],
                 className,
             )}
         >
-            <Icon
-                aria-hidden="true"
-                className={cn('mt-0.5 size-4 shrink-0', toneMarks[tone])}
-            />
-
             <div className="min-w-0 flex-1 text-sm">
                 {title && (
                     <p className="text-foreground font-medium">{title}</p>

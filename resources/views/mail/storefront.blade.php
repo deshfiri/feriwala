@@ -15,6 +15,10 @@
 --}}
 @php
     $color = $brand['color'];
+    // Text on the shop's colour: white, or dark on a light brand colour.
+    $onColor = $brand['on_color'] ?? '#ffffff';
+    // A figure in the brand colour only when it reads on white.
+    $accentText = $onColor === '#ffffff' ? $color : '#18181b';
     $tones = [
         'success' => ['#15803d', '#dcfce7'],
         'info' => ['#1d4ed8', '#dbeafe'],
@@ -52,11 +56,11 @@
                                 <img src="{{ $brand['logo_url'] }}" alt="{{ $brand['name'] }}" height="26" style="display:block; height:26px; max-width:150px; border:0;">
                             </span>
                         @else
-                            <span style="font-size:17px; font-weight:700; color:#ffffff;">{{ $brand['name'] }}</span>
+                            <span style="font-size:17px; font-weight:700; color:{{ $onColor }};">{{ $brand['name'] }}</span>
                         @endif
                     </td>
                     @if (! empty($summary['reference']))
-                        <td valign="middle" align="right" style="font-size:12px; color:#ffffff; opacity:.9; white-space:nowrap;">
+                        <td valign="middle" align="right" style="font-size:12px; color:{{ $onColor }}; opacity:.9; white-space:nowrap;">
                             {{ $t('order_number', ['reference' => $summary['reference']]) }}
                         </td>
                     @endif
@@ -98,7 +102,7 @@
     @isset($actionText)
         <tr>
             <td style="padding:8px 20px 14px;" align="left">
-                <a href="{{ $actionUrl }}" style="display:inline-block; padding:10px 20px; border-radius:8px; background:{{ $color }}; color:#ffffff; font-size:14px; font-weight:600; text-decoration:none;">{{ $actionText }}</a>
+                <a href="{{ $actionUrl }}" style="display:inline-block; padding:10px 20px; border-radius:8px; background:{{ $color }}; color:{{ $onColor }}; font-size:14px; font-weight:600; text-decoration:none;">{{ $actionText }}</a>
             </td>
         </tr>
     @endisset
@@ -136,7 +140,7 @@
                         <tr>
                             @if ($total['grand'])
                                 <td colspan="2" style="padding:9px 12px; font-size:14px; font-weight:700; color:#18181b; border-top:1px solid {{ $line }};">{{ $t('totals.'.$total['label']) }}</td>
-                                <td align="right" style="padding:9px 12px; font-size:15px; font-weight:700; color:{{ $color }}; white-space:nowrap; border-top:1px solid {{ $line }};">{{ $total['value'] }}</td>
+                                <td align="right" style="padding:9px 12px; font-size:15px; font-weight:700; color:{{ $accentText }}; white-space:nowrap; border-top:1px solid {{ $line }};">{{ $total['value'] }}</td>
                             @else
                                 <td colspan="2" style="padding:3px 12px; font-size:12px; color:{{ $muted }};">{{ $t('totals.'.$total['label']) }}</td>
                                 <td align="right" style="padding:3px 12px; font-size:12px; color:#3f3f46; white-space:nowrap;">{{ $total['value'] }}</td>
@@ -188,7 +192,7 @@
             @php($contact = array_filter([$brand['address'], $brand['phone'], $brand['email']]))
             @if ($contact) · {{ implode(' · ', $contact) }}@endif
             @if ($brand['home_url'])
-                <br><a href="{{ $brand['home_url'] }}" style="color:{{ $color }}; text-decoration:none; font-weight:600;">{{ $t('visit_shop') }}</a>
+                <br><a href="{{ $brand['home_url'] }}" style="color:{{ $accentText }}; text-decoration:none; font-weight:600;">{{ $t('visit_shop') }}</a>
             @endif
         </td>
     </tr>

@@ -1,6 +1,7 @@
 <?php
 
 use App\Domain\Catalog\Models\Brand;
+use App\Domain\Catalog\Models\ProductMedia;
 use App\Domain\Website\Enums\WebsiteProductStatus;
 use App\Domain\Website\Enums\WebsiteStatus;
 use App\Domain\Website\Enums\WebsiteSyncStatus;
@@ -167,6 +168,23 @@ it('searches only the products this website sells', function () {
         ->assertJsonPath('data.0.id', $this->product->public_id);
 
     $this->getJson(route('websites.coupons.products', [$this->website->public_id, 'q' => '%']))->assertJsonCount(0, 'data');
+});
+
+it('shows each product with its photo in the coupon\'s product search', function () {
+    ProductMedia::create([
+        'product_id' => $this->product->id,
+        'type' => 'image',
+        'disk' => 'public',
+        'path' => 'catalog/products/coupon-photo.png',
+        'mime_type' => 'image/png',
+        'size_bytes' => 100,
+        'position' => 1,
+    ]);
+
+    $this->getJson(route('websites.coupons.products', [$this->website->public_id, 'q' => 'rice']))
+        ->assertOk()
+        ->assertJsonPath('data.0.id', $this->product->public_id)
+        ->assertJsonPath('data.0.image', fn (?string $url) => $url !== null && str_contains($url, 'coupon-photo.png'));
 });
 
 it('keeps another account\'s website and coupons out of reach, and a closed shop unchanged', function () {

@@ -593,6 +593,7 @@ return [
             'starts' => 'from :date',
         ],
         'none_found' => 'Nothing found.',
+        'no_products_picked' => 'No products chosen yet. Search above and pick the products this coupon is for.',
         'no_categories' => 'Your website has no categories yet.',
         'no_brands' => 'Your website sells no branded products yet.',
         'remove_item' => 'Remove :name',

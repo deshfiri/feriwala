@@ -44,7 +44,13 @@ type Props = {
      * (§15, P5-1). Empty on the wholesale screen and for an account with no
      * website.
      */
-    websites?: { id: string; name: string; selected: boolean }[];
+    websites?: {
+        id: string;
+        name: string;
+        /** The shop's own logo; null without one. */
+        logo?: string | null;
+        selected: boolean;
+    }[];
     /** Whether this account has bought the product. */
     purchased?: boolean;
     /** Whether it can go on a website: any catalogue product, for every account type. */
@@ -653,19 +659,30 @@ function WebsitesCard({
                         data-test="product-website"
                     >
                         <div className="flex min-w-0 items-center gap-3">
-                            <span className="bg-muted text-muted-foreground flex size-9 shrink-0 items-center justify-center rounded-lg">
-                                <Store className="size-4" aria-hidden="true" />
-                            </span>
+                            {website.logo ? (
+                                <img
+                                    src={website.logo}
+                                    alt={website.name}
+                                    className="h-9 w-auto max-w-40 shrink-0 object-contain"
+                                    data-test="website-logo"
+                                />
+                            ) : (
+                                <span className="bg-muted text-muted-foreground flex size-9 shrink-0 items-center justify-center rounded-lg">
+                                    <Store
+                                        className="size-4"
+                                        aria-hidden="true"
+                                    />
+                                </span>
+                            )}
                             <div className="min-w-0 space-y-1">
-                                <div className="truncate text-sm font-semibold">
+                                <div
+                                    className={cn(
+                                        'truncate text-sm font-semibold',
+                                        website.logo && 'sr-only',
+                                    )}
+                                >
                                     {website.name}
                                 </div>
-                                {website.selected && (
-                                    <StatusPill
-                                        tone="success"
-                                        label={t('catalog.websites.already')}
-                                    />
-                                )}
                             </div>
                         </div>
 
@@ -692,8 +709,9 @@ function WebsitesCard({
                                     <div className="space-y-1">
                                         <Button
                                             type="submit"
-                                            size="sm"
+                                            className="bg-brand text-brand-foreground hover:bg-brand/90"
                                             disabled={processing}
+                                            data-test="add-to-website"
                                         >
                                             {processing && <Spinner />}
                                             {t('catalog.websites.add')}
@@ -840,6 +858,7 @@ function AddToCart({
                                     onClick={choose('0')}
                                     disabled={processing || unavailable}
                                     data-test="add-to-cart"
+                                    data-tall
                                 >
                                     {t('wholesale.cart.add')}
                                 </Button>
@@ -850,6 +869,7 @@ function AddToCart({
                                     onClick={choose('1')}
                                     disabled={processing || unavailable}
                                     data-test="order-now"
+                                    data-tall
                                 >
                                     {processing && <Spinner />}
                                     {t('wholesale.order.now')}

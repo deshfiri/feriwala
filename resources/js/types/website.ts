@@ -319,7 +319,13 @@ export type WebsiteContactMessageRow = {
 };
 
 /** Something a coupon can be limited to: a product, a category or a brand. */
-export type CouponChoice = { id: string; name: string; sku?: string };
+export type CouponChoice = {
+    id: string;
+    name: string;
+    sku?: string;
+    /** The product's first photo; null without one. */
+    image?: string | null;
+};
 
 export type WebsiteCouponScope = 'all' | 'categories' | 'products' | 'brands';
 

@@ -142,7 +142,12 @@ class SendWebsiteOrderNotification implements ShouldQueue
             ])->all()),
             'totals' => $totals,
             'address' => PartnerOrderQuickView::addressLines($order->shipping_address),
-            'payment' => $order->isCashOnDelivery() ? 'cod' : 'online',
+            // "Paid online" only once it is: a payment request says it is still to pay.
+            'payment' => match (true) {
+                $order->isCashOnDelivery() => 'cod',
+                $order->payment?->status->isSettled() ?? false => 'online',
+                default => 'online_due',
+            },
         ];
     }
 }

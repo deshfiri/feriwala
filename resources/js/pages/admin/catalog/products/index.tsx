@@ -517,6 +517,8 @@ export default function AdminProducts({
                         </div>
                     )}
                     viewStorageKey="admin-products"
+                    // Five to a row on a desktop screen, fewer as it narrows.
+                    tileGridClassName="grid-cols-2 gap-4 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5"
                     renderTile={(row) => (
                         <>
                             <Link

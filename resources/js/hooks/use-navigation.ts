@@ -54,6 +54,7 @@ import {
     ShoppingBag,
     SlidersHorizontal,
     Split,
+    Factory,
     Store,
     TicketPercent,
     Tag,
@@ -1003,7 +1004,7 @@ export function useNavigation(): {
                           {
                               title: t('nav.sections.supplier_management'),
                               href: supplierChildren[0].href,
-                              icon: Store,
+                              icon: Factory,
                               items: supplierChildren,
                           },
                       ]
@@ -1260,7 +1261,7 @@ export function useNavigation(): {
                 supplierPagesFor(set, permissions).map((tab) => ({
                     title: t(`nav.supplier_tabs.${tab.key}`),
                     href: tab.href,
-                    icon: Store,
+                    icon: Factory,
                 })),
             ),
         },

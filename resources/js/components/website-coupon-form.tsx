@@ -1,11 +1,12 @@
 import { useForm } from '@inertiajs/react';
-import { Box, Clock, Search, Tag, X } from 'lucide-react';
+import { Box, Clock, Search, Tag, Trash2 } from 'lucide-react';
 import type { LucideIcon } from 'lucide-react';
 import { useEffect, useId, useState } from 'react';
 import type { FormEvent, ReactNode } from 'react';
 import FormField from '@/components/forms/form-field';
 import NativeSelect from '@/components/forms/native-select';
 import InputError from '@/components/input-error';
+import SectionCard from '@/components/section-card';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Spinner } from '@/components/ui/spinner';
@@ -446,7 +447,7 @@ export default function WebsiteCouponForm({
     );
 }
 
-/** One card of the form, with its icon and title, as DF Commerce groups them. */
+/** One panel of the form: Banij's own panel, with its icon beside the title. */
 function Section({
     icon: Icon,
     title,
@@ -459,22 +460,18 @@ function Section({
     children: ReactNode;
 }) {
     return (
-        <section className="bg-card overflow-hidden rounded-xl border">
-            <header className="flex items-start gap-3 border-b px-5 py-4">
-                <span className="bg-primary/10 text-primary grid size-8 shrink-0 place-items-center rounded-lg">
+        <SectionCard
+            title={title}
+            description={description}
+            contentClassName="space-y-4"
+            leading={
+                <span className="bg-brand-subtle text-brand grid size-9 shrink-0 place-items-center rounded-lg">
                     <Icon aria-hidden="true" className="size-4" />
                 </span>
-                <div>
-                    <h2 className="text-sm leading-8 font-semibold">{title}</h2>
-                    {description && (
-                        <p className="text-muted-foreground text-xs">
-                            {description}
-                        </p>
-                    )}
-                </div>
-            </header>
-            <div className="space-y-4 p-5">{children}</div>
-        </section>
+            }
+        >
+            {children}
+        </SectionCard>
     );
 }
 
@@ -488,9 +485,10 @@ function Check({
     onChange: (checked: boolean) => void;
 }) {
     return (
-        <label className="flex items-center gap-2 text-sm">
+        <label className="hover:bg-muted/60 flex cursor-pointer items-center gap-2.5 rounded-md px-2 py-1.5 text-sm">
             <input
                 type="checkbox"
+                className="accent-brand size-4"
                 checked={checked}
                 onChange={(event) => onChange(event.target.checked)}
             />
@@ -516,8 +514,8 @@ function CheckList({
 
     return (
         <fieldset>
-            <legend className="mb-1 text-xs font-medium">{title}</legend>
-            <div className="border-border grid max-h-48 gap-1.5 overflow-y-auto rounded-lg border p-3 sm:grid-cols-2">
+            <legend className="mb-1.5 text-sm font-medium">{title}</legend>
+            <div className="border-border grid max-h-56 gap-0.5 overflow-y-auto rounded-lg border p-2 sm:grid-cols-2">
                 {options.map((option) => (
                     <Check
                         key={option.id}
@@ -537,7 +535,42 @@ function CheckList({
     );
 }
 
-/** Search the website's own products, and keep the chosen ones as chips. */
+/** A product's photo, contained in a square tile; its first letter without one. */
+function Thumb({
+    item,
+    size = 'size-10',
+}: {
+    item: CouponChoice;
+    size?: string;
+}) {
+    return item.image ? (
+        <img
+            src={item.image}
+            alt=""
+            loading="lazy"
+            className={cn(
+                'bg-muted shrink-0 rounded-md border object-cover',
+                size,
+            )}
+        />
+    ) : (
+        <span
+            aria-hidden="true"
+            className={cn(
+                'bg-muted text-muted-foreground grid shrink-0 place-items-center rounded-md border text-sm font-semibold uppercase',
+                size,
+            )}
+        >
+            {item.name.trim().charAt(0) || '·'}
+        </span>
+    );
+}
+
+/**
+ * Search the website's own products and keep the chosen ones in a list, the
+ * way the New order page picks products: a search with photos, and each pick
+ * as a row that can be taken off again.
+ */
 function ProductPicker({
     websiteId,
     picked,
@@ -551,9 +584,12 @@ function ProductPicker({
     const inputId = useId();
     const [term, setTerm] = useState('');
     const [results, setResults] = useState<CouponChoice[] | null>(null);
+    const [active, setActive] = useState(0);
 
     useEffect(() => {
         if (term.trim() === '') {
+            setResults(null);
+
             return;
         }
 
@@ -575,6 +611,7 @@ function ProductPicker({
 
                 if (!stale) {
                     setResults(body.data ?? []);
+                    setActive(0);
                 }
             } catch {
                 if (!stale) {
@@ -590,76 +627,132 @@ function ProductPicker({
     }, [term, websiteId]);
 
     const shown =
-        term.trim() === '' || results === null
+        results === null
             ? null
             : results.filter(
                   (item) => !picked.some((chosen) => chosen.id === item.id),
               );
 
+    const choose = (item: CouponChoice) => {
+        onChange([...picked, item]);
+        setTerm('');
+        setResults(null);
+    };
+
     return (
-        <div className="space-y-2">
-            <label htmlFor={inputId} className="sr-only">
-                {t('website.coupons.field.search')}
-            </label>
+        <div className="space-y-3">
             <div className="relative">
+                <label htmlFor={inputId} className="sr-only">
+                    {t('website.coupons.field.search')}
+                </label>
                 <Search
                     aria-hidden="true"
-                    className="text-muted-foreground absolute top-2.5 left-3 size-4"
+                    className="text-muted-foreground pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2"
                 />
                 <Input
                     id={inputId}
-                    className="pl-9"
+                    className="h-10 pl-9"
                     value={term}
                     placeholder={t('website.coupons.field.search')}
                     autoComplete="off"
                     onChange={(event) => setTerm(event.target.value)}
                     onKeyDown={(event) => {
-                        // Enter searches; it must not save the coupon.
-                        if (event.key === 'Enter') {
+                        if (event.key === 'ArrowDown' && shown) {
                             event.preventDefault();
+                            setActive((index) =>
+                                Math.min(index + 1, shown.length - 1),
+                            );
+                        } else if (event.key === 'ArrowUp') {
+                            event.preventDefault();
+                            setActive((index) => Math.max(index - 1, 0));
+                        } else if (event.key === 'Enter') {
+                            // Enter picks; it must never save the coupon.
+                            event.preventDefault();
+
+                            if (shown && shown[active]) {
+                                choose(shown[active]);
+                            }
+                        } else if (event.key === 'Escape') {
+                            setTerm('');
                         }
                     }}
+                    data-test="coupon-product-search"
                 />
+
+                {shown !== null && (
+                    <ul
+                        role="listbox"
+                        className="bg-popover text-popover-foreground absolute top-full z-50 mt-1 max-h-72 w-full overflow-y-auto rounded-lg border p-1 shadow-md"
+                    >
+                        {shown.length === 0 && (
+                            <li className="text-muted-foreground px-3 py-2 text-sm">
+                                {t('website.coupons.none_found')}
+                            </li>
+                        )}
+                        {shown.map((item, index) => (
+                            <li
+                                key={item.id}
+                                role="option"
+                                aria-selected={index === active}
+                            >
+                                <button
+                                    type="button"
+                                    className={cn(
+                                        'flex w-full items-center gap-3 rounded-md px-2 py-1.5 text-left',
+                                        index === active
+                                            ? 'bg-accent'
+                                            : 'hover:bg-muted',
+                                    )}
+                                    onMouseEnter={() => setActive(index)}
+                                    onClick={() => choose(item)}
+                                >
+                                    <Thumb item={item} />
+                                    <span className="min-w-0 flex-1">
+                                        <span className="block truncate text-sm font-medium">
+                                            {item.name}
+                                        </span>
+                                        {item.sku && (
+                                            <span className="text-muted-foreground block truncate font-mono text-xs">
+                                                {item.sku}
+                                            </span>
+                                        )}
+                                    </span>
+                                </button>
+                            </li>
+                        ))}
+                    </ul>
+                )}
             </div>
 
-            {shown !== null && (
-                <ul className="border-border max-h-48 overflow-y-auto rounded-lg border">
-                    {shown.length === 0 && (
-                        <li className="text-muted-foreground px-3 py-2 text-sm">
-                            {t('website.coupons.none_found')}
-                        </li>
-                    )}
-                    {shown.map((item) => (
-                        <li key={item.id}>
-                            <button
-                                type="button"
-                                className="hover:bg-muted w-full px-3 py-2 text-left text-sm"
-                                onClick={() => {
-                                    onChange([...picked, item]);
-                                    setTerm('');
-                                }}
-                            >
-                                {item.name}{' '}
-                                <span className="text-muted-foreground text-xs">
-                                    {item.sku}
-                                </span>
-                            </button>
-                        </li>
-                    ))}
-                </ul>
-            )}
-
-            {picked.length > 0 && (
-                <ul className="flex flex-wrap gap-2">
+            {picked.length === 0 ? (
+                <p className="text-muted-foreground bg-surface-subtle rounded-lg border border-dashed px-4 py-5 text-center text-sm">
+                    {t('website.coupons.no_products_picked')}
+                </p>
+            ) : (
+                <ul
+                    className="divide-y rounded-lg border"
+                    data-test="coupon-products"
+                >
                     {picked.map((item) => (
                         <li
                             key={item.id}
-                            className="bg-muted flex items-center gap-1 rounded-full py-1 pr-1 pl-3 text-xs"
+                            className="flex items-center gap-3 px-3 py-2.5"
                         >
-                            {item.name}
-                            <button
+                            <Thumb item={item} size="size-11" />
+                            <div className="min-w-0 flex-1">
+                                <p className="truncate text-sm font-medium">
+                                    {item.name}
+                                </p>
+                                {item.sku && (
+                                    <p className="text-muted-foreground truncate font-mono text-xs">
+                                        {item.sku}
+                                    </p>
+                                )}
+                            </div>
+                            <Button
                                 type="button"
-                                className="hover:bg-background rounded-full p-1"
+                                variant="ghost"
+                                size="icon"
                                 aria-label={t('website.coupons.remove_item', {
                                     name: item.name,
                                 })}
@@ -671,8 +764,8 @@ function ProductPicker({
                                     )
                                 }
                             >
-                                <X aria-hidden="true" className="size-3" />
-                            </button>
+                                <Trash2 aria-hidden="true" />
+                            </Button>
                         </li>
                     ))}
                 </ul>

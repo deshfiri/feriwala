@@ -37,6 +37,7 @@
         }
 
         .mark {
+            position: relative;
             display: flex;
             align-items: center;
             justify-content: center;
@@ -90,9 +91,58 @@
             background: var(--brand);
         }
 
+        /* A soft ring around the mark, for the pulse below. */
+        .mark::after {
+            content: '';
+            position: absolute;
+            inset: 0;
+            border-radius: 9999px;
+            border: 2px solid var(--brand);
+            opacity: 0;
+        }
+
         @media (prefers-reduced-motion: no-preference) {
             .status::before {
                 animation: pulse 1.6s ease-in-out infinite;
+            }
+
+            /* The spanner turning as if it were tightening a bolt, and a ring breathing out. */
+            .mark svg {
+                transform-origin: 70% 30%;
+                animation: tighten 2.4s ease-in-out infinite;
+            }
+
+            .mark::after {
+                animation: ring 2.4s ease-out infinite;
+            }
+
+            @keyframes tighten {
+                0%, 100% {
+                    transform: rotate(0deg);
+                }
+                20% {
+                    transform: rotate(-24deg);
+                }
+                40% {
+                    transform: rotate(8deg);
+                }
+                55% {
+                    transform: rotate(-12deg);
+                }
+                70% {
+                    transform: rotate(0deg);
+                }
+            }
+
+            @keyframes ring {
+                0% {
+                    transform: scale(1);
+                    opacity: 0.45;
+                }
+                100% {
+                    transform: scale(1.45);
+                    opacity: 0;
+                }
             }
 
             @keyframes pulse {
