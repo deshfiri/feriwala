@@ -32,7 +32,9 @@ class CompressUploadedImages
     {
         $files = $request->files->all();
 
-        if ($files === []) {
+        // A live KYC selfie is kept exactly as the camera took it: it is
+        // evidence, and its recorded frame size describes those very pixels.
+        if ($files === [] || $request->boolean('captured_live')) {
             return $next($request);
         }
 
