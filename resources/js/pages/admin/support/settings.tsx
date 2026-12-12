@@ -1,5 +1,5 @@
 import { Form, Head, router } from '@inertiajs/react';
-import { Mail, MessageSquareText, PenLine } from 'lucide-react';
+import { Mail, MessageSquareText, PenLine, Shuffle } from 'lucide-react';
 import { useState } from 'react';
 import InputError from '@/components/input-error';
 import NativeSelect from '@/components/forms/native-select';
@@ -9,6 +9,7 @@ import PageHeader from '@/components/page-header';
 import SectionCard from '@/components/section-card';
 import StatusPill from '@/components/status-pill';
 import MemberPicker from '@/components/support/member-picker';
+import { PersonAvatar } from '@/components/support/support-ui';
 import SignatureForm, {
     SignaturePreview,
 } from '@/components/support/signature-form';
@@ -56,6 +57,7 @@ type Props = {
     departments: Department[];
     categories: Category[];
     agents: SupportOption[];
+    assignment: { automatic: boolean };
     relatedKinds: string[];
     partner_notifications: {
         sms: boolean;
@@ -78,6 +80,7 @@ export default function SupportSettings({
     departments,
     categories,
     agents,
+    assignment,
     relatedKinds,
     partner_notifications: notifications,
     signatures,
@@ -110,6 +113,11 @@ export default function SupportSettings({
                         href: supportIndex(),
                         label: t('support.back_queue'),
                     }}
+                />
+
+                <AutomaticAssignment
+                    automatic={assignment.automatic}
+                    agents={agents}
                 />
 
                 <SectionCard
@@ -563,3 +571,133 @@ export default function SupportSettings({
 SupportSettings.layout = {
     breadcrumbs: [{ title: 'nav.support_tickets', href: supportIndex() }],
 };
+
+/**
+ * New tickets straight to the least busy agent, and which agents are taking
+ * them. Each switch saves at once; an agent switched off (on leave, off shift)
+ * keeps their tickets but gets no new ones.
+ */
+function AutomaticAssignment({
+    automatic,
+    agents,
+}: {
+    automatic: boolean;
+    agents: SupportOption[];
+}) {
+    const { t } = useTranslation();
+    const [saving, setSaving] = useState<string | null>(null);
+    const answering = agents.filter(
+        (agent) => agent.answers !== false && agent.pool,
+    );
+    // Everyone not away stays "taking", including people outside this list.
+    const taking = agents
+        .filter((agent) => !agent.away)
+        .map((agent) => agent.value);
+
+    const save = (
+        key: string,
+        next: { automatic: boolean; taking: string[] },
+    ) => {
+        setSaving(key);
+        router.put(SupportSettingsController.updateAssignment.url(), next, {
+            preserveScroll: true,
+            onFinish: () => setSaving(null),
+        });
+    };
+
+    return (
+        <SectionCard
+            title={t('support.assignment.settings_title')}
+            description={t('support.assignment.settings_help')}
+        >
+            <div className="grid gap-4">
+                <div className="flex items-start gap-4 rounded-lg border p-4">
+                    <span className="bg-brand/10 text-brand mt-0.5 rounded-md p-2">
+                        <Shuffle className="size-4" aria-hidden />
+                    </span>
+                    <div className="grid flex-1 gap-1">
+                        <p className="text-sm font-medium">
+                            {t('support.assignment.automatic')}
+                        </p>
+                        <p className="text-muted-foreground text-xs">
+                            {t('support.assignment.automatic_help')}
+                        </p>
+                    </div>
+                    <ToggleSwitch
+                        checked={automatic}
+                        onCheckedChange={(checked) =>
+                            save('automatic', { automatic: checked, taking })
+                        }
+                        label={t('support.assignment.automatic')}
+                        busy={saving === 'automatic'}
+                    />
+                </div>
+
+                {answering.length === 0 ? (
+                    <p className="text-muted-foreground text-sm">
+                        {t('support.assignment.no_agents')}
+                    </p>
+                ) : (
+                    <ul
+                        className={
+                            automatic
+                                ? 'divide-y rounded-lg border'
+                                : 'divide-y rounded-lg border opacity-60'
+                        }
+                    >
+                        {answering.map((agent) => (
+                            <li
+                                key={agent.value}
+                                className="flex items-center gap-3 px-4 py-3"
+                            >
+                                <PersonAvatar name={agent.label} staff />
+                                <div className="grid min-w-0 flex-1">
+                                    <span className="truncate text-sm font-medium">
+                                        {agent.label}
+                                    </span>
+                                    <span className="text-muted-foreground truncate text-xs">
+                                        {[
+                                            agent.note,
+                                            t('support.assignment.open_count', {
+                                                count: String(agent.load ?? 0),
+                                            }),
+                                        ]
+                                            .filter(Boolean)
+                                            .join(' · ')}
+                                    </span>
+                                </div>
+                                <StatusPill
+                                    tone={agent.away ? 'neutral' : 'success'}
+                                    label={
+                                        agent.away
+                                            ? t('support.assignment.away')
+                                            : t('support.assignment.taking')
+                                    }
+                                />
+                                <ToggleSwitch
+                                    checked={!agent.away}
+                                    disabled={!automatic}
+                                    onCheckedChange={(checked) =>
+                                        save(agent.value, {
+                                            automatic,
+                                            taking: checked
+                                                ? [...taking, agent.value]
+                                                : taking.filter(
+                                                      (id) =>
+                                                          id !== agent.value,
+                                                  ),
+                                        })
+                                    }
+                                    label={t('support.assignment.taking_for', {
+                                        name: agent.label,
+                                    })}
+                                    busy={saving === agent.value}
+                                />
+                            </li>
+                        ))}
+                    </ul>
+                )}
+            </div>
+        </SectionCard>
+    );
+}

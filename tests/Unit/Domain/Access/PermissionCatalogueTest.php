@@ -28,9 +28,10 @@ describe('the specification', function () {
         expect(PermissionAction::cases())->toHaveCount(47);
     });
 
-    it('defines exactly the twenty-one administrative roles in §32.1', function () {
-        // Twenty from the specification, and Supplier Manager added by D25.
-        expect(PlatformRole::cases())->toHaveCount(21);
+    it('defines exactly the twenty-two administrative roles', function () {
+        // Twenty from the specification (§32.1), Supplier Manager added by D25,
+        // and Customer Support for answering partner tickets.
+        expect(PlatformRole::cases())->toHaveCount(22);
     });
 
     it('gives every role a label', function () {

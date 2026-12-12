@@ -133,7 +133,7 @@ return [
     ],
 
     'commissions' => [
-        'title' => 'Partner Network commissions',
+        'title' => 'Partner Network',
         'description' => 'Every commission the multi-level Partner Network programme calculated, from the qualifying event to each beneficiary.',
         'search' => 'Account name or identifier',
         'all_statuses' => 'Every status',

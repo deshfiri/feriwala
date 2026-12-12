@@ -4,9 +4,13 @@ import DataTable from '@/components/data-table/data-table';
 import NativeSelect from '@/components/forms/native-select';
 import PageContainer from '@/components/page-container';
 import PageHeader from '@/components/page-header';
-import StatCard, { StatCardGrid } from '@/components/stat-card';
 import EmptyState from '@/components/states/empty-state';
 import StatusPill from '@/components/status-pill';
+import {
+    PersonAvatar,
+    TicketStatCards,
+    useAgo,
+} from '@/components/support/support-ui';
 import { Button } from '@/components/ui/button';
 import { useTableQuery } from '@/hooks/use-table-query';
 import { useTranslation } from '@/hooks/use-translation';
@@ -33,6 +37,7 @@ export default function SupportIndex({
     statuses,
 }: Props) {
     const { t, locale } = useTranslation();
+    const ago = useAgo();
     const { setFilter } = useTableQuery({ only: ['tickets', 'filters'] });
     const filtered = Boolean(filters.search || filters.status);
 
@@ -54,17 +59,12 @@ export default function SupportIndex({
                         )}
                         <span className="truncate">{row.subject}</span>
                     </Link>
-                    <div className="text-muted-foreground font-mono text-xs">
-                        {row.reference}
+                    <div className="text-muted-foreground text-xs">
+                        <span className="font-mono">{row.reference}</span> ·{' '}
+                        {row.category}
                     </div>
                 </div>
             ),
-        },
-        {
-            key: 'category',
-            header: t('support.columns.category'),
-            priority: 'secondary',
-            cell: (row) => <span className="text-sm">{row.category}</span>,
         },
         {
             key: 'status',
@@ -77,11 +77,17 @@ export default function SupportIndex({
             key: 'assignee',
             header: t('support.columns.agent'),
             priority: 'secondary',
-            cell: (row) => (
-                <span className="text-sm">
-                    {row.assignee ?? t('support.not_assigned_yet')}
-                </span>
-            ),
+            cell: (row) =>
+                row.assignee ? (
+                    <div className="flex min-w-0 items-center gap-2">
+                        <PersonAvatar name={row.assignee} staff size="sm" />
+                        <span className="truncate text-sm">{row.assignee}</span>
+                    </div>
+                ) : (
+                    <span className="text-muted-foreground text-sm">
+                        {t('support.not_assigned_yet')}
+                    </span>
+                ),
         },
         {
             key: 'created',
@@ -97,11 +103,14 @@ export default function SupportIndex({
             key: 'activity',
             header: t('support.columns.last_reply'),
             cell: (row) => (
-                <span className="text-sm whitespace-nowrap">
-                    {new Date(row.last_activity_at).toLocaleString(locale, {
-                        dateStyle: 'medium',
-                        timeStyle: 'short',
-                    })}
+                <span
+                    className="text-sm whitespace-nowrap"
+                    title={new Date(row.last_activity_at).toLocaleString(
+                        locale,
+                        { dateStyle: 'medium', timeStyle: 'short' },
+                    )}
+                >
+                    {ago(row.last_activity_at)}
                 </span>
             ),
         },
@@ -125,30 +134,21 @@ export default function SupportIndex({
                     }
                 />
 
-                <StatCardGrid>
-                    {statuses.map((status) => (
-                        <button
-                            key={status.value}
-                            type="button"
-                            onClick={() =>
-                                setFilter(
-                                    'status',
-                                    filters.status === status.value
-                                        ? undefined
-                                        : status.value,
-                                )
-                            }
-                            className="text-left"
-                            aria-pressed={filters.status === status.value}
-                        >
-                            <StatCard
-                                size="compact"
-                                label={status.label}
-                                value={String(counts[status.value] ?? 0)}
-                            />
-                        </button>
-                    ))}
-                </StatCardGrid>
+                <TicketStatCards
+                    items={statuses.map((status) => ({
+                        key: status.value,
+                        label: status.label,
+                        count: counts[status.value] ?? 0,
+                        active: filters.status === status.value,
+                        onSelect: () =>
+                            setFilter(
+                                'status',
+                                filters.status === status.value
+                                    ? undefined
+                                    : status.value,
+                            ),
+                    }))}
+                />
 
                 <DataTable
                     columns={columns}

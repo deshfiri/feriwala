@@ -96,7 +96,7 @@ return [
     'storefront_policies' => 'Storefront policies',
     'marketing_tracking' => 'Marketing & tracking',
     'referral_settings' => 'Partner Network settings',
-    'referral_commissions' => 'Partner Network commissions',
+    'referral_commissions' => 'Partner Network',
     'referral_chains' => 'Partner Network chains',
     'referrals' => 'Partner Network',
     'accounts' => 'Accounts',

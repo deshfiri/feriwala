@@ -264,16 +264,16 @@ export default function ErrorDialogHost() {
                     className="gap-0 overflow-hidden p-0 sm:max-w-md"
                     data-error-kind={error.kind}
                 >
-                    <DialogHeader className="items-center gap-3 px-6 pt-7 pb-4 text-center sm:text-center">
+                    <DialogHeader className="gap-1.5 px-6 pt-6 text-left sm:text-left">
                         <span
                             className={cn(
-                                'flex size-12 items-center justify-center rounded-2xl',
+                                'mb-2.5 flex size-10 items-center justify-center rounded-lg',
                                 error.tone === 'server'
                                     ? 'bg-destructive/10 text-destructive'
                                     : 'bg-brand/10 text-brand',
                             )}
                         >
-                            <Icon className="size-6" aria-hidden="true" />
+                            <Icon className="size-5" aria-hidden="true" />
                         </span>
                         <DialogTitle className="text-lg leading-snug">
                             {error.title}
@@ -283,9 +283,9 @@ export default function ErrorDialogHost() {
                         </DialogDescription>
                     </DialogHeader>
 
-                    <div className="px-6 pb-5">
-                        <div className="bg-muted/60 rounded-xl px-4 py-3 text-left text-sm">
-                            <p className="text-brand mb-0.5 text-xs font-semibold tracking-wide uppercase">
+                    <div className="px-6 pt-5 pb-6">
+                        <div className="border-t pt-5 text-left text-sm">
+                            <p className="text-foreground mb-1 font-semibold">
                                 {words.solution}
                             </p>
                             <p className="text-foreground leading-relaxed">
@@ -294,7 +294,7 @@ export default function ErrorDialogHost() {
                         </div>
 
                         {error.reference && (
-                            <div className="text-muted-foreground mt-3 flex items-center justify-between gap-2 rounded-lg border border-dashed px-3 py-2 text-xs">
+                            <div className="text-muted-foreground mt-4 flex items-center justify-between gap-2 text-xs">
                                 <span>
                                     {words.reference}:{' '}
                                     <code className="text-foreground font-mono font-semibold select-all">
@@ -319,7 +319,7 @@ export default function ErrorDialogHost() {
                         )}
                     </div>
 
-                    <DialogFooter className="bg-muted/30 flex-col-reverse gap-2 border-t px-6 py-4 sm:flex-row sm:justify-end">
+                    <DialogFooter className="flex-col-reverse gap-2 border-t px-6 py-4 sm:flex-row sm:justify-end">
                         {error.support && (
                             <Button
                                 type="button"

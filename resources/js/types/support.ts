@@ -5,6 +5,12 @@ export type SupportOption = {
     label: string;
     note?: string | null;
     email?: string;
+    /** Agents: open tickets they hold, whether they answer tickets, whether they are away. */
+    load?: number;
+    answers?: boolean;
+    away?: boolean;
+    /** Automatic assignment can give them a ticket: a department member or Customer Support. */
+    pool?: boolean;
 };
 
 export type SupportTicketRow = {

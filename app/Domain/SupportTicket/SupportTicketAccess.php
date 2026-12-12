@@ -16,7 +16,7 @@ use Illuminate\Support\Facades\DB;
  * A partner reaches a ticket only through their own business account and only
  * with `support:manage`. Staff need `support.view` and reach a ticket in one
  * of their departments or assigned to them; `support.assign` (supervisors)
- * reaches every ticket. A business identity never gets the staff side, even
+ * reaches every ticket. An agent may hand on their own tickets. A business identity never gets the staff side, even
  * if it was handed a platform permission.
  */
 class SupportTicketAccess
@@ -73,6 +73,21 @@ class SupportTicketAccess
     public function staffMayAssign(User $user, SupportTicket $ticket): bool
     {
         return $this->staffSees($user, $ticket) && $user->can('support.assign');
+    }
+
+    /**
+     * Handing a ticket on to a colleague or another department. A supervisor
+     * routes any ticket; an agent who answers tickets hands on one that is
+     * theirs, or takes or hands on one still unclaimed in their queue.
+     */
+    public function staffMayTransfer(User $user, SupportTicket $ticket): bool
+    {
+        if ($this->staffMayAssign($user, $ticket)) {
+            return true;
+        }
+
+        return $this->staffMayReply($user, $ticket)
+            && ($ticket->assigned_to === null || $ticket->assigned_to === $user->id);
     }
 
     /**

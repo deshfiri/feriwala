@@ -8,6 +8,7 @@ use App\Domain\Access\Enums\PermissionModule;
 use App\Domain\Access\Exceptions\SensitiveActionRefused;
 use App\Domain\Access\PermissionCatalogue;
 use App\Domain\Access\SensitiveActionGuard;
+use App\Domain\Account\AccountTypeRules;
 use App\Domain\Account\Models\BusinessAccount;
 use App\Domain\Audit\Actions\RecordAuditLog;
 use App\Domain\Audit\Data\AuditEntry;
@@ -130,6 +131,7 @@ class AmendOrder
         protected StorefrontProfitCalculator $calculator,
         protected SensitiveActionGuard $guard,
         protected StockLedger $ledger,
+        protected AccountTypeRules $accountTypes,
     ) {}
 
     /**
@@ -278,8 +280,26 @@ class AmendOrder
             'applied_at' => $now,
         ]);
 
+        // A Conditional account's wallet must still cover the order once changed (D67).
+        $coverBefore = $plan === null ? null : $this->accountTypes->walletCoverForItems(
+            $locked->items()->with(['stockReservation', 'product', 'variant'])->get(),
+            $locked->delivery,
+        );
+
         if ($plan !== null && $lineChanges !== []) {
             $this->replaceLines($locked, $revision, $plan['entries'], $plan['website']);
+        }
+
+        if ($plan !== null && $coverBefore !== null) {
+            $this->accountTypes->assertCanAmend(
+                $locked->businessAccount,
+                $locked,
+                $coverBefore,
+                $this->accountTypes->walletCoverForItems(
+                    $locked->items()->with(['stockReservation', 'product', 'variant'])->get(),
+                    $plan['quote']->delivery,
+                ),
+            );
         }
 
         if ($consequence !== RevisionPaymentConsequence::None && $plan !== null) {

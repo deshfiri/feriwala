@@ -7,6 +7,7 @@ use App\Domain\Account\Models\BusinessAccount;
 use App\Domain\Payout\Enums\PayoutMethodStatus;
 use App\Domain\Payout\Enums\PayoutOwnerType;
 use App\Domain\Payout\Models\PayoutMethod;
+use App\Domain\Payout\Queries\PayoutMethodsPanel;
 use App\Domain\Wallet\Models\Wallet;
 use App\Domain\Withdrawal\AccountWithdrawalLimits;
 use App\Domain\Withdrawal\Actions\RequestAccountWithdrawal;
@@ -15,6 +16,7 @@ use App\Domain\Withdrawal\Exceptions\AccountWithdrawalRefused;
 use App\Domain\Withdrawal\Models\AccountWithdrawal;
 use App\Http\Controllers\Controller;
 use App\Http\Controllers\Supplier\WithdrawalController;
+use App\Models\User;
 use App\Support\Money\Currency;
 use App\Support\Money\DecimalAmount;
 use App\Support\Money\Rules\DecimalAmountRule;
@@ -55,8 +57,12 @@ class AccountWithdrawalController extends Controller
             ->withQueryString()
             ->through(fn (AccountWithdrawal $withdrawal) => $this->row($withdrawal));
 
+        $user = $request->user();
+
         return Inertia::render('erp/withdrawals/index', [
             'withdrawals' => $withdrawals,
+            // The payout methods live on this page too: add one, then withdraw to it.
+            'payout' => app(PayoutMethodsPanel::class)->for($account->id, $user instanceof User ? $user : null),
             'statuses' => array_map(
                 fn (AccountWithdrawalStatus $case) => ['value' => $case->value, 'label' => $case->label()],
                 AccountWithdrawalStatus::cases(),

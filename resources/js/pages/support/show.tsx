@@ -12,6 +12,7 @@ import PageHeader from '@/components/page-header';
 import SectionCard from '@/components/section-card';
 import StatusPill from '@/components/status-pill';
 import ReplyForm from '@/components/support/reply-form';
+import { PersonAvatar } from '@/components/support/support-ui';
 import TicketConversation from '@/components/support/ticket-conversation';
 import { Button } from '@/components/ui/button';
 import { Spinner } from '@/components/ui/spinner';
@@ -55,7 +56,7 @@ export default function SupportShow({
         <>
             <Head title={`${ticket.reference} · ${ticket.subject}`} />
 
-            <PageContainer width="narrow">
+            <PageContainer>
                 <PageHeader
                     title={ticket.subject}
                     back={{ href: index(), label: t('support.back') }}
@@ -113,94 +114,145 @@ export default function SupportShow({
                     }
                 />
 
-                <SectionCard title={t('support.details')}>
-                    <DetailList columns={2}>
-                        <DetailItem label={t('support.fields.category')}>
-                            {ticket.category}
-                        </DetailItem>
-                        <DetailItem label={t('support.columns.agent')}>
-                            {ticket.assignee ?? t('support.not_assigned_yet')}
-                        </DetailItem>
-                        {ticket.website && (
-                            <DetailItem label={t('support.fields.website')}>
-                                {ticket.website}
-                            </DetailItem>
-                        )}
-                        {ticket.related && (
-                            <DetailItem
-                                label={t(
-                                    `support.related.${ticket.related.kind}`,
-                                )}
+                <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_20rem] xl:grid-cols-[minmax(0,1fr)_22rem]">
+                    <div className="grid min-w-0 content-start gap-6">
+                        {ticket.resolution_summary && ticket.resolved_at && (
+                            <Notice
+                                tone="success"
+                                title={t('support.resolution')}
                             >
-                                {ticket.related.label}
-                            </DetailItem>
+                                <p className="whitespace-pre-wrap">
+                                    {ticket.resolution_summary}
+                                </p>
+                            </Notice>
                         )}
-                        <DetailItem label={t('support.columns.created')}>
-                            {new Date(ticket.created_at).toLocaleString(
-                                locale,
-                                {
-                                    dateStyle: 'medium',
-                                    timeStyle: 'short',
-                                },
+
+                        {ticket.status === 'awaiting_reply' && (
+                            <Notice tone="warning">
+                                {t('support.awaiting_reply_notice')}
+                            </Notice>
+                        )}
+
+                        <SectionCard
+                            title={t('support.conversation')}
+                            description={t('support.message_count', {
+                                count: String(messages.length),
+                            })}
+                        >
+                            <TicketConversation
+                                messages={messages}
+                                history={history}
+                                olderMessages={older_messages}
+                                viewer="partner"
+                            />
+                        </SectionCard>
+
+                        {ticket.can.reply ? (
+                            <SectionCard title={t('support.reply')}>
+                                <ReplyForm
+                                    form={SupportTicketController.reply.form(
+                                        ticket.id,
+                                    )}
+                                    limits={limits}
+                                    placeholder={t('support.reply_placeholder')}
+                                    submitLabel={t('support.send')}
+                                />
+                            </SectionCard>
+                        ) : (
+                            <Notice tone="neutral">
+                                {ticket.can.reopen
+                                    ? t('support.closed_can_reopen')
+                                    : t('support.closed_new_ticket', {
+                                          reference: ticket.reference,
+                                      })}
+                            </Notice>
+                        )}
+
+                        {ticket.can.rate && (
+                            <RateResolution ticketId={ticket.id} />
+                        )}
+                    </div>
+
+                    <aside className="grid min-w-0 content-start gap-6">
+                        <SectionCard title={t('support.your_agent')}>
+                            {ticket.assignee ? (
+                                <div className="flex items-center gap-3">
+                                    <PersonAvatar
+                                        name={ticket.assignee}
+                                        staff
+                                        size="lg"
+                                    />
+                                    <div className="grid min-w-0">
+                                        <span className="truncate font-semibold">
+                                            {ticket.assignee}
+                                        </span>
+                                        <span className="text-muted-foreground text-xs">
+                                            {t('support.from_banij')}
+                                        </span>
+                                    </div>
+                                </div>
+                            ) : (
+                                <p className="text-muted-foreground text-sm">
+                                    {t('support.agent_soon')}
+                                </p>
                             )}
-                        </DetailItem>
-                    </DetailList>
-                </SectionCard>
+                        </SectionCard>
 
-                {ticket.resolution_summary && ticket.resolved_at && (
-                    <Notice tone="success" title={t('support.resolution')}>
-                        <p className="whitespace-pre-wrap">
-                            {ticket.resolution_summary}
-                        </p>
-                    </Notice>
-                )}
+                        <SectionCard title={t('support.details')}>
+                            <DetailList columns={1}>
+                                <DetailItem label={t('support.columns.status')}>
+                                    <StatusPill
+                                        tone={ticket.status_tone}
+                                        label={ticket.status_label}
+                                    />
+                                </DetailItem>
+                                <DetailItem
+                                    label={t('support.fields.category')}
+                                >
+                                    {ticket.category}
+                                </DetailItem>
+                                {ticket.website && (
+                                    <DetailItem
+                                        label={t('support.fields.website')}
+                                    >
+                                        {ticket.website}
+                                    </DetailItem>
+                                )}
+                                {ticket.related && (
+                                    <DetailItem
+                                        label={t(
+                                            `support.related.${ticket.related.kind}`,
+                                        )}
+                                    >
+                                        {ticket.related.label}
+                                    </DetailItem>
+                                )}
+                                <DetailItem
+                                    label={t('support.columns.created')}
+                                >
+                                    {new Date(ticket.created_at).toLocaleString(
+                                        locale,
+                                        {
+                                            dateStyle: 'medium',
+                                            timeStyle: 'short',
+                                        },
+                                    )}
+                                </DetailItem>
+                            </DetailList>
+                        </SectionCard>
 
-                {ticket.status === 'awaiting_reply' && (
-                    <Notice tone="warning">
-                        {t('support.awaiting_reply_notice')}
-                    </Notice>
-                )}
-
-                <SectionCard title={t('support.conversation')}>
-                    <TicketConversation
-                        messages={messages}
-                        history={history}
-                        olderMessages={older_messages}
-                        viewer="partner"
-                    />
-                </SectionCard>
-
-                {ticket.can.reply ? (
-                    <SectionCard title={t('support.reply')}>
-                        <ReplyForm
-                            form={SupportTicketController.reply.form(ticket.id)}
-                            limits={limits}
-                            placeholder={t('support.reply_placeholder')}
-                            submitLabel={t('support.send')}
-                        />
-                    </SectionCard>
-                ) : (
-                    <Notice tone="neutral">
-                        {ticket.can.reopen
-                            ? t('support.closed_can_reopen')
-                            : t('support.closed_new_ticket', {
-                                  reference: ticket.reference,
-                              })}
-                    </Notice>
-                )}
-
-                {ticket.can.rate && <RateResolution ticketId={ticket.id} />}
-
-                {ticket.feedback && (
-                    <SectionCard title={t('support.your_rating')}>
-                        <Stars value={ticket.feedback.rating} />
-                        {ticket.feedback.comment && (
-                            <p className="text-muted-foreground mt-2 text-sm whitespace-pre-wrap">
-                                {ticket.feedback.comment}
-                            </p>
+                        {ticket.feedback && (
+                            <SectionCard title={t('support.your_rating')}>
+                                <Stars value={ticket.feedback.rating} />
+                                {ticket.feedback.comment && (
+                                    <p className="text-muted-foreground mt-2 text-sm whitespace-pre-wrap">
+                                        {ticket.feedback.comment}
+                                    </p>
+                                )}
+                            </SectionCard>
                         )}
-                    </SectionCard>
-                )}
+                    </aside>
+                </div>
             </PageContainer>
 
             <ReasonDialog

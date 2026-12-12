@@ -1,6 +1,7 @@
 <?php
 
 return [
+    'partial_refund_reason' => 'Partial delivery on :order: the price of the items the customer did not keep.',
     'saved' => 'Delivery status updated.',
     'rate' => [
         'title' => 'Return charge',
@@ -9,6 +10,13 @@ return [
         'saved' => 'Return charge rate saved.',
     ],
     'ui' => [
+        'partial_online_refund' => 'Paid online: the customer is refunded what they paid for the items they did not keep. An administrator approves the refund. The delivery charge stays paid.',
+        'kept_title' => 'Items the customer kept',
+        'kept_help' => 'Enter how many of each item the customer kept. The rest come back and wait in Returns.',
+        'kept_sent' => ':count sent',
+        'kept_label' => 'Kept: :product',
+        'collected_partial' => 'COD collected for the kept items',
+        'collected_partial_help' => 'Leave empty if the customer paid the full price of the kept items and the delivery charge.',
         'open' => 'Update delivery status',
         'title' => 'Update delivery status',
         'current' => 'Current delivery status: :status',
@@ -39,6 +47,7 @@ return [
         'recorded_by' => 'Recorded by :name',
     ],
     'preview' => [
+        'customer_refund' => 'Refund to the customer',
         'total_collected' => 'Total amount collected',
         'product_cost' => 'Product cost',
         'delivery_charge' => 'Delivery charge',
@@ -53,6 +62,11 @@ return [
         'final_settlement' => 'Final settlement',
     ],
     'refused' => [
+        'partial_kept_required' => 'Enter how many of each item the customer kept.',
+        'partial_kept_out_of_range' => ':product: the customer can keep between 0 and :quantity.',
+        'partial_nothing_kept' => 'The customer kept nothing. Record it as a failed delivery or as delivery charge only.',
+        'partial_everything_kept' => 'The customer kept everything. Record it as delivered.',
+        'partial_collected_out_of_range' => 'The collected amount must be between 0 and :total, the price of the kept items with delivery.',
         'not_shipped' => 'This order has not been shipped yet. Record its delivery once it is with the courier.',
         'online_no_cod' => 'This order was paid online, so nothing was collected at the door: leave the COD amount empty.',
         'collected_out_of_range' => 'The COD collected must be between ৳0 and the order total of ৳:total.',

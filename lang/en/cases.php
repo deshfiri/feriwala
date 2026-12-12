@@ -334,6 +334,7 @@ return [
     ],
 
     'errors' => [
+        'courier_return_damage_responsibility_required' => 'Some items are damaged. Choose who is responsible for them: the Partner or Banij.',
         'courier_return_closed' => 'This parcel is no longer waiting to be received.',
         'courier_return_over_counted' => 'More units of BPC :sku were counted than went out with the parcel.',
         'courier_return_note_required' => 'Some units did not come back. Add a note saying what happened to them.',
@@ -542,6 +543,7 @@ return [
             'delivered' => 'The order was delivered after all, so nothing is coming back.',
         ],
         'lines' => [
+            'responsible' => 'Responsible',
             'title' => 'Items in the parcel',
             'bpc' => 'BPC',
             'product' => 'Product',
@@ -556,6 +558,13 @@ return [
             'warehouse' => 'Warehouse',
         ],
         'receive' => [
+            'damage_title' => 'Who is responsible for the damaged items?',
+            'damage_help' => 'Their wholesale cost is charged to whoever is responsible: taken from the Partner\'s wallet, or recorded as Banij\'s loss.',
+            'damage_parties' => [
+                'partner' => 'Partner',
+                'banij' => 'Banij',
+            ],
+            'damage_reason' => ':quantity × :product came back damaged (:reference).',
             'title' => 'Receive the parcel',
             'help' => 'Count every item. Good items go back into stock and can be sold again; damaged items are set aside and never sold. If something did not come back, say what happened in the note.',
             'note_help' => 'Required when some items did not come back.',

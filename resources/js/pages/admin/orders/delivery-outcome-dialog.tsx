@@ -4,6 +4,7 @@ import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import FormField from '@/components/forms/form-field';
 import NativeSelect from '@/components/forms/native-select';
 import Textarea from '@/components/forms/textarea';
+import InputError from '@/components/input-error';
 import MoneyAmount from '@/components/money-amount';
 import MoneyInput from '@/components/money-input';
 import Notice from '@/components/notice';
@@ -33,6 +34,13 @@ export type DeliveryPanel = {
     return_percent: string;
     outcomes: Option[];
     responsibilities: Option[];
+    /** The order's lines, for a partial delivery's kept quantities (D65). */
+    lines?: {
+        id: string;
+        product: string;
+        variant: string | null;
+        quantity: number;
+    }[];
 };
 
 type PreviewCharge = {
@@ -54,6 +62,7 @@ type PreviewPayload = {
     split: Record<string, string>;
     courier_reference: string;
     remarks: string;
+    kept: Record<string, string>;
 };
 
 type Preview = {
@@ -85,6 +94,7 @@ const PREVIEW_ROWS = [
     'gateway_fee',
     'other_charges',
     'cod_adjustment',
+    'customer_refund',
     'partner_profit',
     'partner_payable',
     'pending_deductions',
@@ -123,6 +133,7 @@ export default function DeliveryOutcomeDialog({
         split: Record<string, string>;
         courier_reference: string;
         remarks: string;
+        kept: Record<string, string>;
         evidence: File | null;
     }>({
         outcome: '',
@@ -134,6 +145,7 @@ export default function DeliveryOutcomeDialog({
         split: {},
         courier_reference: '',
         remarks: '',
+        kept: {},
         evidence: null,
     });
     const http = useHttp<PreviewPayload, Preview>({
@@ -146,10 +158,18 @@ export default function DeliveryOutcomeDialog({
         split: {},
         courier_reference: '',
         remarks: '',
+        kept: {},
     });
 
     const outcome = form.data.outcome;
     const delivered = outcome === 'delivered';
+    // A partial delivery (D65): the customer kept some units and paid for them.
+    const partial = outcome === 'partially_delivered';
+    const lines = panel.lines ?? [];
+    // Every line answered before a partial delivery can be confirmed.
+    const keptAnswered =
+        !partial ||
+        lines.every((line) => (form.data.kept[line.id] ?? '') !== '');
     const notKept = NOT_KEPT.includes(outcome);
     const fixedReturn =
         outcome === 'returned'
@@ -164,17 +184,29 @@ export default function DeliveryOutcomeDialog({
 
         return {
             outcome: data.outcome,
-            collected_cod: delivered && cod ? data.collected_cod : '',
-            adjustment_reason: delivered ? data.adjustment_reason : '',
+            collected_cod:
+                (delivered || partial) && cod ? data.collected_cod : '',
+            adjustment_reason:
+                delivered || partial ? data.adjustment_reason : '',
             delivery_charge_collected:
-                notKept && cod ? data.delivery_charge_collected : '',
+                notKept && !partial && cod
+                    ? data.delivery_charge_collected
+                    : '',
             return_status: notKept ? (fixedReturn ?? data.return_status) : '',
             responsibility: data.responsibility,
             split: data.responsibility === 'shared' ? data.split : {},
             courier_reference: data.courier_reference,
             remarks: data.remarks,
+            // Only the lines answered so far; the server says what is missing.
+            kept: partial
+                ? Object.fromEntries(
+                      Object.entries(data.kept).filter(
+                          ([, value]) => value !== '',
+                      ),
+                  )
+                : {},
         };
-    }, [form.data, delivered, notKept, cod, fixedReturn]);
+    }, [form.data, delivered, partial, notKept, cod, fixedReturn]);
 
     // Ask the server what confirming would do, a moment after the last change.
     useEffect(() => {
@@ -321,7 +353,73 @@ export default function DeliveryOutcomeDialog({
                             </Notice>
                         )}
 
-                        {delivered && cod && (
+                        {partial && !cod && (
+                            <Notice tone="info" inset>
+                                {t('delivery_outcome.ui.partial_online_refund')}
+                            </Notice>
+                        )}
+
+                        {partial && lines.length > 0 && (
+                            <div className="space-y-2" data-test="partial-kept">
+                                <p className="text-sm font-medium">
+                                    {t('delivery_outcome.ui.kept_title')}
+                                </p>
+                                <p className="text-muted-foreground text-xs">
+                                    {t('delivery_outcome.ui.kept_help')}
+                                </p>
+                                <div className="divide-border divide-y rounded-lg border">
+                                    {lines.map((line) => (
+                                        <div
+                                            key={line.id}
+                                            className="flex items-center justify-between gap-3 px-3 py-2 text-sm"
+                                        >
+                                            <div className="min-w-0">
+                                                <p className="truncate font-medium">
+                                                    {line.product}
+                                                </p>
+                                                <p className="text-muted-foreground text-xs">
+                                                    {line.variant &&
+                                                        `${line.variant} · `}
+                                                    {t(
+                                                        'delivery_outcome.ui.kept_sent',
+                                                        {
+                                                            count: String(
+                                                                line.quantity,
+                                                            ),
+                                                        },
+                                                    )}
+                                                </p>
+                                            </div>
+                                            <Input
+                                                type="number"
+                                                min={0}
+                                                max={line.quantity}
+                                                inputMode="numeric"
+                                                aria-label={t(
+                                                    'delivery_outcome.ui.kept_label',
+                                                    { product: line.product },
+                                                )}
+                                                className="w-20 text-right"
+                                                value={
+                                                    form.data.kept[line.id] ??
+                                                    ''
+                                                }
+                                                onChange={(event) =>
+                                                    form.setData('kept', {
+                                                        ...form.data.kept,
+                                                        [line.id]:
+                                                            event.target.value,
+                                                    })
+                                                }
+                                            />
+                                        </div>
+                                    ))}
+                                </div>
+                                <InputError message={errors.kept} />
+                            </div>
+                        )}
+
+                        {(delivered || partial) && cod && (
                             <div className="grid gap-4 sm:grid-cols-2">
                                 <div className="space-y-1 text-sm">
                                     <p className="text-muted-foreground">
@@ -336,14 +434,18 @@ export default function DeliveryOutcomeDialog({
                                     id="collected_cod"
                                     name="collected_cod"
                                     label={t(
-                                        'delivery_outcome.ui.collected_cod',
+                                        partial
+                                            ? 'delivery_outcome.ui.collected_partial'
+                                            : 'delivery_outcome.ui.collected_cod',
                                     )}
                                     value={form.data.collected_cod}
                                     onChange={(value) =>
                                         form.setData('collected_cod', value)
                                     }
                                     helpText={t(
-                                        'delivery_outcome.ui.collected_cod_help',
+                                        partial
+                                            ? 'delivery_outcome.ui.collected_partial_help'
+                                            : 'delivery_outcome.ui.collected_cod_help',
                                     )}
                                     error={errors.collected_cod}
                                 />
@@ -385,11 +487,15 @@ export default function DeliveryOutcomeDialog({
                                     />
                                     <p className="text-muted-foreground">
                                         {t('delivery_outcome.ui.acceptance')}:{' '}
-                                        {t('status.product_acceptance.refused')}
+                                        {t(
+                                            partial
+                                                ? 'status.product_acceptance.partial'
+                                                : 'status.product_acceptance.refused',
+                                        )}
                                     </p>
                                 </div>
 
-                                {cod && (
+                                {cod && !partial && (
                                     <MoneyInput
                                         id="delivery_charge_collected"
                                         name="delivery_charge_collected"
@@ -574,6 +680,14 @@ export default function DeliveryOutcomeDialog({
                                             const amount =
                                                 preview.preview?.[row];
 
+                                            // Only a partial delivery paid online refunds the customer (D67).
+                                            if (
+                                                row === 'customer_refund' &&
+                                                !amount
+                                            ) {
+                                                return null;
+                                            }
+
                                             return (
                                                 <div
                                                     key={row}
@@ -635,6 +749,7 @@ export default function DeliveryOutcomeDialog({
                                 disabled={
                                     form.processing ||
                                     outcome === '' ||
+                                    !keptAnswered ||
                                     preview?.valid !== true
                                 }
                             >

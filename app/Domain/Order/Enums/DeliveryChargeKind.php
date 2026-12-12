@@ -19,6 +19,9 @@ enum DeliveryChargeKind: string
     /** The extra trip when an undelivered order is sent again (D56). */
     case Redelivery = 'redelivery';
 
+    /** A returned unit found damaged, on whoever is responsible for it (D65). */
+    case ReturnDamage = 'return_damage';
+
     public function ledgerType(): LedgerTransactionType
     {
         return match ($this) {
@@ -26,6 +29,7 @@ enum DeliveryChargeKind: string
             self::ReturnCharge => LedgerTransactionType::ReturnChargeDebit,
             self::CodShortfall => LedgerTransactionType::CodShortfallDebit,
             self::Redelivery => LedgerTransactionType::DeliveryChargeDebit,
+            self::ReturnDamage => LedgerTransactionType::DamageLossDebit,
         };
     }
 

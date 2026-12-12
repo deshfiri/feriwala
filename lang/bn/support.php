@@ -124,6 +124,50 @@ return [
     'reason_optional' => 'কারণ (ঐচ্ছিক, শুধু স্টাফ দেখবেন)',
     'partner_rating' => 'পার্টনারের রেটিং',
 
+    // The ticket screens: who wrote what, and where it stands.
+    'from_banij' => 'Banij সাপোর্ট',
+    'from_partner' => 'পার্টনার',
+    'message_count' => ':count টি বার্তা',
+    'reply_to_partner' => 'পার্টনারকে উত্তর',
+    'opened_ago' => 'খোলা হয়েছে :when',
+    'manage' => 'টিকিট পরিচালনা',
+    'save' => 'সংরক্ষণ',
+    'your_agent' => 'আপনার সাপোর্ট এজেন্ট',
+    'agent_soon' => 'একজন এজেন্ট শীঘ্রই আপনার টিকিটটি নেবেন।',
+
+    // Who has a ticket: automatic assignment, taking one, handing one on.
+    'assignment' => [
+        'take' => 'আমাকে দিন',
+        'title' => 'দায়িত্ব',
+        'transfer_title' => 'হস্তান্তর',
+        'transfer' => 'টিকিট হস্তান্তর করুন',
+        'least_busy' => 'ডিপার্টমেন্টের সবচেয়ে কম ব্যস্ত এজেন্ট',
+        'open_count' => ':count টি খোলা',
+        'away' => 'অনুপস্থিত',
+        'taking' => 'টিকিট নিচ্ছেন',
+        'taking_for' => ':name নতুন টিকিট নিচ্ছেন',
+        'settings_title' => 'স্বয়ংক্রিয় দায়িত্ব বণ্টন',
+        'settings_help' => 'প্রতিটি নতুন টিকিট সরাসরি তার ডিপার্টমেন্টের সবচেয়ে কম খোলা টিকিটওয়ালা এজেন্টের কাছে যায়; ডিপার্টমেন্টে কেউ না থাকলে Customer Support ভূমিকার কারও কাছে।',
+        'automatic' => 'নতুন টিকিট স্বয়ংক্রিয়ভাবে দিন',
+        'automatic_help' => 'বন্ধ থাকলে নতুন টিকিট কেউ না নেওয়া পর্যন্ত সারিতে অপেক্ষা করে।',
+        'no_agents' => 'এখনও কেউ টিকিটের উত্তর দিতে পারেন না। আগে কাউকে Customer Support ভূমিকা দিন।',
+        'automatic_reason' => 'স্বয়ংক্রিয়ভাবে দেওয়া হয়েছে',
+    ],
+
+    // Beside a ticket: the partner who raised it.
+    'partner_panel' => [
+        'title' => 'পার্টনার',
+        'account' => 'অ্যাকাউন্ট',
+        'orders' => 'অর্ডার (:count)',
+        'wallet' => 'ওয়ালেট',
+        'dashboard' => 'ড্যাশবোর্ড খুলুন',
+        'until' => ':date পর্যন্ত',
+        'websites' => 'ওয়েবসাইট',
+        'other_tickets' => 'এই পার্টনারের অন্য টিকিট',
+        'open_count' => ':count টি এখনও খোলা',
+        'no_other_tickets' => 'অন্য কোনো টিকিট নেই।',
+    ],
+
     'settings' => [
         'description' => 'সাপোর্ট ডিপার্টমেন্ট, তাতে কারা আছেন, এবং প্রতিটি বিভাগের টিকিট প্রথমে কোথায় যাবে।',
         'departments' => 'ডিপার্টমেন্ট',

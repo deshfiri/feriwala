@@ -97,10 +97,11 @@ it('does not count an internal note as a first response', function () {
         ->post(route('admin.support.replies.store', $ticket->public_id), ['body' => 'Checking.', 'internal' => true])
         ->assertSessionHasNoErrors();
 
+    // Still the agent's, given to them automatically when it opened.
     $fresh = $ticket->fresh();
     expect($fresh->first_response_at)->toBeNull()
         ->and($fresh->status)->toBe(SupportTicketStatus::Open)
-        ->and($fresh->assigned_to)->toBeNull();
+        ->and($fresh->assigned_to)->toBe($this->agent->id);
 });
 
 it('enforces the status rules, and resolving needs a summary', function () {
@@ -124,13 +125,16 @@ it('enforces the status rules, and resolving needs a summary', function () {
         ->and($fresh->events()->where('type', 'status')->where('to_value', 'resolved')->exists())->toBeTrue();
 });
 
-it('lets a supervisor transfer a ticket, which clears the agent and tells the new team', function () {
+it('lets a supervisor transfer a ticket, which goes to the new team\'s least busy agent and tells them', function () {
     $supervisor = testPlatformStaff(PlatformRole::Admin);
     $techAgent = testPlatformStaff(PlatformRole::SystemAdministrator);
     $this->technical->members()->attach($techAgent->id);
+    $colleague = testPlatformStaff(PlatformRole::OrderManager);
+    $this->operations->members()->attach($colleague->id);
     $ticket = adminSupportTicket($this->partner);
-    $ticket->forceFill(['assigned_to' => $this->agent->id])->save();
+    $ticket->forceFill(['assigned_to' => $colleague->id])->save();
 
+    // Someone else's ticket is not this agent's to hand on.
     $this->actingAs($this->agent)
         ->put(route('admin.support.assignment.update', $ticket->public_id), ['department' => $this->technical->public_id])
         ->assertForbidden();
@@ -143,7 +147,7 @@ it('lets a supervisor transfer a ticket, which clears the agent and tells the ne
 
     $fresh = $ticket->fresh();
     expect($fresh->support_department_id)->toBe($this->technical->id)
-        ->and($fresh->assigned_to)->toBeNull();
+        ->and($fresh->assigned_to)->toBe($techAgent->id);
 
     Notification::assertSentTo($techAgent, SupportTicketActivity::class, fn ($n) => $n->event === 'support.ticket.assigned');
     Notification::assertNotSentTo($this->partner, SupportTicketActivity::class);
