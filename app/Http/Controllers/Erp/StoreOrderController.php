@@ -7,9 +7,13 @@ use App\Domain\Account\Exceptions\ResendTooSoon;
 use App\Domain\Billing\Exceptions\DeliveryChargeRefused;
 use App\Domain\Cases\Queries\CaseLinks;
 use App\Domain\Cases\Queries\PartnerCasePayload;
+use App\Domain\Catalog\Models\Product;
+use App\Domain\Catalog\Models\ProductMedia;
+use App\Domain\Catalog\ProductMediaStore;
 use App\Domain\Courier\Queries\ShipmentLabelPanel;
 use App\Domain\Courier\Queries\StoreOrderCourierPanel;
 use App\Domain\Damage\Queries\DamageReportEligibility;
+use App\Domain\Inventory\Queries\PartnerStockAvailability;
 use App\Domain\Location\Enums\BdLocationType;
 use App\Domain\Location\Models\AddressArea;
 use App\Domain\Location\Models\BdLocation;
@@ -20,6 +24,7 @@ use App\Domain\Order\Actions\ConfirmCodOrder;
 use App\Domain\Order\Actions\PlaceOrderOnBehalf;
 use App\Domain\Order\Actions\ReviseOrderDetails;
 use App\Domain\Order\Actions\SendCodConfirmationCode;
+use App\Domain\Order\Actions\SendOrderPaymentLink;
 use App\Domain\Order\Data\OrderDetailsRevision;
 use App\Domain\Order\Enums\OrderSource;
 use App\Domain\Order\Enums\OrderStage;
@@ -37,6 +42,7 @@ use App\Domain\Order\Queries\ReturnEligibility;
 use App\Domain\Order\Queries\StorefrontProfitSummary;
 use App\Domain\Order\Queries\StoreOrderIndex;
 use App\Domain\Order\Queries\StoreOrderTimeline;
+use App\Domain\Order\WebsiteCheckoutRules;
 use App\Domain\Risk\Queries\CustomerSuccessRates;
 use App\Domain\Risk\RiskSettings;
 use App\Domain\Website\Models\Website;
@@ -55,9 +61,11 @@ use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Gate;
+use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
 use Inertia\Inertia;
 use Inertia\Response;
+use Throwable;
 
 /**
  * A Partner's Store Orders: every order from their own storefronts, in one list.
@@ -148,7 +156,11 @@ class StoreOrderController extends Controller
                 'report_damage' => route('damages.create', $record->public_id),
                 'confirm' => route('store-orders.confirm', $record->public_id),
                 'resend_code' => route('store-orders.resend-code', $record->public_id),
+                'payment_link' => route('store-orders.payment-link', $record->public_id),
+                'repeat' => route('store-orders.create', ['repeat' => $record->public_id]),
             ],
+            // How the customer pays, and for an online order its link (D68).
+            'payment' => $this->paymentPanel($request, $record),
             // The Partner reads the whole timeline; they get no next-action button.
             'timeline' => ['next_action' => null] + $timeline,
             // Customer-safe: the courier, its reference and Banij's own status.
@@ -168,8 +180,40 @@ class StoreOrderController extends Controller
                 'request_case' => $this->mayRequestCase($request, $record),
                 'report_damage' => $this->mayReportDamage($request, $record),
                 'confirm_with_code' => $record->status === OrderStatus::CustomerVerificationPending && $this->mayManageOrderStore($request, $record),
+                // Start a new order from this one's customer and products.
+                'repeat' => $record->source === OrderSource::Website && $this->mayManageOrderStore($request, $record),
             ],
         ]);
+    }
+
+    /**
+     * How the order is paid. An online order says whether it still waits, until
+     * when, and whether its link can be shared or sent again.
+     *
+     * @return array<string, mixed>
+     */
+    protected function paymentPanel(Request $request, Order $order): array
+    {
+        $payment = $order->payment;
+
+        if ($payment === null || $order->isCashOnDelivery()) {
+            return ['method' => 'cod'];
+        }
+
+        $links = app(SendOrderPaymentLink::class);
+        $awaiting = $links->canSend($order);
+        $email = $order->customer['email'] ?? null;
+
+        return [
+            'method' => 'online',
+            'status' => $payment->status->value,
+            'amount' => $payment->amount->jsonSerialize(),
+            'expires_at' => $payment->expires_at?->toIso8601String(),
+            'awaiting' => $awaiting,
+            'can_share' => $awaiting && $this->mayManageOrderStore($request, $order),
+            'has_email' => is_string($email) && filter_var($email, FILTER_VALIDATE_EMAIL) !== false,
+            'sends_left' => max(0, SendOrderPaymentLink::MAX_SENDS - $links->sendsUsed($order)),
+        ];
     }
 
     /**
@@ -269,12 +313,23 @@ class StoreOrderController extends Controller
                 $search !== '',
                 fn ($products) => $products->where(fn ($match) => $match->where('name', 'ilike', $like)->orWhere('sku', 'ilike', $like)),
             ))
-            ->with(['product.variants' => fn ($variants) => $variants->where('is_active', true)->with('values')])
+            ->with([
+                'product.variants' => fn ($variants) => $variants->where('is_active', true)->with('values'),
+                'product.media' => fn ($media) => $media->where('type', ProductMedia::TYPE_IMAGE)->orderBy('position'),
+            ])
             ->latest('id')
             ->limit(40)
             ->get();
 
         $options = [];
+        $images = app(ProductMediaStore::class);
+        // The product's own photo, or its variation's when it has one.
+        $photo = function (Product $product, ?int $variantId) use ($images): ?string {
+            $media = ($variantId === null ? null : $product->media->firstWhere('product_variant_id', $variantId))
+                ?? $product->media->first();
+
+            return $media instanceof ProductMedia ? $images->url($media->path, $media->disk) : null;
+        };
 
         foreach ($selections as $selection) {
             $price = $selection->sellingPrice();
@@ -285,7 +340,7 @@ class StoreOrderController extends Controller
             }
 
             if ($product->variants->isEmpty()) {
-                $options[] = ['sku' => $product->sku, 'label' => $product->name, 'price' => $price->jsonSerialize()];
+                $options[] = ['sku' => $product->sku, 'label' => $product->name, 'price' => $price->jsonSerialize(), 'image' => $photo($product, null)];
 
                 continue;
             }
@@ -295,9 +350,17 @@ class StoreOrderController extends Controller
                     'sku' => $variant->sku,
                     'label' => $product->name.' — '.$variant->values->pluck('value')->implode(' / '),
                     'price' => $price->jsonSerialize(),
+                    'image' => $photo($product, $variant->id),
                 ];
             }
         }
+
+        // What is left to sell, as the storefront's own inventory answers it.
+        $stock = app(PartnerStockAvailability::class)->forSkus(array_column($options, 'sku'), $website->businessAccount);
+
+        $options = array_map(fn (array $option) => $option + [
+            'stock' => isset($stock[$option['sku']]) ? (int) $stock[$option['sku']]['quantity'] : null,
+        ], $options);
 
         return new JsonResponse(['data' => $options]);
     }
@@ -318,6 +381,8 @@ class StoreOrderController extends Controller
             'area_id' => ['nullable', 'string', 'max:80'],
             'division_id' => ['nullable', 'integer'],
             'district_id' => ['nullable', 'integer'],
+            // Online adds the gateway fee when the customer pays it (D54, D68).
+            'payment_method' => ['nullable', Rule::in(WebsiteCheckoutRules::METHODS)],
         ]);
 
         $website = $this->managedWebsite($request, $validated['storefront']);
@@ -326,7 +391,7 @@ class StoreOrderController extends Controller
             : $this->pickedDistrict($validated['division_id'] ?? null, $validated['district_id'] ?? null);
 
         try {
-            $quote = $this->place->quote($website, $validated['items'], $this->discountFrom($website, $validated['discount'] ?? null), $place);
+            $quote = $this->place->quote($website, $validated['items'], $this->discountFrom($website, $validated['discount'] ?? null), $place, $validated['payment_method'] ?? 'cod');
         } catch (WebsiteOrderRefused $refused) {
             throw ValidationException::withMessages([
                 match ($refused->errorCode) {
@@ -355,6 +420,8 @@ class StoreOrderController extends Controller
             // What a heavy order adds, when it adds anything (D46).
             'delivery_weight' => $quote->deliverySummary()['weight'],
             'tax' => $quote->tax->addedTotal()->jsonSerialize(),
+            // The online payment fee, only when the customer pays it (D54).
+            'payment_fee' => $quote->paymentFee !== null && $quote->paymentFeePayer === 'customer' ? $quote->paymentFee->jsonSerialize() : null,
             'total' => $quote->isDeliveryPriced() ? $quote->total->jsonSerialize() : null,
         ]]);
     }
@@ -394,9 +461,10 @@ class StoreOrderController extends Controller
     }
 
     /**
-     * Take an order for one of the Partner's own customers (cash on delivery).
+     * Take an order for one of the Partner's own customers: cash on delivery,
+     * or online from a payment link sent to the customer (D68).
      */
-    public function store(PlaceStoreOrderRequest $request): RedirectResponse
+    public function store(PlaceStoreOrderRequest $request, SendOrderPaymentLink $links): RedirectResponse
     {
         $actor = $request->user();
 
@@ -440,6 +508,8 @@ class StoreOrderController extends Controller
                 // or the older chain's upazila.
                 $area ?? BdLocation::query()->find((int) $shipping['upazila_id']),
                 isset($validated['expected_total']) ? DecimalAmount::parse($validated['expected_total']) : null,
+                $validated['payment_method'] ?? 'cod',
+                isset($validated['payment_window_minutes']) ? (int) $validated['payment_window_minutes'] : null,
             );
         } catch (WebsiteOrderRefused $refused) {
             // A Conditional account whose wallet cannot cover the wholesale price
@@ -460,15 +530,44 @@ class StoreOrderController extends Controller
                     'invalid_mobile_number' => 'customer_phone',
                     'discount_too_large' => 'discount',
                     'price_mismatch' => 'expected_total',
+                    'payment_method_unavailable', 'cod_not_available', 'cod_limit_exceeded', 'payer_address_incomplete' => 'payment_method',
                     DeliveryChargeRefused::ADDRESS_UNRESOLVED => $area !== null ? 'area_id' : 'district_id',
                     default => 'items',
                 } => $refused->errorCode === 'price_mismatch' ? __('store_orders.create.total_changed') : $refused->getMessage(),
             ]);
         }
 
-        Inertia::flash('toast', ['type' => 'success', 'message' => __('store_orders.create.placed')]);
+        if (($validated['payment_method'] ?? 'cod') === 'online') {
+            Inertia::flash('toast', $this->sendFirstLink($links, $order, $actor, (bool) ($validated['send_sms'] ?? false), (bool) ($validated['send_email'] ?? false)));
+        } else {
+            Inertia::flash('toast', ['type' => 'success', 'message' => __('store_orders.create.placed')]);
+        }
 
         return to_route('store-orders.show', $order->public_id);
+    }
+
+    /**
+     * The customer's first payment link, as the Partner asked for it. Never
+     * fails an order already placed: what could not be sent is said, and the
+     * order page has the link to copy and send again.
+     *
+     * @return array{type: string, message: string}
+     */
+    protected function sendFirstLink(SendOrderPaymentLink $links, Order $order, User $actor, bool $bySms, bool $byEmail): array
+    {
+        if (! $bySms && ! $byEmail) {
+            return ['type' => 'success', 'message' => __('store_orders.paying.placed_share')];
+        }
+
+        try {
+            $sent = $links->handle($order, $bySms, $byEmail, $actor)['sent'];
+        } catch (Throwable $failure) {
+            report($failure);
+
+            return ['type' => 'warning', 'message' => __('store_orders.paying.placed_not_sent')];
+        }
+
+        return ['type' => 'success', 'message' => __('store_orders.paying.placed_sent.'.implode('_', $sent))];
     }
 
     /**

@@ -26,8 +26,13 @@ use Illuminate\Support\Str;
  * the ERP from the website's selling prices ({@see PriceWebsiteOrder}), the
  * figures the Partner saw are the figures it is held to, and it goes through
  * {@see PlaceWebsiteOrder} — the same checks, the same stock hold, the same
- * payment record. It is always cash on delivery: Banij is merchant of
- * record, and an online payment needs the customer's own browser.
+ * payment record.
+ *
+ * Cash on delivery, or online (D68): the customer pays Banij's gateway (or
+ * the Partner's own, where D36 allows it) from a payment link sent to their
+ * phone and email — in their own browser, never at the Partner's screen —
+ * within the time the Partner chose, or the order is cancelled and its stock
+ * released ({@see ExpireUnpaidOrders}). Banij stays merchant of record.
  *
  * Nothing here chooses a price. The Partner names what and how many.
  */
@@ -47,9 +52,10 @@ class PlaceOrderOnBehalf
      *
      * @throws WebsiteOrderRefused
      */
-    public function quote(Website $website, array $items, ?Money $discount = null, BdLocation|AddressArea|null $deliveryLocation = null): WebsiteOrderQuote
+    public function quote(Website $website, array $items, ?Money $discount = null, BdLocation|AddressArea|null $deliveryLocation = null, string $paymentMethod = 'cod'): WebsiteOrderQuote
     {
-        return $this->pricing->quote($website, $this->normalised($items), null, $discount, $deliveryLocation);
+        // Online carries the gateway fee when the customer pays it (D54).
+        return $this->pricing->quote($website, $this->normalised($items), null, $discount, $deliveryLocation, null, $paymentMethod);
     }
 
     /**
@@ -73,6 +79,8 @@ class PlaceOrderOnBehalf
         ?Money $discount = null,
         BdLocation|AddressArea|null $deliveryLocation = null,
         ?Money $shownTotal = null,
+        string $paymentMethod = 'cod',
+        ?int $paymentWindowMinutes = null,
     ): array {
         $mobile = $this->mobiles->normalise($customer['mobile']);
 
@@ -81,7 +89,7 @@ class PlaceOrderOnBehalf
         }
 
         $items = $this->normalised($items);
-        $quote = $this->pricing->quote($website, $items, null, $discount, $deliveryLocation);
+        $quote = $this->pricing->quote($website, $items, null, $discount, $deliveryLocation, null, $paymentMethod);
 
         // The total moved since the Partner looked (a rate, a price): they are
         // shown the new figures and place it again, never charged a figure
@@ -114,11 +122,12 @@ class PlaceOrderOnBehalf
                 'tax' => $quote->tax->addedTotal(),
                 'grand_total' => $quote->total,
             ],
-            paymentMethod: 'cod',
+            paymentMethod: $paymentMethod,
             customerNote: $note,
             sellerDiscount: $quote->discount->isPositive() ? $quote->discount : null,
             deliveryLocation: $deliveryLocation,
             isManual: true,
+            paymentWindowMinutes: $paymentMethod === 'cod' ? null : $paymentWindowMinutes,
         );
 
         [$order, $placed] = $this->orders->handle($website, $submission);
@@ -129,7 +138,9 @@ class PlaceOrderOnBehalf
                 actorId: $actor->id,
                 auditableType: Order::class,
                 auditableId: $order->id,
-                reason: 'Taken for a customer by the partner.',
+                reason: $paymentMethod === 'cod'
+                    ? 'Taken for a customer by the partner.'
+                    : 'Taken for a customer by the partner, to be paid online from a payment link.',
                 accountId: $website->business_account_id,
                 module: 'order',
             ));

@@ -105,6 +105,10 @@ return [
             'title' => 'Cash on delivery confirmation code',
             'description' => 'The one-time code a buyer enters to confirm a cash-on-delivery order.',
         ],
+        'website_payment_link' => [
+            'title' => 'Payment links for partner orders',
+            'description' => 'The link a customer pays from when a partner takes an order for them to be paid online. Sent when the order is placed and whenever the partner sends it again. Charged to the shop owner\'s wallet.',
+        ],
         'website_order_update' => [
             'title' => 'Website order updates',
             'description' => 'What a partner website tells its customer about their order (confirmed, paid, dispatched, delivered, cancelled), when the shop has switched SMS on. Charged to the shop owner\'s wallet.',

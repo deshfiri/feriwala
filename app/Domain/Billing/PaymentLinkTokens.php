@@ -21,9 +21,13 @@ class PaymentLinkTokens
     /**
      * A fresh link for the order's payment.
      *
+     * `$until` is for a link sent to the customer rather than opened at a
+     * checkout (D68): it lasts until then — still never past the payment's own
+     * window — instead of the hub's few minutes.
+     *
      * @return array{token: string, url: string, expires_at: CarbonImmutable, record: PaymentLinkToken}
      */
-    public function issue(Order $order, Payment $payment): array
+    public function issue(Order $order, Payment $payment, ?CarbonImmutable $until = null): array
     {
         if ($order->website_id === null || $order->payment_id !== $payment->id) {
             throw new LogicException('A payment link is issued for a website order\'s own payment.');
@@ -31,7 +35,7 @@ class PaymentLinkTokens
 
         $token = rtrim(strtr(base64_encode(random_bytes(32)), '+/', '-_'), '=');
         $ttl = max(60, (int) config('payment.storefront_hub.token_ttl', 900));
-        $expiresAt = CarbonImmutable::now()->addSeconds($ttl);
+        $expiresAt = $until ?? CarbonImmutable::now()->addSeconds($ttl);
 
         if ($payment->expires_at !== null && $payment->expires_at->lessThan($expiresAt)) {
             $expiresAt = $payment->expires_at;

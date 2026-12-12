@@ -2,8 +2,11 @@
 
 namespace App\Http\Requests\Order;
 
+use App\Domain\Order\PartnerPaymentWindows;
+use App\Domain\Order\WebsiteCheckoutRules;
 use App\Support\Money\Rules\DecimalAmountRule;
 use Illuminate\Foundation\Http\FormRequest;
+use Illuminate\Validation\Rule;
 
 /**
  * A Partner taking an order for their own customer. Shape only: the website is
@@ -44,6 +47,12 @@ class PlaceStoreOrderRequest extends FormRequest
             'items' => ['required', 'array', 'min:1', 'max:100'],
             'items.*.sku' => ['required', 'string', 'max:64'],
             'items.*.quantity' => ['required', 'integer', 'min:1', 'max:10000'],
+            // How the customer pays (D68): on delivery, as before, or online
+            // from a link, within a time the Partner picks from the offered ones.
+            'payment_method' => ['nullable', Rule::in(WebsiteCheckoutRules::METHODS)],
+            'payment_window_minutes' => ['exclude_unless:payment_method,online', 'required', 'integer', Rule::in(PartnerPaymentWindows::choices())],
+            'send_sms' => ['exclude_unless:payment_method,online', 'boolean'],
+            'send_email' => ['exclude_unless:payment_method,online', 'boolean'],
         ];
     }
 }

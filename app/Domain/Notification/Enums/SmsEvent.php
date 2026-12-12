@@ -34,6 +34,9 @@ enum SmsEvent: string
     /** A website telling its customer where their order stands — charged to the shop owner (D42). */
     case WebsiteOrderUpdate = 'website_order_update';
 
+    /** A website's customer sent the link to pay an order the partner took for them (D68) — charged to the shop owner. */
+    case WebsitePaymentLink = 'website_payment_link';
+
     /** An update Banij sends its partners from Admin → Partner updates. */
     case PartnerAnnouncement = 'partner_announcement';
 

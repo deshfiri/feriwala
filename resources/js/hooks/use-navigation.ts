@@ -299,20 +299,11 @@ export function useNavigation(): {
                                       // placed them (D29).
                                       ...(account.viewsOrders
                                           ? [
-                                                // As in the admin panel: one list, its two sections beside it.
-                                                {
-                                                    title: t('nav.all_orders'),
-                                                    href: businessOrders(),
-                                                    icon: ClipboardList,
-                                                    isActive:
-                                                        onPartnerOrders &&
-                                                        partnerSection !==
-                                                            'store' &&
-                                                        partnerSection !==
-                                                            'wholesale',
-                                                },
+                                                // Storefront orders and wholesale orders are two
+                                                // separate lists, never one mixed list (D68).
                                                 ...(account.allowsWebsites ||
-                                                account.hasWebsites
+                                                account.hasWebsites ||
+                                                account.managesStores
                                                     ? [
                                                           {
                                                               title: t(
@@ -329,8 +320,8 @@ export function useNavigation(): {
                                                               icon: Store,
                                                               isActive:
                                                                   onPartnerOrders &&
-                                                                  partnerSection ===
-                                                                      'store',
+                                                                  partnerSection !==
+                                                                      'wholesale',
                                                           },
                                                       ]
                                                     : []),

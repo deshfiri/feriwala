@@ -1,0 +1,223 @@
+<?php
+
+namespace App\Http\Controllers\Erp;
+
+use App\Concerns\ResolvesBusinessAccount;
+use App\Domain\Order\Enums\OrderSource;
+use App\Domain\Order\Models\Order;
+use App\Domain\Order\Models\OrderItem;
+use App\Domain\Order\PartnerPaymentWindows;
+use App\Domain\Order\Queries\CreatableStorefronts;
+use App\Domain\Order\Queries\OrderAddressPlace;
+use App\Domain\Order\WebsiteCheckoutRules;
+use App\Domain\Website\Models\Website;
+use App\Domain\Website\Models\WebsiteCustomer;
+use App\Http\Controllers\Controller;
+use App\Models\User;
+use App\Support\Money\Currency;
+use Illuminate\Http\JsonResponse;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Gate;
+use Inertia\Inertia;
+use Inertia\Response;
+
+/**
+ * The page a Partner takes an order for their own customer on (D68): the
+ * storefront, the customer (typed, or an earlier customer of that store), the
+ * address, the products, and how the customer pays — on delivery, or online
+ * from a link sent to them, within a time the Partner chooses.
+ *
+ * It only gathers. Every price is the ERP's quote, and the order is placed by
+ * {@see StoreOrderController::store()} through the storefront's own intake.
+ */
+class NewStoreOrderController extends Controller
+{
+    use ResolvesBusinessAccount;
+
+    /** Earlier customers offered for one search. */
+    public const CUSTOMER_MATCHES = 8;
+
+    public function __construct(
+        protected CreatableStorefronts $creatable,
+        protected WebsiteCheckoutRules $checkout,
+        protected OrderAddressPlace $places,
+    ) {}
+
+    public function create(Request $request): Response
+    {
+        $account = $this->businessAccountFor($request);
+        $user = $request->user();
+        abort_unless($user instanceof User, 403);
+
+        $storefronts = $this->creatable->for($user, $account->id);
+        $websites = Website::query()
+            ->where('business_account_id', $account->id)
+            ->whereIn('public_id', array_column($storefronts, 'value'))
+            ->get()
+            ->keyBy('public_id');
+
+        return Inertia::render('store-orders/create', [
+            // Each storefront with how its customers may pay, as checkout answers it.
+            'storefronts' => array_map(function (array $option) use ($websites) {
+                /** @var Website $website */
+                $website = $websites[$option['value']];
+                $currency = Currency::tryFrom($website->currency_code) ?? Currency::BDT;
+
+                return $option + [
+                    'payment_methods' => $this->checkout->paymentMethods($website, $currency),
+                    'cod_maximum' => $this->checkout->codMaximum($website, $currency)?->jsonSerialize(),
+                ];
+            }, $storefronts),
+            'payment_windows' => PartnerPaymentWindows::options(),
+            'default_payment_window' => PartnerPaymentWindows::DEFAULT,
+            // "Repeat order": an earlier order of this account's storefronts, as the form's starting point.
+            'prefill' => $this->repeatOf($request, $account->id, array_column($storefronts, 'value')),
+            'urls' => [
+                ...$this->creatable->urls(),
+                'customers' => route('store-orders.customers'),
+                'back' => route('store-orders.index'),
+            ],
+        ]);
+    }
+
+    /**
+     * Earlier customers of one storefront matching a name or mobile number,
+     * newest order first, each with the address of their latest order.
+     */
+    public function customers(Request $request): JsonResponse
+    {
+        $validated = $request->validate([
+            'storefront' => ['required', 'string', 'max:40'],
+            'search' => ['nullable', 'string', 'max:80'],
+        ]);
+
+        $website = $this->managedWebsite($request, $validated['storefront']);
+        $search = trim((string) ($validated['search'] ?? ''));
+
+        if (mb_strlen($search) < 2) {
+            return new JsonResponse(['data' => []]);
+        }
+
+        $like = '%'.str_replace(['\\', '%', '_'], ['\\\\', '\\%', '\\_'], $search).'%';
+        $digits = preg_replace('/\D+/', '', $search) ?? '';
+
+        $customers = WebsiteCustomer::query()
+            ->where('website_id', $website->id)
+            ->where(function ($query) use ($like, $digits) {
+                $query->where('name', 'ilike', $like);
+
+                // Typed as 017…, +88017… or 88017…: matched on its last digits.
+                if (strlen($digits) >= 4) {
+                    $query->orWhere('mobile', 'like', '%'.substr($digits, -10).'%');
+                }
+            })
+            ->orderByDesc('last_order_at')
+            ->limit(self::CUSTOMER_MATCHES)
+            ->get();
+
+        return new JsonResponse(['data' => $customers->map(function (WebsiteCustomer $customer) use ($website) {
+            /** @var Order|null $latest */
+            $latest = Order::query()
+                ->where('website_id', $website->id)
+                ->where('website_customer_id', $customer->id)
+                ->latest('placed_at')
+                ->first(['id', 'shipping_address', 'placed_at']);
+
+            return [
+                'id' => $customer->public_id,
+                'name' => $customer->name,
+                'mobile' => $customer->mobile,
+                'email' => $customer->email,
+                'last_order_at' => $customer->last_order_at?->toIso8601String(),
+                'address' => $latest === null ? null : $this->address($latest->shipping_address),
+            ];
+        })->all()]);
+    }
+
+    /**
+     * An earlier order to start from, when `?repeat=` names one of this
+     * account's storefront orders on a storefront this person may use.
+     *
+     * @param  list<string>  $storefronts
+     * @return array<string, mixed>|null
+     */
+    protected function repeatOf(Request $request, int $accountId, array $storefronts): ?array
+    {
+        $publicId = $request->query('repeat');
+
+        if (! is_string($publicId) || $publicId === '') {
+            return null;
+        }
+
+        /** @var Order|null $order */
+        $order = Order::query()
+            ->where('public_id', $publicId)
+            ->where('business_account_id', $accountId)
+            ->where('source', OrderSource::Website->value)
+            ->with(['items', 'website:id,public_id'])
+            ->first();
+
+        if ($order === null || ! in_array($order->website?->public_id, $storefronts, true)) {
+            return null;
+        }
+
+        $customer = $order->customer;
+
+        return [
+            'from_reference' => $order->storefront_order_reference ?? $order->reference,
+            'storefront' => $order->website->public_id,
+            'customer_name' => (string) ($customer['name'] ?? ''),
+            'customer_phone' => (string) ($customer['mobile'] ?? ''),
+            'customer_email' => (string) ($customer['email'] ?? ''),
+            'address' => $this->address($order->shipping_address),
+            'items' => $order->items->map(fn (OrderItem $item) => [
+                'sku' => $item->sku,
+                'label' => $item->variant_label === null || $item->variant_label === ''
+                    ? $item->product_name
+                    : $item->product_name.' — '.$item->variant_label,
+                'quantity' => $item->quantity,
+            ])->values()->all(),
+        ];
+    }
+
+    /**
+     * A saved address as the form takes it: the place for the area picker, and
+     * the house and road.
+     *
+     * @param  array<string, mixed>|null  $address
+     * @return array{place: array<string, mixed>|null, line1: string, postcode: string}|null
+     */
+    protected function address(?array $address): ?array
+    {
+        if ($address === null) {
+            return null;
+        }
+
+        $place = $this->places->of($address);
+
+        return [
+            'place' => $place,
+            'line1' => (string) ($address['line1'] ?? ''),
+            'postcode' => (string) ($address['postcode'] ?? ''),
+        ];
+    }
+
+    protected function managedWebsite(Request $request, string $publicId): Website
+    {
+        $account = $this->businessAccountFor($request);
+
+        /** @var Website|null $website */
+        $website = Website::query()
+            ->where('business_account_id', $account->id)
+            ->where('public_id', $publicId)
+            ->first();
+
+        abort_if($website === null, 404);
+
+        $user = $request->user();
+
+        abort_unless($user instanceof User && Gate::forUser($user)->allows('manage', $website), 403);
+
+        return $website;
+    }
+}

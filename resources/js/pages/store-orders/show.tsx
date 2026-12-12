@@ -1,5 +1,5 @@
 import { Head, Link, useForm } from '@inertiajs/react';
-import { ArrowLeft } from 'lucide-react';
+import { ArrowLeft, Repeat } from 'lucide-react';
 import type { FormEvent } from 'react';
 import ConfirmButton from '@/components/confirm/confirm-button';
 import InputError from '@/components/input-error';
@@ -24,6 +24,8 @@ import {
     PartnerShippingLabels,
     type PartnerShippingLabel,
 } from '@/components/shipping-label';
+import OrderPaymentCard from '@/components/store-order-form/order-payment-card';
+import type { OrderPaymentPanel } from '@/components/store-order-form/order-payment-card';
 import StoreOrderTimeline from '@/components/store-order-timeline';
 import {
     StorefrontProfitCard,
@@ -66,6 +68,8 @@ type Props = {
         report_damage?: boolean;
         /** A cash-on-delivery order waiting for the customer's code, on a storefront this person runs. */
         confirm_with_code?: boolean;
+        /** Start a new order from this one's customer and products (D68). */
+        repeat?: boolean;
     };
     /** Where the page's links and forms go; `advance` is absent for a Partner, who has no such button. */
     urls: {
@@ -76,7 +80,13 @@ type Props = {
         report_damage?: string;
         confirm?: string;
         resend_code?: string;
+        /** A fresh payment link, or the link sent again (D68). */
+        payment_link?: string;
+        /** The New order page, filled in from this order. */
+        repeat?: string;
     };
+    /** How the order is paid; for an online order, its link (D68). */
+    payment?: OrderPaymentPanel;
     /** The returns and exchanges asked for on this order: a Partner's own, never the platform's view. */
     cases?: PartnerCaseRow[];
     /** For an Exchange Order: the exchange that sent it and the Order it replaces goods of. */
@@ -109,6 +119,7 @@ export default function StoreOrderShow({
     shipping_labels,
     profit,
     editor,
+    payment,
 }: Props) {
     const { t } = useTranslation();
     const cancelForm = useForm({ reason: '' });
@@ -169,6 +180,17 @@ export default function StoreOrderShow({
                                     {t('store_orders.back')}
                                 </Link>
                             </Button>
+                            {can.repeat && urls.repeat && (
+                                <Button asChild variant="outline" size="sm">
+                                    <Link
+                                        href={urls.repeat}
+                                        data-test="repeat-order"
+                                    >
+                                        <Repeat aria-hidden="true" />
+                                        {t('store_orders.paying.repeat')}
+                                    </Link>
+                                </Button>
+                            )}
                             {editor?.can_edit && (
                                 <PartnerEditOrderDialog
                                     editor={editor}
@@ -322,6 +344,13 @@ export default function StoreOrderShow({
                     </div>
 
                     <div className="space-y-4">
+                        {payment && (
+                            <OrderPaymentCard
+                                payment={payment}
+                                linkUrl={urls.payment_link}
+                            />
+                        )}
+
                         <OrderCustomerCard
                             customer={order.customer_details}
                             actions={

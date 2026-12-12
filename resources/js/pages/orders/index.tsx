@@ -1,13 +1,11 @@
 import { Head, Link } from '@inertiajs/react';
-import { Download, Eye, Plus, ShoppingBag } from 'lucide-react';
+import { Download, Eye, PackageOpen, Plus, ShoppingBag } from 'lucide-react';
 import { useState } from 'react';
 import CustomerHistoryButton from '@/components/customer-history/customer-history-button';
 import DataTable from '@/components/data-table/data-table';
 import NativeSelect from '@/components/forms/native-select';
 import MoneyAmount from '@/components/money-amount';
-import NewStoreOrderDialog from '@/components/new-store-order-dialog';
 import PartnerOrderQuickView from '@/components/orders/partner-order-quick-view';
-import type { NewStoreOrderUrls } from '@/components/new-store-order-dialog';
 import PageContainer from '@/components/page-container';
 import PageHeader from '@/components/page-header';
 import EmptyState from '@/components/states/empty-state';
@@ -18,7 +16,6 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { useTableQuery } from '@/hooks/use-table-query';
 import { useTranslation } from '@/hooks/use-translation';
-import { cn } from '@/lib/utils';
 import { exportMethod as ordersExport, index } from '@/routes/orders';
 import { show as showCustomerHistory } from '@/routes/orders/customer-history';
 import type { Column, Paginator } from '@/types';
@@ -36,13 +33,11 @@ type Filters = {
     to: string | null;
     sort: string;
     direction: string;
-    /** Store orders or wholesale orders; null shows both. */
-    section: Section | null;
+    /** Storefront orders or wholesale orders: always one, never both. */
+    section: Section;
 };
 
 type Section = 'store' | 'wholesale';
-
-const SECTIONS: (Section | null)[] = [null, 'store', 'wholesale'];
 
 /** The kinds each section holds, as the server groups them. */
 const SECTION_SOURCES: Record<Section, string[]> = {
@@ -53,51 +48,45 @@ const SECTION_SOURCES: Record<Section, string[]> = {
 type Props = {
     orders: Paginator<BusinessOrderRow>;
     filters: Filters;
-    /** How many orders each section would show under the other filters. */
-    section_counts: { all: number; store: number; wholesale: number };
     options: {
         sources: Option[];
         stores: Option[];
         statuses: Option[];
         payments: Option[];
     };
-    /** The storefronts this person may take an order on; empty makes the popup say why there is none. */
+    /** The storefronts this person may take an order on; empty makes the New order page say why there is none. */
     creatable_storefronts: Option[];
-    create_urls: NewStoreOrderUrls;
+    /** `wholesale` is null when the business may not buy wholesale. */
+    create_urls: { create: string; wholesale: string | null };
 };
 
 /**
- * Every order the business has, from every source, in one list (D29).
+ * The business's orders (D29), as two separate lists (D68): storefront orders
+ * — its websites and connected stores — and its own wholesale orders. The
+ * sidebar opens each; they are never shown mixed.
  *
  * Filtered, searched, sorted and paged on the server, and only ever this
- * business's own orders. Each row keeps its source and opens on the detail
- * screen of its own kind.
+ * business's own orders. Each row opens on the detail screen of its own kind.
  */
 export default function OrdersIndex({
     orders,
     filters,
-    section_counts,
     options,
-    creatable_storefronts,
     create_urls,
 }: Props) {
     const { t, locale } = useTranslation();
-    const [creating, setCreating] = useState(false);
     // The order open in the "View" drawer beside the list.
     const [viewing, setViewing] = useState<{
         kind: BusinessOrderRow['kind'];
         id: string;
     } | null>(null);
-    const { setFilter, setFilters } = useTableQuery({
-        only: ['orders', 'filters', 'section_counts'],
+    const { setFilter } = useTableQuery({
+        only: ['orders', 'filters'],
     });
-    const sectionSources = filters.section
-        ? options.sources.filter((source) =>
-              SECTION_SOURCES[filters.section as Section].includes(
-                  source.value,
-              ),
-          )
-        : options.sources;
+    const wholesale = filters.section === 'wholesale';
+    const sectionSources = options.sources.filter((source) =>
+        SECTION_SOURCES[filters.section].includes(source.value),
+    );
 
     const when = (value: string) => new Date(value).toLocaleString(locale);
     const filtered = [
@@ -149,7 +138,9 @@ export default function OrdersIndex({
             />
         );
 
-    const columns: Column<BusinessOrderRow>[] = [
+    // A wholesale order is this business's own purchase: no store, no customer.
+    const storeOnly = ['source', 'customer', 'success_rate'];
+    const allColumns: Column<BusinessOrderRow>[] = [
         {
             key: 'number',
             header: t('orders.unified.columns.number'),
@@ -303,30 +294,46 @@ export default function OrdersIndex({
             ),
         },
     ];
+    const columns = wholesale
+        ? allColumns.filter((column) => !storeOnly.includes(column.key))
+        : allColumns;
 
     return (
         <>
-            <Head title={t('orders.unified.title')} />
+            <Head
+                title={t(`orders.unified.list_sections.${filters.section}`)}
+            />
 
             <PageContainer>
                 <PageHeader
-                    title={
-                        filters.section
-                            ? t(
-                                  `orders.unified.list_sections.${filters.section}`,
-                              )
-                            : t('orders.unified.title')
-                    }
+                    title={t(`orders.unified.list_sections.${filters.section}`)}
+                    description={t(
+                        `orders.unified.list_sections.${filters.section}_description`,
+                    )}
                     actions={
                         <div className="flex flex-wrap gap-2">
-                            <Button
-                                size="sm"
-                                onClick={() => setCreating(true)}
-                                data-test="new-store-order"
-                            >
-                                <Plus aria-hidden="true" />
-                                {t('store_orders.create.button')}
-                            </Button>
+                            {!wholesale && (
+                                <Button asChild size="sm">
+                                    <Link
+                                        href={create_urls.create}
+                                        data-test="new-store-order"
+                                    >
+                                        <Plus aria-hidden="true" />
+                                        {t('store_orders.create.button')}
+                                    </Link>
+                                </Button>
+                            )}
+                            {wholesale && create_urls.wholesale && (
+                                <Button asChild size="sm">
+                                    <Link
+                                        href={create_urls.wholesale}
+                                        data-test="buy-wholesale"
+                                    >
+                                        <PackageOpen aria-hidden="true" />
+                                        {t('orders.unified.buy_wholesale')}
+                                    </Link>
+                                </Button>
+                            )}
                             <Button variant="outline" size="sm" asChild>
                                 <a
                                     href={
@@ -341,63 +348,19 @@ export default function OrdersIndex({
                     }
                 />
 
-                <div
-                    role="tablist"
-                    aria-label={t('orders.unified.list_sections.label')}
-                    className="bg-muted inline-flex w-fit flex-wrap gap-1 rounded-lg p-1"
-                >
-                    {SECTIONS.map((section) => {
-                        const key = section ?? 'all';
-                        const selected = (filters.section ?? null) === section;
-
-                        return (
-                            <button
-                                key={key}
-                                type="button"
-                                role="tab"
-                                aria-selected={selected}
-                                data-test={`order-section-${key}`}
-                                onClick={() =>
-                                    // A section's sources are its own: leaving it leaves the source.
-                                    setFilters({
-                                        section: section ?? undefined,
-                                        source: undefined,
-                                        store:
-                                            section === 'wholesale'
-                                                ? undefined
-                                                : (filters.store ?? undefined),
-                                    })
-                                }
-                                className={cn(
-                                    'focus-visible:ring-ring flex items-center gap-2 rounded-md px-3 py-1.5 text-sm whitespace-nowrap focus-visible:ring-2 focus-visible:outline-none',
-                                    selected
-                                        ? 'bg-background text-foreground font-medium shadow-sm'
-                                        : 'text-muted-foreground hover:text-foreground',
-                                )}
-                            >
-                                {t(`orders.unified.list_sections.${key}`)}
-                                <span className="bg-muted-foreground/10 rounded-full px-1.5 text-xs tabular-nums">
-                                    {section_counts[key].toLocaleString(locale)}
-                                </span>
-                            </button>
-                        );
-                    })}
-                </div>
-
-                <NewStoreOrderDialog
-                    open={creating}
-                    onOpenChange={setCreating}
-                    storefronts={creatable_storefronts}
-                    urls={create_urls}
-                />
-
                 <DataTable
                     columns={columns}
                     paginator={orders}
                     rowKey={(row) => `${row.kind}-${row.id}`}
-                    caption={t('orders.unified.title')}
-                    searchPlaceholder={t('orders.unified.search')}
-                    onlyReload={['orders', 'filters', 'section_counts']}
+                    caption={t(
+                        `orders.unified.list_sections.${filters.section}`,
+                    )}
+                    searchPlaceholder={
+                        wholesale
+                            ? t('orders.unified.search_wholesale')
+                            : t('orders.unified.search')
+                    }
+                    onlyReload={['orders', 'filters']}
                     filters={
                         <div className="flex flex-wrap items-center gap-2">
                             {sectionSources.length > 1 &&
@@ -408,7 +371,7 @@ export default function OrdersIndex({
                                     sectionSources,
                                 )}
                             {options.stores.length > 0 &&
-                                filters.section !== 'wholesale' &&
+                                !wholesale &&
                                 select(
                                     'store',
                                     t('orders.unified.columns.store'),
@@ -472,13 +435,17 @@ export default function OrdersIndex({
                                     >
                                         {row.number}
                                     </Link>
-                                    <div className="text-muted-foreground truncate text-xs">
-                                        {row.kind_label}
-                                        {row.store && ` · ${row.store}`}
-                                    </div>
-                                    <div className="truncate text-xs">
-                                        {row.customer ?? '—'}
-                                    </div>
+                                    {!wholesale && (
+                                        <>
+                                            <div className="text-muted-foreground truncate text-xs">
+                                                {row.kind_label}
+                                                {row.store && ` · ${row.store}`}
+                                            </div>
+                                            <div className="truncate text-xs">
+                                                {row.customer ?? '—'}
+                                            </div>
+                                        </>
+                                    )}
                                 </div>
                                 <MoneyAmount
                                     amount={row.total}
@@ -509,12 +476,16 @@ export default function OrdersIndex({
                             title={
                                 filtered
                                     ? t('orders.unified.empty_filtered')
-                                    : t('orders.unified.empty')
+                                    : wholesale
+                                      ? t('orders.unified.empty_wholesale')
+                                      : t('orders.unified.empty')
                             }
                             description={
                                 filtered
                                     ? undefined
-                                    : t('orders.unified.empty_help')
+                                    : wholesale
+                                      ? t('orders.unified.empty_wholesale_help')
+                                      : t('orders.unified.empty_help')
                             }
                         />
                     }
