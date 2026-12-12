@@ -3,6 +3,10 @@ import { Paperclip, SendHorizontal } from 'lucide-react';
 import { useState, type ReactNode } from 'react';
 import InputError from '@/components/input-error';
 import Textarea from '@/components/forms/textarea';
+import SavedReplyComposer, {
+    type SavedReply,
+    type SavedReplyFill,
+} from '@/components/support/saved-reply-composer';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
@@ -21,6 +25,9 @@ export default function ReplyForm({
     placeholder,
     submitLabel,
     extra,
+    savedReplies,
+    fill = {},
+    manageSavedRepliesUrl,
 }: {
     form: {
         action: string;
@@ -30,6 +37,11 @@ export default function ReplyForm({
     placeholder: string;
     submitLabel: string;
     extra?: ReactNode;
+    /** Staff only: the saved replies "/" offers in the reply box. */
+    savedReplies?: SavedReply[];
+    /** What a saved reply's placeholders are filled with. */
+    fill?: SavedReplyFill;
+    manageSavedRepliesUrl?: string;
 }) {
     const { t } = useTranslation();
     const [key, setKey] = useState(0);
@@ -47,14 +59,25 @@ export default function ReplyForm({
                     <Label htmlFor="support-reply" className="sr-only">
                         {placeholder}
                     </Label>
-                    <Textarea
-                        id="support-reply"
-                        name="body"
-                        rows={5}
-                        maxLength={10000}
-                        placeholder={placeholder}
-                        className="min-h-32 resize-y"
-                    />
+                    {savedReplies ? (
+                        <SavedReplyComposer
+                            id="support-reply"
+                            name="body"
+                            placeholder={placeholder}
+                            replies={savedReplies}
+                            fill={fill}
+                            manageUrl={manageSavedRepliesUrl}
+                        />
+                    ) : (
+                        <Textarea
+                            id="support-reply"
+                            name="body"
+                            rows={5}
+                            maxLength={10000}
+                            placeholder={placeholder}
+                            className="min-h-32 resize-y"
+                        />
+                    )}
                     <InputError message={errors.body} />
 
                     {extra}

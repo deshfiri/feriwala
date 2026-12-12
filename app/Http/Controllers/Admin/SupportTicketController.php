@@ -11,6 +11,7 @@ use App\Domain\SupportTicket\Exceptions\SupportTicketRefused;
 use App\Domain\SupportTicket\Models\SupportCategory;
 use App\Domain\SupportTicket\Models\SupportDepartment;
 use App\Domain\SupportTicket\Models\SupportNotificationDelivery;
+use App\Domain\SupportTicket\Models\SupportSavedReply;
 use App\Domain\SupportTicket\Models\SupportTicket;
 use App\Domain\SupportTicket\Queries\SupportAttachmentResponse;
 use App\Domain\SupportTicket\Queries\SupportPartnerPanel;
@@ -92,6 +93,12 @@ class SupportTicketController extends Controller
                 'accept' => implode(',', array_keys((array) config('support.attachments.mime_types'))),
             ],
             'deliveries' => $this->deliveries($record),
+            // The team's saved replies and this agent's own, for "/" in the reply box.
+            'saved_replies' => $user->can('support.create')
+                ? SupportSavedReply::query()->availableTo($user)->orderBy('title')->get()
+                    ->map(fn (SupportSavedReply $reply) => SupportSavedReplyController::row($reply))->values()->all()
+                : [],
+            'me_name' => $user->name,
         ]);
     }
 

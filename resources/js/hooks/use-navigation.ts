@@ -2,6 +2,7 @@ import { index as storeOrders } from '@/routes/store-orders';
 import { index as partnerSupport } from '@/routes/support';
 import { index as adminSupport } from '@/routes/admin/support';
 import { index as adminSupportSettings } from '@/routes/admin/support/settings';
+import { index as adminSupportSavedReplies } from '@/routes/admin/support/saved-replies';
 import { edit as adminSupportSignature } from '@/routes/admin/support/signature';
 import { usePage } from '@inertiajs/react';
 import {
@@ -39,6 +40,7 @@ import {
     PackageSearch,
     PackageX,
     Palette,
+    MessageSquareQuote,
     PenLine,
     Receipt,
     ReceiptText,
@@ -1033,6 +1035,13 @@ export function useNavigation(): {
                                             },
                                             ...(permissions['support.create']
                                                 ? [
+                                                      {
+                                                          title: t(
+                                                              'nav.support_saved_replies',
+                                                          ),
+                                                          href: adminSupportSavedReplies(),
+                                                          icon: MessageSquareQuote,
+                                                      },
                                                       {
                                                           title: t(
                                                               'nav.support_signature',
