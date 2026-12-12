@@ -8,6 +8,7 @@ use App\Domain\SupportTicket\Actions\ChangeSupportTicketStatus;
 use App\Domain\SupportTicket\Actions\OpenSupportTicket;
 use App\Domain\SupportTicket\Actions\PostSupportMessage;
 use App\Domain\SupportTicket\Actions\RateSupportTicket;
+use App\Domain\SupportTicket\Enums\SupportTicketPriority;
 use App\Domain\SupportTicket\Enums\SupportTicketStatus;
 use App\Domain\SupportTicket\Exceptions\SupportTicketRefused;
 use App\Domain\SupportTicket\Models\SupportCategory;
@@ -43,9 +44,17 @@ class SupportTicketController extends Controller
     {
         [$user, $account] = $this->partner($request);
 
+        $date = fn (string $key): ?string => preg_match('/^\d{4}-\d{2}-\d{2}$/', $value = $request->string($key)->toString()) === 1 ? $value : null;
+        $category = $request->string('category')->toString();
         $filters = [
             'search' => mb_substr(trim($request->string('search')->toString()), 0, 60) ?: null,
             'status' => $request->string('status')->toString() ?: null,
+            'category' => preg_match('/^[0-9A-Za-z]{1,40}$/', $category) === 1 ? $category : null,
+            'priority' => SupportTicketPriority::tryFrom($request->string('priority')->toString())?->value,
+            // Tickets with a reply from Banij not yet read.
+            'unread' => $request->boolean('unread'),
+            'from' => $date('from'),
+            'to' => $date('to'),
         ];
 
         return Inertia::render('support/index', [
@@ -53,6 +62,10 @@ class SupportTicketController extends Controller
             'counts' => $list->partnerCounts($account),
             'filters' => $filters,
             'statuses' => array_map(fn (SupportTicketStatus $status) => ['value' => $status->value, 'label' => $status->label()], SupportTicketStatus::cases()),
+            'categories' => SupportCategory::query()->active()->orderBy('sort_order')->get()
+                ->map(fn (SupportCategory $category) => ['value' => $category->public_id, 'label' => $category->displayName()])
+                ->values(),
+            'priorities' => array_map(fn (SupportTicketPriority $priority) => ['value' => $priority->value, 'label' => $priority->label()], SupportTicketPriority::cases()),
         ]);
     }
 

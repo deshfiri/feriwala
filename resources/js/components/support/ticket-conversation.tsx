@@ -9,6 +9,7 @@ import {
     UserCheck,
     type LucideIcon,
 } from 'lucide-react';
+import { useEffect, useRef } from 'react';
 import { PersonAvatar, useAgo } from '@/components/support/support-ui';
 import { cn } from '@/lib/utils';
 import { useTranslation } from '@/hooks/use-translation';
@@ -32,6 +33,20 @@ export default function TicketConversation({
 }) {
     const { t, locale } = useTranslation();
     const ago = useAgo();
+    // A message arriving while the ticket is open is brought into view; the
+    // page itself opens where it always has.
+    const end = useRef<HTMLSpanElement>(null);
+    const seen = useRef(messages.length);
+
+    useEffect(() => {
+        if (messages.length > seen.current) {
+            end.current?.scrollIntoView?.({
+                behavior: 'smooth',
+                block: 'nearest',
+            });
+        }
+        seen.current = messages.length;
+    }, [messages.length]);
 
     const when = (iso: string) =>
         new Date(iso).toLocaleString(locale, {
@@ -208,6 +223,9 @@ export default function TicketConversation({
                     </li>
                 );
             })}
+            <li aria-hidden="true" className="h-0">
+                <span ref={end} />
+            </li>
         </ol>
     );
 }

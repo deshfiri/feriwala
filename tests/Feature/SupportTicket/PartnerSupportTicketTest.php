@@ -4,6 +4,7 @@ use App\Domain\Access\Enums\PlatformRole;
 use App\Domain\Account\Enums\AccountRole;
 use App\Domain\Account\Enums\AccountStatus;
 use App\Domain\Order\Models\Order;
+use App\Domain\SupportTicket\Enums\SupportTicketPriority;
 use App\Domain\SupportTicket\Enums\SupportTicketStatus;
 use App\Domain\SupportTicket\Models\SupportCategory;
 use App\Domain\SupportTicket\Models\SupportDepartment;
@@ -122,6 +123,37 @@ it('is closed to a member of staff without support access, and open to a manager
     $this->actingAs($staff)->get(route('support.index'))->assertForbidden();
     $this->actingAs($staff)->post(route('support.store'), [])->assertForbidden();
     $this->actingAs($manager)->get(route('support.index'))->assertOk();
+});
+
+it('narrows the partner\'s tickets by category, priority, date and unread, keeping the filters', function () {
+    $other = SupportCategory::query()->where('key', '!=', 'orders_delivery')->where('is_active', true)->firstOrFail();
+    $first = supportTestOpen($this->owner, ['subject' => 'Parcel late']);
+    $second = supportTestOpen($this->owner, ['subject' => 'Wallet question', 'category' => $other->public_id]);
+    $second->forceFill(['priority' => SupportTicketPriority::Urgent])->save();
+
+    $this->actingAs($this->owner)
+        ->get(route('support.index', ['category' => $other->public_id]))
+        ->assertInertia(fn (Assert $page) => $page
+            ->has('tickets.data', 1)
+            ->where('tickets.data.0.id', $second->public_id)
+            ->where('filters.category', $other->public_id)
+            ->has('categories')
+            ->has('priorities', count(SupportTicketPriority::cases())));
+
+    $this->actingAs($this->owner)
+        ->get(route('support.index', ['priority' => 'urgent']))
+        ->assertInertia(fn (Assert $page) => $page->has('tickets.data', 1)->where('tickets.data.0.id', $second->public_id));
+
+    // Nothing in the range, or no unread reply from Banij: an empty list, the filters still there.
+    $this->actingAs($this->owner)
+        ->get(route('support.index', ['from' => now()->addDay()->toDateString()]))
+        ->assertInertia(fn (Assert $page) => $page->has('tickets.data', 0)->where('filters.from', now()->addDay()->toDateString()));
+
+    $this->actingAs($this->owner)
+        ->get(route('support.index', ['unread' => '1']))
+        ->assertInertia(fn (Assert $page) => $page->has('tickets.data', 0)->where('filters.unread', true));
+
+    expect($first->public_id)->not->toBe($second->public_id);
 });
 
 it('is reachable before the business is activated', function () {

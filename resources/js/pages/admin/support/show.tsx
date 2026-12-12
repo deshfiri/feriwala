@@ -1,4 +1,4 @@
-import { Form, Head, Link } from '@inertiajs/react';
+import { Form, Head, Link, usePoll } from '@inertiajs/react';
 import {
     ArrowRightLeft,
     ArrowUpRight,
@@ -114,6 +114,11 @@ export default function AdminSupportShow({
     me_name = '',
 }: Props) {
     const { t, locale } = useTranslation();
+    // A reply from the other side appears without reloading: the
+    // conversation is asked for again while the ticket is open, and only it.
+    usePoll(15_000, {
+        only: ['ticket', 'messages', 'older_messages', 'history'],
+    });
     const ago = useAgo();
     const [internal, setInternal] = useState(false);
     const [nextStatus, setNextStatus] = useState('');

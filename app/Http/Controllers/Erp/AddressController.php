@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Erp;
 
 use App\Concerns\ResolvesBusinessAccount;
 use App\Domain\Address\Actions\ArchiveSharedAddress;
+use App\Domain\Address\Actions\DeleteSharedAddress;
 use App\Domain\Address\Actions\SaveSharedAddress;
 use App\Domain\Address\Actions\SetDefaultSharedAddress;
 use App\Domain\Address\Enums\AddressOwnerType;
@@ -46,11 +47,20 @@ class AddressController extends Controller
     public function index(Request $request): Response
     {
         $account = $this->businessAccountFor($request);
+        $search = trim($request->string('search')->toString());
+        $type = $request->string('type')->toString();
+        $filters = [
+            'search' => $search === '' ? null : mb_substr($search, 0, 120),
+            'type' => in_array($type, $this->typeOptions(), true) ? $type : null,
+        ];
 
         return Inertia::render('erp/addresses/index', [
-            'addresses' => $this->addresses->forOwner(AddressOwnerType::BusinessAccount, $account->id)
+            // A deleted address that a record still points at is archived,
+            // and is no longer the Partner's to see or use.
+            'addresses' => $this->addresses->forOwner(AddressOwnerType::BusinessAccount, $account->id, $filters['search'], $filters['type'], withArchived: false)
                 ->map(fn (SharedAddress $address) => $this->row($address))
                 ->values(),
+            'filters' => $filters,
             'types' => $this->typeOptions(),
             'dialling_codes' => app(InternationalMobile::class)->options(),
             'can' => [
@@ -139,6 +149,22 @@ class AddressController extends Controller
         $this->archive->handle($existing);
 
         return back()->with('success', __('address.flash.archived'));
+    }
+
+    /**
+     * Delete an address from the book: removed, or archived when a record
+     * still points at it. Either way it is gone from the list.
+     */
+    public function destroy(Request $request, string $address, DeleteSharedAddress $delete): RedirectResponse
+    {
+        $account = $this->businessAccountFor($request);
+        $existing = $this->addressFor($account->id, $address);
+
+        Gate::authorize('archive', $existing);
+
+        $delete->handle($existing);
+
+        return back()->with('success', __('address.flash.deleted'));
     }
 
     protected function addressFor(int $accountId, string $publicId): SharedAddress

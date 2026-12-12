@@ -24,12 +24,18 @@ class SupportTicketList
     public function __construct(protected SupportTicketAccess $access) {}
 
     /**
-     * @param  array{search?: string|null, status?: string|null}  $filters
+     * @param  array{search?: string|null, status?: string|null, category?: string|null, priority?: string|null, unread?: bool, from?: string|null, to?: string|null}  $filters
      * @return LengthAwarePaginator<int, array<string, mixed>>
      */
     public function forPartner(BusinessAccount $account, User $reader, array $filters): LengthAwarePaginator
     {
-        $query = SupportTicket::query()->where('business_account_id', $account->id);
+        // The same narrowing the staff list offers, on the partner's own tickets.
+        $query = SupportTicket::query()
+            ->where('business_account_id', $account->id)
+            ->when($filters['category'] ?? null, fn (Builder $q, string $category) => $q->whereHas('category', fn ($c) => $c->where('public_id', $category)))
+            ->when(SupportTicketPriority::tryFrom((string) ($filters['priority'] ?? '')), fn (Builder $q, SupportTicketPriority $priority) => $q->where('priority', $priority))
+            ->when($filters['from'] ?? null, fn (Builder $q, string $from) => $q->whereDate('created_at', '>=', $from))
+            ->when($filters['to'] ?? null, fn (Builder $q, string $to) => $q->whereDate('created_at', '<=', $to));
 
         return $this->filtered($query, $filters, $reader, 'last_agent_message_at')
             ->paginate(self::PER_PAGE)

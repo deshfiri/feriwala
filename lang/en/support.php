@@ -55,6 +55,14 @@ return [
         'last_activity' => 'Last activity',
     ],
 
+    'from' => 'From',
+    'to' => 'To',
+    'files' => [
+        'remove' => 'Remove :name',
+        'too_many' => 'You can attach up to :count files.',
+        'hint' => 'Drop files here, or paste a screenshot.',
+        'send_hint' => 'Ctrl + Enter to send',
+    ],
     'fields' => [
         'category' => 'Category',
         'subject' => 'Subject',

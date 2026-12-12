@@ -12,6 +12,7 @@ import {
     useAgo,
 } from '@/components/support/support-ui';
 import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
 import { useTableQuery } from '@/hooks/use-table-query';
 import { useTranslation } from '@/hooks/use-translation';
 import { create, index, show } from '@/routes/support';
@@ -21,8 +22,18 @@ import type { SupportOption, SupportTicketRow } from '@/types/support';
 type Props = {
     tickets: Paginator<SupportTicketRow>;
     counts: Record<string, number>;
-    filters: { search: string | null; status: string | null };
+    filters: {
+        search: string | null;
+        status: string | null;
+        category?: string | null;
+        priority?: string | null;
+        unread?: boolean;
+        from?: string | null;
+        to?: string | null;
+    };
     statuses: SupportOption[];
+    categories?: SupportOption[];
+    priorities?: SupportOption[];
 };
 
 /**
@@ -35,11 +46,45 @@ export default function SupportIndex({
     counts,
     filters,
     statuses,
+    categories = [],
+    priorities = [],
 }: Props) {
     const { t, locale } = useTranslation();
     const ago = useAgo();
     const { setFilter } = useTableQuery({ only: ['tickets', 'filters'] });
-    const filtered = Boolean(filters.search || filters.status);
+    const filtered = Boolean(
+        filters.search ||
+        filters.status ||
+        filters.category ||
+        filters.priority ||
+        filters.unread ||
+        filters.from ||
+        filters.to,
+    );
+    const pick = (
+        key: 'priority' | 'category',
+        label: string,
+        options: SupportOption[],
+        all: string,
+    ) => (
+        <NativeSelect
+            size="sm"
+            aria-label={label}
+            value={filters[key] ?? ''}
+            onChange={(event) =>
+                setFilter(key, event.target.value || undefined)
+            }
+            className="w-auto min-w-36"
+            data-test={`support-filter-${key}`}
+        >
+            <option value="">{all}</option>
+            {options.map((option) => (
+                <option key={option.value} value={option.value}>
+                    {option.label}
+                </option>
+            ))}
+        </NativeSelect>
+    );
 
     const columns: Column<SupportTicketRow>[] = [
         {
@@ -158,30 +203,86 @@ export default function SupportIndex({
                     searchPlaceholder={t('support.search')}
                     onlyReload={['tickets', 'filters']}
                     filters={
-                        <NativeSelect
-                            size="sm"
-                            aria-label={t('support.columns.status')}
-                            value={filters.status ?? ''}
-                            onChange={(event) =>
-                                setFilter(
-                                    'status',
-                                    event.target.value || undefined,
-                                )
-                            }
-                            className="sm:w-48"
-                        >
-                            <option value="">
-                                {t('support.all_statuses')}
-                            </option>
-                            <option value="active">
-                                {t('support.active')}
-                            </option>
-                            {statuses.map((status) => (
-                                <option key={status.value} value={status.value}>
-                                    {status.label}
+                        <>
+                            <NativeSelect
+                                size="sm"
+                                aria-label={t('support.columns.status')}
+                                value={filters.status ?? ''}
+                                onChange={(event) =>
+                                    setFilter(
+                                        'status',
+                                        event.target.value || undefined,
+                                    )
+                                }
+                                className="sm:w-48"
+                            >
+                                <option value="">
+                                    {t('support.all_statuses')}
                                 </option>
+                                <option value="active">
+                                    {t('support.active')}
+                                </option>
+                                {statuses.map((status) => (
+                                    <option
+                                        key={status.value}
+                                        value={status.value}
+                                    >
+                                        {status.label}
+                                    </option>
+                                ))}
+                            </NativeSelect>
+                            {pick(
+                                'priority',
+                                t('support.fields.priority'),
+                                priorities,
+                                t('support.all_priorities'),
+                            )}
+                            {pick(
+                                'category',
+                                t('support.fields.category'),
+                                categories,
+                                t('support.all_categories'),
+                            )}
+                            {(['from', 'to'] as const).map((key) => (
+                                <label
+                                    key={key}
+                                    className="flex items-center gap-1 text-sm"
+                                >
+                                    <span className="text-muted-foreground">
+                                        {t(`support.${key}`)}
+                                    </span>
+                                    <Input
+                                        type="date"
+                                        className="h-9 w-40"
+                                        value={filters[key] ?? ''}
+                                        onChange={(event) =>
+                                            setFilter(
+                                                key,
+                                                event.target.value || undefined,
+                                            )
+                                        }
+                                        data-test={`support-filter-${key}`}
+                                    />
+                                </label>
                             ))}
-                        </NativeSelect>
+                            <label className="flex items-center gap-2 text-sm">
+                                <input
+                                    type="checkbox"
+                                    checked={filters.unread ?? false}
+                                    onChange={(event) =>
+                                        setFilter(
+                                            'unread',
+                                            event.target.checked
+                                                ? '1'
+                                                : undefined,
+                                        )
+                                    }
+                                    className="accent-brand"
+                                    data-test="support-filter-unread"
+                                />
+                                {t('support.unread_only')}
+                            </label>
+                        </>
                     }
                     renderCard={(row) => (
                         <div className="space-y-1.5">
