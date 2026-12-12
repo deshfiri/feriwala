@@ -2,17 +2,20 @@
 
 namespace App\Http\Requests\Catalog;
 
+use App\Domain\Catalog\Actions\ManageProductMedia;
 use App\Domain\Catalog\CentralProductFields;
 use App\Domain\Catalog\Enums\ItemCondition;
 use App\Domain\Catalog\Enums\WholesalePricingMethod;
 use App\Domain\Catalog\Models\Brand;
 use App\Domain\Catalog\Models\Category;
 use App\Domain\Catalog\Models\Product;
+use App\Domain\Catalog\Models\ProductAttributeValue;
 use App\Domain\Catalog\Models\ProductMedia;
 use App\Domain\Catalog\Models\ProductPriceTier;
 use App\Domain\Catalog\Models\ProductVariant;
 use App\Domain\Catalog\Policies\CatalogPolicy;
 use App\Domain\Catalog\ProductDescription;
+use App\Domain\Catalog\ProductMediaStore;
 use App\Domain\Catalog\Rules\MarkupPercentageRule;
 use App\Support\Money\DecimalAmount;
 use App\Support\Money\Money;
@@ -217,7 +220,28 @@ class SaveProductRequest extends FormRequest
              * the system assigns are not, and are refused rather than ignored
              * (§12).
              */
-            ...CentralProductFields::rules(self::OWNED, $this->all()),
+            ...CentralProductFields::rules($existing === null ? [...self::OWNED, 'media'] : self::OWNED, $this->all()),
+
+            ...($existing === null ? $this->creationExtras() : []),
+        ];
+    }
+
+    /**
+     * What a new product can bring with it on its very first save (D66):
+     * its photos, the attribute values to build its variations from, and
+     * whether to open a fresh form for the next product afterwards. Each is
+     * handed to the same action its own screen uses once the product exists.
+     *
+     * @return array<string, mixed>
+     */
+    protected function creationExtras(): array
+    {
+        return [
+            'media' => ['nullable', 'array', 'max:'.ManageProductMedia::MAX_PER_PRODUCT],
+            'media.*' => ProductMediaStore::uploadRules(),
+            'variant_values' => ['nullable', 'array', 'max:100'],
+            'variant_values.*' => ['string', 'distinct', Rule::exists(ProductAttributeValue::class, 'public_id')],
+            'after_save' => ['nullable', Rule::in(['another'])],
         ];
     }
 
@@ -325,7 +349,9 @@ class SaveProductRequest extends FormRequest
      */
     public function productAttributes(): array
     {
-        $validated = $this->validated();
+        // The photos, variation values and what-next choice are not product
+        // columns; the controller hands each to its own action.
+        $validated = collect($this->validated())->except(['media', 'variant_values', 'after_save'])->all();
 
         $validated['wholesale_pricing_method'] = $this->usesPercentagePricing()
             ? WholesalePricingMethod::Percentage->value

@@ -178,7 +178,7 @@ class GenerateVariants
      *
      * @throws CatalogRefused
      */
-    protected function skuFor(Product $product, array $combination): string
+    public function skuFor(Product $product, array $combination): string
     {
         $segments = array_map(function (ProductAttributeValue $value) {
             $segment = trim((string) preg_replace('/[^A-Z0-9]+/', '-', mb_strtoupper(Str::ascii($value->value))), '-');

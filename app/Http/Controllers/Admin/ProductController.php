@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Admin;
 
 use App\Domain\Account\Models\BusinessAccount;
 use App\Domain\Catalog\Actions\BulkUpdateProducts;
+use App\Domain\Catalog\Actions\DuplicateProduct;
 use App\Domain\Catalog\Actions\GenerateVariants;
 use App\Domain\Catalog\Actions\ManageProductMedia;
 use App\Domain\Catalog\Actions\ManageProducts;
@@ -48,8 +49,11 @@ use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response as HttpResponse;
+use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Arr;
 use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\ValidationException;
 use Inertia\Inertia;
 use Inertia\Response;
 
@@ -231,9 +235,41 @@ class ProductController extends Controller
             'transitions' => [],
             'history' => [],
             'variants' => [],
-            'attributes' => [],
+            // A new product can be given its photos and variations on its very
+            // first save (D66), so the builder's attributes are here too.
+            'attributes' => $this->attributeOptions(),
             'variant_builder_max' => GenerateVariants::MAX_COMBINATIONS,
+
+            // "Save and add another" comes back here with the category kept.
+            'prefill_category' => Category::query()
+                ->where('public_id', (string) $request->query('category'))
+                ->value('public_id'),
         ]);
+    }
+
+    /**
+     * Every attribute and its values, for the variation builder.
+     *
+     * @return array<int, array{id: string, name: string, values: array<int, array{id: string, value: string}>}>
+     */
+    protected function attributeOptions(): array
+    {
+        return ProductAttribute::query()
+            ->with('values')
+            ->orderBy('sort_order')
+            ->orderBy('name')
+            ->get()
+            ->map(fn (ProductAttribute $attribute) => [
+                'id' => $attribute->public_id,
+                'name' => $attribute->name,
+                'values' => $attribute->values
+                    ->map(fn (ProductAttributeValue $value) => [
+                        'id' => $value->public_id,
+                        'value' => $value->value,
+                    ])
+                    ->all(),
+            ])
+            ->all();
     }
 
     /**
@@ -270,17 +306,76 @@ class ProductController extends Controller
         ]);
     }
 
-    public function store(SaveProductRequest $request): RedirectResponse
+    public function store(SaveProductRequest $request, GenerateVariants $generateVariants, ManageProductMedia $media): RedirectResponse
     {
         $actor = $this->actor($request);
 
         abort_unless(CatalogPolicy::canCreate($actor), 403);
 
-        $product = $this->products->create($actor, $request->productAttributes());
+        $values = array_values((array) $request->validated('variant_values', []));
 
-        Inertia::flash('toast', ['type' => 'success', 'message' => __('catalog.products.created', ['name' => $product->name])]);
+        /*
+         * The product and its variations are one step: a pick that would build
+         * too many combinations refuses the whole save, rather than leaving a
+         * product behind that the person thinks was never made.
+         */
+        $product = DB::transaction(function () use ($actor, $request, $values, $generateVariants) {
+            $product = $this->products->create($actor, $request->productAttributes());
+
+            if ($values !== []) {
+                try {
+                    $generateVariants->handle($actor, $product, $values);
+                } catch (CatalogRefused $refused) {
+                    throw ValidationException::withMessages(['variant_values' => $refused->getMessage()]);
+                }
+            }
+
+            return $product;
+        });
+
+        // Photos after: each is its own file, and one that fails is named
+        // rather than undoing a product that is already saved.
+        $failed = [];
+
+        foreach ((array) $request->file('media', []) as $file) {
+            if (! $file instanceof UploadedFile) {
+                continue;
+            }
+
+            try {
+                $media->add($actor, $product, $file);
+            } catch (CatalogRefused $refused) {
+                $failed[] = $file->getClientOriginalName().': '.$refused->getMessage();
+            }
+        }
+
+        Inertia::flash('toast', $failed === []
+            ? ['type' => 'success', 'message' => __('catalog.products.created', ['name' => $product->name])]
+            : ['type' => 'warning', 'message' => __('catalog.products.created_without_some_media', ['name' => $product->name, 'files' => implode('; ', $failed)])]);
+
+        if ($request->validated('after_save') === 'another') {
+            return redirect()->route('admin.catalog.products.create', ['category' => $product->category->public_id]);
+        }
 
         return redirect()->route('admin.catalog.products.edit', $product->public_id);
+    }
+
+    /**
+     * A new draft copied from this product (D66): its details, pricing,
+     * logistics, variations and photos, under a new SKU and barcode, opened
+     * for whatever is different.
+     */
+    public function duplicate(Request $request, string $product, DuplicateProduct $duplicate): RedirectResponse
+    {
+        $actor = $this->actor($request);
+
+        abort_unless(CatalogPolicy::canCreate($actor), 403);
+
+        $copy = $duplicate->handle($actor, $this->product($product));
+
+        Inertia::flash('toast', ['type' => 'success', 'message' => __('catalog.products.duplicated', ['name' => $copy->name])]);
+
+        return redirect()->route('admin.catalog.products.edit', $copy->public_id);
     }
 
     public function edit(Request $request, string $product): Response
@@ -423,22 +518,7 @@ class ProductController extends Controller
             // The most combinations the variation builder creates at once.
             'variant_builder_max' => GenerateVariants::MAX_COMBINATIONS,
 
-            'attributes' => ProductAttribute::query()
-                ->with('values')
-                ->orderBy('sort_order')
-                ->orderBy('name')
-                ->get()
-                ->map(fn (ProductAttribute $attribute) => [
-                    'id' => $attribute->public_id,
-                    'name' => $attribute->name,
-                    'values' => $attribute->values
-                        ->map(fn (ProductAttributeValue $value) => [
-                            'id' => $value->public_id,
-                            'value' => $value->value,
-                        ])
-                        ->all(),
-                ])
-                ->all(),
+            'attributes' => $this->attributeOptions(),
 
             // Updates published for this product, newest first (new feature).
             'content' => $record->contents->map(fn (ProductContent $content) => $this->contentRow($content))->all(),

@@ -141,7 +141,9 @@ export async function compressFormData(
 
     // A live KYC selfie goes up exactly as the camera took it: it is
     // evidence, and its recorded frame size describes those very pixels.
-    if (['1', 'true'].includes(String(form.get('captured_live')))) {
+    const live = form.get('captured_live');
+
+    if (live === '1' || live === 'true') {
         return form;
     }
 

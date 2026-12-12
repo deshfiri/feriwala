@@ -7,6 +7,7 @@ use App\Domain\Catalog\Models\Product;
 use App\Domain\Catalog\Models\ProductMedia;
 use App\Domain\Storage\Enums\StorageVisibility;
 use App\Domain\Storage\ManagedStorage;
+use Closure;
 use Illuminate\Http\UploadedFile;
 
 /**
@@ -64,6 +65,32 @@ class ProductMediaStore
     public function __construct(
         protected ManagedStorage $storage,
     ) {}
+
+    /**
+     * The validation for one uploaded product photo or video: its type read
+     * from its own bytes, and its size held to that kind's own limit — never
+     * one figure for both.
+     *
+     * @return list<string|Closure>
+     */
+    public static function uploadRules(): array
+    {
+        return [
+            'file',
+            'mimetypes:'.implode(',', [...self::IMAGE_TYPES, ...self::VIDEO_TYPES]),
+            function (string $attribute, mixed $value, Closure $fail): void {
+                if (! $value instanceof UploadedFile) {
+                    return;
+                }
+
+                $type = self::typeOf((string) $value->getMimeType());
+
+                if ($type !== null && (int) $value->getSize() > self::maxBytesFor($type)) {
+                    $fail(CatalogRefused::mediaTooLarge($type, (int) $value->getSize(), self::maxBytesFor($type))->getMessage());
+                }
+            },
+        ];
+    }
 
     /**
      * Which kind of media a MIME type is, or null when it is neither.
