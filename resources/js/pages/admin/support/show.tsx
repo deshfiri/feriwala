@@ -25,6 +25,7 @@ import PartnerCard, {
 } from '@/components/support/partner-card';
 import ReplyForm from '@/components/support/reply-form';
 import { PersonAvatar, useAgo } from '@/components/support/support-ui';
+import type { SavedReply } from '@/components/support/saved-reply-composer';
 import TicketConversation from '@/components/support/ticket-conversation';
 import { Button } from '@/components/ui/button';
 import { Label } from '@/components/ui/label';
@@ -33,6 +34,7 @@ import { useTranslation } from '@/hooks/use-translation';
 import { cn } from '@/lib/utils';
 import SupportTicketController from '@/actions/App/Http/Controllers/Admin/SupportTicketController';
 import { index } from '@/routes/admin/support';
+import { index as savedRepliesIndex } from '@/routes/admin/support/saved-replies';
 import type { StatusTone } from '@/lib/status';
 import type {
     SupportHistoryEntry,
@@ -70,6 +72,9 @@ type Props = {
     can: { reply: boolean; edit: boolean; assign: boolean; transfer: boolean };
     limits: SupportLimits;
     deliveries: Delivery[];
+    /** The team's saved replies and this agent's own, for "/" in the reply box. */
+    saved_replies?: SavedReply[];
+    me_name?: string;
 };
 
 type Delivery = {
@@ -105,6 +110,8 @@ export default function AdminSupportShow({
     can,
     limits,
     deliveries,
+    saved_replies = [],
+    me_name = '',
 }: Props) {
     const { t, locale } = useTranslation();
     const ago = useAgo();
@@ -266,6 +273,17 @@ export default function AdminSupportShow({
                                             ? t('support.add_note')
                                             : t('support.send')
                                     }
+                                    savedReplies={saved_replies}
+                                    manageSavedRepliesUrl={
+                                        savedRepliesIndex().url
+                                    }
+                                    fill={{
+                                        partner: partner.name,
+                                        owner: partner.owner?.name,
+                                        ticket: ticket.reference,
+                                        subject: ticket.subject,
+                                        agent: me_name,
+                                    }}
                                     extra={
                                         <>
                                             <input
