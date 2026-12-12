@@ -110,6 +110,8 @@ class SetWebsiteProductPublication
                 $current = WebsiteProduct::query()
                     ->forAccount($account)
                     ->published()
+                    // A product in the trash does not use up the limit.
+                    ->withLiveProduct()
                     ->whereKeyNot($selection->id)
                     ->count();
 
