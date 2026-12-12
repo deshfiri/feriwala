@@ -88,7 +88,7 @@ function roundRequirement(string $key, array $slots, string $name = ''): KycDocu
  */
 function roundBatch(string $key, array $groups, array $attributes = []): KycBatch
 {
-    $batch = KycBatch::create(['key' => $key, 'name' => ucfirst($key), 'audience' => KycAudience::Both, ...$attributes]);
+    $batch = KycBatch::create(['key' => $key, 'name' => ucfirst($key), 'audience' => KycAudience::Account, ...$attributes]);
 
     foreach ($groups as $order => [$groupKey, $rule, $minimum, $required, $types]) {
         $group = KycBatchGroup::create([
@@ -126,8 +126,9 @@ function roundImage(string $name = 'photo.jpg', int $kb = 100): UploadedFile
 
 function partnerRound(?KycBatch $default = null): PartnerKycRound
 {
+    // The partners' own default: partner and vendor KYC are separate batches.
     if ($default !== null) {
-        $default->forceFill(['is_default' => true])->save();
+        $default->forceFill(['audience' => KycAudience::Account, 'is_default' => true])->save();
     }
 
     $account = testBusinessAccount(AccountStatus::KycPending);
@@ -138,8 +139,10 @@ function partnerRound(?KycBatch $default = null): PartnerKycRound
 
 function supplierRound(?KycBatch $default = null): SupplierKycRound
 {
+    // The vendors' own default: partner and vendor KYC are separate batches.
     if ($default !== null) {
-        $default->forceFill(['is_default' => true])->save();
+        KycBatch::query()->where('audience', KycAudience::Supplier->value)->whereKeyNot($default->id)->update(['is_default' => false]);
+        $default->forceFill(['audience' => KycAudience::Supplier, 'is_default' => true])->save();
     }
 
     $supplier = Supplier::factory()->kycPending()->create();
@@ -191,11 +194,11 @@ describe('which batch a round is opened with', function () {
             ->toThrow(InvalidArgumentException::class);
     });
 
-    it('serves both audiences from a batch for both, after their own default', function () {
-        $batch = roundBatch('everyone', [['identity', KycCompletionRule::Any, null, true, [roundIdentityTypes()['nid']]]], ['audience' => KycAudience::Both, 'is_default' => true]);
+    it('never serves vendors from the partners\' default, however it was made', function () {
+        $batch = roundBatch('partners', [['identity', KycCompletionRule::Any, null, true, [roundIdentityTypes()['nid']]]], ['is_default' => true]);
 
         expect(partnerRound()->submission->kyc_batch_id)->toBe($batch->id)
-            ->and(supplierRound()->submission->kyc_batch_id)->toBe($batch->id);
+            ->and(supplierRound()->submission->kyc_batch_id)->toBeNull();
     });
 
     it('refuses to move a round that already holds evidence', function () {
