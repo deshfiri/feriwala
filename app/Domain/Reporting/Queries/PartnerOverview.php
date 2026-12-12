@@ -51,18 +51,6 @@ class PartnerOverview
     }
 
     /**
-     * Orders placed in the period by stage, and the delivery, cancellation and
-     * return rates built from them; null for a member who may not see orders.
-     * The same figures as {@see charts()}'s `stages`, without the trend query.
-     *
-     * @return array<string, mixed>|null
-     */
-    public function stages(DashboardFilters $filters, bool $viewsOrders): ?array
-    {
-        return $viewsOrders ? $this->orders->stages($filters) : null;
-    }
-
-    /**
      * Each area this member may open, linked to their own screens.
      *
      * @return array<string, mixed>

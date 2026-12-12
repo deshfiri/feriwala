@@ -3,11 +3,13 @@
 namespace App\Http\Controllers\Api\Mobile\V1\Packages;
 
 use App\Concerns\ResolvesBusinessAccount;
+use App\Domain\Account\Models\BusinessAccount;
 use App\Domain\Billing\Actions\CalculateActivationQuote;
 use App\Domain\Package\Actions\SelectPackage;
 use App\Domain\Package\Enums\PackageFeature;
 use App\Domain\Package\Enums\UserPackageStatus;
 use App\Domain\Package\Models\Package;
+use App\Domain\Package\Models\UserPackage;
 use App\Http\Controllers\Api\Mobile\V1\MobileController;
 use App\Http\Resources\Mobile\Packages\PackageResource;
 use Illuminate\Http\JsonResponse;
@@ -50,7 +52,14 @@ class PackageController extends MobileController
      * cost in total today and the compared features. `selected_slug` is the
      * package this account has chosen and not yet paid for, if any.
      *
-     * @response array{data: list<PackageResource>, selected_slug: string|null}
+     * `active_slug` is the package this account is on now: a paid term that
+     * still grants its features (`active`, `renewal_due` or `grace_period`), or
+     * null when there is none. Each package says the same through `is_active`
+     * and, for that one package, `active_term` with the term's status and
+     * expiry. A package the account is on but that is no longer listed still
+     * shows in `active_slug`.
+     *
+     * @response array{data: list<PackageResource>, selected_slug: string|null, active_slug: string|null}
      */
     public function index(Request $request, CalculateActivationQuote $quotes): AnonymousResourceCollection
     {
@@ -60,6 +69,8 @@ class PackageController extends MobileController
             ->where('status', UserPackageStatus::PendingPayment)
             ->first();
 
+        $active = $this->activeTerm($account);
+
         $packages = Package::query()
             ->publiclyListed()
             ->with('features')
@@ -68,10 +79,37 @@ class PackageController extends MobileController
                 'package' => $package,
                 'quote' => $quotes->handle($package, account: $account),
                 'features' => self::COMPARED,
+                'active_term' => $active?->package_id === $package->id ? $active : null,
             ]);
 
         return PackageResource::collection($packages)
-            ->additional(['selected_slug' => $selected?->package?->slug]);
+            ->additional([
+                'selected_slug' => $selected?->package?->slug,
+                'active_slug' => $active?->package?->slug,
+            ]);
+    }
+
+    /**
+     * The paid term this account is on now, or null.
+     *
+     * The `current_user_package_id` pointer where its status still grants
+     * features, the newest such term otherwise: cancelling or expiring a term
+     * does not clear the pointer, so the pointer alone would keep calling a
+     * closed term active (the same rule as {@see SubscriptionController}).
+     */
+    protected function activeTerm(BusinessAccount $account): ?UserPackage
+    {
+        $pointed = $account->currentPackage()->with('package')->first();
+
+        if ($pointed !== null && $pointed->status->entitles()) {
+            return $pointed;
+        }
+
+        return $account->packages()
+            ->with('package')
+            ->whereIn('status', UserPackageStatus::entitling())
+            ->latest('id')
+            ->first();
     }
 
     /**

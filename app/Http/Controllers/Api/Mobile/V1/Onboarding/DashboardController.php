@@ -6,6 +6,7 @@ use App\Concerns\ResolvesBusinessAccount;
 use App\Domain\Account\Enums\AccountPermission;
 use App\Domain\Billing\Queries\AccountSpendSummary;
 use App\Domain\Reporting\Data\DashboardFilters;
+use App\Domain\Reporting\Queries\OrderMetrics;
 use App\Domain\Reporting\Queries\PartnerOverview;
 use App\Http\Controllers\Api\Mobile\V1\MobileController;
 use App\Http\Resources\Mobile\Onboarding\DashboardResource;
@@ -42,7 +43,7 @@ class DashboardController extends MobileController
      * email must be verified (`403 code: email_unverified`). Every money value is
      * calculated on the server.
      */
-    public function show(Request $request, AccountSpendSummary $spend, PartnerOverview $overview): DashboardResource|JsonResponse
+    public function show(Request $request, AccountSpendSummary $spend, PartnerOverview $overview, OrderMetrics $orders): DashboardResource|JsonResponse
     {
         $user = $request->user();
 
@@ -63,7 +64,8 @@ class DashboardController extends MobileController
             'spend' => $spend->forAccount($account),
             'filters' => $filters,
             'kpis' => $overview->kpis($filters, $viewsOrders),
-            'stages' => $overview->stages($filters, $viewsOrders),
+            // The web dashboard's own `charts.stages`, without its trend query.
+            'stages' => $viewsOrders ? $orders->stages($filters) : null,
         ]);
     }
 }

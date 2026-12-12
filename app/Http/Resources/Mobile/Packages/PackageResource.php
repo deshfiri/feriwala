@@ -5,14 +5,16 @@ namespace App\Http\Resources\Mobile\Packages;
 use App\Domain\Billing\Data\ActivationQuote;
 use App\Domain\Package\Enums\PackageFeature;
 use App\Domain\Package\Models\Package;
+use App\Domain\Package\Models\UserPackage;
 use App\Http\Resources\Mobile\MoneyResource;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\JsonResource;
 
 /**
- * A package as the comparison shows it (§8.2): its own fee and the total activation cost.
+ * A package as the comparison shows it (§8.2): its own fee, the total activation
+ * cost, and whether the account is on it now.
  *
- * @property array{package: Package, quote: ActivationQuote, features: list<PackageFeature>} $resource
+ * @property array{package: Package, quote: ActivationQuote, features: list<PackageFeature>, active_term: UserPackage|null} $resource
  */
 class PackageResource extends JsonResource
 {
@@ -25,13 +27,16 @@ class PackageResource extends JsonResource
      *     activation_total: MoneyResource,
      *     validity_days: int|null,
      *     required_deposit: MoneyResource,
-     *     features: list<array{key: string, label: string, value: mixed, type: string}>
+     *     features: list<array{key: string, label: string, value: mixed, type: string}>,
+     *     is_active: bool,
+     *     active_term: array{status: string, label: string, tone: string, expires_at: string|null}|null
      * }
      */
     public function toArray(Request $request): array
     {
         /** @var Package $package */
         $package = $this->resource['package'];
+        $term = $this->resource['active_term'];
 
         return [
             /** Identifies the package in `POST /packages/{package}/select`. */
@@ -50,6 +55,19 @@ class PackageResource extends JsonResource
                 'value' => $package->feature($feature),
                 'type' => $feature->type()->value,
             ], $this->resource['features']),
+            /** Whether this account is on this package now: a paid term that still grants its features. */
+            'is_active' => $term !== null,
+            /**
+             * That term, on the package the account is on; null on every other.
+             * `status` is `active`, `renewal_due` or `grace_period`. `expires_at`
+             * is null for a term that does not expire.
+             */
+            'active_term' => $term === null ? null : [
+                'status' => $term->status->value,
+                'label' => $term->status->label(),
+                'tone' => $term->status->tone(),
+                'expires_at' => $term->expires_at?->toIso8601String(),
+            ],
         ];
     }
 }
