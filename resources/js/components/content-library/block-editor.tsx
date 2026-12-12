@@ -13,6 +13,7 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { useTranslation } from '@/hooks/use-translation';
+import { compressImage } from '@/lib/image-compression';
 import type { EditorBlock, LibraryLimits } from '@/types/content-library';
 
 type Props = {
@@ -110,7 +111,8 @@ export default function BlockEditor({
 
         const body = new FormData();
         body.append('kind', kind);
-        body.append('file', file);
+        // Photos go up under 2 MB (D66).
+        body.append('file', await compressImage(file));
 
         try {
             const response = await fetch(

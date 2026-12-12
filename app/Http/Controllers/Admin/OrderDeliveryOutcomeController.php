@@ -11,6 +11,9 @@ use App\Domain\Order\Enums\ProductAcceptance;
 use App\Domain\Order\Enums\ReturnProgress;
 use App\Domain\Order\Models\Order;
 use App\Domain\Order\Queries\DeliveryOutcomeSettlement;
+use App\Domain\Storage\Actions\StoreManagedFile;
+use App\Domain\Storage\Enums\StorageVisibility;
+use App\Domain\Storage\Exceptions\UnacceptableFile;
 use App\Http\Controllers\Controller;
 use App\Models\User;
 use App\Support\Money\Currency;
@@ -21,6 +24,7 @@ use App\Support\StateMachine\Exceptions\IllegalStateTransition;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
@@ -37,6 +41,12 @@ use InvalidArgumentException;
  */
 class OrderDeliveryOutcomeController extends Controller
 {
+    protected const EVIDENCE_TYPES = ['image/jpeg', 'image/png', 'image/webp', 'application/pdf'];
+
+    public function __construct(
+        protected StoreManagedFile $storeFile,
+    ) {}
+
     public function preview(Request $request, string $order, DeliveryOutcomeSettlement $settlement): JsonResponse
     {
         [$record, $submission] = $this->submission($request, $order);
@@ -127,9 +137,24 @@ class OrderDeliveryOutcomeController extends Controller
             }
         }
 
-        $evidence = $withEvidence && $request->hasFile('evidence')
-            ? $request->file('evidence')?->store('delivery-evidence/'.$record->public_id, 'local')
-            : null;
+        $file = $withEvidence ? $request->file('evidence') : null;
+
+        // Through the shared store like every other upload, so it lands in R2
+        // and is tracked with its own disk (D66) rather than on this server.
+        try {
+            $evidence = $file instanceof UploadedFile
+                ? $this->storeFile->handle(
+                    $file,
+                    'delivery-evidence/'.$record->public_id,
+                    StorageVisibility::Private,
+                    self::EVIDENCE_TYPES,
+                    5 * 1024 * 1024,
+                    createdBy: $actor->id,
+                )->path
+                : null;
+        } catch (UnacceptableFile $refused) {
+            throw ValidationException::withMessages(['evidence' => $refused->getMessage()]);
+        }
 
         return [$record, new DeliveryOutcomeSubmission(
             outcome: DeliveryOutcome::from($validated['outcome']),
@@ -143,7 +168,7 @@ class OrderDeliveryOutcomeController extends Controller
             courierReference: $validated['courier_reference'] ?? null,
             remarks: $validated['remarks'] ?? null,
             keptQuantities: array_map('intval', (array) ($validated['kept'] ?? [])),
-            evidencePath: $evidence === false ? null : $evidence,
+            evidencePath: $evidence,
         ), $actor];
     }
 }

@@ -1,4 +1,4 @@
-import { createInertiaApp, router } from '@inertiajs/react';
+import { createInertiaApp, http, router } from '@inertiajs/react';
 import { ConfirmProvider } from '@/components/confirm/confirm-provider';
 import ErrorDialogHost from '@/components/errors/error-dialog-host';
 import { Toaster } from '@/components/ui/sonner';
@@ -9,11 +9,20 @@ import AuthLayout from '@/layouts/auth-layout';
 import SettingsLayout from '@/layouts/settings/layout';
 import SupplierAuthLayout from '@/layouts/supplier-auth-layout';
 import SupplierLayout from '@/layouts/supplier-layout';
+import { compressFormData } from '@/lib/image-compression';
 import { syncDocumentLocale } from '@/lib/sync-document-locale';
 
 const appName = import.meta.env.VITE_APP_NAME || 'Laravel';
 
 router.on('success', (event) => syncDocumentLocale(event.detail.page.props));
+
+// Every photo any form uploads goes up under 2 MB (D66): one place, so no
+// upload screen, today's or a future one, has to remember to do it.
+http.onRequest(async (config) =>
+    config.data instanceof FormData
+        ? { ...config, data: await compressFormData(config.data) }
+        : config,
+);
 
 /**
  * Screens that draw their own full-screen, two-panel shell. Every other page
