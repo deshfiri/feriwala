@@ -1,11 +1,17 @@
 import { Head, Link } from '@inertiajs/react';
 import { ReceiptText } from 'lucide-react';
-import PageContainer from '@/components/page-container';
-import PageHeader from '@/components/page-header';
+import { DocumentActions } from '@/components/billing-document';
+import DataTable from '@/components/data-table/data-table';
+import {
+    DocumentDateRange,
+    FinanceDocumentsFrame,
+    type DocumentFilters,
+} from '@/components/finance-documents';
+import NativeSelect from '@/components/forms/native-select';
 import MoneyAmount from '@/components/money-amount';
 import EmptyState from '@/components/states/empty-state';
 import StatusPill from '@/components/status-pill';
-import { DocumentActions } from '@/components/billing-document';
+import { useTableQuery } from '@/hooks/use-table-query';
 import { useTranslation } from '@/hooks/use-translation';
 import {
     pdf as invoicePdf,
@@ -13,6 +19,7 @@ import {
     show as invoiceShow,
 } from '@/routes/subscription/invoices';
 import type { Money } from '@/lib/money';
+import type { Column, Paginator } from '@/types';
 
 export type InvoiceRow = {
     id: string;
@@ -28,96 +35,175 @@ export type InvoiceRow = {
 };
 
 type Props = {
-    invoices: {
-        data: InvoiceRow[];
-        current_page: number;
-        last_page: number;
-        total: number;
-    };
+    invoices: Paginator<InvoiceRow>;
+    filters: DocumentFilters;
 };
 
 /**
- * Invoices and package payment history (§8.2).
+ * Invoices and package payment history (§8.2), the first tab of Invoices and
+ * receipts.
  *
  * Paid or not is the column that matters, and it is never colour alone (§33.9):
  * the pill carries its own label. Whether an invoice has been paid comes from
  * its payment on the server, so the list cannot disagree with the money.
  */
-export default function Invoices({ invoices }: Props) {
+export default function Invoices({ invoices, filters }: Props) {
     const { t, locale } = useTranslation();
-
+    const { setFilter } = useTableQuery({ only: ['invoices', 'filters'] });
     const date = (value: string) => new Date(value).toLocaleDateString(locale);
+    const filtered = Object.values(filters).some(Boolean);
+
+    const paid = (invoice: InvoiceRow) => (
+        <StatusPill
+            tone={invoice.is_paid ? 'success' : 'warning'}
+            label={t(
+                invoice.is_paid
+                    ? 'package.invoices.paid'
+                    : 'package.invoices.unpaid',
+            )}
+        />
+    );
+    const actions = (invoice: InvoiceRow) => (
+        <DocumentActions
+            compact
+            printUrl={invoicePrint.url(invoice.id, {
+                query: { autoprint: 1 },
+            })}
+            pdfUrl={invoicePdf(invoice.id).url}
+            number={invoice.number}
+        />
+    );
+
+    const columns: Column<InvoiceRow>[] = [
+        {
+            key: 'number',
+            header: t('package.invoices.number'),
+            priority: 'primary',
+            cell: (invoice) => (
+                <Link
+                    href={invoiceShow(invoice.id)}
+                    className="font-medium hover:underline"
+                >
+                    {invoice.number}
+                </Link>
+            ),
+        },
+        {
+            key: 'purpose',
+            header: t('package.documents.purpose'),
+            cell: (invoice) => invoice.purpose_label,
+        },
+        {
+            key: 'issued',
+            header: t('package.invoices.issued'),
+            cell: (invoice) => (
+                <span className="whitespace-nowrap">
+                    {date(invoice.issued_at)}
+                </span>
+            ),
+        },
+        {
+            key: 'status',
+            header: t('package.invoices.status'),
+            priority: 'primary',
+            cell: paid,
+        },
+        {
+            key: 'total',
+            header: t('package.invoices.total'),
+            align: 'end',
+            cell: (invoice) => <MoneyAmount amount={invoice.total} />,
+        },
+        {
+            key: 'actions',
+            header: t('package.document.view'),
+            alwaysVisible: true,
+            align: 'end',
+            cell: actions,
+        },
+    ];
 
     return (
         <>
             <Head title={t('package.invoices.title')} />
 
-            <PageContainer>
-                <PageHeader
-                    title={t('package.invoices.title')}
-                    description={t('package.invoices.description')}
-                />
-
-                {invoices.data.length === 0 ? (
-                    <EmptyState
-                        icon={ReceiptText}
-                        title={t('package.invoices.empty_title')}
-                        description={t('package.invoices.empty_description')}
-                    />
-                ) : (
-                    <ul className="bg-card divide-border divide-y overflow-hidden rounded-xl border">
-                        {invoices.data.map((invoice) => (
-                            <li
-                                key={invoice.id}
-                                className="hover:bg-muted/50 flex items-center gap-2 pr-3 transition-colors"
+            <FinanceDocumentsFrame current="invoices">
+                <DataTable
+                    columns={columns}
+                    paginator={invoices}
+                    rowKey={(invoice) => invoice.id}
+                    caption={t('package.invoices.title')}
+                    searchPlaceholder={t('package.documents.search_invoices')}
+                    onlyReload={['invoices', 'filters']}
+                    filters={
+                        <>
+                            <NativeSelect
+                                size="sm"
+                                aria-label={t('package.invoices.status')}
+                                value={filters.status ?? ''}
+                                onChange={(event) =>
+                                    setFilter(
+                                        'status',
+                                        event.target.value || undefined,
+                                    )
+                                }
+                                className="w-auto min-w-36"
+                                data-test="invoice-status-filter"
                             >
-                                {/* The row opens the invoice; Print and Download sit beside it. */}
+                                <option value="">
+                                    {t('package.documents.all')}
+                                </option>
+                                <option value="paid">
+                                    {t('package.invoices.paid')}
+                                </option>
+                                <option value="unpaid">
+                                    {t('package.invoices.unpaid')}
+                                </option>
+                            </NativeSelect>
+                            <DocumentDateRange
+                                filters={filters}
+                                setFilter={setFilter}
+                            />
+                        </>
+                    }
+                    renderCard={(invoice) => (
+                        <div className="space-y-2">
+                            <div className="flex items-start justify-between gap-2">
                                 <Link
                                     href={invoiceShow(invoice.id)}
-                                    aria-label={`${t('package.document.view')} ${invoice.number}`}
-                                    className="flex min-w-0 flex-1 flex-wrap items-center justify-between gap-3 px-4 py-3"
+                                    className="font-medium"
                                 >
-                                    <div className="min-w-0 space-y-0.5">
-                                        <p className="text-sm font-medium">
-                                            {invoice.number}
-                                        </p>
-                                        <p className="text-muted-foreground text-sm">
-                                            {invoice.purpose_label} ·{' '}
-                                            {date(invoice.issued_at)}
-                                        </p>
-                                    </div>
-
-                                    <div className="flex items-center gap-3">
-                                        <StatusPill
-                                            tone={
-                                                invoice.is_paid
-                                                    ? 'success'
-                                                    : 'warning'
-                                            }
-                                            label={t(
-                                                invoice.is_paid
-                                                    ? 'package.invoices.paid'
-                                                    : 'package.invoices.unpaid',
-                                            )}
-                                        />
-
-                                        <MoneyAmount amount={invoice.total} />
-                                    </div>
+                                    {invoice.number}
                                 </Link>
-
-                                <DocumentActions
-                                    compact
-                                    printUrl={invoicePrint.url(invoice.id, {
-                                        query: { autoprint: 1 },
-                                    })}
-                                    pdfUrl={invoicePdf(invoice.id).url}
-                                    number={invoice.number}
-                                />
-                            </li>
-                        ))}
-                    </ul>
-                )}
-            </PageContainer>
+                                {paid(invoice)}
+                            </div>
+                            <p className="text-muted-foreground text-sm">
+                                {invoice.purpose_label} ·{' '}
+                                {date(invoice.issued_at)}
+                            </p>
+                            <div className="flex items-center justify-between gap-2">
+                                <MoneyAmount amount={invoice.total} />
+                                {actions(invoice)}
+                            </div>
+                        </div>
+                    )}
+                    emptyState={
+                        <EmptyState
+                            icon={ReceiptText}
+                            title={t(
+                                filtered
+                                    ? 'package.documents.no_match'
+                                    : 'package.invoices.empty_title',
+                            )}
+                            description={t(
+                                filtered
+                                    ? 'common.table.no_results'
+                                    : 'package.invoices.empty_description',
+                            )}
+                        />
+                    }
+                />
+            </FinanceDocumentsFrame>
         </>
     );
 }

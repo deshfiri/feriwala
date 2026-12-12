@@ -23,7 +23,14 @@ import OrderBulkActions from '@/pages/admin/orders/order-bulk-actions';
 import type { BulkResult } from '@/pages/admin/orders/order-bulk-actions';
 import type { BulkDeliveryOptions } from '@/pages/admin/orders/bulk-delivery-outcome-dialog';
 import OrderQuickView from '@/pages/admin/orders/order-quick-view';
-import { index, lookup, show } from '@/routes/admin/orders';
+import {
+    index,
+    index as allOrders,
+    lookup,
+    show,
+    storefront as storefrontList,
+    wholesale as wholesaleList,
+} from '@/routes/admin/orders';
 import type { Column, Paginator } from '@/types';
 import CourierLogo from '@/components/courier/courier-logo';
 
@@ -492,6 +499,30 @@ export default function AdminOrders({
         },
     ];
 
+    // Each list has its own address. The other filters come along; a
+    // section's sources are its own, so leaving it leaves the source, and a
+    // wholesale order has no Partner storefront to narrow by.
+    const openSection = (section: Section | null) => {
+        const kept = new URLSearchParams(window.location.search);
+        ['section', 'source', 'page'].forEach((key) => kept.delete(key));
+        if (section === 'wholesale') {
+            kept.delete('partner');
+            kept.delete('website');
+        }
+        const target =
+            section === 'store'
+                ? storefrontList
+                : section === 'wholesale'
+                  ? wholesaleList
+                  : allOrders;
+
+        router.get(
+            target.url({ query: Object.fromEntries(kept) }),
+            {},
+            { preserveScroll: true },
+        );
+    };
+
     const sectionStrip = (
         <div
             role="tablist"
@@ -509,21 +540,7 @@ export default function AdminOrders({
                         role="tab"
                         aria-selected={selected}
                         data-test={`order-section-${key}`}
-                        onClick={() =>
-                            // A section's sources are its own: leaving it leaves the source.
-                            setFilters({
-                                section: section ?? undefined,
-                                source: undefined,
-                                partner:
-                                    section === 'wholesale'
-                                        ? undefined
-                                        : (filters.partner ?? undefined),
-                                website:
-                                    section === 'wholesale'
-                                        ? undefined
-                                        : (filters.website ?? undefined),
-                            })
-                        }
+                        onClick={() => openSection(section)}
                         className={cn(
                             'focus-visible:ring-ring flex items-center gap-2 rounded-md px-3 py-1.5 text-sm whitespace-nowrap focus-visible:ring-2 focus-visible:outline-none',
                             selected

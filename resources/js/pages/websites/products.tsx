@@ -25,7 +25,7 @@ import WebsiteHomeController from '@/actions/App/Http/Controllers/Erp/WebsiteHom
 import WebsiteProductController from '@/actions/App/Http/Controllers/Erp/WebsiteProductController';
 import { index as adminWebsitesIndex } from '@/routes/admin/websites';
 import { index as dropshippingCatalogue } from '@/routes/catalog';
-import { index as websitesIndex } from '@/routes/websites';
+import { go as manageWebsiteGo } from '@/routes/websites';
 import type { Column, Paginator } from '@/types';
 import type { WebsiteSelection, WebsiteSummary } from '@/types/website';
 
@@ -458,8 +458,8 @@ export default function WebsiteProducts({
 WebsiteProducts.layout = {
     breadcrumbs: [
         {
-            title: 'nav.websites',
-            href: websitesIndex(),
+            title: 'nav.manage_websites',
+            href: manageWebsiteGo('manage'),
         },
     ],
 };

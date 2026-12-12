@@ -139,14 +139,15 @@ function renderLayout(children: ReactNode = 'content') {
     );
 }
 
+// As the sidebar writes them: each word capitalised, joining words not.
 const OPERATIONAL_ONLY = [
-    'Product listings',
-    'Approved products',
-    'Stock & availability',
-    'Allocated orders',
+    'Product Listings',
+    'Approved Products',
+    'Stock & Availability',
+    'Allocated Orders',
     'Payables',
     'Wallet',
-    'Payout methods',
+    'Payout Methods',
     'Withdrawals',
 ];
 

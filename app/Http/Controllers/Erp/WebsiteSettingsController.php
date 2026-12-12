@@ -24,6 +24,7 @@ use App\Domain\Website\Queries\WebsiteOverview;
 use App\Domain\Website\SocialLinks;
 use App\Domain\Website\WebsiteAbout;
 use App\Domain\Website\WebsiteImageStore;
+use App\Domain\Website\WebsiteSections;
 use App\Http\Controllers\Controller;
 use App\Models\User;
 use App\Support\Money\Currency;
@@ -60,8 +61,13 @@ class WebsiteSettingsController extends Controller
         protected CheckoutVerification $verification,
     ) {}
 
-    public function edit(Request $request, string $website): Response
+    public function edit(Request $request, string $website): Response|RedirectResponse
     {
+        // The older `?section=` address moves to the part's own.
+        if ($request->route('section') === null && WebsiteSections::isSetting($old = $request->query('section'))) {
+            return to_route($this->named('websites.settings.section'), ['website' => $website, 'section' => $old], 301);
+        }
+
         $record = $this->websiteFor($request, $website);
 
         Gate::authorize('manage', $record);

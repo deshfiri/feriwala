@@ -8,7 +8,9 @@ use App\Domain\Billing\Data\PaymentReceipt;
 use App\Domain\Billing\Documents\BillingDocument;
 use App\Domain\Billing\Documents\BillingPdf;
 use App\Domain\Billing\Documents\BillingPrintPage;
+use App\Domain\Billing\Enums\PaymentStatus;
 use App\Domain\Billing\Models\Payment;
+use App\Domain\Billing\Queries\DocumentFilters;
 use App\Http\Controllers\Controller;
 use Closure;
 use Illuminate\Http\Request;
@@ -45,8 +47,15 @@ class ReceiptController extends Controller
     {
         $account = $this->businessAccountFor($request);
 
+        $filters = DocumentFilters::from($request, ['refunded']);
+
         $payments = Payment::query()
             ->where('business_account_id', $account->id)
+            // A receipt's number is its payment's reference with RCP- before it.
+            ->when($filters['search'], fn ($query, string $term) => $query->where('reference', 'ilike', DocumentFilters::like((string) preg_replace('/^RCP-/i', '', $term))))
+            ->when($filters['status'] === 'refunded', fn ($query) => $query->whereIn('status', [PaymentStatus::Refunded, PaymentStatus::PartiallyRefunded]))
+            ->when($filters['from'], fn ($query, string $day) => $query->whereDate('completed_at', '>=', $day))
+            ->when($filters['to'], fn ($query, string $day) => $query->whereDate('completed_at', '<=', $day))
 
             // Money that actually arrived, which is the only thing a receipt
             // can be issued for.
@@ -68,8 +77,12 @@ class ReceiptController extends Controller
                     ->all(),
                 'current_page' => $payments->currentPage(),
                 'last_page' => $payments->lastPage(),
+                'per_page' => $payments->perPage(),
+                'from' => $payments->firstItem(),
+                'to' => $payments->lastItem(),
                 'total' => $payments->total(),
             ],
+            'filters' => $filters,
         ]);
     }
 

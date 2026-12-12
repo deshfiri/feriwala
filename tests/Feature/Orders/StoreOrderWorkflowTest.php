@@ -657,7 +657,7 @@ describe('who sees and who moves', function () {
         $staff = testPlatformStaff(PlatformRole::SuperAdmin);
 
         $this->actingAs($staff)->get(route('admin.store-orders.index', ['search' => 'SF-1', 'storefront' => $this->website->public_id]))
-            ->assertRedirect(route('admin.orders.index', ['section' => 'store', 'search' => 'SF-1', 'website' => $this->website->public_id]));
+            ->assertRedirect(route('admin.orders.storefront', ['search' => 'SF-1', 'website' => $this->website->public_id]));
     });
 
     it('finds an order by its customer and names the customer on each row', function () {

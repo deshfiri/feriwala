@@ -138,8 +138,15 @@ class OrderController extends Controller
         protected OrderRevisionEligibility $revisionEligibility,
     ) {}
 
-    public function index(Request $request, AdminOrderIndex $index, CustomerSuccessRates $successRates, StuckOrderThresholds $stuck): Response
+    public function index(Request $request, AdminOrderIndex $index, CustomerSuccessRates $successRates, StuckOrderThresholds $stuck): Response|RedirectResponse
     {
+        // Each list has its own address (D68); the older ?section= moves there.
+        if ($request->route('section') === null && is_string($section = $request->query('section'))) {
+            $route = ['store' => 'admin.orders.storefront', 'wholesale' => 'admin.orders.wholesale'][$section] ?? 'admin.orders.index';
+
+            return redirect()->route($route, $request->except('section'), 301);
+        }
+
         $actor = $this->actor($request);
 
         Gate::forUser($actor)->authorize('viewAny', Order::class);

@@ -31,7 +31,7 @@ import AdminWebsiteSettingsController from '@/actions/App/Http/Controllers/Admin
 import WebsiteHomeController from '@/actions/App/Http/Controllers/Erp/WebsiteHomeController';
 import WebsiteSettingsController from '@/actions/App/Http/Controllers/Erp/WebsiteSettingsController';
 import { index as adminWebsitesIndex } from '@/routes/admin/websites';
-import { index } from '@/routes/websites';
+import { go as manageWebsiteGo } from '@/routes/websites';
 import type { WebsiteDetail } from '@/types/website';
 
 type Props = {
@@ -1156,8 +1156,8 @@ function DesignFields({
 WebsiteSettings.layout = {
     breadcrumbs: [
         {
-            title: 'nav.websites',
-            href: index(),
+            title: 'nav.manage_websites',
+            href: manageWebsiteGo('manage'),
         },
     ],
 };

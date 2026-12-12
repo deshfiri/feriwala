@@ -69,7 +69,7 @@ describe('the list', function () {
                 ->where('orders.data', fn ($rows) => collect($rows)->firstWhere('id', $website->public_id)['store'] === 'Ayesha Fashion'));
 
         $this->actingAs($this->owner)
-            ->get(route('orders.index', ['section' => 'wholesale']))
+            ->get(route('orders.wholesale'))
             ->assertInertia(fn (Assert $page) => $page
                 ->where('filters.section', 'wholesale')
                 ->has('orders.data', 1)
@@ -83,14 +83,14 @@ describe('the list', function () {
         $wholesale = Order::factory()->create(['business_account_id' => $this->account->id]);
 
         $this->actingAs($this->owner)
-            ->get(route('orders.index', ['section' => 'store']))
+            ->get(route('orders.storefront'))
             ->assertInertia(fn (Assert $page) => $page
                 ->where('filters.section', 'store')
                 ->has('orders.data', 2)
                 ->where('orders.data', fn ($rows) => collect($rows)->pluck('id')->sort()->values()->all() === collect([$website->public_id, $external->public_id])->sort()->values()->all()));
 
         $this->actingAs($this->owner)
-            ->get(route('orders.index', ['section' => 'wholesale']))
+            ->get(route('orders.wholesale'))
             ->assertInertia(fn (Assert $page) => $page
                 ->has('orders.data', 1)
                 ->where('orders.data.0.id', $wholesale->public_id));
@@ -98,16 +98,40 @@ describe('the list', function () {
         // An unknown section shows all orders.
         $this->actingAs($this->owner)
             ->get(route('orders.index', ['section' => 'everything']))
-            ->assertInertia(fn (Assert $page) => $page
-                ->where('filters.section', null)
-                ->has('orders.data', 3));
+            ->assertRedirect(route('orders.index'));
 
         // A source from the other list is dropped.
         $this->actingAs($this->owner)
-            ->get(route('orders.index', ['section' => 'store', 'source' => 'wholesale']))
+            ->get(route('orders.storefront', ['source' => 'wholesale']))
             ->assertInertia(fn (Assert $page) => $page
                 ->where('filters.source', null)
                 ->has('orders.data', 2));
+    });
+
+    it('gives each list and each order its own address, and moves the older addresses there', function () {
+        $website = unifiedOrdersWebsiteOrder($this->account);
+        $wholesale = Order::factory()->create(['business_account_id' => $this->account->id]);
+
+        expect(route('orders.storefront', absolute: false))->toBe('/orders/storefront')
+            ->and(route('orders.wholesale', absolute: false))->toBe('/orders/wholesale')
+            ->and(route('store-orders.show', $website->public_id, false))->toBe('/orders/storefront/'.$website->public_id)
+            ->and(route('wholesale.orders.show', $wholesale->public_id, false))->toBe('/orders/wholesale/'.$wholesale->public_id);
+
+        $this->actingAs($this->owner)
+            ->get('/orders?section=store&status=pending')
+            ->assertRedirect(route('orders.storefront', ['status' => 'pending']));
+
+        $this->actingAs($this->owner)
+            ->get('/orders?section=wholesale')
+            ->assertRedirect(route('orders.wholesale'));
+
+        $this->actingAs($this->owner)
+            ->get('/store-orders/'.$website->public_id)
+            ->assertRedirect(route('store-orders.show', $website->public_id));
+
+        $this->actingAs($this->owner)
+            ->get('/wholesale/orders/'.$wholesale->public_id)
+            ->assertRedirect(route('wholesale.orders.show', $wholesale->public_id));
     });
 
     it('shows a wholesale order\'s delivery number with its courier success rate, like a storefront order', function () {
@@ -124,7 +148,7 @@ describe('the list', function () {
         ]);
 
         $this->actingAs($this->owner)
-            ->get(route('orders.index', ['section' => 'wholesale']))
+            ->get(route('orders.wholesale'))
             ->assertInertia(fn (Assert $page) => $page
                 ->where('orders.data.0.id', $wholesale->public_id)
                 ->where('orders.data.0.success_rate', ['rate' => 95, 'parcels' => 20, 'tone' => 'success']));
@@ -132,7 +156,7 @@ describe('the list', function () {
 
     it('offers buying wholesale, to a business whose package allows it', function () {
         $this->actingAs($this->owner)
-            ->get(route('orders.index', ['section' => 'wholesale']))
+            ->get(route('orders.wholesale'))
             // The one Products catalogue, not a second wholesale-only list.
             ->assertInertia(fn (Assert $page) => $page->where('create_urls.wholesale', route('catalog.index')));
     });
@@ -148,7 +172,7 @@ describe('the list', function () {
                     && collect($rows)->firstWhere('id', $website->public_id)['status_label'] === $website->stage->label()));
 
         $this->actingAs($this->owner)
-            ->get(route('orders.index', ['section' => 'wholesale', 'status' => $wholesale->refresh()->stage->value]))
+            ->get(route('orders.wholesale', ['status' => $wholesale->refresh()->stage->value]))
             ->assertInertia(fn (Assert $page) => $page
                 ->where('orders.data', fn ($rows) => collect($rows)->pluck('id')->contains($wholesale->public_id)
                     && collect($rows)->every(fn ($row) => $row['stage'] === $wholesale->stage->value)));

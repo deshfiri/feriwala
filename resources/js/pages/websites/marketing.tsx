@@ -13,7 +13,7 @@ import { Spinner } from '@/components/ui/spinner';
 import { useTranslation } from '@/hooks/use-translation';
 import type { StatusTone } from '@/lib/status';
 import { index as adminWebsitesIndex } from '@/routes/admin/websites';
-import { index as websitesIndex } from '@/routes/websites';
+import { go as manageWebsiteGo } from '@/routes/websites';
 import type { WebsiteSummary } from '@/types/website';
 
 type LogRow = {
@@ -662,8 +662,8 @@ function FieldHint({ field }: { field: string }) {
 WebsiteMarketing.layout = {
     breadcrumbs: [
         {
-            title: 'nav.websites',
-            href: websitesIndex(),
+            title: 'nav.manage_websites',
+            href: manageWebsiteGo('manage'),
         },
     ],
 };

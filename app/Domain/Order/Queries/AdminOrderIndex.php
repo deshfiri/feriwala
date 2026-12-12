@@ -103,7 +103,8 @@ class AdminOrderIndex
             'from' => $date('from'),
             'to' => $date('to'),
             'printing' => in_array($request->string('printing')->toString(), self::PRINTING, true) ? $request->string('printing')->toString() : null,
-            'section' => in_array($request->string('section')->toString(), self::SECTIONS, true) ? $request->string('section')->toString() : null,
+            // The list's own address names it; the query is the older way.
+            'section' => in_array($section = is_string($request->route('section')) ? $request->route('section') : $request->string('section')->toString(), self::SECTIONS, true) ? $section : null,
             'sort' => array_key_exists($sort, self::SORTS) ? $sort : null,
             'direction' => $request->string('direction')->toString() === 'asc' ? 'asc' : 'desc',
             // Only the orders standing too long in their stage (D58).

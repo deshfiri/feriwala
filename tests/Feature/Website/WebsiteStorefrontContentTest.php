@@ -143,6 +143,32 @@ it('keeps a contact message for the shop to read, mark and remove', function () 
     expect(WebsiteContactMessage::query()->count())->toBe(0);
 });
 
+it('narrows a shop\'s messages by what was typed and by read or unread', function () {
+    $this->website->contactMessages()->create(['name' => 'Rahim', 'email' => 'rahim@example.com', 'subject' => 'Size question', 'message' => 'Blue panjabi in XL?']);
+    $this->website->contactMessages()->create(['name' => 'Karim', 'email' => 'karim@example.com', 'subject' => 'Delivery', 'message' => 'When will it arrive?', 'read_at' => now()]);
+
+    $this->actingAs($this->account->owner)
+        ->get(route('websites.messages.index', [$this->website->public_id, 'search' => 'panjabi']))
+        ->assertInertia(fn (Assert $page) => $page
+            ->has('messages.data', 1)
+            ->where('messages.data.0.name', 'Rahim')
+            ->where('messages.total', 1)
+            ->where('filters', ['search' => 'panjabi', 'status' => null]));
+
+    $this->actingAs($this->account->owner)
+        ->get(route('websites.messages.index', [$this->website->public_id, 'status' => 'read']))
+        ->assertInertia(fn (Assert $page) => $page
+            ->has('messages.data', 1)
+            ->where('messages.data.0.name', 'Karim'));
+
+    // Nothing matches: an empty page, the filters still there; "%" is searched as itself.
+    $this->actingAs($this->account->owner)
+        ->get(route('websites.messages.index', [$this->website->public_id, 'search' => '%', 'status' => 'unread']))
+        ->assertInertia(fn (Assert $page) => $page
+            ->has('messages.data', 0)
+            ->where('filters', ['search' => '%', 'status' => 'unread']));
+});
+
 it('shows one shop nothing of another shop\'s messages', function () {
     $other = websiteTestAccount();
     $theirs = Website::factory()->forAccount($other)->active()->create();

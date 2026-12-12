@@ -15,7 +15,7 @@ import { Spinner } from '@/components/ui/spinner';
 import { useTranslation } from '@/hooks/use-translation';
 import WebsiteIntegrationController from '@/actions/App/Http/Controllers/Erp/WebsiteIntegrationController';
 import { websiteHealthTone } from '@/lib/website';
-import { index as websitesIndex } from '@/routes/websites';
+import { go as manageWebsiteGo } from '@/routes/websites';
 import type { WebsiteDetail } from '@/types/website';
 
 export type { CredentialRow };
@@ -388,8 +388,8 @@ export default function WebsiteIntegration({
 WebsiteIntegration.layout = {
     breadcrumbs: [
         {
-            title: 'nav.websites',
-            href: websitesIndex(),
+            title: 'nav.manage_websites',
+            href: manageWebsiteGo('manage'),
         },
     ],
 };

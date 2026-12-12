@@ -30,6 +30,7 @@ import {
     type IsCurrentOrParentUrlFn,
     type IsCurrentUrlFn,
 } from '@/hooks/use-current-url';
+import { titleCase } from '@/lib/title-case';
 import { cn } from '@/lib/utils';
 import type { NavBadge, NavBadgeTone, NavGroup, NavItem } from '@/types';
 /**
@@ -123,7 +124,7 @@ function NavLink({
                     onClick={closeOnPick}
                 >
                     {item.icon && <item.icon aria-hidden="true" />}
-                    <span className="capitalize">{item.title}</span>
+                    <span>{titleCase(item.title)}</span>
                     {item.badge && <NavBadgePill badge={item.badge} />}
                 </Link>
             </SidebarMenuButton>
@@ -179,7 +180,7 @@ function NavBranch({
                         tooltip={{ children: item.title }}
                     >
                         {item.icon && <item.icon aria-hidden="true" />}
-                        <span className="capitalize">{item.title}</span>
+                        <span>{titleCase(item.title)}</span>
                         {item.badge && <NavBadgePill badge={item.badge} />}
                         <ChevronRight
                             aria-hidden="true"
@@ -261,7 +262,7 @@ function NavSubLink({
                     onClick={closeOnPick}
                 >
                     {item.icon && <item.icon aria-hidden="true" />}
-                    <span className="capitalize">{item.title}</span>
+                    <span>{titleCase(item.title)}</span>
                     {item.badge && <NavBadgePill badge={item.badge} />}
                 </Link>
             </SidebarMenuSubButton>
@@ -299,7 +300,7 @@ function NavSubBranch({
                     >
                         <button type="button">
                             {item.icon && <item.icon aria-hidden="true" />}
-                            <span className="capitalize">{item.title}</span>
+                            <span>{titleCase(item.title)}</span>
                             <ChevronRight
                                 aria-hidden="true"
                                 className="ml-auto size-3.5 shrink-0 transition-transform duration-200 group-data-[state=open]/subcollapsible:rotate-90"
@@ -354,7 +355,7 @@ function NavFlyout({
                     )}
                 >
                     {child.icon && <child.icon aria-hidden="true" />}
-                    <span className="capitalize">{child.title}</span>
+                    <span>{titleCase(child.title)}</span>
                 </Link>
             </DropdownMenuItem>
         );
@@ -370,7 +371,7 @@ function NavFlyout({
                         tooltip={{ children: item.title }}
                     >
                         {item.icon && <item.icon aria-hidden="true" />}
-                        <span className="capitalize">{item.title}</span>
+                        <span>{titleCase(item.title)}</span>
                     </SidebarMenuButton>
                 </DropdownMenuTrigger>
                 <DropdownMenuContent
@@ -379,15 +380,15 @@ function NavFlyout({
                     sideOffset={8}
                     className="max-h-[80vh] min-w-56 overflow-y-auto"
                 >
-                    <DropdownMenuLabel className="capitalize">
-                        {item.title}
+                    <DropdownMenuLabel>
+                        {titleCase(item.title)}
                     </DropdownMenuLabel>
                     <DropdownMenuSeparator />
                     {(item.items ?? []).map((child) =>
                         child.items && child.items.length > 0 ? (
                             <DropdownMenuGroup key={child.title}>
-                                <DropdownMenuLabel className="text-muted-foreground text-2xs pt-2 font-semibold tracking-wider uppercase">
-                                    {child.title}
+                                <DropdownMenuLabel className="text-muted-foreground pt-2 text-xs font-semibold">
+                                    {titleCase(child.title)}
                                 </DropdownMenuLabel>
                                 {child.items.map(page)}
                             </DropdownMenuGroup>
@@ -422,8 +423,8 @@ export function NavMain({ groups }: { groups: NavGroup[] }) {
                         key={group.label}
                         className="px-3 py-0 group-data-[collapsible=icon]:px-2"
                     >
-                        <SidebarGroupLabel className="text-muted-foreground text-2xs h-7 px-2.5 font-semibold tracking-wider uppercase">
-                            {group.label}
+                        <SidebarGroupLabel className="text-muted-foreground h-7 px-2.5 text-xs font-semibold">
+                            {titleCase(group.label)}
                         </SidebarGroupLabel>
 
                         <SidebarMenu className="gap-0.5">

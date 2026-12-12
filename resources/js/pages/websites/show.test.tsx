@@ -163,9 +163,8 @@ describe('a partner’s own website', () => {
         expect(
             screen.getAllByRole('link', { name: 'website.home.todo_go' }),
         ).toHaveLength(5);
-        expect(
-            screen.getByRole('link', { name: /website.menu.help.coupons/ }),
-        ).toHaveAttribute('href', '/websites/01WEBSITE/coupons');
+        // No grid of shortcuts: the menu beside the page leads everywhere.
+        expect(screen.queryByText('website.home.tasks')).toBeNull();
     });
 
     it('lists its bills, and its history, each on their own part', () => {

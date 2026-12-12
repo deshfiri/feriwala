@@ -72,7 +72,7 @@ return [
     'wholesale_orders' => 'Wholesale orders',
     'dropshipping_catalogue' => 'Partner Selling Products',
     'websites' => 'My websites',
-    'manage_websites' => 'Manage websites',
+    'manage_websites' => 'Manage website',
     'website_products' => 'Website products',
     'website_coupons' => 'Coupons',
     'website_messages' => 'Customer messages',

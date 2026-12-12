@@ -85,6 +85,32 @@ it('makes a coupon with every setting, and lists it', function () {
     expect(DB::table('audit_logs')->where('action', 'website.coupon_created')->count())->toBe(1);
 });
 
+it('narrows the coupon list by what was typed and by state, keeping the filters', function () {
+    $this->post(route('websites.coupons.store', $this->website->public_id), couponFormInput(['code' => 'EID10', 'description' => 'Eid offer']))->assertSessionHasNoErrors();
+    $this->post(route('websites.coupons.store', $this->website->public_id), couponFormInput(['code' => 'WINTER5']))->assertSessionHasNoErrors();
+    $winter = $this->website->coupons()->where('code', 'WINTER5')->sole();
+    $this->patch(route('websites.coupons.toggle', [$this->website->public_id, $winter->public_id]), ['is_active' => false])->assertSessionHasNoErrors();
+
+    $this->get(route('websites.coupons.index', [$this->website->public_id, 'search' => 'eid']))
+        ->assertInertia(fn (Assert $page) => $page
+            ->has('coupons', 1)
+            ->where('coupons.0.code', 'EID10')
+            ->where('filters', ['search' => 'eid', 'state' => null])
+            ->where('total', 2)
+            ->has('states', 5));
+
+    $this->get(route('websites.coupons.index', [$this->website->public_id, 'state' => 'off']))
+        ->assertInertia(fn (Assert $page) => $page
+            ->has('coupons', 1)
+            ->where('coupons.0.code', 'WINTER5'));
+
+    // Nothing matches: an empty list, the filters still there; an unknown state is ignored.
+    $this->get(route('websites.coupons.index', [$this->website->public_id, 'search' => 'nothing-like-this', 'state' => 'sideways']))
+        ->assertInertia(fn (Assert $page) => $page
+            ->has('coupons', 0)
+            ->where('filters', ['search' => 'nothing-like-this', 'state' => null]));
+});
+
 it('limits a coupon to products, categories or brands the website sells', function () {
     $store = route('websites.coupons.store', $this->website->public_id);
     $foreign = websiteTestProduct(['name' => 'Not sold here']);

@@ -13,6 +13,7 @@ use App\Domain\Package\Entitlements;
 use App\Domain\Risk\RiskSettings;
 use App\Domain\Settings\Branding;
 use App\Domain\Supplier\Models\Supplier;
+use App\Http\Controllers\Erp\WebsiteShortcutController;
 use App\Models\User;
 use App\Support\Localization\Locale;
 use Closure;
@@ -266,6 +267,12 @@ class HandleInertiaRequests extends Middleware
      */
     public function share(Request $request): array
     {
+        // Every page of a Partner's website notes it, so the menu reopens the
+        // website last worked on — whatever the page itself sends.
+        if ($request->routeIs('websites.*')) {
+            WebsiteShortcutController::remember($request);
+        }
+
         /*
          * One identity per request: the guard the route asked for.
          *
@@ -325,6 +332,20 @@ class HandleInertiaRequests extends Middleware
             'account' => fn () => $user === null
                 ? null
                 : AccountContext::forUser($user, $this->allowance, $this->entitlements),
+            /*
+             * A Partner's own websites, for switching between them on a website's
+             * pages (D68): only on those pages, and only the account's own.
+             */
+            'website_switcher' => function () use ($user, $request): ?array {
+                if ($user === null || ! $request->routeIs('websites.*') || $user->businessAccount === null) {
+                    return null;
+                }
+
+                return WebsiteShortcutController::switcherFor((int) $user->businessAccount->id);
+            },
+            // Whether the switcher offers adding a website: only with room in the package.
+            'website_can_add' => fn (): bool => $user !== null && $request->routeIs('websites.*') && $user->businessAccount !== null
+                && WebsiteShortcutController::canAdd($user->businessAccount),
             'locale' => [
                 'current' => App::getLocale(),
                 'direction' => Locale::parse(App::getLocale())->direction(),

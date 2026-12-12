@@ -1,10 +1,17 @@
 import { Head, Link } from '@inertiajs/react';
-import EmptyState from '@/components/states/empty-state';
-import PageContainer from '@/components/page-container';
-import PageHeader from '@/components/page-header';
-import MoneyAmount from '@/components/money-amount';
-import StatusPill from '@/components/status-pill';
+import { ReceiptText } from 'lucide-react';
 import { DocumentActions } from '@/components/billing-document';
+import DataTable from '@/components/data-table/data-table';
+import {
+    DocumentDateRange,
+    FinanceDocumentsFrame,
+    type DocumentFilters,
+} from '@/components/finance-documents';
+import NativeSelect from '@/components/forms/native-select';
+import MoneyAmount from '@/components/money-amount';
+import EmptyState from '@/components/states/empty-state';
+import StatusPill from '@/components/status-pill';
+import { useTableQuery } from '@/hooks/use-table-query';
 import { useTranslation } from '@/hooks/use-translation';
 import {
     pdf as receiptPdf,
@@ -12,6 +19,7 @@ import {
     show as receiptShow,
 } from '@/routes/subscription/receipts';
 import type { Money } from '@/lib/money';
+import type { Column, Paginator } from '@/types';
 
 export type ReceiptRow = {
     id: string;
@@ -24,106 +32,181 @@ export type ReceiptRow = {
 };
 
 type Props = {
-    receipts: {
-        data: ReceiptRow[];
-        current_page: number;
-        last_page: number;
-        total: number;
-    };
+    receipts: Paginator<ReceiptRow>;
+    filters: DocumentFilters;
 };
 
 /**
- * Proof of what this account has paid (§26.4).
+ * Proof of what this account has paid (§26.4), the second tab of Invoices and
+ * receipts.
  *
  * Not the invoice list. An invoice says what was owed and exists before anybody
  * pays; a receipt exists only because money arrived, which is why nothing
  * unsettled appears here at all.
  */
-export default function Receipts({ receipts }: Props) {
+export default function Receipts({ receipts, filters }: Props) {
     const { t, locale } = useTranslation();
-
+    const { setFilter } = useTableQuery({ only: ['receipts', 'filters'] });
     const date = (value: string) => new Date(value).toLocaleDateString(locale);
+    const filtered = Object.values(filters).some(Boolean);
+
+    // A sandbox payment must never look like proof of real money, so it says
+    // so wherever it appears.
+    const flags = (receipt: ReceiptRow) => (
+        <div className="flex flex-wrap items-center gap-1.5">
+            {receipt.is_sandbox && (
+                <StatusPill
+                    tone="warning"
+                    label={t('package.receipts.sandbox')}
+                />
+            )}
+            {receipt.refunded_total ? (
+                <StatusPill
+                    tone="neutral"
+                    label={t('package.receipts.refunded')}
+                />
+            ) : (
+                <StatusPill tone="success" label={t('package.receipts.paid')} />
+            )}
+        </div>
+    );
+    const actions = (receipt: ReceiptRow) => (
+        <DocumentActions
+            compact
+            printUrl={receiptPrint.url(receipt.id, {
+                query: { autoprint: 1 },
+            })}
+            pdfUrl={receiptPdf(receipt.id).url}
+            number={receipt.number}
+        />
+    );
+
+    const columns: Column<ReceiptRow>[] = [
+        {
+            key: 'number',
+            header: t('package.document.receipt'),
+            priority: 'primary',
+            cell: (receipt) => (
+                <Link
+                    href={receiptShow(receipt.id)}
+                    className="font-medium hover:underline"
+                >
+                    {receipt.number}
+                </Link>
+            ),
+        },
+        {
+            key: 'purpose',
+            header: t('package.documents.purpose'),
+            cell: (receipt) => receipt.purpose,
+        },
+        {
+            key: 'paid',
+            header: t('package.receipts.paid_on'),
+            cell: (receipt) => (
+                <span className="whitespace-nowrap">
+                    {date(receipt.paid_at)}
+                </span>
+            ),
+        },
+        {
+            key: 'status',
+            header: t('package.invoices.status'),
+            priority: 'primary',
+            cell: flags,
+        },
+        {
+            key: 'amount',
+            header: t('package.invoices.total'),
+            align: 'end',
+            cell: (receipt) => <MoneyAmount amount={receipt.amount} />,
+        },
+        {
+            key: 'actions',
+            header: t('package.document.view'),
+            alwaysVisible: true,
+            align: 'end',
+            cell: actions,
+        },
+    ];
 
     return (
         <>
             <Head title={t('package.receipts.title')} />
 
-            <PageContainer>
-                <PageHeader
-                    title={t('package.receipts.title')}
-                    description={t('package.receipts.description')}
-                />
-
-                {receipts.data.length === 0 ? (
-                    <EmptyState
-                        title={t('package.receipts.empty')}
-                        description={t('package.receipts.empty_help')}
-                    />
-                ) : (
-                    <ul className="bg-card divide-border divide-y overflow-hidden rounded-xl border">
-                        {receipts.data.map((receipt) => (
-                            <li
-                                key={receipt.id}
-                                className="hover:bg-muted/50 flex items-center gap-2 pr-3 transition-colors"
+            <FinanceDocumentsFrame current="receipts">
+                <DataTable
+                    columns={columns}
+                    paginator={receipts}
+                    rowKey={(receipt) => receipt.id}
+                    caption={t('package.receipts.title')}
+                    searchPlaceholder={t('package.documents.search_receipts')}
+                    onlyReload={['receipts', 'filters']}
+                    filters={
+                        <>
+                            <NativeSelect
+                                size="sm"
+                                aria-label={t('package.invoices.status')}
+                                value={filters.status ?? ''}
+                                onChange={(event) =>
+                                    setFilter(
+                                        'status',
+                                        event.target.value || undefined,
+                                    )
+                                }
+                                className="w-auto min-w-36"
+                                data-test="receipt-status-filter"
                             >
+                                <option value="">
+                                    {t('package.documents.all')}
+                                </option>
+                                <option value="refunded">
+                                    {t('package.receipts.refunds')}
+                                </option>
+                            </NativeSelect>
+                            <DocumentDateRange
+                                filters={filters}
+                                setFilter={setFilter}
+                            />
+                        </>
+                    }
+                    renderCard={(receipt) => (
+                        <div className="space-y-2">
+                            <div className="flex items-start justify-between gap-2">
                                 <Link
                                     href={receiptShow(receipt.id)}
-                                    aria-label={`${t('package.document.view')} ${receipt.number}`}
-                                    className="flex min-w-0 flex-1 flex-wrap items-center justify-between gap-3 px-4 py-3"
+                                    className="font-medium"
                                 >
-                                    <div className="min-w-0 space-y-0.5">
-                                        <p className="text-sm font-medium">
-                                            {receipt.number}
-                                        </p>
-                                        <p className="text-muted-foreground text-sm">
-                                            {receipt.purpose} ·{' '}
-                                            {date(receipt.paid_at)}
-                                        </p>
-                                    </div>
-
-                                    <div className="flex items-center gap-3">
-                                        {/*
-                                            A sandbox payment must never look
-                                            like proof of real money, so it says
-                                            so wherever it appears.
-                                        */}
-                                        {receipt.is_sandbox && (
-                                            <StatusPill
-                                                tone="warning"
-                                                label={t(
-                                                    'package.receipts.sandbox',
-                                                )}
-                                            />
-                                        )}
-
-                                        {receipt.refunded_total && (
-                                            <StatusPill
-                                                tone="neutral"
-                                                label={t(
-                                                    'package.receipts.refunded',
-                                                )}
-                                            />
-                                        )}
-
-                                        <MoneyAmount amount={receipt.amount} />
-                                    </div>
+                                    {receipt.number}
                                 </Link>
-
-                                <DocumentActions
-                                    compact
-
-                                    printUrl={receiptPrint.url(receipt.id, {
-                                        query: { autoprint: 1 },
-                                    })}
-                                    pdfUrl={receiptPdf(receipt.id).url}
-
-                                    number={receipt.number}
-                                />
-                            </li>
-                        ))}
-                    </ul>
-                )}
-            </PageContainer>
+                                {flags(receipt)}
+                            </div>
+                            <p className="text-muted-foreground text-sm">
+                                {receipt.purpose} · {date(receipt.paid_at)}
+                            </p>
+                            <div className="flex items-center justify-between gap-2">
+                                <MoneyAmount amount={receipt.amount} />
+                                {actions(receipt)}
+                            </div>
+                        </div>
+                    )}
+                    emptyState={
+                        <EmptyState
+                            icon={ReceiptText}
+                            title={t(
+                                filtered
+                                    ? 'package.documents.no_match'
+                                    : 'package.receipts.empty',
+                            )}
+                            description={t(
+                                filtered
+                                    ? 'common.table.no_results'
+                                    : 'package.receipts.empty_help',
+                            )}
+                        />
+                    }
+                />
+            </FinanceDocumentsFrame>
         </>
     );
 }

@@ -447,6 +447,7 @@ return [
     'menu' => [
         'switch' => 'Choose a website',
         'manage' => 'Manage website',
+        'add' => 'Add website',
         'label' => 'Website menu',
         'open' => 'Menu',
         'visit' => 'View my shop',
@@ -464,7 +465,7 @@ return [
         'checkout' => 'Checkout',
         'marketing' => 'Marketing',
         'billing' => 'Domain and hosting',
-        'status' => 'Open or close shop',
+        'status' => 'Storefront update',
         'integration' => 'Connection',
         'help' => [
             'products' => 'Choose what you sell and set your prices',
@@ -527,6 +528,9 @@ return [
     ],
 
     'coupons' => [
+        'search' => 'Search by code or description',
+        'all_states' => 'All statuses',
+        'no_match' => 'No coupons match',
         'title' => 'Coupons',
         'subtitle' => 'Discount codes your customers can use at your website\'s checkout.',
         'link' => 'Coupons',
@@ -993,7 +997,17 @@ return [
     ],
 
     'messages' => [
-        'title' => 'Contact messages',
+        'search' => 'Search by name, email, phone or message',
+        'all_statuses' => 'All messages',
+        'unread_only' => 'Unread',
+        'read_only' => 'Read',
+        'no_match' => 'No messages match',
+        'column_from' => 'From',
+        'column_message' => 'Message',
+        'column_received' => 'Received',
+        'column_status' => 'Status',
+        'read_state' => 'Read',
+        'title' => 'Customer messages',
         'subtitle' => 'What customers sent from your storefront\'s contact page.',
         'unread' => ':count unread',
         'empty' => 'No messages yet',

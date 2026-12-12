@@ -23,6 +23,7 @@ use App\Domain\Website\Models\Website;
 use App\Http\Controllers\Controller;
 use App\Models\User;
 use Illuminate\Http\JsonResponse;
+use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Gate;
 use Inertia\Inertia;
@@ -55,10 +56,18 @@ class OrderController extends Controller
 
     /**
      * All orders, or one list of them (D68): storefront orders or wholesale
-     * orders, each with its own way of adding one.
+     * orders, each with its own way of adding one. Each list has its own
+     * address — /orders/storefront and /orders/wholesale — and the older
+     * ?section= address moves there.
      */
-    public function index(Request $request, CustomerSuccessRates $successRates, RiskSettings $risk, Entitlements $entitlements): Response
+    public function index(Request $request, CustomerSuccessRates $successRates, RiskSettings $risk, Entitlements $entitlements): Response|RedirectResponse
     {
+        if ($request->route('section') === null && is_string($section = $request->query('section'))) {
+            $route = ['store' => 'orders.storefront', 'wholesale' => 'orders.wholesale'][$section] ?? 'orders.index';
+
+            return redirect()->route($route, $request->except('section'), 301);
+        }
+
         $account = $this->readerAccount($request);
         $filters = $this->filters($request);
 
@@ -277,6 +286,9 @@ class OrderController extends Controller
 
         $source = $request->string('source')->toString();
         $sort = $request->string('sort')->toString();
+        // The list's own address names it; the query is the older way.
+        $routeSection = $request->route('section');
+        $section = is_string($routeSection) ? $routeSection : $request->string('section')->toString();
 
         return [
             'search' => $text('search', 120),
@@ -288,7 +300,7 @@ class OrderController extends Controller
             'to' => $date('to'),
             'sort' => array_key_exists($sort, BusinessOrderIndex::SORTS) ? $sort : 'placed_at',
             'direction' => $request->string('direction')->toString() === 'asc' ? 'asc' : 'desc',
-            'section' => array_key_exists($request->string('section')->toString(), BusinessOrderIndex::SECTIONS) ? $request->string('section')->toString() : null,
+            'section' => array_key_exists($section, BusinessOrderIndex::SECTIONS) ? $section : null,
         ];
     }
 

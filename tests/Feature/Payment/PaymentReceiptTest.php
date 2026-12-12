@@ -245,6 +245,30 @@ describe('an account sees only its own', function () {
             );
     });
 
+    it('narrows the receipts by number, refund and date, keeping the filters', function () {
+        $first = receiptPayment(['gateway_reference' => 'val-a']);
+        $refunded = receiptPayment(['gateway_reference' => 'val-b', 'status' => PaymentStatus::PartiallyRefunded]);
+
+        $this->actingAs($this->account->owner)
+            ->get(route('subscription.receipts.index', ['search' => 'RCP-'.$first->reference]))
+            ->assertInertia(fn (Assert $page) => $page
+                ->has('receipts.data', 1)
+                ->where('receipts.data.0.id', $first->public_id)
+                ->where('filters.search', 'RCP-'.$first->reference));
+
+        $this->actingAs($this->account->owner)
+            ->get(route('subscription.receipts.index', ['status' => 'refunded']))
+            ->assertInertia(fn (Assert $page) => $page
+                ->has('receipts.data', 1)
+                ->where('receipts.data.0.id', $refunded->public_id));
+
+        $this->actingAs($this->account->owner)
+            ->get(route('subscription.receipts.index', ['to' => now()->subDay()->toDateString()]))
+            ->assertInertia(fn (Assert $page) => $page
+                ->has('receipts.data', 0)
+                ->where('receipts.total', 0));
+    });
+
     it('shows one of this account\'s receipts', function () {
         $payment = receiptPayment();
 

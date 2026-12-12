@@ -1,5 +1,6 @@
 <?php
 
+use App\Domain\Website\WebsiteSections;
 use App\Http\Controllers\Admin\AccountController;
 use App\Http\Controllers\Admin\AccountVerificationSettingsController;
 use App\Http\Controllers\Admin\AccountWithdrawalController;
@@ -601,8 +602,10 @@ Route::middleware(['auth', 'business.activated'])->group(function () {
             ->name('wholesale.orders.index');
         Route::post('wholesale/orders', [WholesaleOrderController::class, 'store'])
             ->name('wholesale.orders.store');
-        Route::get('wholesale/orders/{order}', [WholesaleOrderController::class, 'show'])
+        // A wholesale order opens under Orders (D68); its old address still leads there.
+        Route::get('orders/wholesale/{order}', [WholesaleOrderController::class, 'show'])
             ->name('wholesale.orders.show');
+        Route::get('wholesale/orders/{order}', fn (string $order) => redirect()->route('wholesale.orders.show', $order, 301));
         Route::post('wholesale/orders/{order}/payment', [WholesaleOrderController::class, 'pay'])
             ->name('wholesale.orders.payment.store');
         Route::post('wholesale/orders/{order}/cancellation', [WholesaleOrderController::class, 'cancel'])
@@ -631,12 +634,16 @@ Route::middleware(['auth', 'business.activated'])->group(function () {
             ->name('websites.create');
         Route::post('websites', [WebsiteController::class, 'store'])
             ->name('websites.store');
-        // The main menu's way into a website's products, coupons and messages (D68).
+        // The main menu's way into Manage website and a website's products, coupons and messages (D68).
         Route::get('websites/go/{place}', ErpWebsiteShortcutController::class)
-            ->whereIn('place', ['products', 'coupons', 'messages'])
+            ->whereIn('place', ['manage', 'products', 'coupons', 'messages'])
             ->name('websites.go');
         Route::get('websites/{website}', [WebsiteController::class, 'show'])
             ->name('websites.show');
+        // Each part of the website's page at its own address (D68).
+        Route::get('websites/{website}/{section}', [WebsiteController::class, 'show'])
+            ->whereIn('section', array_keys(WebsiteSections::OVERVIEW))
+            ->name('websites.section');
         Route::post('websites/{website}/charges/{charge}/payment', [WebsiteController::class, 'payCharge'])
             ->name('websites.charges.pay');
 
@@ -661,6 +668,9 @@ Route::middleware(['auth', 'business.activated'])->group(function () {
          */
         Route::get('websites/{website}/settings', [WebsiteSettingsController::class, 'edit'])
             ->name('websites.settings.edit');
+        Route::get('websites/{website}/settings/{section}', [WebsiteSettingsController::class, 'edit'])
+            ->whereIn('section', WebsiteSections::SETTINGS)
+            ->name('websites.settings.section');
         Route::put('websites/{website}/settings', [WebsiteSettingsController::class, 'update'])
             ->name('websites.settings.update');
         // Whether this storefront's cash-on-delivery customers confirm with an SMS code.
@@ -822,7 +832,9 @@ Route::middleware(['auth', 'business.activated'])->group(function () {
         // The New order page (D68): earlier customers to reuse, and an earlier order to repeat.
         Route::get('store-orders/create', [ErpNewStoreOrderController::class, 'create'])->name('store-orders.create');
         Route::get('store-orders/customers', [ErpNewStoreOrderController::class, 'customers'])->name('store-orders.customers');
-        Route::get('store-orders/{order}', [ErpStoreOrderController::class, 'show'])->name('store-orders.show');
+        // A storefront order opens under Orders (D68); its old address still leads there.
+        Route::get('orders/storefront/{order}', [ErpStoreOrderController::class, 'show'])->name('store-orders.show');
+        Route::get('store-orders/{order}', fn (string $order) => redirect()->route('store-orders.show', $order, 301));
         // A delivered order's settlement statement: on screen, as a PDF and to print.
         Route::get('store-orders/{order}/settlement', [ErpStoreOrderSettlementController::class, 'show'])->name('store-orders.settlement');
         Route::get('store-orders/{order}/settlement/pdf', [ErpStoreOrderSettlementController::class, 'download'])->name('store-orders.settlement.pdf');
@@ -867,6 +879,9 @@ Route::middleware(['auth', 'business.activated'])->group(function () {
         Route::post('my-damages/{damage}/receipt', [ErpDamageController::class, 'confirmReceipt'])->name('damages.receipt.store');
 
         Route::get('orders', [BusinessOrderController::class, 'index'])->name('orders.index');
+        // Each list at its own address (D68): /orders is every order.
+        Route::get('orders/storefront', [BusinessOrderController::class, 'index'])->defaults('section', 'store')->name('orders.storefront');
+        Route::get('orders/wholesale', [BusinessOrderController::class, 'index'])->defaults('section', 'wholesale')->name('orders.wholesale');
         Route::get('orders/export', [BusinessOrderController::class, 'export'])
             ->middleware('throttle:store-actions')
             ->name('orders.export');
@@ -1922,6 +1937,9 @@ Route::middleware(['auth', 'noindex', 'two-factor'])
         Route::post('store-orders/{order}/cancellation', [AdminStoreOrderController::class, 'cancel'])->name('store-orders.cancel');
         Route::get('orders', [OrderController::class, 'index'])
             ->name('orders.index');
+        // Each list at its own address (D68); the older ?section= moves there.
+        Route::get('orders/storefront', [OrderController::class, 'index'])->defaults('section', 'store')->name('orders.storefront');
+        Route::get('orders/wholesale', [OrderController::class, 'index'])->defaults('section', 'wholesale')->name('orders.wholesale');
         /*
          * Many orders at once (§18.4): the same named step for each, checked
          * one by one; their invoices and shipping labels, printed and noted.
@@ -2445,6 +2463,9 @@ Route::middleware(['auth', 'noindex', 'two-factor'])
          */
         Route::get('websites/{website}/settings', [AdminWebsiteSettingsController::class, 'edit'])
             ->name('websites.settings.edit');
+        Route::get('websites/{website}/settings/{section}', [AdminWebsiteSettingsController::class, 'edit'])
+            ->whereIn('section', WebsiteSections::SETTINGS)
+            ->name('websites.settings.section');
         Route::put('websites/{website}/settings', [AdminWebsiteSettingsController::class, 'update'])
             ->name('websites.settings.update');
         Route::put('websites/{website}/settings/sms-verification', [AdminWebsiteSettingsController::class, 'updateSmsVerification'])

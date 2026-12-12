@@ -1108,11 +1108,8 @@ describe('order list sections', () => {
 
     it.each([
         ['/admin/orders', ['nav.orders']],
-        ['/admin/orders?section=store', ['nav.store_orders']],
-        [
-            '/admin/orders?section=wholesale&status=pending',
-            ['nav.wholesale_orders'],
-        ],
+        ['/admin/orders/storefront', ['nav.store_orders']],
+        ['/admin/orders/wholesale?status=pending', ['nav.wholesale_orders']],
     ])('lights only the matching line on %s', (url, expected) => {
         Object.assign(page, { url });
         page.props = {
@@ -1156,8 +1153,13 @@ describe('partner order lists', () => {
 
     it.each([
         ['/orders', ['nav.all_orders']],
-        ['/orders?section=store', ['nav.store_orders']],
-        ['/orders?section=wholesale&status=pending', ['nav.wholesale_orders']],
+        ['/orders/storefront', ['nav.store_orders']],
+        ['/orders/storefront/01JABCDEFGHJKMNPQRSTVWXYZ0', ['nav.store_orders']],
+        ['/orders/wholesale?status=pending', ['nav.wholesale_orders']],
+        [
+            '/orders/wholesale/01JABCDEFGHJKMNPQRSTVWXYZ0',
+            ['nav.wholesale_orders'],
+        ],
     ])('offers each list on its own line, lit on %s', (url, expected) => {
         Object.assign(page, { url });
         page.props = {
@@ -1178,5 +1180,54 @@ describe('partner order lists', () => {
         expect(sidebarTitles).toContain('nav.store_orders');
         expect(sidebarTitles).toContain('nav.wholesale_orders');
         expect(lit()).toEqual(expected);
+    });
+});
+
+/** Manage website opens the website itself, and is lit on its settings, not its day-to-day pages (D68). */
+describe('partner manage website', () => {
+    let root: Root;
+
+    beforeEach(() => {
+        globalThis.IS_REACT_ACT_ENVIRONMENT = true;
+        root = createRoot(document.createElement('div'));
+    });
+
+    afterEach(() => {
+        act(() => root.unmount());
+        titles = [];
+        sidebarTitles = [];
+        delete (page as { url?: string }).url;
+    });
+
+    it.each([
+        ['/websites', true],
+        ['/websites/01JABCDEFGHJKMNPQRSTVWXYZ0', true],
+        ['/websites/01JABCDEFGHJKMNPQRSTVWXYZ0/settings?section=theme', true],
+        ['/websites/01JABCDEFGHJKMNPQRSTVWXYZ0/products', false],
+        ['/websites/01JABCDEFGHJKMNPQRSTVWXYZ0/coupons', false],
+    ])('opens the website itself, lit on %s: %s', (url, expected) => {
+        Object.assign(page, { url });
+        page.props = {
+            translations: {},
+            permissions: {},
+            account: {
+                status: 'active',
+                allowsWholesale: false,
+                allowsDropshipping: false,
+                allowsWebsites: true,
+                viewsOrders: true,
+                managesStaff: false,
+            },
+        };
+        act(() => root.render(<Harness />));
+
+        const manage = sidebarItems.find(
+            (item) => item.title === 'nav.manage_websites',
+        );
+
+        expect(
+            typeof manage?.href === 'string' ? manage.href : manage?.href.url,
+        ).toBe('/websites/go/manage');
+        expect(Boolean(manage?.isActive)).toBe(expected);
     });
 });
