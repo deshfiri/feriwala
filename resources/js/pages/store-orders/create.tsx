@@ -56,6 +56,8 @@ type Storefront = {
 };
 
 type Quote = {
+    /** The storefront coupon that gave the discount, when one did. */
+    coupon?: string | null;
     lines: {
         sku: string;
         name: string;
@@ -183,6 +185,7 @@ export default function NewStoreOrder({
         postcode: prefill?.address?.postcode ?? '',
         note: '',
         discount: '',
+        coupon_code: '',
         payment_method: preferredMethod(
             storefronts.find((one) => one.value === initialStorefront),
         ),
@@ -195,6 +198,7 @@ export default function NewStoreOrder({
         {
             storefront: string;
             discount: string;
+            coupon_code: string;
             items: { sku: string; quantity: number }[];
             area_id: string;
             payment_method: PaymentMethod;
@@ -203,6 +207,7 @@ export default function NewStoreOrder({
     >({
         storefront: '',
         discount: '',
+        coupon_code: '',
         items: [],
         area_id: '',
         payment_method: 'cod',
@@ -218,7 +223,10 @@ export default function NewStoreOrder({
     const store = storefronts.find((one) => one.value === storefront);
     const method = form.data.payment_method;
     const online = method === 'online';
-    const discountText = form.data.discount.trim();
+    const couponCode = form.data.coupon_code.trim();
+    // A coupon replaces the hand discount: only one of them is ever sent.
+    const discountText = couponCode === '' ? form.data.discount.trim() : '';
+    const [couponText, setCouponText] = useState('');
     const hasEmail = form.data.customer_email.trim() !== '';
 
     const picked = useMemo(
@@ -254,6 +262,7 @@ export default function NewStoreOrder({
         quoting.transform(() => ({
             storefront,
             discount: discountText,
+            coupon_code: couponCode,
             items: picked,
             area_id: place,
             payment_method: method,
@@ -277,7 +286,15 @@ export default function NewStoreOrder({
 
         return () => window.clearTimeout(timer);
         // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, [storefront, pickedKey, discountText, place, method, requote]);
+    }, [
+        storefront,
+        pickedKey,
+        discountText,
+        couponCode,
+        place,
+        method,
+        requote,
+    ]);
 
     const shownQuote = picked.length === 0 ? null : quote;
     const quoteReady =
@@ -410,6 +427,9 @@ export default function NewStoreOrder({
             token,
             area_id: place,
             items: picked,
+            // A coupon replaces the hand discount: only one of them is sent.
+            coupon_code: couponCode,
+            discount: discountText,
             // Only compared by the server: a different total asks the
             // Partner to look again instead of placing a figure they did not see.
             expected_total: shownQuote?.total?.amount ?? '',
@@ -1004,6 +1024,97 @@ export default function NewStoreOrder({
                                     </p>
                                 )}
 
+                                <div className="grid gap-1.5">
+                                    <Label htmlFor="new-order-coupon">
+                                        {t('store_orders.create.coupon')}
+                                    </Label>
+                                    {couponCode !== '' ? (
+                                        <div className="bg-success-subtle flex items-center justify-between gap-2 rounded-lg px-3 py-2 text-sm">
+                                            <span
+                                                className="font-medium"
+                                                data-test="coupon-applied"
+                                            >
+                                                {t(
+                                                    'store_orders.create.coupon_applied',
+                                                    { code: couponCode },
+                                                )}
+                                            </span>
+                                            <Button
+                                                type="button"
+                                                variant="ghost"
+                                                size="sm"
+                                                onClick={() => {
+                                                    form.setData(
+                                                        'coupon_code',
+                                                        '',
+                                                    );
+                                                    setCouponText('');
+                                                }}
+                                            >
+                                                {t(
+                                                    'store_orders.create.coupon_remove',
+                                                )}
+                                            </Button>
+                                        </div>
+                                    ) : (
+                                        <div className="flex gap-2">
+                                            <Input
+                                                id="new-order-coupon"
+                                                value={couponText}
+                                                onChange={(event) =>
+                                                    setCouponText(
+                                                        event.target.value,
+                                                    )
+                                                }
+                                                onKeyDown={(event) => {
+                                                    if (
+                                                        event.key === 'Enter' &&
+                                                        couponText.trim() !== ''
+                                                    ) {
+                                                        event.preventDefault();
+                                                        form.setData(
+                                                            'coupon_code',
+                                                            couponText.trim(),
+                                                        );
+                                                    }
+                                                }}
+                                                placeholder={t(
+                                                    'store_orders.create.coupon_placeholder',
+                                                )}
+                                                disabled={storefront === ''}
+                                                autoComplete="off"
+                                                className="uppercase"
+                                                data-test="coupon-input"
+                                            />
+                                            <Button
+                                                type="button"
+                                                variant="outline"
+                                                disabled={
+                                                    storefront === '' ||
+                                                    couponText.trim() === ''
+                                                }
+                                                onClick={() =>
+                                                    form.setData(
+                                                        'coupon_code',
+                                                        couponText.trim(),
+                                                    )
+                                                }
+                                                data-test="coupon-apply"
+                                            >
+                                                {t(
+                                                    'store_orders.create.coupon_apply',
+                                                )}
+                                            </Button>
+                                        </div>
+                                    )}
+                                    <InputError
+                                        message={
+                                            errors.coupon_code ??
+                                            quoteErrors.coupon_code
+                                        }
+                                    />
+                                </div>
+
                                 <MoneyInput
                                     id="new-order-discount"
                                     name="discount"
@@ -1020,7 +1131,9 @@ export default function NewStoreOrder({
                                     error={
                                         errors.discount ?? quoteErrors.discount
                                     }
-                                    disabled={storefront === ''}
+                                    disabled={
+                                        storefront === '' || couponCode !== ''
+                                    }
                                 />
 
                                 {shownQuote && (

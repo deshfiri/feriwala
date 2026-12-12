@@ -6,6 +6,7 @@ use App\Domain\Audit\Actions\RecordAuditLog;
 use App\Domain\Audit\Data\AuditEntry;
 use App\Domain\Location\Models\AddressArea;
 use App\Domain\Location\Models\BdLocation;
+use App\Domain\Order\Data\WebsiteCouponClaim;
 use App\Domain\Order\Data\WebsiteOrderQuote;
 use App\Domain\Order\Data\WebsiteOrderSubmission;
 use App\Domain\Order\Exceptions\WebsiteOrderRefused;
@@ -52,10 +53,11 @@ class PlaceOrderOnBehalf
      *
      * @throws WebsiteOrderRefused
      */
-    public function quote(Website $website, array $items, ?Money $discount = null, BdLocation|AddressArea|null $deliveryLocation = null, string $paymentMethod = 'cod'): WebsiteOrderQuote
+    public function quote(Website $website, array $items, ?Money $discount = null, BdLocation|AddressArea|null $deliveryLocation = null, string $paymentMethod = 'cod', ?string $couponCode = null): WebsiteOrderQuote
     {
-        // Online carries the gateway fee when the customer pays it (D54).
-        return $this->pricing->quote($website, $this->normalised($items), null, $discount, $deliveryLocation, null, $paymentMethod);
+        // Online carries the gateway fee when the customer pays it (D54). A
+        // storefront coupon prices exactly as at the shop's own checkout.
+        return $this->pricing->quote($website, $this->normalised($items), null, $discount, $deliveryLocation, WebsiteCouponClaim::from($couponCode, $paymentMethod), $paymentMethod);
     }
 
     /**
@@ -81,6 +83,7 @@ class PlaceOrderOnBehalf
         ?Money $shownTotal = null,
         string $paymentMethod = 'cod',
         ?int $paymentWindowMinutes = null,
+        ?string $couponCode = null,
     ): array {
         $mobile = $this->mobiles->normalise($customer['mobile']);
 
@@ -89,7 +92,8 @@ class PlaceOrderOnBehalf
         }
 
         $items = $this->normalised($items);
-        $quote = $this->pricing->quote($website, $items, null, $discount, $deliveryLocation, null, $paymentMethod);
+        $coupon = WebsiteCouponClaim::from($couponCode, $paymentMethod, $mobile);
+        $quote = $this->pricing->quote($website, $items, null, $discount, $deliveryLocation, $coupon, $paymentMethod);
 
         // The total moved since the Partner looked (a rate, a price): they are
         // shown the new figures and place it again, never charged a figure
@@ -124,7 +128,10 @@ class PlaceOrderOnBehalf
             ],
             paymentMethod: $paymentMethod,
             customerNote: $note,
-            sellerDiscount: $quote->discount->isPositive() ? $quote->discount : null,
+            // A coupon's discount is the coupon's, worked out again at intake; only
+            // the Partner's own discount travels as the seller's.
+            sellerDiscount: $coupon === null && $quote->discount->isPositive() ? $quote->discount : null,
+            couponCode: $coupon?->code,
             deliveryLocation: $deliveryLocation,
             isManual: true,
             paymentWindowMinutes: $paymentMethod === 'cod' ? null : $paymentWindowMinutes,

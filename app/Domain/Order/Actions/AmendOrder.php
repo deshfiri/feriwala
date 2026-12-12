@@ -140,6 +140,39 @@ class AmendOrder
      */
     public function handle(User $actor, Order $order, OrderAmendment $request): OrderRevision
     {
+        return $this->save($actor, $order, $request, byAccount: false);
+    }
+
+    /**
+     * The same save made by the business that owns the order, from its own
+     * panel (D68): the products and quantities of a cash-on-delivery storefront
+     * order, before it reaches processing, at the storefront's own prices.
+     * Prices, the discount and the delivery charge stay staff's; staff
+     * permissions are not consulted, the rules below are the gate instead.
+     *
+     * @throws OrderRevisionRefused
+     */
+    public function handleForAccount(User $actor, Order $order, OrderAmendment $request): OrderRevision
+    {
+        return $this->save($actor, $order, $request, byAccount: true);
+    }
+
+    /**
+     * {@see preview()} for {@see handleForAccount()}.
+     *
+     * @return array<string, mixed>
+     */
+    public function previewForAccount(User $actor, Order $order, OrderAmendment $request): array
+    {
+        return $this->dryRun($actor, $order, $request, byAccount: true);
+    }
+
+    /**
+     * @throws OrderRevisionRefused
+     * @throws AuthorizationException
+     */
+    protected function save(User $actor, Order $order, OrderAmendment $request, bool $byAccount): OrderRevision
+    {
         if (mb_strlen(trim($request->details->reason)) < ReviseOrderDetails::MINIMUM_REASON) {
             throw OrderRevisionRefused::because('reason_required', 'reason');
         }
@@ -147,7 +180,7 @@ class AmendOrder
         try {
             return $this->lock->run(
                 key: 'order-revision:'.$order->id,
-                callback: fn () => $this->database->transaction(fn () => $this->apply($actor, $order, $request, preview: false)),
+                callback: fn () => $this->database->transaction(fn () => $this->apply($actor, $order, $request, preview: false, byAccount: $byAccount)),
                 ttlSeconds: 60,
                 waitSeconds: 10,
             );
@@ -167,11 +200,19 @@ class AmendOrder
      */
     public function preview(User $actor, Order $order, OrderAmendment $request): array
     {
+        return $this->dryRun($actor, $order, $request, byAccount: false);
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    protected function dryRun(User $actor, Order $order, OrderAmendment $request, bool $byAccount): array
+    {
         $connection = $this->database->connection();
         $connection->beginTransaction();
 
         try {
-            $revision = $this->apply($actor, $order, $request, preview: true);
+            $revision = $this->apply($actor, $order, $request, preview: true, byAccount: $byAccount);
 
             return ['ok' => true, ...$this->summary($revision, Order::query()->findOrFail($order->id))];
         } catch (OrderRevisionRefused $refused) {
@@ -183,7 +224,7 @@ class AmendOrder
         }
     }
 
-    protected function apply(User $actor, Order $order, OrderAmendment $request, bool $preview): OrderRevision
+    protected function apply(User $actor, Order $order, OrderAmendment $request, bool $preview, bool $byAccount = false): OrderRevision
     {
         /** @var Order $locked */
         $locked = Order::query()->whereKey($order->id)->lockForUpdate()->firstOrFail();
@@ -205,6 +246,10 @@ class AmendOrder
 
         if ($blocker !== null) {
             throw OrderRevisionRefused::because($blocker);
+        }
+
+        if ($byAccount) {
+            $this->assertAccountMay($locked, $request);
         }
 
         $before = RevisableOrderState::current($locked);
@@ -245,7 +290,11 @@ class AmendOrder
         }
 
         $sections = $this->sections($changed, $noteChanged, $lineChanges, $before, $after);
-        $this->authorize($actor, $sections, $request, $preview);
+
+        // The account's own change is held by assertAccountMay(), not staff permissions.
+        if (! $byAccount) {
+            $this->authorize($actor, $sections, $request, $preview);
+        }
 
         $currency = Currency::from($locked->currency_code);
         $totalBefore = $locked->total;
@@ -873,6 +922,30 @@ class AmendOrder
             ));
         } catch (SensitiveActionRefused $refused) {
             throw new OrderRevisionRefused('confirmation_required', $refused->getMessage(), 'password');
+        }
+    }
+
+    /**
+     * What the business may change itself (D68): only before processing; the
+     * products only on a cash-on-delivery storefront order, where nothing has
+     * been paid; and never a price, the discount or the delivery charge.
+     *
+     * @throws OrderRevisionRefused
+     */
+    protected function assertAccountMay(Order $order, OrderAmendment $request): void
+    {
+        if (! ReviseOrderDetails::accountMayRevise($order)) {
+            throw OrderRevisionRefused::because('account_window_closed');
+        }
+
+        if ($request->discount !== null || $request->delivery !== null
+            || collect($request->lines ?? [])->contains(fn (array $line) => ($line['unit_price'] ?? null) !== null)) {
+            throw OrderRevisionRefused::because('account_prices_staff_only', 'lines');
+        }
+
+        if ($request->lines !== null
+            && (! in_array($order->source, [OrderSource::Website, OrderSource::Exchange], true) || ! $order->isCashOnDelivery())) {
+            throw OrderRevisionRefused::because('account_lines_cod_only', 'lines');
         }
     }
 

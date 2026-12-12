@@ -3011,3 +3011,7 @@ The sidebar has one line for each list. "All orders" is gone. Without a section,
 - **Invoices and receipts** are under Finance (`/invoices`, `/receipts`); the old Settings addresses redirect.
 - **Courier success rate** shows for wholesale orders too, from the number on the order.
 - **Storefront emails** are a compact card in the shop's own colour and logo, with the order number and each product's photo.
+- **A manual cash-on-delivery order's payment** reads "Payment pending (cash on delivery)" to the Partner, as it does to staff, never the payment record's "draft".
+- **A storefront coupon** can be used on the Partner's New order page. It prices exactly as at the shop's checkout and replaces the Partner's hand discount; the two are never combined.
+- **Changing products before processing.** On a cash-on-delivery storefront order, the Partner may add, remove or change quantities until the order reaches processing. The order editor's own pricing and stock rules apply (D38, D40, D67). Lines are priced at the storefront's prices, with a reason, as one revision. Prices, the discount and the delivery charge stay staff's. Orders paid online are not changed here.
+- **Manage website holds the website's settings only.** Website products, Coupons and Customer messages open from the main menu, with a website switcher. A website's orders open on the main Orders page, and links to an order go to the Orders page's own order view. The website's old order pages stay reachable only by their address.

@@ -1,4 +1,4 @@
-import { Link } from '@inertiajs/react';
+import { Link, router, usePage } from '@inertiajs/react';
 import {
     Bell,
     ChevronDown,
@@ -20,6 +20,7 @@ import {
 } from 'lucide-react';
 import type { LucideIcon } from 'lucide-react';
 import type { ReactNode } from 'react';
+import NativeSelect from '@/components/forms/native-select';
 import PageContainer from '@/components/page-container';
 import StatusPill from '@/components/status-pill';
 import { useTranslation } from '@/hooks/use-translation';
@@ -53,6 +54,24 @@ export type WebsitePlace =
 
 type Item = { place: WebsitePlace; icon: LucideIcon; href: string };
 
+/**
+ * A Partner's day-to-day pages, kept out of Manage website (D68): they open
+ * from the main menu, one website at a time, and Manage website holds only the
+ * website's own settings. Orders open on the main Orders page.
+ */
+const DAY_TO_DAY: WebsitePlace[] = [
+    'products',
+    'orders',
+    'coupons',
+    'messages',
+];
+
+const placeUrl: Partial<Record<WebsitePlace, (id: string) => string>> = {
+    products: (id) => products.url(id),
+    coupons: (id) => coupons.url(id),
+    messages: (id) => messages.url(id),
+};
+
 type Props = {
     website: {
         id: string;
@@ -85,6 +104,14 @@ export default function WebsiteWorkspace({
     children,
 }: Props) {
     const { t } = useTranslation();
+    // The account's other websites, for switching on a day-to-day page.
+    const switcher =
+        (
+            usePage().props as {
+                website_switcher?: { id: string; name: string }[];
+            }
+        ).website_switcher ?? [];
+    const standalone = scope === 'partner' && DAY_TO_DAY.includes(current);
     const groups = menu(website.id, scope === 'admin', canManage);
     const here = groups
         .flatMap((group) => group.items)
@@ -178,45 +205,81 @@ export default function WebsiteWorkspace({
                 )}
             </div>
 
-            <div className="grid items-start gap-5 lg:grid-cols-[14rem_minmax(0,1fr)] lg:gap-7">
-                {/* Phone: one button that opens the same menu. Opening a page
+            {standalone ? (
+                <div className="space-y-5">
+                    <div className="flex flex-wrap items-center gap-2">
+                        {switcher.length > 1 && placeUrl[current] && (
+                            <NativeSelect
+                                size="sm"
+                                aria-label={t('website.menu.switch')}
+                                value={website.id}
+                                onChange={(event) =>
+                                    router.visit(
+                                        placeUrl[current]!(event.target.value),
+                                    )
+                                }
+                                className="w-56"
+                                data-test="website-switcher"
+                            >
+                                {switcher.map((one) => (
+                                    <option key={one.id} value={one.id}>
+                                        {one.name}
+                                    </option>
+                                ))}
+                            </NativeSelect>
+                        )}
+                        <Link
+                            href={show.url(website.id)}
+                            className="hover:bg-muted inline-flex min-h-8 items-center gap-2 rounded-lg border px-3 text-sm font-medium"
+                        >
+                            {t('website.menu.manage')}
+                        </Link>
+                    </div>
+                    <div className="[&_input[type=checkbox]]:accent-primary [&_input[type=radio]]:accent-primary min-w-0 space-y-5">
+                        {children}
+                    </div>
+                </div>
+            ) : (
+                <div className="grid items-start gap-5 lg:grid-cols-[14rem_minmax(0,1fr)] lg:gap-7">
+                    {/* Phone: one button that opens the same menu. Opening a page
                     draws this again, so it folds by itself. */}
-                <details
-                    key={current}
-                    className="bg-card group rounded-xl border lg:hidden"
-                >
-                    <summary className="flex min-h-12 cursor-pointer list-none items-center gap-2.5 px-4 text-sm font-semibold [&::-webkit-details-marker]:hidden">
-                        <Here aria-hidden="true" className="size-4" />
-                        <span className="flex-1">
-                            {t(`website.menu.${current}`)}
-                        </span>
-                        <span className="text-muted-foreground text-xs font-normal">
-                            {t('website.menu.open')}
-                        </span>
-                        <ChevronDown
-                            aria-hidden="true"
-                            className="size-4 transition-transform group-open:rotate-180"
-                        />
-                    </summary>
+                    <details
+                        key={current}
+                        className="bg-card group rounded-xl border lg:hidden"
+                    >
+                        <summary className="flex min-h-12 cursor-pointer list-none items-center gap-2.5 px-4 text-sm font-semibold [&::-webkit-details-marker]:hidden">
+                            <Here aria-hidden="true" className="size-4" />
+                            <span className="flex-1">
+                                {t(`website.menu.${current}`)}
+                            </span>
+                            <span className="text-muted-foreground text-xs font-normal">
+                                {t('website.menu.open')}
+                            </span>
+                            <ChevronDown
+                                aria-hidden="true"
+                                className="size-4 transition-transform group-open:rotate-180"
+                            />
+                        </summary>
+                        <nav
+                            aria-label={t('website.menu.label')}
+                            className="grid gap-4 border-t p-3 sm:grid-cols-2"
+                        >
+                            {nav}
+                        </nav>
+                    </details>
+
                     <nav
                         aria-label={t('website.menu.label')}
-                        className="grid gap-4 border-t p-3 sm:grid-cols-2"
+                        className="bg-card sticky top-20 hidden max-h-[calc(100vh-6rem)] space-y-4 overflow-y-auto rounded-xl border p-3 lg:block"
                     >
                         {nav}
                     </nav>
-                </details>
 
-                <nav
-                    aria-label={t('website.menu.label')}
-                    className="bg-card sticky top-20 hidden max-h-[calc(100vh-6rem)] space-y-4 overflow-y-auto rounded-xl border p-3 lg:block"
-                >
-                    {nav}
-                </nav>
-
-                <div className="[&_input[type=checkbox]]:accent-primary [&_input[type=radio]]:accent-primary min-w-0 space-y-5">
-                    {children}
+                    <div className="[&_input[type=checkbox]]:accent-primary [&_input[type=radio]]:accent-primary min-w-0 space-y-5">
+                        {children}
+                    </div>
                 </div>
-            </div>
+            )}
         </PageContainer>
     );
 }
@@ -323,5 +386,15 @@ function menu(
         },
     ];
 
-    return groups.filter((group) => group.items.length > 0);
+    return groups
+        .map((group) => ({
+            ...group,
+            // A Partner's Manage website is the website's settings only.
+            items: admin
+                ? group.items
+                : group.items.filter(
+                      (item) => !DAY_TO_DAY.includes(item.place),
+                  ),
+        }))
+        .filter((group) => group.items.length > 0);
 }

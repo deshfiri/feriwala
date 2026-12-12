@@ -6,6 +6,7 @@ import InputError from '@/components/input-error';
 import MoneyAmount from '@/components/money-amount';
 import CustomerHistoryButton from '@/components/customer-history/customer-history-button';
 import OrderCustomerCard from '@/components/order-customer-card';
+import PartnerEditProductsDialog from '@/components/orders/partner-edit-products-dialog';
 import PartnerEditOrderDialog, {
     type PartnerOrderEditorData,
 } from '@/components/orders/partner-edit-order-dialog';
@@ -203,6 +204,13 @@ export default function StoreOrderShow({
                                         {t('store_orders.paying.repeat')}
                                     </Link>
                                 </Button>
+                            )}
+                            {editor?.can_edit && editor.lines && (
+                                <PartnerEditProductsDialog
+                                    lines={editor.lines}
+                                    baseRevision={editor.number}
+                                    reference={order.reference}
+                                />
                             )}
                             {editor?.can_edit && (
                                 <PartnerEditOrderDialog
@@ -469,7 +477,10 @@ export default function StoreOrderShow({
                                 tone={
                                     order.payment === 'paid'
                                         ? 'success'
-                                        : 'neutral'
+                                        : order.payment === 'cod_pending' ||
+                                            order.payment === 'awaiting'
+                                          ? 'warning'
+                                          : 'neutral'
                                 }
                                 label={
                                     order.payment

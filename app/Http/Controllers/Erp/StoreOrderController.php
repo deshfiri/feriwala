@@ -19,17 +19,21 @@ use App\Domain\Location\Models\AddressArea;
 use App\Domain\Location\Models\BdLocation;
 use App\Domain\Location\Queries\AddressDirectory;
 use App\Domain\Location\Queries\DeliveryLocationSnapshot;
+use App\Domain\Order\Actions\AmendOrder;
 use App\Domain\Order\Actions\CancelStoreOrder;
 use App\Domain\Order\Actions\ConfirmCodOrder;
 use App\Domain\Order\Actions\PlaceOrderOnBehalf;
 use App\Domain\Order\Actions\ReviseOrderDetails;
 use App\Domain\Order\Actions\SendCodConfirmationCode;
 use App\Domain\Order\Actions\SendOrderPaymentLink;
+use App\Domain\Order\Data\OrderAmendment;
+use App\Domain\Order\Data\OrderDetailsRevision;
 use App\Domain\Order\Enums\OrderSource;
 use App\Domain\Order\Enums\OrderStage;
 use App\Domain\Order\Enums\OrderStatus;
 use App\Domain\Order\Enums\StoreOrderStep;
 use App\Domain\Order\Exceptions\ConfirmationCodesExhausted;
+use App\Domain\Order\Exceptions\OrderRevisionRefused;
 use App\Domain\Order\Exceptions\StoreOrderRefused;
 use App\Domain\Order\Exceptions\WebsiteOrderRefused;
 use App\Domain\Order\Models\Order;
@@ -59,6 +63,7 @@ use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Gate;
+use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
 use Inertia\Inertia;
@@ -224,6 +229,84 @@ class StoreOrderController extends Controller
      * the store it came through. Never the items or what it costs. Applied as
      * one recorded revision with a reason, exactly as Banij staff's are.
      */
+    /**
+     * What changing the products would do, worked out by the server (D68):
+     * the new lines, totals and profit, nothing saved.
+     */
+    public function previewLines(Request $request, string $order, AmendOrder $amend): JsonResponse
+    {
+        $record = $this->own($request, $order);
+        $this->assertMayManage($request, $record);
+
+        $actor = $request->user();
+        abort_unless($actor instanceof User, 403);
+
+        return new JsonResponse(['data' => $amend->previewForAccount($actor, $record, $this->linesAmendment($request, preview: true))]);
+    }
+
+    /**
+     * Change the products of a cash-on-delivery order before processing (D68):
+     * add, remove or change quantities, at the storefront's own prices, as one
+     * recorded revision with a reason.
+     */
+    public function amendLines(Request $request, string $order, AmendOrder $amend): RedirectResponse
+    {
+        $record = $this->own($request, $order);
+        $this->assertMayManage($request, $record);
+
+        $actor = $request->user();
+        abort_unless($actor instanceof User, 403);
+
+        try {
+            $revision = $amend->handleForAccount($actor, $record, $this->linesAmendment($request, preview: false));
+        } catch (OrderRevisionRefused $refused) {
+            throw ValidationException::withMessages([$refused->field => $refused->getMessage()]);
+        }
+
+        Inertia::flash('toast', ['type' => 'success', 'message' => __('orders.revision.applied', ['number' => $revision->revision_number])]);
+
+        return back();
+    }
+
+    /**
+     * The products the order should have afterwards, as the Partner chose them:
+     * existing lines by their identifier, new ones by SKU, quantities only.
+     */
+    protected function linesAmendment(Request $request, bool $preview): OrderAmendment
+    {
+        $validated = $request->validate([
+            'lines' => ['required', 'array', 'min:1', 'max:50'],
+            'lines.*.id' => ['nullable', 'string', 'max:64'],
+            'lines.*.sku' => ['nullable', 'required_without:lines.*.id', 'string', 'max:120'],
+            'lines.*.quantity' => ['required', 'integer', 'min:1', 'max:9999'],
+            'reason' => $preview ? ['nullable', 'string', 'max:1000'] : ['required', 'string', 'min:'.ReviseOrderDetails::MINIMUM_REASON, 'max:1000'],
+            'base_revision' => ['required', 'integer', 'min:0'],
+            'idempotency_key' => $preview ? ['nullable', 'string', 'max:64'] : ['required', 'string', 'max:64', 'regex:/^[A-Za-z0-9-]+$/'],
+        ]);
+
+        return new OrderAmendment(
+            details: new OrderDetailsRevision(
+                customer: [],
+                shippingAddress: [],
+                billingAddress: [],
+                customerNote: null,
+                noteGiven: false,
+                reason: (string) ($validated['reason'] ?? 'Preview of a product change.'),
+                internalNote: null,
+                baseRevision: (int) $validated['base_revision'],
+                idempotencyKey: 'account-lines-'.($validated['idempotency_key'] ?? Str::uuid()->toString()),
+            ),
+            lines: array_values(array_map(fn (array $line) => [
+                'id' => isset($line['id']) && $line['id'] !== '' ? (string) $line['id'] : null,
+                'sku' => isset($line['sku']) && $line['sku'] !== '' ? (string) $line['sku'] : null,
+                'quantity' => (int) $line['quantity'],
+                'unit_price' => null,
+            ], $validated['lines'])),
+            discount: null,
+            delivery: null,
+        );
+    }
+
     public function revise(Request $request, string $order, ReviseOrderDetails $revise): RedirectResponse
     {
         $record = $this->own($request, $order);
@@ -318,6 +401,8 @@ class StoreOrderController extends Controller
             'district_id' => ['nullable', 'integer'],
             // Online adds the gateway fee when the customer pays it (D54, D68).
             'payment_method' => ['nullable', Rule::in(WebsiteCheckoutRules::METHODS)],
+            // One of the storefront's own coupons, instead of a hand discount.
+            'coupon_code' => ['nullable', 'string', 'max:64'],
         ]);
 
         $website = $this->managedWebsite($request, $validated['storefront']);
@@ -326,8 +411,12 @@ class StoreOrderController extends Controller
             : $this->pickedDistrict($validated['division_id'] ?? null, $validated['district_id'] ?? null);
 
         try {
-            $quote = $this->place->quote($website, $validated['items'], $this->discountFrom($website, $validated['discount'] ?? null), $place, $validated['payment_method'] ?? 'cod');
+            $quote = $this->place->quote($website, $validated['items'], $this->discountFrom($website, $validated['discount'] ?? null), $place, $validated['payment_method'] ?? 'cod', $validated['coupon_code'] ?? null);
         } catch (WebsiteOrderRefused $refused) {
+            if ($refused->errorCode === 'coupon_not_applicable') {
+                throw ValidationException::withMessages(['coupon_code' => $this->couponRefusal($refused)]);
+            }
+
             throw ValidationException::withMessages([
                 match ($refused->errorCode) {
                     'discount_too_large' => 'discount',
@@ -347,6 +436,8 @@ class StoreOrderController extends Controller
             ], $quote->lines),
             'subtotal' => $quote->subtotal->jsonSerialize(),
             'discount' => $quote->discount->jsonSerialize(),
+            // The coupon that gave the discount, when one did.
+            'coupon' => $quote->coupon?->code,
             // Until a district is picked there is no delivery charge and no
             // total to show (D37): the form asks for the place instead.
             'delivery' => $quote->isDeliveryPriced() ? $quote->delivery->jsonSerialize() : null,
@@ -445,8 +536,13 @@ class StoreOrderController extends Controller
                 isset($validated['expected_total']) ? DecimalAmount::parse($validated['expected_total']) : null,
                 $validated['payment_method'] ?? 'cod',
                 isset($validated['payment_window_minutes']) ? (int) $validated['payment_window_minutes'] : null,
+                $validated['coupon_code'] ?? null,
             );
         } catch (WebsiteOrderRefused $refused) {
+            if ($refused->errorCode === 'coupon_not_applicable') {
+                throw ValidationException::withMessages(['coupon_code' => $this->couponRefusal($refused)]);
+            }
+
             // A Conditional account whose wallet cannot cover the wholesale price
             // and delivery: the partner is told how much, with Add Balance.
             if ($refused->isInsufficientPartnerBalance()) {
@@ -479,6 +575,18 @@ class StoreOrderController extends Controller
         }
 
         return to_route('store-orders.show', $order->public_id);
+    }
+
+    /**
+     * Why a coupon did not apply, in the Partner's words.
+     */
+    protected function couponRefusal(WebsiteOrderRefused $refused): string
+    {
+        $reason = (string) ($refused->details['reason'] ?? 'unknown');
+        $key = 'store_orders.create.coupon_refused.'.$reason;
+        $line = __($key, ['amount' => $refused->details['minimum']['formatted'] ?? '']);
+
+        return is_string($line) && $line !== $key ? $line : (string) __('store_orders.create.coupon_refused.unknown');
     }
 
     /**

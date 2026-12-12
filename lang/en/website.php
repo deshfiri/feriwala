@@ -445,6 +445,8 @@ return [
     ],
 
     'menu' => [
+        'switch' => 'Choose a website',
+        'manage' => 'Manage website',
         'label' => 'Website menu',
         'open' => 'Menu',
         'visit' => 'View my shop',

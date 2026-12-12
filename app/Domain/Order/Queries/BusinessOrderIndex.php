@@ -271,7 +271,8 @@ class BusinessOrderIndex
             'delivery' => $delivery === null ? null : ['label' => $delivery->label(), 'tone' => $delivery->tone()],
             'placed_at' => CarbonImmutable::parse((string) $row->placed_at)->toIso8601String(),
             'href' => match ($kind) {
-                'website' => route('websites.orders.show', [(string) $row->store_public_id, (string) $row->public_id]),
+                // Opens on the Orders page's own order view, not inside the website (D68).
+                'website' => route('store-orders.show', (string) $row->public_id),
                 'wholesale' => route('wholesale.orders.show', (string) $row->public_id),
                 default => route('orders.external.show', (string) $row->public_id),
             },

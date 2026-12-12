@@ -25,7 +25,7 @@ import { show } from '@/routes/websites';
 import { index as coupons } from '@/routes/websites/coupons';
 import { index as marketing } from '@/routes/websites/marketing';
 import { index as messages } from '@/routes/websites/messages';
-import { index as orders } from '@/routes/websites/orders';
+import { index as businessOrders } from '@/routes/orders';
 import { index as products } from '@/routes/websites/products';
 import { edit as settings } from '@/routes/websites/settings';
 import type { WebsiteDetail } from '@/types/website';
@@ -103,7 +103,14 @@ export default function WebsiteHome({
             icon: PackageSearch,
             href: products.url(website.id),
         },
-        { place: 'orders', icon: ShoppingBag, href: orders.url(website.id) },
+        {
+            place: 'orders',
+            icon: ShoppingBag,
+            // On the main Orders page, filtered to this website (D68).
+            href: businessOrders.url({
+                query: { section: 'store', store: `website:${website.id}` },
+            }),
+        },
         {
             place: 'coupons',
             icon: TicketPercent,

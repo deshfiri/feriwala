@@ -9,6 +9,7 @@ import InputError from '@/components/input-error';
 import OrderAddressFields, {
     OrderPhoneField,
 } from '@/components/orders/order-address-fields';
+import type { PartnerOrderLines } from '@/components/orders/partner-edit-products-dialog';
 import SectionTabs, { SectionTabPanel } from '@/components/section-tabs';
 import { Button } from '@/components/ui/button';
 import {
@@ -46,6 +47,8 @@ export type PartnerOrderEditorData = {
         billing_address: AddressPlace | null;
     };
     dialling_codes: DiallingCode[];
+    /** The products, while they may still be changed here (cash on delivery, before processing). */
+    lines?: PartnerOrderLines | null;
 };
 
 type Tab = 'customer' | 'address';

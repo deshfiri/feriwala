@@ -182,6 +182,7 @@ use App\Http\Controllers\Erp\WebsiteMarketingController;
 use App\Http\Controllers\Erp\WebsiteOrderController;
 use App\Http\Controllers\Erp\WebsiteProductController;
 use App\Http\Controllers\Erp\WebsiteSettingsController;
+use App\Http\Controllers\Erp\WebsiteShortcutController as ErpWebsiteShortcutController;
 use App\Http\Controllers\Erp\WebsiteStoreUpdateController;
 use App\Http\Controllers\Erp\WholesaleCartController;
 use App\Http\Controllers\Erp\WholesaleCheckoutController;
@@ -630,6 +631,10 @@ Route::middleware(['auth', 'business.activated'])->group(function () {
             ->name('websites.create');
         Route::post('websites', [WebsiteController::class, 'store'])
             ->name('websites.store');
+        // The main menu's way into a website's products, coupons and messages (D68).
+        Route::get('websites/go/{place}', ErpWebsiteShortcutController::class)
+            ->whereIn('place', ['products', 'coupons', 'messages'])
+            ->name('websites.go');
         Route::get('websites/{website}', [WebsiteController::class, 'show'])
             ->name('websites.show');
         Route::post('websites/{website}/charges/{charge}/payment', [WebsiteController::class, 'payCharge'])
@@ -831,6 +836,9 @@ Route::middleware(['auth', 'business.activated'])->group(function () {
         Route::post('store-orders/{order}/cancellation', [ErpStoreOrderController::class, 'cancel'])->name('store-orders.cancel');
         // Correct the customer's details or address before processing (never items or money).
         Route::post('store-orders/{order}/details', [ErpStoreOrderController::class, 'revise'])->name('store-orders.details');
+        // Changing the products of a cash-on-delivery order before processing (D68).
+        Route::post('store-orders/{order}/lines/preview', [ErpStoreOrderController::class, 'previewLines'])->middleware('throttle:60,1')->name('store-orders.lines.preview');
+        Route::post('store-orders/{order}/lines', [ErpStoreOrderController::class, 'amendLines'])->name('store-orders.lines');
 
         /*
          * Returns & Exchanges, and My Damages (D35). Self-scoped from the account:
