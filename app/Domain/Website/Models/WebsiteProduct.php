@@ -217,6 +217,26 @@ class WebsiteProduct extends Model
      * @param  Builder<WebsiteProduct>  $query
      * @return Builder<WebsiteProduct>
      */
+    /**
+     * Only selections whose product is still in the catalogue.
+     *
+     * A product in the trash keeps its selections — restoring it brings them
+     * back as they were — but while it is there nothing may show, sync or act
+     * on them: the product itself is gone from every query, so the selection
+     * would have nothing to name.
+     *
+     * @param  Builder<WebsiteProduct>  $query
+     * @return Builder<WebsiteProduct>
+     */
+    public function scopeWithLiveProduct(Builder $query): Builder
+    {
+        return $query->whereHas('product');
+    }
+
+    /**
+     * @param  Builder<WebsiteProduct>  $query
+     * @return Builder<WebsiteProduct>
+     */
     public function scopePublished(Builder $query): Builder
     {
         return $query->where('status', WebsiteProductStatus::Published->value);
