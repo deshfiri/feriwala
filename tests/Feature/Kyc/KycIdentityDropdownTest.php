@@ -39,9 +39,9 @@ beforeEach(function () {
  *
  * @return array{requirement: string, slots: array<int, string>}
  */
-function identityDropdownOption(string $name): array
+function identityDropdownOption(string $name, ?KycBatch $batch = null): array
 {
-    $type = KycDocumentType::query()->where('name', $name)->whereNotNull('kyc_batch_id')->sole();
+    $type = KycDocumentType::query()->where('name', $name)->where('kyc_batch_id', ($batch ?? test()->batch)->id)->sole();
 
     return ['requirement' => $type->key, 'slots' => $type->slots()->orderBy('sort_order')->pluck('key')->all()];
 }
@@ -214,9 +214,13 @@ describe('a Partner', function () {
 
 describe('a Supplier', function () {
     beforeEach(function () {
+        // The vendors' own copy of the batch: partner and vendor KYC are separate.
+        $this->vendorBatch = KycBatch::query()->where('audience', 'supplier')->where('name', 'Standard KYC (Vendors)')->sole();
+        $this->vendorBatch->forceFill(['is_active' => true, 'is_default' => true])->save();
+
         $this->supplier = supplierTestSignIn(Supplier::factory()->kycPending()->create());
-        $this->licence = identityDropdownOption('Driving Licence');
-        $this->passport = identityDropdownOption('Passport');
+        $this->licence = identityDropdownOption('Driving Licence', $this->vendorBatch);
+        $this->passport = identityDropdownOption('Passport', $this->vendorBatch);
 
         $this->get(route('supplier.kyc.create'));
     });

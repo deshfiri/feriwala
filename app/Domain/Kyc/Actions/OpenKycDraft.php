@@ -4,6 +4,7 @@ namespace App\Domain\Kyc\Actions;
 
 use App\Domain\Account\Models\BusinessAccount;
 use App\Domain\Kyc\Batch\AssignKycBatch;
+use App\Domain\Kyc\Enums\KycRoundPurpose;
 use App\Domain\Kyc\Enums\KycStatus;
 use App\Domain\Kyc\KycDeadlines;
 use App\Domain\Kyc\KycSelfiePolicy;
@@ -96,10 +97,12 @@ class OpenKycDraft
         // would mean a form merely looked at before a batch was switched on could
         // never move onto it.
         //
-        // Only a first round, though: a later one was opened to fix or renew
-        // something specific (by the reviewer's feedback, or by staff choosing what
-        // to ask for), and a different form would answer a different question.
-        $untouched = $submission->round === 1
+        // Only a round of the first pass, though — the first round, or a later one
+        // still onboarding the applicant. A correction or a re-verification was
+        // opened to fix or renew something specific (by the reviewer's feedback,
+        // or by staff choosing what to ask for), and a different form would answer
+        // a different question.
+        $untouched = ($submission->round === 1 || $submission->purpose === KycRoundPurpose::Onboarding)
             && ! $submission->documents()->exists()
             && ! $submission->fields()->exists()
             && $submission->selections === null;

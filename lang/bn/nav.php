@@ -7,6 +7,7 @@ return [
     'support' => 'সাপোর্ট',
     'support_tickets' => 'সাপোর্ট টিকিট',
     'support_settings' => 'সাপোর্ট সেটিংস',
+    'support_saved_replies' => 'সংরক্ষিত উত্তর',
     'support_signature' => 'আমার স্বাক্ষর',
     'returns_exchanges' => 'ফেরত ও বদল',
     'my_damages' => 'আমার ক্ষতিগ্রস্ত পণ্য',
