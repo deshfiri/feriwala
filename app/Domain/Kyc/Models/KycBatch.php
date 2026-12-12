@@ -139,7 +139,7 @@ class KycBatch extends Model
      */
     public function scopeForAccounts(Builder $query): Builder
     {
-        return $query->whereIn('audience', [KycAudience::Account->value, KycAudience::Both->value]);
+        return $query->where('audience', KycAudience::Account->value);
     }
 
     /**
@@ -148,7 +148,7 @@ class KycBatch extends Model
      */
     public function scopeForSuppliers(Builder $query): Builder
     {
-        return $query->whereIn('audience', [KycAudience::Supplier->value, KycAudience::Both->value]);
+        return $query->where('audience', KycAudience::Supplier->value);
     }
 
     /**

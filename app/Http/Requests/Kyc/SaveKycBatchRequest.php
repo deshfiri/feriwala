@@ -34,7 +34,8 @@ class SaveKycBatchRequest extends FormRequest
                 'required', 'string', 'max:64', 'regex:/^[a-z0-9_]+$/',
                 Rule::unique(KycBatch::class, 'key')->ignore($batch instanceof KycBatch ? $batch->id : null),
             ],
-            'audience' => ['required', Rule::enum(KycAudience::class)],
+            // Partner KYC and vendor KYC are separate batches; never one for both.
+            'audience' => ['required', Rule::in([KycAudience::Account->value, KycAudience::Supplier->value])],
             'name' => ['required', 'string', 'max:120'],
             'description' => ['nullable', 'string', 'max:1000'],
             'is_active' => ['required', 'boolean'],

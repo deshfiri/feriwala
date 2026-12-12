@@ -10,19 +10,17 @@ use App\Domain\Account\Queries\ContactVerificationState;
 use App\Domain\Audit\Actions\RecordAuditLog;
 use App\Domain\Audit\Data\AuditEntry;
 use App\Domain\Audit\Models\AuditLog;
-use App\Domain\Kyc\Batch\AssignKycBatch;
 use App\Domain\Kyc\Batch\KycApprovalReadiness;
 use App\Domain\Kyc\Batch\KycReviewRefused;
 use App\Domain\Kyc\Batch\KycRoundPresenter;
 use App\Domain\Kyc\Batch\RecordKycVerdict;
 use App\Domain\Kyc\Batch\SupplierKycRound;
-use App\Domain\Kyc\Exceptions\InvalidKycBatch;
 use App\Domain\Kyc\Models\KycBatch;
+use App\Domain\Kyc\Queries\KycStanding;
 use App\Domain\Sourcing\Queries\ProductSuppliersSection;
 use App\Domain\Supplier\Actions\ApproveSupplierKyc;
 use App\Domain\Supplier\Actions\CompleteSupplierManually;
 use App\Domain\Supplier\Actions\MarkSupplierKycVerified;
-use App\Domain\Supplier\Actions\OpenSupplierKycRound;
 use App\Domain\Supplier\Actions\ReactivateSupplier;
 use App\Domain\Supplier\Actions\RejectSupplierKyc;
 use App\Domain\Supplier\Actions\RequestSupplierKycCorrection;
@@ -222,25 +220,15 @@ class SupplierController extends Controller
                 ->whereColumn('newer.id', '>', 'r.id'));
     }
 
-    public function show(
-        Request $request,
-        Supplier $supplier,
-        KycRoundPresenter $presenter,
-        KycApprovalReadiness $readiness,
-        SupplierKycDocumentStore $store,
-    ): Response {
+    public function show(Request $request, Supplier $supplier): Response
+    {
         Gate::authorize('view', $supplier);
 
         /** @var User $reviewer */
         $reviewer = $request->user();
 
-        $round = $supplier->kycSubmissions()->with(['documents', 'requirements', 'fields'])->first();
+        $round = $supplier->kycSubmissions()->first();
         $statusHistory = $supplier->statusHistory()->with('changedBy')->get();
-
-        // A round on a batch version is reviewed group by group; null for one that
-        // keeps the flat document list below.
-        $batchRound = $round === null ? null : new SupplierKycRound($round, $store);
-        $grouped = $batchRound === null ? null : $presenter->present($batchRound);
 
         return Inertia::render('admin/suppliers/show', [
             // A signed, expiring link made for this administrator (see
@@ -248,35 +236,8 @@ class SupplierController extends Controller
             'dashboard_url' => Gate::allows('openDashboard', $supplier)
                 ? DashboardAccessController::supplierLink($supplier, $reviewer)
                 : null,
-            'batch' => $grouped === null || $batchRound === null ? null : [
-                ...$grouped,
-                'review' => [
-                    'problems' => $readiness->problems($batchRound),
-                    'corrections' => $readiness->corrections($batchRound),
-                    'awaits_review' => $batchRound->awaitsReview(),
-                    // Whoever reached this page may open a document; the route
-                    // authorises and records each opening.
-                    'can_open_documents' => true,
-                    'can_judge' => $batchRound->awaitsReview()
-                        && Gate::allows('review', $round)
-                        && Gate::allows('review', KycBatch::class),
-                    'can_view_sensitive' => Gate::allows('viewSensitive', KycBatch::class),
-                ],
-            ],
-            // The templates a Supplier round may be opened against, for staff who
-            // may set the Supplier up; empty otherwise so the control is absent.
-            'kyc_batches' => Gate::allows('assign', KycBatch::class)
-                ? KycBatch::query()->forSuppliers()->available()->orderBy('sort_order')->get()
-                    ->map(fn (KycBatch $batch) => [
-                        'id' => $batch->public_id,
-                        'name' => $batch->name,
-                        'is_default' => $batch->is_default,
-                    ])->all()
-                : [],
-            'can_assign_batch' => $round !== null
-                && Gate::allows('assign', KycBatch::class)
-                && in_array($round->status, [SupplierKycStatus::Draft, SupplierKycStatus::CorrectionRequired], true)
-                && $round->documents->isEmpty() && $round->fields->isEmpty(),
+            // Where the vendor's KYC stands, shown the same way as a partner's.
+            'kyc' => app(KycStanding::class)->forSupplier($supplier, $reviewer),
             'supplier' => [
                 'id' => $supplier->public_id,
                 'reference' => $supplier->reference,
@@ -326,37 +287,10 @@ class SupplierController extends Controller
                 'can_suspend' => $supplier->status === SupplierStatus::Approved && Gate::allows('suspend', $supplier),
                 'can_reactivate' => $supplier->status === SupplierStatus::Suspended && Gate::allows('reactivate', $supplier),
             ],
-            'round' => $round === null ? null : [
-                'id' => $round->public_id,
-                'status' => $round->status->value,
-                'status_label' => $round->status->label(),
-                'submitted_at' => $round->submitted_at?->toIso8601String(),
-                'awaits_review' => $supplier->status->awaitsDecision(),
-                'can_request_correction' => $round->status->value === 'under_review' && Gate::allows('review', $round),
-                'documents' => $round->documents->map(fn (SupplierKycDocument $document) => [
-                    'id' => $document->public_id,
-                    'type' => $document->document_type,
-                    'label' => $round->requirements->firstWhere('key', $document->document_type)->name
-                        ?? $document->document_type,
-                    'original_name' => $document->original_name,
-                    'size_bytes' => $document->size_bytes,
-                    'mime_type' => $document->mime_type,
-                ])->all(),
-                'fields' => $round->fields->map(fn ($field) => [
-                    'label' => $round->requirements->firstWhere('key', $field->key)->name ?? $field->key,
-                    'value' => $field->value,
-                ])->all(),
-                'missing_required' => $round->requirements
-                    ->where('is_required', true)
-                    ->filter(fn ($requirement) => ($requirement->requires_file && ! $round->documents->contains('document_type', $requirement->key))
-                        || ($requirement->requires_value && ! $round->fields->contains('key', $requirement->key)))
-                    ->pluck('name')
-                    ->values()
-                    ->all(),
-            ],
+            // A round waiting for a decision, so the KYC tab can say so.
+            'kyc_awaits_decision' => $round !== null && $supplier->status->awaitsDecision() && Gate::allows('decide', Supplier::class),
             'contact' => app(ContactVerificationState::class)->for($supplier),
             'assigned_products' => app(ProductSuppliersSection::class)->forSupplier($supplier, $reviewer),
-            'documents' => $round === null ? [] : app(SupplierDocumentStatuses::class)->for($round),
             'profile_form' => Gate::allows('update', $supplier) ? $this->profileForm($supplier) : null,
             'form_options' => [
                 ...ManagedSupplierController::formOptions(),
@@ -433,6 +367,89 @@ class SupplierController extends Controller
         }
 
         return [...$values, ...$phones];
+    }
+
+    /**
+     * The vendor's KYC review on a page of its own: the evidence, group by group
+     * or as a list, each document's standing, and the decisions. Reached from the
+     * vendor's KYC tab and from Manage KYC; uploading stays on Manage KYC.
+     */
+    public function kycReview(
+        Request $request,
+        Supplier $supplier,
+        KycRoundPresenter $presenter,
+        KycApprovalReadiness $readiness,
+        SupplierKycDocumentStore $store,
+    ): Response {
+        Gate::authorize('view', $supplier);
+
+        /** @var User $reviewer */
+        $reviewer = $request->user();
+
+        $round = $supplier->kycSubmissions()->with(['documents', 'requirements', 'fields'])->first();
+
+        // A round on a batch version is reviewed group by group; null for one that
+        // keeps the flat document list.
+        $batchRound = $round === null ? null : new SupplierKycRound($round, $store);
+        $grouped = $batchRound === null ? null : $presenter->present($batchRound);
+
+        return Inertia::render('admin/suppliers/kyc-review', [
+            'supplier' => [
+                'id' => $supplier->public_id,
+                'reference' => $supplier->reference,
+                'business_name' => $supplier->business_name,
+                'status' => $supplier->status->value,
+                'status_label' => $supplier->status->label(),
+                'status_tone' => $supplier->status->tone(),
+                'can_decide' => Gate::allows('decide', Supplier::class),
+                'can_upload_kyc_document' => Gate::allows('uploadKycDocument', $supplier),
+            ],
+            'kyc' => app(KycStanding::class)->forSupplier($supplier, $reviewer),
+            'batch' => $grouped === null || $batchRound === null ? null : [
+                ...$grouped,
+                'review' => [
+                    'problems' => $readiness->problems($batchRound),
+                    'corrections' => $readiness->corrections($batchRound),
+                    'awaits_review' => $batchRound->awaitsReview(),
+                    // Whoever reached this page may open a document; the route
+                    // authorises and records each opening.
+                    'can_open_documents' => true,
+                    'can_judge' => $batchRound->awaitsReview()
+                        && Gate::allows('review', $round)
+                        && Gate::allows('review', KycBatch::class),
+                    'can_view_sensitive' => Gate::allows('viewSensitive', KycBatch::class),
+                ],
+            ],
+            'round' => $round === null ? null : [
+                'id' => $round->public_id,
+                'status' => $round->status->value,
+                'status_label' => $round->status->label(),
+                'submitted_at' => $round->submitted_at?->toIso8601String(),
+                'awaits_review' => $supplier->status->awaitsDecision(),
+                'can_request_correction' => $round->status->value === 'under_review' && Gate::allows('review', $round),
+                'documents' => $round->documents->map(fn (SupplierKycDocument $document) => [
+                    'id' => $document->public_id,
+                    'type' => $document->document_type,
+                    'label' => $round->requirements->firstWhere('key', $document->document_type)->name
+                        ?? $document->document_type,
+                    'original_name' => $document->original_name,
+                    'size_bytes' => $document->size_bytes,
+                    'mime_type' => $document->mime_type,
+                ])->all(),
+                'fields' => $round->fields->map(fn ($field) => [
+                    'label' => $round->requirements->firstWhere('key', $field->key)->name ?? $field->key,
+                    'value' => $field->value,
+                ])->all(),
+                'missing_required' => $round->requirements
+                    ->where('is_required', true)
+                    ->filter(fn ($requirement) => ($requirement->requires_file && ! $round->documents->contains('document_type', $requirement->key))
+                        || ($requirement->requires_value && ! $round->fields->contains('key', $requirement->key)))
+                    ->pluck('name')
+                    ->values()
+                    ->all(),
+            ],
+            'documents' => $round === null ? [] : app(SupplierDocumentStatuses::class)->for($round),
+        ]);
     }
 
     public function showDocument(Request $request, Supplier $supplier, SupplierKycDocument $document, SupplierKycDocumentStore $store, RecordAuditLog $audit): HttpResponse
@@ -579,40 +596,6 @@ class SupplierController extends Controller
         ))->withContext($request));
 
         return response()->json(['value' => $value])->header('Cache-Control', 'no-store, private');
-    }
-
-    /**
-     * Pin the Supplier's open round to a chosen batch template (D30). Allowed only
-     * while the round has nothing in it: once the Supplier has given evidence,
-     * moving them to another batch would orphan it.
-     */
-    public function assignBatch(
-        Request $request,
-        Supplier $supplier,
-        OpenSupplierKycRound $open,
-        AssignKycBatch $assign,
-    ): RedirectResponse {
-        Gate::authorize('assign', KycBatch::class);
-
-        /** @var User $actor */
-        $actor = $request->user();
-
-        $validated = $request->validate([
-            'batch' => ['required', 'string', Rule::exists(KycBatch::class, 'public_id')],
-        ]);
-
-        $batch = KycBatch::query()->where('public_id', $validated['batch'])->firstOrFail();
-        $round = $open->handle($supplier);
-
-        try {
-            $assign->forSupplier($round, $batch, $actor);
-        } catch (InvalidKycBatch $exception) {
-            throw ValidationException::withMessages(['batch' => $exception->problems]);
-        } catch (InvalidArgumentException $exception) {
-            throw ValidationException::withMessages(['batch' => $exception->getMessage()]);
-        }
-
-        return back()->with('success', __('kyc.batch.assigned'));
     }
 
     public function approve(Request $request, Supplier $supplier, ApproveSupplierKyc $action): RedirectResponse

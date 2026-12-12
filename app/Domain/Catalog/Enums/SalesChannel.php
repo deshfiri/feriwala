@@ -56,7 +56,7 @@ enum SalesChannel: string
     public function label(): string
     {
         return match ($this) {
-            self::Dropshipping => 'Dropshipping',
+            self::Dropshipping => 'Partner Selling',
             self::Wholesale => 'Wholesale',
         };
     }

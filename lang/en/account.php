@@ -32,7 +32,26 @@ return [
         'changed' => 'Account type updated.',
     ],
 
+    // The figures at the top of a partner's or vendor's admin page.
+    'summary' => [
+        'status' => 'Account status',
+        'kyc' => 'KYC',
+        'package' => 'Package',
+        'no_package' => 'No package',
+        'until' => 'Until :date',
+        'products' => 'Products supplied',
+        'since' => 'Member since',
+        'activated_on' => 'Activated :date',
+        'verified_on' => 'Verified :date',
+    ],
+
+    'status_card' => [
+        'title' => 'Account status',
+        'help' => 'Suspend the account, or bring a suspended one back. The reason is kept in its history.',
+    ],
+
     'detail' => [
+        'back' => 'Back to partners',
         'title' => 'Business account',
         'back_to_queue' => 'Back to queue',
 

@@ -100,7 +100,7 @@ enum PackageFeature: string
             self::FulfillmentEnabled => 'Fulfillment service',
             self::CourierEnabled => 'Courier service',
             self::WholesaleEnabled => 'Bulk wholesale purchasing',
-            self::DropshippingEnabled => 'Dropshipping',
+            self::DropshippingEnabled => 'Partner Selling',
             self::SupportLevel => 'Support level',
             self::ReportAccess => 'Report access',
         };
