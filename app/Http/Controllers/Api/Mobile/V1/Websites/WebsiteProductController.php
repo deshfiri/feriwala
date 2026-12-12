@@ -77,6 +77,7 @@ class WebsiteProductController extends MobileController
         $published = WebsiteProduct::query()
             ->forAccount($record->businessAccount)
             ->published()
+            ->withLiveProduct()
             ->count();
 
         $selections = $this->catalogue->selections($record, $filters)
@@ -200,6 +201,8 @@ class WebsiteProductController extends MobileController
         $record = WebsiteProduct::query()
             ->where('website_id', $website->id)
             ->where('public_id', $selection)
+            // A product in the trash cannot be edited or published from here.
+            ->withLiveProduct()
             ->with(['website.businessAccount', 'product'])
             ->first();
 
