@@ -26,6 +26,12 @@ class SyncWebsiteProduct
 
     public function handle(WebsiteProduct $selection, WebhookEvent $event): ?WebhookDelivery
     {
+        // Its product is in the trash: there is nothing to tell the storefront
+        // about it until the product is restored.
+        if (! $selection->product()->exists()) {
+            return null;
+        }
+
         $selection->loadMissing(['website', 'product']);
 
         // Bookkeeping, not an edit: through the base query so `updated_at` —
