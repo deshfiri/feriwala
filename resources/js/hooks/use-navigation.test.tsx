@@ -1125,3 +1125,55 @@ describe('order list sections', () => {
         expect(lit()).toEqual(expected);
     });
 });
+
+/** A Partner's storefront and wholesale orders are two separate lists, never one mixed list (D68). */
+describe('partner order lists', () => {
+    let root: Root;
+
+    beforeEach(() => {
+        globalThis.IS_REACT_ACT_ENVIRONMENT = true;
+        root = createRoot(document.createElement('div'));
+    });
+
+    afterEach(() => {
+        act(() => root.unmount());
+        titles = [];
+        sidebarTitles = [];
+        delete (page as { url?: string }).url;
+    });
+
+    const lit = () =>
+        sidebarItems
+            .filter((item) =>
+                ['nav.store_orders', 'nav.wholesale_orders'].includes(
+                    item.title,
+                ),
+            )
+            .filter((item) => item.isActive)
+            .map((item) => item.title);
+
+    it.each([
+        ['/orders?section=store', ['nav.store_orders']],
+        ['/orders?section=wholesale&status=pending', ['nav.wholesale_orders']],
+    ])('offers each list on its own line, lit on %s', (url, expected) => {
+        Object.assign(page, { url });
+        page.props = {
+            translations: {},
+            permissions: {},
+            account: {
+                status: 'active',
+                allowsWholesale: true,
+                allowsDropshipping: false,
+                allowsWebsites: true,
+                viewsOrders: true,
+                managesStaff: false,
+            },
+        };
+        act(() => root.render(<Harness />));
+
+        expect(sidebarTitles).toContain('nav.store_orders');
+        expect(sidebarTitles).toContain('nav.wholesale_orders');
+        expect(sidebarTitles).not.toContain('nav.all_orders');
+        expect(lit()).toEqual(expected);
+    });
+});

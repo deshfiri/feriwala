@@ -372,7 +372,9 @@ class PlaceWebsiteOrder
                 'funds_destination' => $choice->ownership->value,
                 'website_id' => $website->id,
                 'partner_gateway_configuration_version_id' => $choice->versionId,
-                'expires_at' => $this->paymentDeadline($reservations, $submission->reservationKind()),
+                'expires_at' => $submission->paymentWindowMinutes === null
+                    ? $this->paymentDeadline($reservations, $submission->reservationKind())
+                    : $this->chosenPaymentDeadline($reservations, $submission->paymentWindowMinutes),
             ])->save();
 
             if ($choice->fallbackReason !== null) {
@@ -738,6 +740,29 @@ class PlaceWebsiteOrder
         $first ??= $this->windows->expiryFor($kind);
 
         return $first->subSeconds(self::SETTLEMENT_MARGIN_SECONDS);
+    }
+
+    /**
+     * The payment window the Partner chose for an order they took (D68): the
+     * stock is held at least that long, and the payment closes the same margin
+     * before it. Never outside the online reservation bounds.
+     *
+     * @param  array<int, StockReservation>  $reservations
+     *
+     * @throws WebsiteOrderRefused when a hold ended before it could be lengthened
+     */
+    protected function chosenPaymentDeadline(array $reservations, int $minutes): CarbonImmutable
+    {
+        $minutes = max(ReservationWindows::MINIMUM_ONLINE_MINUTES, min(ReservationWindows::MAXIMUM_ONLINE_MINUTES, $minutes));
+        $until = CarbonImmutable::now()->addMinutes($minutes);
+
+        foreach ($reservations as $reservation) {
+            if (! $this->reservations->extend($reservation, $until)) {
+                throw WebsiteOrderRefused::busy();
+            }
+        }
+
+        return $until->subSeconds(self::SETTLEMENT_MARGIN_SECONDS);
     }
 
     /**

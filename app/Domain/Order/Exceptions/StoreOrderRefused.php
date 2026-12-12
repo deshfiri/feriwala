@@ -42,6 +42,18 @@ class StoreOrderRefused extends RuntimeException
         return new self(__('store_orders.refused.not_yet_dispatched'));
     }
 
+    /** No payment link for an order that is not waiting to be paid online, or whose time ran out (D68). */
+    public static function notAwaitingPayment(): self
+    {
+        return new self(__('store_orders.refused.not_awaiting_payment'));
+    }
+
+    /** Neither SMS nor email can reach the customer (D68). */
+    public static function noWayToSendLink(): self
+    {
+        return new self(__('store_orders.refused.no_way_to_send_link'));
+    }
+
     public static function stockNotHeld(string $sku): self
     {
         return new self(__('store_orders.refused.stock_not_held', ['sku' => $sku]));

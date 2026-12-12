@@ -62,7 +62,6 @@ return [
     'dropshipping_catalogue' => 'পার্টনার সেলিং পণ্য',
     'websites' => 'আমার ওয়েবসাইট',
     'stores' => 'সংযুক্ত স্টোর',
-    'all_orders' => 'সব অর্ডার',
     'customers' => 'গ্রাহক',
     'staff' => 'স্টাফ',
     'profile' => 'প্রোফাইল',

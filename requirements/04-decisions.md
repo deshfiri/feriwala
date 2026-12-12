@@ -2960,3 +2960,38 @@ price of the centrally stocked items plus delivery, on a cash-on-delivery order.
   and how much is available, and nothing is changed.
 - An edit that lowers it is never refused, even when the wallet has since run down.
 - Non-Conditional accounts and orders paid online through Banij are not checked.
+
+## D68 — Partner orders: a full order page, online payment with a time limit, and separate storefront and wholesale lists (2026-12-12) — **amends D29**
+
+**The New order page.** A Partner takes an order for a customer on a full page (`/store-orders/create`), not a popup. The page has four steps and a summary that stays in view:
+
+1. **Storefront and customer.** Only storefronts the person may run are offered. An earlier customer of that storefront can be found by name or mobile number, which fills their details and the address of their latest order.
+2. **Address.**
+3. **Products.** The product search shows each product's photo and the Partner's stock. Each line has a quantity stepper.
+4. **Payment.** Cash on delivery or online, whichever the storefront's checkout offers (D54).
+
+The server prices every change (D54 fee included); the page shows its figures and computes none. **Repeat order** on an order's page opens the form filled from that order. Only the account's own website orders on storefronts the person may run can be repeated.
+
+**Cash on delivery** behaves exactly as before: the same intake, confirmation and fraud checks.
+
+**Online payment.**
+
+- The order goes through the storefront intake as an online order. It waits as Payment pending with its stock held.
+- The Partner picks how long the customer has to pay: 30 minutes, 1, 3, 6 or 12 hours, or a day. This stays inside the online reservation bounds. The stock hold is extended to cover it.
+- When the time runs out unpaid, the existing expiry job cancels the order and releases the stock.
+- A payment link (`/pay/{token}`) is sent to the customer by SMS, by email or both, as the Partner chooses. The link expires with the payment.
+- The SMS is a customer order update, billed to the Partner's wallet like the others. It can be switched off with its own SMS event, "Payment links for partner orders".
+- Placing the order never fails because a message could not be sent.
+
+**The order's page.** An online order shows its payment: status, amount, when it must be paid by, and time left. While it waits, the Partner can copy a fresh link or send it again.
+
+- Copying a link sends nothing.
+- Sending again is limited: once a minute, and six times per order.
+- Each link sent is audited.
+
+**Storefront and wholesale orders are separate lists.** This amends D29's single list. The Partner's Orders page always shows one kind, never both mixed:
+
+- **Storefront orders:** websites and connected stores. Has the New order button.
+- **Wholesale orders:** the business's own purchases from Banij. Has a Buy wholesale button when the package allows it, and no store or customer columns.
+
+The sidebar has one line for each list. "All orders" is gone. Without a section, the list opens on the kind the requested source belongs to, otherwise on storefront orders, unless the business has only wholesale orders. The export follows the list on screen. The admin panel's order review is unchanged.
