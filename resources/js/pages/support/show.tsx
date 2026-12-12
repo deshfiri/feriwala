@@ -1,4 +1,4 @@
-import { Form, Head } from '@inertiajs/react';
+import { Form, Head, usePoll } from '@inertiajs/react';
 import { Star } from 'lucide-react';
 import { useState } from 'react';
 import ConfirmButton from '@/components/confirm/confirm-button';
@@ -50,6 +50,11 @@ export default function SupportShow({
     limits,
 }: Props) {
     const { t, locale } = useTranslation();
+    // A reply from the other side appears without reloading: the
+    // conversation is asked for again while the ticket is open, and only it.
+    usePoll(15_000, {
+        only: ['ticket', 'messages', 'older_messages', 'history'],
+    });
     const [closing, setClosing] = useState(false);
 
     return (

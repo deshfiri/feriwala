@@ -641,11 +641,12 @@ html:not(.dark) {
 }
 
 /*
- * Pop-up notifications (sonner): one Banij card, words only. The kind of
- * message is the coloured edge and the title — no icon, ever.
+ * Pop-up notifications (sonner), drawn as Banij's in-page notices are: a soft
+ * wash of the message's colour, a rounded bar of it inside the left edge, and
+ * the words in the page's own ink. Words only — no icon, ever.
  */
 [data-sonner-toaster] {
-    --width: 340px;
+    --width: 360px;
 }
 
 [data-sonner-toast] [data-icon] {
@@ -653,42 +654,55 @@ html:not(.dark) {
 }
 
 [data-sonner-toaster] [data-sonner-toast][data-styled='true'] {
+    --toast-tone: var(--color-info);
     gap: 2px;
-    padding: 11px 14px;
+    padding: 12px 16px 12px 22px;
     border-radius: 12px;
-    border: 1px solid var(--border);
-    border-left: 3px solid var(--color-info);
-    background: var(--popover);
-    color: var(--popover-foreground);
-    box-shadow: 0 10px 28px -12px rgb(0 0 0 / 0.28);
-    font-size: 13px;
+    border: 1px solid color-mix(in srgb, var(--toast-tone) 28%, var(--border)) !important;
+    background-color: color-mix(
+        in srgb,
+        var(--toast-tone) 9%,
+        var(--popover)
+    ) !important;
+    /* The bar: inset from the corners, so it never bends round them. */
+    background-image: linear-gradient(
+        var(--toast-tone),
+        var(--toast-tone)
+    ) !important;
+    background-size: 3px calc(100% - 20px) !important;
+    background-position: 10px center !important;
+    background-repeat: no-repeat !important;
+    color: var(--foreground) !important;
+    box-shadow: 0 12px 32px -14px rgb(0 0 0 / 0.3);
+    font-size: 14px;
     line-height: 1.4;
 }
 
 [data-sonner-toast][data-type='success'] {
-    border-left-color: var(--color-success) !important;
+    --toast-tone: var(--color-success) !important;
 }
 
 [data-sonner-toast][data-type='error'] {
-    border-left-color: var(--color-danger) !important;
+    --toast-tone: var(--color-danger) !important;
 }
 
 [data-sonner-toast][data-type='warning'] {
-    border-left-color: var(--color-warning) !important;
+    --toast-tone: var(--color-warning) !important;
 }
 
 [data-sonner-toast][data-type='info'],
 [data-sonner-toast][data-type='loading'] {
-    border-left-color: var(--color-info) !important;
+    --toast-tone: var(--color-info) !important;
 }
 
 [data-sonner-toast] [data-title] {
+    color: var(--foreground) !important;
     font-weight: 600;
 }
 
 [data-sonner-toast] [data-description] {
     color: var(--muted-foreground);
-    font-size: 12px;
+    font-size: 13px;
 }
 
 [data-sonner-toast] [data-button] {

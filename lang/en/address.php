@@ -5,7 +5,16 @@ return [
         'title' => 'Addresses',
     ],
 
+    'columns' => [
+        'contact' => 'Contact',
+        'type' => 'Type',
+        'address' => 'Address',
+    ],
+
     'client' => [
+        'search' => 'Search by name, mobile or address',
+        'all_types' => 'All types',
+        'no_match' => 'No addresses match',
         'title' => 'Addresses',
         'description' => 'Your business and operational addresses.',
         'empty_title' => 'No addresses yet',
@@ -67,6 +76,7 @@ return [
         'add' => 'Add address',
         'edit' => 'Edit',
         'archive' => 'Archive',
+        'delete' => 'Delete',
         'set_default' => 'Set as default',
         'save' => 'Save',
         'cancel' => 'Cancel',
@@ -78,11 +88,13 @@ return [
     ],
 
     'archive_confirm' => 'Archive this address? It will no longer be usable or shown as default.',
+    'delete_confirm' => 'Delete this address? It will be removed from your saved addresses.',
 
     'flash' => [
         'created' => 'Address added.',
         'updated' => 'Address updated.',
         'default_set' => 'Default address updated.',
         'archived' => 'Address archived.',
+        'deleted' => 'Address deleted.',
     ],
 ];

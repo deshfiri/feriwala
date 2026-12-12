@@ -480,6 +480,7 @@ Route::middleware(['auth', 'business.activated'])->group(function () {
             Route::put('{address}', [AddressController::class, 'update'])->name('update');
             Route::post('{address}/default', [AddressController::class, 'setDefault'])->name('default');
             Route::post('{address}/archive', [AddressController::class, 'archive'])->name('archive');
+            Route::delete('{address}', [AddressController::class, 'destroy'])->name('destroy');
         });
 
         // The Bangladesh location directory's cached child lookups, behind
