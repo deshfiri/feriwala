@@ -200,6 +200,67 @@ describe('the returns, exchanges and damages queue', () => {
         expect(statuses).not.toContain('Requested');
     });
 
+    it('gathers everything waiting to be received, of every kind, behind one button', async () => {
+        const user = userEvent.setup();
+        window.history.replaceState({}, '', '/admin/cases');
+        render(<AdminCases {...props({ waiting_to_receive: 3 })} />);
+
+        const button = document.querySelector(
+            '[data-test="cases-waiting-to-receive"]',
+        ) as HTMLButtonElement;
+        expect(button.textContent).toContain('cases.receiving.button');
+        expect(button.textContent).toContain('3');
+        expect(button).toHaveAttribute('aria-pressed', 'false');
+
+        await user.click(button);
+        expect(get).toHaveBeenLastCalledWith(
+            '/admin/cases',
+            expect.objectContaining({ status: 'waiting_to_receive' }),
+            expect.anything(),
+        );
+    });
+
+    it('offers a stage shared by several kinds once, across every kind', () => {
+        window.history.replaceState({}, '', '/admin/cases');
+        render(
+            <AdminCases
+                {...props({
+                    options: {
+                        ...props().options,
+                        statuses: [
+                            {
+                                value: 'waiting_to_receive',
+                                label: 'Waiting to receive',
+                                kind: 'all',
+                            },
+                            {
+                                value: 'waiting_for_parcel',
+                                label: 'Waiting to receive',
+                                kind: 'return',
+                            },
+                            {
+                                value: 'waiting_for_parcel',
+                                label: 'Waiting to receive',
+                                kind: 'courier_return',
+                            },
+                            {
+                                value: 'requested',
+                                label: 'Requested',
+                                kind: 'return',
+                            },
+                        ],
+                    },
+                })}
+            />,
+        );
+
+        const values = within(screen.getByLabelText('cases.filters.status'))
+            .getAllByRole('option')
+            .map((option) => option.getAttribute('value'));
+
+        expect(values).toEqual(['', 'waiting_to_receive', 'requested']);
+    });
+
     it('shows the step this person may take, or who the case is waiting on, and never a customer', () => {
         render(
             <AdminCases

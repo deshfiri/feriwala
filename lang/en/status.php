@@ -205,8 +205,8 @@ return [
         'received' => 'Received',
         'refunded' => 'Refunded',
         'cancelled' => 'Cancelled',
-        'waiting_for_parcel' => 'Waiting for parcel',
-        'parcel_received' => 'Parcel received',
+        'waiting_for_parcel' => 'Waiting to receive',
+        'parcel_received' => 'Received',
         'under_inspection' => 'Under inspection',
         'inspection_approved' => 'Inspection approved',
         'inspection_rejected' => 'Inspection rejected',
@@ -429,14 +429,14 @@ return [
     ],
 
     'courier_return' => [
-        'waiting_for_parcel' => 'Waiting for parcel',
+        'waiting_for_parcel' => 'Waiting to receive',
         'received' => 'Received',
         'cancelled' => 'Not coming back',
     ],
 
     'damage' => [
         'reported' => 'Reported',
-        'awaiting_receipt' => 'Waiting for the item',
+        'awaiting_receipt' => 'Waiting to receive',
         'received' => 'Received',
         'under_inspection' => 'Under inspection',
         'liability_review' => 'Liability review',
