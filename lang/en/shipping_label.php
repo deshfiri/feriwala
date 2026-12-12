@@ -5,7 +5,7 @@ return [
     'order_id' => 'Order ID',
     'code_line' => ':code ×:quantity',
     'more_items' => '+:count more',
-    'managed_by' => 'Managed by',
+    'managed_by' => 'Powered by',
     'ship_to' => 'Ship to',
     'products' => 'Products',
     'tracking_id' => 'Tracking ID',

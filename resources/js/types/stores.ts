@@ -1,3 +1,4 @@
+import type { SuccessRate } from '@/components/orders/success-rate-cell';
 import type { StatusTone } from '@/lib/status';
 import type { Money } from '@/lib/money';
 
@@ -73,6 +74,10 @@ export type BusinessOrderRow = {
     payment_state: string | null;
     payment_label: string | null;
     payment_tone: StatusTone;
+    /** `cod`, `online`, `partner_gateway` or `wallet`; null when unknown (an external store's order). */
+    payment_method?: string | null;
+    /** The customer's courier record (D47); absent while customer history is off for Partners. */
+    success_rate?: SuccessRate;
     status: string;
     /** The order's stage (D50); null for an external store's order, which keeps its own status. */
     stage: string | null;

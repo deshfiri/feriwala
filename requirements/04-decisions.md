@@ -2870,3 +2870,58 @@ They now use the same words. "**Waiting to receive**" means on its way back and 
 The Returns workspace has one **Waiting to receive** button. It shows how many items, of every kind the viewer may see, are on their way back, and lists them together with their kind beside each. The status filter offers "Waiting to receive" and "Received" once each, covering every kind.
 
 Nothing about receiving changes. Each kind keeps its own receive step and what follows it: inspection, then refund or exchange for a customer return, and back to stock or damaged for a courier parcel. A delivered order can only come back through a customer return. That is why the courier return opens only for an order that was never delivered.
+
+## D65 — Partial delivery with what was kept, and damaged returns (2026-12-11) — **amends D55 and D62**
+
+**Instructed by the Project Owner**, and confirmed against a worked example.
+
+**Partial delivery (cash on delivery).** In the delivery outcome, staff enter how many of each
+item the customer kept, and the COD actually collected. Leaving the amount empty means the kept
+items' full price plus delivery.
+
+- Banij takes the kept units' wholesale cost, the delivery charge and its usual fees (the 1% COD
+  charge on what was collected).
+- What is left is the Partner's profit, after the usual 24 hours. If nothing is left, nothing is
+  paid. If the amount is short, the shortfall is the Partner's to pay (`cod_shortfall`).
+- A reduced amount needs a reason, as for a delivered order.
+- The units not kept carry the return charge (50% of delivery by default), on whoever staff say
+  is responsible. They wait in Returns as "Back from courier" with only the returned quantities.
+  The kept units are marked sold.
+- Worked example: 2 × ৳1,300 + ৳120 delivery, wholesale ৳750. The customer keeps 1.
+  - Collected ৳1,420: Banij ৳750 + ৳120 + ৳14.20, Partner ৳535.80.
+  - Collected ৳800: the Partner owes ৳78.
+  - The return charge is ৳60.
+- Orders paid online are not recorded this way. Record them as delivered and open a return.
+- A partial delivery recorded without kept quantities (a bulk update, a courier status) keeps its
+  D55 meaning: nothing kept, delivery charge only.
+
+**Damaged returns.** When a parcel coming back from the courier is received and an item is
+damaged, staff say who is responsible: Partner or Banij. The charge is the item's wholesale cost,
+as a `return_damage` delivery charge:
+
+- **Partner:** taken from the Partner's wallet, or owed if the wallet cannot cover it.
+- **Banij:** recorded as Banij's loss.
+- **The Partner's own stock, Partner responsible:** no charge. The damaged unit is already their
+  loss.
+
+## D67 — Partial delivery on orders paid online, and the wallet check when an order changes (2026-12-11) — **amends D65 and the Conditional account rule**
+
+**Partial delivery, paid online.** Staff enter the kept quantities as for cash on delivery (D65).
+Nothing is collected at the door, as D55 already says:
+
+- The customer is refunded what they paid for the goods they did not keep. A refund request opens
+  through the refund process (D17): an administrator decides it and the gateway sends it.
+- The delivery charge they paid covers delivery. The return charge goes to whoever is responsible.
+- The Partner's profit on the kept goods waits while the refund is open.
+- Only Banij's own gateway payments are refunded here. A Partner-gateway payment is the Partner's
+  to refund (D36).
+- While a refund on the payment is open, a corrected outcome opens no second one.
+- Example: 2 × ৳1,300 + ৳120 paid online, 1 kept. The customer is refunded ৳1,300.
+
+**The wallet check when an order changes.** A Conditional account's wallet must cover the wholesale
+price of the centrally stocked items plus delivery, on a cash-on-delivery order.
+
+- An edit that raises that amount beyond the wallet is refused. The refusal says how much is needed
+  and how much is available, and nothing is changed.
+- An edit that lowers it is never refused, even when the wallet has since run down.
+- Non-Conditional accounts and orders paid online through Banij are not checked.

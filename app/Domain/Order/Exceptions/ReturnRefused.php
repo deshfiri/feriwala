@@ -118,6 +118,12 @@ class ReturnRefused extends RuntimeException
         ), ['sku' => $sku]);
     }
 
+    /** Damaged units were counted: say who is responsible for them, Partner or Banij. */
+    public static function courierReturnDamageResponsibilityRequired(): self
+    {
+        return new self(422, 'courier_return_damage_responsibility_required', 'Some units are damaged. Choose who is responsible for them: the Partner or Banij.');
+    }
+
     /** Some units did not come back: say what happened to them. */
     public static function courierReturnNoteRequired(): self
     {

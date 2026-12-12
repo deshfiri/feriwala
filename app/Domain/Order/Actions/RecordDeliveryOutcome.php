@@ -58,6 +58,9 @@ class RecordDeliveryOutcome
         protected ReverseDeliveryCharge $reverse,
         protected SettleStorefrontProfit $profits,
         protected RecordAuditLog $audit,
+        protected TrackCourierReturn $courierReturns,
+        protected MarkPartnerStockSold $partnerStockSold,
+        protected RequestPartialDeliveryRefund $partialRefunds,
     ) {}
 
     public function handle(User $actor, Order $order, DeliveryOutcomeSubmission $submission): OrderDeliveryOutcome
@@ -97,6 +100,7 @@ class RecordDeliveryOutcome
                 'original_delivery_charge' => $plan['original_delivery'],
                 'delivery_charge_collected' => $plan['delivery_collected'],
                 'product_acceptance' => $plan['product_acceptance'],
+                'kept_quantities' => $plan['kept_quantities'],
                 'return_status' => $plan['return_status'],
                 'return_charge_percent' => $plan['return_percent'],
                 'return_charge_amount' => $plan['return_charge'],
@@ -111,6 +115,18 @@ class RecordDeliveryOutcome
             ]);
 
             [$posted, $reversed] = $this->reconcileCharges($locked, $outcome, $plan['charges'], $actor);
+
+            // A partial delivery (D65): the kept units are sold, and only the rest is expected back.
+            if ($plan['kept_quantities'] !== null) {
+                $returned = $outcome->returnedQuantities($locked->refresh()->load('items'));
+                $this->courierReturns->expectOnly($locked, $returned);
+                $this->partnerStockSold->kept($locked, $plan['kept_quantities']);
+            }
+
+            // Paid online (D67): the customer is refunded the goods they did not keep.
+            if ($plan['customer_refund']?->isPositive() === true) {
+                $this->partialRefunds->handle($actor, $locked, $plan['customer_refund']);
+            }
 
             $this->audit->handle(new AuditEntry(
                 action: 'order.delivery_outcome_recorded',

@@ -2,6 +2,7 @@
 
 namespace App\Domain\Order\Queries;
 
+use App\Domain\Catalog\ProductMediaStore;
 use App\Domain\ExternalStore\ExternalOrderStatusDisplay;
 use App\Domain\ExternalStore\Models\ExternalOrder;
 use App\Domain\ExternalStore\Models\ExternalOrderItem;
@@ -28,7 +29,8 @@ class PartnerOrderQuickView
      */
     public function order(Order $order, ?array $editor = null): array
     {
-        $order->loadMissing(['items', 'payment', 'website:id,public_id,name']);
+        $order->loadMissing(['items.product:id,public_id,deleted_at', 'items.product.media', 'payment', 'website:id,public_id,name']);
+        $media = app(ProductMediaStore::class);
 
         $store = in_array($order->source, [OrderSource::Website, OrderSource::Exchange], true);
         $payment = OrderPaymentState::withProfit($order)?->value;
@@ -51,13 +53,22 @@ class PartnerOrderQuickView
             ],
             'address' => self::addressLines($order->shipping_address),
             'note' => $order->customer_note,
-            'lines' => $order->items->map(fn (OrderItem $item) => [
-                'name' => $item->product_name,
-                'variant' => $item->variant_label,
-                'sku' => $item->sku,
-                'quantity' => $item->quantity,
-                'total' => $item->line_total->jsonSerialize(),
-            ])->values()->all(),
+            // Every step it has passed, when and by whom, as on the order's own page.
+            'timeline' => app(StoreOrderTimeline::class)->forPartner($order),
+            // Each product as the admin drawer shows it: its picture, its whole name and price.
+            'lines' => $order->items->map(function (OrderItem $item) use ($media): array {
+                $image = $item->product?->media->first();
+
+                return [
+                    'name' => $item->product_name,
+                    'variant' => $item->variant_label,
+                    'sku' => $item->sku,
+                    'quantity' => $item->quantity,
+                    'unit_price' => $item->unit_price->jsonSerialize(),
+                    'total' => $item->line_total->jsonSerialize(),
+                    'image_url' => $image === null ? null : $media->url($image->path, $image->disk),
+                ];
+            })->values()->all(),
             'totals' => [
                 ['label' => __('orders.partner_view.subtotal'), 'amount' => $order->subtotal->jsonSerialize(), 'grand' => false],
                 ['label' => __('orders.partner_view.discount'), 'amount' => $order->discount->jsonSerialize(), 'grand' => false],
@@ -109,7 +120,10 @@ class PartnerOrderQuickView
                 'variant' => $item->variant_label,
                 'sku' => $item->sku,
                 'quantity' => $item->quantity,
+                'unit_price' => $item->unit_price->jsonSerialize(),
                 'total' => $item->line_total->jsonSerialize(),
+                // An external store's item is not a Banij product: no picture here.
+                'image_url' => null,
             ])->values()->all(),
             'totals' => [
                 ['label' => __('orders.partner_view.subtotal'), 'amount' => $order->subtotal->jsonSerialize(), 'grand' => false],

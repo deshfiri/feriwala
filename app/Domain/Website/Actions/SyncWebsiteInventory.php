@@ -56,6 +56,7 @@ class SyncWebsiteInventory
         WebsiteProduct::query()
             ->where('website_id', $website->id)
             ->where('status', WebsiteProductStatus::Published->value)
+            ->withLiveProduct()
             ->with('product')
             ->chunkById(100, function (Collection $selections) use ($website, &$sent) {
                 foreach ($selections as $selection) {

@@ -1,5 +1,5 @@
 import { Link } from '@inertiajs/react';
-import { Truck } from 'lucide-react';
+import { Store } from 'lucide-react';
 import type { ReactNode } from 'react';
 import AppearanceToggleTab from '@/components/appearance-tabs';
 import BrandingHead from '@/components/branding-head';
@@ -39,7 +39,7 @@ export default function SupplierAuthLayout({
                     <div className="flex flex-col gap-8">
                         <div className="flex flex-col items-center gap-3">
                             <span className="bg-brand-subtle text-brand inline-flex items-center gap-2 rounded-md px-3 py-1 text-sm font-medium">
-                                <Truck className="size-4" aria-hidden="true" />
+                                <Store className="size-4" aria-hidden="true" />
                                 {t('supplier.portal_name')}
                             </span>
 

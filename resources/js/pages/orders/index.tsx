@@ -11,6 +11,8 @@ import type { NewStoreOrderUrls } from '@/components/new-store-order-dialog';
 import PageContainer from '@/components/page-container';
 import PageHeader from '@/components/page-header';
 import EmptyState from '@/components/states/empty-state';
+import PaymentCell from '@/components/orders/payment-cell';
+import SuccessRateCell from '@/components/orders/success-rate-cell';
 import StatusPill from '@/components/status-pill';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -154,7 +156,7 @@ export default function OrdersIndex({
             priority: 'primary',
             sortable: true,
             cell: (row) => (
-                <div className="text-sm">
+                <div className="text-sm whitespace-nowrap">
                     <Link
                         href={row.href}
                         className="font-medium underline-offset-4 hover:underline"
@@ -207,39 +209,26 @@ export default function OrdersIndex({
             ),
         },
         {
-            key: 'payment',
-            header: t('orders.unified.columns.payment'),
-            cell: (row) =>
-                row.payment_label ? (
-                    <StatusPill
-                        tone={row.payment_tone}
-                        label={row.payment_label}
-                    />
-                ) : (
-                    <span className="text-muted-foreground text-sm">—</span>
-                ),
-        },
-        {
             key: 'status',
             header: t('orders.unified.columns.status'),
             priority: 'primary',
             cell: (row) => (
-                <div className="min-w-0 space-y-1 whitespace-nowrap">
-                    <StatusPill
-                        tone={row.status_tone}
-                        label={row.status_label}
-                    />
-                    {/* The exact status behind the stage, as Banij staff see it. */}
-                    {row.status_detail && (
-                        <div
-                            className="text-muted-foreground text-xs"
-                            data-test="order-detail-status"
-                        >
-                            {row.status_detail}
-                        </div>
-                    )}
-                </div>
+                <StatusPill tone={row.status_tone} label={row.status_label} />
             ),
+        },
+        {
+            key: 'payment',
+            header: t('orders.unified.columns.payment'),
+            cell: (row) =>
+                row.payment_label ? (
+                    <PaymentCell
+                        tone={row.payment_tone}
+                        label={row.payment_label}
+                        method={row.payment_method ?? null}
+                    />
+                ) : (
+                    <span className="text-muted-foreground text-sm">—</span>
+                ),
         },
         {
             key: 'fulfillment',
@@ -256,27 +245,35 @@ export default function OrdersIndex({
                 ),
         },
         {
-            key: 'delivery',
-            header: t('orders.unified.columns.delivery'),
-            cell: (row) =>
-                row.delivery ? (
-                    <StatusPill
-                        tone={row.delivery.tone}
-                        label={row.delivery.label}
-                    />
-                ) : (
-                    <span className="text-muted-foreground text-sm">—</span>
-                ),
+            key: 'success_rate',
+            header: t('orders.admin.columns_extra.success_rate'),
+            cell: (row) => (
+                <SuccessRateCell
+                    rate={row.success_rate}
+                    checkable={row.kind === 'website'}
+                />
+            ),
         },
         {
             key: 'placed_at',
             header: t('orders.unified.columns.placed_at'),
             sortable: true,
-            cell: (row) => (
-                <span className="text-sm whitespace-nowrap">
-                    {when(row.placed_at)}
-                </span>
-            ),
+            // Date over time, as in the admin list, so the column stays narrow.
+            cell: (row) => {
+                const placed = new Date(row.placed_at);
+
+                return (
+                    <div className="text-sm whitespace-nowrap">
+                        <div>{placed.toLocaleDateString(locale)}</div>
+                        <div className="text-muted-foreground text-xs">
+                            {placed.toLocaleTimeString(locale, {
+                                hour: 'numeric',
+                                minute: '2-digit',
+                            })}
+                        </div>
+                    </div>
+                );
+            },
         },
         {
             key: 'actions',
@@ -285,7 +282,7 @@ export default function OrdersIndex({
             align: 'end',
             cell: (row) => (
                 <div className="flex justify-end gap-1">
-                    {history(row)}
+                    {/* Customer history is inside the View drawer, as in the admin panel. */}
                     <Button
                         type="button"
                         size="sm"
@@ -319,13 +316,6 @@ export default function OrdersIndex({
                                   `orders.unified.list_sections.${filters.section}`,
                               )
                             : t('orders.unified.title')
-                    }
-                    description={
-                        filters.section
-                            ? t(
-                                  `orders.unified.list_sections.${filters.section}_description`,
-                              )
-                            : t('orders.unified.description')
                     }
                     actions={
                         <div className="flex flex-wrap gap-2">

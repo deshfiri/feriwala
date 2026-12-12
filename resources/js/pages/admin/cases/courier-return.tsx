@@ -22,6 +22,7 @@ type Line = {
     quantity_sent: number;
     restocked: number;
     damaged: number;
+    damage_responsibility: 'partner' | 'banij' | null;
 };
 
 type Props = {
@@ -65,6 +66,7 @@ export default function CourierReturnPage({ courier_return: r, can }: Props) {
             damaged: 0,
         })),
         note: '',
+        damage_responsibility: '' as '' | 'partner' | 'banij',
     });
 
     const setCount = (
@@ -82,12 +84,20 @@ export default function CourierReturnPage({ courier_return: r, can }: Props) {
         );
     };
 
+    const anyDamaged = form.data.lines.some((line) => line.damaged > 0);
+
     const missing = form.data.lines.some(
         (line, i) => line.restock + line.damaged < r.lines[i].quantity_sent,
     );
 
     const submit = (event: FormEvent) => {
         event.preventDefault();
+        form.transform((data) => ({
+            ...data,
+            damage_responsibility: anyDamaged
+                ? data.damage_responsibility || null
+                : null,
+        }));
         form.post(receipt.url(r.id), { preserveScroll: true });
     };
 
@@ -293,6 +303,18 @@ export default function CourierReturnPage({ courier_return: r, can }: Props) {
                                                 ) : (
                                                     <span className="tabular-nums">
                                                         {line.damaged}
+                                                        {line.damaged > 0 &&
+                                                            line.damage_responsibility && (
+                                                                <span className="text-muted-foreground block text-xs">
+                                                                    {t(
+                                                                        'cases.courier_return.lines.responsible',
+                                                                    )}
+                                                                    :{' '}
+                                                                    {t(
+                                                                        `cases.courier_return.receive.damage_parties.${line.damage_responsibility}`,
+                                                                    )}
+                                                                </span>
+                                                            )}
                                                     </span>
                                                 )}
                                             </td>
@@ -317,6 +339,55 @@ export default function CourierReturnPage({ courier_return: r, can }: Props) {
                                         {t('cases.courier_return.receive.help')}
                                     </p>
                                 </div>
+
+                                {anyDamaged && (
+                                    <div
+                                        className="grid gap-2"
+                                        data-test="courier-return-damage"
+                                    >
+                                        <Label htmlFor="courier-return-damage">
+                                            {t(
+                                                'cases.courier_return.receive.damage_title',
+                                            )}
+                                        </Label>
+                                        <select
+                                            id="courier-return-damage"
+                                            required
+                                            value={
+                                                form.data.damage_responsibility
+                                            }
+                                            onChange={(e) =>
+                                                form.setData(
+                                                    'damage_responsibility',
+                                                    e.target.value as
+                                                        | ''
+                                                        | 'partner'
+                                                        | 'banij',
+                                                )
+                                            }
+                                            className="border-input bg-background focus-visible:ring-ring h-9 w-full rounded-lg border px-3 text-sm focus-visible:ring-2 focus-visible:outline-none sm:w-60"
+                                        >
+                                            <option value="" disabled>
+                                                —
+                                            </option>
+                                            <option value="partner">
+                                                {t(
+                                                    'cases.courier_return.receive.damage_parties.partner',
+                                                )}
+                                            </option>
+                                            <option value="banij">
+                                                {t(
+                                                    'cases.courier_return.receive.damage_parties.banij',
+                                                )}
+                                            </option>
+                                        </select>
+                                        <p className="text-muted-foreground text-xs">
+                                            {t(
+                                                'cases.courier_return.receive.damage_help',
+                                            )}
+                                        </p>
+                                    </div>
+                                )}
 
                                 <div className="grid gap-2">
                                     <Label htmlFor="courier-return-note">

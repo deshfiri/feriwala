@@ -125,6 +125,50 @@ return [
     'reason_optional' => 'Reason (optional, staff only)',
     'partner_rating' => 'Partner rating',
 
+    // The ticket screens: who wrote what, and where it stands.
+    'from_banij' => 'Banij support',
+    'from_partner' => 'Partner',
+    'message_count' => ':count messages',
+    'reply_to_partner' => 'Reply to partner',
+    'opened_ago' => 'Opened :when',
+    'manage' => 'Manage ticket',
+    'save' => 'Save',
+    'your_agent' => 'Your support agent',
+    'agent_soon' => 'An agent will pick up your ticket shortly.',
+
+    // Who has a ticket: automatic assignment, taking one, handing one on.
+    'assignment' => [
+        'take' => 'Assign to me',
+        'title' => 'Assignment',
+        'transfer_title' => 'Transfer',
+        'transfer' => 'Transfer ticket',
+        'least_busy' => 'Least busy agent in the department',
+        'open_count' => ':count open',
+        'away' => 'Away',
+        'taking' => 'Taking tickets',
+        'taking_for' => ':name is taking new tickets',
+        'settings_title' => 'Automatic assignment',
+        'settings_help' => 'Each new ticket goes straight to the agent with the fewest open tickets in its department, or in the Customer Support role when the department has nobody available.',
+        'automatic' => 'Assign new tickets automatically',
+        'automatic_help' => 'Off: new tickets wait in the queue until someone takes them.',
+        'no_agents' => 'Nobody can answer tickets yet. Give someone the Customer Support role first.',
+        'automatic_reason' => 'Assigned automatically',
+    ],
+
+    // Beside a ticket: the partner who raised it.
+    'partner_panel' => [
+        'title' => 'Partner',
+        'account' => 'Account',
+        'orders' => 'Orders (:count)',
+        'wallet' => 'Wallet',
+        'dashboard' => 'Open dashboard',
+        'until' => 'until :date',
+        'websites' => 'Websites',
+        'other_tickets' => 'Other tickets from this partner',
+        'open_count' => ':count still open',
+        'no_other_tickets' => 'No other tickets.',
+    ],
+
     'settings' => [
         'description' => 'Support departments, who is in them, and where each category of ticket goes first.',
         'departments' => 'Departments',

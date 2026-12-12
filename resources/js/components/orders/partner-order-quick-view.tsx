@@ -1,11 +1,13 @@
-import { Link, router } from '@inertiajs/react';
-import { ExternalLink } from 'lucide-react';
+import { Link, router, usePage } from '@inertiajs/react';
+import { ExternalLink, ImageOff } from 'lucide-react';
 import { useEffect, useState, type ReactNode } from 'react';
 import MoneyAmount from '@/components/money-amount';
 import PartnerEditOrderDialog, {
     type PartnerOrderEditorData,
 } from '@/components/orders/partner-edit-order-dialog';
 import StatusPill from '@/components/status-pill';
+import StoreOrderTimeline from '@/components/store-order-timeline';
+import type { StoreOrderTimelineData } from '@/components/store-order-timeline';
 import { Button } from '@/components/ui/button';
 import {
     Sheet,
@@ -18,7 +20,9 @@ import { Spinner } from '@/components/ui/spinner';
 import { useTranslation } from '@/hooks/use-translation';
 import type { Money } from '@/lib/money';
 import type { StatusTone } from '@/lib/status';
+import OrderFraudCheck from '@/pages/admin/orders/order-fraud-check';
 import { quickView } from '@/routes/orders';
+import { show as showCustomerHistory } from '@/routes/orders/customer-history';
 
 export type PartnerOrderKind = 'website' | 'wholesale' | 'external';
 
@@ -45,9 +49,13 @@ type QuickViewData = {
         variant: string | null;
         sku: string | null;
         quantity: number;
+        unit_price?: Money;
         total: Money;
+        image_url?: string | null;
     }[];
     totals: { label: string; amount: Money; grand: boolean }[];
+    /** A Banij order's steps; absent for an external store's order. */
+    timeline?: StoreOrderTimelineData | null;
     payment: { label: string; method: string | null } | null;
     href: string;
     editor: PartnerOrderEditorData | null;
@@ -68,6 +76,7 @@ export default function PartnerOrderQuickView({
     onClose: () => void;
 }) {
     const { t, locale } = useTranslation();
+    const { customerHistory } = usePage().props;
     const [data, setData] = useState<QuickViewData | null>(null);
     const [failed, setFailed] = useState(false);
     const [attempt, setAttempt] = useState(0);
@@ -247,6 +256,17 @@ export default function PartnerOrderQuickView({
                                 )}
                             </dl>
 
+                            {/* Its progress, as on the admin drawer and the order's own page. */}
+                            {data.timeline && (
+                                <Block title={t('store_orders.timeline')}>
+                                    <div className="rounded-lg border p-3">
+                                        <StoreOrderTimeline
+                                            timeline={data.timeline}
+                                        />
+                                    </div>
+                                </Block>
+                            )}
+
                             <Block title={t('orders.partner_view.customer')}>
                                 <div className="space-y-0.5 text-sm">
                                     <p className="font-medium">
@@ -289,20 +309,61 @@ export default function PartnerOrderQuickView({
                                 </div>
                             </Block>
 
+                            {/* The customer's record, as in the admin drawer: courier success rate and risk (D47). */}
+                            {(kind === 'website' || kind === 'external') &&
+                                id !== null &&
+                                customerHistory !== false && (
+                                    <div
+                                        className="bg-card overflow-hidden rounded-xl border shadow-xs"
+                                        data-test="partner-customer-history"
+                                    >
+                                        <OrderFraudCheck
+                                            url={showCustomerHistory.url([
+                                                kind,
+                                                id,
+                                            ])}
+                                        />
+                                    </div>
+                                )}
+
                             <Block title={t('orders.partner_view.items')}>
                                 <ul className="divide-y rounded-lg border">
                                     {data.lines.map((line, index) => (
                                         <li
                                             key={`${line.sku}-${index}`}
-                                            className="flex items-start justify-between gap-3 px-3 py-2.5 text-sm"
+                                            className="flex items-start gap-3 px-3 py-2.5 text-sm"
+                                            data-test="partner-view-line"
                                         >
-                                            <div className="min-w-0">
+                                            {/* As the admin drawer shows it: the picture, the whole name, the price. */}
+                                            <div className="bg-muted flex size-12 shrink-0 items-center justify-center overflow-hidden rounded-md border">
+                                                {line.image_url ? (
+                                                    <img
+                                                        src={line.image_url}
+                                                        alt=""
+                                                        loading="lazy"
+                                                        className="size-full object-cover"
+                                                    />
+                                                ) : (
+                                                    <ImageOff
+                                                        className="text-muted-foreground size-4"
+                                                        aria-hidden="true"
+                                                    />
+                                                )}
+                                            </div>
+                                            <div className="min-w-0 flex-1">
                                                 <p className="font-medium break-words">
                                                     {line.name}
-                                                    {line.variant &&
-                                                        ` — ${line.variant}`}
                                                 </p>
-                                                <p className="text-muted-foreground text-xs">
+                                                {(line.sku || line.variant) && (
+                                                    <p className="text-muted-foreground font-mono text-xs break-words">
+                                                        {line.sku}
+                                                        {line.sku &&
+                                                            line.variant &&
+                                                            ' · '}
+                                                        {line.variant}
+                                                    </p>
+                                                )}
+                                                <p className="text-muted-foreground flex items-center gap-1 text-xs">
                                                     {t(
                                                         'orders.partner_view.quantity',
                                                         {
@@ -310,8 +371,19 @@ export default function PartnerOrderQuickView({
                                                                 line.quantity,
                                                         },
                                                     )}
-                                                    {line.sku &&
-                                                        ` · ${line.sku}`}
+                                                    {line.unit_price && (
+                                                        <>
+                                                            <span aria-hidden="true">
+                                                                ×
+                                                            </span>
+                                                            <MoneyAmount
+                                                                amount={
+                                                                    line.unit_price
+                                                                }
+                                                                size="small"
+                                                            />
+                                                        </>
+                                                    )}
                                                 </p>
                                             </div>
                                             <MoneyAmount amount={line.total} />

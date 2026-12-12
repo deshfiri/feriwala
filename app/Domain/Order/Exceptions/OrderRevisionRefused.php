@@ -2,6 +2,7 @@
 
 namespace App\Domain\Order\Exceptions;
 
+use App\Support\Money\Money;
 use RuntimeException;
 
 /**
@@ -21,6 +22,18 @@ class OrderRevisionRefused extends RuntimeException
     public static function because(string $refusal, string $field = 'revision'): self
     {
         return new self($refusal, __("orders.revision.refused.{$refusal}"), $field);
+    }
+
+    /**
+     * A Conditional account's wallet does not cover the order as it would be
+     * after the change (D67): the wholesale price and delivery it must cover.
+     */
+    public static function walletCover(Money $required, Money $available): self
+    {
+        return new self('wallet_cover', __('orders.revision.refused.wallet_cover', [
+            'required' => $required->format(),
+            'available' => $available->format(),
+        ]), 'lines');
     }
 
     /** Someone else revised the order since this one was prepared. */
