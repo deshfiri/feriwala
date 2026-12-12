@@ -2,6 +2,7 @@ import { FileText, Upload, X } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import FormField from '@/components/forms/form-field';
 import { Button } from '@/components/ui/button';
+import { compressImage } from '@/lib/image-compression';
 import { cn } from '@/lib/utils';
 
 function formatSize(bytes: number): string {
@@ -68,8 +69,12 @@ export default function FileField({
 
     const accept_ = accept;
 
-    const select = (next: File | null) => {
+    const select = async (picked: File | null) => {
         setLocalError(null);
+
+        // A photo is made smaller first (D66), so the limit judges what will
+        // actually be sent, not the 10 MB the camera wrote.
+        const next = picked === null ? null : await compressImage(picked);
 
         if (next && maxSizeMb && next.size > maxSizeMb * 1024 * 1024) {
             setLocalError(
@@ -86,7 +91,7 @@ export default function FileField({
     };
 
     const clear = () => {
-        select(null);
+        void select(null);
 
         if (input.current) {
             input.current.value = '';
@@ -113,7 +118,7 @@ export default function FileField({
                         accept={accept_}
                         className="sr-only"
                         onChange={(event) =>
-                            select(event.target.files?.[0] ?? null)
+                            void select(event.target.files?.[0] ?? null)
                         }
                     />
 
