@@ -29,7 +29,7 @@ class CloneKycBatch
         protected DatabaseManager $database,
     ) {}
 
-    public function handle(KycBatch $source, User $by): KycBatch
+    public function handle(KycBatch $source, ?User $by = null): KycBatch
     {
         return $this->database->transaction(function () use ($source, $by) {
             $name = __('kyc.batch_builder.copy_of', ['name' => $source->name]);
@@ -63,7 +63,7 @@ class CloneKycBatch
 
             $this->audit->handle(new AuditEntry(
                 action: 'kyc.batch_cloned',
-                actorId: $by->id,
+                actorId: $by?->id,
                 auditableType: KycBatch::class,
                 auditableId: $copy->id,
                 after: ['batch' => $copy->key, 'copied_from' => $source->key],
@@ -82,6 +82,8 @@ class CloneKycBatch
             'name_bn' => $group->name_bn,
             'description' => $group->description,
             'description_bn' => $group->description_bn,
+            'selector_label' => $group->selector_label,
+            'selector_label_bn' => $group->selector_label_bn,
             'completion_rule' => $group->completion_rule,
             'minimum_required' => $group->minimum_required,
             'is_required' => $group->is_required,

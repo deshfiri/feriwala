@@ -1,21 +1,30 @@
 import { Head } from '@inertiajs/react';
 import {
-    Ban,
+    Activity,
     BadgeCheck,
+    Ban,
+    Building2,
+    CalendarDays,
     ExternalLink,
+    History,
+    KeyRound,
+    Package,
     Pencil,
+    RefreshCw,
     RotateCcw,
     ShieldCheck,
-    Upload,
+    Wallet,
 } from 'lucide-react';
 import CountryText from '@/components/country-text';
 import PhoneText from '@/components/phone-text';
-import StaffKycUploadDialog from '@/components/kyc/staff-kyc-upload-dialog';
-import * as kycUpload from '@/routes/admin/accounts/kyc-upload';
 import { useState } from 'react';
 import ManagedAccountController from '@/actions/App/Http/Controllers/Admin/ManagedAccountController';
 import CopyableText from '@/components/copyable-text';
 import MoneyAmount from '@/components/money-amount';
+import AccountSummary from '@/components/admin/account-summary';
+import KycStandingCard, {
+    type KycStanding,
+} from '@/components/admin/kyc-standing-card';
 import PageContainer from '@/components/page-container';
 import PageHeader from '@/components/page-header';
 import ContactVerificationCard, {
@@ -28,6 +37,8 @@ import SectionTabs, { SectionTabPanel } from '@/components/section-tabs';
 import StatusPill from '@/components/status-pill';
 import { Button } from '@/components/ui/button';
 import { useTranslation } from '@/hooks/use-translation';
+import { useUrlTab } from '@/hooks/use-url-tab';
+import { index as accountsIndex } from '@/routes/admin/accounts';
 import type { Money } from '@/lib/money';
 import type { StatusTone } from '@/lib/status';
 import type { AccountSubscriptionRow } from '@/types';
@@ -171,6 +182,8 @@ type Props = {
     /** What "Edit details" starts from; null for someone who may not edit. */
     editable_details: EditableDetails | null;
     blockers: string[];
+    /** Where the KYC stands now, as on a vendor's page. */
+    kyc: KycStanding;
 };
 
 /**
@@ -205,9 +218,13 @@ export default function AdminAccountShow({
     editable_details: editableDetails,
     can,
     blockers,
+    kyc,
 }: Props) {
     const [editingDetails, setEditingDetails] = useState(false);
-    const [tab, setTab] = useState('overview');
+    const [tab, setTab] = useUrlTab(
+        ['overview', 'kyc', 'billing', 'people', 'activity'] as const,
+        'overview',
+    );
     const { t, locale } = useTranslation();
     const [requesting, setRequesting] = useState(false);
     /** The round being withdrawn, or null. Holds the row so the dialog can
@@ -218,7 +235,6 @@ export default function AdminAccountShow({
     );
     const [assigning, setAssigning] = useState(false);
     const [completing, setCompleting] = useState(false);
-    const [uploading, setUploading] = useState(false);
     const [changingAccountType, setChangingAccountType] = useState(false);
     const [suspending, setSuspending] = useState<
         'suspend' | 'reactivate' | null
@@ -237,14 +253,29 @@ export default function AdminAccountShow({
             <PageContainer>
                 <PageHeader
                     title={business.name}
-                    description={business.owner?.name ?? undefined}
-                    actions={
+                    back={{
+                        href: accountsIndex(),
+                        label: t('account.detail.back'),
+                    }}
+                    meta={
                         <>
+                            {business.partner_number && (
+                                <CopyableText
+                                    value={business.partner_number}
+                                    label={t('account.detail.partner_number')}
+                                />
+                            )}
                             <StatusPill
                                 tone={business.status_tone}
                                 label={business.status_label}
                             />
-
+                            <span className="text-muted-foreground text-xs">
+                                {business.account_type_label}
+                            </span>
+                        </>
+                    }
+                    actions={
+                        <>
                             {/* Opens the owner's own dashboard in a new tab. A
                                 signed link, so it is a plain anchor. */}
                             {dashboardUrl !== null && (
@@ -322,32 +353,54 @@ export default function AdminAccountShow({
                                     {t('account.suspension.reactivate_action')}
                                 </Button>
                             )}
-
-                            {can.request_kyc_update ? (
-                                <Button
-                                    size="sm"
-                                    onClick={() => setRequesting(true)}
-                                >
-                                    <ShieldCheck
-                                        aria-hidden="true"
-                                        className="size-4"
-                                    />
-                                    {t('account.kyc_update.action')}
-                                </Button>
-                            ) : (
-                                /*
-                                 * Naming the blocker beats a disabled button
-                                 * that will not say why — the reason is a fact
-                                 * about the account, not about permissions.
-                                 */
-                                blockers.length > 0 && (
-                                    <p className="text-muted-foreground max-w-xs text-xs">
-                                        {blockers.join(' ')}
-                                    </p>
-                                )
-                            )}
                         </>
                     }
+                />
+
+                <AccountSummary
+                    items={[
+                        {
+                            key: 'status',
+                            label: t('account.summary.status'),
+                            value: business.status_label,
+                            icon: Activity,
+                            tone: business.status_tone,
+                        },
+                        {
+                            key: 'kyc',
+                            label: t('account.summary.kyc'),
+                            value: kyc.status_label,
+                            hint: kyc.batch ?? undefined,
+                            icon: ShieldCheck,
+                            tone: kyc.status_tone,
+                        },
+                        {
+                            key: 'package',
+                            label: t('account.summary.package'),
+                            value:
+                                subscription?.package ??
+                                t('account.summary.no_package'),
+                            hint: subscription?.expires_at
+                                ? t('account.summary.until', {
+                                      date: date(subscription.expires_at),
+                                  })
+                                : undefined,
+                            icon: Package,
+                            tone: 'brand',
+                        },
+                        {
+                            key: 'since',
+                            label: t('account.summary.since'),
+                            value: date(business.registered_at),
+                            hint: business.activated_at
+                                ? t('account.summary.activated_on', {
+                                      date: date(business.activated_at),
+                                  })
+                                : undefined,
+                            icon: CalendarDays,
+                            tone: 'info',
+                        },
+                    ]}
                 />
 
                 <SectionTabs
@@ -355,22 +408,27 @@ export default function AdminAccountShow({
                         {
                             key: 'overview',
                             label: t('managed_accounts.tabs.overview'),
+                            icon: Building2,
                         },
                         {
-                            key: 'verification',
-                            label: t('managed_accounts.tabs.verification'),
+                            key: 'kyc',
+                            label: t('managed_accounts.tabs.kyc'),
+                            icon: ShieldCheck,
                         },
                         {
                             key: 'billing',
                             label: t('managed_accounts.tabs.billing'),
+                            icon: Wallet,
                         },
                         {
                             key: 'people',
                             label: t('managed_accounts.tabs.people'),
+                            icon: KeyRound,
                         },
                         {
-                            key: 'history',
-                            label: t('managed_accounts.tabs.history'),
+                            key: 'activity',
+                            label: t('managed_accounts.tabs.activity'),
+                            icon: History,
                         },
                     ]}
                     active={tab}
@@ -393,18 +451,6 @@ export default function AdminAccountShow({
                         }
                     >
                         <dl className="grid gap-x-6 gap-y-3 text-sm sm:grid-cols-2">
-                            <Detail label={t('account.detail.partner_number')}>
-                                {business.partner_number === null ? (
-                                    '—'
-                                ) : (
-                                    <CopyableText
-                                        value={business.partner_number}
-                                        label={t(
-                                            'account.detail.partner_number',
-                                        )}
-                                    />
-                                )}
-                            </Detail>
                             <Detail label={t('account.detail.owner')}>
                                 {business.owner?.name ?? '—'}
                             </Detail>
@@ -421,12 +467,6 @@ export default function AdminAccountShow({
                                 <CountryText
                                     country={business.owner?.country}
                                 />
-                            </Detail>
-                            <Detail label={t('account.detail.registered_at')}>
-                                {date(business.registered_at)}
-                            </Detail>
-                            <Detail label={t('account.detail.activated_at')}>
-                                {date(business.activated_at)}
                             </Detail>
 
                             {business.owner?.identity_status_label && (
@@ -491,26 +531,35 @@ export default function AdminAccountShow({
                     </SectionCard>
                 </SectionTabPanel>
 
-                <SectionTabPanel tab="verification" active={tab}>
+                <SectionTabPanel tab="kyc" active={tab}>
+                    <KycStandingCard
+                        kyc={kyc}
+                        actions={
+                            can.request_kyc_update && (
+                                <Button
+                                    variant="outline"
+                                    size="sm"
+                                    onClick={() => setRequesting(true)}
+                                >
+                                    <RefreshCw aria-hidden="true" />
+                                    {t('account.kyc_update.action')}
+                                </Button>
+                            )
+                        }
+                    >
+                        {/* Naming the blocker beats a disabled button that will
+                            not say why — it is a fact about the account. */}
+                        {!can.request_kyc_update && blockers.length > 0 && (
+                            <p className="text-muted-foreground text-xs">
+                                {blockers.join(' ')}
+                            </p>
+                        )}
+                    </KycStandingCard>
+
                     <SectionCard
                         title={t('account.detail.verification')}
                         description={t('account.detail.verification_help')}
                         contentClassName="p-0"
-                        actions={
-                            can.upload_kyc_document ? (
-                                <Button
-                                    variant="secondary"
-                                    size="sm"
-                                    onClick={() => setUploading(true)}
-                                >
-                                    <Upload
-                                        aria-hidden="true"
-                                        className="size-4"
-                                    />
-                                    {t('kyc.upload_on_behalf.action')}
-                                </Button>
-                            ) : undefined
-                        }
                     >
                         {kycRounds.length === 0 ? (
                             <p className="text-muted-foreground px-5 py-4 text-sm">
@@ -738,50 +787,6 @@ export default function AdminAccountShow({
                             </ol>
                         )}
                     </SectionCard>
-                    {contact !== null && (
-                        <ContactVerificationCard
-                            contact={contact}
-                            canVerify={can.verify_contact}
-                            canVerifyEmail={
-                                can.verify_email ?? can.verify_contact
-                            }
-                            canVerifyMobile={
-                                can.verify_mobile ?? can.verify_contact
-                            }
-                            canSendCode={can.send_verification_code ?? false}
-                            sendCodeForm={(channel) =>
-                                ContactVerificationController.sendForAccount.form(
-                                    { account: business.id, channel },
-                                )
-                            }
-                            resetForm={(channel) =>
-                                ContactVerificationController.resetForAccount.form(
-                                    { account: business.id, channel },
-                                )
-                            }
-                            links={verification_links}
-                            checkMethods={check_methods}
-                            history={verification_history}
-                            evidenceUrl={(event) =>
-                                ContactVerificationController.evidenceForAccount.url(
-                                    { account: business.id, event },
-                                )
-                            }
-                            canManageSetup={can.manage_identity}
-                            verifyForm={ManagedAccountController.verifyContact.form(
-                                business.id,
-                            )}
-                            sendLinkForm={ManagedAccountController.sendSetupLink.form(
-                                business.id,
-                            )}
-                            revokeLinkForm={ManagedAccountController.revokeSetupLink.form(
-                                business.id,
-                            )}
-                            setPasswordForm={ManagedAccountController.setPassword.form(
-                                business.id,
-                            )}
-                        />
-                    )}
                 </SectionTabPanel>
 
                 <SectionTabPanel tab="billing" active={tab}>
@@ -830,6 +835,50 @@ export default function AdminAccountShow({
                 </SectionTabPanel>
 
                 <SectionTabPanel tab="people" active={tab}>
+                    {contact !== null && (
+                        <ContactVerificationCard
+                            contact={contact}
+                            canVerify={can.verify_contact}
+                            canVerifyEmail={
+                                can.verify_email ?? can.verify_contact
+                            }
+                            canVerifyMobile={
+                                can.verify_mobile ?? can.verify_contact
+                            }
+                            canSendCode={can.send_verification_code ?? false}
+                            sendCodeForm={(channel) =>
+                                ContactVerificationController.sendForAccount.form(
+                                    { account: business.id, channel },
+                                )
+                            }
+                            resetForm={(channel) =>
+                                ContactVerificationController.resetForAccount.form(
+                                    { account: business.id, channel },
+                                )
+                            }
+                            links={verification_links}
+                            checkMethods={check_methods}
+                            history={verification_history}
+                            evidenceUrl={(event) =>
+                                ContactVerificationController.evidenceForAccount.url(
+                                    { account: business.id, event },
+                                )
+                            }
+                            canManageSetup={can.manage_identity}
+                            verifyForm={ManagedAccountController.verifyContact.form(
+                                business.id,
+                            )}
+                            sendLinkForm={ManagedAccountController.sendSetupLink.form(
+                                business.id,
+                            )}
+                            revokeLinkForm={ManagedAccountController.revokeSetupLink.form(
+                                business.id,
+                            )}
+                            setPasswordForm={ManagedAccountController.setPassword.form(
+                                business.id,
+                            )}
+                        />
+                    )}
                     <SectionCard
                         title={t('account.detail.staff')}
                         contentClassName="p-0"
@@ -920,7 +969,7 @@ export default function AdminAccountShow({
                     </SectionCard>
                 </SectionTabPanel>
 
-                <SectionTabPanel tab="history" active={tab}>
+                <SectionTabPanel tab="activity" active={tab}>
                     <SectionCard
                         title={t('account.detail.status_history')}
                         contentClassName="p-0"
@@ -958,14 +1007,6 @@ export default function AdminAccountShow({
                     </SectionCard>
                 </SectionTabPanel>
             </PageContainer>
-
-            <StaffKycUploadDialog
-                targetsUrl={kycUpload.targets.url(business.id)}
-                storeForm={kycUpload.store.form(business.id)}
-                canVerify={can.verify_kyc_on_the_spot}
-                open={uploading}
-                onOpenChange={setUploading}
-            />
 
             <CompleteAccountDialog
                 accountId={business.id}

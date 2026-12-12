@@ -35,7 +35,8 @@ class SaveKycBatchTemplateRequest extends FormRequest
             'name_bn' => ['nullable', 'string', 'max:120'],
             'description' => ['nullable', 'string', 'max:1000'],
             'description_bn' => ['nullable', 'string', 'max:1000'],
-            'audience' => ['required', Rule::enum(KycAudience::class)],
+            // Partner KYC and vendor KYC are separate batches; never one for both.
+            'audience' => ['required', Rule::in([KycAudience::Account->value, KycAudience::Supplier->value])],
             'selfie_mode' => ['required', Rule::enum(KycSelfieMode::class)],
             // An upload fallback only means something when a selfie is asked for.
             'selfie_allows_upload' => ['required', 'boolean'],

@@ -118,18 +118,29 @@ const props = (r: Round) => ({
     ],
 });
 
+const fileInputs = (container: HTMLElement) =>
+    container.querySelectorAll('input[type="file"]').length;
+
+const licence = {
+    id: 'd1',
+    type: 'trade_licence',
+    label: 'Trade licence',
+    original_name: 'licence.pdf',
+    size_bytes: 2048,
+    mime_type: 'application/pdf',
+};
+
 /**
- * The Supplier's KYC screen (D25, P13-7). A submitted round is read-only until
- * a reviewer asks for a correction, and an empty round cannot be submitted.
+ * The Supplier's KYC screen (D25, P13-7), drawn as a partner's: a card per
+ * document with its badge, and one submit that waits for everything required.
+ * A submitted round is read-only until a reviewer asks for a correction.
  */
 describe('the supplier KYC screen', () => {
-    it('lets an applicant upload, but not submit an empty round', () => {
-        render(<SupplierKyc {...props(round())} />);
+    it('lets an applicant upload each document, but not submit while any required one is missing', () => {
+        const { container } = render(<SupplierKyc {...props(round())} />);
 
-        expect(
-            screen.getByText('No documents uploaded yet.'),
-        ).toBeInTheDocument();
-        expect(screen.getAllByRole('button', { name: 'Save' })).toHaveLength(2);
+        expect(fileInputs(container)).toBe(2);
+        expect(screen.getAllByText('kyc.submission.missing')).toHaveLength(2);
         expect(
             screen.getByRole('button', { name: 'Submit for review' }),
         ).toBeDisabled();
@@ -142,19 +153,29 @@ describe('the supplier KYC screen', () => {
         expect(screen.getByText('NID (front)')).toBeInTheDocument();
     });
 
-    it('lets a round with a document be submitted', () => {
+    it('marks what was uploaded, and lets the round be submitted once everything required is in', () => {
+        const { unmount } = render(
+            <SupplierKyc {...props(round({ documents: [licence] }))} />,
+        );
+
+        expect(screen.getAllByText('kyc.submission.provided')).toHaveLength(1);
+        expect(
+            screen.getByRole('button', { name: 'Submit for review' }),
+        ).toBeDisabled();
+
+        unmount();
+
         render(
             <SupplierKyc
                 {...props(
                     round({
                         documents: [
+                            licence,
                             {
-                                id: 'd1',
-                                type: 'trade_licence',
-                                label: 'Trade licence',
-                                original_name: 'licence.pdf',
-                                size_bytes: 2048,
-                                mime_type: 'application/pdf',
+                                ...licence,
+                                id: 'd2',
+                                type: 'nid_front',
+                                original_name: 'nid.pdf',
                             },
                         ],
                     }),
@@ -162,14 +183,14 @@ describe('the supplier KYC screen', () => {
             />,
         );
 
-        expect(screen.getByText(/licence\.pdf/)).toBeInTheDocument();
+        expect(screen.getAllByText('kyc.submission.provided')).toHaveLength(2);
         expect(
             screen.getByRole('button', { name: 'Submit for review' }),
         ).toBeEnabled();
     });
 
     it('is read-only once submitted, with no upload or submit control', () => {
-        render(
+        const { container } = render(
             <SupplierKyc
                 {...props(
                     round({
@@ -186,16 +207,14 @@ describe('the supplier KYC screen', () => {
                 'This submission is being reviewed and is read-only.',
             ),
         ).toBeInTheDocument();
-        expect(
-            screen.queryByRole('button', { name: 'Save' }),
-        ).not.toBeInTheDocument();
+        expect(fileInputs(container)).toBe(0);
         expect(
             screen.queryByRole('button', { name: 'Submit for review' }),
         ).not.toBeInTheDocument();
     });
 
     it("shows the reviewer's feedback and reopens the form for a correction", () => {
-        render(
+        const { container } = render(
             <SupplierKyc
                 {...props(
                     round({
@@ -210,10 +229,9 @@ describe('the supplier KYC screen', () => {
         expect(
             screen.getByText('The licence scan is blurry.'),
         ).toBeInTheDocument();
-        expect(
-            screen.getAllByRole('button', { name: 'Save' }).length,
-        ).toBeGreaterThan(0);
+        expect(fileInputs(container)).toBeGreaterThan(0);
     });
+
     it('groups what is asked for under its batch, all on one form', () => {
         const identity = {
             key: 'identity',
@@ -246,10 +264,12 @@ describe('the supplier KYC screen', () => {
         expect(screen.getByText('Prove who you are.')).toBeInTheDocument();
 
         // One submit for the lot, not one per batch.
-        expect(screen.getAllByText('Submit for review')).toHaveLength(2);
+        expect(
+            screen.getAllByRole('button', { name: 'Submit for review' }),
+        ).toHaveLength(1);
     });
 
-    it('draws no heading for a requirement that has no batch', () => {
+    it('draws no group heading for a requirement that has no batch', () => {
         render(<SupplierKyc {...props(round())} />);
 
         expect(

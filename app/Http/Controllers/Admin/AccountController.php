@@ -20,6 +20,7 @@ use App\Domain\Kyc\Actions\CaptureRoundRequirements;
 use App\Domain\Kyc\Enums\KycConsequence;
 use App\Domain\Kyc\Models\KycBatch;
 use App\Domain\Kyc\Models\KycSubmission;
+use App\Domain\Kyc\Queries\KycStanding;
 use App\Domain\Package\Models\Package;
 use App\Http\Controllers\Controller;
 use App\Models\User;
@@ -153,6 +154,8 @@ class AccountController extends Controller
             'account_type_options' => AccountType::options(),
             'status_history' => $this->dossier->statusHistory($account),
             'kyc_rounds' => $this->dossier->kycRounds($account),
+            // Where the KYC stands now, shown the same way as a vendor's.
+            'kyc' => app(KycStanding::class)->forPartner($account, $viewer),
             'subscription' => $subscription['current'],
             'subscription_history' => $subscription['history'],
             'payments' => $this->dossier->payments($account),

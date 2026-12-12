@@ -3,8 +3,10 @@
 namespace Database\Seeders;
 
 use App\Domain\Access\Enums\PlatformRole;
+use App\Domain\Kyc\Actions\CloneKycBatch;
 use App\Domain\Kyc\Actions\PublishKycBatchVersion;
 use App\Domain\Kyc\Actions\SaveKycBatchStructure;
+use App\Domain\Kyc\Enums\KycAudience;
 use App\Domain\Kyc\Models\KycBatch;
 use App\Models\User;
 use Illuminate\Database\Seeder;
@@ -13,7 +15,7 @@ use RuntimeException;
 /**
  * One complete example KYC batch, so the hierarchy can be seen and tried at once:
  *
- *   Standard KYC (batch)
+ *   Standard KYC (batch, for Partners — with a copy for Vendors)
  *   ├─ Identity Verification (group, any one option)
  *   │   ├─ National ID (option)        → Front image, Back image (slots)
  *   │   ├─ Passport (option)           → Bio page image/PDF
@@ -39,7 +41,7 @@ class StandardKycBatchSeeder extends Seeder
 
     public const NAME = 'Standard KYC';
 
-    public function run(SaveKycBatchStructure $structure, PublishKycBatchVersion $publisher): void
+    public function run(SaveKycBatchStructure $structure, PublishKycBatchVersion $publisher, CloneKycBatch $clone): void
     {
         if (app()->isProduction()) {
             throw new RuntimeException('StandardKycBatchSeeder is development data and must never run in production.');
@@ -64,7 +66,7 @@ class StandardKycBatchSeeder extends Seeder
 
         $batch = KycBatch::create([
             'key' => self::KEY,
-            'audience' => 'both',
+            'audience' => KycAudience::Account->value,
             'name' => self::NAME,
             'name_bn' => 'স্ট্যান্ডার্ড কেওয়াইসি',
             'description' => 'Who you are, and that the business is real.',
@@ -78,7 +80,17 @@ class StandardKycBatchSeeder extends Seeder
         $structure->handle($batch, $this->groups(), $actor);
         $publisher->handle($batch->refresh(), $actor);
 
-        $this->command->info('Standard KYC batch created and published (switched off): 2 groups, 5 options, 7 slots.');
+        // Partner KYC and vendor KYC are separate batches: the vendors get their own copy.
+        $vendors = $clone->handle($batch->refresh(), $actor);
+        $vendors->forceFill([
+            'audience' => KycAudience::Supplier->value,
+            'name' => __('kyc.batch_builder.for_vendors', ['name' => self::NAME]),
+            'name_bn' => __('kyc.batch_builder.for_vendors', ['name' => (string) $batch->name_bn]),
+        ])->save();
+        $vendors->types()->update(['audience' => KycAudience::Supplier->value]);
+        $publisher->handle($vendors->refresh(), $actor);
+
+        $this->command->info('Standard KYC batches created and published for Partners and for Vendors (switched off): 2 groups, 5 options, 7 slots each.');
     }
 
     /**

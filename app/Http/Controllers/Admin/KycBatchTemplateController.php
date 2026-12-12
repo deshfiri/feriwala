@@ -328,7 +328,7 @@ class KycBatchTemplateController extends Controller
 
     /**
      * The audiences a new round would still open on the older flow: Partners and
-     * Suppliers each need an available default of their own, or one for both.
+     * Vendors each need an available default batch of their own.
      *
      * @return array<int, string> 'account' and/or 'supplier'
      */
@@ -338,11 +338,9 @@ class KycBatchTemplateController extends Controller
             ->map(fn ($audience) => $audience instanceof KycAudience ? $audience->value : (string) $audience)
             ->all();
 
-        $both = in_array(KycAudience::Both->value, $defaults, true);
-
         return array_values(array_filter([
-            $both || in_array(KycAudience::Account->value, $defaults, true) ? null : KycAudience::Account->value,
-            $both || in_array(KycAudience::Supplier->value, $defaults, true) ? null : KycAudience::Supplier->value,
+            in_array(KycAudience::Account->value, $defaults, true) ? null : KycAudience::Account->value,
+            in_array(KycAudience::Supplier->value, $defaults, true) ? null : KycAudience::Supplier->value,
         ]));
     }
 
@@ -436,13 +434,16 @@ class KycBatchTemplateController extends Controller
     }
 
     /**
+     * Who a batch is for: partners or vendors. Never both — partner KYC and
+     * vendor KYC are kept in separate batches.
+     *
      * @return array<int, array{value: string, label: string}>
      */
     protected function audiences(): array
     {
         return array_map(
             fn (KycAudience $audience) => ['value' => $audience->value, 'label' => $audience->label()],
-            KycAudience::cases(),
+            [KycAudience::Account, KycAudience::Supplier],
         );
     }
 

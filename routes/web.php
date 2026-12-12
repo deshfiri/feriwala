@@ -34,6 +34,7 @@ use App\Http\Controllers\Admin\IdentityAccessController;
 use App\Http\Controllers\Admin\KycBatchController;
 use App\Http\Controllers\Admin\KycBatchTemplateController;
 use App\Http\Controllers\Admin\KycDocumentTypeController;
+use App\Http\Controllers\Admin\KycManageController;
 use App\Http\Controllers\Admin\KycReverificationCancellationController;
 use App\Http\Controllers\Admin\KycReviewController;
 use App\Http\Controllers\Admin\KycUpdateRequestController;
@@ -113,6 +114,7 @@ use App\Http\Controllers\Admin\SupplierStockController;
 use App\Http\Controllers\Admin\SupplierWalletAdjustmentController;
 use App\Http\Controllers\Admin\SupplierWalletController;
 use App\Http\Controllers\Admin\SupplierWithdrawalController;
+use App\Http\Controllers\Admin\SupportSavedReplyController;
 use App\Http\Controllers\Admin\SupportSettingsController;
 use App\Http\Controllers\Admin\SupportSignatureController;
 use App\Http\Controllers\Admin\SupportTicketController as AdminSupportTicketController;
@@ -536,15 +538,18 @@ Route::middleware(['auth', 'business.activated'])->group(function () {
             ->name('catalog.mine.websites.update');
         Route::get('catalog/{product}', [BusinessCatalogController::class, 'product'])
             ->name('catalog.show')
-            ->where('product', '(?!wholesale$|dropshipping$)[^/]+');
+            ->where('product', '(?!wholesale$|dropshipping$|partner-selling$)[^/]+');
         Route::get('catalog/wholesale', [BusinessCatalogController::class, 'wholesale'])
             ->name('catalog.wholesale.index');
         Route::get('catalog/wholesale/{product}', [BusinessCatalogController::class, 'showWholesale'])
             ->name('catalog.wholesale.show');
-        Route::get('catalog/dropshipping', [BusinessCatalogController::class, 'dropshipping'])
+        // "Partner Selling" in the address too; links to the old address still arrive.
+        Route::get('catalog/partner-selling', [BusinessCatalogController::class, 'dropshipping'])
             ->name('catalog.dropshipping.index');
-        Route::get('catalog/dropshipping/{product}', [BusinessCatalogController::class, 'showDropshipping'])
+        Route::get('catalog/partner-selling/{product}', [BusinessCatalogController::class, 'showDropshipping'])
             ->name('catalog.dropshipping.show');
+        Route::get('catalog/dropshipping', fn () => redirect('/catalog/partner-selling', 301));
+        Route::get('catalog/dropshipping/{product}', fn (string $product) => redirect('/catalog/partner-selling/'.rawurlencode($product), 301));
 
         /*
          * Central stock set aside for this account (§19, P3-30). Read-only and
@@ -1119,8 +1124,6 @@ Route::middleware(['auth', 'noindex', 'two-factor'])
             ->name('suppliers.kyc.evidence-review');
         Route::get('vendors/{supplier}/kyc/evidence-value', [SupplierController::class, 'revealValue'])
             ->name('suppliers.kyc.evidence-value');
-        Route::post('vendors/{supplier}/kyc/batch', [SupplierController::class, 'assignBatch'])
-            ->name('suppliers.kyc.batch.store');
         Route::post('vendors/{supplier}/approval', [SupplierController::class, 'approve'])->name('suppliers.approval.store');
         Route::post('vendors/{supplier}/rejection', [SupplierController::class, 'reject'])->name('suppliers.rejection.store');
         Route::post('vendors/{supplier}/suspension', [SupplierController::class, 'suspend'])->name('suppliers.suspension.store');
@@ -1229,6 +1232,18 @@ Route::middleware(['auth', 'noindex', 'two-factor'])
             ->name('accounts.complete-manually');
 
         // Staff putting KYC documents on a round on the applicant's behalf.
+        // A partner's or vendor's KYC managed on the same screen they fill in (KycManageController).
+        Route::get('accounts/{account}/kyc', [KycManageController::class, 'partner'])->name('accounts.kyc.manage');
+        Route::post('accounts/{account}/kyc/documents', [KycManageController::class, 'partnerDocument'])->name('accounts.kyc.documents.store');
+        Route::post('accounts/{account}/kyc/evidence/{action}', [KycManageController::class, 'partnerEvidence'])
+            ->whereIn('action', ['file', 'value', 'remove', 'choose', 'deselect'])->name('accounts.kyc.evidence');
+        Route::post('accounts/{account}/kyc/submit', [KycManageController::class, 'partnerSubmit'])->name('accounts.kyc.submit');
+        Route::get('vendors/{supplier}/kyc', [KycManageController::class, 'supplier'])->name('suppliers.kyc.manage');
+        Route::get('vendors/{supplier}/kyc/review', [SupplierController::class, 'kycReview'])->name('suppliers.kyc.review');
+        Route::post('vendors/{supplier}/kyc/manage/documents', [KycManageController::class, 'supplierDocument'])->name('suppliers.kyc.manage.documents');
+        Route::post('vendors/{supplier}/kyc/manage/evidence/{action}', [KycManageController::class, 'supplierEvidence'])
+            ->whereIn('action', ['file', 'value', 'remove', 'choose', 'deselect'])->name('suppliers.kyc.manage.evidence');
+        Route::post('vendors/{supplier}/kyc/manage/submit', [KycManageController::class, 'supplierSubmit'])->name('suppliers.kyc.manage.submit');
         Route::get('accounts/{account}/kyc-upload/targets', [KycUploadOnBehalfController::class, 'partnerTargets'])
             ->name('accounts.kyc-upload.targets');
         Route::post('accounts/{account}/kyc-upload', [KycUploadOnBehalfController::class, 'partnerStore'])
@@ -2186,6 +2201,11 @@ Route::middleware(['auth', 'noindex', 'two-factor'])
         Route::put('support/settings/assignment', [SupportSettingsController::class, 'updateAssignment'])->name('support.settings.assignment.update');
         Route::put('support/settings/signature', [SupportSettingsController::class, 'updateCompanySignature'])->name('support.settings.signature.update');
         Route::put('support/settings/agents/{agent}/signature', [SupportSettingsController::class, 'updateAgentSignature'])->name('support.settings.agents.signature.update');
+        // Saved replies: sent again from the reply box with "/".
+        Route::get('support/saved-replies', [SupportSavedReplyController::class, 'index'])->name('support.saved-replies.index');
+        Route::post('support/saved-replies', [SupportSavedReplyController::class, 'store'])->name('support.saved-replies.store');
+        Route::put('support/saved-replies/{reply}', [SupportSavedReplyController::class, 'update'])->name('support.saved-replies.update');
+        Route::delete('support/saved-replies/{reply}', [SupportSavedReplyController::class, 'destroy'])->name('support.saved-replies.destroy');
         // An agent's own signature on the emails their replies send.
         Route::get('support/signature', [SupportSignatureController::class, 'edit'])->name('support.signature.edit');
         Route::put('support/signature', [SupportSignatureController::class, 'update'])->name('support.signature.update');

@@ -97,7 +97,7 @@ class AssignKycBatch
     {
         return KycBatch::query()
             ->available()
-            ->whereIn('audience', [KycAudience::Supplier->value, KycAudience::Both->value])
+            ->where('audience', KycAudience::Supplier->value)
             ->with('scopes')
             ->get()
             ->map(fn (KycBatch $batch) => [
@@ -116,27 +116,24 @@ class AssignKycBatch
     }
 
     /**
-     * The default batch for an audience that applies to this applicant: the exact
-     * audience's default first, then the one for both.
+     * The default batch of this applicant's own side — partners' or vendors' —
+     * when it applies to them. Partner KYC and vendor KYC are separate batches,
+     * so one side's default is never given to the other.
      */
     public function defaultFor(KycAudience $audience, ?string $package = null, ?string $country = null): ?KycBatch
     {
-        foreach ([$audience, KycAudience::Both] as $candidate) {
-            $batch = KycBatch::query()
-                ->available()
-                ->where('audience', $candidate->value)
-                ->where('is_default', true)
-                ->with('scopes')
-                ->first();
+        $batch = KycBatch::query()
+            ->available()
+            ->where('audience', $audience->value)
+            ->where('is_default', true)
+            ->with('scopes')
+            ->first();
 
-            // Country and package rules are a Partner notion; a Supplier has
-            // neither, so for them a default simply applies.
-            if ($batch !== null && ($audience === KycAudience::Supplier || $batch->appliesTo($package, $country))) {
-                return $batch;
-            }
-        }
-
-        return null;
+        // Country and package rules are a Partner notion; a Supplier has
+        // neither, so for them a default simply applies.
+        return $batch !== null && ($audience === KycAudience::Supplier || $batch->appliesTo($package, $country))
+            ? $batch
+            : null;
     }
 
     /**
@@ -148,9 +145,8 @@ class AssignKycBatch
             throw new InvalidArgumentException(__('kyc.batch.refused.batch_unavailable'));
         }
 
-        // A batch for suppliers is never put in front of a Partner, or the
-        // other way round. "Both" serves either.
-        if (! in_array($batch->audience, [$audience, KycAudience::Both], true)) {
+        // A vendors' batch is never put in front of a Partner, or the other way round.
+        if ($batch->audience !== $audience) {
             throw new InvalidArgumentException(__('kyc.batch.refused.wrong_audience'));
         }
 
