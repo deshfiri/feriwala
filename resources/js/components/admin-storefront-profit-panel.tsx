@@ -1,5 +1,5 @@
 import { Link, useForm, useHttp } from '@inertiajs/react';
-import { Banknote, Lock, Pencil } from 'lucide-react';
+import { Lock, Pencil } from 'lucide-react';
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import FormField from '@/components/forms/form-field';
 import SubmitButton from '@/components/forms/submit-button';
@@ -104,14 +104,6 @@ function CodCollectedBox({
     return (
         <SectionCard
             title={t('storefront_profit.cod.title')}
-            leading={
-                <span
-                    aria-hidden="true"
-                    className="bg-brand-subtle text-brand ring-brand/15 flex size-8 shrink-0 items-center justify-center rounded-lg ring-1"
-                >
-                    <Banknote className="size-4" />
-                </span>
-            }
             actions={
                 cod.can_edit ? (
                     <Button

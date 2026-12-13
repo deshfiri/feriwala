@@ -1,4 +1,4 @@
-import { CreditCard, History, Truck, type LucideIcon } from 'lucide-react';
+import { CreditCard, Truck, type LucideIcon } from 'lucide-react';
 import SectionCard from '@/components/section-card';
 import StatusPill from '@/components/status-pill';
 import { useTranslation } from '@/hooks/use-translation';
@@ -59,12 +59,6 @@ export default function RevisionHistory({
                             {/* Which revision, whether it is the order now, and who made it when. */}
                             <div className="flex flex-wrap items-start justify-between gap-x-4 gap-y-2">
                                 <div className="flex min-w-0 items-center gap-3">
-                                    <span
-                                        aria-hidden="true"
-                                        className="bg-brand-subtle text-brand ring-brand/15 flex size-8 shrink-0 items-center justify-center rounded-lg ring-1"
-                                    >
-                                        <History className="size-4" />
-                                    </span>
                                     <span className="text-foreground text-sm leading-6 font-semibold">
                                         {t('orders.revision.revision_number', {
                                             number: String(entry.number),
