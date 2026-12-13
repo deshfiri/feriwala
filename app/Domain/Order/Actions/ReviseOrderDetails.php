@@ -81,6 +81,26 @@ class ReviseOrderDetails
 
     public const MINIMUM_REASON = 10;
 
+    /**
+     * What an order must keep filled in, however it is edited: the customer's
+     * name and mobile number, and where it goes. Each group is satisfied by any
+     * one of its fields; a group the order never had is not asked for, so an
+     * older order can still be corrected elsewhere. Keyed by the refusal.
+     *
+     * @var array<string, array<string, list<string>>>
+     */
+    public const REQUIRED = [
+        'customer' => [
+            'name_required' => ['name', 'contact_name', 'business_name'],
+            'mobile_required' => ['mobile', 'phone'],
+        ],
+        'shipping_address' => [
+            'address_required' => ['line1', 'line_1', 'detailed_address'],
+            'name_required' => ['name', 'contact_name'],
+            'mobile_required' => ['mobile', 'contact_mobile', 'phone'],
+        ],
+    ];
+
     public function __construct(
         protected DatabaseManager $database,
         protected DistributedLock $lock,
@@ -189,6 +209,7 @@ class ReviseOrderDetails
             ], fn (?array $value) => $value !== null));
 
             $changed = RevisableOrderState::changedColumns($before, $after);
+            $this->assertRequiredKept($after, $changed);
             $noteBefore = $locked->customer_note;
             $noteAfter = $request->noteGiven ? $this->clean($request->customerNote) : $noteBefore;
             $noteChanged = $noteAfter !== $noteBefore;
@@ -266,6 +287,40 @@ class ReviseOrderDetails
 
             return $revision;
         });
+    }
+
+    /**
+     * Refuses an edit that leaves the customer's name or mobile number, or the
+     * delivery address, empty. Only the parts being edited are checked.
+     *
+     * @param  array<string, mixed>  $after
+     * @param  list<string>  $changed
+     *
+     * @throws OrderRevisionRefused
+     */
+    public function assertRequiredKept(array $after, array $changed): void
+    {
+        foreach (self::REQUIRED as $section => $groups) {
+            $values = $after[$section] ?? null;
+
+            if (! in_array($section, $changed, true) || ! is_array($values)) {
+                continue;
+            }
+
+            foreach ($groups as $refusal => $fields) {
+                $present = array_values(array_filter($fields, fn (string $field) => array_key_exists($field, $values)));
+
+                if ($present === []) {
+                    continue;
+                }
+
+                $filled = array_filter($present, fn (string $field) => is_scalar($values[$field]) && trim((string) $values[$field]) !== '');
+
+                if ($filled === []) {
+                    throw OrderRevisionRefused::because($refusal, "{$section}.{$present[0]}");
+                }
+            }
+        }
     }
 
     /**

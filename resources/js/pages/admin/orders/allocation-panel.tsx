@@ -1,6 +1,8 @@
 import { Form } from '@inertiajs/react';
+import { Search } from 'lucide-react';
 import { useEffect, useMemo, useState } from 'react';
 import OrderController from '@/actions/App/Http/Controllers/Admin/OrderController';
+import NativeSelect from '@/components/forms/native-select';
 import InputError from '@/components/input-error';
 import MoneyAmount from '@/components/money-amount';
 import StatusPill from '@/components/status-pill';
@@ -273,128 +275,141 @@ export default function AllocationPanel({
                     <div className="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto px-4">
                         {tab === 'recommended' && (
                             <>
-                                <div className="flex flex-wrap gap-2">
-                                    <Input
-                                        placeholder={t(
-                                            'orders.admin.allocation.search',
-                                        )}
-                                        value={search}
-                                        onChange={(event) =>
-                                            setSearch(event.target.value)
-                                        }
-                                        className="min-w-40 flex-1"
-                                    />
-                                    <select
-                                        value={typeFilter}
-                                        onChange={(event) =>
-                                            setTypeFilter(
-                                                event.target
-                                                    .value as typeof typeFilter,
-                                            )
-                                        }
-                                        className={controlClass}
-                                        aria-label={t(
-                                            'orders.admin.allocation.source_filter',
-                                        )}
-                                    >
-                                        <option value="all">
-                                            {t(
-                                                'orders.admin.allocation.source_filter_all',
+                                <div className="grid gap-2">
+                                    <div className="relative">
+                                        <Search
+                                            className="text-muted-foreground pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2"
+                                            aria-hidden="true"
+                                        />
+                                        <Input
+                                            type="search"
+                                            placeholder={t(
+                                                'orders.admin.allocation.search',
                                             )}
-                                        </option>
-                                        <option value="supplier_offer">
-                                            {t(
-                                                'status.allocation_source.supplier_offer',
+                                            aria-label={t(
+                                                'orders.admin.allocation.search',
                                             )}
-                                        </option>
-                                        <option value="warehouse">
-                                            {t(
-                                                'status.allocation_source.warehouse',
+                                            value={search}
+                                            onChange={(event) =>
+                                                setSearch(event.target.value)
+                                            }
+                                            className="pl-9"
+                                        />
+                                    </div>
+                                    <div className="grid min-w-0 gap-2 sm:grid-cols-3">
+                                        <NativeSelect
+                                            value={typeFilter}
+                                            onChange={(event) =>
+                                                setTypeFilter(
+                                                    event.target
+                                                        .value as typeof typeFilter,
+                                                )
+                                            }
+                                            className="min-w-0"
+                                            aria-label={t(
+                                                'orders.admin.allocation.source_filter',
                                             )}
-                                        </option>
-                                    </select>
-                                    <select
-                                        value={modeFilter}
-                                        onChange={(event) =>
-                                            setModeFilter(
-                                                event.target
-                                                    .value as typeof modeFilter,
-                                            )
-                                        }
-                                        className={controlClass}
-                                        aria-label={t(
-                                            'orders.admin.allocation.mode_filter',
-                                        )}
-                                    >
-                                        <option value="all">
-                                            {t(
-                                                'orders.admin.allocation.mode_filter_all',
+                                        >
+                                            <option value="all">
+                                                {t(
+                                                    'orders.admin.allocation.source_filter_all',
+                                                )}
+                                            </option>
+                                            <option value="supplier_offer">
+                                                {t(
+                                                    'status.allocation_source.supplier_offer',
+                                                )}
+                                            </option>
+                                            <option value="warehouse">
+                                                {t(
+                                                    'status.allocation_source.warehouse',
+                                                )}
+                                            </option>
+                                        </NativeSelect>
+                                        <NativeSelect
+                                            value={modeFilter}
+                                            onChange={(event) =>
+                                                setModeFilter(
+                                                    event.target
+                                                        .value as typeof modeFilter,
+                                                )
+                                            }
+                                            className="min-w-0"
+                                            aria-label={t(
+                                                'orders.admin.allocation.mode_filter',
                                             )}
-                                        </option>
-                                        <option value="ready_stock">
-                                            {t(
-                                                'orders.admin.allocation.mode_options.ready_stock',
+                                        >
+                                            <option value="all">
+                                                {t(
+                                                    'orders.admin.allocation.mode_filter_all',
+                                                )}
+                                            </option>
+                                            <option value="ready_stock">
+                                                {t(
+                                                    'orders.admin.allocation.mode_options.ready_stock',
+                                                )}
+                                            </option>
+                                            <option value="on_demand">
+                                                {t(
+                                                    'orders.admin.allocation.mode_options.on_demand',
+                                                )}
+                                            </option>
+                                            <option value="pre_order">
+                                                {t(
+                                                    'orders.admin.allocation.mode_options.pre_order',
+                                                )}
+                                            </option>
+                                        </NativeSelect>
+                                        <NativeSelect
+                                            value={sort}
+                                            onChange={(event) =>
+                                                setSort(
+                                                    event.target
+                                                        .value as SortKey,
+                                                )
+                                            }
+                                            className="min-w-0"
+                                            aria-label={t(
+                                                'orders.admin.allocation.sort',
                                             )}
-                                        </option>
-                                        <option value="on_demand">
-                                            {t(
-                                                'orders.admin.allocation.mode_options.on_demand',
-                                            )}
-                                        </option>
-                                        <option value="pre_order">
-                                            {t(
-                                                'orders.admin.allocation.mode_options.pre_order',
-                                            )}
-                                        </option>
-                                    </select>
-                                    <select
-                                        value={sort}
-                                        onChange={(event) =>
-                                            setSort(
-                                                event.target.value as SortKey,
-                                            )
-                                        }
-                                        className={controlClass}
-                                        aria-label={t(
-                                            'orders.admin.allocation.sort',
-                                        )}
-                                    >
-                                        <option value="margin_desc">
-                                            {t(
-                                                'orders.admin.allocation.sort_options.margin_desc',
-                                            )}
-                                        </option>
-                                        <option value="margin_asc">
-                                            {t(
-                                                'orders.admin.allocation.sort_options.margin_asc',
-                                            )}
-                                        </option>
-                                        <option value="cost_asc">
-                                            {t(
-                                                'orders.admin.allocation.sort_options.cost_asc',
-                                            )}
-                                        </option>
-                                        <option value="cost_desc">
-                                            {t(
-                                                'orders.admin.allocation.sort_options.cost_desc',
-                                            )}
-                                        </option>
-                                        <option value="availability_desc">
-                                            {t(
-                                                'orders.admin.allocation.sort_options.availability_desc',
-                                            )}
-                                        </option>
-                                        <option value="lead_time_asc">
-                                            {t(
-                                                'orders.admin.allocation.sort_options.lead_time_asc',
-                                            )}
-                                        </option>
-                                        <option value="name_asc">
-                                            {t(
-                                                'orders.admin.allocation.sort_options.name_asc',
-                                            )}
-                                        </option>
-                                    </select>
+                                        >
+                                            <option value="margin_desc">
+                                                {t(
+                                                    'orders.admin.allocation.sort_options.margin_desc',
+                                                )}
+                                            </option>
+                                            <option value="margin_asc">
+                                                {t(
+                                                    'orders.admin.allocation.sort_options.margin_asc',
+                                                )}
+                                            </option>
+                                            <option value="cost_asc">
+                                                {t(
+                                                    'orders.admin.allocation.sort_options.cost_asc',
+                                                )}
+                                            </option>
+                                            <option value="cost_desc">
+                                                {t(
+                                                    'orders.admin.allocation.sort_options.cost_desc',
+                                                )}
+                                            </option>
+                                            <option value="availability_desc">
+                                                {t(
+                                                    'orders.admin.allocation.sort_options.availability_desc',
+                                                )}
+                                            </option>
+                                            <option value="lead_time_asc">
+                                                {t(
+                                                    'orders.admin.allocation.sort_options.lead_time_asc',
+                                                )}
+                                            </option>
+                                            <option value="name_asc">
+                                                {t(
+                                                    'orders.admin.allocation.sort_options.name_asc',
+                                                )}
+                                            </option>
+                                        </NativeSelect>
+                                    </div>
                                 </div>
 
                                 <label className="flex items-center gap-2 text-sm">
@@ -493,7 +508,7 @@ function CandidateCard({
             className={`border-border rounded-lg border p-3 ${candidate.is_eligible ? '' : 'opacity-60'}`}
         >
             <div className="flex items-start justify-between gap-2">
-                <div className="min-w-0">
+                <div className="min-w-0 flex-1">
                     <p className="truncate font-medium">
                         {candidate.source_label}
                         {candidate.is_preferred && (

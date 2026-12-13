@@ -1,12 +1,12 @@
 import { Head, Link, useForm } from '@inertiajs/react';
 import { ArrowLeft, FileText, Repeat } from 'lucide-react';
 import type { FormEvent } from 'react';
-import ConfirmButton from '@/components/confirm/confirm-button';
 import InputError from '@/components/input-error';
 import MoneyAmount from '@/components/money-amount';
+import Notice from '@/components/notice';
 import CustomerHistoryButton from '@/components/customer-history/customer-history-button';
 import OrderCustomerCard from '@/components/order-customer-card';
-import PartnerEditProductsDialog from '@/components/orders/partner-edit-products-dialog';
+import PartnerCancelOrder from '@/components/orders/partner-cancel-order';
 import PartnerEditOrderDialog, {
     type PartnerOrderEditorData,
 } from '@/components/orders/partner-edit-order-dialog';
@@ -33,6 +33,7 @@ import {
     type StorefrontProfitSummary,
 } from '@/components/storefront-profit-card';
 import type { StoreOrderTimelineData } from '@/components/store-order-timeline';
+import { ProductThumb } from '@/components/product-search-select';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { useTranslation } from '@/hooks/use-translation';
@@ -42,7 +43,6 @@ import { show as showCustomerHistory } from '@/routes/orders/customer-history';
 import type { StoreOrderRow } from '@/components/store-order-list';
 import type { ExchangeOrigin, PartnerCaseRow } from '@/types/cases';
 import ExchangeOriginNotice from '@/components/cases/exchange-origin';
-import ReasonTextarea from '@/components/forms/reason-textarea';
 
 export type StoreOrderDetail = StoreOrderRow & {
     customer_phone: string | null;
@@ -51,12 +51,24 @@ export type StoreOrderDetail = StoreOrderRow & {
     customer_details: OrderCustomerDetails;
     cancellation_reason: string | null;
     items: {
+        id: string;
         sku: string;
         name: string;
         variant: string | null;
         quantity: number;
+        unit_price: Money;
         line_total: Money;
+        /** The product's (or its variation's) photo; null without one. */
+        image: string | null;
     }[];
+    /** What the customer pays, as the server worked it out. */
+    totals: {
+        subtotal: Money;
+        discount: Money | null;
+        delivery: Money;
+        tax: Money | null;
+        total: Money;
+    };
 };
 
 type Props = {
@@ -108,7 +120,8 @@ type Props = {
  * One Store Order: its progress, its payment (apart from its progress), what was
  * ordered, and — for staff — the single next action and the way to cancel.
  *
- * The Partner sees all of it and can cancel only while the order is Pending.
+ * The Partner sees all of it, edits it from one Edit order dialog before it is
+ * processed, and can cancel it until it is packed (D34, amended 2026-12-13).
  * Neither side ever picks a status from a list.
  */
 export default function StoreOrderShow({
@@ -125,7 +138,6 @@ export default function StoreOrderShow({
     payment,
 }: Props) {
     const { t } = useTranslation();
-    const cancelForm = useForm({ reason: '' });
     const actionForm = useForm({ note: '' });
     const codeForm = useForm({ code: '' });
     const cancelUrl = urls.cancel;
@@ -158,11 +170,6 @@ export default function StoreOrderShow({
                 },
             );
         }
-    };
-
-    const cancel = (event: FormEvent) => {
-        event.preventDefault();
-        cancelForm.post(cancelUrl, { preserveScroll: true });
     };
 
     return (
@@ -205,13 +212,6 @@ export default function StoreOrderShow({
                                     </Link>
                                 </Button>
                             )}
-                            {editor?.can_edit && editor.lines && (
-                                <PartnerEditProductsDialog
-                                    lines={editor.lines}
-                                    baseRevision={editor.number}
-                                    reference={order.reference}
-                                />
-                            )}
                             {editor?.can_edit && (
                                 <PartnerEditOrderDialog
                                     editor={editor}
@@ -219,14 +219,20 @@ export default function StoreOrderShow({
                                     size="sm"
                                 />
                             )}
+                            {can.cancel && cancelUrl !== '' && (
+                                <PartnerCancelOrder url={cancelUrl} />
+                            )}
                         </div>
                     }
                 />
 
                 {editor && !editor.can_edit && editor.closed_message && (
-                    <p className="text-muted-foreground -mt-2 text-xs">
-                        {t('orders.partner_view.edit_closed')}
-                    </p>
+                    <Notice
+                        tone="info"
+                        title={t('orders.partner_view.edit_closed_title')}
+                    >
+                        <p data-test="edit-closed">{editor.closed_message}</p>
+                    </Notice>
                 )}
 
                 <ExchangeOriginNotice origin={exchange_origin} />
@@ -245,26 +251,77 @@ export default function StoreOrderShow({
                             <StoreOrderTimeline timeline={timeline} />
                         </SectionCard>
 
-                        <SectionCard title={t('store_orders.items')}>
-                            <ul className="divide-y">
+                        <SectionCard
+                            title={t('store_orders.products')}
+                            contentClassName="p-0"
+                        >
+                            <ul className="divide-border divide-y">
                                 {order.items.map((item) => (
                                     <li
-                                        key={item.sku}
-                                        className="flex justify-between gap-3 py-2 text-sm"
+                                        key={item.id}
+                                        className="flex items-center gap-3 px-5 py-3"
+                                        data-test="order-item"
                                     >
-                                        <span className="min-w-0">
-                                            <span className="block truncate font-medium">
+                                        <ProductThumb
+                                            src={item.image}
+                                            label={item.name}
+                                            className="size-14 rounded-lg"
+                                        />
+                                        <div className="min-w-0 flex-1 space-y-0.5">
+                                            <p className="text-sm font-medium break-words">
                                                 {item.name}
-                                            </span>
-                                            <span className="text-muted-foreground text-xs">
-                                                {item.variant ?? item.sku} ×{' '}
-                                                {item.quantity}
-                                            </span>
+                                            </p>
+                                            <p className="text-muted-foreground font-mono text-xs break-all">
+                                                {item.sku}
+                                                {item.variant
+                                                    ? ` · ${item.variant}`
+                                                    : ''}
+                                            </p>
+                                            <p className="text-muted-foreground text-xs tabular-nums">
+                                                {t('store_orders.unit_each', {
+                                                    quantity: item.quantity,
+                                                    amount: item.unit_price
+                                                        .formatted,
+                                                })}
+                                            </p>
+                                        </div>
+                                        <span className="shrink-0 text-sm font-medium">
+                                            <MoneyAmount
+                                                amount={item.line_total}
+                                            />
                                         </span>
-                                        <MoneyAmount amount={item.line_total} />
                                     </li>
                                 ))}
                             </ul>
+                            <dl className="bg-surface-subtle space-y-1.5 rounded-b-xl border-t px-5 py-3 text-sm">
+                                <TotalRow
+                                    label={t('orders.partner_view.subtotal')}
+                                    amount={order.totals.subtotal}
+                                />
+                                {order.totals.discount && (
+                                    <TotalRow
+                                        label={t(
+                                            'orders.partner_view.discount',
+                                        )}
+                                        amount={order.totals.discount}
+                                    />
+                                )}
+                                <TotalRow
+                                    label={t('orders.partner_view.delivery')}
+                                    amount={order.totals.delivery}
+                                />
+                                {order.totals.tax && (
+                                    <TotalRow
+                                        label={t('orders.amend.fields.tax')}
+                                        amount={order.totals.tax}
+                                    />
+                                )}
+                                <TotalRow
+                                    label={t('orders.partner_view.total')}
+                                    amount={order.totals.total}
+                                    strong
+                                />
+                            </dl>
                         </SectionCard>
 
                         <StorefrontProfitCard profit={profit} />
@@ -502,41 +559,30 @@ export default function StoreOrderShow({
                                 </p>
                             </SectionCard>
                         )}
-
-                        {can.cancel && cancelUrl !== '' && (
-                            <SectionCard title={t('store_orders.cancel_title')}>
-                                <form onSubmit={cancel} className="space-y-2">
-                                    <ReasonTextarea
-                                        context="order_cancel"
-                                        value={cancelForm.data.reason}
-                                        onChange={(event) =>
-                                            cancelForm.setData(
-                                                'reason',
-                                                event.target.value,
-                                            )
-                                        }
-                                        aria-label={t(
-                                            'store_orders.cancel_reason',
-                                        )}
-                                        maxLength={1000}
-                                    />
-                                    <InputError
-                                        message={cancelForm.errors.reason}
-                                    />
-                                    <ConfirmButton
-                                        type="submit"
-                                        variant="outline"
-                                        size="sm"
-                                        disabled={cancelForm.processing}
-                                    >
-                                        {t('store_orders.cancel')}
-                                    </ConfirmButton>
-                                </form>
-                            </SectionCard>
-                        )}
                     </div>
                 </div>
             </PageContainer>
         </>
+    );
+}
+
+function TotalRow({
+    label,
+    amount,
+    strong = false,
+}: {
+    label: string;
+    amount: Money;
+    strong?: boolean;
+}) {
+    return (
+        <div
+            className={`flex items-baseline justify-between gap-3 ${strong ? 'border-t pt-1.5 font-semibold' : ''}`}
+        >
+            <dt className={strong ? '' : 'text-muted-foreground'}>{label}</dt>
+            <dd className="tabular-nums">
+                <MoneyAmount amount={amount} />
+            </dd>
+        </div>
     );
 }

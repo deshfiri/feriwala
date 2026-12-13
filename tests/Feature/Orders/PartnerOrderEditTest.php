@@ -108,6 +108,23 @@ describe('editing an order', function () {
             ->and($order->revisions()->count())->toBe(0);
     });
 
+    it('never lets the name, mobile number or address be left empty', function (array $change, string $field) {
+        $order = partnerEditOrder($this->account);
+        $before = $order->customer;
+
+        $this->actingAs($this->owner)
+            ->post(route('store-orders.details', $order->public_id), partnerEditPayload($order, $change))
+            ->assertSessionHasErrors($field);
+
+        expect($order->refresh()->customer)->toEqual($before)
+            ->and($order->revision_number)->toBe(0);
+    })->with([
+        'the customer\'s name' => [['customer' => ['contact_name' => '', 'business_name' => '  ']], 'customer.contact_name'],
+        'the mobile number' => [['customer' => ['mobile' => '']], 'customer.mobile'],
+        'the address' => [['shipping_address' => ['line_1' => ' ']], 'shipping_address.line_1'],
+        'the recipient\'s mobile' => [['shipping_address' => ['contact_mobile' => '']], 'shipping_address.contact_mobile'],
+    ]);
+
     it('needs a reason', function () {
         $order = partnerEditOrder($this->account);
 
@@ -181,8 +198,20 @@ describe('the orders list and View drawer', function () {
             ->assertJsonPath('data.number', $order->reference)
             ->assertJsonPath('data.status_detail', OrderStatus::New->label())
             ->assertJsonPath('data.editor.can_edit', true)
+            ->assertJsonPath('data.cancel_url', route('store-orders.cancel', $order->public_id))
             // The order's own page is on the Orders page, not inside the website (D68).
             ->assertJsonPath('data.href', route('store-orders.show', $order->public_id));
+    });
+
+    it('offers neither Edit nor Cancel in the drawer once the order is being processed, and says why', function () {
+        $order = partnerEditOrder($this->account, ['status' => OrderStatus::Processing]);
+
+        $this->actingAs($this->owner)
+            ->getJson(route('orders.quick-view', ['kind' => 'website', 'order' => $order->public_id]))
+            ->assertOk()
+            ->assertJsonPath('data.editor.can_edit', false)
+            ->assertJsonPath('data.editor.closed_message', __('orders.revision.refused.account_window_closed'))
+            ->assertJsonPath('data.cancel_url', null);
     });
 
     it('never opens another account\'s order in the drawer', function () {

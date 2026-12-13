@@ -2010,6 +2010,10 @@ Route::middleware(['auth', 'noindex', 'two-factor'])
         Route::post('orders/{order}/amendment-preview', [OrderRevisionController::class, 'preview'])
             ->middleware('throttle:120,1')
             ->name('orders.amendment-preview');
+        // The Edit order product picker: what the order's storefront sells, with photos.
+        Route::get('orders/{order}/amendment-products', [OrderRevisionController::class, 'products'])
+            ->middleware('throttle:120,1')
+            ->name('orders.amendment-products');
 
         /*
          * Staff source allocation (§5-§8 of the allocation batch, D25).

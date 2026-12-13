@@ -35,8 +35,9 @@ use Illuminate\Database\DatabaseManager;
  * - **Money is its own lifecycle.** An unpaid payment attempt is closed; one that
  *   has already settled sends the order to Refund pending, where the existing
  *   refund process takes over — this never refunds anything itself.
- * - **A Partner may cancel only while the order is still Pending.** Once it is
- *   being processed, packed or packed-and-waiting, cancelling needs staff.
+ * - **A Partner may cancel until the order is confirmed** (D34, amended
+ *   2026-12-13): while it is pending or confirmed. Once it moves into
+ *   processing, cancelling needs staff.
  * - **The customer may cancel on the storefront until dispatch** (see
  *   {@see byStorefront()}), the same way and with the same stock and money rules.
  */
@@ -50,6 +51,14 @@ class CancelStoreOrder
         OrderStatus::Confirmed, OrderStatus::Paid, OrderStatus::Processing, OrderStatus::StockReserved,
         OrderStatus::ReadyForFulfillment, OrderStatus::Packing, OrderStatus::ReadyForPickup,
     ];
+
+    /**
+     * Where a Partner may still cancel their own order: pending or confirmed.
+     * Processing and later need staff.
+     *
+     * @var list<OrderStatus>
+     */
+    private const PARTNER_UNTIL_CONFIRMED = [...self::PENDING, OrderStatus::Confirmed, OrderStatus::Paid];
 
     public const STOREFRONT_REASON = 'Cancelled by the customer on the storefront.';
 
@@ -104,7 +113,7 @@ class CancelStoreOrder
                 throw StoreOrderRefused::cannotCancelNow();
             }
 
-            if ($asPartner && ! $pending) {
+            if ($asPartner && ! self::partnerMayCancel($locked->status)) {
                 throw StoreOrderRefused::cannotCancelNow();
             }
 
@@ -139,6 +148,15 @@ class CancelStoreOrder
 
             return [$locked, true];
         });
+    }
+
+    /**
+     * Whether a Partner may cancel an order standing at `$status` themselves:
+     * while it is pending or confirmed.
+     */
+    public static function partnerMayCancel(OrderStatus $status): bool
+    {
+        return in_array($status, self::PARTNER_UNTIL_CONFIRMED, true);
     }
 
     /**

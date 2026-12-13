@@ -180,7 +180,15 @@ class AmendOrder
         try {
             return $this->lock->run(
                 key: 'order-revision:'.$order->id,
-                callback: fn () => $this->database->transaction(fn () => $this->apply($actor, $order, $request, preview: false, byAccount: $byAccount)),
+                callback: fn () => $this->database->transaction(function () use ($actor, $order, $request, $byAccount) {
+                    $revision = $this->apply($actor, $order, $request, preview: false, byAccount: $byAccount);
+
+                    if ($byAccount) {
+                        $this->assertAccountKeepsProfit($order, $request);
+                    }
+
+                    return $revision;
+                }),
                 ttlSeconds: 60,
                 waitSeconds: 10,
             );
@@ -213,6 +221,10 @@ class AmendOrder
 
         try {
             $revision = $this->apply($actor, $order, $request, preview: true, byAccount: $byAccount);
+
+            if ($byAccount) {
+                $this->assertAccountKeepsProfit($order, $request);
+            }
 
             return ['ok' => true, ...$this->summary($revision, Order::query()->findOrFail($order->id))];
         } catch (OrderRevisionRefused $refused) {
@@ -263,6 +275,10 @@ class AmendOrder
 
         $plan = $request->changesMoney() ? $this->plan($locked, $request) : null;
 
+        if ($byAccount && $plan !== null) {
+            $this->assertAccountPricesWithinRules($request, $plan);
+        }
+
         if ($plan !== null) {
             $quote = $plan['quote'];
             $changes = [
@@ -280,6 +296,7 @@ class AmendOrder
 
         $after = RevisableOrderState::with($before, $changes);
         $changed = RevisableOrderState::changedColumns($before, $after);
+        $this->details->assertRequiredKept($after, $changed);
         $noteBefore = $locked->customer_note;
         $noteAfter = $details->noteGiven ? $this->details->clean($details->customerNote) : $noteBefore;
         $noteChanged = $noteAfter !== $noteBefore;
@@ -926,9 +943,10 @@ class AmendOrder
     }
 
     /**
-     * What the business may change itself (D68): only before processing; the
-     * products only on a cash-on-delivery storefront order, where nothing has
-     * been paid; and never a price, the discount or the delivery charge.
+     * What the business may change itself (D68, amended 2026-12-13): only
+     * before processing; the products, their prices and the discount only on a
+     * cash-on-delivery storefront order, where nothing has been paid; and never
+     * the delivery charge, which follows Banij's delivery rates.
      *
      * @throws OrderRevisionRefused
      */
@@ -938,14 +956,83 @@ class AmendOrder
             throw OrderRevisionRefused::because('account_window_closed');
         }
 
-        if ($request->discount !== null || $request->delivery !== null
-            || collect($request->lines ?? [])->contains(fn (array $line) => ($line['unit_price'] ?? null) !== null)) {
-            throw OrderRevisionRefused::because('account_prices_staff_only', 'lines');
+        if ($request->delivery !== null) {
+            throw OrderRevisionRefused::because('account_delivery_staff_only', 'delivery');
         }
 
-        if ($request->lines !== null
+        if ($request->changesMoney()
             && (! in_array($order->source, [OrderSource::Website, OrderSource::Exchange], true) || ! $order->isCashOnDelivery())) {
             throw OrderRevisionRefused::because('account_lines_cod_only', 'lines');
+        }
+    }
+
+    /**
+     * A price or discount the business set itself stays inside Banij's pricing
+     * rules for each product, exactly as placing the order holds it
+     * ({@see PlaceWebsiteOrder}): never outside the product's selling bounds,
+     * and a discount never takes a line under its minimum selling price.
+     *
+     * @param  array{website: Website, quote: WebsiteOrderQuote, entries: list<array{item: OrderItem|null, line: WebsiteOrderLine|null, change: RevisionLineChange|null, sku: string}>}  $plan
+     *
+     * @throws OrderRevisionRefused
+     */
+    protected function assertAccountPricesWithinRules(OrderAmendment $request, array $plan): void
+    {
+        $pricedByAccount = array_map(
+            fn (array $line) => ($line['unit_price'] ?? null) !== null,
+            $request->lines ?? [],
+        );
+
+        if (! in_array(true, $pricedByAccount, true) && $request->discount === null) {
+            return;
+        }
+
+        $package = $this->entitlements->activePackage($plan['website']->businessAccount)?->package;
+
+        foreach ($plan['quote']->lines as $position => $line) {
+            $terms = $this->priceRules->for($line->product, $package);
+
+            if (($pricedByAccount[$position] ?? false) && $terms->refusalFor($line->unitPrice) !== null) {
+                throw new OrderRevisionRefused('account_price_outside_rules', __('orders.revision.refused.account_price_outside_rules', [
+                    'sku' => $line->sku,
+                    'minimum' => $terms->minimum?->format() ?? '—',
+                    'maximum' => $terms->maximum?->format() ?? '—',
+                ]), 'lines');
+            }
+
+            if ($request->discount !== null
+                && $line->discount->isPositive()
+                && $terms->minimum !== null
+                && $line->subtotal->minus($line->discount)->lessThan($terms->minimum->multipliedBy($line->quantity))) {
+                throw new OrderRevisionRefused('account_discount_below_minimum', __('orders.revision.refused.account_discount_below_minimum', [
+                    'sku' => $line->sku,
+                ]), 'discount');
+            }
+        }
+    }
+
+    /**
+     * A price or discount the business set itself never makes the order lose
+     * money: its Storefront profit, worked out on the order as it now stands,
+     * stays at zero or above. Products and quantities alone are not held to
+     * this — they are priced at the storefront's own prices.
+     *
+     * @throws OrderRevisionRefused
+     */
+    protected function assertAccountKeepsProfit(Order $order, OrderAmendment $request): void
+    {
+        $setsPrice = $request->discount !== null
+            || collect($request->lines ?? [])->contains(fn (array $line) => ($line['unit_price'] ?? null) !== null);
+
+        if (! $setsPrice || $order->source !== OrderSource::Website) {
+            return;
+        }
+
+        $changed = Order::query()->findOrFail($order->id);
+        $profit = $this->calculator->totals($changed, $this->calculator->lines($changed))['profit'];
+
+        if ($profit !== null && $profit->isNegative()) {
+            throw OrderRevisionRefused::because('account_price_below_cost', 'lines');
         }
     }
 

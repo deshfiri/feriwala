@@ -8,7 +8,7 @@ return [
      */
     'roles' => [
         'title' => 'Roles & permissions',
-        'description' => 'The platform\'s fixed set of roles, plus any custom role your organisation has created.',
+        'intro' => 'The platform\'s fixed set of roles, plus any custom role your organisation has created.',
         'back' => 'Back to roles',
         'protected' => 'Protected',
         'custom' => 'Custom',
@@ -69,7 +69,7 @@ return [
      */
     'permissions' => [
         'title' => 'Permission catalogue',
-        'description' => 'Every permission the platform knows about, and which roles carry it.',
+        'intro' => 'Every permission the platform knows about, and which roles carry it.',
         'search_placeholder' => 'Search by name or description',
         'filters' => [
             'module' => 'Module',

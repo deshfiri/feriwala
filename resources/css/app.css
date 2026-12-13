@@ -614,6 +614,18 @@ html:not(.dark) {
     height: 2.25rem;
 }
 
+/*
+ * Inputs and dropdowns stand at the button's height too, whatever size a
+ * screen asked for, so a filter bar of search, selects and buttons lines up
+ * instead of mixing 32, 36 and 40px controls.
+ */
+[data-slot='input'].h-8,
+[data-slot='input'].h-10,
+[data-slot='native-select'].h-8,
+[data-slot='select-trigger'][data-size='sm'] {
+    height: 2.25rem;
+}
+
 /* The product page's own buying buttons keep their larger size. */
 [data-slot='button'][data-tall] {
     height: 2.75rem;

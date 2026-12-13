@@ -9,19 +9,22 @@ use App\Domain\Order\Models\OrderItem;
 use App\Support\Localization\InternationalMobile;
 
 /**
- * What a business's own "Edit order" starts from: who the order is for, where
- * it goes and the note — never items or money — and whether it may still be
- * changed (only before processing, by someone who runs the store).
+ * What a business's own "Edit order" starts from (D68, amended 2026-12-13):
+ * who the order is for, where it goes and the note; on a cash-on-delivery
+ * storefront order also its products, their prices and the discount — the
+ * same editor Banij staff use, holding only what the business may change. It
+ * may be changed only before processing, by someone who runs the store.
  */
 class PartnerOrderEditor
 {
     public function __construct(
         protected OrderRevisionEligibility $eligibility,
         protected OrderAddressPlace $places,
+        protected StorefrontProductOptions $options,
     ) {}
 
     /**
-     * @return array{url: string, number: int, can_edit: bool, closed_message: string|null, form: array<string, mixed>, places: array<string, mixed>, dialling_codes: array<int, mixed>, lines: array<string, mixed>|null}
+     * @return array{url: string, number: int, can_edit: bool, closed_message: string|null, form: array<string, mixed>, places: array<string, mixed>, dialling_codes: array<int, mixed>, amend: array<string, mixed>|null}
      */
     public function for(Order $order, bool $managesStore, ?string $url = null): array
     {
@@ -51,40 +54,56 @@ class PartnerOrderEditor
                 'billing_address' => $this->places->of($order->billing_address),
             ],
             'dialling_codes' => app(InternationalMobile::class)->options(),
-            // The products, while they may still be changed here (D68).
-            'lines' => $open && $managesStore ? $this->lines($order) : null,
+            // The products, prices and discount, while they may still be changed here (D68).
+            'amend' => $open && $managesStore ? $this->amend($order) : null,
         ];
     }
 
     /**
-     * The order's products for the Products tab: only a cash-on-delivery
-     * storefront order's — nothing has been paid, so no money moves back.
+     * The Products and Pricing tabs: only a cash-on-delivery storefront
+     * order's — nothing has been paid, so no money moves back. Every figure is
+     * the server's own; the editor never works out a total.
      *
-     * @return array{storefront: string|null, items: list<array<string, mixed>>, urls: array{preview: string, save: string, products: string}}|null
+     * @return array<string, mixed>|null
      */
-    protected function lines(Order $order): ?array
+    protected function amend(Order $order): ?array
     {
-        if (! in_array($order->source, [OrderSource::Website, OrderSource::Exchange], true) || ! $order->isCashOnDelivery()) {
+        if (! in_array($order->source, [OrderSource::Website, OrderSource::Exchange], true) || ! $order->isCashOnDelivery() || $order->website_id === null) {
             return null;
         }
 
         $order->loadMissing(['items', 'website:id,public_id']);
+        $images = $this->options->lineImages($order->items);
 
         return [
-            'storefront' => $order->website?->public_id,
-            'items' => array_values($order->items->map(fn (OrderItem $item) => [
+            'reference' => $order->reference,
+            'lines_editable' => true,
+            'lines' => array_values($order->items->map(fn (OrderItem $item) => [
                 'id' => $item->public_id,
                 'sku' => $item->sku,
                 'name' => $item->product_name,
                 'variant' => $item->variant_label,
                 'quantity' => $item->quantity,
-                'unit_price' => $item->unit_price->jsonSerialize(),
+                'unit_price' => $item->unit_price->toDecimal(),
                 'line_total' => $item->line_total->jsonSerialize(),
+                'image' => $images[(string) $item->public_id] ?? null,
             ])->all()),
+            'discount' => $order->discount->toDecimal(),
+            'delivery' => $order->delivery->toDecimal(),
+            'totals' => [
+                'subtotal' => $order->subtotal->jsonSerialize(),
+                'discount' => $order->discount->jsonSerialize(),
+                'delivery' => $order->delivery->jsonSerialize(),
+                'tax' => $order->tax->jsonSerialize(),
+                'total' => $order->total->jsonSerialize(),
+            ],
+            // Prices and the discount within Banij's pricing rules; the delivery
+            // charge follows Banij's delivery rates and stays staff's.
+            'can' => ['revise_items' => true, 'revise_prices' => true, 'edit_delivery' => false],
             'urls' => [
                 'preview' => route('store-orders.lines.preview', $order->public_id),
                 'save' => route('store-orders.lines', $order->public_id),
-                'products' => route('store-orders.products'),
+                'products' => route('store-orders.products', ['storefront' => $order->website?->public_id]),
             ],
         ];
     }

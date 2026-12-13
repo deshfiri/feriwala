@@ -10,7 +10,6 @@ use App\Domain\Damage\Queries\DamageReportEligibility;
 use App\Domain\Order\Actions\CancelStoreOrder;
 use App\Domain\Order\Enums\OrderSource;
 use App\Domain\Order\Enums\OrderStage;
-use App\Domain\Order\Enums\StoreOrderStep;
 use App\Domain\Order\Exceptions\StoreOrderRefused;
 use App\Domain\Order\Models\Order;
 use App\Domain\Order\Queries\OrderCustomerDetails;
@@ -148,7 +147,8 @@ class StoreOrderController extends MobileController
             'exchange_origin' => $this->links->exchangeOriginForPartner($order),
             'can' => [
                 'advance' => false,
-                'cancel' => StoreOrderStep::for($order->status) === StoreOrderStep::Pending && ! $timeline['cancelled'],
+                // Until the order is confirmed (D34, amended 2026-12-13).
+                'cancel' => CancelStoreOrder::partnerMayCancel($order->status) && ! $timeline['cancelled'],
                 'request_case' => $this->mayRequestCase($request, $order),
                 'report_damage' => $this->mayReportDamage($request, $order),
             ],

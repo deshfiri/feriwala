@@ -169,12 +169,6 @@ return [
         'stock' => 'Stock',
     ],
 
-    'invoice' => [
-        'download' => 'Download PDF',
-        'view' => 'View invoice :number',
-        'none' => 'The invoice is issued once your payment is confirmed.',
-    ],
-
     'timeline' => [
         'empty' => 'No updates yet.',
         'title' => 'Order history',
@@ -1162,9 +1156,16 @@ return [
             'refund_open' => 'A refund is already open on this payment. Finish it before changing the total again.',
             'payment_in_progress' => 'The customer is paying online right now. Wait for the payment to finish or expire.',
             'confirmation_required' => 'Confirm your password (and have two-factor turned on) to change what this order costs.',
-            'account_window_closed' => 'This order has reached processing, so its details can no longer be changed here. Contact Banij support if something is wrong.',
+            'name_required' => 'The customer\'s name is required and can\'t be left empty.',
+            'mobile_required' => 'The mobile number is required and can\'t be left empty.',
+            'address_required' => 'The delivery address is required and can\'t be left empty.',
+            'account_window_closed' => 'This order has reached processing, so it can no longer be changed or cancelled here. Contact Banij support if something is wrong.',
             'account_prices_staff_only' => 'Prices, the discount and the delivery charge are changed by Banij staff. Change the products and quantities only.',
             'account_lines_cod_only' => 'Products can be changed here on a cash-on-delivery storefront order only. Contact Banij support for an order paid online.',
+            'account_delivery_staff_only' => 'The delivery charge follows Banij\'s delivery rates and can\'t be changed here. Contact Banij support if it needs changing.',
+            'account_price_outside_rules' => 'The price for :sku is outside Banij\'s limits for this product (lowest :minimum, highest :maximum).',
+            'account_discount_below_minimum' => 'This discount takes :sku below its lowest allowed selling price. Give a smaller discount.',
+            'account_price_below_cost' => 'That price or discount would make this order lose money. Keep your profit at zero or above.',
         ],
     ],
 
@@ -1180,6 +1181,7 @@ return [
         'title' => 'Edit order :reference',
         'description' => 'Every change is saved as one revision, with your reason. Totals, payment and profit are worked out on the server.',
         'tabs' => [
+            'products' => 'Products',
             'customer' => 'Customer',
             'address' => 'Address',
             'items' => 'Items',
@@ -1214,6 +1216,8 @@ return [
             'stock' => ':sku: :before → :after',
         ],
         'profit' => [
+            'title_own' => 'Your profit',
+            'your_profit' => 'Your profit',
             'title' => 'Partner profit',
             'net_selling' => 'Final selling price (incl. delivery)',
             'product_base_price' => 'Calculated wholesale price (frozen at order)',
@@ -1249,10 +1253,29 @@ return [
         'discard_body' => 'Nothing you changed in this editor has been saved.',
         'discard' => 'Discard',
         'keep_editing' => 'Keep editing',
+        'partner_description' => 'Change who it\'s for, where it goes, its products, their prices and the discount until the order is processed. Banij works out the totals and your profit before you save.',
+        'price_limits' => 'You can change a price within Banij\'s lowest and highest price for each product.',
+        'staff_price_hint' => 'Change a price only when the customer agreed to it. A changed price needs your password.',
+        'add_hint' => 'Search by name or SKU. Choosing a product that is already on the order adds one more.',
+        'delivery_fixed' => 'Follows Banij\'s delivery rates for the area.',
+        'restore' => 'Keep :product',
+        'quantity_of' => 'Quantity of :product',
+        'required_missing' => 'Name, mobile number and delivery address are required. Fill them in to save.',
+        'reason_needed' => 'Give a reason (at least 10 characters) to save.',
+        'changes' => [
+            'title' => 'You changed',
+            'customer' => 'Customer',
+            'address' => 'Address',
+            'items' => 'Products',
+            'pricing' => 'Pricing',
+        ],
     ],
 
     // The printed invoice (one page per order) and the packing-desk scan station.
     'invoice' => [
+        'download' => 'Download PDF',
+        'view' => 'View invoice :number',
+        'none' => 'The invoice is issued once your payment is confirmed.',
         'computer_generated' => 'This is a computer-generated invoice. No signature is required.',
         'ship_to' => 'Ship to',
         'order' => 'Order',
@@ -1358,6 +1381,7 @@ return [
         'edit_title' => 'Edit order :reference',
         'edit_description' => 'Correct the customer\'s details or delivery address. Products and totals can\'t be changed here. Your reason is kept with the change.',
         'edit_closed' => 'Editing closes once an order reaches processing.',
+        'edit_closed_title' => 'This order can no longer be edited or cancelled here',
         'read_only' => 'This order is read-only here.',
     ],
     // Orders standing too long in one stage (D58).

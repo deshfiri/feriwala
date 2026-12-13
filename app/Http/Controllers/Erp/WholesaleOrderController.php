@@ -21,6 +21,8 @@ use App\Domain\Order\Queries\PartnerOrderEditor;
 use App\Domain\Order\Queries\StoreOrderTimeline;
 use App\Domain\Order\Queries\WholesaleOrderTracking;
 use App\Domain\Wallet\WalletPaymentMethod;
+use App\Domain\Wholesale\Actions\ConfirmCheckout;
+use App\Domain\Wholesale\Exceptions\CheckoutRefused;
 use App\Http\Controllers\Concerns\RevisesOrderDetailsForAccount;
 use App\Http\Controllers\Controller;
 use App\Integrations\Payment\Exceptions\GatewayUnavailable;
@@ -104,6 +106,7 @@ class WholesaleOrderController extends Controller
         PlaceWholesaleOrder $place,
         InitiateOrderPayment $initiate,
         PayOrderFromWallet $wallet,
+        ConfirmCheckout $confirm,
     ): SymfonyResponse {
         $account = $this->businessAccountFor($request);
 
@@ -111,9 +114,23 @@ class WholesaleOrderController extends Controller
 
         $validated = $request->validate([
             'fingerprint' => ['required', 'string', 'size:64'],
+            // Chosen on the checkout page itself: confirming the summary and placing the
+            // order are one step there (amended 2026-12-13). Without it, the cart's
+            // standing confirmation is used, as the mobile app sends it.
+            'payment_method' => ['nullable', 'string', 'max:32'],
             'customer_note' => ['nullable', 'string', 'max:1000'],
             'intended_resale_channel' => ['nullable', Rule::enum(IntendedResaleChannel::class)],
         ]);
+
+        if (filled($validated['payment_method'] ?? null)) {
+            try {
+                // Confirming the same summary with the same method again changes
+                // nothing, so a repeated click places one order.
+                $confirm->handle($this->person($request), $account, (string) $validated['payment_method'], $validated['fingerprint']);
+            } catch (CheckoutRefused $refused) {
+                throw ValidationException::withMessages([$refused->field => $refused->getMessage()]);
+            }
+        }
 
         try {
             $order = $place->handle(

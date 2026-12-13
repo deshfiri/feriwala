@@ -239,7 +239,7 @@ describe('admin order page', () => {
                             courier: 'Unassigned',
                             delivery: 'Not shipped',
                         },
-                        products: [],
+                        products_url: null,
                     },
                     form: {
                         customer: { name: 'Nusrat Jahan' },

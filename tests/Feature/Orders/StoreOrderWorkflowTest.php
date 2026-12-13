@@ -484,20 +484,37 @@ describe('cancellation', function () {
         expect(storeOrderBuckets())->toMatchArray(['reserved' => 0, 'processing' => 2, 'available' => 18]);
     });
 
-    it('lets a partner cancel only while the order is pending', function () {
+    it('lets a partner cancel while the order is pending', function () {
         $pending = storeOrderPlace();
-        $confirmed = storeOrderAdvance(storeOrderPlace(codeNeeded: false), []);
 
-        $this->actingAs($this->account->owner)
-            ->post(route('store-orders.cancel', $confirmed->public_id), ['reason' => 'Nope'])
-            ->assertSessionHasErrors('reason');
         $this->actingAs($this->account->owner)
             ->post(route('store-orders.cancel', $pending->public_id), ['reason' => 'Customer asked'])
             ->assertSessionHasNoErrors();
 
-        expect($pending->refresh()->status)->toBe(OrderStatus::Cancelled)
-            ->and($confirmed->refresh()->status)->toBe(OrderStatus::Confirmed);
+        expect($pending->refresh()->status)->toBe(OrderStatus::Cancelled);
     });
+
+    it('lets a partner cancel until the order is confirmed, and offers the button just as long', function (array $walk, bool $allowed) {
+        config(['inertia.ssr.enabled' => false]);
+        $order = storeOrderAdvance(storeOrderPlace(codeNeeded: false), $walk);
+        $status = $order->status;
+
+        $this->actingAs($this->account->owner)
+            ->get(route('store-orders.show', $order->public_id))
+            ->assertInertia(fn ($page) => $page->where('can.cancel', $allowed));
+
+        $response = $this->actingAs($this->account->owner)
+            ->post(route('store-orders.cancel', $order->public_id), ['reason' => 'Customer asked']);
+
+        $allowed ? $response->assertSessionHasNoErrors() : $response->assertSessionHasErrors('reason');
+
+        expect($order->refresh()->status)->toBe($allowed ? OrderStatus::Cancelled : $status);
+    })->with([
+        'confirmed' => [[], true],
+        'processing' => [[StoreOrderAction::StartProcessing], false],
+        'packing' => [[StoreOrderAction::StartProcessing, StoreOrderAction::StartPacking], false],
+        'packed' => [[StoreOrderAction::StartProcessing, StoreOrderAction::StartPacking, StoreOrderAction::MarkPacked], false],
+    ]);
 });
 
 describe('the customer cancelling on the storefront', function () {

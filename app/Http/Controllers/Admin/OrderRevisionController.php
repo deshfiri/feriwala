@@ -5,10 +5,12 @@ namespace App\Http\Controllers\Admin;
 use App\Domain\Location\Queries\AddressDirectory;
 use App\Domain\Order\Actions\AmendOrder;
 use App\Domain\Order\Actions\ReviseOrderDetails;
-use App\Domain\Order\Data\OrderAmendment;
 use App\Domain\Order\Data\OrderDetailsRevision;
 use App\Domain\Order\Exceptions\OrderRevisionRefused;
 use App\Domain\Order\Models\Order;
+use App\Domain\Order\Queries\StorefrontProductOptions;
+use App\Domain\Website\Models\Website;
+use App\Http\Controllers\Concerns\ReadsOrderAmendment;
 use App\Http\Controllers\Controller;
 use App\Models\User;
 use Closure;
@@ -16,7 +18,6 @@ use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Gate;
-use Illuminate\Support\Facades\Hash;
 use Illuminate\Validation\ValidationException;
 use Inertia\Inertia;
 
@@ -29,6 +30,8 @@ use Inertia\Inertia;
  */
 class OrderRevisionController extends Controller
 {
+    use ReadsOrderAmendment;
+
     /**
      * Who the order is for and where it goes: the customer's contact details,
      * both addresses and the customer's note.
@@ -110,7 +113,7 @@ class OrderRevisionController extends Controller
     public function amend(Request $request, string $order, AmendOrder $amend): RedirectResponse
     {
         [$actor, $record] = $this->authorizeEditor($request, $order);
-        $amendment = $this->amendment($request, $actor, requireReason: true);
+        $amendment = $this->orderAmendment($request, $actor, requireReason: true);
 
         try {
             $revision = $amend->handle($actor, $record, $amendment);
@@ -131,7 +134,20 @@ class OrderRevisionController extends Controller
     {
         [$actor, $record] = $this->authorizeEditor($request, $order);
 
-        return response()->json($amend->preview($actor, $record, $this->amendment($request, $actor, requireReason: false)));
+        return response()->json($amend->preview($actor, $record, $this->orderAmendment($request, $actor, requireReason: false)));
+    }
+
+    /**
+     * The products the Edit order picker may add: what the order's storefront
+     * sells now, at its price now, with its photo and stock.
+     */
+    public function products(Request $request, string $order, StorefrontProductOptions $options): JsonResponse
+    {
+        [, $record] = $this->authorizeEditor($request, $order);
+
+        $website = $record->website_id === null ? null : Website::query()->with('businessAccount')->find($record->website_id);
+
+        return response()->json(['data' => $website === null ? [] : $options->search($website, (string) $request->query('search', ''))]);
     }
 
     /**
@@ -154,107 +170,5 @@ class OrderRevisionController extends Controller
         );
 
         return [$actor, $record];
-    }
-
-    protected function amendment(Request $request, User $actor, bool $requireReason): OrderAmendment
-    {
-        $text = ['nullable', 'string', 'max:255'];
-        $addressRules = [];
-
-        foreach (['shipping_address', 'billing_address'] as $address) {
-            $addressRules[$address] = ['sometimes', 'array'];
-
-            foreach (ReviseOrderDetails::ADDRESS_FIELDS as $field) {
-                $addressRules["{$address}.{$field}"] = $text;
-            }
-
-            // Chosen District → Area, as at the shop's checkout: only an area that is on.
-            $addressRules["{$address}.".ReviseOrderDetails::AREA] = ['nullable', 'string', 'max:80', function (string $attribute, mixed $value, Closure $fail): void {
-                if (is_string($value) && $value !== '' && app(AddressDirectory::class)->find($value) === null) {
-                    $fail(__('orders.amend.area_unknown'));
-                }
-            }];
-        }
-
-        $amount = ['nullable', 'string', 'max:20', 'regex:/^\d+(\.\d{1,2})?$/'];
-
-        $validated = $request->validate([
-            'customer' => ['sometimes', 'array'],
-            'customer.name' => ['nullable', 'string', 'max:160'],
-            'customer.contact_name' => ['nullable', 'string', 'max:160'],
-            'customer.business_name' => ['nullable', 'string', 'max:160'],
-            'customer.mobile' => ['nullable', 'string', 'max:20', 'regex:/^\+?[0-9 ()-]{6,20}$/'],
-            'customer.phone' => ['nullable', 'string', 'max:20', 'regex:/^\+?[0-9 ()-]{6,20}$/'],
-            'customer.email' => ['nullable', 'email:rfc', 'max:191'],
-            ...$addressRules,
-            'shipping_address.contact_mobile' => ['nullable', 'string', 'max:20', 'regex:/^\+?[0-9 ()-]{6,20}$/'],
-            'customer_note' => ['sometimes', 'nullable', 'string', 'max:2000'],
-            'lines' => ['sometimes', 'nullable', 'array', 'max:100'],
-            'lines.*.id' => ['nullable', 'string', 'max:26'],
-            'lines.*.sku' => ['nullable', 'string', 'max:64'],
-            'lines.*.quantity' => ['required', 'integer', 'min:1', 'max:100000'],
-            'lines.*.unit_price' => $amount,
-            'discount' => $amount,
-            'delivery' => $amount,
-            'reason' => $requireReason
-                ? ['required', 'string', 'min:'.ReviseOrderDetails::MINIMUM_REASON, 'max:1000']
-                : ['nullable', 'string', 'max:1000'],
-            'internal_note' => ['nullable', 'string', 'max:2000'],
-            'password' => ['nullable', 'string', 'max:255'],
-            'base_revision' => ['required', 'integer', 'min:0'],
-            'idempotency_key' => ['required', 'string', 'max:64', 'regex:/^[A-Za-z0-9-]+$/'],
-        ]);
-
-        $passwordConfirmed = time() - (int) $request->session()->get('auth.password_confirmed_at', 0) < (int) config('auth.password_timeout', 10800);
-
-        if (! $passwordConfirmed && $requireReason && filled($validated['password'] ?? null)) {
-            if (! Hash::check((string) $validated['password'], (string) $actor->getAuthPassword())) {
-                throw ValidationException::withMessages(['password' => __('auth.password')]);
-            }
-
-            $request->session()->put('auth.password_confirmed_at', time());
-            $passwordConfirmed = true;
-        }
-
-        return new OrderAmendment(
-            details: new OrderDetailsRevision(
-                customer: $this->strings($validated['customer'] ?? []),
-                shippingAddress: $this->strings($validated['shipping_address'] ?? []),
-                billingAddress: $this->strings($validated['billing_address'] ?? []),
-                customerNote: $validated['customer_note'] ?? null,
-                noteGiven: array_key_exists('customer_note', $validated),
-                reason: (string) ($validated['reason'] ?? ''),
-                internalNote: $validated['internal_note'] ?? null,
-                baseRevision: (int) $validated['base_revision'],
-                idempotencyKey: $validated['idempotency_key'],
-            ),
-            lines: array_key_exists('lines', $validated) && is_array($validated['lines'])
-                ? array_values(array_map(fn (array $line) => [
-                    'id' => isset($line['id']) ? (string) $line['id'] : null,
-                    'sku' => isset($line['sku']) ? (string) $line['sku'] : null,
-                    'quantity' => (int) $line['quantity'],
-                    'unit_price' => isset($line['unit_price']) ? (string) $line['unit_price'] : null,
-                ], $validated['lines']))
-                : null,
-            discount: $validated['discount'] ?? null,
-            delivery: $validated['delivery'] ?? null,
-            passwordConfirmed: $passwordConfirmed,
-            twoFactorEnabled: $actor->hasEnabledTwoFactorAuthentication(),
-        );
-    }
-
-    /**
-     * @param  array<string, mixed>  $values
-     * @return array<string, string|null>
-     */
-    protected function strings(array $values): array
-    {
-        $strings = [];
-
-        foreach ($values as $key => $value) {
-            $strings[(string) $key] = is_scalar($value) ? (string) $value : null;
-        }
-
-        return $strings;
     }
 }
