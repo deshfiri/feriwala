@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Erp;
 
 use App\Concerns\ResolvesBusinessAccount;
+use App\Domain\Account\Enums\AccountPermission;
 use App\Domain\Account\Exceptions\ResendTooSoon;
 use App\Domain\Billing\Exceptions\DeliveryChargeRefused;
 use App\Domain\Cases\Queries\CaseLinks;
@@ -95,8 +96,16 @@ class StoreOrderController extends Controller
         protected AddressDirectory $directory,
     ) {}
 
-    public function index(Request $request, CustomerSuccessRates $successRates, RiskSettings $risk): Response
+    /**
+     * The older list stays for a member without order access, who has no
+     * Orders page; anyone with it is sent to the Orders page's own list (D68).
+     */
+    public function index(Request $request, CustomerSuccessRates $successRates, RiskSettings $risk): Response|RedirectResponse
     {
+        if ($this->viewsOrders($request)) {
+            return redirect()->route('orders.storefront', $request->query());
+        }
+
         $account = $this->businessAccountFor($request);
 
         $orders = $this->index->query($request, $account->id)
@@ -688,5 +697,15 @@ class StoreOrderController extends Controller
         abort_if($order === null, 404);
 
         return $order;
+    }
+
+    /**
+     * Whether this person may open the Orders page (order access in their role).
+     */
+    protected function viewsOrders(Request $request): bool
+    {
+        $user = $request->user();
+
+        return $user instanceof User && ($user->accountRole()?->hasPermission(AccountPermission::ViewOrders) ?? false);
     }
 }

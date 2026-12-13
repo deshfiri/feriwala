@@ -499,9 +499,8 @@ describe('what the form is told', function () {
     });
 
     it('offers the button only for storefronts the person may run', function () {
-        $this->actingAs($this->partner)->get(route('store-orders.index'))
+        $this->actingAs($this->partner)->get(route('orders.storefront'))
             ->assertInertia(fn (Assert $page) => $page
-                ->component('store-orders/index')
                 ->has('creatable_storefronts', 1)
                 ->where('creatable_storefronts.0.value', $this->website->public_id));
     });

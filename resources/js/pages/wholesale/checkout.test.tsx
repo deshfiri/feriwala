@@ -1,13 +1,16 @@
 // @vitest-environment jsdom
 
-import { render, screen } from '@testing-library/react';
+import { fireEvent, render, screen } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 import type { CheckoutSummary } from '@/types/wholesale';
+
+const put = vi.hoisted(() => vi.fn());
 
 vi.mock('@inertiajs/react', async () => {
     const { createElement } = await import('react');
 
     return {
+        router: { put },
         Head: () => null,
         Link: ({
             href,
@@ -128,14 +131,14 @@ describe('wholesale checkout payment', () => {
             field.getAttribute('name'),
         );
 
-        expect(names).toHaveLength(4);
+        expect(names).toHaveLength(2);
         expect(names).toEqual(
-            expect.arrayContaining([
-                'customer_note',
-                'fingerprint',
-                'intended_resale_channel',
-                'payment_method',
-            ]),
+            expect.arrayContaining(['fingerprint', 'payment_method']),
+        );
+        // The note sits beside the address and is sent with this form.
+        expect(screen.getByLabelText('orders.pay.note')).toHaveAttribute(
+            'form',
+            'wholesale-place-order',
         );
         expect(
             form.querySelector('input[name="payment_method"]'),
@@ -170,18 +173,16 @@ describe('wholesale checkout payment', () => {
         ).toBeInTheDocument();
     });
 
-    it('offers the resale channel as optional, defaulting to none', () => {
+    it('asks only for an optional note, and no longer where the goods will be sold', () => {
         render(<WholesaleCheckout checkout={checkout()} />);
 
-        const select = screen.getByLabelText(
-            'orders.resale.label',
-        ) as HTMLSelectElement;
-
-        expect(select.value).toBe('');
+        expect(screen.getByLabelText('orders.pay.note')).toBeInTheDocument();
+        expect(screen.queryByLabelText('orders.resale.label')).toBeNull();
         expect(
-            Array.from(select.options).map((option) => option.value),
-        ).toEqual(['', 'own_website', 'marketplace', 'other']);
-        expect(screen.getByText('orders.resale.help')).toBeInTheDocument();
+            screen.queryByRole('list', {
+                name: 'wholesale.checkout.steps.label',
+            }),
+        ).toBeNull();
     });
 
     it('points to the order waiting for payment instead of offering a second way to pay', () => {
@@ -339,13 +340,16 @@ describe('wholesale checkout delivery address', () => {
             screen.getByText('wholesale.checkout.address.postcode_missing'),
         ).toBeInTheDocument();
 
-        const form = (byTest('use-address')[0] as HTMLElement).closest(
-            'form',
-        ) as HTMLFormElement;
-        const names = Array.from(form.querySelectorAll('[name]')).map((field) =>
-            field.getAttribute('name'),
+        // No "Use this address" button: choosing an address puts it in use.
+        expect(byTest('use-address')).toHaveLength(0);
+
+        fireEvent.click(screen.getByText('Karim Store'));
+
+        expect(put).toHaveBeenCalledWith(
+            expect.stringContaining('/wholesale/checkout/address'),
+            { address: '01SHOP' },
+            expect.anything(),
         );
-        expect(new Set(names)).toEqual(new Set(['address']));
     });
 
     it('opens on adding a new address when none is saved', () => {

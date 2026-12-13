@@ -146,7 +146,7 @@ it('sends an order manager the order ability and not the payment one', function 
 it('sends a business owner no order administration, whose own orders have their own door', function () {
     $account = testBusinessAccount(AccountStatus::Active);
 
-    $response = test()->actingAs($account->owner)->get(route('wholesale.orders.index'));
+    $response = test()->actingAs($account->owner)->followingRedirects()->get(route('wholesale.orders.index'));
 
     $response->assertOk();
 
@@ -282,7 +282,7 @@ it('never sends a business owner the Supplier finance navigation abilities', fun
     // administration already is.
     $account = testBusinessAccount(AccountStatus::Active);
 
-    $response = test()->actingAs($account->owner)->get(route('wholesale.orders.index'));
+    $response = test()->actingAs($account->owner)->followingRedirects()->get(route('wholesale.orders.index'));
 
     $response->assertOk();
 

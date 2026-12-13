@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Erp;
 
 use App\Concerns\ResolvesBusinessAccount;
+use App\Domain\Account\Enums\AccountPermission;
 use App\Domain\Billing\Enums\PaymentStatus;
 use App\Domain\Catalog\Enums\SalesChannel;
 use App\Domain\Catalog\ProductEligibility;
@@ -64,8 +65,18 @@ class WholesaleOrderController extends Controller
         protected PaymentGatewayManager $gateways,
     ) {}
 
-    public function index(Request $request): Response
+    /**
+     * The older list stays for a member without order access, who has no
+     * Orders page; anyone with it is sent to the Orders page's own list (D68).
+     */
+    public function index(Request $request): Response|RedirectResponse
     {
+        $user = $request->user();
+
+        if ($user instanceof User && ($user->accountRole()?->hasPermission(AccountPermission::ViewOrders) ?? false)) {
+            return redirect()->route('orders.wholesale', $request->query());
+        }
+
         $account = $this->businessAccountFor($request);
         $orders = $this->tracking->paginate($account);
 

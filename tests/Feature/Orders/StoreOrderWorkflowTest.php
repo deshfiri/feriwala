@@ -1,6 +1,7 @@
 <?php
 
 use App\Domain\Access\Enums\PlatformRole;
+use App\Domain\Account\Enums\AccountRole;
 use App\Domain\Billing\Enums\FeeType;
 use App\Domain\Billing\Enums\PaymentStatus;
 use App\Domain\Inventory\Enums\StockReservationStatus;
@@ -47,6 +48,7 @@ use App\Domain\Website\Enums\WebsiteProductStatus;
 use App\Domain\Website\Enums\WebsiteSyncStatus;
 use App\Domain\Website\Models\Website;
 use App\Domain\Website\Models\WebsiteProduct;
+use App\Models\User;
 use App\Support\Money\Currency;
 use App\Support\Money\Money;
 use App\Support\StatusHistory\StatusChange;
@@ -624,12 +626,15 @@ describe('who sees and who moves', function () {
         websiteTestOwnsSelection($otherSelection, 10);
         $theirs = storeOrderPlace($otherSite, selection: $otherSelection, codeNeeded: false);
 
-        $this->actingAs($this->account->owner)->get(route('store-orders.index'))
+        // The older list, as a member without order access still reads it.
+        $member = User::factory()->staffOf($this->account, AccountRole::Staff)->create();
+
+        $this->actingAs($member)->get(route('store-orders.index'))
             ->assertInertia(fn ($page) => $page->has('orders.data', 1)->where('orders.data.0.reference', $mine->reference));
 
         // Not by URL, not by a filter, not by a cancellation.
         $this->actingAs($this->account->owner)->get(route('store-orders.show', $theirs->public_id))->assertNotFound();
-        $this->actingAs($this->account->owner)->get(route('store-orders.index', ['storefront' => $otherSite->public_id]))
+        $this->actingAs($member)->get(route('store-orders.index', ['storefront' => $otherSite->public_id]))
             ->assertInertia(fn ($page) => $page->has('orders.data', 0));
         $this->actingAs($this->account->owner)
             ->post(route('store-orders.cancel', $theirs->public_id), ['reason' => 'x'])->assertNotFound();
@@ -729,10 +734,12 @@ describe('who sees and who moves', function () {
     it('shows the Partner the order\'s stage, and the same seven stages in the timeline, step by step', function () {
         $order = storeOrderAdvance(storeOrderPlace(codeNeeded: false), STORE_ORDER_FULL_RUN);
         $owner = $this->account->owner;
+        // The older list, as a member without order access still reads it.
+        $member = User::factory()->staffOf($this->account, AccountRole::Staff)->create();
 
         // The status line and the timeline are the order's stage (D50): the same words everywhere.
-        $seen = function (string $progress, string $current) use ($order, $owner) {
-            $this->actingAs($owner)->get(route('store-orders.index'))
+        $seen = function (string $progress, string $current) use ($order, $owner, $member) {
+            $this->actingAs($member)->get(route('store-orders.index'))
                 ->assertInertia(fn ($page) => $page->where('orders.data.0.progress.value', $progress));
 
             $this->actingAs($owner)->get(route('store-orders.show', $order->public_id))
