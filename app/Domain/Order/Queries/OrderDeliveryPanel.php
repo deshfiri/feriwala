@@ -45,13 +45,15 @@ class OrderDeliveryPanel
         return [
             'can_record' => $withControls
                 && $actor !== null
-                && $order->delivery_status !== OrderDeliveryStatus::NotShipped
+                && ! in_array($order->delivery_status, [OrderDeliveryStatus::NotShipped, OrderDeliveryStatus::CourierAssigned], true)
                 && Gate::forUser($actor)->allows('transition', $order),
             'delivery_status' => ['value' => $order->delivery_status->value, 'label' => $order->delivery_status->label()],
             'payment_method' => $online ? 'online' : 'cod',
             'original_cod' => ($online ? $order->total->minus($order->total) : $order->total)->jsonSerialize(),
             'original_delivery' => $order->delivery->jsonSerialize(),
             'return_percent' => $this->rate->percent(),
+            // What the parcel coming back will cost, by today's setting (D55).
+            'return_charge' => $this->rate->chargeFor($order->delivery)->jsonSerialize(),
             // A partial delivery asks how many of each line the customer kept (D65).
             'lines' => $order->items()->get()->map(fn (OrderItem $item) => [
                 'id' => $item->public_id,
@@ -59,8 +61,8 @@ class OrderDeliveryPanel
                 'variant' => $item->variant_label,
                 'quantity' => $item->quantity,
             ])->values()->all(),
-            'outcomes' => array_map(fn (DeliveryOutcome $outcome) => ['value' => $outcome->value, 'label' => $outcome->label()], DeliveryOutcome::cases()),
-            'responsibilities' => array_map(fn (ChargeResponsibility $party) => ['value' => $party->value, 'label' => $party->label()], ChargeResponsibility::cases()),
+            'outcomes' => array_map(fn (DeliveryOutcome $outcome) => ['value' => $outcome->value, 'label' => $outcome->label()], DeliveryOutcome::OFFERED),
+            'responsibilities' => array_map(fn (ChargeResponsibility $party) => ['value' => $party->value, 'label' => $party->label()], ChargeResponsibility::CHOSEN),
             'history' => $outcomes->map(fn (OrderDeliveryOutcome $outcome) => [
                 'id' => $outcome->public_id,
                 'revision' => $outcome->revision,

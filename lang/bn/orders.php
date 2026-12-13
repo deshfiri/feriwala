@@ -949,6 +949,8 @@ return [
             'move_next_count' => ':countটি অর্ডার',
             'next_step' => 'পরের ধাপ',
             'move_next' => 'পরের ধাপে নিন',
+            'move_to_title' => ':countটি অর্ডার :step-এ নিন',
+            'move_to_description' => 'প্রতিটি অর্ডার শুধু তার নিজের পরের ধাপে যাবে।',
             'move_next_title' => ':countটি অর্ডার এক ধাপ এগিয়ে নিন',
             'move_next_description' => 'প্রতিটি অর্ডার শুধু তার নিজের পরের ধাপে যাবে, এর বেশি নয়। যেসব অর্ডারের পরের ধাপ নেই সেগুলো যেমন আছে তেমনই থাকবে।',
             'move_next_group' => ':count → :step',

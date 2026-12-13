@@ -10,6 +10,15 @@ use App\Support\Status\HasTranslatedLabel;
  */
 enum ChargeResponsibility: string
 {
+    /**
+     * Who staff may name for a delivery or return charge (D55, amended
+     * 2026-12-14, Project Owner: "the charge responsibility will be Banij and
+     * partner"). The other cases stay for what was recorded before.
+     *
+     * @var list<self>
+     */
+    public const CHOSEN = [self::Partner, self::Banij];
+
     use HasTranslatedLabel;
 
     case Partner = 'partner';

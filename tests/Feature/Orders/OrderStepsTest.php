@@ -5,6 +5,7 @@ use App\Domain\Order\Actions\AdvanceOrderStep;
 use App\Domain\Order\Enums\OrderDeliveryStatus;
 use App\Domain\Order\Enums\OrderFulfillmentStatus;
 use App\Domain\Order\Enums\OrderSource;
+use App\Domain\Order\Enums\OrderStage;
 use App\Domain\Order\Enums\OrderStepAction;
 use App\Domain\Order\Exceptions\StoreOrderRefused;
 use App\Domain\Order\Models\Order;
@@ -112,4 +113,27 @@ it('is refused to someone who may not move orders', function () {
 
     $this->actingAs($viewer)->post(route('admin.orders.steps.advance', [$this->order->public_id, 'confirm']))->assertForbidden();
     expect($this->order->refresh()->fulfillment_status)->toBe(OrderFulfillmentStatus::PendingReview);
+});
+
+it('never offers a step whose stage the order already stands at (2026-12-14)', function () {
+    // Paid, so Confirmed, though the fulfilment track has not moved yet.
+    $paid = (new Order)->forceFill([
+        'source' => OrderSource::ErpWholesale,
+        'stage' => OrderStage::Confirmed,
+        'fulfillment_status' => OrderFulfillmentStatus::PendingReview,
+        'delivery_status' => OrderDeliveryStatus::NotShipped,
+    ]);
+
+    expect(AdvanceOrderStep::nextFor($paid))->not->toBe(OrderStepAction::Confirm);
+
+    // In Processing while its sources are being allocated: the next stage is Packed.
+    $processing = (new Order)->forceFill([
+        'source' => OrderSource::ErpWholesale,
+        'stage' => OrderStage::Processing,
+        'fulfillment_status' => OrderFulfillmentStatus::SourceAllocationPending,
+        'delivery_status' => OrderDeliveryStatus::NotShipped,
+    ]);
+
+    expect(AdvanceOrderStep::nextFor($processing))->not->toBe(OrderStepAction::StartProcessing)
+        ->and(AdvanceOrderStep::nextFor($processing))->not->toBe(OrderStepAction::Confirm);
 });

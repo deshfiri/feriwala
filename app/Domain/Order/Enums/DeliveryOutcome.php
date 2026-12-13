@@ -20,6 +20,8 @@ enum DeliveryOutcome: string
 
     case Shipped = 'shipped';
     case InTransit = 'in_transit';
+    /** With the courier's rider, on the way to the customer today. */
+    case OutForDelivery = 'out_for_delivery';
     case Delivered = 'delivered';
     case PartiallyDelivered = 'partially_delivered';
     case DeliveryChargeCollected = 'delivery_charge_collected';
@@ -28,12 +30,25 @@ enum DeliveryOutcome: string
     case Cancelled = 'cancelled';
     case FailedDelivery = 'failed_delivery';
 
+    /**
+     * What staff choose from when updating a shipped order's delivery
+     * (D55, amended 2026-12-14, Project Owner: "the status will be updated is
+     * delivered, out for delivery or failed delivery … also partially
+     * delivered"). A delivery charge the customer paid is part of a failed
+     * delivery; a return comes back through Receive return, not from here.
+     * The other cases stay for what was recorded before.
+     *
+     * @var list<self>
+     */
+    public const OFFERED = [self::OutForDelivery, self::Delivered, self::PartiallyDelivered, self::FailedDelivery];
+
     /** The order's delivery status this outcome stands for. */
     public function deliveryStatus(): OrderDeliveryStatus
     {
         return match ($this) {
             self::Shipped => OrderDeliveryStatus::Shipped,
             self::InTransit => OrderDeliveryStatus::InTransit,
+            self::OutForDelivery => OrderDeliveryStatus::OutForDelivery,
             self::Delivered => OrderDeliveryStatus::Delivered,
             self::PartiallyDelivered => OrderDeliveryStatus::PartiallyDelivered,
             self::DeliveryChargeCollected, self::FailedDelivery => OrderDeliveryStatus::FailedDelivery,

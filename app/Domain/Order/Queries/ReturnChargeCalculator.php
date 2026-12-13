@@ -48,7 +48,12 @@ class ReturnChargeCalculator
      */
     public function returnCharge(Order $order, ?string $percent = null): Money
     {
-        return $this->originalDelivery($order)
-            ->percentage($percent ?? $this->percent(), RoundingMode::HalfAwayFromZero);
+        // A rate frozen on a case is applied as it was; otherwise today's setting,
+        // a share or the fixed amount (D55, amended 2026-12-14).
+        if ($percent !== null) {
+            return $this->originalDelivery($order)->percentage($percent, RoundingMode::HalfAwayFromZero);
+        }
+
+        return ($this->rate ?? app(ReturnChargeRate::class))->chargeFor($this->originalDelivery($order));
     }
 }

@@ -1,7 +1,11 @@
 import { Head } from '@inertiajs/react';
 import { MapPin, MapPinned, PackageCheck, Truck } from 'lucide-react';
 import { useState } from 'react';
+import ReturnChargeRateController from '@/actions/App/Http/Controllers/Admin/ReturnChargeRateController';
 import PageContainer from '@/components/page-container';
+import ReturnChargeRateCard, {
+    type ReturnChargeSettings,
+} from '@/components/payment/return-charge-rate-card';
 import PageHeader from '@/components/page-header';
 import SectionTabs, { SectionTabPanel } from '@/components/section-tabs';
 import { useTranslation } from '@/hooks/use-translation';
@@ -22,6 +26,8 @@ type Props = {
     settings: ShipmentValues | null;
     rules: ShipmentRule[];
     courier_providers: { id: number; label: string }[];
+    /** What a parcel coming back costs (D55); left out for someone who may not see prices. */
+    return_charge?: ReturnChargeSettings | null;
     can: { edit: boolean; manage_settings: boolean; manage_charges: boolean };
 };
 
@@ -39,6 +45,7 @@ export default function DeliverySettingsIndex({
     settings,
     rules,
     courier_providers: courierProviders,
+    return_charge: returnCharge = null,
     can,
 }: Props) {
     const { t } = useTranslation();
@@ -82,11 +89,20 @@ export default function DeliverySettingsIndex({
 
                 {charges && (
                     <SectionTabPanel tab="charges" active={active}>
-                        <DeliveryCharges
-                            charges={charges}
-                            areas={zones?.areas ?? null}
-                            canManage={can.manage_charges}
-                        />
+                        <div className="space-y-6">
+                            <DeliveryCharges
+                                charges={charges}
+                                areas={zones?.areas ?? null}
+                                canManage={can.manage_charges}
+                            />
+                            {returnCharge && (
+                                <ReturnChargeRateCard
+                                    rate={returnCharge}
+                                    canManage={can.manage_charges}
+                                    form={ReturnChargeRateController.update.form()}
+                                />
+                            )}
+                        </div>
                     </SectionTabPanel>
                 )}
 

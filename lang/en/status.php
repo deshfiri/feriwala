@@ -509,6 +509,7 @@ return [
     'delivery_outcome' => [
         'shipped' => 'Shipped',
         'in_transit' => 'In Transit',
+        'out_for_delivery' => 'Out for Delivery',
         'delivered' => 'Delivered',
         'partially_delivered' => 'Partially Delivered',
         'delivery_charge_collected' => 'Delivery Charge Collected',
