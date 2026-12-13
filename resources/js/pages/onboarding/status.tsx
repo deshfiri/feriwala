@@ -1,5 +1,6 @@
 import { Head, Link } from '@inertiajs/react';
-import { AlertTriangle, ArrowRight, CheckCircle2, Clock } from 'lucide-react';
+import { ArrowRight, CheckCircle2, Clock } from 'lucide-react';
+import Notice from '@/components/notice';
 import ActivationStepper from '@/components/onboarding/activation-stepper';
 import PageContainer from '@/components/page-container';
 import StatusPill from '@/components/status-pill';
@@ -47,54 +48,34 @@ export default function OnboardingStatus({
                 {/* What is wrong comes before what to do — the reason explains
                     the action. */}
                 {isBlocked && (
-                    <section
-                        className="bg-danger-subtle border-danger/30 rounded-lg border p-4"
+                    <Notice
+                        tone="danger"
                         role="alert"
+                        title={progress.blocked_reason}
                     >
-                        <div className="flex gap-3">
-                            <AlertTriangle
-                                className="text-danger mt-0.5 size-4 shrink-0"
-                                aria-hidden="true"
-                            />
-                            <div className="space-y-1.5">
-                                <p className="text-sm font-semibold">
-                                    {progress.blocked_reason}
-                                </p>
-                                {progress.feedback && (
-                                    <p className="text-ink-2 text-sm">
-                                        {progress.feedback}
-                                    </p>
-                                )}
-                            </div>
-                        </div>
-                    </section>
+                        {progress.feedback && <p>{progress.feedback}</p>}
+                    </Notice>
                 )}
 
                 {/* Submitted and waiting on Banij (D39): what happens next, and the invoice. */}
                 {progress.pending && (
-                    <section className="bg-success-subtle border-success/25 space-y-2 rounded-lg border p-4">
-                        <p className="flex items-center gap-2 text-sm font-semibold">
-                            <CheckCircle2
-                                className="text-success size-4 shrink-0"
-                                aria-hidden="true"
-                            />
-                            {progress.pending.heading}
-                        </p>
-                        <p className="text-ink-2 text-sm">
-                            {progress.pending.body}
-                        </p>
+                    <Notice
+                        tone="success"
+                        title={progress.pending.heading}
+                        action={
+                            <Link
+                                href={progress.pending.invoice_url}
+                                className="text-foreground inline-block text-sm underline underline-offset-4"
+                            >
+                                {t('onboarding.pending.invoice')}
+                            </Link>
+                        }
+                    >
+                        <p>{progress.pending.body}</p>
                         {progress.pending.note && (
-                            <p className="text-muted-foreground text-xs">
-                                {progress.pending.note}
-                            </p>
+                            <p className="text-xs">{progress.pending.note}</p>
                         )}
-                        <Link
-                            href={progress.pending.invoice_url}
-                            className="text-foreground inline-block text-sm underline underline-offset-4"
-                        >
-                            {t('onboarding.pending.invoice')}
-                        </Link>
-                    </section>
+                    </Notice>
                 )}
 
                 <section className="bg-card border-border flex flex-wrap items-center gap-4 rounded-xl border p-5 shadow-sm">

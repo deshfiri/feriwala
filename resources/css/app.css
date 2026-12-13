@@ -641,41 +641,54 @@ html:not(.dark) {
 }
 
 /*
- * Pop-up notifications (sonner), drawn as Banij's in-page notices are: a soft
- * wash of the message's colour, a rounded bar of it inside the left edge, and
- * the words in the page's own ink. Words only — no icon, ever.
+ * Pop-up notifications (sonner), drawn as Banij's notices are: a card with a
+ * whisper of the message's colour, its icon on a tile at the left, a bold title
+ * and the words in muted ink. Plain information takes the Banij orange.
  */
 [data-sonner-toaster] {
-    --width: 360px;
-}
-
-[data-sonner-toast] [data-icon] {
-    display: none !important;
+    --width: 380px;
 }
 
 [data-sonner-toaster] [data-sonner-toast][data-styled='true'] {
-    --toast-tone: var(--color-info);
-    gap: 2px;
-    padding: 12px 16px 12px 22px;
-    border-radius: 12px;
-    border: 1px solid color-mix(in srgb, var(--toast-tone) 28%, var(--border)) !important;
-    background-color: color-mix(
-        in srgb,
-        var(--toast-tone) 9%,
-        var(--popover)
-    ) !important;
-    /* The bar: inset from the corners, so it never bends round them. */
-    background-image: linear-gradient(
-        var(--toast-tone),
-        var(--toast-tone)
-    ) !important;
-    background-size: 3px calc(100% - 20px) !important;
-    background-position: 10px center !important;
-    background-repeat: no-repeat !important;
+    --toast-tone: var(--color-brand);
+    align-items: flex-start;
+    gap: 12px;
+    padding: 14px 16px;
+    border-radius: 14px;
+    border: 1px solid color-mix(in srgb, var(--toast-tone) 22%, var(--border)) !important;
+    background: color-mix(in srgb, var(--toast-tone) 5%, var(--popover)) !important;
     color: var(--foreground) !important;
-    box-shadow: 0 12px 32px -14px rgb(0 0 0 / 0.3);
+    box-shadow:
+        0 1px 2px rgb(0 0 0 / 0.04),
+        0 14px 34px -16px rgb(0 0 0 / 0.32);
     font-size: 14px;
-    line-height: 1.4;
+    line-height: 1.45;
+}
+
+/* The tile: the tone's colour behind its icon, as on a dashboard figure. */
+[data-sonner-toast] [data-icon] {
+    display: flex !important;
+    flex-shrink: 0;
+    align-items: center;
+    justify-content: center;
+    width: 32px !important;
+    height: 32px !important;
+    margin: 0 !important;
+    border-radius: 9px;
+    color: var(--toast-tone);
+    background: color-mix(in srgb, var(--toast-tone) 14%, var(--popover));
+    box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--toast-tone) 18%, transparent);
+}
+
+[data-sonner-toast] [data-icon] svg {
+    width: 16px;
+    height: 16px;
+    margin: 0 !important;
+}
+
+[data-sonner-toast] [data-content] {
+    padding-top: 5px;
+    gap: 2px;
 }
 
 [data-sonner-toast][data-type='success'] {
@@ -691,18 +704,27 @@ html:not(.dark) {
 }
 
 [data-sonner-toast][data-type='info'],
-[data-sonner-toast][data-type='loading'] {
-    --toast-tone: var(--color-info) !important;
+[data-sonner-toast][data-type='loading'],
+[data-sonner-toast][data-type='default'] {
+    --toast-tone: var(--color-brand) !important;
 }
 
 [data-sonner-toast] [data-title] {
     color: var(--foreground) !important;
     font-weight: 600;
+    line-height: 1.45;
 }
 
 [data-sonner-toast] [data-description] {
-    color: var(--muted-foreground);
+    color: var(--muted-foreground) !important;
     font-size: 13px;
+    line-height: 1.5;
+}
+
+[data-sonner-toast] [data-close-button] {
+    border-color: var(--border) !important;
+    background: var(--popover) !important;
+    color: var(--muted-foreground) !important;
 }
 
 [data-sonner-toast] [data-button] {

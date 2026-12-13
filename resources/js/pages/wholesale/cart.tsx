@@ -6,6 +6,7 @@ import ConfirmButton from '@/components/confirm/confirm-button';
 import QuantityStepper from '@/components/forms/quantity-stepper';
 import InputError from '@/components/input-error';
 import MoneyAmount from '@/components/money-amount';
+import Notice from '@/components/notice';
 import PageContainer from '@/components/page-container';
 import PageHeader from '@/components/page-header';
 import SectionCard from '@/components/section-card';
@@ -85,59 +86,43 @@ export default function WholesaleCart({ facility_allowed, cart }: Props) {
                     <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_24rem]">
                         <div className="min-w-0 space-y-4">
                             {cart.has_price_changes && (
-                                <div
+                                <Notice
+                                    tone="warning"
                                     role="status"
-                                    className="border-warning bg-warning-subtle flex flex-col gap-3 rounded-xl border p-4 sm:flex-row sm:items-center sm:justify-between"
+                                    title={t(
+                                        'wholesale.cart.prices_changed_title',
+                                    )}
+                                    action={
+                                        <Form
+                                            {...WholesaleCartController.acceptPrices.form()}
+                                            options={{ preserveScroll: true }}
+                                        >
+                                            {({ processing }) => (
+                                                <Button
+                                                    type="submit"
+                                                    disabled={processing}
+                                                >
+                                                    {processing && <Spinner />}
+                                                    {t(
+                                                        'wholesale.cart.accept_prices',
+                                                    )}
+                                                </Button>
+                                            )}
+                                        </Form>
+                                    }
                                 >
-                                    <div className="space-y-1">
-                                        <p className="font-medium">
-                                            {t(
-                                                'wholesale.cart.prices_changed_title',
-                                            )}
-                                        </p>
-                                        <p className="text-muted-foreground text-sm">
-                                            {t(
-                                                'wholesale.cart.prices_changed_help',
-                                            )}
-                                        </p>
-                                    </div>
-                                    <Form
-                                        {...WholesaleCartController.acceptPrices.form()}
-                                        options={{ preserveScroll: true }}
-                                    >
-                                        {({ processing }) => (
-                                            <Button
-                                                type="submit"
-                                                disabled={processing}
-                                            >
-                                                {processing && <Spinner />}
-                                                {t(
-                                                    'wholesale.cart.accept_prices',
-                                                )}
-                                            </Button>
-                                        )}
-                                    </Form>
-                                </div>
+                                    {t('wholesale.cart.prices_changed_help')}
+                                </Notice>
                             )}
 
                             {cart.has_problems && (
-                                <div
+                                <Notice
+                                    tone="warning"
                                     role="alert"
-                                    className="border-warning bg-warning-subtle flex gap-3 rounded-xl border p-4"
+                                    title={t('wholesale.cart.problems_title')}
                                 >
-                                    <AlertTriangle
-                                        className="mt-0.5 size-4 shrink-0"
-                                        aria-hidden="true"
-                                    />
-                                    <div className="space-y-1">
-                                        <p className="font-medium">
-                                            {t('wholesale.cart.problems_title')}
-                                        </p>
-                                        <p className="text-muted-foreground text-sm">
-                                            {t('wholesale.cart.problems_help')}
-                                        </p>
-                                    </div>
-                                </div>
+                                    {t('wholesale.cart.problems_help')}
+                                </Notice>
                             )}
 
                             <SectionCard

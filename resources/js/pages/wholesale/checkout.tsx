@@ -408,20 +408,24 @@ function ConfirmationPanel({ checkout }: { checkout: CheckoutSummary }) {
             description={t('wholesale.checkout.confirmation.help')}
         >
             {confirmation?.status === 'stale' && (
-                <div
+                <Notice
+                    tone="warning"
+                    inset
                     role="status"
-                    className="border-warning bg-warning-subtle mb-4 space-y-2 rounded-lg border p-3 text-sm"
+                    className="mb-4"
+                    title={
+                        <StatusPill
+                            tone="warning"
+                            label={t('wholesale.checkout.confirmation.stale')}
+                        />
+                    }
                 >
-                    <StatusPill
-                        tone="warning"
-                        label={t('wholesale.checkout.confirmation.stale')}
-                    />
                     <p>
                         {t('wholesale.checkout.confirmation.stale_detail', {
                             amount: confirmation.total.formatted,
                         })}
                     </p>
-                </div>
+                </Notice>
             )}
 
             <Form
@@ -611,21 +615,25 @@ function PendingOrderNotice({
     const { t } = useTranslation();
 
     return (
-        <div
+        <Notice
+            tone="warning"
             role="status"
-            className="border-warning bg-warning-subtle space-y-2 rounded-lg border p-3 text-sm"
+            title={t('orders.pay.pending_title')}
+            action={
+                <Link
+                    href={orderShow(order.id)}
+                    className="font-medium underline underline-offset-4"
+                >
+                    {t('orders.pay.pending_link', {
+                        reference: order.reference,
+                    })}
+                </Link>
+            }
         >
-            <p className="font-medium">{t('orders.pay.pending_title')}</p>
             <p>
                 {t('orders.pay.pending_body', { reference: order.reference })}
             </p>
-            <Link
-                href={orderShow(order.id)}
-                className="font-medium underline underline-offset-4"
-            >
-                {t('orders.pay.pending_link', { reference: order.reference })}
-            </Link>
-        </div>
+        </Notice>
     );
 }
 

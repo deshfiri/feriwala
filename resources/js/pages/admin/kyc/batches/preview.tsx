@@ -1,6 +1,7 @@
 import { Head, Link } from '@inertiajs/react';
 import { ArrowLeft, Eye } from 'lucide-react';
 import BatchKycForm from '@/components/kyc/batch-form';
+import Notice from '@/components/notice';
 import PageContainer from '@/components/page-container';
 import PageHeader from '@/components/page-header';
 import StatusPill from '@/components/status-pill';
@@ -100,19 +101,17 @@ export default function BatchPreview({
                 </p>
 
                 {problems.length > 0 && (
-                    <section
+                    <Notice
+                        tone="warning"
                         role="alert"
-                        className="bg-warning-subtle border-warning/30 space-y-1 rounded-lg border p-4"
+                        title={t('kyc.builder.problems_title')}
                     >
-                        <p className="text-sm font-semibold">
-                            {t('kyc.builder.problems_title')}
-                        </p>
-                        <ul className="list-disc space-y-0.5 pl-5 text-sm">
+                        <ul className="list-disc space-y-0.5 pl-5">
                             {problems.map((problem) => (
                                 <li key={problem}>{problem}</li>
                             ))}
                         </ul>
-                    </section>
+                    </Notice>
                 )}
 
                 {form === null ? null : (
