@@ -7,6 +7,7 @@ use App\Domain\Account\Enums\AccountPermission;
 use App\Domain\Billing\Enums\PaymentStatus;
 use App\Domain\Catalog\Enums\SalesChannel;
 use App\Domain\Catalog\ProductEligibility;
+use App\Domain\Order\Actions\CancelPaidWholesaleOrder;
 use App\Domain\Order\Actions\CancelUnpaidOrder;
 use App\Domain\Order\Actions\ChangeOrderPaymentMethod;
 use App\Domain\Order\Actions\InitiateOrderPayment;
@@ -105,6 +106,8 @@ class WholesaleOrderController extends Controller
             'can' => [
                 'pay' => $this->canPay($record),
                 'cancel' => $this->canCancel($request, $record),
+                // A paid order cancelled before processing: refunded to the wallet.
+                'cancel_refunds' => CancelPaidWholesaleOrder::cancellable($record) && $this->canCancel($request, $record),
             ],
         ]);
     }
@@ -252,11 +255,31 @@ class WholesaleOrderController extends Controller
     /**
      * Cancel an order nobody has paid for, giving its stock back.
      */
-    public function cancel(Request $request, string $order, CancelUnpaidOrder $cancel): RedirectResponse
+    public function cancel(Request $request, string $order, CancelUnpaidOrder $cancel, CancelPaidWholesaleOrder $cancelPaid): RedirectResponse
     {
         $record = $this->orderFor($request, $order);
 
         Gate::authorize('cancel', $record);
+
+        // Paid and not yet processed: cancelled with a reason, the money back in the wallet (D34, amended 2026-12-13).
+        if (CancelPaidWholesaleOrder::cancellable($record)) {
+            $validated = $request->validate(['reason' => ['required', 'string', 'max:1000']]);
+
+            try {
+                $cancelPaid->handle($record, $this->person($request), $validated['reason']);
+            } catch (OrderRefused $refused) {
+                throw ValidationException::withMessages([$refused->field === 'order' ? 'reason' : $refused->field => $refused->getMessage()]);
+            }
+
+            Inertia::flash('toast', ['type' => 'success', 'message' => __('orders.wholesale_cancel.done', ['amount' => $record->total->format()])]);
+
+            return to_route('wholesale.orders.show', $record->public_id);
+        }
+
+        // Paid, and Banij has started on it: the business no longer cancels it here.
+        if ($record->payment?->status->isSettled() === true) {
+            throw ValidationException::withMessages(['reason' => __('orders.wholesale_cancel.too_late')]);
+        }
 
         try {
             $cancel->handle($record, UnpaidOrderCancellation::ByAccount, $this->person($request));
@@ -359,9 +382,11 @@ class WholesaleOrderController extends Controller
 
     protected function canCancel(Request $request, Order $order): bool
     {
-        return $order->status === OrderStatus::PaymentPending
+        $unpaid = $order->status === OrderStatus::PaymentPending
             && $order->payment?->status !== PaymentStatus::Pending
-            && ! ($order->payment?->status->isSettled() ?? false)
+            && ! ($order->payment?->status->isSettled() ?? false);
+
+        return ($unpaid || CancelPaidWholesaleOrder::cancellable($order))
             && $this->person($request)->can('cancel', $order);
     }
 

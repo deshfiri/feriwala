@@ -21,6 +21,8 @@ import LineThumb from '@/components/line-thumb';
 import MoneyAmount from '@/components/money-amount';
 import PageContainer from '@/components/page-container';
 import PageHeader from '@/components/page-header';
+import Notice from '@/components/notice';
+import PartnerCancelOrder from '@/components/orders/partner-cancel-order';
 import PartnerEditOrderDialog, {
     type PartnerOrderEditorData,
 } from '@/components/orders/partner-edit-order-dialog';
@@ -110,14 +112,27 @@ export default function WholesaleOrder({
                                     size="sm"
                                 />
                             )}
+                            {can.cancel_refunds && (
+                                <PartnerCancelOrder
+                                    url={WholesaleOrderController.cancel.url(
+                                        order.id,
+                                    )}
+                                    help={t('orders.wholesale_cancel.help', {
+                                        amount: order.total.formatted,
+                                    })}
+                                />
+                            )}
                         </div>
                     }
                 />
 
                 {editor && !editor.can_edit && editor.closed_message && (
-                    <p className="text-muted-foreground -mt-2 text-xs">
-                        {t('orders.partner_view.edit_closed')}
-                    </p>
+                    <Notice
+                        tone="info"
+                        title={t('orders.partner_view.edit_closed_title')}
+                    >
+                        <p data-test="edit-closed">{editor.closed_message}</p>
+                    </Notice>
                 )}
 
                 <OrderState order={order} />
@@ -238,7 +253,7 @@ export default function WholesaleOrder({
                     </div>
 
                     <div className="space-y-6 lg:sticky lg:top-20 lg:self-start">
-                        {(can.pay || can.cancel) && (
+                        {(can.pay || (can.cancel && !can.cancel_refunds)) && (
                             <OrderActions
                                 order={order}
                                 can={can}

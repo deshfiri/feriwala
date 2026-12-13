@@ -1272,6 +1272,19 @@ return [
     ],
 
     // The printed invoice (one page per order) and the packing-desk scan station.
+    // A paid wholesale order the business cancels before processing (D34, amended 2026-12-13).
+    'wholesale_cancel' => [
+        'reason_required' => 'Give a reason for cancelling.',
+        'not_wholesale' => 'This is not a wholesale order.',
+        'too_late' => 'Banij has started processing this order, so it can no longer be cancelled here. Contact Banij support.',
+        'not_paid' => 'Only a paid order is refunded when cancelled.',
+        'needs_support' => 'This order needs Banij support to cancel it. Contact support and they will refund it.',
+        'note_cancelled' => 'Order cancelled by the business before processing.',
+        'note_refunded' => 'Refunded to the business\'s wallet.',
+        'help' => 'You can cancel until Banij starts processing it. :amount goes back to your wallet straight away and shows on your statement.',
+        'done' => 'Order cancelled. :amount is back in your wallet.',
+    ],
+
     'invoice' => [
         'download' => 'Download PDF',
         'view' => 'View invoice :number',

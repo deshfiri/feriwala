@@ -66,6 +66,7 @@ use App\Domain\Wholesale\Queries\PriceCheckout;
 use App\Support\Concurrency\DistributedLock;
 use App\Support\Money\Currency;
 use App\Support\Money\Money;
+use App\Support\StatusHistory\StatusChange;
 use Database\Seeders\RolesAndPermissionsSeeder;
 use Illuminate\Database\DatabaseManager;
 use Illuminate\Database\QueryException;
@@ -673,7 +674,9 @@ describe('paying (P4-9, P4-11)', function () {
                 ->where('order.invoice.number', $invoice->number)
                 ->where('order.timeline.1.note', __('orders.notes.paid'))
                 ->where('can.pay', false)
-                ->where('can.cancel', false));
+                ->where('can.cancel', true)
+                // Paid and not yet processed: Cancel order refunds it to the wallet.
+                ->where('can.cancel_refunds', true));
 
         // And from the invoice back to the order.
         $this->get(route('subscription.invoices.show', $invoice->public_id))
@@ -1023,14 +1026,15 @@ describe('the account\'s own actions', function () {
             ->and($this->stock->refresh()->reserved)->toBe(10);
     });
 
-    it('refuses to cancel an order that has been paid', function () {
+    it('asks for a reason before cancelling an order that has been paid, which refunds it (D34, amended 2026-12-13)', function () {
         $order = wholesaleOrderPlaced();
         wholesaleOrderNotify($order);
 
         $this->post(route('wholesale.orders.cancellation.store', $order->public_id))
-            ->assertSessionHasErrors(['order' => __('orders.refused.not_awaiting_payment')]);
+            ->assertSessionHasErrors('reason');
 
-        expect($order->refresh()->status)->toBe(OrderStatus::Paid);
+        expect($order->refresh()->status)->toBe(OrderStatus::Paid)
+            ->and(RefundRequest::query()->where('payment_id', $order->payment_id)->count())->toBe(0);
     });
 
     it('lets nobody else see, pay for, cancel or return to the order', function () {
@@ -1367,5 +1371,101 @@ describe('paying from the wallet', function () {
         expect($wallet->total->toDecimal())->toBe('21000.00')
             ->and($wallet->platform_credit->toDecimal())->toBe('5000.00')
             ->and(LedgerEntry::query()->where('payment_id', $payment->id)->where('type', LedgerTransactionType::OrderRefundCredit)->count())->toBe(3);
+    });
+});
+
+describe('the business cancelling a paid order before processing (D34, amended 2026-12-13)', function () {
+    it('gives the wallet back what it paid, as it was paid, and the statement shows it', function () {
+        $wallet = wholesaleOrderWalletFunded('5000.00', '16000.00');
+        wholesaleOrderPlaceFromWallet()->assertSessionHasNoErrors();
+        $order = Order::query()->where('business_account_id', $this->karim->id)->sole();
+
+        expect($wallet->refresh()->total->toDecimal())->toBe('1000.00');
+
+        $this->post(route('wholesale.orders.cancellation.store', $order->public_id), ['reason' => 'Ordered the wrong model.'])
+            ->assertSessionHasNoErrors()
+            ->assertRedirect(route('wholesale.orders.show', $order->public_id));
+
+        $order->refresh();
+        $wallet->refresh();
+
+        expect($order->status)->toBe(OrderStatus::Refunded)
+            ->and($order->cancellation_reason)->toBe('Ordered the wrong model.')
+            ->and($order->payment->status)->toBe(PaymentStatus::Refunded)
+            // Platform credit back as platform credit, withdrawable as withdrawable.
+            ->and($wallet->total->toDecimal())->toBe('21000.00')
+            ->and($wallet->platform_credit->toDecimal())->toBe('5000.00');
+
+        $credits = LedgerEntry::query()
+            ->where('payment_id', $order->payment_id)
+            ->where('type', LedgerTransactionType::OrderRefundCredit)
+            ->get();
+
+        expect($credits->map(fn (LedgerEntry $entry) => $entry->balance_type->value.':'.$entry->amount()->toDecimal())->sort()->values()->all())
+            ->toBe(['platform_credit:5000.00', 'withdrawable:15000.00']);
+
+        // The stock the paid order moved into processing is on sale again.
+        expect($this->stock->refresh()->available)->toBe(50)
+            ->and($this->stock->processing)->toBe(0);
+    });
+
+    it('credits an order paid online to the wallet as withdrawable money', function () {
+        $wallet = wholesaleOrderWalletFunded('0.00', '0.00');
+        $order = wholesaleOrderPlaced();
+        wholesaleOrderNotify($order)->assertOk();
+
+        expect($order->refresh()->status)->toBe(OrderStatus::Paid);
+
+        $this->post(route('wholesale.orders.cancellation.store', $order->public_id), ['reason' => 'No longer needed.'])
+            ->assertSessionHasNoErrors();
+
+        $wallet->refresh();
+
+        expect($order->refresh()->status)->toBe(OrderStatus::Refunded)
+            ->and($order->payment->status)->toBe(PaymentStatus::Refunded)
+            ->and($wallet->total->toDecimal())->toBe('20000.00')
+            ->and($wallet->withdrawableFree()->toDecimal())->toBe('20000.00')
+            ->and(RefundRequest::query()->where('payment_id', $order->payment_id)->sole()->status)->toBe(RefundStatus::Processed);
+    });
+
+    it('refunds once however many times it is asked', function () {
+        $wallet = wholesaleOrderWalletFunded('0.00', '25000.00');
+        wholesaleOrderPlaceFromWallet()->assertSessionHasNoErrors();
+        $order = Order::query()->where('business_account_id', $this->karim->id)->sole();
+
+        $this->post(route('wholesale.orders.cancellation.store', $order->public_id), ['reason' => 'Changed our mind.']);
+        $this->post(route('wholesale.orders.cancellation.store', $order->public_id), ['reason' => 'Changed our mind.']);
+
+        expect($wallet->refresh()->total->toDecimal())->toBe('25000.00')
+            ->and(RefundRequest::query()->where('payment_id', $order->payment_id)->count())->toBe(1);
+    });
+
+    it('needs a reason, and is closed once Banij starts processing the order', function () {
+        $wallet = wholesaleOrderWalletFunded('0.00', '25000.00');
+        wholesaleOrderPlaceFromWallet()->assertSessionHasNoErrors();
+        $order = Order::query()->where('business_account_id', $this->karim->id)->sole();
+
+        $this->post(route('wholesale.orders.cancellation.store', $order->public_id), ['reason' => ' '])
+            ->assertSessionHasErrors('reason');
+
+        $order->refresh()->moveTo(OrderStatus::Processing, StatusChange::bySystem('Processing for the test.'), OrderStatusChangeSource::System);
+
+        $this->get(route('wholesale.orders.show', $order->public_id))
+            ->assertInertia(fn ($page) => $page->where('can.cancel', false)->where('can.cancel_refunds', false));
+
+        $this->post(route('wholesale.orders.cancellation.store', $order->public_id), ['reason' => 'Too late.'])
+            ->assertSessionHasErrors(['reason' => __('orders.wholesale_cancel.too_late')]);
+
+        expect($order->refresh()->status)->toBe(OrderStatus::Processing)
+            ->and($wallet->refresh()->total->toDecimal())->toBe('5000.00');
+    });
+
+    it('offers Cancel order with the refund on a paid order\'s page', function () {
+        wholesaleOrderWalletFunded('0.00', '25000.00');
+        wholesaleOrderPlaceFromWallet()->assertSessionHasNoErrors();
+        $order = Order::query()->where('business_account_id', $this->karim->id)->sole();
+
+        $this->get(route('wholesale.orders.show', $order->public_id))
+            ->assertInertia(fn ($page) => $page->where('can.cancel', true)->where('can.cancel_refunds', true));
     });
 });
