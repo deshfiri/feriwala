@@ -29,7 +29,7 @@ class PartnerOrderQuickView
     /**
      * A store order or a wholesale purchase: an order Banij keeps.
      *
-     * @param  array<string, mixed>|null  $editor  {@see PartnerOrderEditor}, for a store order
+     * @param  array<string, mixed>|null  $editor  {@see PartnerOrderEditor}: a store order's, or a wholesale order's own
      * @return array<string, mixed>
      */
     public function order(Order $order, ?array $editor = null): array
@@ -51,9 +51,13 @@ class PartnerOrderQuickView
             // The exact status beneath the stage, as the admin list shows it.
             'status_detail' => $order->status->label(),
             'placed_at' => $order->placed_at->toIso8601String(),
+            // A wholesale order's customer is whoever its parcel goes to, as the
+            // delivery address names them; a storefront order's, its customer.
             'customer' => [
-                'name' => $order->customer['name'] ?? $order->customer['contact_name'] ?? null,
-                'phone' => $order->customer['mobile'] ?? $order->customer['phone'] ?? null,
+                'name' => ($store ? null : self::filled($order->shipping_address['contact_name'] ?? null))
+                    ?? $order->customer['name'] ?? $order->customer['contact_name'] ?? null,
+                'phone' => ($store ? null : self::filled($order->shipping_address['contact_mobile'] ?? null))
+                    ?? $order->customer['mobile'] ?? $order->customer['phone'] ?? null,
                 'email' => $order->customer['email'] ?? null,
             ],
             'address' => self::addressLines($order->shipping_address),
@@ -96,6 +100,12 @@ class PartnerOrderQuickView
                 ? __('orders.wholesale_cancel.help', ['amount' => $order->total->format()])
                 : null,
         ];
+    }
+
+    /** A stored value, or null when it is blank. */
+    protected static function filled(mixed $value): ?string
+    {
+        return is_string($value) && trim($value) !== '' ? $value : null;
     }
 
     /**

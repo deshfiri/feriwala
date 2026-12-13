@@ -177,9 +177,9 @@ export default function OrdersIndex({
             />
         );
 
-    // A wholesale order is this business's own purchase: no store, no customer,
-    // but its delivery number still has a success rate.
-    const storeOnly = ['source', 'customer'];
+    // A wholesale order is this business's own purchase: no store, but the
+    // person its parcel goes to, and that number's success rate.
+    const storeOnly = ['source'];
     const allColumns: Column<BusinessOrderRow>[] = [
         {
             key: 'number',
@@ -509,16 +509,14 @@ export default function OrdersIndex({
                                         {row.number}
                                     </Link>
                                     {!wholesale && (
-                                        <>
-                                            <div className="text-muted-foreground truncate text-xs">
-                                                {row.kind_label}
-                                                {row.store && ` · ${row.store}`}
-                                            </div>
-                                            <div className="truncate text-xs">
-                                                {row.customer ?? '—'}
-                                            </div>
-                                        </>
+                                        <div className="text-muted-foreground truncate text-xs">
+                                            {row.kind_label}
+                                            {row.store && ` · ${row.store}`}
+                                        </div>
                                     )}
+                                    <div className="truncate text-xs">
+                                        {row.customer ?? '—'}
+                                    </div>
                                 </div>
                                 <MoneyAmount
                                     amount={row.total}

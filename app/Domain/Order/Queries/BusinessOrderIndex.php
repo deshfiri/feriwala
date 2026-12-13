@@ -205,7 +205,10 @@ class BusinessOrderIndex
             ->selectRaw("'wholesale' as kind")
             ->addSelect(['o.public_id', 'o.reference as number'])
             ->selectRaw('NULL as secondary_number, NULL as store_key, NULL as store_name, NULL as store_public_id')
-            ->selectRaw("o.customer->>'name' as customer_name, o.customer->>'mobile' as customer_phone")
+            // Whoever the parcel goes to, from the delivery address; the business's
+            // own contact when the address names nobody.
+            ->selectRaw("COALESCE(NULLIF(o.shipping_address->>'contact_name', ''), NULLIF(o.customer->>'name', ''), NULLIF(o.customer->>'contact_name', '')) as customer_name")
+            ->selectRaw("COALESCE(NULLIF(o.shipping_address->>'contact_mobile', ''), NULLIF(o.customer->>'mobile', '')) as customer_phone")
             ->addSelect(['o.total', 'o.currency_code'])
             ->selectRaw("{$paymentState} as payment_state")
             // A wholesale order is paid from the wallet or online.

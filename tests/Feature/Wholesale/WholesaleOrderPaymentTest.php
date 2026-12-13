@@ -1425,6 +1425,25 @@ describe('the business cancelling a paid order before processing (D34, amended 2
             ->assertJsonPath('data.cancel_url', null);
     });
 
+    it('names who the parcel goes to as the customer, and offers Edit order in the sidebar', function () {
+        $order = wholesaleOrderPlaced();
+        wholesaleOrderNotify($order)->assertOk();
+        $order->refresh();
+        $recipient = $order->shipping_address['contact_name'] ?? null;
+
+        expect($recipient)->not->toBeEmpty();
+
+        $this->get(route('orders.wholesale'))
+            ->assertInertia(fn (Assert $page) => $page
+                ->where('orders.data.0.customer', $recipient)
+                ->where('orders.data.0.customer_phone', $order->shipping_address['contact_mobile'] ?? null));
+
+        $this->getJson(route('orders.quick-view', ['kind' => 'wholesale', 'order' => $order->public_id]))
+            ->assertOk()
+            ->assertJsonPath('data.customer.name', $recipient)
+            ->assertJsonPath('data.editor.can_edit', true);
+    });
+
     it('lets staff cancel a paid wholesale order from the admin page, refunding the wallet the same way', function () {
         $wallet = wholesaleOrderWalletFunded('0.00', '0.00');
         $order = wholesaleOrderPlaced();
