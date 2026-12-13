@@ -114,6 +114,17 @@ export default function OrderBulkActions({
     const shared =
         stepKeys.length === 1 && stepKeys[0] ? STEP_STAGE[stepKeys[0]] : null;
     const MoveIcon = shared?.icon ?? ArrowRight;
+    // Where the orders go, by name: "Packed", or "Processing, Packed" when mixed.
+    const stageNames = [
+        ...new Set(
+            stepKeys.map((key) =>
+                key && STEP_STAGE[key]
+                    ? t(`orders.stages.${STEP_STAGE[key].stage}`)
+                    : (movable.find((order) => order.step?.key === key)?.step
+                          ?.label ?? ''),
+            ),
+        ),
+    ].filter((name) => name !== '');
 
     const invoiceUrl = printInvoices.url({
         query: { orders: ids, size: 'letter', autoprint: 1 },
@@ -179,7 +190,9 @@ export default function OrderBulkActions({
                                   : 'store_orders.move_to',
                               { step: t(`orders.stages.${shared.stage}`) },
                           )
-                        : t('orders.admin.bulk.move_next')}
+                        : t('store_orders.move_to', {
+                              step: stageNames.join(', '),
+                          })}
                 </Button>
             )}
 
@@ -270,8 +283,8 @@ export default function OrderBulkActions({
 }
 
 /**
- * What "Move to next step" will do, before it does it: how many orders go to
- * which step, and which have no next step and stay as they are.
+ * What moving the orders on will do, before it does it: how many go to which
+ * step, by name, and which have no next step and stay as they are.
  */
 function ConfirmNextStep({
     orders,
@@ -297,6 +310,16 @@ function ConfirmNextStep({
         group.count++;
         groups.set(step.key, group);
     }
+
+    // The steps the orders go to, by name, for the title and the button.
+    const destinations = [...groups.entries()]
+        .map(([key, group]) =>
+            STEP_STAGE[key]
+                ? t(`orders.stages.${STEP_STAGE[key].stage}`)
+                : group.label,
+        )
+        .filter((name, index, all) => all.indexOf(name) === index)
+        .join(', ');
 
     const submit = () => {
         // One request at a time: a second click while it runs sends nothing.
@@ -344,12 +367,13 @@ function ConfirmNextStep({
                 <DialogHeader>
                     <DialogTitle className="flex items-center gap-2">
                         <ListChecks className="size-5" aria-hidden="true" />
-                        {t('orders.admin.bulk.move_next_title', {
+                        {t('orders.admin.bulk.move_to_title', {
                             count: String(movable.length),
+                            step: destinations,
                         })}
                     </DialogTitle>
                     <DialogDescription>
-                        {t('orders.admin.bulk.move_next_description')}
+                        {t('orders.admin.bulk.move_to_description')}
                         {groups.has('start_processing') &&
                             ` ${t('orders.admin.bulk.books_on_processing')}`}
                     </DialogDescription>
@@ -403,8 +427,8 @@ function ConfirmNextStep({
                         {processing && <Spinner />}
                         {processing
                             ? t('orders.admin.bulk.applying')
-                            : t('orders.admin.bulk.apply', {
-                                  count: String(movable.length),
+                            : t('store_orders.move_to', {
+                                  step: destinations,
                               })}
                     </Button>
                 </DialogFooter>

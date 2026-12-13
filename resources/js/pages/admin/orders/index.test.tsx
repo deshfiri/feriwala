@@ -712,6 +712,15 @@ describe('the admin order list', () => {
             document.querySelector('[data-test="bulk-next-start_packing"]')
                 ?.textContent,
         ).toContain('orders.stages.processing');
+        // The confirm pop-up and its button name the step too, never "next step".
+        expect(
+            document.querySelector('[data-test="bulk-step-dialog"]')
+                ?.textContent,
+        ).toContain('orders.admin.bulk.move_to_title');
+        expect(
+            document.querySelector('[data-test="bulk-step-apply"]')
+                ?.textContent,
+        ).toContain('store_orders.move_to');
         fireEvent.click(
             document.querySelector(
                 '[data-test="bulk-step-apply"]',
