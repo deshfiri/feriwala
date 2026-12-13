@@ -480,6 +480,14 @@ return [
         'placed' => ':date এ দেওয়া',
         'units' => ':quantity × :amount',
         'allocated' => 'উৎস',
+        'payment_short' => [
+            'cod_pending' => 'ডেলিভারিতে দেয়',
+            'awaiting' => 'অপেক্ষমাণ',
+            'initiated' => 'গেটওয়েতে',
+            'pending' => 'গেটওয়েতে',
+            'reconciliation_required' => 'যাচাই চলছে',
+            'partially_refunded' => 'আংশিক ফেরত',
+        ],
     ],
 
     'admin' => [

@@ -17,6 +17,7 @@ import {
     deliveryTone,
     OrderSummaryStrip,
     OrderTotals,
+    paymentShort,
     paymentTone,
 } from '@/components/order-detail-parts';
 import SectionCard from '@/components/section-card';
@@ -206,10 +207,6 @@ export default function StoreOrderShow({
                         .join(' · ')}
                     actions={
                         <div className="flex flex-wrap items-center justify-end gap-2">
-                            <StatusPill
-                                tone={order.progress.tone}
-                                label={order.progress.label}
-                            />
                             {urls.settlement && (
                                 <Button asChild variant="outline" size="sm">
                                     <Link
@@ -259,11 +256,8 @@ export default function StoreOrderShow({
                     stageTone={order.progress.tone}
                     status={order.step_label}
                     payment={
-                        order.payment
-                            ? t(
-                                  `orders.admin.payment_statuses.${order.payment}`,
-                              )
-                            : t('store_orders.no_payment')
+                        paymentShort(t, order.payment) ??
+                        t('store_orders.no_payment')
                     }
                     paymentTone={paymentTone(order.payment)}
                     delivery={t(`store_orders.axes.${order.delivery}`)}

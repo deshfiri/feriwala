@@ -484,6 +484,14 @@ return [
         'placed' => 'Placed :date',
         'units' => ':quantity × :amount',
         'allocated' => 'Source',
+        'payment_short' => [
+            'cod_pending' => 'Due on delivery',
+            'awaiting' => 'Awaiting',
+            'initiated' => 'At the gateway',
+            'pending' => 'At the gateway',
+            'reconciliation_required' => 'Being checked',
+            'partially_refunded' => 'Part refunded',
+        ],
     ],
 
     'admin' => [

@@ -20,6 +20,7 @@ import DetailList, { DetailItem } from '@/components/detail-list';
 import {
     OrderSummaryStrip,
     OrderTotals,
+    paymentShort,
     paymentTone,
 } from '@/components/order-detail-parts';
 import SectionCard from '@/components/section-card';
@@ -334,16 +335,7 @@ export default function AdminOrder({
                     description={`${order.account} · ${t('orders.view.placed', { date: at(order.placed_at) })}`}
                     actions={
                         <div className="flex flex-wrap items-center justify-end gap-2">
-                            <StatusPill
-                                tone={order.stage_tone}
-                                label={t(`orders.stages.${order.stage}`)}
-                            />
-                            <span
-                                className="text-muted-foreground me-1 text-xs"
-                                data-test="order-detail-status"
-                            >
-                                {t(`orders.statuses.${order.status}`)}
-                            </span>
+                            {/* The status is the summary row's Order status card: one place, not two. */}
                             {order.source === 'website' && (
                                 <CustomerHistoryButton
                                     url={showCustomerHistory.url(order.id)}
@@ -390,13 +382,7 @@ export default function AdminOrder({
                     stage={t(`orders.stages.${order.stage}`)}
                     stageTone={order.stage_tone}
                     status={t(`orders.statuses.${order.status}`)}
-                    payment={
-                        order.payment
-                            ? t(
-                                  `orders.admin.payment_statuses.${order.payment.status}`,
-                              )
-                            : null
-                    }
+                    payment={paymentShort(t, order.payment?.status)}
                     paymentTone={paymentTone(order.payment?.status)}
                     paymentHint={order.payment?.reference}
                     delivery={order.lifecycle.delivery.status_label}

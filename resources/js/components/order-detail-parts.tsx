@@ -38,6 +38,18 @@ export function OrderSummaryStrip({
     deliveryHint?: string | null;
 }) {
     const { t } = useTranslation();
+    // Every card the same shape: label, a value on one line, and a line under
+    // it — blank where there is nothing to add — so the four stay one height.
+    const line = (value: ReactNode) => (
+        <span
+            className="block truncate"
+            title={typeof value === 'string' ? value : undefined}
+        >
+            {value}
+        </span>
+    );
+    const under = (text: string | null | undefined) =>
+        text && text.trim() !== '' ? text : '\u00a0';
 
     return (
         // Two to a row even on a phone, so the facts stay together at the top.
@@ -46,37 +58,57 @@ export function OrderSummaryStrip({
                 size="compact"
                 label={t('orders.view.total')}
                 // The card's own figure size, not the money's small default.
-                value={<MoneyAmount amount={total} className="text-lg" />}
-                hint={paymentMethod ?? undefined}
+                value={line(<MoneyAmount amount={total} className="text-lg" />)}
+                hint={under(paymentMethod)}
                 icon={Wallet}
                 tone="brand"
             />
             <StatCard
                 size="compact"
                 label={t('orders.view.status')}
-                value={stage}
-                hint={status && status !== stage ? status : undefined}
+                value={line(stage)}
+                hint={under(status && status !== stage ? status : null)}
                 icon={PackageCheck}
                 tone={stageTone}
             />
             <StatCard
                 size="compact"
                 label={t('orders.view.payment')}
-                value={payment ?? '—'}
-                hint={paymentHint ?? undefined}
+                value={line(payment ?? '—')}
+                hint={under(paymentHint)}
                 icon={CreditCard}
                 tone={paymentTone}
             />
             <StatCard
                 size="compact"
                 label={t('orders.view.delivery')}
-                value={delivery}
-                hint={deliveryHint ?? undefined}
+                value={line(delivery)}
+                hint={under(deliveryHint)}
                 icon={Truck}
                 tone={deliveryTone}
             />
         </StatCardGrid>
     );
+}
+
+/**
+ * A payment status in the few words the summary row has room for. The full
+ * wording stays on the Payment card.
+ */
+export function paymentShort(
+    t: (key: string) => string,
+    status: string | null | undefined,
+): string | null {
+    if (!status) {
+        return null;
+    }
+
+    const short = `orders.view.payment_short.${status}`;
+    const words = t(short);
+
+    return words === short
+        ? t(`orders.admin.payment_statuses.${status}`)
+        : words;
 }
 
 /** A payment status as a tone, so the strip colours it the way a status pill would. */
