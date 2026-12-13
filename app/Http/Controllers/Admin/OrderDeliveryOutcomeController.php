@@ -80,7 +80,7 @@ class OrderDeliveryOutcomeController extends Controller
 
     public function store(Request $request, string $order, RecordDeliveryOutcome $record): RedirectResponse
     {
-        [$model, $submission, $actor] = $this->submission($request, $order, withEvidence: true);
+        [$model, $submission, $actor] = $this->submission($request, $order, storing: true);
 
         try {
             $record->handle($actor, $model, $submission);
@@ -98,7 +98,7 @@ class OrderDeliveryOutcomeController extends Controller
      *
      * @return array{0: Order, 1: DeliveryOutcomeSubmission, 2: User}
      */
-    protected function submission(Request $request, string $order, bool $withEvidence = false): array
+    protected function submission(Request $request, string $order, bool $storing = false): array
     {
         $actor = $request->user();
         abort_unless($actor instanceof User, 403);
@@ -119,8 +119,9 @@ class OrderDeliveryOutcomeController extends Controller
             // Partner or Banij (D55, amended 2026-12-14).
             // A parcel coming back always carries the return charge, so staff name who
             // pays it even when the customer paid the whole delivery charge (2026-12-14).
+            // Required on saving only: the preview answers a missing choice in words.
             'responsibility' => [
-                Rule::requiredIf(in_array($request->input('outcome'), [DeliveryOutcome::FailedDelivery->value, DeliveryOutcome::PartiallyDelivered->value], true)),
+                Rule::requiredIf($storing && in_array($request->input('outcome'), [DeliveryOutcome::FailedDelivery->value, DeliveryOutcome::PartiallyDelivered->value], true)),
                 'nullable',
                 Rule::enum(ChargeResponsibility::class)->only(ChargeResponsibility::CHOSEN),
             ],
@@ -145,7 +146,7 @@ class OrderDeliveryOutcomeController extends Controller
             }
         }
 
-        $file = $withEvidence ? $request->file('evidence') : null;
+        $file = $storing ? $request->file('evidence') : null;
 
         // Through the shared store like every other upload, so it lands in R2
         // and is tracked with its own disk (D66) rather than on this server.

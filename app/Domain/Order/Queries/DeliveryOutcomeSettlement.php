@@ -221,7 +221,9 @@ class DeliveryOutcomeSettlement
             'return_percent' => $percent,
             'return_charge' => $returnCharge,
             'return_charge_payable' => $payable,
-            'responsibility' => $total->isPositive() ? $responsibility : null,
+            // Kept whenever the parcel comes back, even with nothing owed yet: the
+            // return charge is billed to this party when the parcel is received.
+            'responsibility' => ($total->isPositive() || $notKept) ? $responsibility : null,
             'split' => $split,
             'charges' => $charges,
             'preview' => [
