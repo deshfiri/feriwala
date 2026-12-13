@@ -1,9 +1,10 @@
 import { Form, Head, Link } from '@inertiajs/react';
-import { AlertTriangle, ArrowLeft } from 'lucide-react';
+import { ArrowLeft } from 'lucide-react';
 import ConfirmButton from '@/components/confirm/confirm-button';
 import FormField from '@/components/forms/form-field';
 import InputError from '@/components/input-error';
 import MoneyAmount from '@/components/money-amount';
+import Notice from '@/components/notice';
 import PageContainer from '@/components/page-container';
 import PageHeader from '@/components/page-header';
 import SectionCard from '@/components/section-card';
@@ -190,25 +191,15 @@ export default function AdminReturn({
                 {(orderReturn.refund.state === 'manual_review' ||
                     orderReturn.refund.state === 'failed') &&
                     orderReturn.refund.note && (
-                        <div
+                        <Notice
+                            tone="warning"
                             role="status"
-                            className="border-warning bg-warning-subtle flex gap-3 rounded-xl border p-4"
+                            title={t(
+                                `returns.refund_states.${orderReturn.refund.state}`,
+                            )}
                         >
-                            <AlertTriangle
-                                className="mt-0.5 size-5 shrink-0"
-                                aria-hidden="true"
-                            />
-                            <div className="space-y-1">
-                                <p className="font-medium">
-                                    {t(
-                                        `returns.refund_states.${orderReturn.refund.state}`,
-                                    )}
-                                </p>
-                                <p className="text-sm">
-                                    {orderReturn.refund.note}
-                                </p>
-                            </div>
-                        </div>
+                            <p>{orderReturn.refund.note}</p>
+                        </Notice>
                     )}
 
                 <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_22rem]">

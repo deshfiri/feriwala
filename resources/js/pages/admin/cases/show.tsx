@@ -1,5 +1,5 @@
 import { Form, Head, Link } from '@inertiajs/react';
-import { AlertTriangle, Paperclip } from 'lucide-react';
+import { Paperclip } from 'lucide-react';
 import { useState } from 'react';
 import CaseActionDialog from '@/components/cases/case-action-dialog';
 import CaseTimeline from '@/components/cases/case-timeline';
@@ -11,6 +11,7 @@ import NativeSelect from '@/components/forms/native-select';
 import InputError from '@/components/input-error';
 import LineThumb from '@/components/line-thumb';
 import MoneyAmount from '@/components/money-amount';
+import Notice from '@/components/notice';
 import PageContainer from '@/components/page-container';
 import PageHeader from '@/components/page-header';
 import SectionCard from '@/components/section-card';
@@ -90,17 +91,9 @@ export default function AdminCase(props: AdminCaseProps) {
                 />
 
                 {props.warnings.map((warning) => (
-                    <div
-                        key={warning.key}
-                        role="alert"
-                        className="border-warning/30 bg-warning-subtle text-warning-foreground flex gap-2 rounded-lg border p-3 text-sm"
-                    >
-                        <AlertTriangle
-                            aria-hidden="true"
-                            className="mt-0.5 size-4 shrink-0"
-                        />
+                    <Notice key={warning.key} tone="warning" role="alert">
                         <p>{warning.text}</p>
-                    </div>
+                    </Notice>
                 ))}
 
                 <section

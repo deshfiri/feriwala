@@ -9,6 +9,7 @@ import {
     TicketPercent,
 } from 'lucide-react';
 import DetailList, { DetailItem } from '@/components/detail-list';
+import Notice from '@/components/notice';
 import PageContainer from '@/components/page-container';
 import PageHeader from '@/components/page-header';
 import SectionCard from '@/components/section-card';
@@ -107,32 +108,23 @@ export default function Websites({
                 />
 
                 {!entitlement.allowed && (
-                    <div
-                        className="border-warning bg-warning-subtle rounded-xl border p-4 text-sm"
-                        role="status"
-                    >
+                    <Notice tone="warning" role="status">
                         {t('website.index.not_entitled')}
-                    </div>
+                    </Notice>
                 )}
 
                 {entitlement.allowed && entitlement.expired && (
-                    <div
-                        className="border-warning bg-warning-subtle rounded-xl border p-4 text-sm"
-                        role="status"
-                    >
+                    <Notice tone="warning" role="status">
                         {t('website.index.entitlement_expired')}
-                    </div>
+                    </Notice>
                 )}
 
                 {entitlement.allowed && !entitlement.expired && atLimit && (
-                    <div
-                        className="border-warning bg-warning-subtle rounded-xl border p-4 text-sm"
-                        role="status"
-                    >
+                    <Notice tone="warning" role="status">
                         {t('website.index.limit_reached', {
                             limit: count(entitlement.limit ?? 0),
                         })}
-                    </div>
+                    </Notice>
                 )}
 
                 {!hasAnything && (

@@ -3,6 +3,7 @@ import { Copy, Eye, Pencil, Plus, Power, Star } from 'lucide-react';
 import { useState } from 'react';
 import InputError from '@/components/input-error';
 import NativeSelect from '@/components/forms/native-select';
+import Notice from '@/components/notice';
 import PageContainer from '@/components/page-container';
 import PageHeader from '@/components/page-header';
 import EmptyState from '@/components/states/empty-state';
@@ -89,24 +90,22 @@ export default function KycBatchTemplates({
                 />
 
                 {uncovered.length > 0 && (
-                    <section
+                    <Notice
+                        tone="warning"
                         role="status"
-                        className="bg-warning-subtle border-warning/30 space-y-1 rounded-lg border p-4"
+                        title={t('kyc.builder.uncovered_title')}
                     >
-                        <p className="text-sm font-semibold">
-                            {t('kyc.builder.uncovered_title')}
-                        </p>
-                        <ul className="list-disc space-y-0.5 pl-5 text-sm">
+                        <ul className="list-disc space-y-0.5 pl-5">
                             {uncovered.map((audience) => (
                                 <li key={audience}>
                                     {t(`kyc.builder.uncovered_${audience}`)}
                                 </li>
                             ))}
                         </ul>
-                        <p className="text-muted-foreground text-xs">
+                        <p className="text-xs">
                             {t('kyc.builder.uncovered_help')}
                         </p>
-                    </section>
+                    </Notice>
                 )}
 
                 {batches.length === 0 ? (
