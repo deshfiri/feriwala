@@ -709,6 +709,28 @@ describe('a manual order after it is placed', function () {
         expect($order->refresh()->items()->sole()->unit_price->toDecimal())->toBe($line->unit_price->toDecimal());
     });
 
+    it('keeps the name, mobile number and address filled in when the Partner edits the order', function () {
+        $this->actingAs($this->partner)->post(route('store-orders.store'), partnerOrderTestBody())->assertSessionHasNoErrors();
+        $order = partnerOrderTestOrders()->sole();
+
+        $this->actingAs($this->partner)->postJson(route('store-orders.lines.preview', $order->public_id), [
+            'customer' => ['name' => ''],
+            'base_revision' => 0,
+            'idempotency_key' => (string) Str::uuid(),
+        ])->assertOk()
+            ->assertJsonPath('data.ok', false)
+            ->assertJsonPath('data.refusal', 'name_required');
+
+        $this->actingAs($this->partner)->post(route('store-orders.lines', $order->public_id), [
+            'customer' => ['mobile' => ''],
+            'reason' => 'Removing the phone number.',
+            'base_revision' => 0,
+            'idempotency_key' => (string) Str::uuid(),
+        ])->assertSessionHasErrors('customer.mobile');
+
+        expect($order->refresh()->revisions()->count())->toBe(0);
+    });
+
     it('never lets the Partner change products after processing', function () {
         $this->actingAs($this->partner)->post(route('store-orders.store'), partnerOrderTestBody())->assertSessionHasNoErrors();
         $order = partnerOrderTestOrders()->sole();

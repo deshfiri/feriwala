@@ -108,6 +108,23 @@ describe('editing an order', function () {
             ->and($order->revisions()->count())->toBe(0);
     });
 
+    it('never lets the name, mobile number or address be left empty', function (array $change, string $field) {
+        $order = partnerEditOrder($this->account);
+        $before = $order->customer;
+
+        $this->actingAs($this->owner)
+            ->post(route('store-orders.details', $order->public_id), partnerEditPayload($order, $change))
+            ->assertSessionHasErrors($field);
+
+        expect($order->refresh()->customer)->toEqual($before)
+            ->and($order->revision_number)->toBe(0);
+    })->with([
+        'the customer\'s name' => [['customer' => ['contact_name' => '', 'business_name' => '  ']], 'customer.contact_name'],
+        'the mobile number' => [['customer' => ['mobile' => '']], 'customer.mobile'],
+        'the address' => [['shipping_address' => ['line_1' => ' ']], 'shipping_address.line_1'],
+        'the recipient\'s mobile' => [['shipping_address' => ['contact_mobile' => '']], 'shipping_address.contact_mobile'],
+    ]);
+
     it('needs a reason', function () {
         $order = partnerEditOrder($this->account);
 

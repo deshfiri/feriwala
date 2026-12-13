@@ -146,6 +146,21 @@ function amendOrderApply(Order $order, OrderAmendment $request, ?User $actor = n
     return app(AmendOrder::class)->handle($actor ?? test()->staff, $order->refresh(), $request);
 }
 
+describe('what an order must keep', function () {
+    it('refuses a staff edit that leaves the name, mobile number or address empty', function (array $extra, string $field) {
+        $order = amendOrderPlace(2);
+
+        expect(fn () => amendOrderApply($order, amendOrderRequest($order, null, $extra)))
+            ->toThrow(fn (OrderRevisionRefused $refused) => expect($refused->field)->toBe($field));
+
+        expect($order->refresh()->revision_number)->toBe(0);
+    })->with([
+        'the name' => [['customer' => ['name' => '']], 'customer.name'],
+        'the mobile number' => [['customer' => ['mobile' => ' ']], 'customer.mobile'],
+        'the address' => [['shipping_address' => ['line1' => '']], 'shipping_address.line1'],
+    ]);
+});
+
 describe('lines and stock', function () {
     it('changes a quantity by superseding the line, moving its stock and the unpaid payment with it', function () {
         $order = amendOrderPlace(2);

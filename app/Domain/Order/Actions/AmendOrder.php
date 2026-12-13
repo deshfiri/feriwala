@@ -296,6 +296,7 @@ class AmendOrder
 
         $after = RevisableOrderState::with($before, $changes);
         $changed = RevisableOrderState::changedColumns($before, $after);
+        $this->details->assertRequiredKept($after, $changed);
         $noteBefore = $locked->customer_note;
         $noteAfter = $details->noteGiven ? $this->details->clean($details->customerNote) : $noteBefore;
         $noteChanged = $noteAfter !== $noteBefore;

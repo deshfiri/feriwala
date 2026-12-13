@@ -183,6 +183,39 @@ const changedFields = (before: Fields | null, after: Fields | null): Fields =>
         ),
     );
 
+/**
+ * What an order must keep filled in, as the server holds it
+ * (ReviseOrderDetails::REQUIRED): each group is met by any one of its fields,
+ * and a group the order never had is not asked for.
+ */
+const REQUIRED = {
+    customer: [
+        ['name', 'contact_name', 'business_name'],
+        ['mobile', 'phone'],
+    ],
+    address: [
+        ['line1', 'line_1', 'detailed_address'],
+        ['name', 'contact_name'],
+        ['mobile', 'contact_mobile', 'phone'],
+    ],
+};
+
+/** The first field left empty from a group that must stay filled, or null. */
+const emptiedField = (values: Fields, groups: string[][]): string | null => {
+    for (const group of groups) {
+        const present = group.filter((field) => field in values);
+
+        if (
+            present.length > 0 &&
+            present.every((field) => (values[field] ?? '').trim() === '')
+        ) {
+            return present[0];
+        }
+    }
+
+    return null;
+};
+
 const searchUrlFor = (base: string) => (term: string) =>
     `${base}${base.includes('?') ? '&' : '?'}search=${encodeURIComponent(term)}`;
 
@@ -417,6 +450,15 @@ export default function OrderEditorDialog({
 
     const dirty = Object.keys(payload).length > 2;
 
+    // Name, mobile and address stay filled in; the server refuses them empty too.
+    const emptiedCustomer = changes.customer
+        ? emptiedField(customer, REQUIRED.customer)
+        : null;
+    const emptiedAddress = changes.address
+        ? emptiedField(shipping, REQUIRED.address)
+        : null;
+    const requiredMissing = emptiedCustomer !== null || emptiedAddress !== null;
+
     // Ask the server what saving would do, a moment after the last change.
     useEffect(() => {
         if (!open || !dirty || urls.preview === null) {
@@ -579,7 +621,14 @@ export default function OrderEditorDialog({
                 aria-invalid={errors[`customer.${field}`] ? true : undefined}
                 autoComplete="off"
             />
-            <InputError message={errors[`customer.${field}`]} />
+            <InputError
+                message={
+                    errors[`customer.${field}`] ??
+                    (emptiedCustomer === field
+                        ? t('orders.revision.refused.name_required')
+                        : undefined)
+                }
+            />
         </div>
     );
 
@@ -587,16 +636,16 @@ export default function OrderEditorDialog({
         {
             key: 'customer',
             label: t('orders.amend.tabs.customer'),
-            hasError: Object.keys(errors).some((key) =>
-                key.startsWith('customer'),
-            ),
+            hasError:
+                emptiedCustomer !== null ||
+                Object.keys(errors).some((key) => key.startsWith('customer')),
         },
         {
             key: 'address',
             label: t('orders.amend.tabs.address'),
-            hasError: Object.keys(errors).some((key) =>
-                key.includes('address'),
-            ),
+            hasError:
+                emptiedAddress !== null ||
+                Object.keys(errors).some((key) => key.includes('address')),
         },
         ...(amend !== null
             ? ([
@@ -690,7 +739,15 @@ export default function OrderEditorDialog({
                                                 !can.edit_customer ||
                                                 form.processing
                                             }
-                                            error={errors['customer.mobile']}
+                                            error={
+                                                errors['customer.mobile'] ??
+                                                (emptiedCustomer === 'mobile' ||
+                                                emptiedCustomer === 'phone'
+                                                    ? t(
+                                                          'orders.revision.refused.mobile_required',
+                                                      )
+                                                    : undefined)
+                                            }
                                             onChange={(value) =>
                                                 setCustomer({
                                                     ...customer,
@@ -1122,10 +1179,21 @@ export default function OrderEditorDialog({
                                 )}
                             </div>
                             <div className="flex flex-col-reverse gap-2 sm:flex-row sm:items-center sm:justify-end">
-                                {dirty && reasonShort && (
-                                    <p className="text-muted-foreground text-xs sm:me-auto">
-                                        {t('orders.amend.reason_needed')}
+                                {requiredMissing ? (
+                                    <p
+                                        className="text-danger text-xs sm:me-auto"
+                                        role="alert"
+                                        data-test="required-missing"
+                                    >
+                                        {t('orders.amend.required_missing')}
                                     </p>
+                                ) : (
+                                    dirty &&
+                                    reasonShort && (
+                                        <p className="text-muted-foreground text-xs sm:me-auto">
+                                            {t('orders.amend.reason_needed')}
+                                        </p>
+                                    )
                                 )}
                                 <Button
                                     type="button"
@@ -1142,6 +1210,7 @@ export default function OrderEditorDialog({
                                         form.processing ||
                                         !dirty ||
                                         reasonShort ||
+                                        requiredMissing ||
                                         (preview !== null && !preview.ok)
                                     }
                                 >

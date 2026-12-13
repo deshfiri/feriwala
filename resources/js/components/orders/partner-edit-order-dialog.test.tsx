@@ -276,6 +276,37 @@ describe("the business's Edit order", () => {
         expect(transformed).not.toHaveProperty('delivery');
     });
 
+    it('never saves with the name or mobile number left empty', () => {
+        render(<PartnerEditOrderDialog editor={editor()} reference="ORD-1" />);
+        fireEvent.click(
+            screen.getByRole('button', { name: 'orders.amend.open' }),
+        );
+        fireEvent.change(screen.getByLabelText('orders.revision.fields.name'), {
+            target: { value: '  ' },
+        });
+        writeReason('Customer wants the name removed.');
+
+        expect(
+            screen.getByText('orders.amend.required_missing'),
+        ).toBeInTheDocument();
+        expect(
+            screen.getByText('orders.revision.refused.name_required'),
+        ).toBeInTheDocument();
+        expect(
+            (
+                screen.getByRole('button', {
+                    name: 'orders.amend.save',
+                }) as HTMLButtonElement
+            ).disabled,
+        ).toBe(true);
+
+        fireEvent.change(screen.getByLabelText('orders.revision.fields.name'), {
+            target: { value: 'Khalid W.' },
+        });
+
+        expect(screen.queryByText('orders.amend.required_missing')).toBeNull();
+    });
+
     it('saves only who and where on an order whose products stay as they are', () => {
         render(
             <PartnerEditOrderDialog editor={editor(false)} reference="ORD-1" />,

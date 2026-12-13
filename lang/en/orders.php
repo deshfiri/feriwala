@@ -1162,6 +1162,9 @@ return [
             'refund_open' => 'A refund is already open on this payment. Finish it before changing the total again.',
             'payment_in_progress' => 'The customer is paying online right now. Wait for the payment to finish or expire.',
             'confirmation_required' => 'Confirm your password (and have two-factor turned on) to change what this order costs.',
+            'name_required' => 'The customer\'s name is required and can\'t be left empty.',
+            'mobile_required' => 'The mobile number is required and can\'t be left empty.',
+            'address_required' => 'The delivery address is required and can\'t be left empty.',
             'account_window_closed' => 'This order has reached processing, so it can no longer be changed or cancelled here. Contact Banij support if something is wrong.',
             'account_prices_staff_only' => 'Prices, the discount and the delivery charge are changed by Banij staff. Change the products and quantities only.',
             'account_lines_cod_only' => 'Products can be changed here on a cash-on-delivery storefront order only. Contact Banij support for an order paid online.',
@@ -1263,6 +1266,7 @@ return [
         'delivery_fixed' => 'Follows Banij\'s delivery rates for the area.',
         'restore' => 'Keep :product',
         'quantity_of' => 'Quantity of :product',
+        'required_missing' => 'Name, mobile number and delivery address are required. Fill them in to save.',
         'reason_needed' => 'Give a reason (at least 10 characters) to save.',
         'changes' => [
             'title' => 'You changed',
