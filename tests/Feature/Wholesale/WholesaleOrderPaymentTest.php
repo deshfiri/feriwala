@@ -1409,6 +1409,48 @@ describe('the business cancelling a paid order before processing (D34, amended 2
             ->and($this->stock->processing)->toBe(0);
     });
 
+    it('offers Cancel in the order sidebar while paid, never once Banij starts processing it', function () {
+        $order = wholesaleOrderPlaced();
+        wholesaleOrderNotify($order)->assertOk();
+
+        $this->getJson(route('orders.quick-view', ['kind' => 'wholesale', 'order' => $order->public_id]))
+            ->assertOk()
+            ->assertJsonPath('data.cancel_url', route('wholesale.orders.cancellation.store', $order->public_id))
+            ->assertJsonPath('data.cancel_help', __('orders.wholesale_cancel.help', ['amount' => $order->refresh()->total->format()]));
+
+        $order->refresh()->forceFill(['status' => OrderStatus::Processing])->saveQuietly();
+
+        $this->getJson(route('orders.quick-view', ['kind' => 'wholesale', 'order' => $order->public_id]))
+            ->assertOk()
+            ->assertJsonPath('data.cancel_url', null);
+    });
+
+    it('lets staff cancel a paid wholesale order from the admin page, refunding the wallet the same way', function () {
+        $wallet = wholesaleOrderWalletFunded('0.00', '0.00');
+        $order = wholesaleOrderPlaced();
+        wholesaleOrderNotify($order)->assertOk();
+        $staff = testPlatformStaff(PlatformRole::SuperAdmin);
+
+        $this->actingAs($staff)->get(route('admin.orders.show', $order->public_id))
+            ->assertInertia(fn (Assert $page) => $page
+                ->where('can.cancel', true)
+                ->where('can.cancel_refund.amount', '20000.00'));
+
+        $this->actingAs($staff)
+            ->post(route('admin.orders.cancellation.store', $order->public_id), ['reason' => 'Stock problem at the warehouse.'])
+            ->assertSessionHasNoErrors();
+
+        expect($order->refresh()->status)->toBe(OrderStatus::Refunded)
+            ->and($order->payment->status)->toBe(PaymentStatus::Refunded)
+            ->and($wallet->refresh()->total->toDecimal())->toBe('20000.00');
+
+        // The business reads what happened in words, not as Banij's own keys.
+        $this->actingAs($this->karim->owner)->get(route('wholesale.orders.show', $order->public_id))
+            ->assertInertia(fn (Assert $page) => $page
+                ->where('order.timeline', fn ($timeline) => collect($timeline)->pluck('note')->contains(__('orders.wholesale_cancel.note_refunded'))
+                    && ! collect($timeline)->pluck('note')->contains('orders.wholesale_cancel.note_refunded')));
+    });
+
     it('credits an order paid online to the wallet as withdrawable money', function () {
         $wallet = wholesaleOrderWalletFunded('0.00', '0.00');
         $order = wholesaleOrderPlaced();

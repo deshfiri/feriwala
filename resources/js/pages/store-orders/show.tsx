@@ -128,7 +128,7 @@ type Props = {
  * ordered, and — for staff — the single next action and the way to cancel.
  *
  * The Partner sees all of it, edits it from one Edit order dialog before it is
- * processed, and can cancel it until it is packed (D34, amended 2026-12-13).
+ * processed, and can cancel it while it is confirmed, never once it is processing.
  * Neither side ever picks a status from a list.
  */
 export default function StoreOrderShow({

@@ -241,6 +241,8 @@ type Props = {
     order: AdminOrderDetail;
     can: {
         cancel: boolean;
+        /** Cancelling a paid wholesale order refunds this much to the business's wallet. */
+        cancel_refund?: Money | null;
         manage_shipments: boolean;
         record_cod_collection: boolean;
     };
@@ -1081,7 +1083,15 @@ export default function AdminOrder({
                                 })}
                             </DialogTitle>
                             <DialogDescription>
-                                {t('orders.admin.cancel_description')}
+                                {can.cancel_refund
+                                    ? t(
+                                          'orders.admin.cancel_refund_description',
+                                          {
+                                              amount: can.cancel_refund
+                                                  .formatted,
+                                          },
+                                      )
+                                    : t('orders.admin.cancel_description')}
                             </DialogDescription>
                         </DialogHeader>
 

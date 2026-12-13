@@ -595,6 +595,8 @@ return [
         'reason' => 'Reason',
         'reason_help' => 'At least 10 characters. Kept on the order for staff and in the audit log.',
         'cancelled' => 'Order :reference cancelled. Its stock was released.',
+        'cancel_refund_description' => 'The order is cancelled, its stock goes back on sale, and :amount is refunded to the business\'s wallet straight away. It shows on their statement.',
+        'cancelled_refunded' => 'Order :reference cancelled. :amount is back in the business\'s wallet.',
         'allocated' => 'Line allocated.',
         'commitment_updated' => 'Fulfilment commitment updated.',
         'lifecycle_updated' => 'Order status updated.',
