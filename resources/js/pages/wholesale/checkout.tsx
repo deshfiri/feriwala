@@ -1,19 +1,11 @@
-import { Form, Head, Link } from '@inertiajs/react';
-import {
-    ArrowLeft,
-    Check,
-    CreditCard,
-    MapPin,
-    Plus,
-    Wallet,
-} from 'lucide-react';
+import { Form, Head, Link, router } from '@inertiajs/react';
+import { ArrowLeft, Check, MapPin, Plus } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import AddressController from '@/actions/App/Http/Controllers/Erp/AddressController';
 import WholesaleCheckoutController from '@/actions/App/Http/Controllers/Erp/WholesaleCheckoutController';
 import AddressDialog from '@/components/address-book/address-dialog';
 import WholesaleOrderController from '@/actions/App/Http/Controllers/Erp/WholesaleOrderController';
 import ConfirmButton from '@/components/confirm/confirm-button';
-import NativeSelect from '@/components/forms/native-select';
 import Textarea from '@/components/forms/textarea';
 import InputError from '@/components/input-error';
 import LineThumb from '@/components/line-thumb';
@@ -24,7 +16,6 @@ import PageHeader from '@/components/page-header';
 import SectionCard from '@/components/section-card';
 import StatusPill from '@/components/status-pill';
 import { Button } from '@/components/ui/button';
-import { Label } from '@/components/ui/label';
 import { Spinner } from '@/components/ui/spinner';
 import { useTranslation } from '@/hooks/use-translation';
 import { isPositive } from '@/lib/money';
@@ -69,8 +60,6 @@ export default function WholesaleCheckout({ checkout }: Props) {
                     title={t('wholesale.checkout.title')}
                     description={t('wholesale.checkout.description')}
                 />
-
-                <CheckoutSteps checkout={checkout} />
 
                 <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_24rem]">
                     <div className="min-w-0 space-y-6">
@@ -121,6 +110,20 @@ export default function WholesaleCheckout({ checkout }: Props) {
                         </SectionCard>
 
                         <AddressPicker checkout={checkout} />
+
+                        {/* Sent with Place order: the field belongs to its form by id. */}
+                        {!checkout.pending_order && (
+                            <SectionCard title={t('orders.pay.note')}>
+                                <Textarea
+                                    id="order-note"
+                                    name="customer_note"
+                                    form={PLACE_ORDER_FORM}
+                                    rows={3}
+                                    maxLength={1000}
+                                    aria-label={t('orders.pay.note')}
+                                />
+                            </SectionCard>
+                        )}
 
                         {/* A code kept on the cart from before: shown so it can be taken off. */}
                         {coupon && (
@@ -279,69 +282,9 @@ export default function WholesaleCheckout({ checkout }: Props) {
     );
 }
 
-/**
- * Address → Pay, read from what the server already says: an address is chosen
- * when the checkout is ready, and payment — which places the order — is the
- * step left.
- */
-function CheckoutSteps({ checkout }: { checkout: CheckoutSummary }) {
-    const { t } = useTranslation();
-    const steps = [
-        { key: 'address', done: checkout.ready_to_confirm },
-        { key: 'pay', done: false },
-    ];
-    const current = steps.findIndex((step) => !step.done);
+/** The Place order form, which the note in the left column belongs to. */
+const PLACE_ORDER_FORM = 'wholesale-place-order';
 
-    return (
-        <ol
-            aria-label={t('wholesale.checkout.steps.label')}
-            className="grid grid-cols-2 gap-2"
-        >
-            {steps.map((step, position) => (
-                <li
-                    key={step.key}
-                    aria-current={position === current ? 'step' : undefined}
-                    className="flex flex-col gap-2"
-                >
-                    <span
-                        className={cn(
-                            'h-1 rounded-full',
-                            step.done
-                                ? 'bg-brand'
-                                : position === current
-                                  ? 'bg-brand/35'
-                                  : 'bg-border',
-                        )}
-                    />
-                    <span className="flex items-center gap-1.5 text-sm font-medium">
-                        {step.done ? (
-                            <Check
-                                className="text-brand size-4"
-                                aria-hidden="true"
-                            />
-                        ) : (
-                            <span
-                                aria-hidden="true"
-                                className="text-muted-foreground text-xs tabular-nums"
-                            >
-                                {position + 1}
-                            </span>
-                        )}
-                        <span
-                            className={
-                                step.done || position === current
-                                    ? 'text-foreground'
-                                    : 'text-muted-foreground'
-                            }
-                        >
-                            {t(`wholesale.checkout.steps.${step.key}`)}
-                        </span>
-                    </span>
-                </li>
-            ))}
-        </ol>
-    );
-}
 /**
  * Choose how to pay and place the order in one step (P4-8, P4-9, amended
  * 2026-12-13): online goes straight to the payment page, the wallet takes the
@@ -376,6 +319,7 @@ function PlaceOrderPanel({ checkout }: { checkout: CheckoutSummary }) {
         >
             <Form
                 {...WholesaleOrderController.store.form()}
+                id={PLACE_ORDER_FORM}
                 className="space-y-4"
             >
                 {({ errors, processing }) => (
@@ -407,45 +351,6 @@ function PlaceOrderPanel({ checkout }: { checkout: CheckoutSummary }) {
                             )}
                         </fieldset>
 
-                        <div className="grid gap-1.5">
-                            <Label htmlFor="order-note">
-                                {t('orders.pay.note')}
-                            </Label>
-                            <Textarea
-                                id="order-note"
-                                name="customer_note"
-                                rows={3}
-                                maxLength={1000}
-                            />
-                            <InputError message={errors.customer_note} />
-                        </div>
-
-                        <div className="grid gap-1.5">
-                            <Label htmlFor="order-resale-channel">
-                                {t('orders.resale.label')}
-                            </Label>
-                            <NativeSelect
-                                id="order-resale-channel"
-                                name="intended_resale_channel"
-                                defaultValue=""
-                            >
-                                <option value="">
-                                    {t('orders.resale.none')}
-                                </option>
-                                {checkout.resale_channels.map((channel) => (
-                                    <option key={channel} value={channel}>
-                                        {t(`orders.resale.channels.${channel}`)}
-                                    </option>
-                                ))}
-                            </NativeSelect>
-                            <p className="text-muted-foreground text-xs">
-                                {t('orders.resale.help')}
-                            </p>
-                            <InputError
-                                message={errors.intended_resale_channel}
-                            />
-                        </div>
-
                         <InputError
                             message={
                                 errors.payment_method ??
@@ -456,12 +361,14 @@ function PlaceOrderPanel({ checkout }: { checkout: CheckoutSummary }) {
                                 errors.order ??
                                 errors.cart ??
                                 errors.addresses ??
-                                errors.wallet
+                                errors.wallet ??
+                                errors.customer_note
                             }
                         />
 
                         <Button
                             type="submit"
+                            size="lg"
                             className="w-full"
                             disabled={
                                 processing ||
@@ -469,17 +376,9 @@ function PlaceOrderPanel({ checkout }: { checkout: CheckoutSummary }) {
                                 !checkout.ready_to_confirm
                             }
                             data-test="place-order"
+                            data-tall
                         >
-                            {processing ? (
-                                <Spinner />
-                            ) : byWallet ? (
-                                <Wallet className="size-4" aria-hidden="true" />
-                            ) : (
-                                <CreditCard
-                                    className="size-4"
-                                    aria-hidden="true"
-                                />
-                            )}
+                            {processing && <Spinner />}
                             {processing
                                 ? t('orders.pay.submitting')
                                 : byWallet
@@ -579,16 +478,44 @@ function AddressPicker({ checkout }: { checkout: CheckoutSummary }) {
             '',
     );
 
-    // An address just added from here comes back in the book: choose it.
+    const [applying, setApplying] = useState(false);
+    const [error, setError] = useState<string | undefined>(undefined);
+
+    // Choosing an address puts it in use at once; there is no separate button.
+    const apply = (id: string) => {
+        setChosen(id);
+        setError(undefined);
+
+        if (id === checkout.selected_address_id) {
+            return;
+        }
+
+        router.put(
+            WholesaleCheckoutController.useAddress.url(),
+            { address: id },
+            {
+                preserveScroll: true,
+                onStart: () => setApplying(true),
+                onFinish: () => setApplying(false),
+                onError: (errors) => {
+                    setError(errors.address);
+                    setChosen(checkout.selected_address_id ?? '');
+                },
+            },
+        );
+    };
+
+    // An address just added from here comes back in the book: put it in use.
     useEffect(() => {
         const fresh = book.find((entry) => !known.current.has(entry.id));
         book.forEach((entry) => known.current.add(entry.id));
 
         if (fresh) {
-            setChosen(fresh.id);
             setJustAdded(fresh.id);
             setMode('saved');
+            apply(fresh.id);
         }
+        // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [book]);
 
     const choices = [
@@ -673,12 +600,8 @@ function AddressPicker({ checkout }: { checkout: CheckoutSummary }) {
                         {t('wholesale.checkout.address.none_saved')}
                     </p>
                 ) : (
-                    <Form
-                        {...WholesaleCheckoutController.useAddress.form()}
-                        options={{ preserveScroll: true }}
-                        className="space-y-4"
-                    >
-                        {({ errors, processing }) => (
+                    <div className="space-y-4">
+                        {(() => (
                             <>
                                 {justAdded && (
                                     <Notice
@@ -716,8 +639,9 @@ function AddressPicker({ checkout }: { checkout: CheckoutSummary }) {
                                                     name="address"
                                                     value={entry.id}
                                                     checked={selected}
+                                                    disabled={applying}
                                                     onChange={() =>
-                                                        setChosen(entry.id)
+                                                        apply(entry.id)
                                                     }
                                                     className="sr-only"
                                                 />
@@ -779,29 +703,18 @@ function AddressPicker({ checkout }: { checkout: CheckoutSummary }) {
                                     })}
                                 </fieldset>
 
-                                <InputError message={errors.address} />
-
-                                <Button
-                                    type="submit"
-                                    size="lg"
-                                    className="w-full sm:w-auto"
-                                    disabled={
-                                        processing ||
-                                        chosen === '' ||
-                                        chosen === checkout.selected_address_id
-                                    }
-                                    data-test="use-address"
-                                >
-                                    {processing ? (
+                                <InputError message={error} />
+                                {applying && (
+                                    <p className="text-muted-foreground flex items-center gap-2 text-xs">
                                         <Spinner />
-                                    ) : (
-                                        <MapPin aria-hidden="true" />
-                                    )}
-                                    {t('wholesale.checkout.address.use')}
-                                </Button>
+                                        {t(
+                                            'wholesale.checkout.address.applying',
+                                        )}
+                                    </p>
+                                )}
                             </>
-                        )}
-                    </Form>
+                        ))()}
+                    </div>
                 ))}
 
             {mode === 'new' && (

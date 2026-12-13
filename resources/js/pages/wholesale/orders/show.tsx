@@ -541,7 +541,7 @@ function PaymentCard({ order }: Props) {
 
             <div className="border-border mt-4 border-t pt-4">
                 {order.invoice ? (
-                    <div className="grid gap-2">
+                    <div className="grid grid-cols-2 gap-2">
                         <Button
                             asChild
                             variant="outline"
@@ -549,22 +549,22 @@ function PaymentCard({ order }: Props) {
                         >
                             <Link
                                 href={invoiceShow(order.invoice.id)}
-                                title={t('orders.invoice.view', {
-                                    number: order.invoice.number,
-                                })}
+                                data-test="wholesale-invoice-view"
                             >
                                 <FileText
                                     className="size-4 shrink-0"
                                     aria-hidden="true"
                                 />
                                 <span className="truncate">
-                                    {t('orders.invoice.view', {
-                                        number: order.invoice.number,
-                                    })}
+                                    {t('orders.invoice.view_short')}
                                 </span>
                             </Link>
                         </Button>
-                        <Button asChild variant="outline" className="w-full">
+                        <Button
+                            asChild
+                            variant="outline"
+                            className="w-full min-w-0"
+                        >
                             <a
                                 href={invoicePdf(order.invoice.id).url}
                                 data-test="wholesale-invoice-pdf"

@@ -262,6 +262,26 @@ describe('editing a wholesale order', function () {
             ->and($order->revisions()->sole()->requested_by)->toBe($this->owner->id);
     });
 
+    it('never lets the contact name, mobile number or delivery address be left empty', function (array $change, string $field) {
+        $order = Order::factory()->create(['business_account_id' => $this->account->id, 'status' => OrderStatus::Paid]);
+
+        $this->actingAs($this->owner)
+            ->post(route('wholesale.orders.details', $order->public_id), [
+                ...$change,
+                'reason' => 'Clearing a detail from the order.',
+                'base_revision' => 0,
+                'idempotency_key' => (string) Str::uuid(),
+            ])
+            ->assertSessionHasErrors($field);
+
+        expect($order->refresh()->revisions()->count())->toBe(0);
+    })->with([
+        'the contact name' => [['shipping_address' => ['contact_name' => '']], 'shipping_address.contact_name'],
+        'the contact mobile' => [['shipping_address' => ['contact_mobile' => ' ']], 'shipping_address.contact_mobile'],
+        'the address' => [['shipping_address' => ['line_1' => '']], 'shipping_address.line_1'],
+        'the customer\'s mobile' => [['customer' => ['mobile' => '']], 'customer.mobile'],
+    ]);
+
     it('refuses once the order has reached processing', function () {
         $order = Order::factory()->create(['business_account_id' => $this->account->id, 'status' => OrderStatus::Processing]);
 

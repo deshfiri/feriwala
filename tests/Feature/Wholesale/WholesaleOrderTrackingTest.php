@@ -105,7 +105,14 @@ it('lists the account\'s own wholesale orders, newest first, and nobody else\'s'
     $newer = trackingOrder($this->karim);
     $theirs = trackingOrder($this->rahim);
 
+    // A member without order access keeps this list; anyone with it opens the Orders page's.
+    $member = User::factory()->staffOf($this->karim, AccountRole::Staff)->create();
+
     $this->actingAs($this->karim->owner)
+        ->get(route('wholesale.orders.index'))
+        ->assertRedirect(route('orders.wholesale'));
+
+    $this->actingAs($member)
         ->get(route('wholesale.orders.index'))
         ->assertOk()
         ->assertInertia(fn (Assert $page) => $page
@@ -246,14 +253,14 @@ it('turns platform staff away, since they have no business account', function ()
 
 it('opens the orders door once the account has an order, and keeps the orders readable without wholesale', function () {
     $this->actingAs($this->karim->owner)
-        ->get(route('wholesale.orders.index'))
+        ->followingRedirects()->get(route('wholesale.orders.index'))
         ->assertInertia(fn (Assert $page) => $page->where('account.hasWholesaleOrders', false)->has('orders.data', 0));
 
     trackingOrder($this->karim);
 
     // The account's package includes no wholesale at all, and the order is still theirs to follow.
     $this->actingAs($this->karim->owner)
-        ->get(route('wholesale.orders.index'))
+        ->followingRedirects()->get(route('wholesale.orders.index'))
         ->assertOk()
         ->assertInertia(fn (Assert $page) => $page
             ->where('account.allowsWholesale', false)

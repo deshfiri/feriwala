@@ -348,10 +348,9 @@ describe('an order paid on delivery (§6.2, P6-10)', function () {
                 ->where('orders.data.0.id', $this->codOrder->public_id)
                 ->where('orders.data.0.payment_state', 'paid'));
 
+        // The older Storefront Orders address opens the Orders page's own list, filter kept.
         $this->actingAs($owner)->get(route('store-orders.index', ['payment' => 'paid']))
-            ->assertInertia(fn (Assert $page) => $page
-                ->has('orders.data', 1)
-                ->where('orders.data.0.payment', 'paid'));
+            ->assertRedirect(route('orders.storefront', ['payment' => 'paid']));
 
         // The online order that was never paid still reads as awaiting.
         $this->actingAs($owner)->get(route('websites.orders.show', [$this->website->public_id, $this->order->public_id]))

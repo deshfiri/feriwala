@@ -66,7 +66,7 @@ return [
             'pay' => 'Pay',
         ],
         'title' => 'Wholesale checkout',
-        'description' => 'Review your order. Every figure is worked out again by Banij each time this page opens.',
+        'description' => 'Check your order, choose the address and pay.',
         'back_to_cart' => 'Back to cart',
         'cart_not_ready' => 'Your cart needs attention before checkout.',
         'items' => 'Order items',
@@ -94,7 +94,7 @@ return [
         ],
 
         'place' => [
-            'help' => 'Choose how to pay. Online takes you straight to the payment page; the wallet takes the total and places your order at once. Banij checks every figure again first.',
+            'help' => 'Pay online or from your wallet.',
             'online' => 'Pay :total online',
             'wallet' => 'Pay :total from wallet and place order',
             'needs_address' => 'Add the billing and delivery address to place the order.',
@@ -115,6 +115,7 @@ return [
         ],
 
         'address' => [
+            'applying' => 'Putting this address in use…',
             'billing' => 'Billing address',
             'shipping' => 'Shipping address',
             'none_billing' => 'Add the address this order is billed to.',

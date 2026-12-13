@@ -1275,6 +1275,7 @@ return [
     'invoice' => [
         'download' => 'Download PDF',
         'view' => 'View invoice :number',
+        'view_short' => 'View invoice',
         'none' => 'The invoice is issued once your payment is confirmed.',
         'computer_generated' => 'This is a computer-generated invoice. No signature is required.',
         'ship_to' => 'Ship to',
