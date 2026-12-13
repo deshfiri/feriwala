@@ -41,7 +41,7 @@ return [
     'payment_apart' => 'পেমেন্ট অর্ডারের ধাপ থেকে আলাদাভাবে দেখানো হয়।',
     'no_payment' => 'পেমেন্ট নেই',
     'delivery' => 'কুরিয়ার ও ডেলিভারি',
-    'courier' => 'কুরিয়ার',
+    'courier_label' => 'কুরিয়ার',
     'fulfilment' => 'ফুলফিলমেন্ট',
     'delivery_status' => 'ডেলিভারি',
     'cancellation' => 'বাতিলকরণ',

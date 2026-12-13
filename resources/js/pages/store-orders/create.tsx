@@ -597,9 +597,11 @@ export default function NewStoreOrder({
                                     </p>
                                 )}
 
-                                <p className="text-muted-foreground text-xs font-medium tracking-wide uppercase">
+                                <div className="text-muted-foreground flex items-center gap-3 text-sm">
+                                    <span className="bg-border h-px flex-1" />
                                     {t('store_orders.create.customer_or_new')}
-                                </p>
+                                    <span className="bg-border h-px flex-1" />
+                                </div>
                                 <div className="grid gap-4 sm:grid-cols-2">
                                     {field(
                                         'customer_name',

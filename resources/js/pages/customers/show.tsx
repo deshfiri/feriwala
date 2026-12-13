@@ -32,7 +32,13 @@ export default function CustomerShow({ customer }: Props) {
                     back={{ href: index(), label: t('orders.customers.back') }}
                 />
 
-                <StatCardGrid>
+                <StatCardGrid
+                    className={
+                        customer.total_spent
+                            ? 'lg:grid-cols-3 xl:grid-cols-5'
+                            : undefined
+                    }
+                >
                     <StatCard
                         size="compact"
                         label={t('orders.customers.stats.total')}
@@ -46,6 +52,7 @@ export default function CustomerShow({ customer }: Props) {
                                 <MoneyAmount
                                     amount={customer.total_spent}
                                     direction="neutral"
+                                    className="text-lg"
                                 />
                             }
                         />

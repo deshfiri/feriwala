@@ -41,7 +41,7 @@ return [
     'payment_apart' => 'Payment is tracked separately from the order steps.',
     'no_payment' => 'No payment',
     'delivery' => 'Courier and delivery',
-    'courier' => 'Courier',
+    'courier_label' => 'Courier',
     'fulfilment' => 'Fulfilment',
     'delivery_status' => 'Delivery',
     'cancellation' => 'Cancellation',

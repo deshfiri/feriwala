@@ -541,16 +541,27 @@ function PaymentCard({ order }: Props) {
 
             <div className="border-border mt-4 border-t pt-4">
                 {order.invoice ? (
-                    <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-1 xl:grid-cols-2">
-                        <Button asChild variant="outline" className="w-full">
-                            <Link href={invoiceShow(order.invoice.id)}>
-                                <FileText
-                                    className="size-4"
-                                    aria-hidden="true"
-                                />
-                                {t('orders.invoice.view', {
+                    <div className="grid gap-2">
+                        <Button
+                            asChild
+                            variant="outline"
+                            className="w-full min-w-0"
+                        >
+                            <Link
+                                href={invoiceShow(order.invoice.id)}
+                                title={t('orders.invoice.view', {
                                     number: order.invoice.number,
                                 })}
+                            >
+                                <FileText
+                                    className="size-4 shrink-0"
+                                    aria-hidden="true"
+                                />
+                                <span className="truncate">
+                                    {t('orders.invoice.view', {
+                                        number: order.invoice.number,
+                                    })}
+                                </span>
                             </Link>
                         </Button>
                         <Button asChild variant="outline" className="w-full">
@@ -559,10 +570,12 @@ function PaymentCard({ order }: Props) {
                                 data-test="wholesale-invoice-pdf"
                             >
                                 <Download
-                                    className="size-4"
+                                    className="size-4 shrink-0"
                                     aria-hidden="true"
                                 />
-                                {t('orders.invoice.download')}
+                                <span className="truncate">
+                                    {t('orders.invoice.download')}
+                                </span>
                             </a>
                         </Button>
                     </div>

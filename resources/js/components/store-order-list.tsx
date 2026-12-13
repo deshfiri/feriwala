@@ -155,7 +155,7 @@ export default function StoreOrderList({
                     />
                     <StatusPill
                         tone="neutral"
-                        label={`${t('store_orders.courier')}: ${t(`store_orders.axes.${row.courier}`)}`}
+                        label={`${t('store_orders.courier_label')}: ${t(`store_orders.axes.${row.courier}`)}`}
                     />
                 </>
             )}

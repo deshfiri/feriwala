@@ -169,12 +169,6 @@ return [
         'stock' => 'Stock',
     ],
 
-    'invoice' => [
-        'download' => 'Download PDF',
-        'view' => 'View invoice :number',
-        'none' => 'The invoice is issued once your payment is confirmed.',
-    ],
-
     'timeline' => [
         'empty' => 'No updates yet.',
         'title' => 'Order history',
@@ -1279,6 +1273,9 @@ return [
 
     // The printed invoice (one page per order) and the packing-desk scan station.
     'invoice' => [
+        'download' => 'Download PDF',
+        'view' => 'View invoice :number',
+        'none' => 'The invoice is issued once your payment is confirmed.',
         'computer_generated' => 'This is a computer-generated invoice. No signature is required.',
         'ship_to' => 'Ship to',
         'order' => 'Order',

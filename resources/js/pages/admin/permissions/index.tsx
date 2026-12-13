@@ -164,7 +164,7 @@ export default function PermissionsIndex({ permissions, modules, can }: Props) {
             <PageContainer>
                 <PageHeader
                     title={t('access.permissions.title')}
-                    description={t('access.permissions.description')}
+                    description={t('access.permissions.intro')}
                     back={{
                         href: rolesIndex(),
                         label: t('access.roles.title'),
