@@ -1,11 +1,20 @@
 import { Form, Head, Link } from '@inertiajs/react';
-import { ArrowLeft, Check, CreditCard, MapPin, Plus } from 'lucide-react';
+import {
+    ArrowLeft,
+    Check,
+    CreditCard,
+    MapPin,
+    Plus,
+    Wallet,
+} from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import AddressController from '@/actions/App/Http/Controllers/Erp/AddressController';
 import WholesaleCheckoutController from '@/actions/App/Http/Controllers/Erp/WholesaleCheckoutController';
 import AddressDialog from '@/components/address-book/address-dialog';
 import WholesaleOrderController from '@/actions/App/Http/Controllers/Erp/WholesaleOrderController';
 import ConfirmButton from '@/components/confirm/confirm-button';
+import NativeSelect from '@/components/forms/native-select';
+import Textarea from '@/components/forms/textarea';
 import InputError from '@/components/input-error';
 import LineThumb from '@/components/line-thumb';
 import MoneyAmount from '@/components/money-amount';
@@ -260,12 +269,9 @@ export default function WholesaleCheckout({ checkout }: Props) {
                             />
                         )}
 
-                        <ConfirmationPanel checkout={checkout} />
-
-                        {checkout.confirmation?.status === 'confirmed' &&
-                            !checkout.pending_order && (
-                                <PayPanel checkout={checkout} />
-                            )}
+                        {!checkout.pending_order && (
+                            <PlaceOrderPanel checkout={checkout} />
+                        )}
                     </div>
                 </div>
             </PageContainer>
@@ -274,16 +280,14 @@ export default function WholesaleCheckout({ checkout }: Props) {
 }
 
 /**
- * Address → Confirm → Pay, read from what the server already says: an address
- * is chosen when the checkout is ready to confirm, confirmed when a standing
- * confirmation exists, and payment is the step left.
+ * Address → Pay, read from what the server already says: an address is chosen
+ * when the checkout is ready, and payment — which places the order — is the
+ * step left.
  */
 function CheckoutSteps({ checkout }: { checkout: CheckoutSummary }) {
     const { t } = useTranslation();
-    const confirmed = checkout.confirmation?.status === 'confirmed';
     const steps = [
         { key: 'address', done: checkout.ready_to_confirm },
-        { key: 'confirm', done: confirmed },
         { key: 'pay', done: false },
     ];
     const current = steps.findIndex((step) => !step.done);
@@ -291,7 +295,7 @@ function CheckoutSteps({ checkout }: { checkout: CheckoutSummary }) {
     return (
         <ol
             aria-label={t('wholesale.checkout.steps.label')}
-            className="grid grid-cols-3 gap-2"
+            className="grid grid-cols-2 gap-2"
         >
             {steps.map((step, position) => (
                 <li
@@ -339,17 +343,19 @@ function CheckoutSteps({ checkout }: { checkout: CheckoutSummary }) {
     );
 }
 /**
- * Payment method and checkout confirmation (P4-8).
+ * Choose how to pay and place the order in one step (P4-8, P4-9, amended
+ * 2026-12-13): online goes straight to the payment page, the wallet takes the
+ * total and the order is placed at once.
  *
- * Sends the chosen method and the fingerprint of the summary on this page, never
- * a figure. If the order has changed since, the server refuses and the page shows
- * the new summary to confirm instead.
+ * Sends the method and the fingerprint of the summary on this page, never a
+ * figure. The server confirms that summary and places the order in the same
+ * request; if anything changed since the page opened, it refuses and says why
+ * here, and the page shows the new summary.
  */
-function ConfirmationPanel({ checkout }: { checkout: CheckoutSummary }) {
-    const { t, locale } = useTranslation();
-    const confirmation = checkout.confirmation;
+function PlaceOrderPanel({ checkout }: { checkout: CheckoutSummary }) {
+    const { t } = useTranslation();
     const methods = checkout.payment_methods;
-    const previous = confirmation?.payment_method.name;
+    const previous = checkout.confirmation?.payment_method.name;
     const usableMethods = methods.filter(
         (option) => option.sufficient !== false,
     );
@@ -358,75 +364,18 @@ function ConfirmationPanel({ checkout }: { checkout: CheckoutSummary }) {
             ? (previous ?? '')
             : (usableMethods[0]?.name ?? ''),
     );
-
-    if (confirmation?.status === 'confirmed') {
-        return (
-            <SectionCard title={t('wholesale.checkout.confirmation.title')}>
-                <div className="space-y-3">
-                    <StatusPill
-                        tone="success"
-                        label={t('wholesale.checkout.confirmation.confirmed')}
-                    />
-                    <p className="text-sm">
-                        {t('wholesale.checkout.confirmation.confirmed_detail', {
-                            at: new Date(
-                                confirmation.confirmed_at,
-                            ).toLocaleString(locale),
-                            amount: confirmation.total.formatted,
-                            method: confirmation.payment_method.label,
-                        })}
-                    </p>
-                    <Form
-                        {...WholesaleCheckoutController.withdrawConfirmation.form()}
-                        options={{ preserveScroll: true }}
-                    >
-                        {({ processing }) => (
-                            <ConfirmButton
-                                type="submit"
-                                variant="outline"
-                                className="w-full"
-                                disabled={processing}
-                                confirm={{
-                                    confirmLabel: t(
-                                        'wholesale.checkout.confirmation.change',
-                                    ),
-                                }}
-                            >
-                                {processing && <Spinner />}
-                                {t('wholesale.checkout.confirmation.change')}
-                            </ConfirmButton>
-                        )}
-                    </Form>
-                </div>
-            </SectionCard>
-        );
-    }
+    const chosen = methods.find((option) => option.name === method);
+    // The wallet carries a balance; a gateway never does.
+    const byWallet = chosen?.balance !== undefined && chosen?.balance !== null;
+    const total = checkout.total.formatted;
 
     return (
         <SectionCard
-            title={t('wholesale.checkout.confirmation.title')}
-            description={t('wholesale.checkout.confirmation.help')}
+            title={t('orders.pay.title')}
+            description={t('wholesale.checkout.place.help')}
         >
-            {confirmation?.status === 'stale' && (
-                <div
-                    role="status"
-                    className="border-warning bg-warning-subtle mb-4 space-y-2 rounded-lg border p-3 text-sm"
-                >
-                    <StatusPill
-                        tone="warning"
-                        label={t('wholesale.checkout.confirmation.stale')}
-                    />
-                    <p>
-                        {t('wholesale.checkout.confirmation.stale_detail', {
-                            amount: confirmation.total.formatted,
-                        })}
-                    </p>
-                </div>
-            )}
-
             <Form
-                {...WholesaleCheckoutController.confirm.form()}
-                options={{ preserveScroll: true }}
+                {...WholesaleOrderController.store.form()}
                 className="space-y-4"
             >
                 {({ errors, processing }) => (
@@ -458,12 +407,56 @@ function ConfirmationPanel({ checkout }: { checkout: CheckoutSummary }) {
                             )}
                         </fieldset>
 
+                        <div className="grid gap-1.5">
+                            <Label htmlFor="order-note">
+                                {t('orders.pay.note')}
+                            </Label>
+                            <Textarea
+                                id="order-note"
+                                name="customer_note"
+                                rows={3}
+                                maxLength={1000}
+                            />
+                            <InputError message={errors.customer_note} />
+                        </div>
+
+                        <div className="grid gap-1.5">
+                            <Label htmlFor="order-resale-channel">
+                                {t('orders.resale.label')}
+                            </Label>
+                            <NativeSelect
+                                id="order-resale-channel"
+                                name="intended_resale_channel"
+                                defaultValue=""
+                            >
+                                <option value="">
+                                    {t('orders.resale.none')}
+                                </option>
+                                {checkout.resale_channels.map((channel) => (
+                                    <option key={channel} value={channel}>
+                                        {t(`orders.resale.channels.${channel}`)}
+                                    </option>
+                                ))}
+                            </NativeSelect>
+                            <p className="text-muted-foreground text-xs">
+                                {t('orders.resale.help')}
+                            </p>
+                            <InputError
+                                message={errors.intended_resale_channel}
+                            />
+                        </div>
+
                         <InputError
                             message={
                                 errors.payment_method ??
+                                errors.stock ??
                                 errors.fingerprint ??
+                                errors.confirmation ??
+                                errors.coupon ??
+                                errors.order ??
+                                errors.cart ??
                                 errors.addresses ??
-                                errors.cart
+                                errors.wallet
                             }
                         />
 
@@ -475,113 +468,12 @@ function ConfirmationPanel({ checkout }: { checkout: CheckoutSummary }) {
                                 method === '' ||
                                 !checkout.ready_to_confirm
                             }
-                        >
-                            {processing && <Spinner />}
-                            {t('wholesale.checkout.confirmation.confirm')}
-                        </Button>
-                    </>
-                )}
-            </Form>
-        </SectionCard>
-    );
-}
-
-const controlClass =
-    'border-input bg-background focus-visible:ring-ring w-full rounded-lg border px-3 py-2 text-sm focus-visible:ring-2 focus-visible:outline-none';
-
-/**
- * Pay for the confirmed summary, which places the order (P4-9, P4-14).
- *
- * Sends the fingerprint of the summary on this page, an optional note and an
- * optional resale channel — never a figure. The server prices the order again,
- * reserves its stock and sends the person to the gateway; if anything changed, it
- * refuses and says why here.
- */
-function PayPanel({ checkout }: { checkout: CheckoutSummary }) {
-    const { t } = useTranslation();
-    // Every order is paid in full, whatever the account's type (D34).
-    const total = checkout.confirmation?.total.formatted ?? '';
-    const gateway = checkout.confirmation?.payment_method.label ?? '';
-
-    return (
-        <SectionCard title={t('orders.pay.title')}>
-            <Form
-                {...WholesaleOrderController.store.form()}
-                className="space-y-4"
-            >
-                {({ errors, processing }) => (
-                    <>
-                        <input
-                            type="hidden"
-                            name="fingerprint"
-                            value={checkout.fingerprint}
-                        />
-
-                        <p className="text-sm">
-                            {t('orders.pay.body', { total, gateway })}
-                        </p>
-
-                        <div className="grid gap-1.5">
-                            <Label htmlFor="order-note">
-                                {t('orders.pay.note')}
-                            </Label>
-                            <textarea
-                                id="order-note"
-                                name="customer_note"
-                                rows={3}
-                                maxLength={1000}
-                                className={controlClass}
-                            />
-                            <InputError message={errors.customer_note} />
-                        </div>
-
-                        <div className="grid gap-1.5">
-                            <Label htmlFor="order-resale-channel">
-                                {t('orders.resale.label')}
-                            </Label>
-                            <select
-                                id="order-resale-channel"
-                                name="intended_resale_channel"
-                                defaultValue=""
-                                className={controlClass}
-                            >
-                                <option value="">
-                                    {t('orders.resale.none')}
-                                </option>
-                                {checkout.resale_channels.map((channel) => (
-                                    <option key={channel} value={channel}>
-                                        {t(`orders.resale.channels.${channel}`)}
-                                    </option>
-                                ))}
-                            </select>
-                            <p className="text-muted-foreground text-xs">
-                                {t('orders.resale.help')}
-                            </p>
-                            <InputError
-                                message={errors.intended_resale_channel}
-                            />
-                        </div>
-
-                        <InputError
-                            message={
-                                errors.stock ??
-                                errors.fingerprint ??
-                                errors.confirmation ??
-                                errors.coupon ??
-                                errors.order ??
-                                errors.cart ??
-                                errors.addresses ??
-                                errors.payment_method
-                            }
-                        />
-
-                        <Button
-                            type="submit"
-                            className="w-full"
-                            disabled={processing}
+                            data-test="place-order"
                         >
                             {processing ? (
                                 <Spinner />
+                            ) : byWallet ? (
+                                <Wallet className="size-4" aria-hidden="true" />
                             ) : (
                                 <CreditCard
                                     className="size-4"
@@ -590,8 +482,19 @@ function PayPanel({ checkout }: { checkout: CheckoutSummary }) {
                             )}
                             {processing
                                 ? t('orders.pay.submitting')
-                                : t('orders.pay.submit', { total })}
+                                : byWallet
+                                  ? t('wholesale.checkout.place.wallet', {
+                                        total,
+                                    })
+                                  : t('wholesale.checkout.place.online', {
+                                        total,
+                                    })}
                         </Button>
+                        {!checkout.ready_to_confirm && (
+                            <p className="text-muted-foreground text-center text-xs">
+                                {t('wholesale.checkout.place.needs_address')}
+                            </p>
+                        )}
                     </>
                 )}
             </Form>

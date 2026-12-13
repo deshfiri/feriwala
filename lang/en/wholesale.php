@@ -93,6 +93,13 @@ return [
             'none' => 'No payment method is available right now. Please contact support.',
         ],
 
+        'place' => [
+            'help' => 'Choose how to pay. Online takes you straight to the payment page; the wallet takes the total and places your order at once. Banij checks every figure again first.',
+            'online' => 'Pay :total online',
+            'wallet' => 'Pay :total from wallet and place order',
+            'needs_address' => 'Add the billing and delivery address to place the order.',
+        ],
+
         'confirmation' => [
             'title' => 'Confirm your order',
             'help' => 'Check the items, addresses and total, then confirm. Banij works every figure out again before anything is charged.',

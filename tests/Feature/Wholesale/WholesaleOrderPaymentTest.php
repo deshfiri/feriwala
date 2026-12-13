@@ -531,6 +531,55 @@ describe('placing the order (P4-9, P4-10)', function () {
     });
 });
 
+describe('placing in one step from the checkout page (amended 2026-12-13)', function () {
+    it('goes straight to the payment page when online payment is chosen, with no separate confirmation', function () {
+        app(ConfirmCheckout::class)->withdraw($this->karim->owner, $this->karim);
+
+        wholesaleOrderPlace(['payment_method' => 'sslcommerz'])
+            ->assertSessionHasNoErrors()
+            ->assertRedirect('https://pay.test/go');
+
+        $order = Order::query()->where('business_account_id', $this->karim->id)->sole();
+
+        expect($order->status)->toBe(OrderStatus::PaymentPending)
+            ->and($order->payment->gateway)->toBe('sslcommerz')
+            ->and(wholesaleOrderCartOf()->payment_method)->toBe('sslcommerz');
+    });
+
+    it('takes the wallet balance and places the order at once when the wallet is chosen', function () {
+        $wallet = wholesaleOrderWalletFunded('0.00', '25000.00');
+        app(ConfirmCheckout::class)->withdraw($this->karim->owner, $this->karim);
+
+        wholesaleOrderPlace(['payment_method' => 'wallet'])->assertSessionHasNoErrors()->assertRedirect();
+
+        $order = Order::query()->where('business_account_id', $this->karim->id)->sole();
+
+        expect($order->status)->toBe(OrderStatus::Paid)
+            ->and($order->payment->status)->toBe(PaymentStatus::Paid)
+            ->and($wallet->refresh()->total->toDecimal())->toBe('5000.00');
+    });
+
+    it('places one order however many times the button is pressed', function () {
+        app(ConfirmCheckout::class)->withdraw($this->karim->owner, $this->karim);
+
+        wholesaleOrderPlace(['payment_method' => 'sslcommerz'])->assertSessionHasNoErrors();
+        wholesaleOrderPlace(['payment_method' => 'sslcommerz']);
+
+        expect(Order::query()->where('business_account_id', $this->karim->id)->count())->toBe(1);
+    });
+
+    it('refuses a wallet that cannot cover the order, placing nothing', function () {
+        wholesaleOrderWalletFunded('0.00', '100.00');
+        app(ConfirmCheckout::class)->withdraw($this->karim->owner, $this->karim);
+
+        wholesaleOrderPlace(['payment_method' => 'wallet'])
+            ->assertSessionHasErrors(['payment_method' => __('orders.refused.wallet_insufficient')]);
+
+        expect(Order::query()->count())->toBe(0)
+            ->and(StockReservation::query()->count())->toBe(0);
+    });
+});
+
 describe('the intended resale channel (P4-14)', function () {
     it('records the channel for reporting and charges, reserves and allows exactly the same', function () {
         wholesaleOrderPlace(['intended_resale_channel' => 'marketplace'])->assertRedirect('https://pay.test/go');

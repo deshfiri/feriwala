@@ -105,12 +105,14 @@ function checkout(overrides: Partial<CheckoutSummary> = {}): CheckoutSummary {
  * and never offers a second way to pay while an order waits for its payment.
  */
 describe('wholesale checkout payment', () => {
-    it('offers to pay for the confirmed summary, sending its fingerprint and no figure', () => {
+    it('places the order in one step, sending the method and fingerprint and no figure', () => {
         const { container } = render(
-            <WholesaleCheckout checkout={checkout()} />,
+            <WholesaleCheckout checkout={checkout({ confirmation: null })} />,
         );
 
-        const pay = screen.getByRole('button', { name: /orders\.pay\.submit/ });
+        const pay = screen.getByRole('button', {
+            name: /wholesale\.checkout\.place\.online/,
+        });
         const form = pay.closest('form') as HTMLFormElement;
 
         expect(form).toHaveAttribute(
@@ -126,14 +128,24 @@ describe('wholesale checkout payment', () => {
             field.getAttribute('name'),
         );
 
-        expect(names).toHaveLength(3);
+        expect(names).toHaveLength(4);
         expect(names).toEqual(
             expect.arrayContaining([
                 'customer_note',
                 'fingerprint',
                 'intended_resale_channel',
+                'payment_method',
             ]),
         );
+        expect(
+            form.querySelector('input[name="payment_method"]'),
+        ).toHaveAttribute('value', 'sslcommerz');
+        // There is no separate "Confirm order summary" step any more.
+        expect(
+            screen.queryByRole('button', {
+                name: 'wholesale.checkout.confirmation.confirm',
+            }),
+        ).not.toBeInTheDocument();
         expect(container.querySelector('[name="total"]')).toBeNull();
     });
 
@@ -152,7 +164,9 @@ describe('wholesale checkout payment', () => {
         ).not.toBeInTheDocument();
         expect(container.querySelector('[name="resale_amount"]')).toBeNull();
         expect(
-            screen.getByRole('button', { name: /orders\.pay\.submit/ }),
+            screen.getByRole('button', {
+                name: /wholesale\.checkout\.place\.online/,
+            }),
         ).toBeInTheDocument();
     });
 
@@ -189,11 +203,62 @@ describe('wholesale checkout payment', () => {
             screen.getByRole('link', { name: 'orders.pay.pending_link' }),
         ).toHaveAttribute('href', expect.stringContaining('01ORDER'));
         expect(
-            screen.queryByRole('button', { name: /orders\.pay\.submit/ }),
+            screen.queryByRole('button', {
+                name: /wholesale\.checkout\.place/,
+            }),
         ).not.toBeInTheDocument();
     });
 
-    it('offers no payment for a confirmation that no longer stands', () => {
+    it('says the wallet places the order at once when the wallet is chosen', () => {
+        render(
+            <WholesaleCheckout
+                checkout={checkout({
+                    confirmation: null,
+                    payment_methods: [
+                        {
+                            name: 'wallet',
+                            label: 'Wallet',
+                            balance: money('25000.00'),
+                            sufficient: true,
+                        },
+                        { name: 'sslcommerz', label: 'SSLCommerz' },
+                    ],
+                })}
+            />,
+        );
+
+        expect(
+            screen.getByRole('button', {
+                name: /wholesale\.checkout\.place\.wallet/,
+            }),
+        ).toBeInTheDocument();
+    });
+
+    it('offers no way to place the order before the address is given', () => {
+        render(
+            <WholesaleCheckout
+                checkout={checkout({
+                    confirmation: null,
+                    ready_to_confirm: false,
+                })}
+            />,
+        );
+
+        expect(
+            (
+                screen.getByRole('button', {
+                    name: /wholesale\.checkout\.place\.online/,
+                }) as HTMLButtonElement
+            ).disabled,
+        ).toBe(true);
+        expect(
+            screen.getByText('wholesale.checkout.place.needs_address'),
+        ).toBeInTheDocument();
+    });
+});
+
+describe('wholesale checkout after the order changed', () => {
+    it('lets an order whose earlier confirmation no longer stands be placed with the new summary', () => {
         render(
             <WholesaleCheckout
                 checkout={checkout({
@@ -210,22 +275,15 @@ describe('wholesale checkout payment', () => {
             />,
         );
 
-        expect(
-            screen.getByText('wholesale.checkout.confirmation.stale'),
-        ).toBeInTheDocument();
-        expect(
-            screen.queryByRole('button', { name: /orders\.pay\.submit/ }),
-        ).not.toBeInTheDocument();
-    });
+        const pay = screen.getByRole('button', {
+            name: /wholesale\.checkout\.place\.online/,
+        });
 
-    it('offers no payment before the summary is confirmed', () => {
-        render(
-            <WholesaleCheckout checkout={checkout({ confirmation: null })} />,
-        );
-
+        // The summary on the page now, never the one confirmed earlier.
         expect(
-            screen.queryByRole('button', { name: /orders\.pay\.submit/ }),
-        ).not.toBeInTheDocument();
+            pay.closest('form')?.querySelector('input[name="fingerprint"]'),
+        ).toHaveAttribute('value', 'f'.repeat(64));
+        expect(screen.queryByText('৳18000.00')).not.toBeInTheDocument();
     });
 });
 
