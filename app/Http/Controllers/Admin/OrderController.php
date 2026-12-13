@@ -20,6 +20,7 @@ use App\Domain\Order\Actions\AdvanceOrderFulfilmentStatus;
 use App\Domain\Order\Actions\AdvanceOrderStep;
 use App\Domain\Order\Actions\AllocateOrderLineSource;
 use App\Domain\Order\Actions\CancelUnpaidOrderByStaff;
+use App\Domain\Order\Actions\CorrectCodCollection;
 use App\Domain\Order\Actions\EvaluateOrderProceedsEligibility;
 use App\Domain\Order\Actions\HoldOrder;
 use App\Domain\Order\Actions\RecordCodCollection;
@@ -46,6 +47,7 @@ use App\Domain\Order\Exceptions\OrderRefused;
 use App\Domain\Order\Exceptions\StoreOrderRefused;
 use App\Domain\Order\Models\Order;
 use App\Domain\Order\Models\OrderCourierStatusChange;
+use App\Domain\Order\Models\OrderDeliveryOutcome;
 use App\Domain\Order\Models\OrderDeliveryStatusChange;
 use App\Domain\Order\Models\OrderFulfillmentStatusChange;
 use App\Domain\Order\Models\OrderItem;
@@ -429,7 +431,6 @@ class OrderController extends Controller
         $lineImages = app(StorefrontProductOptions::class)->lineImages($record->items);
 
         return Inertia::render('admin/orders/show', [
-            // Calls and messages with the customer (D59).
             'order' => [
                 'id' => $record->public_id,
                 'reference' => $record->reference,
@@ -445,11 +446,9 @@ class OrderController extends Controller
                 'storefront_profit' => $record->source === OrderSource::Website ? [
                     'summary' => app(StorefrontProfitSummary::class)->forOrder($record),
                     'id' => PartnerStorefrontProfit::query()->where('order_id', $record->id)->value('public_id'),
-                    'can_confirm_cod' => $canRecordCodCollection
-                        && $payment !== null
-                        && $payment->gateway_ownership === null
-                        && $record->cancelled_at === null
-                        && PartnerStorefrontProfit::query()->where('order_id', $record->id)->whereNotNull('collected_at')->doesntExist(),
+                    // The cash collected on delivery: read-only, with an Edit that
+                    // stays open until the profit is credited (D55).
+                    'cod' => $record->isCashOnDelivery() ? $this->codCollection($record, $canRecordCodCollection) : null,
                     'total' => $record->total->jsonSerialize(),
                 ] : null,
                 'lifecycle' => [
@@ -864,6 +863,30 @@ class OrderController extends Controller
         }
 
         return $changes;
+    }
+
+    /**
+     * The "COD collected" box on a Storefront COD order: what was collected,
+     * who confirmed it (or that delivery is taken as the full total), and
+     * whether it may still be corrected, with the reason when not.
+     *
+     * @return array<string, mixed>
+     */
+    protected function codCollection(Order $record, bool $mayRecord): array
+    {
+        $profit = PartnerStorefrontProfit::query()->where('order_id', $record->id)->first();
+        $outcome = OrderDeliveryOutcome::currentFor($record);
+        $refusal = app(CorrectCodCollection::class)->refusal($record);
+        $collected = $profit?->collected_amount;
+
+        return [
+            'collected' => $collected?->jsonSerialize(),
+            'short_by' => $collected !== null && $collected->lessThan($record->total) ? $record->total->minus($collected)->jsonSerialize() : null,
+            'confirmed_by' => $profit?->cod_confirmed_by !== null ? User::query()->whereKey($profit->cod_confirmed_by)->value('name') : null,
+            'reason' => $outcome?->hasApprovedCodAdjustment() ? $outcome->adjustment_reason : null,
+            'can_edit' => $mayRecord && $refusal === null,
+            'locked_reason' => $collected !== null ? $refusal : null,
+        ];
     }
 
     /**

@@ -2636,6 +2636,9 @@ Route::middleware(['auth', 'noindex', 'two-factor'])
             ->name('storefront-profits.correct');
         Route::post('orders/{order}/storefront-cod-collection', [StorefrontProfitController::class, 'confirmCod'])
             ->name('orders.storefront-cod-collection.store');
+        Route::post('orders/{order}/storefront-cod-collection/preview', [StorefrontProfitController::class, 'previewCod'])
+            ->middleware('throttle:60,1')
+            ->name('orders.storefront-cod-collection.preview');
 
         // The last gate before an account can trade (§5.1, §44).
         Route::get('activations', [ActivationReviewController::class, 'index'])->name('activations.index');

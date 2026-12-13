@@ -273,6 +273,91 @@ describe('a delivery with a reduced COD amount', function () {
     });
 });
 
+describe('correcting the cash collected from the COD box', function () {
+    it('works the profit out again from the corrected amount and credits it when the hold ends', function () {
+        $order = deliveryOutcomeShippedOrder();
+        $this->travelTo(CarbonImmutable::parse('2026-11-01 10:00:00'));
+        deliveryOutcomeRecord($order, DeliveryOutcome::Delivered);
+
+        $this->travelTo(CarbonImmutable::parse('2026-11-01 15:00:00'));
+        $this->actingAs($this->staff)
+            ->post(route('admin.orders.storefront-cod-collection.store', $order->public_id), [
+                'amount_collected' => '2520.00',
+                'adjustment_reason' => 'The courier handed over ৳200 less',
+            ])
+            ->assertSessionHasNoErrors();
+
+        $outcome = OrderDeliveryOutcome::currentFor($order->refresh());
+        expect($outcome->revision)->toBe(2)
+            ->and($outcome->outcome)->toBe(DeliveryOutcome::Delivered)
+            ->and($outcome->collected_cod_amount->toDecimal())->toBe('2520.00')
+            ->and($outcome->cod_adjustment_amount->toDecimal())->toBe('200.00')
+            ->and(deliveryOutcomeProfit($order)->status)->toBe(StorefrontProfitStatus::Holding);
+
+        // Still 24 hours from delivery, and the same figures as a reduced
+        // collection recorded from the start.
+        deliveryOutcomeSweep(CarbonImmutable::parse('2026-11-02 10:00:00'));
+
+        $profit = deliveryOutcomeProfit($order);
+        expect($profit->status)->toBe(StorefrontProfitStatus::Released)
+            ->and($profit->released_amount->toDecimal())->toBe('874.80');
+    });
+
+    it('may be corrected again until the profit is credited, on an order delivered without an outcome of its own', function () {
+        $order = deliveryOutcomeShippedOrder();
+        $this->travelTo(CarbonImmutable::parse('2026-11-01 10:00:00'));
+        foreach ([OrderDeliveryStatus::InTransit, OrderDeliveryStatus::OutForDelivery, OrderDeliveryStatus::Delivered] as $step) {
+            $order->refresh()->moveDeliveryTo($step, new StatusChange(reason: 'courier'), OrderStatusChangeSource::Staff);
+        }
+
+        $correct = fn (string $amount, ?string $reason = null) => $this->actingAs($this->staff)
+            ->post(route('admin.orders.storefront-cod-collection.store', $order->public_id), array_filter(['amount_collected' => $amount, 'adjustment_reason' => $reason]));
+
+        $correct('2520.00', 'Short at the door')->assertSessionHasNoErrors();
+        $correct('2720.00')->assertSessionHasNoErrors();
+
+        deliveryOutcomeSweep(CarbonImmutable::parse('2026-11-02 10:00:00'));
+        expect(deliveryOutcomeProfit($order)->released_amount->toDecimal())->toBe('1072.80');
+
+        // Credited: the money has moved, so it is locked.
+        $correct('2520.00', 'Too late')->assertSessionHasErrors(['amount_collected' => __('storefront_profit.cod.refused.credited')]);
+
+        $this->actingAs($this->staff)->get(route('admin.orders.show', $order->public_id))
+            ->assertInertia(fn (Assert $page) => $page
+                ->where('order.storefront_profit.cod.can_edit', false)
+                ->where('order.storefront_profit.cod.collected.amount', '2720.00')
+                ->where('order.storefront_profit.cod.locked_reason', __('storefront_profit.cod.refused.credited')));
+    });
+
+    it('asks why less was collected, previews without writing, and waits for delivery', function () {
+        $order = deliveryOutcomeShippedOrder();
+
+        $this->actingAs($this->staff)
+            ->post(route('admin.orders.storefront-cod-collection.store', $order->public_id), ['amount_collected' => '2720.00'])
+            ->assertSessionHasErrors(['amount_collected' => __('storefront_profit.cod.refused.not_delivered')]);
+
+        deliveryOutcomeRecord($order, DeliveryOutcome::Delivered);
+
+        $this->actingAs($this->staff)
+            ->post(route('admin.orders.storefront-cod-collection.store', $order->public_id), ['amount_collected' => '2520.00'])
+            ->assertSessionHasErrors(['amount_collected' => __('delivery_outcome.refused.adjustment_reason_required')]);
+
+        $this->actingAs($this->staff)
+            ->postJson(route('admin.orders.storefront-cod-collection.preview', $order->public_id), ['amount_collected' => '2520.00', 'adjustment_reason' => 'Short'])
+            ->assertOk()
+            ->assertJsonPath('valid', true)
+            ->assertJsonPath('preview.partner_profit.amount', '874.80');
+
+        expect(OrderDeliveryOutcome::query()->where('order_id', $order->id)->count())->toBe(1);
+
+        $this->actingAs($this->staff)->get(route('admin.orders.show', $order->public_id))
+            ->assertInertia(fn (Assert $page) => $page
+                ->where('order.storefront_profit.cod.can_edit', true)
+                ->where('order.storefront_profit.cod.collected.amount', '2720.00')
+                ->where('order.storefront_profit.cod.short_by', null));
+    });
+});
+
 describe('a partial delivery where only the delivery charge was paid', function () {
     it('distributes no profit, charges nothing for a delivery the customer paid in full, and keeps the return pending', function () {
         $order = deliveryOutcomeShippedOrder();

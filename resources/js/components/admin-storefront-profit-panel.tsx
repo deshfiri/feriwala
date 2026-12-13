@@ -1,27 +1,60 @@
-import { Link, useForm } from '@inertiajs/react';
-import type { FormEvent } from 'react';
-import ConfirmButton from '@/components/confirm/confirm-button';
+import { Link, useForm, useHttp } from '@inertiajs/react';
+import { Banknote, Lock, Pencil } from 'lucide-react';
+import { useEffect, useRef, useState, type FormEvent } from 'react';
+import FormField from '@/components/forms/form-field';
+import SubmitButton from '@/components/forms/submit-button';
+import Textarea from '@/components/forms/textarea';
+import MoneyAmount from '@/components/money-amount';
 import MoneyInput from '@/components/money-input';
+import StatusPill from '@/components/status-pill';
 import {
     StorefrontProfitCard,
     type StorefrontProfitSummary,
 } from '@/components/storefront-profit-card';
 import { Button } from '@/components/ui/button';
+import {
+    Dialog,
+    DialogContent,
+    DialogDescription,
+    DialogFooter,
+    DialogHeader,
+    DialogTitle,
+} from '@/components/ui/dialog';
 import { useTranslation } from '@/hooks/use-translation';
 import type { Money } from '@/lib/money';
-import { store as storeCod } from '@/routes/admin/orders/storefront-cod-collection';
+import {
+    preview as previewCod,
+    store as storeCod,
+} from '@/routes/admin/orders/storefront-cod-collection';
 import { show as showProfit } from '@/routes/admin/storefront-profits';
+
+/** The "COD collected" box: read-only, corrected through Edit until the profit is credited. */
+export type AdminCodCollection = {
+    collected: Money | null;
+    short_by: Money | null;
+    confirmed_by: string | null;
+    reason: string | null;
+    can_edit: boolean;
+    locked_reason: string | null;
+};
 
 export type AdminStorefrontProfit = {
     summary: StorefrontProfitSummary | null;
     id: string | null;
-    can_confirm_cod: boolean;
+    cod: AdminCodCollection | null;
     total: Money;
 };
 
+type PreviewAnswer = {
+    valid: boolean;
+    message: string | null;
+    preview?: Record<string, Money | string | null>;
+};
+
 /**
- * A Storefront order's Partner profit on the admin order page, and the one
- * place staff confirm the cash collected on delivery for the whole order.
+ * A Storefront order's Partner profit on the admin order page, and the cash
+ * collected on delivery: shown, not typed into, and corrected through Edit
+ * while the profit is still to be credited (D55).
  */
 export default function AdminStorefrontProfitPanel({
     orderId,
@@ -31,12 +64,6 @@ export default function AdminStorefrontProfitPanel({
     data: AdminStorefrontProfit;
 }) {
     const { t } = useTranslation();
-    const form = useForm({ amount_collected: data.total.amount });
-
-    const submit = (event: FormEvent) => {
-        event.preventDefault();
-        form.post(storeCod.url(orderId), { preserveScroll: true });
-    };
 
     return (
         <div className="space-y-3">
@@ -50,38 +77,352 @@ export default function AdminStorefrontProfitPanel({
                 </Button>
             )}
 
-            {data.can_confirm_cod && (
-                <form
-                    onSubmit={submit}
-                    className="space-y-2 rounded-xl border p-4"
-                >
-                    <MoneyInput
-                        id="storefront-cod-amount"
-                        name="amount_collected"
-                        label={t('storefront_profit.actions.confirm_cod')}
-                        value={form.data.amount_collected}
-                        onChange={(value) =>
-                            form.setData('amount_collected', value)
-                        }
-                        error={form.errors.amount_collected}
-                        required
-                    />
-                    <ConfirmButton
-                        type="submit"
-                        size="sm"
-                        disabled={form.processing}
-                        confirm={{
-                            title: t('storefront_profit.confirm.cod_title'),
-                            description: t(
-                                'storefront_profit.confirm.cod_body',
-                            ),
-                            destructive: false,
-                        }}
-                    >
-                        {t('storefront_profit.actions.confirm_cod')}
-                    </ConfirmButton>
-                </form>
+            {data.cod && (
+                <CodCollectedBox
+                    orderId={orderId}
+                    cod={data.cod}
+                    total={data.total}
+                />
             )}
         </div>
+    );
+}
+
+function CodCollectedBox({
+    orderId,
+    cod,
+    total,
+}: {
+    orderId: string;
+    cod: AdminCodCollection;
+    total: Money;
+}) {
+    const { t } = useTranslation();
+    const [editing, setEditing] = useState(false);
+
+    return (
+        <section
+            className="bg-card space-y-3 rounded-xl border p-4 shadow-xs"
+            data-test="cod-collected"
+        >
+            <div className="flex items-center justify-between gap-3">
+                <div className="flex items-center gap-3">
+                    <span
+                        aria-hidden="true"
+                        className="bg-brand-subtle text-brand ring-brand/15 flex size-8 shrink-0 items-center justify-center rounded-lg ring-1"
+                    >
+                        <Banknote className="size-4" />
+                    </span>
+                    <h3 className="text-sm leading-6 font-semibold">
+                        {t('storefront_profit.cod.title')}
+                    </h3>
+                </div>
+                {cod.can_edit && (
+                    <Button
+                        type="button"
+                        size="sm"
+                        variant="outline"
+                        onClick={() => setEditing(true)}
+                        data-test="cod-edit"
+                    >
+                        <Pencil className="size-4" aria-hidden="true" />
+                        {t('storefront_profit.cod.edit')}
+                    </Button>
+                )}
+            </div>
+
+            {cod.collected === null ? (
+                <p className="text-muted-foreground text-sm">
+                    {t('storefront_profit.cod.not_yet')}
+                </p>
+            ) : (
+                <div className="space-y-1.5">
+                    <div className="flex flex-wrap items-baseline gap-x-2 gap-y-1">
+                        <span className="text-foreground text-lg font-semibold tabular-nums">
+                            <MoneyAmount
+                                amount={cod.collected}
+                                direction="neutral"
+                            />
+                        </span>
+                        <span className="text-muted-foreground text-xs">
+                            {t('storefront_profit.cod.of_total', {
+                                total: total.formatted,
+                            })}
+                        </span>
+                        {cod.short_by && (
+                            <StatusPill
+                                tone="warning"
+                                label={t('storefront_profit.cod.short_by', {
+                                    amount: cod.short_by.formatted,
+                                })}
+                            />
+                        )}
+                    </div>
+                    <p className="text-muted-foreground text-xs">
+                        {cod.confirmed_by
+                            ? t('storefront_profit.cod.confirmed_by', {
+                                  name: cod.confirmed_by,
+                              })
+                            : t('storefront_profit.cod.assumed')}
+                    </p>
+                    {cod.reason && (
+                        <p className="text-muted-foreground text-xs">
+                            {t('storefront_profit.cod.reason', {
+                                reason: cod.reason,
+                            })}
+                        </p>
+                    )}
+                    {cod.locked_reason && (
+                        <p className="text-muted-foreground flex items-start gap-1.5 text-xs">
+                            <Lock
+                                className="mt-0.5 size-3.5 shrink-0"
+                                aria-hidden="true"
+                            />
+                            {cod.locked_reason}
+                        </p>
+                    )}
+                </div>
+            )}
+
+            {cod.can_edit && (
+                <CorrectCodDialog
+                    orderId={orderId}
+                    open={editing}
+                    onOpenChange={setEditing}
+                    start={(cod.collected ?? total).amount}
+                    total={total}
+                />
+            )}
+        </section>
+    );
+}
+
+const isZeroDecimal = (value: string) => /^-?0+(\.0+)?$/.test(value);
+
+function CorrectCodDialog({
+    orderId,
+    open,
+    onOpenChange,
+    start,
+    total,
+}: {
+    orderId: string;
+    open: boolean;
+    onOpenChange: (open: boolean) => void;
+    start: string;
+    total: Money;
+}) {
+    const { t } = useTranslation();
+    const form = useForm({ amount_collected: start, adjustment_reason: '' });
+    const http = useHttp<
+        { amount_collected: string; adjustment_reason: string },
+        PreviewAnswer
+    >({ amount_collected: start, adjustment_reason: '' });
+    const [answer, setAnswer] = useState<PreviewAnswer | null>(null);
+    const [working, setWorking] = useState(false);
+    const sequence = useRef(0);
+
+    // Ask the server what the correction would do, a moment after the last change.
+    useEffect(() => {
+        if (!open || form.data.amount_collected === '') {
+            setAnswer(null);
+
+            return;
+        }
+
+        const ticket = ++sequence.current;
+        const timer = window.setTimeout(() => {
+            setWorking(true);
+            http.transform(() => ({
+                amount_collected: form.data.amount_collected,
+                adjustment_reason: form.data.adjustment_reason,
+            }));
+            http.submit(previewCod(orderId))
+                .then((next) => {
+                    if (ticket === sequence.current) {
+                        setAnswer(next);
+                    }
+                })
+                .catch(() => {
+                    if (ticket === sequence.current) {
+                        setAnswer(null);
+                    }
+                })
+                .finally(() => {
+                    if (ticket === sequence.current) {
+                        setWorking(false);
+                    }
+                });
+        }, 400);
+
+        return () => window.clearTimeout(timer);
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [
+        open,
+        form.data.amount_collected,
+        form.data.adjustment_reason,
+        orderId,
+    ]);
+
+    const submit = (event: FormEvent) => {
+        event.preventDefault();
+        form.post(storeCod.url(orderId), {
+            preserveScroll: true,
+            onSuccess: () => {
+                onOpenChange(false);
+                form.reset('adjustment_reason');
+            },
+        });
+    };
+
+    const figures = answer?.valid ? answer.preview : undefined;
+    const money = (key: string): Money | null => {
+        const value = figures?.[key];
+
+        return value && typeof value === 'object' ? value : null;
+    };
+    const profit = money('partner_profit');
+    const owes = money('partner_payable');
+    const charges = [
+        'product_cost',
+        'delivery_charge',
+        'cod_charge',
+        'other_charges',
+    ] as const;
+
+    return (
+        <Dialog open={open} onOpenChange={onOpenChange}>
+            <DialogContent className="sm:max-w-md">
+                <DialogHeader>
+                    <DialogTitle>
+                        {t('storefront_profit.cod.dialog_title')}
+                    </DialogTitle>
+                    <DialogDescription>
+                        {t('storefront_profit.cod.dialog_help')}
+                    </DialogDescription>
+                </DialogHeader>
+
+                <form onSubmit={submit} className="space-y-4">
+                    <div className="space-y-1">
+                        <MoneyInput
+                            id="storefront-cod-amount"
+                            name="amount_collected"
+                            label={t('storefront_profit.cod.amount')}
+                            value={form.data.amount_collected}
+                            onChange={(value) =>
+                                form.setData('amount_collected', value)
+                            }
+                            error={form.errors.amount_collected}
+                            required
+                        />
+                        <p className="text-muted-foreground text-xs">
+                            {t('storefront_profit.cod.of_total', {
+                                total: total.formatted,
+                            })}
+                        </p>
+                    </div>
+
+                    <FormField
+                        label={t('storefront_profit.cod.why')}
+                        description={t('storefront_profit.cod.why_help')}
+                        error={form.errors.adjustment_reason}
+                    >
+                        {(field) => (
+                            <Textarea
+                                {...field}
+                                rows={2}
+                                value={form.data.adjustment_reason}
+                                onChange={(event) =>
+                                    form.setData(
+                                        'adjustment_reason',
+                                        event.target.value,
+                                    )
+                                }
+                            />
+                        )}
+                    </FormField>
+
+                    {/* What the owner's rules make of it, worked out by the server. */}
+                    <div className="bg-muted/40 space-y-1.5 rounded-lg p-3 text-sm">
+                        <p className="text-muted-foreground text-xs font-medium">
+                            {t('storefront_profit.cod.after')}
+                        </p>
+                        {answer && !answer.valid ? (
+                            <p className="text-warning text-sm" role="status">
+                                {answer.message}
+                            </p>
+                        ) : !figures ? (
+                            <p className="text-muted-foreground text-sm">
+                                {working
+                                    ? t('storefront_profit.cod.working_out')
+                                    : '—'}
+                            </p>
+                        ) : (
+                            <dl className="space-y-1">
+                                {charges.map((key) => {
+                                    const value = money(key);
+
+                                    return value ? (
+                                        <div
+                                            key={key}
+                                            className="flex justify-between gap-3"
+                                        >
+                                            <dt className="text-muted-foreground">
+                                                {t(
+                                                    `storefront_profit.cod.${key}`,
+                                                )}
+                                            </dt>
+                                            <dd className="tabular-nums">
+                                                {value.formatted}
+                                            </dd>
+                                        </div>
+                                    ) : null;
+                                })}
+                                {profit && (
+                                    <div className="flex justify-between gap-3 border-t pt-1.5 font-semibold">
+                                        <dt>
+                                            {t(
+                                                'storefront_profit.cod.partner_profit',
+                                            )}
+                                        </dt>
+                                        <dd className="tabular-nums">
+                                            {profit.formatted}
+                                        </dd>
+                                    </div>
+                                )}
+                                {owes && !isZeroDecimal(owes.amount) && (
+                                    <div className="text-danger flex justify-between gap-3 font-medium">
+                                        <dt>
+                                            {t(
+                                                'storefront_profit.cod.partner_owes',
+                                            )}
+                                        </dt>
+                                        <dd className="tabular-nums">
+                                            {owes.formatted}
+                                        </dd>
+                                    </div>
+                                )}
+                            </dl>
+                        )}
+                    </div>
+
+                    <DialogFooter>
+                        <Button
+                            type="button"
+                            variant="ghost"
+                            onClick={() => onOpenChange(false)}
+                        >
+                            {t('common.actions.cancel')}
+                        </Button>
+                        <SubmitButton
+                            processing={form.processing}
+                            disabled={answer?.valid === false}
+                        >
+                            {t('storefront_profit.cod.save')}
+                        </SubmitButton>
+                    </DialogFooter>
+                </form>
+            </DialogContent>
+        </Dialog>
     );
 }

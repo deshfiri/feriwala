@@ -7,6 +7,7 @@ use App\Domain\Access\Enums\PermissionModule;
 use App\Domain\Access\Exceptions\SensitiveActionRefused;
 use App\Domain\Access\PermissionCatalogue;
 use App\Domain\Inventory\Models\PartnerStockCostLot;
+use App\Domain\Order\Actions\CorrectCodCollection;
 use App\Domain\Order\Actions\CorrectStorefrontProfitCost;
 use App\Domain\Order\Actions\SettleStorefrontProfit;
 use App\Domain\Order\Enums\StorefrontProfitStatus;
@@ -21,7 +22,9 @@ use App\Support\Money\Currency;
 use App\Support\Money\DecimalAmount;
 use App\Support\Money\Money;
 use App\Support\Money\Rules\DecimalAmountRule;
+use App\Support\StateMachine\Exceptions\IllegalStateTransition;
 use Carbon\CarbonImmutable;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -169,27 +172,69 @@ class StorefrontProfitController extends Controller
     }
 
     /**
-     * Staff confirm the cash collected on delivery for a Storefront order.
+     * The cash actually collected on a delivered Storefront COD order, as
+     * staff correct it from the order page (D55): saved as the order's next
+     * delivery outcome, so the owner's settlement rules work the profit out.
+     * Open until the profit is credited.
      */
-    public function confirmCod(Request $request, string $order, SettleStorefrontProfit $settle): RedirectResponse
+    public function confirmCod(Request $request, string $order, CorrectCodCollection $correct): RedirectResponse
     {
-        Gate::authorize(PermissionCatalogue::name(PermissionModule::Order, PermissionAction::Edit));
-
-        /** @var Order|null $record */
-        $record = Order::query()->where('public_id', $order)->first();
-        abort_if($record === null, 404);
-
-        $validated = $request->validate(['amount_collected' => ['required', new DecimalAmountRule]]);
+        [$record, $amount, $reason] = $this->codCorrection($request, $order);
 
         try {
-            $settle->confirmCodCollection($this->person($request), $record, DecimalAmount::parse($validated['amount_collected'], Currency::from($record->currency_code)));
-        } catch (InvalidArgumentException $refused) {
+            $correct->handle($this->person($request), $record, $amount, $reason);
+        } catch (InvalidArgumentException|IllegalStateTransition $refused) {
             throw ValidationException::withMessages(['amount_collected' => $refused->getMessage()]);
         }
 
         Inertia::flash('toast', ['type' => 'success', 'message' => __('storefront_profit.flash.cod_confirmed')]);
 
         return back();
+    }
+
+    /**
+     * What the correction would do to the Partner's profit, written nowhere.
+     */
+    public function previewCod(Request $request, string $order, CorrectCodCollection $correct): JsonResponse
+    {
+        [$record, $amount, $reason] = $this->codCorrection($request, $order);
+
+        try {
+            $plan = $correct->preview($record, $amount, $reason);
+        } catch (InvalidArgumentException $refused) {
+            return response()->json(['valid' => false, 'message' => $refused->getMessage()]);
+        }
+
+        return response()->json([
+            'valid' => true,
+            'message' => null,
+            'cod_adjustment' => $plan['cod_adjustment']->jsonSerialize(),
+            'preview' => array_map(fn (Money|string|null $value) => $value instanceof Money ? $value->jsonSerialize() : $value, $plan['preview']),
+        ]);
+    }
+
+    /**
+     * @return array{0: Order, 1: Money, 2: string|null}
+     */
+    protected function codCorrection(Request $request, string $order): array
+    {
+        /** @var Order|null $record */
+        $record = Order::query()->where('public_id', $order)->first();
+        abort_if($record === null, 404);
+        Gate::authorize('recordCodCollection', $record);
+
+        $validated = $request->validate([
+            'amount_collected' => ['required', new DecimalAmountRule],
+            // Not "reason": that one is filled with "No reason given." when
+            // left out, and a shortfall must say why.
+            'adjustment_reason' => ['nullable', 'string', 'max:1000'],
+        ]);
+
+        return [
+            $record,
+            DecimalAmount::parse($validated['amount_collected'], Currency::from($record->currency_code)),
+            isset($validated['adjustment_reason']) ? trim((string) $validated['adjustment_reason']) : null,
+        ];
     }
 
     public function retry(Request $request, string $profit, SettleStorefrontProfit $settle): RedirectResponse
