@@ -1,5 +1,5 @@
 import { router, useForm } from '@inertiajs/react';
-import { Download, Printer } from 'lucide-react';
+import { Printer, RefreshCw } from 'lucide-react';
 import { useState, type FormEvent } from 'react';
 import FormField from '@/components/forms/form-field';
 import SubmitButton from '@/components/forms/submit-button';
@@ -133,78 +133,85 @@ export function ShippingLabelSizePicker({
     );
 }
 
-const LABEL_SIZES: Array<[ShippingLabelSize, string]> = [
-    ['3x3', '3 × 3'],
-    ['3x4', '3 × 4'],
-];
-
 /**
- * Print and "Save as PDF" for one label, at each size. All four open the same
- * print page, so the PDF can only ever show what the printed label shows.
+ * "Print label" with its size beside it: the one way a ready label is printed
+ * on an order, for staff and partners alike. The print page offers "Save as
+ * PDF" as a printer, so a PDF needs no button of its own.
  */
-export function ShippingLabelPrintButtons({ url }: { url: string }) {
+export function ShippingLabelPrintControl({
+    url,
+    testId,
+}: {
+    url: string;
+    testId?: string;
+}) {
     const { t } = useTranslation();
+    const [size, setSize] = useShippingLabelSize();
 
     return (
-        <div className="flex flex-wrap gap-2">
-            {LABEL_SIZES.map(([size, name]) => (
-                <Button key={`print-${size}`} asChild size="sm">
-                    <a
-                        href={shippingLabelUrl(url, size)}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                    >
-                        <Printer aria-hidden="true" />
-                        {t('shipping_label.panel.print_size', { size: name })}
-                    </a>
-                </Button>
-            ))}
-            {LABEL_SIZES.map(([size, name]) => (
-                <Button key={`pdf-${size}`} asChild size="sm" variant="outline">
-                    <a
-                        href={shippingLabelUrl(url, size)}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        title={t('shipping_label.panel.pdf_hint')}
-                    >
-                        <Download aria-hidden="true" />
-                        {t('shipping_label.panel.pdf_size', { size: name })}
-                    </a>
-                </Button>
-            ))}
+        <div className="flex flex-wrap items-center gap-2">
+            <Button asChild size="sm" variant="outline">
+                <a
+                    href={shippingLabelUrl(url, size)}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    title={t('shipping_label.panel.pdf_hint')}
+                    data-test={testId}
+                >
+                    <Printer className="size-4" aria-hidden="true" />
+                    {t('shipping_label.panel.print')}
+                </a>
+            </Button>
+            <ShippingLabelSizePicker size={size} onChange={setSize} />
         </div>
     );
 }
 
 /**
- * Staff: the label's state, why it is waiting, printing, and -- for shipment
- * managers -- issuing, retrying and a reasoned correction.
+ * "Generate label", or "Try again" once the courier has said what was missing.
  */
-export function StaffShippingLabelPanel({
-    label,
-    compact = false,
-}: {
-    label: StaffShippingLabel;
-    compact?: boolean;
-}) {
-    const { t, locale } = useTranslation();
-    const [size] = useShippingLabelSize();
-    const [correcting, setCorrecting] = useState(false);
+export function IssueLabelButton({ label }: { label: StaffShippingLabel }) {
+    const { t } = useTranslation();
     const [issuing, setIssuing] = useState(false);
+
+    return (
+        <Button
+            type="button"
+            size="sm"
+            variant="outline"
+            disabled={issuing}
+            onClick={() => {
+                setIssuing(true);
+                router.post(
+                    label.issue_url,
+                    {},
+                    {
+                        preserveScroll: true,
+                        onFinish: () => setIssuing(false),
+                    },
+                );
+            }}
+            data-test="issue-label"
+        >
+            <RefreshCw className="size-4" aria-hidden="true" />
+            {t(
+                label.status === 'needs_information'
+                    ? 'shipping_label.panel.retry'
+                    : 'shipping_label.panel.issue',
+            )}
+        </Button>
+    );
+}
+
+/**
+ * "Regenerate corrected label": a new version printed from the corrected
+ * records, with the reason asked for. The version it replaces is kept.
+ */
+export function ReissueLabelButton({ label }: { label: StaffShippingLabel }) {
+    const { t } = useTranslation();
+    const [correcting, setCorrecting] = useState(false);
     const form = useForm({ reason: '' });
     const errors = form.errors as Record<string, string | undefined>;
-
-    const issue = () => {
-        setIssuing(true);
-        router.post(
-            label.issue_url,
-            {},
-            {
-                preserveScroll: true,
-                onFinish: () => setIssuing(false),
-            },
-        );
-    };
 
     const reissue = (event: FormEvent) => {
         event.preventDefault();
@@ -217,122 +224,18 @@ export function StaffShippingLabelPanel({
         });
     };
 
-    const date = (value: string | null) =>
-        value ? new Date(value).toLocaleString(locale) : '—';
-
-    const body = (
-        <div className="space-y-3">
-            <div className="flex flex-wrap items-center gap-2">
-                <StatusPill
-                    tone={label.status_tone}
-                    label={label.status_label}
-                />
-                {label.version !== null && (
-                    <span className="text-muted-foreground text-xs">
-                        {t('shipping_label.panel.version', {
-                            version: label.version,
-                        })}
-                        {' · '}
-                        {t('shipping_label.panel.issued', {
-                            date: date(label.issued_at),
-                        })}
-                    </span>
-                )}
-            </div>
-
-            {label.message && (
-                <p className="text-warning text-sm" role="status">
-                    {label.message}
-                </p>
-            )}
-
-            {label.can.print && (
-                <ShippingLabelPrintButtons url={label.print_url} />
-            )}
-
-            {(label.can.issue || label.can.reissue) && (
-                <div className="flex flex-wrap gap-2">
-                    {label.can.issue && (
-                        <Button
-                            type="button"
-                            size="sm"
-                            variant="outline"
-                            disabled={issuing}
-                            onClick={issue}
-                        >
-                            {t(
-                                label.status === 'needs_information'
-                                    ? 'shipping_label.panel.retry'
-                                    : 'shipping_label.panel.issue',
-                            )}
-                        </Button>
-                    )}
-                    {label.can.reissue && (
-                        <Button
-                            type="button"
-                            size="sm"
-                            variant="ghost"
-                            onClick={() => setCorrecting(true)}
-                        >
-                            {t('shipping_label.panel.reissue')}
-                        </Button>
-                    )}
-                </div>
-            )}
-
-            {errors.label && (
-                <p className="text-destructive text-sm" role="alert">
-                    {errors.label}
-                </p>
-            )}
-
-            {label.versions.length > 1 && (
-                <div>
-                    <h3 className="text-sm font-medium">
-                        {t('shipping_label.panel.versions')}
-                    </h3>
-                    <ol className="border-border mt-2 space-y-2 border-l pl-3 text-sm">
-                        {label.versions.map((version) => (
-                            <li key={version.version}>
-                                <a
-                                    href={shippingLabelUrl(
-                                        version.print_url,
-                                        size,
-                                        false,
-                                    )}
-                                    target="_blank"
-                                    rel="noopener noreferrer"
-                                    className="font-medium underline-offset-4 hover:underline"
-                                >
-                                    {t('shipping_label.panel.version', {
-                                        version: version.version,
-                                    })}
-                                </a>
-                                <span className="text-muted-foreground">
-                                    {' · '}
-                                    {date(version.issued_at)}
-                                    {version.issued_by &&
-                                        ` · ${version.issued_by}`}
-                                </span>
-                                {version.issue_reason && (
-                                    <p className="text-muted-foreground">
-                                        {version.issue_reason}
-                                    </p>
-                                )}
-                                {version.superseded_at && (
-                                    <p className="text-muted-foreground">
-                                        {t('shipping_label.panel.replaced', {
-                                            date: date(version.superseded_at),
-                                            reason:
-                                                version.superseded_reason ?? '',
-                                        })}
-                                    </p>
-                                )}
-                            </li>
-                        ))}
-                    </ol>
-                </div>
-            )}
+    return (
+        <>
+            <Button
+                type="button"
+                size="sm"
+                variant="outline"
+                onClick={() => setCorrecting(true)}
+                data-test="reissue-label"
+            >
+                <RefreshCw className="size-4" aria-hidden="true" />
+                {t('shipping_label.panel.reissue')}
+            </Button>
 
             <Dialog open={correcting} onOpenChange={setCorrecting}>
                 <DialogContent className="sm:max-w-md">
@@ -386,6 +289,111 @@ export function StaffShippingLabelPanel({
                     </form>
                 </DialogContent>
             </Dialog>
+        </>
+    );
+}
+
+/**
+ * Staff: the label's state, why it is waiting, printing, and -- for shipment
+ * managers -- issuing, retrying and a reasoned correction.
+ */
+export function StaffShippingLabelPanel({
+    label,
+    compact = false,
+}: {
+    label: StaffShippingLabel;
+    compact?: boolean;
+}) {
+    const { t, locale } = useTranslation();
+    const [size] = useShippingLabelSize();
+
+    const date = (value: string | null) =>
+        value ? new Date(value).toLocaleString(locale) : '—';
+
+    const body = (
+        <div className="space-y-3">
+            <div className="flex flex-wrap items-center gap-2">
+                <StatusPill
+                    tone={label.status_tone}
+                    label={label.status_label}
+                />
+                {label.version !== null && (
+                    <span className="text-muted-foreground text-xs">
+                        {t('shipping_label.panel.version', {
+                            version: label.version,
+                        })}
+                        {' · '}
+                        {t('shipping_label.panel.issued', {
+                            date: date(label.issued_at),
+                        })}
+                    </span>
+                )}
+            </div>
+
+            {label.message && (
+                <p className="text-warning text-sm" role="status">
+                    {label.message}
+                </p>
+            )}
+
+            {label.can.print && (
+                <ShippingLabelPrintControl url={label.print_url} />
+            )}
+
+            {(label.can.issue || label.can.reissue) && (
+                <div className="flex flex-wrap gap-2">
+                    {label.can.issue && <IssueLabelButton label={label} />}
+                    {label.can.reissue && <ReissueLabelButton label={label} />}
+                </div>
+            )}
+
+            {label.versions.length > 1 && (
+                <div>
+                    <h3 className="text-sm font-medium">
+                        {t('shipping_label.panel.versions')}
+                    </h3>
+                    <ol className="border-border mt-2 space-y-2 border-l pl-3 text-sm">
+                        {label.versions.map((version) => (
+                            <li key={version.version}>
+                                <a
+                                    href={shippingLabelUrl(
+                                        version.print_url,
+                                        size,
+                                        false,
+                                    )}
+                                    target="_blank"
+                                    rel="noopener noreferrer"
+                                    className="font-medium underline-offset-4 hover:underline"
+                                >
+                                    {t('shipping_label.panel.version', {
+                                        version: version.version,
+                                    })}
+                                </a>
+                                <span className="text-muted-foreground">
+                                    {' · '}
+                                    {date(version.issued_at)}
+                                    {version.issued_by &&
+                                        ` · ${version.issued_by}`}
+                                </span>
+                                {version.issue_reason && (
+                                    <p className="text-muted-foreground">
+                                        {version.issue_reason}
+                                    </p>
+                                )}
+                                {version.superseded_at && (
+                                    <p className="text-muted-foreground">
+                                        {t('shipping_label.panel.replaced', {
+                                            date: date(version.superseded_at),
+                                            reason:
+                                                version.superseded_reason ?? '',
+                                        })}
+                                    </p>
+                                )}
+                            </li>
+                        ))}
+                    </ol>
+                </div>
+            )}
         </div>
     );
 
@@ -436,7 +444,7 @@ export function PartnerShippingLabels({
                                 )}
                             </div>
                             {label.ready && label.print_url ? (
-                                <ShippingLabelPrintButtons
+                                <ShippingLabelPrintControl
                                     url={label.print_url}
                                 />
                             ) : (
