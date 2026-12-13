@@ -465,6 +465,23 @@ return [
         'not_given' => 'দেওয়া হয়নি',
     ],
 
+    // The order page's summary row and the cards around it, for staff and partners.
+    'view' => [
+        'total' => 'অর্ডারের মোট',
+        'status' => 'অর্ডারের অবস্থা',
+        'payment' => 'পেমেন্ট',
+        'delivery' => 'ডেলিভারি',
+        'grand_total' => 'মোট',
+        'items' => 'পণ্য: :count',
+        'details' => 'অর্ডারের বিবরণ',
+        'customer_note' => 'গ্রাহকের নোট',
+        'coupon' => 'কুপন: :code',
+        'invoice' => 'ইনভয়েস: :number',
+        'placed' => ':date এ দেওয়া',
+        'units' => ':quantity × :amount',
+        'allocated' => 'উৎস',
+    ],
+
     'admin' => [
         'title' => 'অর্ডার',
         'description' => 'প্ল্যাটফর্মের সব অর্ডার। পর্যালোচনাধীন ও পেমেন্টের অপেক্ষায় থাকা অর্ডার আগে দেখানো হয়।',

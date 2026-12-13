@@ -469,6 +469,23 @@ return [
         'not_given' => 'Not given',
     ],
 
+    // The order page's summary row and the cards around it, for staff and partners.
+    'view' => [
+        'total' => 'Order total',
+        'status' => 'Order status',
+        'payment' => 'Payment',
+        'delivery' => 'Delivery',
+        'grand_total' => 'Total',
+        'items' => 'Items: :count',
+        'details' => 'Order details',
+        'customer_note' => 'Customer note',
+        'coupon' => 'Coupon: :code',
+        'invoice' => 'Invoice: :number',
+        'placed' => 'Placed :date',
+        'units' => ':quantity × :amount',
+        'allocated' => 'Source',
+    ],
+
     'admin' => [
         'title' => 'Orders',
         'description' => 'Every order on the platform. Held orders and orders waiting for payment come first.',

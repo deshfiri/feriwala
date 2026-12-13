@@ -16,6 +16,12 @@ import type { ExchangeOrigin } from '@/types/cases';
 import PageContainer from '@/components/page-container';
 import PageHeader from '@/components/page-header';
 import { ProductThumb } from '@/components/product-search-select';
+import DetailList, { DetailItem } from '@/components/detail-list';
+import {
+    OrderSummaryStrip,
+    OrderTotals,
+    paymentTone,
+} from '@/components/order-detail-parts';
 import SectionCard from '@/components/section-card';
 import StatusPill from '@/components/status-pill';
 import { Button } from '@/components/ui/button';
@@ -40,8 +46,6 @@ import FulfilmentCommitmentPanel, {
 } from '@/pages/admin/orders/fulfilment-commitment-panel';
 import OrderActivity from '@/pages/admin/orders/order-activity';
 import type { OrderLifecycle } from '@/pages/admin/orders/order-lifecycle';
-import OrderProgress from '@/pages/admin/orders/order-progress';
-import OrderStatusUpdate from '@/pages/admin/orders/order-status-update';
 import StoreOrderStepsPanel from '@/pages/admin/orders/store-order-steps';
 import type { StoreOrderSteps } from '@/pages/admin/orders/store-order-steps';
 import ShipmentsPanel, {
@@ -285,9 +289,10 @@ export default function AdminOrder({
     const [cancelling, setCancelling] = useState(false);
     const [amending, setAmending] = useState(false);
     // The parcel still going, and its label: what the progress checklist prints.
-    const parcelLabel =
-        order.shipments.find((shipment) => shipment.status !== 'cancelled')
-            ?.label ?? null;
+    const liveShipment =
+        order.shipments.find((shipment) => shipment.status !== 'cancelled') ??
+        null;
+    const parcelLabel = liveShipment?.label ?? null;
     const mayRevise =
         revision !== null &&
         (revision.can.edit_customer || revision.can.edit_address);
@@ -326,15 +331,15 @@ export default function AdminOrder({
 
                 <PageHeader
                     title={order.reference}
-                    description={order.account}
+                    description={`${order.account} · ${t('orders.view.placed', { date: at(order.placed_at) })}`}
                     actions={
-                        <div className="flex flex-wrap items-center gap-2">
+                        <div className="flex flex-wrap items-center justify-end gap-2">
                             <StatusPill
                                 tone={order.stage_tone}
                                 label={t(`orders.stages.${order.stage}`)}
                             />
                             <span
-                                className="text-muted-foreground text-xs"
+                                className="text-muted-foreground me-1 text-xs"
                                 data-test="order-detail-status"
                             >
                                 {t(`orders.statuses.${order.status}`)}
@@ -372,9 +377,43 @@ export default function AdminOrder({
                     }
                 />
 
-                <ExchangeOriginNotice origin={exchange_origin} />
+                {/* The four facts staff look for first. */}
+                <OrderSummaryStrip
+                    total={order.totals.total}
+                    paymentMethod={
+                        order.payment
+                            ? t(
+                                  `orders.admin.payment_methods.${order.payment.method}`,
+                              )
+                            : null
+                    }
+                    stage={t(`orders.stages.${order.stage}`)}
+                    stageTone={order.stage_tone}
+                    status={t(`orders.statuses.${order.status}`)}
+                    payment={
+                        order.payment
+                            ? t(
+                                  `orders.admin.payment_statuses.${order.payment.status}`,
+                              )
+                            : null
+                    }
+                    paymentTone={paymentTone(order.payment?.status)}
+                    paymentHint={order.payment?.reference}
+                    delivery={order.lifecycle.delivery.status_label}
+                    deliveryTone={order.lifecycle.delivery.status_tone}
+                    deliveryHint={
+                        liveShipment
+                            ? [
+                                  liveShipment.provider,
+                                  liveShipment.tracking_number,
+                              ]
+                                  .filter(Boolean)
+                                  .join(' · ')
+                            : order.lifecycle.courier.status_label
+                    }
+                />
 
-                <OrderCasesPanel cases={cases} openUrl={open_case_url} />
+                <ExchangeOriginNotice origin={exchange_origin} />
 
                 {mayRevise && revision?.blocker_message && (
                     <Notice
@@ -409,10 +448,8 @@ export default function AdminOrder({
                     </Notice>
                 )}
 
-                <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_22rem]">
+                <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_24rem]">
                     <div className="min-w-0 space-y-6">
-                        <OrderProgress lifecycle={order.lifecycle} />
-
                         {/* A storefront order moves by its named steps; every other order by its tracks. */}
                         {store_order ? (
                             <StoreOrderStepsPanel
@@ -422,29 +459,11 @@ export default function AdminOrder({
                             />
                         ) : (
                             order_steps && (
-                                <>
-                                    <StoreOrderStepsPanel
-                                        steps={order_steps}
-                                        label={parcelLabel}
-                                        orderId={order.id}
-                                    />
-                                    {/* What is not the next step: a hold, a cancellation, a failed delivery, a return. */}
-                                    <details className="group">
-                                        <summary className="text-primary cursor-pointer text-sm font-medium">
-                                            {t('store_orders.other_changes')}
-                                        </summary>
-                                        <div className="mt-3">
-                                            <OrderStatusUpdate
-                                                orderId={order.id}
-                                                lifecycle={order.lifecycle}
-                                                shipments={order.shipments}
-                                                canManageShipments={
-                                                    can.manage_shipments
-                                                }
-                                            />
-                                        </div>
-                                    </details>
-                                </>
+                                <StoreOrderStepsPanel
+                                    steps={order_steps}
+                                    label={parcelLabel}
+                                    orderId={order.id}
+                                />
                             )
                         )}
 
@@ -478,21 +497,51 @@ export default function AdminOrder({
 
                         <SectionCard
                             title={t('orders.admin.sections.lines')}
+                            description={t('orders.view.items', {
+                                count: order.lines.reduce(
+                                    (sum, line) => sum + line.quantity,
+                                    0,
+                                ),
+                            })}
                             contentClassName="p-0"
+                            footer={
+                                <OrderTotals
+                                    totals={order.totals}
+                                    note={
+                                        <>
+                                            {order.coupon_code && (
+                                                <p>
+                                                    {t('orders.view.coupon', {
+                                                        code: order.coupon_code,
+                                                    })}
+                                                </p>
+                                            )}
+                                            {order.invoice && (
+                                                <p>
+                                                    {t('orders.view.invoice', {
+                                                        number: order.invoice
+                                                            .number,
+                                                    })}
+                                                </p>
+                                            )}
+                                        </>
+                                    }
+                                />
+                            }
                         >
                             <ul className="divide-border divide-y">
                                 {order.lines.map((line) => (
                                     <li
                                         key={line.id}
-                                        className="flex flex-wrap items-start justify-between gap-3 px-5 py-3"
+                                        className="flex items-start gap-4 px-5 py-4"
                                     >
                                         <ProductThumb
                                             src={line.image ?? null}
                                             label={line.name}
-                                            className="size-14 rounded-lg"
+                                            className="size-14 shrink-0 rounded-lg"
                                         />
-                                        <div className="min-w-0 flex-1 space-y-0.5">
-                                            <p className="font-medium">
+                                        <div className="min-w-0 flex-1 space-y-1">
+                                            <p className="leading-6 font-medium">
                                                 {line.product_url ? (
                                                     <Link
                                                         href={line.product_url}
@@ -542,7 +591,7 @@ export default function AdminOrder({
                                                 (allocation) => (
                                                     <div
                                                         key={allocation.id}
-                                                        className="border-border mt-1 rounded-md border border-dashed p-2"
+                                                        className="bg-muted/40 mt-2 rounded-lg px-3 py-2"
                                                     >
                                                         <div className="flex flex-wrap items-center justify-between gap-2">
                                                             <p className="text-muted-foreground text-xs">
@@ -670,10 +719,10 @@ export default function AdminOrder({
                                                     />
                                                 )}
                                         </div>
-                                        <div className="flex flex-col items-end gap-2">
+                                        <div className="flex shrink-0 flex-col items-end gap-2">
                                             <MoneyAmount
                                                 amount={line.total}
-                                                className="font-semibold"
+                                                className="leading-6 font-semibold"
                                             />
                                             {line.can_allocate &&
                                                 line.remaining_quantity > 0 && (
@@ -707,6 +756,11 @@ export default function AdminOrder({
                             </ul>
                         </SectionCard>
 
+                        <OrderCasesPanel
+                            cases={cases}
+                            openUrl={open_case_url}
+                        />
+
                         <OrderActivity
                             history={order.history}
                             lifecycle={order.lifecycle}
@@ -722,44 +776,44 @@ export default function AdminOrder({
                         {/* One way into the order editor: "Edit order" at the top of the page. */}
                         <OrderCustomerCard customer={order.customer_details} />
 
-                        {order.storefront_profit && (
-                            <AdminStorefrontProfitPanel
-                                orderId={order.id}
-                                data={order.storefront_profit}
-                            />
-                        )}
-
-                        <SectionCard
-                            title={t('orders.admin.sections.overview')}
-                        >
-                            <dl className="space-y-3 text-sm">
-                                <Row label={t('orders.admin.fields.account')}>
+                        <SectionCard title={t('orders.view.details')}>
+                            <DetailList>
+                                <DetailItem
+                                    label={t('orders.admin.fields.account')}
+                                    span
+                                >
                                     {order.account}
-                                </Row>
+                                </DetailItem>
                                 {order.placed_by && (
-                                    <Row
+                                    <DetailItem
                                         label={t(
                                             'orders.admin.fields.placed_by',
                                         )}
+                                        span
                                     >
                                         {order.placed_by}
-                                    </Row>
+                                    </DetailItem>
                                 )}
-                                <Row label={t('orders.admin.fields.placed_at')}>
+                                <DetailItem
+                                    label={t('orders.admin.fields.placed_at')}
+                                    span
+                                >
                                     {at(order.placed_at)}
-                                </Row>
-                                <Row label={t('orders.admin.fields.source')}>
+                                </DetailItem>
+                                <DetailItem
+                                    label={t('orders.admin.fields.source')}
+                                >
                                     {t(`orders.admin.sources.${order.source}`)}
-                                </Row>
+                                </DetailItem>
                                 {order.website && (
-                                    <Row
+                                    <DetailItem
                                         label={t('orders.admin.fields.website')}
                                     >
                                         {order.website.name}
-                                    </Row>
+                                    </DetailItem>
                                 )}
                                 {order.storefront_reference && (
-                                    <Row
+                                    <DetailItem
                                         label={t(
                                             'orders.admin.fields.storefront_reference',
                                         )}
@@ -767,10 +821,10 @@ export default function AdminOrder({
                                         <span className="font-mono">
                                             {order.storefront_reference}
                                         </span>
-                                    </Row>
+                                    </DetailItem>
                                 )}
                                 {order.website_customer && (
-                                    <Row
+                                    <DetailItem
                                         label={t(
                                             'orders.admin.fields.website_customer',
                                         )}
@@ -779,103 +833,71 @@ export default function AdminOrder({
                                             {order.website_customer.mobile}
                                         </span>
                                         {order.website_customer.is_guest && (
-                                            <span className="text-muted-foreground ms-2 text-xs">
+                                            <span className="text-muted-foreground ms-1.5 text-xs font-normal">
                                                 {t('orders.admin.fields.guest')}
                                             </span>
                                         )}
-                                    </Row>
+                                    </DetailItem>
                                 )}
                                 {order.intended_resale_channel && (
-                                    <Row
+                                    <DetailItem
                                         label={t('orders.admin.fields.resale')}
                                     >
                                         {t(
                                             `orders.resale.channels.${order.intended_resale_channel}`,
                                         )}
-                                    </Row>
+                                    </DetailItem>
                                 )}
                                 {order.coupon_code && (
-                                    <Row
+                                    <DetailItem
                                         label={t('orders.admin.fields.coupon')}
                                     >
                                         {order.coupon_code}
-                                    </Row>
+                                    </DetailItem>
                                 )}
-                                <Row label={t('orders.summary.subtotal')}>
-                                    <MoneyAmount
-                                        amount={order.totals.subtotal}
-                                    />
-                                </Row>
-                                {order.totals.discount && (
-                                    <Row label={t('orders.summary.discount')}>
-                                        <MoneyAmount
-                                            amount={order.totals.discount}
-                                            direction="debit"
-                                        />
-                                    </Row>
-                                )}
-                                <Row
-                                    label={
-                                        order.totals.delivery_area
-                                            ? `${t('orders.summary.delivery')} (${order.totals.delivery_area})`
-                                            : t('orders.summary.delivery')
-                                    }
-                                >
-                                    {order.totals.delivery_free ? (
-                                        t('delivery_charges.free')
-                                    ) : (
-                                        <MoneyAmount
-                                            amount={order.totals.delivery}
-                                        />
-                                    )}
-                                </Row>
-                                {order.totals.tax && (
-                                    <Row label={t('orders.summary.tax')}>
-                                        <MoneyAmount
-                                            amount={order.totals.tax}
-                                        />
-                                    </Row>
-                                )}
-                                {order.totals.cod_fee && (
-                                    <Row label={t('orders.summary.cod_fee')}>
-                                        <MoneyAmount
-                                            amount={order.totals.cod_fee}
-                                        />
-                                    </Row>
-                                )}
-                                <Row label={t('orders.admin.fields.total')}>
-                                    <MoneyAmount amount={order.totals.total} />
-                                </Row>
                                 {order.invoice && (
-                                    <Row
+                                    <DetailItem
                                         label={t('orders.admin.fields.invoice')}
                                     >
-                                        {order.invoice.number}
-                                    </Row>
+                                        <span className="font-mono">
+                                            {order.invoice.number}
+                                        </span>
+                                    </DetailItem>
                                 )}
-                            </dl>
-                            {order.customer_note && (
-                                <p className="border-border mt-4 border-t pt-3 text-sm whitespace-pre-line">
-                                    {order.customer_note}
-                                </p>
-                            )}
+                                {order.customer_note && (
+                                    <DetailItem
+                                        label={t('orders.view.customer_note')}
+                                        span
+                                    >
+                                        <span className="bg-muted/40 block rounded-lg px-3 py-2 font-normal whitespace-pre-line">
+                                            {order.customer_note}
+                                        </span>
+                                    </DetailItem>
+                                )}
+                            </DetailList>
                         </SectionCard>
 
                         {order.payment && (
                             <SectionCard
                                 title={t('orders.admin.sections.payment')}
                             >
-                                <dl className="space-y-3 text-sm">
-                                    <Row
+                                <DetailList>
+                                    <DetailItem
                                         label={t(
                                             'orders.admin.fields.payment_status',
                                         )}
+                                        span
                                     >
-                                        {t(
-                                            `orders.admin.payment_statuses.${order.payment.status}`,
-                                        )}
-                                    </Row>
-                                    <Row
+                                        <StatusPill
+                                            tone={paymentTone(
+                                                order.payment.status,
+                                            )}
+                                            label={t(
+                                                `orders.admin.payment_statuses.${order.payment.status}`,
+                                            )}
+                                        />
+                                    </DetailItem>
+                                    <DetailItem
                                         label={t(
                                             'orders.admin.fields.payment_method',
                                         )}
@@ -883,18 +905,9 @@ export default function AdminOrder({
                                         {t(
                                             `orders.admin.payment_methods.${order.payment.method}`,
                                         )}
-                                    </Row>
-                                    <Row
-                                        label={t(
-                                            'orders.admin.fields.reference',
-                                        )}
-                                    >
-                                        <span className="font-mono text-xs">
-                                            {order.payment.reference}
-                                        </span>
-                                    </Row>
+                                    </DetailItem>
                                     {order.payment.gateway && (
-                                        <Row
+                                        <DetailItem
                                             label={t(
                                                 'orders.admin.fields.gateway',
                                             )}
@@ -903,26 +916,43 @@ export default function AdminOrder({
                                             {order.payment.gateway_mode
                                                 ? ` (${order.payment.gateway_mode})`
                                                 : ''}
-                                        </Row>
+                                        </DetailItem>
                                     )}
-                                    <Row
+                                    <DetailItem
+                                        label={t(
+                                            'orders.admin.fields.reference',
+                                        )}
+                                        span
+                                    >
+                                        <span className="font-mono">
+                                            {order.payment.reference}
+                                        </span>
+                                    </DetailItem>
+                                    <DetailItem
                                         label={t(
                                             'orders.admin.fields.expires_at',
                                         )}
                                     >
                                         {at(order.payment.expires_at)}
-                                    </Row>
+                                    </DetailItem>
                                     {order.payment.completed_at && (
-                                        <Row
+                                        <DetailItem
                                             label={t(
                                                 'orders.admin.fields.completed_at',
                                             )}
                                         >
                                             {at(order.payment.completed_at)}
-                                        </Row>
+                                        </DetailItem>
                                     )}
-                                </dl>
+                                </DetailList>
                             </SectionCard>
+                        )}
+
+                        {order.storefront_profit && (
+                            <AdminStorefrontProfitPanel
+                                orderId={order.id}
+                                data={order.storefront_profit}
+                            />
                         )}
 
                         {order.confirmation && (
@@ -932,24 +962,18 @@ export default function AdminOrder({
                                     'orders.admin.confirmation.hint',
                                 )}
                             >
-                                <dl className="space-y-3 text-sm">
-                                    <Row
+                                <DetailList>
+                                    <DetailItem
                                         label={t(
                                             'orders.admin.confirmation.state',
                                         )}
+                                        span
                                     >
                                         {t(
                                             `orders.admin.confirmation.states.${order.confirmation.state}`,
                                         )}
-                                    </Row>
-                                    <Row
-                                        label={t(
-                                            'orders.admin.confirmation.expires',
-                                        )}
-                                    >
-                                        {at(order.confirmation.expires_at)}
-                                    </Row>
-                                    <Row
+                                    </DetailItem>
+                                    <DetailItem
                                         label={t(
                                             'orders.admin.confirmation.code',
                                         )}
@@ -961,8 +985,15 @@ export default function AdminOrder({
                                             : t(
                                                   'orders.admin.confirmation.code_none',
                                               )}
-                                    </Row>
-                                    <Row
+                                    </DetailItem>
+                                    <DetailItem
+                                        label={t(
+                                            'orders.admin.confirmation.expires',
+                                        )}
+                                    >
+                                        {at(order.confirmation.expires_at)}
+                                    </DetailItem>
+                                    <DetailItem
                                         label={t(
                                             'orders.admin.confirmation.attempts',
                                         )}
@@ -980,17 +1011,8 @@ export default function AdminOrder({
                                                 ),
                                             },
                                         )}
-                                    </Row>
-                                    <Row
-                                        label={t(
-                                            'orders.admin.confirmation.delivery',
-                                        )}
-                                    >
-                                        {t(
-                                            `orders.admin.confirmation.delivery_states.${order.confirmation.code_delivery ?? 'none'}`,
-                                        )}
-                                    </Row>
-                                    <Row
+                                    </DetailItem>
+                                    <DetailItem
                                         label={t(
                                             'orders.admin.confirmation.sends',
                                         )}
@@ -1008,9 +1030,18 @@ export default function AdminOrder({
                                                 ),
                                             },
                                         )}
-                                    </Row>
+                                    </DetailItem>
+                                    <DetailItem
+                                        label={t(
+                                            'orders.admin.confirmation.delivery',
+                                        )}
+                                    >
+                                        {t(
+                                            `orders.admin.confirmation.delivery_states.${order.confirmation.code_delivery ?? 'none'}`,
+                                        )}
+                                    </DetailItem>
                                     {order.confirmation.state === 'pending' && (
-                                        <Row
+                                        <DetailItem
                                             label={t(
                                                 'orders.admin.confirmation.resend',
                                             )}
@@ -1029,9 +1060,9 @@ export default function AdminOrder({
                                                 : t(
                                                       'orders.admin.confirmation.resend_now',
                                                   )}
-                                        </Row>
+                                        </DetailItem>
                                     )}
-                                </dl>
+                                </DetailList>
                             </SectionCard>
                         )}
 
@@ -1232,7 +1263,7 @@ function ProceedsBlock({
     const proceeds = line.proceeds;
 
     return (
-        <div className="border-border mt-1 rounded-md border border-dashed p-2">
+        <div className="bg-muted/40 mt-2 rounded-lg px-3 py-2">
             <p className="text-muted-foreground text-xs">
                 {t('orders.admin.proceeds.resale_amount')}
                 {': '}
@@ -1306,21 +1337,6 @@ function ProceedsBlock({
                     {t('orders.admin.cod_collection.action')}
                 </Button>
             )}
-        </div>
-    );
-}
-
-function Row({
-    label,
-    children,
-}: {
-    label: string;
-    children: React.ReactNode;
-}) {
-    return (
-        <div className="flex items-baseline justify-between gap-3">
-            <dt className="text-muted-foreground">{label}</dt>
-            <dd className="text-right">{children}</dd>
         </div>
     );
 }

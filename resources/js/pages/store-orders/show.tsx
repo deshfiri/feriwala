@@ -13,6 +13,12 @@ import PartnerEditOrderDialog, {
 import type { OrderCustomerDetails } from '@/components/order-customer-card';
 import PageContainer from '@/components/page-container';
 import PageHeader from '@/components/page-header';
+import {
+    deliveryTone,
+    OrderSummaryStrip,
+    OrderTotals,
+    paymentTone,
+} from '@/components/order-detail-parts';
 import SectionCard from '@/components/section-card';
 import StatusPill from '@/components/status-pill';
 import {
@@ -137,7 +143,7 @@ export default function StoreOrderShow({
     editor,
     payment,
 }: Props) {
-    const { t } = useTranslation();
+    const { t, locale } = useTranslation();
     const actionForm = useForm({ note: '' });
     const codeForm = useForm({ code: '' });
     const cancelUrl = urls.cancel;
@@ -177,19 +183,33 @@ export default function StoreOrderShow({
             <Head title={order.reference} />
 
             <PageContainer>
+                <Link
+                    href={urls.back}
+                    className="text-muted-foreground hover:text-foreground inline-flex items-center gap-1.5 text-sm"
+                >
+                    <ArrowLeft className="size-4" aria-hidden="true" />
+                    {t('store_orders.back')}
+                </Link>
+
                 <PageHeader
                     title={order.reference}
-                    description={`${order.storefront.name ?? ''}${
-                        order.partner ? ` · ${order.partner.name}` : ''
-                    }`}
+                    description={[
+                        order.storefront.name,
+                        order.partner?.name,
+                        t('orders.view.placed', {
+                            date: new Date(order.placed_at).toLocaleString(
+                                locale,
+                            ),
+                        }),
+                    ]
+                        .filter(Boolean)
+                        .join(' · ')}
                     actions={
-                        <div className="flex flex-wrap items-center gap-2">
-                            <Button asChild variant="outline" size="sm">
-                                <Link href={urls.back}>
-                                    <ArrowLeft aria-hidden="true" />
-                                    {t('store_orders.back')}
-                                </Link>
-                            </Button>
+                        <div className="flex flex-wrap items-center justify-end gap-2">
+                            <StatusPill
+                                tone={order.progress.tone}
+                                label={order.progress.label}
+                            />
                             {urls.settlement && (
                                 <Button asChild variant="outline" size="sm">
                                     <Link
@@ -226,6 +246,31 @@ export default function StoreOrderShow({
                     }
                 />
 
+                <OrderSummaryStrip
+                    total={order.totals.total}
+                    paymentMethod={
+                        order.payment_method
+                            ? t(
+                                  `orders.admin.payment_methods.${order.payment_method}`,
+                              )
+                            : null
+                    }
+                    stage={order.progress.label}
+                    stageTone={order.progress.tone}
+                    status={order.step_label}
+                    payment={
+                        order.payment
+                            ? t(
+                                  `orders.admin.payment_statuses.${order.payment}`,
+                              )
+                            : t('store_orders.no_payment')
+                    }
+                    paymentTone={paymentTone(order.payment)}
+                    delivery={t(`store_orders.axes.${order.delivery}`)}
+                    deliveryTone={deliveryTone(order.delivery)}
+                    deliveryHint={`${t('store_orders.courier_label')}: ${t(`store_orders.axes.${order.courier}`)}`}
+                />
+
                 {editor && !editor.can_edit && editor.closed_message && (
                     <Notice
                         tone="info"
@@ -237,38 +282,37 @@ export default function StoreOrderShow({
 
                 <ExchangeOriginNotice origin={exchange_origin} />
 
-                <div className="grid gap-4 lg:grid-cols-[2fr_1fr]">
-                    <div className="space-y-4">
-                        <SectionCard
-                            title={t('store_orders.timeline')}
-                            actions={
-                                <StatusPill
-                                    tone={order.progress.tone}
-                                    label={order.progress.label}
-                                />
-                            }
-                        >
+                <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_24rem]">
+                    <div className="min-w-0 space-y-6">
+                        <SectionCard title={t('store_orders.timeline')}>
                             <StoreOrderTimeline timeline={timeline} />
                         </SectionCard>
 
                         <SectionCard
                             title={t('store_orders.products')}
+                            description={t('orders.view.items', {
+                                count: order.items.reduce(
+                                    (sum, item) => sum + item.quantity,
+                                    0,
+                                ),
+                            })}
                             contentClassName="p-0"
+                            footer={<OrderTotals totals={order.totals} />}
                         >
                             <ul className="divide-border divide-y">
                                 {order.items.map((item) => (
                                     <li
                                         key={item.id}
-                                        className="flex items-center gap-3 px-5 py-3"
+                                        className="flex items-start gap-4 px-5 py-4"
                                         data-test="order-item"
                                     >
                                         <ProductThumb
                                             src={item.image}
                                             label={item.name}
-                                            className="size-14 rounded-lg"
+                                            className="size-14 shrink-0 rounded-lg"
                                         />
-                                        <div className="min-w-0 flex-1 space-y-0.5">
-                                            <p className="text-sm font-medium break-words">
+                                        <div className="min-w-0 flex-1 space-y-1">
+                                            <p className="leading-6 font-medium break-words">
                                                 {item.name}
                                             </p>
                                             <p className="text-muted-foreground font-mono text-xs break-all">
@@ -285,43 +329,13 @@ export default function StoreOrderShow({
                                                 })}
                                             </p>
                                         </div>
-                                        <span className="shrink-0 text-sm font-medium">
-                                            <MoneyAmount
-                                                amount={item.line_total}
-                                            />
-                                        </span>
+                                        <MoneyAmount
+                                            amount={item.line_total}
+                                            className="shrink-0 leading-6 font-semibold"
+                                        />
                                     </li>
                                 ))}
                             </ul>
-                            <dl className="bg-surface-subtle space-y-1.5 rounded-b-xl border-t px-5 py-3 text-sm">
-                                <TotalRow
-                                    label={t('orders.partner_view.subtotal')}
-                                    amount={order.totals.subtotal}
-                                />
-                                {order.totals.discount && (
-                                    <TotalRow
-                                        label={t(
-                                            'orders.partner_view.discount',
-                                        )}
-                                        amount={order.totals.discount}
-                                    />
-                                )}
-                                <TotalRow
-                                    label={t('orders.partner_view.delivery')}
-                                    amount={order.totals.delivery}
-                                />
-                                {order.totals.tax && (
-                                    <TotalRow
-                                        label={t('orders.amend.fields.tax')}
-                                        amount={order.totals.tax}
-                                    />
-                                )}
-                                <TotalRow
-                                    label={t('orders.partner_view.total')}
-                                    amount={order.totals.total}
-                                    strong
-                                />
-                            </dl>
                         </SectionCard>
 
                         <StorefrontProfitCard profit={profit} />
@@ -421,14 +435,7 @@ export default function StoreOrderShow({
                             )}
                     </div>
 
-                    <div className="space-y-4">
-                        {payment && (
-                            <OrderPaymentCard
-                                payment={payment}
-                                linkUrl={urls.payment_link}
-                            />
-                        )}
-
+                    <div className="space-y-6">
                         <OrderCustomerCard
                             customer={order.customer_details}
                             actions={
@@ -441,6 +448,13 @@ export default function StoreOrderShow({
                                 />
                             }
                         />
+
+                        {payment && (
+                            <OrderPaymentCard
+                                payment={payment}
+                                linkUrl={urls.payment_link}
+                            />
+                        )}
 
                         {can.confirm_with_code && urls.confirm && (
                             <SectionCard
@@ -529,29 +543,6 @@ export default function StoreOrderShow({
                             </SectionCard>
                         )}
 
-                        <SectionCard title={t('store_orders.payment')}>
-                            <StatusPill
-                                tone={
-                                    order.payment === 'paid'
-                                        ? 'success'
-                                        : order.payment === 'cod_pending' ||
-                                            order.payment === 'awaiting'
-                                          ? 'warning'
-                                          : 'neutral'
-                                }
-                                label={
-                                    order.payment
-                                        ? t(
-                                              `orders.admin.payment_statuses.${order.payment}`,
-                                          )
-                                        : t('store_orders.no_payment')
-                                }
-                            />
-                            <p className="text-muted-foreground mt-2 text-xs">
-                                {t('store_orders.payment_apart')}
-                            </p>
-                        </SectionCard>
-
                         {order.cancellation_reason && (
                             <SectionCard title={t('store_orders.cancellation')}>
                                 <p className="text-sm">
@@ -563,26 +554,5 @@ export default function StoreOrderShow({
                 </div>
             </PageContainer>
         </>
-    );
-}
-
-function TotalRow({
-    label,
-    amount,
-    strong = false,
-}: {
-    label: string;
-    amount: Money;
-    strong?: boolean;
-}) {
-    return (
-        <div
-            className={`flex items-baseline justify-between gap-3 ${strong ? 'border-t pt-1.5 font-semibold' : ''}`}
-        >
-            <dt className={strong ? '' : 'text-muted-foreground'}>{label}</dt>
-            <dd className="tabular-nums">
-                <MoneyAmount amount={amount} />
-            </dd>
-        </div>
     );
 }

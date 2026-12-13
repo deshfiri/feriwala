@@ -174,7 +174,8 @@ describe('admin order page', () => {
         ).toBeInTheDocument();
         expect(screen.getByText('৳60.00')).toBeInTheDocument();
         expect(screen.getByText('orders.summary.cod_fee')).toBeInTheDocument();
-        expect(screen.getByText('৳3480.00')).toBeInTheDocument();
+        // The total: in the summary row at the top and under the products.
+        expect(screen.getAllByText('৳3480.00')).toHaveLength(2);
         expect(
             screen.queryByText('orders.summary.discount'),
         ).not.toBeInTheDocument();
@@ -478,11 +479,12 @@ describe('admin order page', () => {
         expect(screen.getByRole('status')).toHaveTextContent(
             'orders.admin.sections.reconciliation',
         );
+        // In the summary row and on the Payment card.
         expect(
-            screen.getByText(
+            screen.getAllByText(
                 'orders.admin.payment_statuses.reconciliation_required',
             ),
-        ).toBeInTheDocument();
+        ).toHaveLength(2);
     });
 
     it('shows a cash-on-delivery confirmation, its failed attempts and no code', () => {
@@ -527,9 +529,10 @@ describe('admin order page', () => {
         expect(
             screen.getByText('orders.admin.confirmation.attempts_value'),
         ).toBeInTheDocument();
+        // Under the total in the summary row, and on the Payment card.
         expect(
-            screen.getByText('orders.admin.payment_methods.cod'),
-        ).toBeInTheDocument();
+            screen.getAllByText('orders.admin.payment_methods.cod'),
+        ).toHaveLength(2);
         expect(
             screen.getByText('orders.admin.confirmation.resend_now'),
         ).toBeInTheDocument();
@@ -543,5 +546,48 @@ describe('admin order page', () => {
         // Staff see the shape of the code's life, never the code. Six digits
         // standing on their own: a reference carries a six-digit date.
         expect(container.textContent).not.toMatch(/(?<![\d-])\d{6}(?![\d-])/);
+    });
+    it('moves a wholesale order by its next step alone, with no track cards', () => {
+        render(
+            <AdminOrder
+                order={order()}
+                can={{
+                    cancel: false,
+                    manage_shipments: false,
+                    record_cod_collection: false,
+                }}
+                order_steps={{
+                    timeline: {
+                        steps: [],
+                        next_action: {
+                            key: 'start_processing',
+                            label: 'Start Packing',
+                        },
+                        exception: null,
+                        cancelled: false,
+                        payment: null,
+                    },
+                    courier: null,
+                    urls: {
+                        advance: '/admin/store-orders/01ORDER/__action__',
+                        cancel: '/admin/store-orders/01ORDER/cancel',
+                    },
+                    can: { advance: true, cancel: true },
+                }}
+            />,
+        );
+
+        expect(
+            screen.getByRole('button', { name: 'Start Packing' }),
+        ).toBeInTheDocument();
+        expect(
+            screen.queryByText('orders.admin.progress.title'),
+        ).not.toBeInTheDocument();
+        expect(
+            screen.queryByText('orders.admin.status_update.title'),
+        ).not.toBeInTheDocument();
+        expect(
+            screen.queryByText('store_orders.other_changes'),
+        ).not.toBeInTheDocument();
     });
 });

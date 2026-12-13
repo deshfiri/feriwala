@@ -6,6 +6,7 @@ import SubmitButton from '@/components/forms/submit-button';
 import Textarea from '@/components/forms/textarea';
 import MoneyAmount from '@/components/money-amount';
 import MoneyInput from '@/components/money-input';
+import SectionCard from '@/components/section-card';
 import StatusPill from '@/components/status-pill';
 import {
     StorefrontProfitCard,
@@ -101,23 +102,18 @@ function CodCollectedBox({
     const [editing, setEditing] = useState(false);
 
     return (
-        <section
-            className="bg-card space-y-3 rounded-xl border p-4 shadow-xs"
-            data-test="cod-collected"
-        >
-            <div className="flex items-center justify-between gap-3">
-                <div className="flex items-center gap-3">
-                    <span
-                        aria-hidden="true"
-                        className="bg-brand-subtle text-brand ring-brand/15 flex size-8 shrink-0 items-center justify-center rounded-lg ring-1"
-                    >
-                        <Banknote className="size-4" />
-                    </span>
-                    <h3 className="text-sm leading-6 font-semibold">
-                        {t('storefront_profit.cod.title')}
-                    </h3>
-                </div>
-                {cod.can_edit && (
+        <SectionCard
+            title={t('storefront_profit.cod.title')}
+            leading={
+                <span
+                    aria-hidden="true"
+                    className="bg-brand-subtle text-brand ring-brand/15 flex size-8 shrink-0 items-center justify-center rounded-lg ring-1"
+                >
+                    <Banknote className="size-4" />
+                </span>
+            }
+            actions={
+                cod.can_edit ? (
                     <Button
                         type="button"
                         size="sm"
@@ -128,61 +124,63 @@ function CodCollectedBox({
                         <Pencil className="size-4" aria-hidden="true" />
                         {t('storefront_profit.cod.edit')}
                     </Button>
-                )}
-            </div>
-
-            {cod.collected === null ? (
-                <p className="text-muted-foreground text-sm">
-                    {t('storefront_profit.cod.not_yet')}
-                </p>
-            ) : (
-                <div className="space-y-1.5">
-                    <div className="flex flex-wrap items-baseline gap-x-2 gap-y-1">
-                        <span className="text-foreground text-lg font-semibold tabular-nums">
-                            <MoneyAmount
-                                amount={cod.collected}
-                                direction="neutral"
-                            />
-                        </span>
-                        <span className="text-muted-foreground text-xs">
-                            {t('storefront_profit.cod.of_total', {
-                                total: total.formatted,
-                            })}
-                        </span>
-                        {cod.short_by && (
-                            <StatusPill
-                                tone="warning"
-                                label={t('storefront_profit.cod.short_by', {
-                                    amount: cod.short_by.formatted,
+                ) : undefined
+            }
+        >
+            <div data-test="cod-collected">
+                {cod.collected === null ? (
+                    <p className="text-muted-foreground text-sm">
+                        {t('storefront_profit.cod.not_yet')}
+                    </p>
+                ) : (
+                    <div className="space-y-1.5">
+                        <div className="flex flex-wrap items-baseline gap-x-2 gap-y-1">
+                            <span className="text-foreground text-lg font-semibold tabular-nums">
+                                <MoneyAmount
+                                    amount={cod.collected}
+                                    direction="neutral"
+                                />
+                            </span>
+                            <span className="text-muted-foreground text-xs">
+                                {t('storefront_profit.cod.of_total', {
+                                    total: total.formatted,
                                 })}
-                            />
+                            </span>
+                            {cod.short_by && (
+                                <StatusPill
+                                    tone="warning"
+                                    label={t('storefront_profit.cod.short_by', {
+                                        amount: cod.short_by.formatted,
+                                    })}
+                                />
+                            )}
+                        </div>
+                        <p className="text-muted-foreground text-xs">
+                            {cod.confirmed_by
+                                ? t('storefront_profit.cod.confirmed_by', {
+                                      name: cod.confirmed_by,
+                                  })
+                                : t('storefront_profit.cod.assumed')}
+                        </p>
+                        {cod.reason && (
+                            <p className="text-muted-foreground text-xs">
+                                {t('storefront_profit.cod.reason', {
+                                    reason: cod.reason,
+                                })}
+                            </p>
+                        )}
+                        {cod.locked_reason && (
+                            <p className="text-muted-foreground flex items-start gap-1.5 text-xs">
+                                <Lock
+                                    className="mt-0.5 size-3.5 shrink-0"
+                                    aria-hidden="true"
+                                />
+                                {cod.locked_reason}
+                            </p>
                         )}
                     </div>
-                    <p className="text-muted-foreground text-xs">
-                        {cod.confirmed_by
-                            ? t('storefront_profit.cod.confirmed_by', {
-                                  name: cod.confirmed_by,
-                              })
-                            : t('storefront_profit.cod.assumed')}
-                    </p>
-                    {cod.reason && (
-                        <p className="text-muted-foreground text-xs">
-                            {t('storefront_profit.cod.reason', {
-                                reason: cod.reason,
-                            })}
-                        </p>
-                    )}
-                    {cod.locked_reason && (
-                        <p className="text-muted-foreground flex items-start gap-1.5 text-xs">
-                            <Lock
-                                className="mt-0.5 size-3.5 shrink-0"
-                                aria-hidden="true"
-                            />
-                            {cod.locked_reason}
-                        </p>
-                    )}
-                </div>
-            )}
+                )}
+            </div>
 
             {cod.can_edit && (
                 <CorrectCodDialog
@@ -193,7 +191,7 @@ function CodCollectedBox({
                     total={total}
                 />
             )}
-        </section>
+        </SectionCard>
     );
 }
 
