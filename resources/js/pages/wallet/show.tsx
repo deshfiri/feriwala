@@ -1,4 +1,5 @@
 import { Head, Link } from '@inertiajs/react';
+import Notice from '@/components/notice';
 import PageContainer from '@/components/page-container';
 import PageHeader from '@/components/page-header';
 import SectionCard from '@/components/section-card';
@@ -97,41 +98,35 @@ export default function WalletShow({
                      * figure red (§33.9). The person reading it has to know
                      * what to do about it, how much, and by when.
                      */
-                    <div
-                        className="border-warning bg-warning-subtle rounded-xl border p-4"
+                    <Notice
+                        tone="warning"
                         role="status"
+                        title={t('wallet.shortfall.title')}
+                        action={
+                            <Button variant="secondary" size="sm" asChild>
+                                <Link href={topUp()}>
+                                    {t('wallet.state.top_up_required', {
+                                        amount: balances.obligation_shortfall
+                                            .formatted,
+                                    })}
+                                </Link>
+                            </Button>
+                        }
                     >
-                        <p className="text-sm font-medium">
-                            {t('wallet.shortfall.title')}
-                        </p>
-                        <p className="text-muted-foreground mt-1 text-sm">
+                        <p>
                             {t('wallet.shortfall.description', {
                                 amount: balances.obligation_shortfall.formatted,
                             })}
                         </p>
 
-                        <p className="text-muted-foreground mt-1 text-sm">
+                        <p>
                             {balances.grace_ends_at === null
                                 ? t('wallet.state.grace_over')
                                 : t('wallet.state.grace_until', {
                                       date: when(balances.grace_ends_at),
                                   })}
                         </p>
-
-                        <Button
-                            variant="secondary"
-                            size="sm"
-                            className="mt-3"
-                            asChild
-                        >
-                            <Link href={topUp()}>
-                                {t('wallet.state.top_up_required', {
-                                    amount: balances.obligation_shortfall
-                                        .formatted,
-                                })}
-                            </Link>
-                        </Button>
-                    </div>
+                    </Notice>
                 )}
 
                 {restrictions.length > 0 && (

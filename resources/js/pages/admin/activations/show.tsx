@@ -1,11 +1,12 @@
 import { Form, Head, Link } from '@inertiajs/react';
-import { AlertTriangle, ArrowLeft, Check, X } from 'lucide-react';
+import { ArrowLeft, Check, X } from 'lucide-react';
 import { useState } from 'react';
 import CountryText from '@/components/country-text';
 import PhoneText from '@/components/phone-text';
 import ConfirmButton from '@/components/confirm/confirm-button';
 import FormField from '@/components/forms/form-field';
 import SubmitButton from '@/components/forms/submit-button';
+import Notice from '@/components/notice';
 import PageContainer from '@/components/page-container';
 import PageHeader from '@/components/page-header';
 import SectionCard from '@/components/section-card';
@@ -227,26 +228,19 @@ export default function AdminActivationsShow({
                                 )}
                             >
                                 {account.is_held && (
-                                    <div className="border-warning/40 bg-warning/5 mb-4 flex gap-3 rounded-md border p-3">
-                                        <AlertTriangle
-                                            className="text-warning mt-0.5 size-4 shrink-0"
-                                            aria-hidden="true"
-                                        />
-                                        <div className="min-w-0 space-y-1 text-sm">
-                                            <p className="font-medium">
-                                                {t('activation.hold.held_by', {
-                                                    name:
-                                                        account.held_by ?? '—',
-                                                    at: formatDateTime(
-                                                        account.held_at,
-                                                    ),
-                                                })}
-                                            </p>
-                                            <p className="text-muted-foreground break-words">
-                                                {account.hold_reason}
-                                            </p>
-                                        </div>
-                                    </div>
+                                    <Notice
+                                        tone="warning"
+                                        inset
+                                        className="mb-4"
+                                        title={t('activation.hold.held_by', {
+                                            name: account.held_by ?? '—',
+                                            at: formatDateTime(account.held_at),
+                                        })}
+                                    >
+                                        <p className="break-words">
+                                            {account.hold_reason}
+                                        </p>
+                                    </Notice>
                                 )}
 
                                 <Form
@@ -388,27 +382,22 @@ export default function AdminActivationsShow({
                                     {/* Listing what is missing beats a disabled
                                         button that will not say why. */}
                                     {!account.is_ready && (
-                                        <div
-                                            className="bg-warning-subtle border-warning/30 rounded-md border p-3"
+                                        <Notice
+                                            tone="warning"
+                                            inset
                                             role="alert"
+                                            title={t(
+                                                'activation.decision.not_ready',
+                                            )}
                                         >
-                                            <p className="flex items-center gap-1.5 text-sm font-medium">
-                                                <AlertTriangle
-                                                    className="text-warning size-4 shrink-0"
-                                                    aria-hidden="true"
-                                                />
-                                                {t(
-                                                    'activation.decision.not_ready',
-                                                )}
-                                            </p>
-                                            <ul className="text-ink-2 mt-1.5 list-disc space-y-0.5 pl-5 text-xs">
+                                            <ul className="list-disc space-y-0.5 pl-5">
                                                 {account.unmet.map((reason) => (
                                                     <li key={reason}>
                                                         {reason}
                                                     </li>
                                                 ))}
                                             </ul>
-                                        </div>
+                                        </Notice>
                                     )}
 
                                     <fieldset className="grid gap-1.5">

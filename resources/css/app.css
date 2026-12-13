@@ -653,72 +653,11 @@ html:not(.dark) {
 }
 
 /*
- * Pop-up notifications (sonner), drawn as Banij's in-page notices are: a soft
- * wash of the message's colour, a rounded bar of it inside the left edge, and
- * the words in the page's own ink. Words only — no icon, ever.
+ * Pop-up notifications (sonner) are drawn by the notice's own classes in
+ * components/ui/sonner.tsx; only their width is set here, and Banij's own
+ * typeface in place of the system one sonner would choose.
  */
 [data-sonner-toaster] {
-    --width: 360px;
-}
-
-[data-sonner-toast] [data-icon] {
-    display: none !important;
-}
-
-[data-sonner-toaster] [data-sonner-toast][data-styled='true'] {
-    --toast-tone: var(--color-info);
-    gap: 2px;
-    padding: 12px 16px 12px 22px;
-    border-radius: 12px;
-    border: 1px solid color-mix(in srgb, var(--toast-tone) 28%, var(--border)) !important;
-    background-color: color-mix(
-        in srgb,
-        var(--toast-tone) 9%,
-        var(--popover)
-    ) !important;
-    /* The bar: inset from the corners, so it never bends round them. */
-    background-image: linear-gradient(
-        var(--toast-tone),
-        var(--toast-tone)
-    ) !important;
-    background-size: 3px calc(100% - 20px) !important;
-    background-position: 10px center !important;
-    background-repeat: no-repeat !important;
-    color: var(--foreground) !important;
-    box-shadow: 0 12px 32px -14px rgb(0 0 0 / 0.3);
-    font-size: 14px;
-    line-height: 1.4;
-}
-
-[data-sonner-toast][data-type='success'] {
-    --toast-tone: var(--color-success) !important;
-}
-
-[data-sonner-toast][data-type='error'] {
-    --toast-tone: var(--color-danger) !important;
-}
-
-[data-sonner-toast][data-type='warning'] {
-    --toast-tone: var(--color-warning) !important;
-}
-
-[data-sonner-toast][data-type='info'],
-[data-sonner-toast][data-type='loading'] {
-    --toast-tone: var(--color-info) !important;
-}
-
-[data-sonner-toast] [data-title] {
-    color: var(--foreground) !important;
-    font-weight: 600;
-}
-
-[data-sonner-toast] [data-description] {
-    color: var(--muted-foreground);
-    font-size: 13px;
-}
-
-[data-sonner-toast] [data-button] {
-    height: 1.75rem;
-    border-radius: 8px;
-    font-weight: 600;
+    --width: 380px;
+    font-family: inherit !important;
 }

@@ -14,6 +14,7 @@ import {
 import { useEffect, useId, useState } from 'react';
 import type { ReactNode } from 'react';
 import NativeSelect from '@/components/forms/native-select';
+import Notice from '@/components/notice';
 import PageContainer from '@/components/page-container';
 import PageHeader from '@/components/page-header';
 import SectionCard from '@/components/section-card';
@@ -453,19 +454,17 @@ export default function KycBatchBuilder({
                 )}
 
                 {(problems.length > 0 || errorLines.length > 0) && (
-                    <section
+                    <Notice
+                        tone="warning"
                         role="alert"
-                        className="bg-warning-subtle border-warning/30 space-y-1 rounded-lg border p-4"
+                        title={t('kyc.builder.problems_title')}
                     >
-                        <p className="text-sm font-semibold">
-                            {t('kyc.builder.problems_title')}
-                        </p>
-                        <ul className="list-disc space-y-0.5 pl-5 text-sm">
+                        <ul className="list-disc space-y-0.5 pl-5">
                             {[...errorLines, ...problems].map((line, i) => (
                                 <li key={`${i}-${line}`}>{line}</li>
                             ))}
                         </ul>
-                    </section>
+                    </Notice>
                 )}
 
                 <SectionCard

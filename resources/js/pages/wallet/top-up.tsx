@@ -5,6 +5,7 @@ import GatewayName from '@/components/gateway-name';
 import InputError from '@/components/input-error';
 import MoneyAmount from '@/components/money-amount';
 import MoneyInput from '@/components/money-input';
+import Notice from '@/components/notice';
 import PageContainer from '@/components/page-container';
 import PageHeader from '@/components/page-header';
 import PayerAddressFields, {
@@ -77,19 +78,15 @@ export default function WalletTopUp({
                 />
 
                 {isPositive(suggested) && (
-                    <div
-                        className="border-warning bg-warning-subtle rounded-xl border p-4"
+                    <Notice
+                        tone="warning"
                         role="status"
+                        title={t('wallet.shortfall.title')}
                     >
-                        <p className="text-sm font-medium">
-                            {t('wallet.shortfall.title')}
-                        </p>
-                        <p className="text-muted-foreground mt-1 text-sm">
-                            {t('wallet.top_up.suggested', {
-                                amount: suggested.formatted,
-                            })}
-                        </p>
-                    </div>
+                        {t('wallet.top_up.suggested', {
+                            amount: suggested.formatted,
+                        })}
+                    </Notice>
                 )}
 
                 <p

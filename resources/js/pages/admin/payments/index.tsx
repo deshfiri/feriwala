@@ -2,6 +2,7 @@ import { Head, Link, router } from '@inertiajs/react';
 import { CreditCard } from 'lucide-react';
 import DataTable from '@/components/data-table/data-table';
 import MoneyAmount from '@/components/money-amount';
+import Notice from '@/components/notice';
 import PageContainer from '@/components/page-container';
 import PageHeader from '@/components/page-header';
 import EmptyState from '@/components/states/empty-state';
@@ -155,27 +156,26 @@ export default function AdminPaymentsIndex({
                 />
 
                 {needsReconciliation > 0 && (
-                    <div
-                        className="border-warning bg-warning-subtle rounded-xl border p-4"
+                    <Notice
+                        tone="warning"
                         role="status"
+                        title={t('payments.needs_attention', {
+                            count: needsReconciliation,
+                        })}
+                        action={
+                            <Button
+                                variant="secondary"
+                                size="sm"
+                                onClick={() =>
+                                    filter('status', 'reconciliation')
+                                }
+                            >
+                                {t('payments.only_reconciliation')}
+                            </Button>
+                        }
                     >
-                        <p className="text-sm font-medium">
-                            {t('payments.needs_attention', {
-                                count: needsReconciliation,
-                            })}
-                        </p>
-                        <p className="text-muted-foreground mt-1 text-sm">
-                            {t('payments.needs_attention_help')}
-                        </p>
-                        <Button
-                            variant="secondary"
-                            size="sm"
-                            className="mt-3"
-                            onClick={() => filter('status', 'reconciliation')}
-                        >
-                            {t('payments.only_reconciliation')}
-                        </Button>
-                    </div>
+                        {t('payments.needs_attention_help')}
+                    </Notice>
                 )}
 
                 <DataTable

@@ -2,6 +2,7 @@ import { Form, Head, Link } from '@inertiajs/react';
 import { useState } from 'react';
 import Heading from '@/components/heading';
 import MoneyAmount from '@/components/money-amount';
+import Notice from '@/components/notice';
 import StatusPill from '@/components/status-pill';
 import { Button } from '@/components/ui/button';
 import { useTranslation } from '@/hooks/use-translation';
@@ -84,8 +85,9 @@ export default function PackageChange({
             {/* Every online payment is made with a complete billing address:
                 added once, under Settings, before a change is paid for. */}
             {payerAddress !== null && (
-                <p
-                    className="border-warning bg-warning-subtle mb-4 rounded-lg border px-3 py-2.5 text-sm"
+                <Notice
+                    tone="warning"
+                    className="mb-4"
                     role="status"
                     data-test="billing-address-needed"
                 >
@@ -96,7 +98,7 @@ export default function PackageChange({
                     >
                         {t('common.settings.nav.billing_address')}
                     </Link>
-                </p>
+                </Notice>
             )}
 
             <div className="space-y-6">

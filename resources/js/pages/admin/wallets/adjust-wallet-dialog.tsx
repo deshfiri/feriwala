@@ -2,6 +2,7 @@ import { Form } from '@inertiajs/react';
 import { useState } from 'react';
 import InputError from '@/components/input-error';
 import MoneyInput from '@/components/money-input';
+import Notice from '@/components/notice';
 import { Button } from '@/components/ui/button';
 import {
     Dialog,
@@ -181,14 +182,11 @@ export default function AdjustWalletDialog({
                                 )}
 
                                 {isCredit && balanceType === 'withdrawable' && (
-                                    <p
-                                        role="alert"
-                                        className="border-destructive/40 bg-destructive/10 text-destructive rounded-md border px-3 py-2 text-sm"
-                                    >
+                                    <Notice tone="danger" inset role="alert">
                                         {t(
                                             'wallet.admin.adjust.withdrawable_warning',
                                         )}
-                                    </p>
+                                    </Notice>
                                 )}
 
                                 {isCredit &&

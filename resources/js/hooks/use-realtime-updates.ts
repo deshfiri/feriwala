@@ -71,13 +71,13 @@ export function useRealtimeUpdates(): void {
                     // The Supplier shell carries no notification list, only a
                     // count, so there is nothing to quote — say that one came.
                     if (fresh.length === 0) {
-                        toast(t('nav.notifications.new'));
+                        toast.info(t('nav.notifications.new'));
 
                         return;
                     }
 
                     fresh.slice(0, 3).forEach((item) =>
-                        toast(item.title, {
+                        toast.info(item.title, {
                             description: item.description ?? undefined,
                         }),
                     );

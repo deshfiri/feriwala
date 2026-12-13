@@ -514,21 +514,25 @@ function PendingOrderNotice({
     const { t } = useTranslation();
 
     return (
-        <div
+        <Notice
+            tone="warning"
             role="status"
-            className="border-warning bg-warning-subtle space-y-2 rounded-lg border p-3 text-sm"
+            title={t('orders.pay.pending_title')}
+            action={
+                <Link
+                    href={orderShow(order.id)}
+                    className="font-medium underline underline-offset-4"
+                >
+                    {t('orders.pay.pending_link', {
+                        reference: order.reference,
+                    })}
+                </Link>
+            }
         >
-            <p className="font-medium">{t('orders.pay.pending_title')}</p>
             <p>
                 {t('orders.pay.pending_body', { reference: order.reference })}
             </p>
-            <Link
-                href={orderShow(order.id)}
-                className="font-medium underline underline-offset-4"
-            >
-                {t('orders.pay.pending_link', { reference: order.reference })}
-            </Link>
-        </div>
+        </Notice>
     );
 }
 

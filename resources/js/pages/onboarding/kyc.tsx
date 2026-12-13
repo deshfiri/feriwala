@@ -9,6 +9,7 @@ import KycRequirementList, {
     outstandingRequirements,
     type KycRequirement,
 } from '@/components/kyc/requirement-list';
+import Notice from '@/components/notice';
 import PageContainer from '@/components/page-container';
 import StatusPill from '@/components/status-pill';
 import { Button } from '@/components/ui/button';
@@ -106,15 +107,13 @@ export default function KycForm({
                 </p>
 
                 {feedback && (
-                    <section
-                        className="bg-warning-subtle border-warning/30 space-y-1 rounded-lg border p-4"
+                    <Notice
+                        tone="warning"
                         role="alert"
+                        title={t('kyc.submission.feedback_title')}
                     >
-                        <p className="text-sm font-semibold">
-                            {t('kyc.submission.feedback_title')}
-                        </p>
-                        <p className="text-ink-2 text-sm">{feedback}</p>
-                    </section>
+                        <p>{feedback}</p>
+                    </Notice>
                 )}
 
                 {/* Which country issued the document (D39): saved on its own,

@@ -6,6 +6,7 @@ import KycRequirementList, {
     outstandingRequirements,
     type KycRequirement,
 } from '@/components/kyc/requirement-list';
+import Notice from '@/components/notice';
 import PageContainer from '@/components/page-container';
 import SectionCard from '@/components/section-card';
 import StatusPill from '@/components/status-pill';
@@ -117,17 +118,13 @@ export default function SupplierKyc({
                 </p>
 
                 {round.decision_note && (
-                    <section
-                        className="bg-warning-subtle border-warning/30 space-y-1 rounded-lg border p-4"
+                    <Notice
+                        tone="warning"
                         role="alert"
+                        title={t('supplier.kyc.feedback')}
                     >
-                        <p className="text-sm font-semibold">
-                            {t('supplier.kyc.feedback')}
-                        </p>
-                        <p className="text-ink-2 text-sm">
-                            {round.decision_note}
-                        </p>
-                    </section>
+                        <p>{round.decision_note}</p>
+                    </Notice>
                 )}
 
                 {!round.is_editable ? (

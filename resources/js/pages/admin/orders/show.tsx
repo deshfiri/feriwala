@@ -1,5 +1,5 @@
 import { Form, Head, Link } from '@inertiajs/react';
-import { AlertTriangle, ArrowLeft } from 'lucide-react';
+import { ArrowLeft } from 'lucide-react';
 import { useState } from 'react';
 import OrderController from '@/actions/App/Http/Controllers/Admin/OrderController';
 import AdminStorefrontProfitPanel, {
@@ -8,6 +8,7 @@ import AdminStorefrontProfitPanel, {
 import InputError from '@/components/input-error';
 import ExchangeOriginNotice from '@/components/cases/exchange-origin';
 import MoneyAmount from '@/components/money-amount';
+import Notice from '@/components/notice';
 import CustomerHistoryButton from '@/components/customer-history/customer-history-button';
 import OrderCustomerCard from '@/components/order-customer-card';
 import type { OrderCustomerDetails } from '@/components/order-customer-card';
@@ -367,24 +368,35 @@ export default function AdminOrder({
 
                 {mayRevise && revision?.blocker_message && (
                     <Notice
+                        tone="warning"
+                        role="status"
                         title={t('orders.revision.blocked_title')}
-                        body={revision.blocker_message}
-                    />
+                    >
+                        <p>{revision.blocker_message}</p>
+                    </Notice>
                 )}
 
                 {order.hold_reason && (
                     <Notice
+                        tone="warning"
+                        role="status"
                         title={t('orders.admin.sections.hold')}
-                        body={order.hold_reason}
-                        footnote={t('orders.admin.resolution_pending')}
-                    />
+                    >
+                        <p>{order.hold_reason}</p>
+                        <p className="text-xs">
+                            {t('orders.admin.resolution_pending')}
+                        </p>
+                    </Notice>
                 )}
 
                 {order.payment?.reconciliation_reason && (
                     <Notice
+                        tone="warning"
+                        role="status"
                         title={t('orders.admin.sections.reconciliation')}
-                        body={order.payment.reconciliation_reason}
-                    />
+                    >
+                        <p>{order.payment.reconciliation_reason}</p>
+                    </Notice>
                 )}
 
                 <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_22rem]">
@@ -1283,35 +1295,6 @@ function ProceedsBlock({
                     {t('orders.admin.cod_collection.action')}
                 </Button>
             )}
-        </div>
-    );
-}
-
-function Notice({
-    title,
-    body,
-    footnote,
-}: {
-    title: string;
-    body: string;
-    footnote?: string;
-}) {
-    return (
-        <div
-            role="status"
-            className="border-warning bg-warning-subtle flex gap-3 rounded-xl border p-4"
-        >
-            <AlertTriangle
-                className="mt-0.5 size-5 shrink-0"
-                aria-hidden="true"
-            />
-            <div className="space-y-1">
-                <p className="font-medium">{title}</p>
-                <p className="text-sm">{body}</p>
-                {footnote && (
-                    <p className="text-muted-foreground text-xs">{footnote}</p>
-                )}
-            </div>
         </div>
     );
 }

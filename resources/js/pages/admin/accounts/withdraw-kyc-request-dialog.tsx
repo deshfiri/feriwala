@@ -1,7 +1,7 @@
 import { Form } from '@inertiajs/react';
-import { AlertTriangle } from 'lucide-react';
 import KycReverificationCancellationController from '@/actions/App/Http/Controllers/Admin/KycReverificationCancellationController';
 import InputError from '@/components/input-error';
+import Notice from '@/components/notice';
 import { Button } from '@/components/ui/button';
 import {
     Dialog,
@@ -78,16 +78,9 @@ export default function WithdrawKycRequestDialog({
                                     <InputError message={errors.reason} />
                                 </div>
 
-                                <p
-                                    className="bg-warning-subtle border-warning/30 flex items-start gap-2 rounded-lg border p-3 text-sm"
-                                    role="status"
-                                >
-                                    <AlertTriangle
-                                        aria-hidden="true"
-                                        className="text-warning mt-0.5 size-4 shrink-0"
-                                    />
+                                <Notice tone="warning" inset role="status">
                                     {t('account.kyc_withdraw.confirm')}
-                                </p>
+                                </Notice>
 
                                 <DialogFooter>
                                     <Button

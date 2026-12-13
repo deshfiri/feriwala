@@ -1,4 +1,5 @@
 import { Check } from 'lucide-react';
+import Notice from '@/components/notice';
 import { useTranslation } from '@/hooks/use-translation';
 import { cn } from '@/lib/utils';
 
@@ -81,22 +82,24 @@ export default function StoreOrderTimeline({
             </ol>
 
             {timeline.exception && (
-                <p
+                <Notice
+                    tone="warning"
+                    inset
                     role="status"
-                    className="border-warning/40 bg-warning/10 rounded-lg border px-3 py-2 text-sm"
                     data-test="timeline-exception"
                 >
                     {t(`store_orders.exceptions.${timeline.exception}`)}
-                </p>
+                </Notice>
             )}
             {timeline.cancelled && (
-                <p
+                <Notice
+                    tone="danger"
+                    inset
                     role="status"
-                    className="border-destructive/40 bg-destructive/10 rounded-lg border px-3 py-2 text-sm"
                     data-test="timeline-cancelled"
                 >
                     {t('store_orders.cancelled_notice')}
-                </p>
+                </Notice>
             )}
         </div>
     );

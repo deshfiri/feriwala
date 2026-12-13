@@ -97,24 +97,18 @@ export default function WebsiteShow({
                 />
 
                 {website.lifecycle.suspension_reason && (
-                    <div
-                        className="border-danger bg-danger-subtle rounded-xl border p-4 text-sm"
-                        role="status"
-                    >
+                    <Notice tone="danger" role="status">
                         {website.lifecycle.suspension_reason}
-                    </div>
+                    </Notice>
                 )}
 
                 {website.lifecycle.grace_ends_at && (
-                    <div
-                        className="border-warning bg-warning-subtle rounded-xl border p-4 text-sm"
-                        role="status"
-                    >
+                    <Notice tone="warning" role="status">
                         {t('website.notes.grace_period')}{' '}
                         {t('website.show.expires', {
                             date: date(website.lifecycle.grace_ends_at),
                         })}
-                    </div>
+                    </Notice>
                 )}
 
                 {section === 'overview' &&

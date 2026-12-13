@@ -5,6 +5,7 @@ import {
     DocumentActions,
     type BillingDocumentData,
 } from '@/components/billing-document';
+import Notice from '@/components/notice';
 import PageContainer from '@/components/page-container';
 import { Button } from '@/components/ui/button';
 import { useTranslation } from '@/hooks/use-translation';
@@ -85,9 +86,9 @@ export default function Receipt({ receipt, document }: Props) {
                     a watermark too; this says it in words before anything else.
                 */}
                 {receipt.is_sandbox && (
-                    <div className="border-warning/40 bg-warning-subtle text-warning rounded-lg border px-4 py-3 text-sm">
+                    <Notice tone="warning">
                         {t('package.receipts.sandbox_notice')}
-                    </div>
+                    </Notice>
                 )}
 
                 <BillingDocument document={document} />

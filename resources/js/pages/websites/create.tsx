@@ -3,6 +3,7 @@ import { ArrowLeft } from 'lucide-react';
 import { useState } from 'react';
 import FormField from '@/components/forms/form-field';
 import MoneyAmount from '@/components/money-amount';
+import Notice from '@/components/notice';
 import PageContainer from '@/components/page-container';
 import PageHeader from '@/components/page-header';
 import SectionCard from '@/components/section-card';
@@ -67,12 +68,9 @@ export default function RequestWebsite({
                 />
 
                 {entitlement.allowed && entitlement.expired && (
-                    <div
-                        className="border-warning bg-warning-subtle rounded-xl border p-4 text-sm"
-                        role="status"
-                    >
+                    <Notice tone="warning" role="status">
                         {t('website.index.entitlement_expired')}
-                    </div>
+                    </Notice>
                 )}
 
                 <SectionCard title={t('website.create.title')}>

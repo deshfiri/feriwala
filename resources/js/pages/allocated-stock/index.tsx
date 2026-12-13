@@ -1,5 +1,6 @@
 import { Head } from '@inertiajs/react';
 import { PackageCheck } from 'lucide-react';
+import Notice from '@/components/notice';
 import PageContainer from '@/components/page-container';
 import PageHeader from '@/components/page-header';
 import SectionCard from '@/components/section-card';
@@ -39,12 +40,9 @@ export default function AllocatedStockIndex({
                 />
 
                 {!can_trade && allocations.length > 0 && (
-                    <div
-                        role="status"
-                        className="border-warning bg-warning-subtle rounded-xl border p-4 text-sm"
-                    >
+                    <Notice tone="warning" role="status">
                         {t('inventory.allocated_stock.cannot_trade')}
-                    </div>
+                    </Notice>
                 )}
 
                 <SectionCard
