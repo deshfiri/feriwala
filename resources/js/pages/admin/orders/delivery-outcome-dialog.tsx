@@ -33,6 +33,8 @@ export type DeliveryPanel = {
     original_cod: Money;
     original_delivery: Money;
     return_percent: string;
+    /** What the parcel coming back will cost, by today's setting. */
+    return_charge?: Money;
     outcomes: Option[];
     responsibilities: Option[];
     /** The order's lines, for a partial delivery's kept quantities (D65). */
@@ -164,18 +166,21 @@ export default function DeliveryOutcomeDialog({
     // the outcome it is (D55, amended 2026-12-14): the customer kept nothing
     // and paid the delivery charge or less (a failed delivery); kept it all
     // and paid less (delivered, with what was collected); or kept some items.
-    const [partialKind, setPartialKind] = useState<'some' | 'none' | 'all'>(
-        'some',
-    );
+    const [partialKind, setPartialKind] = useState<
+        'paid_delivery' | 'none' | 'all' | 'some'
+    >('paid_delivery');
     const chosen = form.data.outcome;
     const outcome =
         chosen === 'partially_delivered'
-            ? partialKind === 'none'
+            ? partialKind === 'none' || partialKind === 'paid_delivery'
                 ? 'failed_delivery'
                 : partialKind === 'all'
                   ? 'delivered'
                   : 'partially_delivered'
             : chosen;
+    // Kept nothing but paid the whole delivery charge: nothing to type.
+    const paidDelivery =
+        chosen === 'partially_delivered' && partialKind === 'paid_delivery';
     const delivered = outcome === 'delivered';
     // A partial delivery (D65): the customer kept some units and paid for them.
     const partial = outcome === 'partially_delivered';
@@ -206,7 +211,9 @@ export default function DeliveryOutcomeDialog({
                 delivered || partial ? data.adjustment_reason : '',
             delivery_charge_collected:
                 notKept && !partial && cod
-                    ? data.delivery_charge_collected
+                    ? paidDelivery
+                        ? panel.original_delivery.amount
+                        : data.delivery_charge_collected
                     : '',
             return_status: notKept ? (fixedReturn ?? data.return_status) : '',
             responsibility: data.responsibility,
@@ -222,7 +229,17 @@ export default function DeliveryOutcomeDialog({
                   )
                 : {},
         };
-    }, [form.data, outcome, delivered, partial, notKept, cod, fixedReturn]);
+    }, [
+        form.data,
+        outcome,
+        paidDelivery,
+        panel.original_delivery.amount,
+        delivered,
+        partial,
+        notKept,
+        cod,
+        fixedReturn,
+    ]);
 
     // Ask the server what confirming would do, a moment after the last change.
     useEffect(() => {
@@ -265,7 +282,7 @@ export default function DeliveryOutcomeDialog({
 
         setOpen(false);
         form.reset();
-        setPartialKind('some');
+        setPartialKind('paid_delivery');
         form.clearErrors();
         setPreview(null);
     };
@@ -365,17 +382,24 @@ export default function DeliveryOutcomeDialog({
                         </div>
 
                         {chosen === 'partially_delivered' && (
-                            <ChoiceGroup<'none' | 'all' | 'some'>
+                            <ChoiceGroup<
+                                'paid_delivery' | 'none' | 'all' | 'some'
+                            >
                                 name="partial_kind"
                                 label={t('delivery_outcome.bulk.kept')}
                                 value={partialKind}
                                 onChange={setPartialKind}
-                                columns={3}
                                 choices={[
+                                    {
+                                        value: 'paid_delivery',
+                                        label: t(
+                                            'delivery_outcome.bulk.kept_none_paid_delivery',
+                                        ),
+                                    },
                                     {
                                         value: 'none',
                                         label: t(
-                                            'delivery_outcome.bulk.kept_none',
+                                            'delivery_outcome.bulk.kept_none_paid_less',
                                         ),
                                     },
                                     {
@@ -519,7 +543,7 @@ export default function DeliveryOutcomeDialog({
 
                         {notKept && (
                             <div className="grid gap-4 sm:grid-cols-2">
-                                {cod && !partial && (
+                                {cod && !partial && !paidDelivery && (
                                     <MoneyInput
                                         id="delivery_charge_collected"
                                         name="delivery_charge_collected"
@@ -550,7 +574,9 @@ export default function DeliveryOutcomeDialog({
                                     <ChoiceGroup
                                         name="responsibility"
                                         label={t(
-                                            'delivery_outcome.ui.responsibility',
+                                            paidDelivery
+                                                ? 'delivery_outcome.ui.who_pays_return'
+                                                : 'delivery_outcome.ui.responsibility',
                                         )}
                                         value={form.data.responsibility}
                                         onChange={(value) =>
@@ -566,6 +592,20 @@ export default function DeliveryOutcomeDialog({
                                             }),
                                         )}
                                     />
+                                    {panel.return_charge && (
+                                        <p
+                                            className="text-muted-foreground text-xs"
+                                            data-test="return-charge-hint"
+                                        >
+                                            {t(
+                                                'delivery_outcome.ui.return_charge_hint',
+                                                {
+                                                    amount: panel.return_charge
+                                                        .formatted,
+                                                },
+                                            )}
+                                        </p>
+                                    )}
                                     <InputError
                                         message={errors.responsibility}
                                     />
@@ -718,6 +758,8 @@ export default function DeliveryOutcomeDialog({
                                     form.processing ||
                                     outcome === '' ||
                                     !keptAnswered ||
+                                    (notKept &&
+                                        form.data.responsibility === '') ||
                                     preview?.valid !== true
                                 }
                             >

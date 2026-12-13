@@ -29,7 +29,7 @@ export type BulkDeliveryOptions = {
     undelivered: string[];
 };
 
-type PartialKind = 'none' | 'all';
+type PartialKind = 'paid_delivery' | 'none' | 'all';
 
 /**
  * Record the same delivery outcome for every selected order (D60, D55 amended
@@ -57,23 +57,23 @@ export default function BulkDeliveryOutcomeDialog({
     const { t } = useTranslation();
     const [outcome, setOutcome] = useState(options.outcomes[0] ?? '');
     const [responsibility, setResponsibility] = useState('');
-    const [partialKind, setPartialKind] = useState<PartialKind>('none');
-    // Kept nothing: each order's own delivery charge, or the amounts entered.
-    const [ownCharge, setOwnCharge] = useState(true);
+    const [partialKind, setPartialKind] =
+        useState<PartialKind>('paid_delivery');
     const [amounts, setAmounts] = useState<Record<string, string>>({});
     const [remarks, setRemarks] = useState('');
     const [processing, setProcessing] = useState(false);
     const [errors, setErrors] = useState<Record<string, string>>({});
 
     const partial = outcome === 'partially_delivered';
-    const keptNothing = partial && partialKind === 'none';
+    const keptNothing =
+        partial && (partialKind === 'none' || partialKind === 'paid_delivery');
     const keptAll = partial && partialKind === 'all';
     const failed = outcome === 'failed_delivery';
     // Kept everything but paid less: the difference comes out of the Partner's
     // profit (D55), so nobody is asked who pays.
     const undelivered =
         keptNothing || (!partial && options.undelivered.includes(outcome));
-    const needsAmounts = keptAll || (keptNothing && !ownCharge);
+    const needsAmounts = partial && partialKind !== 'paid_delivery';
     const amountsGiven =
         !needsAmounts || ids.every((id) => (amounts[id] ?? '').trim() !== '');
     const count = String(ids.length);
@@ -175,9 +175,15 @@ export default function BulkDeliveryOutcomeDialog({
                                 onChange={setPartialKind}
                                 choices={[
                                     {
+                                        value: 'paid_delivery',
+                                        label: t(
+                                            'delivery_outcome.bulk.kept_none_paid_delivery',
+                                        ),
+                                    },
+                                    {
                                         value: 'none',
                                         label: t(
-                                            'delivery_outcome.bulk.kept_none',
+                                            'delivery_outcome.bulk.kept_none_paid_less',
                                         ),
                                     },
                                     {
@@ -191,21 +197,6 @@ export default function BulkDeliveryOutcomeDialog({
                             <p className="text-muted-foreground text-xs">
                                 {t('delivery_outcome.bulk.kept_some')}
                             </p>
-
-                            {keptNothing && (
-                                <label className="flex items-center gap-2 text-sm">
-                                    <input
-                                        type="checkbox"
-                                        className="accent-brand size-4"
-                                        checked={ownCharge}
-                                        onChange={(event) =>
-                                            setOwnCharge(event.target.checked)
-                                        }
-                                        data-test="bulk-own-charge"
-                                    />
-                                    {t('delivery_outcome.bulk.own_charge')}
-                                </label>
-                            )}
 
                             {needsAmounts && (
                                 <div className="grid gap-1.5">

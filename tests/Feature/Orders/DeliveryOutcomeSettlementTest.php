@@ -488,6 +488,37 @@ describe('what staff choose from (D55, amended 2026-12-14)', function () {
     });
 });
 
+describe('who pays the return charge (2026-12-14)', function () {
+    it('is asked for every failed delivery on the order page, and is the one the return charge goes to', function () {
+        $order = deliveryOutcomeShippedOrder();
+
+        // The customer paid the whole delivery charge: nothing owed now, but the parcel still comes back.
+        $this->actingAs($this->staff)
+            ->post(route('admin.orders.delivery-outcome.store', $order->public_id), [
+                'outcome' => DeliveryOutcome::FailedDelivery->value,
+                'delivery_charge_collected' => '120.00',
+            ])
+            ->assertSessionHasErrors('responsibility');
+
+        $this->actingAs($this->staff)
+            ->post(route('admin.orders.delivery-outcome.store', $order->public_id), [
+                'outcome' => DeliveryOutcome::FailedDelivery->value,
+                'delivery_charge_collected' => '120.00',
+                'responsibility' => ChargeResponsibility::Banij->value,
+            ])
+            ->assertSessionHasNoErrors();
+
+        $outcome = OrderDeliveryOutcome::query()->where('order_id', $order->id)->sole();
+
+        expect($outcome->responsibility)->toBe(ChargeResponsibility::Banij)
+            ->and($outcome->return_status)->toBe(ReturnProgress::Pending)
+            ->and(deliveryOutcomeCharges($order))->toBe([]);
+
+        $this->actingAs($this->staff)->get(route('admin.orders.show', $order->public_id))
+            ->assertInertia(fn (Assert $page) => $page->where('delivery_settlement.return_charge.amount', '60.00'));
+    });
+});
+
 describe('the Update delivery status modal', function () {
     it('previews the settlement from the server and writes nothing', function () {
         $order = deliveryOutcomeShippedOrder();
@@ -895,11 +926,20 @@ describe('a partial delivery for many orders at once (D55, amended 2026-12-14)',
     it('records a customer who kept nothing and paid their own delivery charge as a failed delivery waiting for its parcel', function () {
         $order = deliveryOutcomeShippedOrder();
 
+        // The return charge is still to come, so who pays it is asked even with nothing owed now.
         $this->actingAs($this->staff)
             ->post(route('admin.orders.bulk.delivery'), [
                 'orders' => [$order->public_id],
                 'outcome' => 'partially_delivered',
-                'partial_kind' => 'none',
+                'partial_kind' => 'paid_delivery',
+            ])
+            ->assertSessionHasErrors('responsibility');
+
+        $this->actingAs($this->staff)
+            ->post(route('admin.orders.bulk.delivery'), [
+                'orders' => [$order->public_id],
+                'outcome' => 'partially_delivered',
+                'partial_kind' => 'paid_delivery',
                 'responsibility' => 'partner',
             ])
             ->assertSessionHasNoErrors()

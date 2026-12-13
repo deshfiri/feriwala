@@ -111,11 +111,17 @@ class OrderBulkController extends Controller
             'orders' => ['required', 'array', 'min:1', 'max:'.RecordDeliveryOutcomesInBulk::LIMIT],
             'orders.*' => ['required', 'string', 'size:26'],
             'outcome' => ['required', Rule::in(array_map(fn (DeliveryOutcome $outcome) => $outcome->value, RecordDeliveryOutcomesInBulk::OUTCOMES))],
-            'responsibility' => ['nullable', Rule::in(array_map(fn (ChargeResponsibility $party) => $party->value, self::bulkResponsibilities()))],
+            // A parcel coming back always carries the return charge: name who pays it.
+            'responsibility' => [
+                Rule::requiredIf($request->input('outcome') === DeliveryOutcome::FailedDelivery->value
+                    || ($request->input('outcome') === DeliveryOutcome::PartiallyDelivered->value && $request->input('partial_kind') !== 'all')),
+                'nullable',
+                Rule::in(array_map(fn (ChargeResponsibility $party) => $party->value, self::bulkResponsibilities())),
+            ],
             'return_status' => ['nullable', Rule::in([ReturnProgress::Pending->value, ReturnProgress::Confirmed->value])],
             'remarks' => ['nullable', 'string', 'max:2000'],
             // Partially delivered (D55, amended 2026-12-14): kept nothing, or kept it all and paid less.
-            'partial_kind' => ['nullable', 'required_if:outcome,'.DeliveryOutcome::PartiallyDelivered->value, Rule::in(['none', 'all'])],
+            'partial_kind' => ['nullable', 'required_if:outcome,'.DeliveryOutcome::PartiallyDelivered->value, Rule::in(['paid_delivery', 'none', 'all'])],
             'amounts' => ['nullable', 'array', 'max:'.RecordDeliveryOutcomesInBulk::LIMIT],
             'amounts.*' => ['nullable', 'string', 'max:20', 'regex:/^\d+(\.\d{1,2})?$/'],
         ]);

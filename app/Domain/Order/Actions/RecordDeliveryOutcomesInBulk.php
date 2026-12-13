@@ -158,10 +158,14 @@ class RecordDeliveryOutcomesInBulk
                 );
             }
 
+            // Kept nothing and paid the whole delivery charge, or paid what was entered.
+            if ($partialKind === 'none' && $money === null) {
+                throw new InvalidArgumentException(__('delivery_outcome.bulk.amount_required'));
+            }
+
             return new DeliveryOutcomeSubmission(
                 outcome: DeliveryOutcome::FailedDelivery,
-                // Each order's own delivery charge unless an amount was entered for it.
-                deliveryChargeCollected: $order->isCashOnDelivery() ? ($money ?? $order->delivery) : null,
+                deliveryChargeCollected: $order->isCashOnDelivery() ? ($partialKind === 'paid_delivery' ? $order->delivery : $money) : null,
                 returnStatus: ReturnProgress::Pending,
                 responsibility: $responsibility,
                 remarks: $remarks,

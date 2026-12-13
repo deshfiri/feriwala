@@ -52,6 +52,8 @@ class OrderDeliveryPanel
             'original_cod' => ($online ? $order->total->minus($order->total) : $order->total)->jsonSerialize(),
             'original_delivery' => $order->delivery->jsonSerialize(),
             'return_percent' => $this->rate->percent(),
+            // What the parcel coming back will cost, by today's setting (D55).
+            'return_charge' => $this->rate->chargeFor($order->delivery)->jsonSerialize(),
             // A partial delivery asks how many of each line the customer kept (D65).
             'lines' => $order->items()->get()->map(fn (OrderItem $item) => [
                 'id' => $item->public_id,

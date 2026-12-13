@@ -117,7 +117,13 @@ class OrderDeliveryOutcomeController extends Controller
             'product_acceptance' => ['nullable', Rule::enum(ProductAcceptance::class)],
             'return_status' => ['nullable', Rule::enum(ReturnProgress::class)],
             // Partner or Banij (D55, amended 2026-12-14).
-            'responsibility' => ['nullable', Rule::enum(ChargeResponsibility::class)->only(ChargeResponsibility::CHOSEN)],
+            // A parcel coming back always carries the return charge, so staff name who
+            // pays it even when the customer paid the whole delivery charge (2026-12-14).
+            'responsibility' => [
+                Rule::requiredIf(in_array($request->input('outcome'), [DeliveryOutcome::FailedDelivery->value, DeliveryOutcome::PartiallyDelivered->value], true)),
+                'nullable',
+                Rule::enum(ChargeResponsibility::class)->only(ChargeResponsibility::CHOSEN),
+            ],
             'split' => ['nullable', 'array'],
             'split.*' => $money,
             'courier_reference' => ['nullable', 'string', 'max:120'],
