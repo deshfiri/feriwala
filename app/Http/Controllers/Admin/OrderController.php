@@ -365,7 +365,6 @@ class OrderController extends Controller
                 'print_labels' => Gate::forUser($actor)->allows('viewAny', Shipment::class),
                 'add_note' => Gate::forUser($actor)->allows('transition', $record),
             ],
-            // Calls and messages with the customer (D59).
             // Hold, release, cancel and take a cancellation back, each back to the step it was at (D50).
             'order_actions' => $this->orderActions($record, $actor),
             'urls' => [
