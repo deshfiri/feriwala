@@ -142,7 +142,7 @@ function amend(): OrderAmendPanel {
         },
         payment: { status: 'Draft', method: 'cod', amount: money('5200.00') },
         fulfilment: { courier: 'Unassigned', delivery: 'Not shipped' },
-        products: [{ sku: 'FW-2', name: 'Silk scarf', price: '3000.00' }],
+        products_url: '/admin/orders/ORD/amendment-products',
     };
 }
 
@@ -174,7 +174,7 @@ describe('the Order Details editor', () => {
         ).toEqual([
             'orders.amend.tabs.customer',
             'orders.amend.tabs.address',
-            'orders.amend.tabs.items',
+            'orders.amend.tabs.products',
             'orders.amend.tabs.pricing',
             'orders.amend.tabs.payment',
             'orders.amend.tabs.fulfilment',
@@ -228,12 +228,9 @@ describe('the Order Details editor', () => {
             screen.getByRole('button', { name: 'orders.amend.open' }),
         );
         fireEvent.click(
-            screen.getByRole('tab', { name: 'orders.amend.tabs.items' }),
+            screen.getByRole('tab', { name: 'orders.amend.tabs.products' }),
         );
-        fireEvent.change(
-            screen.getByLabelText('orders.amend.fields.quantity'),
-            { target: { value: '3' } },
-        );
+        fireEvent.click(screen.getByRole('button', { name: 'common.increase' }));
 
         await act(async () => {
             await vi.advanceTimersByTimeAsync(500);

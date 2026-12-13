@@ -64,6 +64,7 @@ use App\Domain\Order\Queries\OrderDeliveryPanel;
 use App\Domain\Order\Queries\OrderRevisionEligibility;
 use App\Domain\Order\Queries\OrderSteps;
 use App\Domain\Order\Queries\SearchAllocationSources;
+use App\Domain\Order\Queries\StorefrontProductOptions;
 use App\Domain\Order\Queries\StorefrontProfitSummary;
 use App\Domain\Order\Queries\StoreOrderTimeline;
 use App\Domain\Order\StuckOrderThresholds;
@@ -73,7 +74,6 @@ use App\Domain\Supplier\Enums\FulfilmentCommitmentStatus;
 use App\Domain\Supplier\Enums\SupplierStatusChangeSource;
 use App\Domain\Supplier\Enums\SupplyMode;
 use App\Domain\Supplier\Models\SupplierFulfilmentCommitment;
-use App\Domain\Website\Models\WebsiteProduct;
 use App\Http\Controllers\Controller;
 use App\Integrations\Courier\CourierManager;
 use App\Models\User;
@@ -425,6 +425,7 @@ class OrderController extends Controller
         $canManageShipments = Gate::forUser($actor)->allows('manageShipments', Shipment::class);
         $canRecordCodCollection = Gate::forUser($actor)->allows('recordCodCollection', $record);
         $canOpenProducts = CatalogPolicy::canViewAny($actor);
+        $lineImages = app(StorefrontProductOptions::class)->lineImages($record->items);
 
         return Inertia::render('admin/orders/show', [
             // Calls and messages with the customer (D59).
@@ -529,6 +530,8 @@ class OrderController extends Controller
                 'lines' => $record->items->map(fn (OrderItem $item) => [
                     'id' => $item->public_id,
                     'name' => $item->product_name,
+                    // The product's (or its variation's) photo; null without one.
+                    'image' => $lineImages[(string) $item->public_id] ?? null,
                     // The catalogue product, for staff who may open it; null when
                     // they may not, or the product has since been deleted.
                     'product_url' => $canOpenProducts && $item->product !== null && ! $item->product->trashed()
@@ -770,10 +773,13 @@ class OrderController extends Controller
         $payment = $record->payment;
         $editableLines = $record->source === OrderSource::Website && $record->website_id !== null;
 
+        $items = $record->items()->get();
+        $images = app(StorefrontProductOptions::class)->lineImages($items);
+
         return [
             'reference' => $record->reference,
             'lines_editable' => $editableLines && $payment?->isPartnerOwned() !== true,
-            'lines' => $record->items()->get()->map(fn (OrderItem $item) => [
+            'lines' => $items->map(fn (OrderItem $item) => [
                 'id' => $item->public_id,
                 'sku' => $item->sku,
                 'name' => $item->product_name,
@@ -781,6 +787,7 @@ class OrderController extends Controller
                 'quantity' => $item->quantity,
                 'unit_price' => $item->unit_price->toDecimal(),
                 'line_total' => $item->line_total->jsonSerialize(),
+                'image' => $images[(string) $item->public_id] ?? null,
             ])->values()->all(),
             'discount' => $record->discount->toDecimal(),
             'delivery' => $record->delivery->toDecimal(),
@@ -804,48 +811,9 @@ class OrderController extends Controller
                 'courier' => $record->courier_status->label(),
                 'delivery' => $record->delivery_status->label(),
             ],
-            'products' => $editableLines ? $this->amendableProducts($record) : [],
+            // The picker searches the storefront's products as staff type.
+            'products_url' => $editableLines ? route('admin.orders.amendment-products', $record->public_id) : null,
         ];
-    }
-
-    /**
-     * What staff may add to a Storefront order: what its website sells now,
-     * at its price now.
-     *
-     * @return list<array{sku: string, name: string, price: string}>
-     */
-    protected function amendableProducts(Order $record): array
-    {
-        $products = [];
-
-        WebsiteProduct::query()
-            ->where('website_id', $record->website_id)
-            ->published()
-            ->whereHas('product')
-            ->with(['product.variants' => fn ($query) => $query->where('is_active', true)])
-            ->limit(200)
-            ->get()
-            ->each(function (WebsiteProduct $selection) use (&$products): void {
-                $price = $selection->sellingPrice();
-
-                if ($price === null) {
-                    return;
-                }
-
-                $variants = $selection->product->variants;
-
-                if ($variants->isEmpty()) {
-                    $products[] = ['sku' => $selection->product->sku, 'name' => $selection->product->name, 'price' => $price->toDecimal()];
-
-                    return;
-                }
-
-                foreach ($variants as $variant) {
-                    $products[] = ['sku' => $variant->sku, 'name' => $selection->product->name.' — '.$variant->sku, 'price' => $price->toDecimal()];
-                }
-            });
-
-        return $products;
     }
 
     /**

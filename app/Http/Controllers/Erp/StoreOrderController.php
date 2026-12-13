@@ -8,12 +8,9 @@ use App\Domain\Billing\Exceptions\DeliveryChargeRefused;
 use App\Domain\Cases\Queries\CaseLinks;
 use App\Domain\Cases\Queries\PartnerCasePayload;
 use App\Domain\Catalog\Models\Product;
-use App\Domain\Catalog\Models\ProductMedia;
-use App\Domain\Catalog\ProductMediaStore;
 use App\Domain\Courier\Queries\ShipmentLabelPanel;
 use App\Domain\Courier\Queries\StoreOrderCourierPanel;
 use App\Domain\Damage\Queries\DamageReportEligibility;
-use App\Domain\Inventory\Queries\PartnerStockAvailability;
 use App\Domain\Location\Enums\BdLocationType;
 use App\Domain\Location\Models\AddressArea;
 use App\Domain\Location\Models\BdLocation;
@@ -26,12 +23,9 @@ use App\Domain\Order\Actions\PlaceOrderOnBehalf;
 use App\Domain\Order\Actions\ReviseOrderDetails;
 use App\Domain\Order\Actions\SendCodConfirmationCode;
 use App\Domain\Order\Actions\SendOrderPaymentLink;
-use App\Domain\Order\Data\OrderAmendment;
-use App\Domain\Order\Data\OrderDetailsRevision;
 use App\Domain\Order\Enums\OrderSource;
 use App\Domain\Order\Enums\OrderStage;
 use App\Domain\Order\Enums\OrderStatus;
-use App\Domain\Order\Enums\StoreOrderStep;
 use App\Domain\Order\Exceptions\ConfirmationCodesExhausted;
 use App\Domain\Order\Exceptions\OrderRevisionRefused;
 use App\Domain\Order\Exceptions\StoreOrderRefused;
@@ -41,6 +35,7 @@ use App\Domain\Order\Queries\CreatableStorefronts;
 use App\Domain\Order\Queries\OrderCustomerDetails;
 use App\Domain\Order\Queries\PartnerOrderEditor;
 use App\Domain\Order\Queries\ReturnEligibility;
+use App\Domain\Order\Queries\StorefrontProductOptions;
 use App\Domain\Order\Queries\StorefrontProfitSummary;
 use App\Domain\Order\Queries\StoreOrderIndex;
 use App\Domain\Order\Queries\StoreOrderTimeline;
@@ -48,7 +43,7 @@ use App\Domain\Order\WebsiteCheckoutRules;
 use App\Domain\Risk\Queries\CustomerSuccessRates;
 use App\Domain\Risk\RiskSettings;
 use App\Domain\Website\Models\Website;
-use App\Domain\Website\Models\WebsiteProduct;
+use App\Http\Controllers\Concerns\ReadsOrderAmendment;
 use App\Http\Controllers\Concerns\RevisesOrderDetailsForAccount;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Order\PlaceStoreOrderRequest;
@@ -63,7 +58,6 @@ use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Gate;
-use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
 use Inertia\Inertia;
@@ -80,6 +74,7 @@ use Throwable;
  */
 class StoreOrderController extends Controller
 {
+    use ReadsOrderAmendment;
     use ResolvesBusinessAccount;
     use RevisesOrderDetailsForAccount;
 
@@ -137,6 +132,7 @@ class StoreOrderController extends Controller
 
         $timeline = $this->timeline->forPartner($record);
         $profit = app(StorefrontProfitSummary::class)->forOrder($record);
+        $images = app(StorefrontProductOptions::class)->lineImages($record->items);
 
         return Inertia::render('store-orders/show', [
             'order' => $this->index->row($record, forStaff: false) + [
@@ -146,12 +142,24 @@ class StoreOrderController extends Controller
                 'shipping_address' => $record->shipping_address,
                 'cancellation_reason' => $record->cancellation_reason,
                 'items' => $record->items->map(fn ($item) => [
+                    'id' => $item->public_id,
                     'sku' => $item->sku,
                     'name' => $item->product_name,
                     'variant' => $item->variant_label,
                     'quantity' => $item->quantity,
+                    'unit_price' => $item->unit_price->jsonSerialize(),
                     'line_total' => $item->line_total->jsonSerialize(),
+                    // The product's (or its variation's) photo; null without one.
+                    'image' => $images[(string) $item->public_id] ?? null,
                 ])->all(),
+                // What the customer pays, as the server worked it out.
+                'totals' => [
+                    'subtotal' => $record->subtotal->jsonSerialize(),
+                    'discount' => $record->discount->isPositive() ? $record->discount->jsonSerialize() : null,
+                    'delivery' => $record->delivery->jsonSerialize(),
+                    'tax' => $record->tax->isPositive() ? $record->tax->jsonSerialize() : null,
+                    'total' => $record->total->jsonSerialize(),
+                ],
             ],
             'urls' => [
                 'back' => route('store-orders.index'),
@@ -183,7 +191,8 @@ class StoreOrderController extends Controller
             'editor' => app(PartnerOrderEditor::class)->for($record, $this->mayManageOrderStore($request, $record)),
             'can' => [
                 'advance' => false,
-                'cancel' => StoreOrderStep::for($record->status) === StoreOrderStep::Pending && ! $timeline['cancelled'],
+                // Until the order is confirmed (D34, amended 2026-12-13).
+                'cancel' => CancelStoreOrder::partnerMayCancel($record->status) && ! $timeline['cancelled'],
                 'request_case' => $this->mayRequestCase($request, $record),
                 'report_damage' => $this->mayReportDamage($request, $record),
                 'confirm_with_code' => $record->status === OrderStatus::CustomerVerificationPending && $this->mayManageOrderStore($request, $record),
@@ -241,7 +250,7 @@ class StoreOrderController extends Controller
         $actor = $request->user();
         abort_unless($actor instanceof User, 403);
 
-        return new JsonResponse(['data' => $amend->previewForAccount($actor, $record, $this->linesAmendment($request, preview: true))]);
+        return new JsonResponse(['data' => $amend->previewForAccount($actor, $record, $this->orderAmendment($request, $actor, requireReason: false, byAccount: true))]);
     }
 
     /**
@@ -258,7 +267,7 @@ class StoreOrderController extends Controller
         abort_unless($actor instanceof User, 403);
 
         try {
-            $revision = $amend->handleForAccount($actor, $record, $this->linesAmendment($request, preview: false));
+            $revision = $amend->handleForAccount($actor, $record, $this->orderAmendment($request, $actor, requireReason: true, byAccount: true));
         } catch (OrderRevisionRefused $refused) {
             throw ValidationException::withMessages([$refused->field => $refused->getMessage()]);
         }
@@ -266,45 +275,6 @@ class StoreOrderController extends Controller
         Inertia::flash('toast', ['type' => 'success', 'message' => __('orders.revision.applied', ['number' => $revision->revision_number])]);
 
         return back();
-    }
-
-    /**
-     * The products the order should have afterwards, as the Partner chose them:
-     * existing lines by their identifier, new ones by SKU, quantities only.
-     */
-    protected function linesAmendment(Request $request, bool $preview): OrderAmendment
-    {
-        $validated = $request->validate([
-            'lines' => ['required', 'array', 'min:1', 'max:50'],
-            'lines.*.id' => ['nullable', 'string', 'max:64'],
-            'lines.*.sku' => ['nullable', 'required_without:lines.*.id', 'string', 'max:120'],
-            'lines.*.quantity' => ['required', 'integer', 'min:1', 'max:9999'],
-            'reason' => $preview ? ['nullable', 'string', 'max:1000'] : ['required', 'string', 'min:'.ReviseOrderDetails::MINIMUM_REASON, 'max:1000'],
-            'base_revision' => ['required', 'integer', 'min:0'],
-            'idempotency_key' => $preview ? ['nullable', 'string', 'max:64'] : ['required', 'string', 'max:64', 'regex:/^[A-Za-z0-9-]+$/'],
-        ]);
-
-        return new OrderAmendment(
-            details: new OrderDetailsRevision(
-                customer: [],
-                shippingAddress: [],
-                billingAddress: [],
-                customerNote: null,
-                noteGiven: false,
-                reason: (string) ($validated['reason'] ?? 'Preview of a product change.'),
-                internalNote: null,
-                baseRevision: (int) $validated['base_revision'],
-                idempotencyKey: 'account-lines-'.($validated['idempotency_key'] ?? Str::uuid()->toString()),
-            ),
-            lines: array_values(array_map(fn (array $line) => [
-                'id' => isset($line['id']) && $line['id'] !== '' ? (string) $line['id'] : null,
-                'sku' => isset($line['sku']) && $line['sku'] !== '' ? (string) $line['sku'] : null,
-                'quantity' => (int) $line['quantity'],
-                'unit_price' => null,
-            ], $validated['lines'])),
-            discount: null,
-            delivery: null,
-        );
     }
 
     public function revise(Request $request, string $order, ReviseOrderDetails $revise): RedirectResponse
@@ -321,66 +291,8 @@ class StoreOrderController extends Controller
     public function products(Request $request): JsonResponse
     {
         $website = $this->managedWebsite($request, (string) $request->query('storefront'));
-        $search = trim((string) $request->query('search', ''));
-        $like = '%'.str_replace(['\\', '%', '_'], ['\\\\', '\\%', '\\_'], $search).'%';
 
-        $selections = WebsiteProduct::query()
-            ->where('website_id', $website->id)
-            ->published()
-            ->whereHas('product', fn ($query) => $query->when(
-                $search !== '',
-                fn ($products) => $products->where(fn ($match) => $match->where('name', 'ilike', $like)->orWhere('sku', 'ilike', $like)),
-            ))
-            ->with([
-                'product.variants' => fn ($variants) => $variants->where('is_active', true)->with('values'),
-                'product.media' => fn ($media) => $media->where('type', ProductMedia::TYPE_IMAGE)->orderBy('position'),
-            ])
-            ->latest('id')
-            ->limit(40)
-            ->get();
-
-        $options = [];
-        $images = app(ProductMediaStore::class);
-        // The product's own photo, or its variation's when it has one.
-        $photo = function (Product $product, ?int $variantId) use ($images): ?string {
-            $media = ($variantId === null ? null : $product->media->firstWhere('product_variant_id', $variantId))
-                ?? $product->media->first();
-
-            return $media instanceof ProductMedia ? $images->url($media->path, $media->disk) : null;
-        };
-
-        foreach ($selections as $selection) {
-            $price = $selection->sellingPrice();
-            $product = $selection->product;
-
-            if ($price === null) {
-                continue;
-            }
-
-            if ($product->variants->isEmpty()) {
-                $options[] = ['sku' => $product->sku, 'label' => $product->name, 'price' => $price->jsonSerialize(), 'image' => $photo($product, null)];
-
-                continue;
-            }
-
-            foreach ($product->variants as $variant) {
-                $options[] = [
-                    'sku' => $variant->sku,
-                    'label' => $product->name.' — '.$variant->values->pluck('value')->implode(' / '),
-                    'price' => $price->jsonSerialize(),
-                    'image' => $photo($product, $variant->id),
-                ];
-            }
-        }
-
-        // What is left to sell, as the storefront's own inventory answers it.
-        $stock = app(PartnerStockAvailability::class)->forSkus(array_column($options, 'sku'), $website->businessAccount);
-
-        $options = array_map(fn (array $option) => $option + [
-            'stock' => isset($stock[$option['sku']]) ? (int) $stock[$option['sku']]['quantity'] : null,
-        ], $options);
-
-        return new JsonResponse(['data' => $options]);
+        return new JsonResponse(['data' => app(StorefrontProductOptions::class)->search($website, (string) $request->query('search', ''))]);
     }
 
     /**

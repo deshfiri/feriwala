@@ -2,6 +2,7 @@ import { Link, router, usePage } from '@inertiajs/react';
 import { ExternalLink, ImageOff } from 'lucide-react';
 import { useEffect, useState, type ReactNode } from 'react';
 import MoneyAmount from '@/components/money-amount';
+import PartnerCancelOrder from '@/components/orders/partner-cancel-order';
 import PartnerEditOrderDialog, {
     type PartnerOrderEditorData,
 } from '@/components/orders/partner-edit-order-dialog';
@@ -59,13 +60,15 @@ type QuickViewData = {
     payment: { label: string; method: string | null } | null;
     href: string;
     editor: PartnerOrderEditorData | null;
+    /** Where "Cancel order" posts, while the order may still be cancelled (until it is packed); null otherwise. */
+    cancel_url?: string | null;
 };
 
 /**
  * The "View" drawer on a business's order list, laid out like Banij staff's
  * quick view: the stage and exact status, the customer and where it goes, the
- * products and charges, and — for a store order not yet processing — "Edit
- * order". Read from the server each time it opens; after an edit it reads the
+ * products and charges, and — for a store order not yet packed — "Edit
+ * order" and "Cancel order". Read from the server each time it opens; after an edit it reads the
  * order again so it shows what the order now is.
  */
 export default function PartnerOrderQuickView({
@@ -229,13 +232,22 @@ export default function PartnerOrderQuickView({
                                         size="sm"
                                     />
                                 )}
+                                {data.cancel_url && (
+                                    <PartnerCancelOrder
+                                        key={`cancel-${data.id}`}
+                                        url={data.cancel_url}
+                                    />
+                                )}
                             </div>
 
                             {data.editor &&
                                 !data.editor.can_edit &&
                                 data.editor.closed_message && (
-                                    <p className="text-muted-foreground text-xs">
-                                        {t('orders.partner_view.edit_closed')}
+                                    <p
+                                        className="text-muted-foreground text-xs"
+                                        data-test="edit-closed"
+                                    >
+                                        {data.editor.closed_message}
                                     </p>
                                 )}
 

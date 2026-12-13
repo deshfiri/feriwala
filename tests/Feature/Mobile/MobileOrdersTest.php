@@ -186,18 +186,31 @@ describe('store orders', function () {
 
     test('cancelling needs a reason and is refused once the order is being processed', function () {
         $pending = mobileOrdersStoreOrder($this->account);
-        $processing = mobileOrdersStoreOrder($this->account, ['status' => OrderStatus::Processing]);
+        $packed = mobileOrdersStoreOrder($this->account, ['status' => OrderStatus::Processing]);
         Sanctum::actingAs($this->owner);
 
         $this->postJson(route('mobile.v1.orders.store-orders.cancel', $pending->public_id), [])
             ->assertUnprocessable()
             ->assertJsonValidationErrors('reason');
 
-        $this->postJson(route('mobile.v1.orders.store-orders.cancel', $processing->public_id), ['reason' => 'Too late'])
+        $this->postJson(route('mobile.v1.orders.store-orders.cancel', $packed->public_id), ['reason' => 'Too late'])
             ->assertUnprocessable()
             ->assertJsonValidationErrors('reason');
 
-        expect($processing->refresh()->status)->toBe(OrderStatus::Processing);
+        expect($packed->refresh()->status)->toBe(OrderStatus::Processing);
+    });
+
+    test('a confirmed order can still be cancelled', function () {
+        $processing = mobileOrdersStoreOrder($this->account, ['status' => OrderStatus::Confirmed]);
+        Sanctum::actingAs($this->owner);
+
+        $this->getJson(route('mobile.v1.orders.store-orders.show', $processing->public_id))
+            ->assertOk()
+            ->assertJsonPath('can.cancel', true);
+
+        $this->postJson(route('mobile.v1.orders.store-orders.cancel', $processing->public_id), ['reason' => 'Customer changed their mind'])
+            ->assertOk()
+            ->assertJsonPath('data.status', 'cancelled');
     });
 
     test('another account\'s order can be neither read nor cancelled', function () {

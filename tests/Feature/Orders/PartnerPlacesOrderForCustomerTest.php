@@ -615,12 +615,15 @@ describe('a manual order after it is placed', function () {
         $this->actingAs($this->partner)
             ->get(route('store-orders.show', $order->public_id))
             ->assertInertia(fn (Assert $page) => $page
-                ->where('editor.lines.items.0.id', $line->public_id)
-                ->where('editor.lines.urls.save', route('store-orders.lines', $order->public_id)));
+                ->where('editor.amend.lines.0.id', $line->public_id)
+                ->where('editor.amend.can.revise_prices', true)
+                ->where('editor.amend.can.edit_delivery', false)
+                ->where('editor.amend.urls.save', route('store-orders.lines', $order->public_id)));
 
         $this->actingAs($this->partner)->postJson(route('store-orders.lines.preview', $order->public_id), [
             'lines' => [['id' => $line->public_id, 'quantity' => 3]],
             'base_revision' => 0,
+            'idempotency_key' => (string) Str::uuid(),
         ])->assertOk()->assertJsonPath('data.ok', true);
 
         expect($order->refresh()->items()->sole()->quantity)->toBe(2);
@@ -638,19 +641,77 @@ describe('a manual order after it is placed', function () {
             ->and($order->revisions()->sole()->requested_by)->toBe($this->partner->id);
     });
 
-    it('never lets the Partner set a price, nor change products after processing', function () {
+    it('lets the Partner set a price and a discount within Banij\'s limits, with the customer and address in the same save', function () {
         $this->actingAs($this->partner)->post(route('store-orders.store'), partnerOrderTestBody())->assertSessionHasNoErrors();
         $order = partnerOrderTestOrders()->sole();
         $line = $order->items()->sole();
 
-        // A price sent alongside is ignored: the line keeps the storefront's price.
         $this->actingAs($this->partner)->post(route('store-orders.lines', $order->public_id), [
-            'lines' => [['id' => $line->public_id, 'quantity' => 3, 'unit_price' => '1.00']],
-            'reason' => 'Trying to set my own price.',
+            'customer' => ['name' => 'Ayesha R.'],
+            'lines' => [['id' => $line->public_id, 'quantity' => 2, 'unit_price' => '2800.00']],
+            'discount' => '300.00',
+            'reason' => 'Agreed a new price with the customer.',
             'base_revision' => 0,
             'idempotency_key' => (string) Str::uuid(),
         ])->assertSessionHasNoErrors();
-        expect($order->refresh()->items()->where('quantity', 3)->sole()->unit_price->toDecimal())->toBe($line->unit_price->toDecimal());
+
+        $order->refresh();
+        expect($order->items()->sole()->unit_price->toDecimal())->toBe('2800.00')
+            ->and($order->discount->toDecimal())->toBe('300.00')
+            ->and($order->customer['name'])->toBe('Ayesha R.')
+            ->and($order->revisions()->count())->toBe(1);
+    });
+
+    it('refuses a Partner price outside Banij\'s limits, a discount under the minimum, and the delivery charge', function (array $change, string $field) {
+        $this->actingAs($this->partner)->post(route('store-orders.store'), partnerOrderTestBody())->assertSessionHasNoErrors();
+        $order = partnerOrderTestOrders()->sole();
+        $line = $order->items()->sole();
+        $before = $order->total->toDecimal();
+
+        $this->actingAs($this->partner)->post(route('store-orders.lines', $order->public_id), [
+            'lines' => [['id' => $line->public_id, 'quantity' => 2, 'unit_price' => $change['price'] ?? null]],
+            ...array_diff_key($change, ['price' => true]),
+            'reason' => 'Trying a price of my own.',
+            'base_revision' => 0,
+            'idempotency_key' => (string) Str::uuid(),
+        ])->assertSessionHasErrors($field);
+
+        expect($order->refresh()->total->toDecimal())->toBe($before)
+            ->and($order->revisions()->count())->toBe(0);
+    })->with([
+        'below the lowest price' => [['price' => '1.00'], 'lines'],
+        'above the highest price' => [['price' => '4500.00'], 'lines'],
+        'a discount under the minimum' => [['discount' => '1500.00'], 'discount'],
+        'the delivery charge' => [['delivery' => '0.00'], 'delivery'],
+    ]);
+
+    it('never lets a Partner price make the order lose money, even with no lowest price set', function () {
+        $this->selection->product->forceFill(['minimum_selling_price' => null])->save();
+        $this->actingAs($this->partner)->post(route('store-orders.store'), partnerOrderTestBody())->assertSessionHasNoErrors();
+        $order = partnerOrderTestOrders()->sole();
+        $line = $order->items()->sole();
+
+        $this->actingAs($this->partner)->postJson(route('store-orders.lines.preview', $order->public_id), [
+            'lines' => [['id' => $line->public_id, 'quantity' => 2, 'unit_price' => '100.00']],
+            'base_revision' => 0,
+            'idempotency_key' => (string) Str::uuid(),
+        ])->assertOk()
+            ->assertJsonPath('data.ok', false)
+            ->assertJsonPath('data.refusal', 'account_price_below_cost');
+
+        $this->actingAs($this->partner)->post(route('store-orders.lines', $order->public_id), [
+            'lines' => [['id' => $line->public_id, 'quantity' => 2, 'unit_price' => '100.00']],
+            'reason' => 'Selling it off cheap.',
+            'base_revision' => 0,
+            'idempotency_key' => (string) Str::uuid(),
+        ])->assertSessionHasErrors('lines');
+
+        expect($order->refresh()->items()->sole()->unit_price->toDecimal())->toBe($line->unit_price->toDecimal());
+    });
+
+    it('never lets the Partner change products after processing', function () {
+        $this->actingAs($this->partner)->post(route('store-orders.store'), partnerOrderTestBody())->assertSessionHasNoErrors();
+        $order = partnerOrderTestOrders()->sole();
 
         // Confirmed, then into processing, the way an order really moves.
         $order->refresh()->moveTo(OrderStatus::Confirmed, StatusChange::bySystem('Confirmed for the test.'), OrderStatusChangeSource::System);
@@ -659,8 +720,21 @@ describe('a manual order after it is placed', function () {
         $this->actingAs($this->partner)->post(route('store-orders.lines', $order->public_id), [
             'lines' => [['id' => $order->items()->sole()->public_id, 'quantity' => 1]],
             'reason' => 'Too late, it is being packed.',
-            'base_revision' => 1,
+            'base_revision' => 0,
             'idempotency_key' => (string) Str::uuid(),
         ])->assertSessionHasErrors('revision');
+    });
+
+    it('shows each product with its photo on the order page, and offers no separate Change products', function () {
+        $this->actingAs($this->partner)->post(route('store-orders.store'), partnerOrderTestBody())->assertSessionHasNoErrors();
+        $order = partnerOrderTestOrders()->sole();
+
+        $this->actingAs($this->partner)
+            ->get(route('store-orders.show', $order->public_id))
+            ->assertInertia(fn (Assert $page) => $page
+                ->has('order.items.0.image')
+                ->where('order.items.0.id', $order->items()->sole()->public_id)
+                ->where('order.totals.total.amount', $order->total->toDecimal())
+                ->missing('editor.lines'));
     });
 });

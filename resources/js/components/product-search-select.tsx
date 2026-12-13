@@ -35,6 +35,7 @@ export default function ProductSearchSelect({
     searchUrl,
     disabled,
     ariaLabel,
+    inline = false,
 }: {
     /** The chosen SKU, or an empty string. */
     value: string;
@@ -46,6 +47,12 @@ export default function ProductSearchSelect({
     searchUrl: (term: string) => string;
     disabled?: boolean;
     ariaLabel: string;
+    /**
+     * Shows the results under the field, pushing what follows down, instead
+     * of floating over it. Inside a dialog that scrolls, a floating list is
+     * cut off by the dialog's edge; an inline one never is.
+     */
+    inline?: boolean;
 }) {
     const { t } = useTranslation();
     const listId = useId();
@@ -171,7 +178,10 @@ export default function ProductSearchSelect({
                 <ul
                     id={listId}
                     role="listbox"
-                    className="bg-popover text-popover-foreground absolute z-50 mt-1.5 max-h-80 w-full overflow-y-auto rounded-xl border p-1 shadow-lg"
+                    className={cn(
+                        'bg-popover text-popover-foreground mt-1.5 max-h-80 w-full overflow-y-auto rounded-xl border p-1',
+                        inline ? 'relative' : 'absolute z-50 shadow-lg',
+                    )}
                 >
                     {results.length === 0 ? (
                         <li className="text-muted-foreground px-3 py-3 text-sm">

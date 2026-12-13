@@ -403,7 +403,24 @@ describe('over HTTP', function () {
             ->get(route('admin.orders.show', $order->public_id))
             ->assertOk()
             ->assertInertia(fn ($page) => $page
-                ->where('revision.amend.products', fn ($products) => collect($products)->pluck('sku')->all() === [$this->product->sku]));
+                ->where('revision.amend.products_url', route('admin.orders.amendment-products', $order->public_id))
+                ->has('revision.amend.lines.0.image')
+                ->has('order.lines.0.image'));
+
+        $this->actingAs($this->staff)
+            ->getJson(route('admin.orders.amendment-products', $order->public_id))
+            ->assertOk()
+            ->assertJson(fn ($json) => $json->where('data', fn ($options) => collect($options)->pluck('sku')->all() === [$this->product->sku]));
+    });
+
+    it('searches the order\'s storefront for products to add, by name or SKU', function () {
+        $order = amendOrderPlace(2);
+
+        $this->actingAs($this->staff)
+            ->getJson(route('admin.orders.amendment-products', [$order->public_id, 'search' => $this->other->sku]))
+            ->assertOk()
+            ->assertJsonPath('data.0.sku', $this->other->sku)
+            ->assertJsonCount(1, 'data');
     });
 
     it('takes the password in the editor before a price changes', function () {

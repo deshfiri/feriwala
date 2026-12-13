@@ -14,6 +14,7 @@ import type { OrderCustomerDetails } from '@/components/order-customer-card';
 import type { ExchangeOrigin } from '@/types/cases';
 import PageContainer from '@/components/page-container';
 import PageHeader from '@/components/page-header';
+import { ProductThumb } from '@/components/product-search-select';
 import SectionCard from '@/components/section-card';
 import StatusPill from '@/components/status-pill';
 import { Button } from '@/components/ui/button';
@@ -127,6 +128,8 @@ export type AdminOrderDetail = {
         name: string;
         /** The catalogue product's page; null when the viewer may not open it or it was deleted. */
         product_url: string | null;
+        /** The product's (or its variation's) photo; null without one. */
+        image?: string | null;
         sku: string;
         variant: string | null;
         quantity: number;
@@ -454,7 +457,12 @@ export default function AdminOrder({
                                         key={line.id}
                                         className="flex flex-wrap items-start justify-between gap-3 px-5 py-3"
                                     >
-                                        <div className="min-w-0 space-y-0.5">
+                                        <ProductThumb
+                                            src={line.image ?? null}
+                                            label={line.name}
+                                            className="size-14 rounded-lg"
+                                        />
+                                        <div className="min-w-0 flex-1 space-y-0.5">
                                             <p className="font-medium">
                                                 {line.product_url ? (
                                                     <Link

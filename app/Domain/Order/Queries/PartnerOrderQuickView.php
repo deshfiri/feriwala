@@ -6,6 +6,7 @@ use App\Domain\Catalog\ProductMediaStore;
 use App\Domain\ExternalStore\ExternalOrderStatusDisplay;
 use App\Domain\ExternalStore\Models\ExternalOrder;
 use App\Domain\ExternalStore\Models\ExternalOrderItem;
+use App\Domain\Order\Actions\CancelStoreOrder;
 use App\Domain\Order\Enums\OrderPaymentState;
 use App\Domain\Order\Enums\OrderSource;
 use App\Domain\Order\Models\Order;
@@ -83,6 +84,11 @@ class PartnerOrderQuickView
                 ? route('store-orders.show', $order->public_id)
                 : route('wholesale.orders.show', $order->public_id),
             'editor' => $editor,
+            // "Cancel order", while the business may still cancel it (D34, amended 2026-12-13).
+            'cancel_url' => $order->source === OrderSource::Website
+                && CancelStoreOrder::partnerMayCancel($order->status)
+                ? route('store-orders.cancel', $order->public_id)
+                : null,
         ];
     }
 
@@ -137,6 +143,7 @@ class PartnerOrderQuickView
             ],
             'href' => route('orders.external.show', $order->public_id),
             'editor' => null,
+            'cancel_url' => null,
         ];
     }
 
