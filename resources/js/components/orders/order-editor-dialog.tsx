@@ -1141,11 +1141,6 @@ export default function OrderEditorDialog({
                                                     )
                                                 }
                                             />
-                                            <p className="text-muted-foreground text-xs">
-                                                {t(
-                                                    'orders.amend.password_help',
-                                                )}
-                                            </p>
                                             <InputError
                                                 message={errors.password}
                                             />

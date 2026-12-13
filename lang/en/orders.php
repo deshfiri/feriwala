@@ -1282,7 +1282,6 @@ return [
         'reason' => 'Reason for the change',
         'internal_note' => 'Internal staff note (optional)',
         'password' => 'Your password',
-        'password_help' => 'Needed to change what this order costs.',
         'save' => 'Save changes',
         'saving' => 'Saving…',
         'cancel' => 'Cancel',
