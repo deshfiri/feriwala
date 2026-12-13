@@ -95,8 +95,8 @@ return [
 
         'place' => [
             'help' => 'Pay online or from your wallet.',
-            'online' => 'Pay :total online',
-            'wallet' => 'Pay :total from wallet and place order',
+            'online' => 'Place order',
+            'wallet' => 'Place order',
             'needs_address' => 'Add the billing and delivery address to place the order.',
         ],
 
