@@ -936,6 +936,8 @@ return [
             'move_next_count' => ':count orders',
             'next_step' => 'Next step',
             'move_next' => 'Move to next step',
+            'move_to_title' => 'Move :count orders to :step',
+            'move_to_description' => 'Each order moves only to its own next step.',
             'move_next_title' => 'Move :count orders one step on',
             'move_next_description' => 'Each order moves only to its own next step, never further. Orders with no next step are left as they are.',
             'move_next_group' => ':count → :step',

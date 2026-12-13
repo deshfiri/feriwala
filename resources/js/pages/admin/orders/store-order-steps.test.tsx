@@ -328,31 +328,32 @@ describe('the next step, named after where the order goes', () => {
         expect(nextButton().disabled).toBe(true);
     });
 
-    it('books an order left in Processing unbooked, without moving it', async () => {
+    it('books an order left in Processing unbooked on the way to Packed: no separate Book button', async () => {
         render(<StoreOrderStepsPanel steps={steps('mark_packed', 'Packed')} />);
 
-        // No "Move to Packed" to press: booking comes first.
-        expect(document.querySelector('[data-test="next-action"]')).toBeNull();
-        const book = document.querySelector<HTMLButtonElement>(
-            '[data-test="book-now"]',
-        );
-        expect(book?.disabled).toBe(false);
+        expect(document.querySelector('[data-test="book-now"]')).toBeNull();
+        expect(nextButton().disabled).toBe(false);
 
         await act(async () => {
-            fireEvent.click(book as HTMLButtonElement);
+            fireEvent.click(nextButton());
         });
 
         expect(booked).toHaveBeenCalledWith('/book');
-        expect(advanced).not.toHaveBeenCalled();
+        expect(advanced).toHaveBeenCalledWith('/advance/mark_packed');
     });
 
-    it('offers the same booking to a Packed order with no parcel', () => {
+    it('books a Packed order with no parcel on the way to Shipped', async () => {
         render(<StoreOrderStepsPanel steps={steps('dispatch', 'Shipped')} />);
 
-        expect(document.querySelector('[data-test="book-now"]')).not.toBeNull();
+        await act(async () => {
+            fireEvent.click(nextButton());
+        });
+
+        expect(booked).toHaveBeenCalledWith('/book');
+        expect(advanced).toHaveBeenCalledWith('/advance/dispatch');
     });
 
-    it('cannot book an unbooked order while no courier is set up', () => {
+    it('cannot move an unbooked order on while no courier is set up', () => {
         render(
             <StoreOrderStepsPanel
                 steps={steps(
@@ -363,10 +364,7 @@ describe('the next step, named after where the order goes', () => {
             />,
         );
 
-        expect(
-            document.querySelector<HTMLButtonElement>('[data-test="book-now"]')
-                ?.disabled,
-        ).toBe(true);
+        expect(nextButton().disabled).toBe(true);
     });
 
     it('moves an order with no courier booking (wholesale) by its step alone', async () => {

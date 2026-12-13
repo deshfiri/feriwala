@@ -96,7 +96,11 @@ class AdvanceOrdersInBulk
 
             // Moving into Processing books the parcel first (D50), as the
             // order page's "Move to Processing" does; the label comes with it.
-            if ($step === OrderStepAction::StartProcessing && $next === $step && ! $this->gate->hasLabel($order)) {
+            // An order that got past Processing unbooked is booked the same way
+            // on its next step, so nobody has to book it by hand (2026-12-14).
+            $booksFirst = $step === OrderStepAction::StartProcessing || in_array($step, self::PAST_PROCESSING, true);
+
+            if ($booksFirst && $next === $step && ! $this->gate->hasLabel($order) && ! $this->isBooked($order)) {
                 $booking = $this->bookFirst($order, $actor);
 
                 if ($booking !== null) {

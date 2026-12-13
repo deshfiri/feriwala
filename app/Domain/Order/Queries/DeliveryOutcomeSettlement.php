@@ -21,7 +21,6 @@ use App\Domain\Order\ReturnChargeRate;
 use App\Support\Money\Currency;
 use App\Support\Money\Money;
 use InvalidArgumentException;
-use RoundingMode;
 
 /**
  * What a delivery outcome means in money (D55), worked out from the order's
@@ -77,7 +76,8 @@ class DeliveryOutcomeSettlement
         $online = $order->payment?->gateway !== null;
         $originalCod = $online ? $zero : $order->total;
 
-        if ($order->delivery_status === OrderDeliveryStatus::NotShipped) {
+        // Booked is not shipped: the courier has not taken the parcel yet.
+        if (in_array($order->delivery_status, [OrderDeliveryStatus::NotShipped, OrderDeliveryStatus::CourierAssigned], true)) {
             throw new InvalidArgumentException(__('delivery_outcome.refused.not_shipped'));
         }
 
@@ -173,8 +173,9 @@ class DeliveryOutcomeSettlement
                 default => $submission->returnStatus === ReturnProgress::Confirmed ? ReturnProgress::Confirmed : ReturnProgress::Pending,
             };
 
-            $percent = $this->rate->percent();
-            $returnCharge = $originalDelivery->percentage($percent, RoundingMode::HalfAwayFromZero);
+            // A share of the delivery charge, or the fixed amount (D55, amended 2026-12-14).
+            $percent = $this->rate->isPercent() ? $this->rate->percent() : null;
+            $returnCharge = $this->rate->chargeFor($originalDelivery);
             $payable = $returnStatus === ReturnProgress::Confirmed;
         }
 
@@ -220,7 +221,9 @@ class DeliveryOutcomeSettlement
             'return_percent' => $percent,
             'return_charge' => $returnCharge,
             'return_charge_payable' => $payable,
-            'responsibility' => $total->isPositive() ? $responsibility : null,
+            // Kept whenever the parcel comes back, even with nothing owed yet: the
+            // return charge is billed to this party when the parcel is received.
+            'responsibility' => ($total->isPositive() || $notKept) ? $responsibility : null,
             'split' => $split,
             'charges' => $charges,
             'preview' => [

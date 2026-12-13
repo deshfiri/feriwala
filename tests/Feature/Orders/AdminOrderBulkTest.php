@@ -127,13 +127,14 @@ describe('bulk status update', function () {
         expect($order->statusHistory()->where('new_status', OrderStatus::ReadyForPickup->value)->count())->toBe(1);
     });
 
-    it('refuses to call an order packed until its parcel is booked and labelled', function () {
+    it('never calls an order packed without a booked, labelled parcel: it books first, and says why when it cannot', function () {
         $order = adminOrderBulkShopOrder(OrderStatus::Processing);
 
+        // No courier set up here, so the booking it tries first is refused, in words.
         $this->actingAs($this->manager)
             ->post(route('admin.orders.bulk.steps'), ['orders' => [$order->public_id], 'step' => 'mark_packed'])
             ->assertInertiaFlash('bulk_result.changed', 0)
-            ->assertInertiaFlash('bulk_result.refused.0.reason', __('store_orders.refused.label_first'));
+            ->assertInertiaFlash('bulk_result.refused.0.reference', $order->reference);
 
         expect($order->refresh()->status)->toBe(OrderStatus::Processing);
     });

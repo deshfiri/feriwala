@@ -663,17 +663,8 @@ describe('the admin order list', () => {
         ).toBeNull();
     });
 
-    it('books ticked orders left in Processing unbooked, only for staff who may book', async () => {
+    it('offers no separate Book courier: moving an order on books it first', () => {
         const base = props();
-        const { unmount } = render(<AdminOrders {...base} />);
-
-        fireEvent.click(
-            screen.getAllByRole('checkbox', { name: /select row/i })[0],
-        );
-
-        // May not book parcels: no button.
-        expect(document.querySelector('[data-test="bulk-book"]')).toBeNull();
-        unmount();
 
         render(
             <AdminOrders
@@ -685,19 +676,7 @@ describe('the admin order list', () => {
             screen.getAllByRole('checkbox', { name: /select row/i })[0],
         );
 
-        const book = document.querySelector(
-            '[data-test="bulk-book"]',
-        ) as HTMLElement;
-        expect(book.textContent).toContain('orders.admin.bulk.book_count');
-
-        await act(async () => {
-            fireEvent.click(book);
-        });
-
-        const call = post.mock.calls.find(([url]) =>
-            String(url).includes('/orders/bulk/booking'),
-        );
-        expect(call?.[1]).toEqual({ orders: [ORDER_ID] });
+        expect(document.querySelector('[data-test="bulk-book"]')).toBeNull();
     });
 
     it('offers the bulk actions once orders are ticked, and asks before updating them', () => {
@@ -733,6 +712,15 @@ describe('the admin order list', () => {
             document.querySelector('[data-test="bulk-next-start_packing"]')
                 ?.textContent,
         ).toContain('orders.stages.processing');
+        // The confirm pop-up and its button name the step too, never "next step".
+        expect(
+            document.querySelector('[data-test="bulk-step-dialog"]')
+                ?.textContent,
+        ).toContain('orders.admin.bulk.move_to_title');
+        expect(
+            document.querySelector('[data-test="bulk-step-apply"]')
+                ?.textContent,
+        ).toContain('store_orders.move_to');
         fireEvent.click(
             document.querySelector(
                 '[data-test="bulk-step-apply"]',

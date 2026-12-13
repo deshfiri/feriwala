@@ -7,6 +7,7 @@ import SectionCard from '@/components/section-card';
 import StatusPill from '@/components/status-pill';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
+import NativeSelect from '@/components/forms/native-select';
 import { Label } from '@/components/ui/label';
 import { useTranslation } from '@/hooks/use-translation';
 import type { StatusTone } from '@/lib/status';
@@ -46,6 +47,8 @@ type Props = {
         lines: Line[];
     };
     can: { receive: boolean };
+    /** Nobody bears the courier's return charge yet: receiving asks who does. */
+    return_charge_needs_party?: boolean;
 };
 
 /**
@@ -53,7 +56,11 @@ type Props = {
  * while it waits, the form that counts each item back into stock or as
  * damaged. Nothing here moves money.
  */
-export default function CourierReturnPage({ courier_return: r, can }: Props) {
+export default function CourierReturnPage({
+    courier_return: r,
+    can,
+    return_charge_needs_party: needsParty = false,
+}: Props) {
     const { t, locale } = useTranslation();
     const when = (value: string | null) =>
         value ? new Date(value).toLocaleString(locale) : '—';
@@ -67,6 +74,7 @@ export default function CourierReturnPage({ courier_return: r, can }: Props) {
         })),
         note: '',
         damage_responsibility: '' as '' | 'partner' | 'banij',
+        return_charge_responsibility: '' as '' | 'partner' | 'banij',
     });
 
     const setCount = (
@@ -96,6 +104,9 @@ export default function CourierReturnPage({ courier_return: r, can }: Props) {
             ...data,
             damage_responsibility: anyDamaged
                 ? data.damage_responsibility || null
+                : null,
+            return_charge_responsibility: needsParty
+                ? data.return_charge_responsibility || null
                 : null,
         }));
         form.post(receipt.url(r.id), { preserveScroll: true });
@@ -386,6 +397,66 @@ export default function CourierReturnPage({ courier_return: r, can }: Props) {
                                                 'cases.courier_return.receive.damage_help',
                                             )}
                                         </p>
+                                    </div>
+                                )}
+
+                                {needsParty && (
+                                    <div
+                                        className="grid gap-2"
+                                        data-test="courier-return-charge-party"
+                                    >
+                                        <Label htmlFor="courier-return-charge-party">
+                                            {t(
+                                                'cases.courier_return.receive.return_charge_title',
+                                            )}
+                                        </Label>
+                                        <NativeSelect
+                                            id="courier-return-charge-party"
+                                            required
+                                            className="sm:w-60"
+                                            value={
+                                                form.data
+                                                    .return_charge_responsibility
+                                            }
+                                            onChange={(e) =>
+                                                form.setData(
+                                                    'return_charge_responsibility',
+                                                    e.target.value as
+                                                        | ''
+                                                        | 'partner'
+                                                        | 'banij',
+                                                )
+                                            }
+                                        >
+                                            <option value="" disabled>
+                                                —
+                                            </option>
+                                            <option value="partner">
+                                                {t(
+                                                    'cases.courier_return.receive.damage_parties.partner',
+                                                )}
+                                            </option>
+                                            <option value="banij">
+                                                {t(
+                                                    'cases.courier_return.receive.damage_parties.banij',
+                                                )}
+                                            </option>
+                                        </NativeSelect>
+                                        <p className="text-muted-foreground text-xs">
+                                            {t(
+                                                'cases.courier_return.receive.return_charge_help',
+                                            )}
+                                        </p>
+                                        <InputError
+                                            message={
+                                                (
+                                                    form.errors as Record<
+                                                        string,
+                                                        string | undefined
+                                                    >
+                                                ).return_charge_responsibility
+                                            }
+                                        />
                                     </div>
                                 )}
 

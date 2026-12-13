@@ -7,10 +7,13 @@ use App\Domain\Access\Enums\PermissionModule;
 use App\Domain\Access\PermissionCatalogue;
 use App\Domain\Order\Actions\ReceiveCourierReturn;
 use App\Domain\Order\Enums\ChargeParty;
+use App\Domain\Order\Enums\ChargeResponsibility;
 use App\Domain\Order\Enums\CourierReturnStatus;
 use App\Domain\Order\Enums\OrderDeliveryStatus;
+use App\Domain\Order\Enums\ReturnProgress;
 use App\Domain\Order\Models\CourierReturn;
 use App\Domain\Order\Models\CourierReturnItem;
+use App\Domain\Order\Models\OrderDeliveryOutcome;
 use App\Http\Controllers\Concerns\RunsCaseActions;
 use App\Http\Controllers\Controller;
 use Illuminate\Http\RedirectResponse;
@@ -77,6 +80,8 @@ class CourierReturnController extends Controller
                     'damage_responsibility' => $item->damage_responsibility,
                 ])->values()->all(),
             ],
+            // Asked only when the parcel's return charge has nobody to bear it yet.
+            'return_charge_needs_party' => $this->returnChargeNeedsParty($record),
             'can' => [
                 'receive' => $record->status === CourierReturnStatus::WaitingForParcel
                     && $viewer->can(PermissionCatalogue::name(PermissionModule::ReturnCase, PermissionAction::Receive)),
@@ -96,6 +101,8 @@ class CourierReturnController extends Controller
             'lines.*.damaged' => ['required', 'integer', 'min:0', 'max:100000'],
             'note' => ['nullable', 'string', 'max:1000'],
             'damage_responsibility' => ['nullable', 'string', 'in:partner,banij'],
+            // Who bears the courier's return charge, when nobody was chosen when the delivery failed.
+            'return_charge_responsibility' => ['nullable', 'string', 'in:partner,banij'],
         ]);
 
         $counts = [];
@@ -111,9 +118,24 @@ class CourierReturnController extends Controller
                 $counts,
                 $validated['note'] ?? null,
                 isset($validated['damage_responsibility']) ? ChargeParty::from($validated['damage_responsibility']) : null,
+                isset($validated['return_charge_responsibility']) ? ChargeResponsibility::from($validated['return_charge_responsibility']) : null,
             ),
             'cases.flash.courier_return_received',
         );
+    }
+
+    protected function returnChargeNeedsParty(CourierReturn $record): bool
+    {
+        if ($record->status !== CourierReturnStatus::WaitingForParcel) {
+            return false;
+        }
+
+        $latest = OrderDeliveryOutcome::query()->where('order_id', $record->order_id)->orderByDesc('revision')->first();
+
+        return $latest !== null
+            && $latest->return_status === ReturnProgress::Pending
+            && $latest->outcome->isUndelivered()
+            && $latest->responsibility === null;
     }
 
     protected function find(string $publicId): CourierReturn

@@ -493,6 +493,7 @@ return [
     'delivery_outcome' => [
         'shipped' => 'পাঠানো হয়েছে',
         'in_transit' => 'পথে আছে',
+        'out_for_delivery' => 'ডেলিভারির জন্য বের হয়েছে',
         'delivered' => 'ডেলিভার্ড',
         'partially_delivered' => 'আংশিক ডেলিভার্ড',
         'delivery_charge_collected' => 'ডেলিভারি চার্জ সংগৃহীত',

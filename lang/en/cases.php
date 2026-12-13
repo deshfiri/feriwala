@@ -558,6 +558,8 @@ return [
             'warehouse' => 'Warehouse',
         ],
         'receive' => [
+            'return_charge_title' => 'Who pays the courier\'s return charge?',
+            'return_charge_help' => 'Nobody was chosen when the delivery failed. The return charge is billed now that the parcel is back: from the partner\'s wallet, or as Banij\'s own cost.',
             'damage_title' => 'Who is responsible for the damaged items?',
             'damage_help' => 'Their wholesale cost is charged to whoever is responsible: taken from the Partner\'s wallet, or recorded as Banij\'s loss.',
             'damage_parties' => [

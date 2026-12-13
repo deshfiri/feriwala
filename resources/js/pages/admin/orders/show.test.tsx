@@ -317,6 +317,50 @@ describe('admin order page', () => {
         ).toBeInTheDocument();
     });
 
+    it('moves a wholesale order by its next step alone, with no track cards', () => {
+        render(
+            <AdminOrder
+                order={order()}
+                can={{
+                    cancel: false,
+                    manage_shipments: false,
+                    record_cod_collection: false,
+                }}
+                order_steps={{
+                    timeline: {
+                        steps: [],
+                        next_action: {
+                            key: 'start_processing',
+                            label: 'Start Packing',
+                        },
+                        exception: null,
+                        cancelled: false,
+                        payment: null,
+                    },
+                    courier: null,
+                    urls: {
+                        advance: '/admin/store-orders/01ORDER/__action__',
+                        cancel: '/admin/store-orders/01ORDER/cancel',
+                    },
+                    can: { advance: true, cancel: true },
+                }}
+            />,
+        );
+
+        expect(
+            screen.getByRole('button', { name: 'Start Packing' }),
+        ).toBeInTheDocument();
+        expect(
+            screen.queryByText('orders.admin.progress.title'),
+        ).not.toBeInTheDocument();
+        expect(
+            screen.queryByText('orders.admin.status_update.title'),
+        ).not.toBeInTheDocument();
+        expect(
+            screen.queryByText('store_orders.other_changes'),
+        ).not.toBeInTheDocument();
+    });
+
     it('says plainly when the order recorded no customer details', () => {
         render(
             <AdminOrder

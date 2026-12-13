@@ -226,6 +226,12 @@ export default function AdminOrders({
     const bookedIds = orders.data
         .filter((row) => selected.has(row.id) && row.parcel_booked)
         .map((row) => row.id);
+    // Delivery is updated only once the parcel is with the courier (D55, amended 2026-12-14).
+    const shippedSelected = orders.data.some(
+        (row) =>
+            selected.has(row.id) &&
+            ['shipped', 'out_for_delivery'].includes(row.stage),
+    );
     const nextSteps = orders.data
         .filter((row) => selected.has(row.id))
         .map((row) => ({
@@ -806,10 +812,20 @@ export default function AdminOrders({
                             ids={[...ids].map(String)}
                             canStep={can_bulk.step}
                             canLabels={can_bulk.labels}
-                            canBook={can_bulk.book ?? false}
-                            delivery={can_bulk.step ? bulk_delivery : undefined}
+                            delivery={
+                                can_bulk.step && shippedSelected
+                                    ? bulk_delivery
+                                    : undefined
+                            }
                             bookedIds={bookedIds}
                             nextSteps={nextSteps}
+                            selectedOrders={orders.data
+                                .filter((row) => selected.has(row.id))
+                                .map((row) => ({
+                                    id: row.id,
+                                    reference: row.reference,
+                                    total: row.total,
+                                }))}
                             onClear={() => setSelected(new Set())}
                             onDone={(done) => {
                                 // A label job that printed everything needs no report.

@@ -18,6 +18,7 @@ use App\Domain\Courier\Models\CourierProvider;
 use App\Domain\Location\Models\AddressArea;
 use App\Domain\Location\Models\AddressDistrict;
 use App\Domain\Location\Queries\AddressAreaAudit;
+use App\Domain\Order\ReturnChargeRate;
 use App\Http\Controllers\Controller;
 use App\Models\User;
 use App\Support\Money\Currency;
@@ -69,6 +70,8 @@ class DeliverySettingsController extends Controller
 
         return Inertia::render('admin/delivery-settings/index', [
             'charges' => $canViewCharges ? $this->charges($currency) : null,
+            // What a parcel coming back costs (D55): beside the delivery charges.
+            'return_charge' => $canViewCharges ? app(ReturnChargeRate::class)->toArray($currency) : null,
             'zones' => $canView ? $this->zones() : null,
             'settings' => ! $canView ? null : [
                 'volumetric_divisor' => $this->settings->volumetricDivisor(),

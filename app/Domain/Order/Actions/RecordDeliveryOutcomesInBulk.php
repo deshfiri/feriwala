@@ -11,6 +11,8 @@ use App\Domain\Order\Enums\DeliveryOutcome;
 use App\Domain\Order\Enums\ReturnProgress;
 use App\Domain\Order\Models\Order;
 use App\Models\User;
+use App\Support\Money\Currency;
+use App\Support\Money\Money;
 use App\Support\StateMachine\Exceptions\IllegalStateTransition;
 use Illuminate\Support\Facades\Gate;
 use InvalidArgumentException;
@@ -36,11 +38,10 @@ class RecordDeliveryOutcomesInBulk
 
     /** The outcomes that can be recorded for many orders at once. */
     public const OUTCOMES = [
-        DeliveryOutcome::InTransit,
+        DeliveryOutcome::OutForDelivery,
         DeliveryOutcome::Delivered,
+        DeliveryOutcome::PartiallyDelivered,
         DeliveryOutcome::FailedDelivery,
-        DeliveryOutcome::ReturnInProgress,
-        DeliveryOutcome::Returned,
     ];
 
     public function __construct(
@@ -50,6 +51,7 @@ class RecordDeliveryOutcomesInBulk
 
     /**
      * @param  list<string>  $publicIds
+     * @param  array<string, string>  $amounts  what each order's customer paid, by order public id, when partially delivered
      * @return array{changed: int, unchanged: int, refused: list<array{id: string, reference: string, reason: string}>}
      */
     public function handle(
@@ -59,6 +61,8 @@ class RecordDeliveryOutcomesInBulk
         ?ChargeResponsibility $responsibility = null,
         ?ReturnProgress $returnStatus = null,
         ?string $remarks = null,
+        ?string $partialKind = null,
+        array $amounts = [],
     ): array {
         if (! in_array($outcome, self::OUTCOMES, true)) {
             throw new InvalidArgumentException(__('delivery_outcome.bulk.outcome_not_offered'));
@@ -92,15 +96,18 @@ class RecordDeliveryOutcomesInBulk
                 continue;
             }
 
+            $submission = $this->submission($outcome, $responsibility, $returnStatus, $remarks, $order, $partialKind, $amounts[$id] ?? null);
+
             // Already recorded as this: nothing to do, and no second set of charges.
-            if ($order->delivery_status === $outcome->deliveryStatus()) {
+            // A partial delivery carries the amount paid, so it is recorded even then.
+            if ($order->delivery_status === $submission->outcome->deliveryStatus() && $outcome !== DeliveryOutcome::PartiallyDelivered) {
                 $result['unchanged']++;
 
                 continue;
             }
 
             try {
-                $this->record->handle($actor, $order, $this->submission($outcome, $responsibility, $returnStatus, $remarks));
+                $this->record->handle($actor, $order, $submission);
                 $result['changed']++;
             } catch (InvalidArgumentException|IllegalStateTransition $refused) {
                 $result['refused'][] = ['id' => $id, 'reference' => $order->reference, 'reason' => $refused->getMessage()];
@@ -127,15 +134,51 @@ class RecordDeliveryOutcomesInBulk
     /**
      * What staff would have entered in the order's own modal for this outcome.
      */
-    protected function submission(DeliveryOutcome $outcome, ?ChargeResponsibility $responsibility, ?ReturnProgress $returnStatus, ?string $remarks): DeliveryOutcomeSubmission
+    protected function submission(DeliveryOutcome $outcome, ?ChargeResponsibility $responsibility, ?ReturnProgress $returnStatus, ?string $remarks, Order $order, ?string $partialKind = null, ?string $amount = null): DeliveryOutcomeSubmission
     {
+        $remarks = $remarks === null || trim($remarks) === '' ? null : trim($remarks);
+        $money = $amount === null ? null : Money::fromDecimal($amount, Currency::from($order->currency_code));
+
+        // Partially delivered (D55, amended 2026-12-14), recorded as what it is:
+        // the customer kept nothing and paid the delivery charge or less — a
+        // failed delivery that waits for its parcel; or kept it all and paid
+        // less — delivered, with what was collected and why.
+        if ($outcome === DeliveryOutcome::PartiallyDelivered) {
+            if ($partialKind === 'all') {
+                if ($money === null) {
+                    throw new InvalidArgumentException(__('delivery_outcome.bulk.amount_required'));
+                }
+
+                return new DeliveryOutcomeSubmission(
+                    outcome: DeliveryOutcome::Delivered,
+                    collectedCod: $money,
+                    adjustmentReason: $remarks ?? throw new InvalidArgumentException(__('delivery_outcome.bulk.reason_required')),
+                    responsibility: $responsibility,
+                    remarks: $remarks,
+                );
+            }
+
+            // Kept nothing and paid the whole delivery charge, or paid what was entered.
+            if ($partialKind === 'none' && $money === null) {
+                throw new InvalidArgumentException(__('delivery_outcome.bulk.amount_required'));
+            }
+
+            return new DeliveryOutcomeSubmission(
+                outcome: DeliveryOutcome::FailedDelivery,
+                deliveryChargeCollected: $order->isCashOnDelivery() ? ($partialKind === 'paid_delivery' ? $order->delivery : $money) : null,
+                returnStatus: ReturnProgress::Pending,
+                responsibility: $responsibility,
+                remarks: $remarks,
+            );
+        }
+
         // Nothing per order: a delivered COD order collected its full amount, and
         // a failed one nothing from the customer — the settlement's own defaults.
         return new DeliveryOutcomeSubmission(
             outcome: $outcome,
             returnStatus: $outcome === DeliveryOutcome::FailedDelivery ? ($returnStatus ?? ReturnProgress::Pending) : null,
             responsibility: $outcome->isUndelivered() ? $responsibility : null,
-            remarks: $remarks === null || trim($remarks) === '' ? null : trim($remarks),
+            remarks: $remarks,
         );
     }
 }

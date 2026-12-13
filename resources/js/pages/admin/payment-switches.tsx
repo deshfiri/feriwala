@@ -10,13 +10,9 @@ import {
 import { useState } from 'react';
 import PaymentGatewayController from '@/actions/App/Http/Controllers/Admin/PaymentGatewayController';
 import PaymentGatewayFeeController from '@/actions/App/Http/Controllers/Admin/PaymentGatewayFeeController';
-import ReturnChargeRateController from '@/actions/App/Http/Controllers/Admin/ReturnChargeRateController';
 import DeliveryAttemptLimitController from '@/actions/App/Http/Controllers/Admin/DeliveryAttemptLimitController';
 import StuckOrderThresholdController from '@/actions/App/Http/Controllers/Admin/StuckOrderThresholdController';
 import GatewayFeeCard from '@/components/payment/gateway-fee-card';
-import ReturnChargeRateCard, {
-    type ReturnChargeSettings,
-} from '@/components/payment/return-charge-rate-card';
 import DeliveryAttemptLimitCard, {
     type DeliveryAttemptSettings,
 } from '@/components/payment/delivery-attempt-limit-card';
@@ -88,8 +84,6 @@ type Props = {
     storefront_hub?: StorefrontPaymentHub;
     /** The payment gateway fee (D54): its rate and who covers it on top-ups. */
     gateway_fee?: GatewayFeeSettings;
-    /** The return charge (D55): a share of the original delivery charge. */
-    return_charge?: ReturnChargeSettings;
     /** How many delivery attempts an order gets (D56). */
     delivery_attempts?: DeliveryAttemptSettings;
     /** Days in one stage before an order is flagged as stuck (D58). */
@@ -138,7 +132,6 @@ export default function PaymentSwitches({
     modes = ['sandbox', 'live'],
     storefront_hub: storefrontHub,
     gateway_fee: gatewayFee,
-    return_charge: returnCharge,
     delivery_attempts: deliveryAttempts,
     stuck_orders: stuckOrders,
 }: Props) {
@@ -329,14 +322,6 @@ export default function PaymentSwitches({
                         fee={gatewayFee}
                         canManage={can.manage}
                         form={PaymentGatewayFeeController.update.form()}
-                    />
-                )}
-
-                {returnCharge && (
-                    <ReturnChargeRateCard
-                        rate={returnCharge}
-                        canManage={can.manage}
-                        form={ReturnChargeRateController.update.form()}
                     />
                 )}
 

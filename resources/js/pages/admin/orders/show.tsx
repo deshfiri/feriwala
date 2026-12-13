@@ -40,8 +40,6 @@ import FulfilmentCommitmentPanel, {
 } from '@/pages/admin/orders/fulfilment-commitment-panel';
 import OrderActivity from '@/pages/admin/orders/order-activity';
 import type { OrderLifecycle } from '@/pages/admin/orders/order-lifecycle';
-import OrderProgress from '@/pages/admin/orders/order-progress';
-import OrderStatusUpdate from '@/pages/admin/orders/order-status-update';
 import StoreOrderStepsPanel from '@/pages/admin/orders/store-order-steps';
 import type { StoreOrderSteps } from '@/pages/admin/orders/store-order-steps';
 import ShipmentsPanel, {
@@ -401,8 +399,6 @@ export default function AdminOrder({
 
                 <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_22rem]">
                     <div className="min-w-0 space-y-6">
-                        <OrderProgress lifecycle={order.lifecycle} />
-
                         {/* A storefront order moves by its named steps; every other order by its tracks. */}
                         {store_order ? (
                             <StoreOrderStepsPanel
@@ -412,29 +408,11 @@ export default function AdminOrder({
                             />
                         ) : (
                             order_steps && (
-                                <>
-                                    <StoreOrderStepsPanel
-                                        steps={order_steps}
-                                        label={parcelLabel}
-                                        orderId={order.id}
-                                    />
-                                    {/* What is not the next step: a hold, a cancellation, a failed delivery, a return. */}
-                                    <details className="group">
-                                        <summary className="text-primary cursor-pointer text-sm font-medium">
-                                            {t('store_orders.other_changes')}
-                                        </summary>
-                                        <div className="mt-3">
-                                            <OrderStatusUpdate
-                                                orderId={order.id}
-                                                lifecycle={order.lifecycle}
-                                                shipments={order.shipments}
-                                                canManageShipments={
-                                                    can.manage_shipments
-                                                }
-                                            />
-                                        </div>
-                                    </details>
-                                </>
+                                <StoreOrderStepsPanel
+                                    steps={order_steps}
+                                    label={parcelLabel}
+                                    orderId={order.id}
+                                />
                             )
                         )}
 
