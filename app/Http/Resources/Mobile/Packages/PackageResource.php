@@ -28,7 +28,7 @@ class PackageResource extends JsonResource
      *     validity_days: int|null,
      *     required_deposit: MoneyResource,
      *     features: list<array{key: string, label: string, value: mixed, type: string}>,
-     *     is_active: bool,
+     *     is_active: 'yes'|'no',
      *     active_term: array{status: string, label: string, tone: string, expires_at: string|null}|null
      * }
      */
@@ -55,8 +55,8 @@ class PackageResource extends JsonResource
                 'value' => $package->feature($feature),
                 'type' => $feature->type()->value,
             ], $this->resource['features']),
-            /** Whether this account is on this package now: a paid term that still grants its features. */
-            'is_active' => $term !== null,
+            /** `yes` when this account is on this package now (a paid term that still grants its features), `no` otherwise. */
+            'is_active' => $term !== null ? 'yes' : 'no',
             /**
              * That term, on the package the account is on; null on every other.
              * `status` is `active`, `renewal_due` or `grace_period`. `expires_at`

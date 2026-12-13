@@ -70,10 +70,10 @@ describe('the package list', function () {
 
         $packages = collect($response->json('data'))->keyBy('slug');
 
-        expect($packages[$mine]['is_active'])->toBeTrue()
+        expect($packages[$mine]['is_active'])->toBe('yes')
             ->and($packages[$mine]['active_term']['status'])->toBe('active')
             ->and($packages[$mine]['active_term']['expires_at'])->toBe($this->term->expires_at?->toIso8601String())
-            ->and($packages[$other->slug]['is_active'])->toBeFalse()
+            ->and($packages[$other->slug]['is_active'])->toBe('no')
             ->and($packages[$other->slug]['active_term'])->toBeNull();
     });
 
@@ -84,7 +84,7 @@ describe('the package list', function () {
         $this->getJson(route('mobile.v1.packages.index'))
             ->assertOk()
             ->assertJsonPath('active_slug', $this->term->package->slug)
-            ->assertJsonPath('data.0.is_active', true)
+            ->assertJsonPath('data.0.is_active', 'yes')
             ->assertJsonPath('data.0.active_term.status', 'grace_period');
     });
 
@@ -95,7 +95,7 @@ describe('the package list', function () {
         $this->getJson(route('mobile.v1.packages.index'))
             ->assertOk()
             ->assertJsonPath('active_slug', null)
-            ->assertJsonPath('data.0.is_active', false)
+            ->assertJsonPath('data.0.is_active', 'no')
             ->assertJsonPath('data.0.active_term', null);
     })->with([UserPackageStatus::Expired, UserPackageStatus::Cancelled]);
 });

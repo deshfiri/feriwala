@@ -54,7 +54,7 @@ class PackageController extends MobileController
      *
      * `active_slug` is the package this account is on now: a paid term that
      * still grants its features (`active`, `renewal_due` or `grace_period`), or
-     * null when there is none. Each package says the same through `is_active`
+     * null when there is none. Each package says the same through `is_active` (`yes` or `no`)
      * and, for that one package, `active_term` with the term's status and
      * expiry. A package the account is on but that is no longer listed still
      * shows in `active_slug`.
