@@ -86,8 +86,8 @@ return [
         'empty_help' => 'Shipments created from an order\'s ready-to-dispatch lines will appear here.',
 
         'create_action' => 'Record a parcel sent another way',
-        'create_title' => 'Record a parcel for :reference sent another way',
-        'create_description' => 'For a parcel sent with a courier Banij is not connected to, or by your own delivery person. Banij sends nothing to any courier: enter the tracking number and delivery charge yourself, and move its status on by hand. Steadfast, Pathao, RedX and Carrybee are booked from the order\'s progress card.',
+        'create_title' => 'Record a parcel for :reference',
+        'create_description' => 'For a parcel sent with another courier or by your own delivery person.',
         'provider' => 'Courier',
         'provider_help' => 'Connected couriers are booked from the order\'s progress card, not here.',
         'tracking_number' => 'Tracking number',
@@ -98,6 +98,9 @@ return [
         'package_length' => 'Length (cm)',
         'package_width' => 'Width (cm)',
         'package_height' => 'Height (cm)',
+        'package_group' => 'Package size',
+        'optional' => 'Optional',
+        'save' => 'Save parcel',
 
         'actions' => [
             'assigned' => 'Reassign courier',

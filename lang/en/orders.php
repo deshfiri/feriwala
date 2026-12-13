@@ -1294,7 +1294,6 @@ return [
         'price_limits' => 'You can change a price within Banij\'s lowest and highest price for each product.',
         'staff_price_hint' => 'Change a price only when the customer agreed to it. A changed price needs your password.',
         'add_hint' => 'Search by name or SKU. Choosing a product that is already on the order adds one more.',
-        'delivery_fixed' => 'Follows Banij\'s delivery rates for the area.',
         'restore' => 'Keep :product',
         'quantity_of' => 'Quantity of :product',
         'required_missing' => 'Name, mobile number and delivery address are required. Fill them in to save.',

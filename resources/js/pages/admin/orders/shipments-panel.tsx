@@ -19,6 +19,7 @@ import {
     DialogTitle,
 } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
+import MoneyInput from '@/components/money-input';
 import {
     Select,
     SelectContent,
@@ -82,7 +83,9 @@ export default function ShipmentsPanel({
     const [creating, setCreating] = useState(false);
 
     const form = useForm({
-        provider: '',
+        provider:
+            courierProviders.find((provider) => provider.is_available)?.code ??
+            '',
         tracking_number: '',
         delivery_charge: '',
         cod_amount: '',
@@ -130,6 +133,28 @@ export default function ShipmentsPanel({
             {t('courier.admin.create_action')}
         </Button>
     );
+    // Only the couriers that can be chosen here: connected ones are booked
+    // from the order's progress card.
+    const choosable = courierProviders.filter(
+        (provider) => provider.is_available,
+    );
+    const size = (
+        key: 'weight' | 'length' | 'width' | 'height',
+        label: string,
+    ) => (
+        <FormField label={label} error={form.errors[key]}>
+            {(field) => (
+                <Input
+                    {...field}
+                    inputMode="decimal"
+                    placeholder="0"
+                    value={form.data[key]}
+                    onChange={(e) => form.setData(key, e.target.value)}
+                />
+            )}
+        </FormField>
+    );
+
     // The form, the same in both layouts.
     const dialog = (
         <Dialog open={creating} onOpenChange={setCreating}>
@@ -145,174 +170,109 @@ export default function ShipmentsPanel({
                     </DialogDescription>
                 </DialogHeader>
 
-                <form onSubmit={submit} className="space-y-4">
-                    <FormField
-                        label={t('courier.admin.provider')}
-                        error={form.errors.provider}
-                        hint={t('courier.admin.provider_help')}
-                        required
-                    >
-                        {(field) => (
-                            <Select
-                                value={form.data.provider}
-                                onValueChange={(value) =>
-                                    form.setData('provider', value)
-                                }
-                            >
-                                <SelectTrigger
-                                    id={field.id}
-                                    aria-invalid={field['aria-invalid']}
-                                    className="w-full"
-                                >
-                                    <SelectValue />
-                                </SelectTrigger>
-                                <SelectContent>
-                                    {courierProviders.map((provider) => (
-                                        <SelectItem
-                                            key={provider.code}
-                                            value={provider.code}
-                                            disabled={!provider.is_available}
-                                        >
-                                            {provider.label}
-                                            {!provider.is_available &&
-                                                ` (${t('courier.admin.provider_help')})`}
-                                        </SelectItem>
-                                    ))}
-                                </SelectContent>
-                            </Select>
-                        )}
-                    </FormField>
-
-                    <FormField
-                        label={t('courier.admin.tracking_number')}
-                        error={form.errors.tracking_number}
-                    >
-                        {(field) => (
-                            <Input
-                                {...field}
-                                value={form.data.tracking_number}
-                                onChange={(e) =>
-                                    form.setData(
-                                        'tracking_number',
-                                        e.target.value,
-                                    )
-                                }
-                            />
-                        )}
-                    </FormField>
-
-                    <div className="grid grid-cols-2 gap-4">
+                <form onSubmit={submit} className="space-y-5">
+                    <div className="grid gap-4 sm:grid-cols-2">
                         <FormField
-                            label={t('courier.admin.delivery_charge')}
-                            error={form.errors.delivery_charge}
+                            label={t('courier.admin.provider')}
+                            error={form.errors.provider}
                             required
                         >
                             {(field) => (
+                                <Select
+                                    value={form.data.provider}
+                                    onValueChange={(value) =>
+                                        form.setData('provider', value)
+                                    }
+                                >
+                                    <SelectTrigger
+                                        id={field.id}
+                                        aria-invalid={field['aria-invalid']}
+                                        className="w-full"
+                                    >
+                                        <SelectValue />
+                                    </SelectTrigger>
+                                    <SelectContent>
+                                        {choosable.map((provider) => (
+                                            <SelectItem
+                                                key={provider.code}
+                                                value={provider.code}
+                                            >
+                                                {provider.label}
+                                            </SelectItem>
+                                        ))}
+                                    </SelectContent>
+                                </Select>
+                            )}
+                        </FormField>
+
+                        <FormField
+                            label={t('courier.admin.tracking_number')}
+                            error={form.errors.tracking_number}
+                        >
+                            {(field) => (
                                 <Input
                                     {...field}
-                                    inputMode="decimal"
-                                    placeholder="0.00"
-                                    value={form.data.delivery_charge}
+                                    placeholder={t('courier.admin.optional')}
+                                    value={form.data.tracking_number}
                                     onChange={(e) =>
                                         form.setData(
-                                            'delivery_charge',
+                                            'tracking_number',
                                             e.target.value,
                                         )
                                     }
-                                    required
                                 />
                             )}
                         </FormField>
 
-                        <FormField
-                            label={t('courier.admin.cod_amount')}
-                            error={form.errors.cod_amount}
-                        >
-                            {(field) =>
-                                prepaid ? (
-                                    <p className="text-muted-foreground text-sm">
-                                        {t('courier.admin.cod_prepaid')}
-                                    </p>
-                                ) : (
-                                    <Input
-                                        {...field}
-                                        inputMode="decimal"
-                                        placeholder="0.00"
-                                        value={form.data.cod_amount}
-                                        onChange={(e) =>
-                                            form.setData(
-                                                'cod_amount',
-                                                e.target.value,
-                                            )
-                                        }
-                                    />
-                                )
+                        <MoneyInput
+                            id="parcel-delivery-charge"
+                            name="delivery_charge"
+                            label={t('courier.admin.delivery_charge')}
+                            value={form.data.delivery_charge}
+                            onChange={(value) =>
+                                form.setData('delivery_charge', value)
                             }
-                        </FormField>
+                            error={form.errors.delivery_charge}
+                            required
+                        />
+
+                        {prepaid ? (
+                            <div className="space-y-2">
+                                <p className="text-sm font-medium">
+                                    {t('courier.admin.cod_amount')}
+                                </p>
+                                <p className="text-muted-foreground text-sm">
+                                    {t('courier.admin.cod_prepaid')}
+                                </p>
+                            </div>
+                        ) : (
+                            <MoneyInput
+                                id="parcel-cod-amount"
+                                name="cod_amount"
+                                label={t('courier.admin.cod_amount')}
+                                value={form.data.cod_amount}
+                                onChange={(value) =>
+                                    form.setData('cod_amount', value)
+                                }
+                                error={form.errors.cod_amount}
+                            />
+                        )}
                     </div>
 
-                    <div className="grid grid-cols-4 gap-4">
-                        <FormField
-                            label={t('courier.admin.package_weight')}
-                            error={form.errors.weight}
-                        >
-                            {(field) => (
-                                <Input
-                                    {...field}
-                                    inputMode="decimal"
-                                    value={form.data.weight}
-                                    onChange={(e) =>
-                                        form.setData('weight', e.target.value)
-                                    }
-                                />
-                            )}
-                        </FormField>
-                        <FormField
-                            label={t('courier.admin.package_length')}
-                            error={form.errors.length}
-                        >
-                            {(field) => (
-                                <Input
-                                    {...field}
-                                    inputMode="decimal"
-                                    value={form.data.length}
-                                    onChange={(e) =>
-                                        form.setData('length', e.target.value)
-                                    }
-                                />
-                            )}
-                        </FormField>
-                        <FormField
-                            label={t('courier.admin.package_width')}
-                            error={form.errors.width}
-                        >
-                            {(field) => (
-                                <Input
-                                    {...field}
-                                    inputMode="decimal"
-                                    value={form.data.width}
-                                    onChange={(e) =>
-                                        form.setData('width', e.target.value)
-                                    }
-                                />
-                            )}
-                        </FormField>
-                        <FormField
-                            label={t('courier.admin.package_height')}
-                            error={form.errors.height}
-                        >
-                            {(field) => (
-                                <Input
-                                    {...field}
-                                    inputMode="decimal"
-                                    value={form.data.height}
-                                    onChange={(e) =>
-                                        form.setData('height', e.target.value)
-                                    }
-                                />
-                            )}
-                        </FormField>
-                    </div>
+                    <fieldset className="bg-muted/40 space-y-3 rounded-lg p-4">
+                        <legend className="float-left mb-3 w-full text-sm font-medium">
+                            {t('courier.admin.package_group')}{' '}
+                            <span className="text-muted-foreground font-normal">
+                                · {t('courier.admin.optional')}
+                            </span>
+                        </legend>
+                        <div className="clear-both grid grid-cols-2 gap-3 sm:grid-cols-4">
+                            {size('weight', t('courier.admin.package_weight'))}
+                            {size('length', t('courier.admin.package_length'))}
+                            {size('width', t('courier.admin.package_width'))}
+                            {size('height', t('courier.admin.package_height'))}
+                        </div>
+                    </fieldset>
 
                     <DialogFooter>
                         <Button
@@ -323,7 +283,7 @@ export default function ShipmentsPanel({
                             {t('common.actions.cancel')}
                         </Button>
                         <SubmitButton processing={form.processing}>
-                            {t('courier.admin.create_action')}
+                            {t('courier.admin.save')}
                         </SubmitButton>
                     </DialogFooter>
                 </form>
