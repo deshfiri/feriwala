@@ -7,6 +7,7 @@ import Textarea from '@/components/forms/textarea';
 import MoneyAmount from '@/components/money-amount';
 import MoneyInput from '@/components/money-input';
 import Notice from '@/components/notice';
+import SectionCard from '@/components/section-card';
 import StatusPill from '@/components/status-pill';
 import { Button } from '@/components/ui/button';
 import {
@@ -73,99 +74,107 @@ export default function UndeliveredPanel({
 }) {
     const { t } = useTranslation();
 
-    return (
-        <div className="space-y-3 rounded-lg border p-4">
-            <div className="flex flex-wrap items-center justify-between gap-2">
-                <div className="space-y-0.5">
-                    <h3 className="text-sm font-semibold">
-                        {t('undelivered.ui.title')}
-                    </h3>
-                    <p className="text-muted-foreground text-sm">
-                        {t('undelivered.ui.attempt', {
-                            attempt: String(undelivered.attempt),
-                            limit: String(undelivered.limit),
-                        })}
-                        {online && ` · ${t('undelivered.ui.paid_online')}`}
-                    </p>
-                </div>
-                <div className="flex flex-wrap gap-2">
-                    {undelivered.can_resend && (
-                        <ResendDialog
-                            orderId={orderId}
-                            undelivered={undelivered}
-                            online={online}
-                            responsibilities={responsibilities}
-                        />
-                    )}
-                    {undelivered.can_refund && undelivered.refund_amount && (
-                        <RefundDialog
-                            orderId={orderId}
-                            amount={undelivered.refund_amount}
-                        />
-                    )}
-                </div>
-            </div>
-
-            {undelivered.resend_refusal && !undelivered.can_resend && (
-                <Notice tone="warning" inset>
-                    {undelivered.resend_refusal}
-                </Notice>
-            )}
-
-            {undelivered.refund && (
-                <div className="flex flex-wrap items-center justify-between gap-2 text-sm">
-                    <span>
-                        {t('undelivered.ui.refund_status')}:{' '}
-                        <MoneyAmount
-                            amount={undelivered.refund.amount}
-                            direction="neutral"
-                        />{' '}
-                        — {undelivered.refund.reason}
-                    </span>
-                    <StatusPill
-                        tone={undelivered.refund.tone}
-                        label={undelivered.refund.status_label}
+    const actions =
+        undelivered.can_resend ||
+        (undelivered.can_refund && undelivered.refund_amount) ? (
+            <div className="flex flex-wrap gap-2">
+                {undelivered.can_resend && (
+                    <ResendDialog
+                        orderId={orderId}
+                        undelivered={undelivered}
+                        online={online}
+                        responsibilities={responsibilities}
                     />
-                </div>
-            )}
+                )}
+                {undelivered.can_refund && undelivered.refund_amount && (
+                    <RefundDialog
+                        orderId={orderId}
+                        amount={undelivered.refund_amount}
+                    />
+                )}
+            </div>
+        ) : undefined;
 
-            {undelivered.resends.length > 0 && (
-                <div className="space-y-1">
-                    <h4 className="text-muted-foreground text-xs font-medium uppercase">
-                        {t('undelivered.ui.resends')}
-                    </h4>
-                    <ul className="divide-y text-sm">
-                        {undelivered.resends.map((resend) => (
-                            <li
-                                key={resend.id}
-                                className="flex flex-wrap items-center justify-between gap-2 py-1.5"
-                            >
-                                <span>
-                                    {t('undelivered.ui.resend_row', {
-                                        attempt: String(resend.attempt),
-                                    })}
-                                    : {resend.reason}
-                                    {resend.by && ` · ${resend.by}`}
-                                </span>
-                                <span>
-                                    {resend.responsibility_label ? (
-                                        <>
-                                            <MoneyAmount
-                                                amount={resend.charge}
-                                                direction="debit"
-                                            />{' '}
-                                            · {resend.responsibility_label}
-                                        </>
-                                    ) : (
-                                        t('undelivered.ui.free')
-                                    )}
-                                </span>
-                            </li>
-                        ))}
-                    </ul>
-                </div>
-            )}
-        </div>
+    return (
+        <SectionCard
+            title={t('undelivered.ui.title')}
+            description={
+                t('undelivered.ui.attempt', {
+                    attempt: String(undelivered.attempt),
+                    limit: String(undelivered.limit),
+                }) + (online ? ` · ${t('undelivered.ui.paid_online')}` : '')
+            }
+            actions={actions}
+        >
+            <div className="space-y-3">
+                {undelivered.resend_refusal && !undelivered.can_resend && (
+                    <Notice tone="warning" inset>
+                        {undelivered.resend_refusal}
+                    </Notice>
+                )}
+
+                {undelivered.refund && (
+                    <div className="flex flex-wrap items-center justify-between gap-2 text-sm">
+                        <span>
+                            {t('undelivered.ui.refund_status')}:{' '}
+                            <MoneyAmount
+                                amount={undelivered.refund.amount}
+                                direction="neutral"
+                            />{' '}
+                            — {undelivered.refund.reason}
+                        </span>
+                        <StatusPill
+                            tone={undelivered.refund.tone}
+                            label={undelivered.refund.status_label}
+                        />
+                    </div>
+                )}
+
+                {undelivered.resends.length > 0 && (
+                    <div className="space-y-1">
+                        <h4 className="text-muted-foreground text-xs font-medium uppercase">
+                            {t('undelivered.ui.resends')}
+                        </h4>
+                        <ul className="divide-y text-sm">
+                            {undelivered.resends.map((resend) => (
+                                <li
+                                    key={resend.id}
+                                    className="flex flex-wrap items-center justify-between gap-2 py-1.5"
+                                >
+                                    <span>
+                                        {t('undelivered.ui.resend_row', {
+                                            attempt: String(resend.attempt),
+                                        })}
+                                        : {resend.reason}
+                                        {resend.by && ` · ${resend.by}`}
+                                    </span>
+                                    <span>
+                                        {resend.responsibility_label ? (
+                                            <>
+                                                <MoneyAmount
+                                                    amount={resend.charge}
+                                                    direction="debit"
+                                                />{' '}
+                                                · {resend.responsibility_label}
+                                            </>
+                                        ) : (
+                                            t('undelivered.ui.free')
+                                        )}
+                                    </span>
+                                </li>
+                            ))}
+                        </ul>
+                    </div>
+                )}
+                {!undelivered.refund &&
+                    undelivered.resends.length === 0 &&
+                    !undelivered.resend_refusal && (
+                        <p className="text-muted-foreground text-sm">
+                            {t('undelivered.ui.next_step')}
+                        </p>
+                    )}
+            </div>
+        </SectionCard>
     );
 }
 

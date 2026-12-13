@@ -26,6 +26,7 @@ return [
     'refund_requested' => 'Refund requested. An administrator approves it under Refunds.',
     'ui' => [
         'title' => 'Undelivered order',
+        'next_step' => 'Send the order again, or refund the customer if they asked for their money back.',
         'attempt' => 'Delivery attempt :attempt of :limit',
         'paid_online' => 'Paid online',
         'resend' => 'Send again',

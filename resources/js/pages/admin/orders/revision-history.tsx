@@ -1,3 +1,4 @@
+import { CreditCard, History, Truck, type LucideIcon } from 'lucide-react';
 import SectionCard from '@/components/section-card';
 import StatusPill from '@/components/status-pill';
 import { useTranslation } from '@/hooks/use-translation';
@@ -15,14 +16,32 @@ export default function RevisionHistory({
 }) {
     const { t, locale } = useTranslation();
 
+    // A field's own name; one Banij has no word for yet reads as plain words,
+    // never as its key.
+    const fieldName = (key: string) => {
+        const path = `orders.revision.fields.${key}`;
+        const name = t(path);
+
+        return name === path
+            ? key.replace(/_/g, ' ').replace(/^./, (c) => c.toUpperCase())
+            : name;
+    };
+
     const fieldLabel = (field: string) => {
         const [group, key] = field.includes('.')
             ? field.split('.', 2)
             : [null, field];
-        const name = t(`orders.revision.fields.${key}`);
 
-        return group ? `${t(`orders.revision.${group}`)} · ${name}` : name;
+        return group
+            ? `${t(`orders.revision.${group}`)} · ${fieldName(key)}`
+            : fieldName(key);
     };
+
+    const empty = (
+        <span className="text-muted-foreground italic">
+            {t('orders.revision.empty_value')}
+        </span>
+    );
 
     return (
         <SectionCard title={t('orders.revision.history')}>
@@ -33,24 +52,38 @@ export default function RevisionHistory({
             ) : (
                 <ol className="space-y-4">
                     {history.map((entry) => (
-                        <li key={entry.id} className="rounded-lg border p-4">
-                            <div className="flex flex-wrap items-center gap-2">
-                                <span className="font-medium">
-                                    {t('orders.revision.revision_number', {
-                                        number: String(entry.number),
-                                    })}
-                                </span>
-                                <StatusPill
-                                    tone={
-                                        entry.is_current ? 'success' : 'neutral'
-                                    }
-                                    label={
-                                        entry.is_current
-                                            ? t('orders.revision.current')
-                                            : entry.status_label
-                                    }
-                                />
-                                <span className="text-muted-foreground text-xs">
+                        <li
+                            key={entry.id}
+                            className="bg-card rounded-xl border p-4 shadow-xs"
+                        >
+                            {/* Which revision, whether it is the order now, and who made it when. */}
+                            <div className="flex flex-wrap items-start justify-between gap-x-4 gap-y-2">
+                                <div className="flex min-w-0 items-center gap-3">
+                                    <span
+                                        aria-hidden="true"
+                                        className="bg-brand-subtle text-brand ring-brand/15 flex size-8 shrink-0 items-center justify-center rounded-lg ring-1"
+                                    >
+                                        <History className="size-4" />
+                                    </span>
+                                    <span className="text-foreground text-sm leading-6 font-semibold">
+                                        {t('orders.revision.revision_number', {
+                                            number: String(entry.number),
+                                        })}
+                                    </span>
+                                    <StatusPill
+                                        tone={
+                                            entry.is_current
+                                                ? 'success'
+                                                : 'neutral'
+                                        }
+                                        label={
+                                            entry.is_current
+                                                ? t('orders.revision.current')
+                                                : entry.status_label
+                                        }
+                                    />
+                                </div>
+                                <span className="text-muted-foreground pt-1 text-xs leading-6">
                                     {entry.applied_at
                                         ? new Date(
                                               entry.applied_at,
@@ -62,53 +95,59 @@ export default function RevisionHistory({
                                 </span>
                             </div>
 
-                            <p className="mt-2 text-sm">{entry.reason}</p>
-
-                            {entry.internal_note && (
-                                <p className="text-muted-foreground mt-1 text-xs">
-                                    {t('orders.revision.internal')}:{' '}
-                                    {entry.internal_note}
+                            {/* Why it was changed. */}
+                            <div className="bg-muted/40 mt-3 rounded-lg px-3 py-2.5">
+                                <p className="text-muted-foreground text-xs font-medium">
+                                    {t('orders.revision.reason')}
                                 </p>
-                            )}
+                                <p className="text-foreground mt-0.5 text-sm leading-6 text-pretty">
+                                    {entry.reason}
+                                </p>
+                                {entry.internal_note && (
+                                    <p className="text-muted-foreground mt-1 text-xs">
+                                        {t('orders.revision.internal')}:{' '}
+                                        {entry.internal_note}
+                                    </p>
+                                )}
+                            </div>
 
+                            {/* What changed, before and after. */}
                             {entry.changes.length > 0 && (
-                                <div className="mt-3 overflow-x-auto">
-                                    <table className="w-full min-w-[28rem] text-left text-xs">
-                                        <thead className="text-muted-foreground">
+                                <div className="mt-3 overflow-x-auto rounded-lg border">
+                                    <table className="w-full min-w-[28rem] text-left text-sm">
+                                        <thead className="bg-muted/40 text-muted-foreground text-xs">
                                             <tr>
-                                                <th className="py-1 pr-3 font-medium" />
-                                                <th className="py-1 pr-3 font-medium">
+                                                <th className="w-2/5 px-3 py-2 font-medium">
+                                                    {t(
+                                                        'orders.revision.change_field',
+                                                    )}
+                                                </th>
+                                                <th className="w-[30%] px-3 py-2 font-medium">
                                                     {t(
                                                         'orders.revision.before',
                                                     )}
                                                 </th>
-                                                <th className="py-1 font-medium">
+                                                <th className="w-[30%] px-3 py-2 font-medium">
                                                     {t('orders.revision.after')}
                                                 </th>
                                             </tr>
                                         </thead>
-                                        <tbody>
+                                        <tbody className="divide-y">
                                             {entry.changes.map((change) => (
                                                 <tr
                                                     key={change.field}
-                                                    className="border-t align-top"
+                                                    className="align-top"
                                                 >
-                                                    <td className="py-1 pr-3 font-medium">
+                                                    <td className="text-foreground px-3 py-2 font-medium">
                                                         {fieldLabel(
                                                             change.field,
                                                         )}
                                                     </td>
-                                                    <td className="text-muted-foreground py-1 pr-3 break-words">
-                                                        {change.before ??
-                                                            t(
-                                                                'orders.revision.empty_value',
-                                                            )}
+                                                    <td className="text-muted-foreground px-3 py-2 break-words tabular-nums">
+                                                        {change.before ?? empty}
                                                     </td>
-                                                    <td className="py-1 break-words">
-                                                        {change.after ??
-                                                            t(
-                                                                'orders.revision.empty_value',
-                                                            )}
+                                                    <td className="text-foreground px-3 py-2 font-medium break-words tabular-nums">
+                                                        {change.after ?? empty}
                                                     </td>
                                                 </tr>
                                             ))}
@@ -117,28 +156,46 @@ export default function RevisionHistory({
                                 </div>
                             )}
 
-                            <dl className="text-muted-foreground mt-3 grid gap-1 text-xs sm:grid-cols-2">
-                                <div>
-                                    <dt className="inline">
-                                        {t('orders.revision.payment')}:{' '}
-                                    </dt>
-                                    <dd className="inline">
-                                        {entry.payment_consequence}
-                                    </dd>
-                                </div>
-                                <div>
-                                    <dt className="inline">
-                                        {t('orders.revision.courier')}:{' '}
-                                    </dt>
-                                    <dd className="inline">
-                                        {entry.courier_consequence}
-                                    </dd>
-                                </div>
+                            {/* What it meant for the payment and the courier. */}
+                            <dl className="mt-3 grid gap-2 sm:grid-cols-2">
+                                <Consequence
+                                    icon={CreditCard}
+                                    label={t('orders.revision.payment')}
+                                    value={entry.payment_consequence}
+                                />
+                                <Consequence
+                                    icon={Truck}
+                                    label={t('orders.revision.courier')}
+                                    value={entry.courier_consequence}
+                                />
                             </dl>
                         </li>
                     ))}
                 </ol>
             )}
         </SectionCard>
+    );
+}
+
+function Consequence({
+    icon: Icon,
+    label,
+    value,
+}: {
+    icon: LucideIcon;
+    label: string;
+    value: string;
+}) {
+    return (
+        <div className="flex items-start gap-2.5 rounded-lg border px-3 py-2">
+            <Icon
+                className="text-muted-foreground mt-0.5 size-4 shrink-0"
+                aria-hidden="true"
+            />
+            <div className="min-w-0 text-sm">
+                <dt className="text-muted-foreground text-xs">{label}</dt>
+                <dd className="text-foreground font-medium">{value}</dd>
+            </div>
+        </div>
     );
 }

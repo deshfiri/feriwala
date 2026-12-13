@@ -53,13 +53,14 @@ import { show as showCustomerHistory } from '@/routes/admin/orders/customer-hist
 import ReasonTextarea from '@/components/forms/reason-textarea';
 import type { OrderRevisionPanel } from '@/pages/admin/orders/editable-order-details';
 import RevisionHistory from '@/pages/admin/orders/revision-history';
+import UndeliveredPanel, {
+    type UndeliveredOrder,
+} from '@/pages/admin/orders/undelivered-panel';
 import AmendOrderDialog from '@/pages/admin/orders/amend-order-dialog';
-import DeliverySettlementPanel, {
-    type DeliverySettlement,
-} from '@/pages/admin/orders/delivery-settlement-panel';
+import DeliveryOutcomeDialog, {
+    type DeliveryPanel,
+} from '@/pages/admin/orders/delivery-outcome-dialog';
 import OrderCasesPanel from '@/pages/admin/orders/order-cases-panel';
-import CustomerContactLog from '@/pages/admin/orders/customer-contact-log';
-import type { CustomerContactLogData } from '@/pages/admin/orders/customer-contact-log';
 import type { AdminOrderCase } from '@/pages/admin/orders/order-cases-panel';
 
 export type SupplierPayableSummary = {
@@ -249,10 +250,13 @@ type Props = {
     order_steps?: StoreOrderSteps | null;
     /** Correcting the order through revisions, and its revision history (D38). */
     revision?: OrderRevisionPanel | null;
-    /** What happened to the parcel and the charges it raised (D55); null before it ships. */
-    delivery_settlement?: DeliverySettlement | null;
-    /** Calls and messages with the customer (D59). */
-    customer_contacts?: CustomerContactLogData | null;
+    /**
+     * What "Update delivery status" opens with (D55), and an undelivered
+     * order's send-again or refund choices (D56); null before it ships.
+     */
+    delivery_settlement?:
+        | (DeliveryPanel & { undelivered?: UndeliveredOrder | null })
+        | null;
 };
 
 const controlClass =
@@ -276,7 +280,6 @@ export default function AdminOrder({
     order_steps = null,
     revision = null,
     delivery_settlement = null,
-    customer_contacts = null,
 }: Props) {
     const { t, locale } = useTranslation();
     const [cancelling, setCancelling] = useState(false);
@@ -339,6 +342,13 @@ export default function AdminOrder({
                             {order.source === 'website' && (
                                 <CustomerHistoryButton
                                     url={showCustomerHistory.url(order.id)}
+                                />
+                            )}
+                            {/* What happened to the parcel: delivered, partly, returned (D55). */}
+                            {delivery_settlement?.can_record && (
+                                <DeliveryOutcomeDialog
+                                    orderId={order.id}
+                                    panel={delivery_settlement}
                                 />
                             )}
                             {mayAmend && revision?.amend && (
@@ -452,10 +462,17 @@ export default function AdminOrder({
                             />
                         )}
 
-                        {delivery_settlement && (
-                            <DeliverySettlementPanel
+                        {delivery_settlement?.undelivered && (
+                            <UndeliveredPanel
                                 orderId={order.id}
-                                settlement={delivery_settlement}
+                                undelivered={delivery_settlement.undelivered}
+                                online={
+                                    delivery_settlement.payment_method ===
+                                    'online'
+                                }
+                                responsibilities={
+                                    delivery_settlement.responsibilities
+                                }
                             />
                         )}
 
@@ -704,12 +721,6 @@ export default function AdminOrder({
                         {/* Read here; changed only in the Order Details editor (D38). */}
                         {/* One way into the order editor: "Edit order" at the top of the page. */}
                         <OrderCustomerCard customer={order.customer_details} />
-
-                        {customer_contacts && (
-                            <SectionCard title={t('orders.contacts.title')}>
-                                <CustomerContactLog log={customer_contacts} />
-                            </SectionCard>
-                        )}
 
                         {order.storefront_profit && (
                             <AdminStorefrontProfitPanel

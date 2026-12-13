@@ -58,7 +58,6 @@ use App\Domain\Order\Queries\AdminOrderIndex;
 use App\Domain\Order\Queries\AllocationSourceCandidates;
 use App\Domain\Order\Queries\CodConfirmationState;
 use App\Domain\Order\Queries\OrderAddressPlace;
-use App\Domain\Order\Queries\OrderCustomerContactLog;
 use App\Domain\Order\Queries\OrderCustomerDetails;
 use App\Domain\Order\Queries\OrderDeliveryPanel;
 use App\Domain\Order\Queries\OrderRevisionEligibility;
@@ -74,12 +73,15 @@ use App\Domain\Supplier\Enums\FulfilmentCommitmentStatus;
 use App\Domain\Supplier\Enums\SupplierStatusChangeSource;
 use App\Domain\Supplier\Enums\SupplyMode;
 use App\Domain\Supplier\Models\SupplierFulfilmentCommitment;
+use App\Domain\Tax\Enums\TaxMode;
 use App\Http\Controllers\Controller;
 use App\Integrations\Courier\CourierManager;
 use App\Models\User;
 use App\Support\Concurrency\Exceptions\LockTimeout;
 use App\Support\Localization\InternationalMobile;
+use App\Support\Money\Currency;
 use App\Support\Money\DecimalAmount;
+use App\Support\Money\Money;
 use App\Support\Money\Rules\DecimalAmountRule;
 use App\Support\StateMachine\Exceptions\IllegalStateTransition;
 use App\Support\StateMachine\TransitionableState;
@@ -362,7 +364,6 @@ class OrderController extends Controller
                 'add_note' => Gate::forUser($actor)->allows('transition', $record),
             ],
             // Calls and messages with the customer (D59).
-            'customer_contacts' => app(OrderCustomerContactLog::class)->for($record, $actor),
             // Hold, release, cancel and take a cancellation back, each back to the step it was at (D50).
             'order_actions' => $this->orderActions($record, $actor),
             'urls' => [
@@ -429,7 +430,6 @@ class OrderController extends Controller
 
         return Inertia::render('admin/orders/show', [
             // Calls and messages with the customer (D59).
-            'customer_contacts' => app(OrderCustomerContactLog::class)->for($record, $actor),
             'order' => [
                 'id' => $record->public_id,
                 'reference' => $record->reference,
@@ -681,8 +681,9 @@ class OrderController extends Controller
             'order_steps' => $record->source === OrderSource::Website ? null : $this->orderSteps($record, $actor),
             // Correcting the order through revisions, and every revision so far (D38).
             'revision' => $this->revisionPanel($record, $actor),
-            // What actually happened to the parcel and the charges it raised (D55),
-            // once the order has gone out.
+            // What the "Update delivery status" button at the top of the page opens
+            // with, and an undelivered order's send-again or refund choices (D55,
+            // D56), once the order has gone out.
             'delivery_settlement' => $record->delivery_status === OrderDeliveryStatus::NotShipped
                 ? null
                 : app(OrderDeliveryPanel::class)->for($record, $actor),
@@ -742,7 +743,7 @@ class OrderController extends Controller
                 'payment_consequence' => $revision->payment_consequence->label(),
                 'courier_consequence' => $revision->courier_consequence->label(),
                 'total_difference' => $revision->total_difference->jsonSerialize(),
-                'changes' => $this->revisionChanges($revision),
+                'changes' => $this->revisionChanges($revision, $record->currency_code),
                 'is_current' => $revision->revision_number === $record->revision_number,
             ])->all(),
         ];
@@ -823,13 +824,19 @@ class OrderController extends Controller
      *
      * @return list<array{field: string, before: string|null, after: string|null}>
      */
-    protected function revisionChanges(OrderRevision $revision): array
+    protected function revisionChanges(OrderRevision $revision, string $currency): array
     {
         $before = (array) ($revision->before_snapshot['order'] ?? []);
         $after = (array) ($revision->final_snapshot['order'] ?? []);
         $changes = [];
 
         foreach (RevisableOrderState::changedColumns($before, $after) as $column) {
+            // Record keys only Banij reads; the area and the charge they set
+            // are listed in words and money beside them.
+            if (in_array($column, ['delivery_district_id', 'delivery_fee_rule_id'], true)) {
+                continue;
+            }
+
             $old = $before[$column] ?? null;
             $new = $after[$column] ?? null;
 
@@ -846,7 +853,7 @@ class OrderController extends Controller
                 continue;
             }
 
-            $changes[] = ['field' => $column, 'before' => $old === null ? null : (string) $old, 'after' => $new === null ? null : (string) $new];
+            $changes[] = ['field' => $column, 'before' => $this->revisionValue($column, $old, $currency), 'after' => $this->revisionValue($column, $new, $currency)];
         }
 
         $noteBefore = $revision->before_snapshot['customer_note'] ?? null;
@@ -857,6 +864,27 @@ class OrderController extends Controller
         }
 
         return $changes;
+    }
+
+    /**
+     * One recorded value of a revision as a reader sees it: money in the
+     * order's currency (৳720.00), the tax mode in words, the rest as stored.
+     */
+    protected function revisionValue(string $column, mixed $value, string $currency): ?string
+    {
+        if ($value === null || $value === '') {
+            return null;
+        }
+
+        if (in_array($column, ['subtotal', 'discount', 'delivery', 'delivery_tax', 'tax', 'tax_included', 'cod_fee', 'total'], true)) {
+            return Money::fromDecimal((string) $value, Currency::from($currency))->format();
+        }
+
+        if ($column === 'delivery_tax_mode') {
+            return TaxMode::tryFrom((string) $value)?->label() ?? (string) $value;
+        }
+
+        return is_scalar($value) ? (string) $value : null;
     }
 
     /**
