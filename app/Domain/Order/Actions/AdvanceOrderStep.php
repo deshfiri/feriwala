@@ -6,6 +6,7 @@ use App\Domain\Order\DispatchGate;
 use App\Domain\Order\Enums\OrderDeliveryStatus;
 use App\Domain\Order\Enums\OrderFulfillmentStatus;
 use App\Domain\Order\Enums\OrderSource;
+use App\Domain\Order\Enums\OrderStage;
 use App\Domain\Order\Enums\OrderStepAction;
 use App\Domain\Order\Exceptions\StoreOrderRefused;
 use App\Domain\Order\Models\Order;
@@ -103,7 +104,10 @@ class AdvanceOrderStep
 
         foreach (OrderStepAction::cases() as $action) {
             // Packing is part of Processing (D50): "Mark packed" follows straight on.
-            if ($action === OrderStepAction::StartPacking || self::reached($order, $action)) {
+            // A step whose stage the order already stands at, or past, is not its
+            // next one, whatever the fulfilment track says (2026-12-14): a paid
+            // order is Confirmed, so it never offers "Move to Confirmed".
+            if ($action === OrderStepAction::StartPacking || self::reached($order, $action) || self::stageReached($order, $action)) {
                 continue;
             }
 
@@ -119,6 +123,26 @@ class AdvanceOrderStep
         }
 
         return null;
+    }
+
+    /**
+     * Whether the order's stage (D50) already stands at the step's own stage or
+     * further along the way; false for a stage off the way (on hold, cancelled).
+     */
+    public static function stageReached(Order $order, OrderStepAction $action): bool
+    {
+        $way = [OrderStage::Pending, OrderStage::Confirmed, OrderStage::Processing, OrderStage::Packed, OrderStage::Shipped, OrderStage::OutForDelivery, OrderStage::Delivered];
+        $target = match ($action) {
+            OrderStepAction::Confirm => OrderStage::Confirmed,
+            OrderStepAction::StartProcessing, OrderStepAction::StartPacking => OrderStage::Processing,
+            OrderStepAction::MarkPacked => OrderStage::Packed,
+            OrderStepAction::Dispatch => OrderStage::Shipped,
+            OrderStepAction::OutForDelivery => OrderStage::OutForDelivery,
+            OrderStepAction::MarkDelivered => OrderStage::Delivered,
+        };
+        $at = array_search($order->stage, $way, true);
+
+        return $at !== false && $at >= array_search($target, $way, true);
     }
 
     public static function reached(Order $order, OrderStepAction $action): bool
