@@ -315,439 +315,493 @@ export default function DeliveryOutcomeDialog({
                 open={open}
                 onOpenChange={(next) => (next ? setOpen(true) : close())}
             >
-                <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-3xl">
-                    <form onSubmit={submit} className="space-y-5">
-                        <DialogHeader>
-                            <DialogTitle>
-                                {t('delivery_outcome.ui.title')}
-                            </DialogTitle>
-                            <DialogDescription>
-                                {t('delivery_outcome.ui.current', {
-                                    status: panel.delivery_status.label,
-                                })}
-                            </DialogDescription>
-                        </DialogHeader>
+                <DialogContent className="flex max-h-[92vh] w-[calc(100vw-1rem)] flex-col gap-0 overflow-hidden p-0 sm:max-w-4xl">
+                    <DialogHeader className="border-b px-5 py-4 sm:px-6">
+                        <DialogTitle>
+                            {t('delivery_outcome.ui.title')}
+                        </DialogTitle>
+                        <DialogDescription>
+                            {t('delivery_outcome.ui.current', {
+                                status: panel.delivery_status.label,
+                            })}
+                        </DialogDescription>
+                    </DialogHeader>
 
-                        <div className="grid gap-4 sm:grid-cols-2">
-                            <FormField
-                                label={t('delivery_outcome.ui.new_status')}
-                                error={errors.outcome}
-                                required
-                            >
-                                {(field) => (
-                                    <NativeSelect
-                                        {...field}
-                                        value={chosen}
-                                        onChange={(event) =>
-                                            form.setData(
-                                                'outcome',
-                                                event.target.value,
-                                            )
-                                        }
+                    <form
+                        onSubmit={submit}
+                        className="flex min-h-0 flex-1 flex-col"
+                    >
+                        <div className="grid min-h-0 flex-1 overflow-y-auto lg:grid-cols-[minmax(0,1fr)_18rem] lg:overflow-hidden">
+                            <div className="min-w-0 space-y-6 px-5 py-5 sm:px-6 lg:overflow-y-auto">
+                                <div className="grid gap-4 sm:grid-cols-2">
+                                    <FormField
+                                        label={t(
+                                            'delivery_outcome.ui.new_status',
+                                        )}
+                                        error={errors.outcome}
+                                        required
                                     >
-                                        <option value="">
-                                            {t('delivery_outcome.ui.choose')}
-                                        </option>
-                                        {panel.outcomes.map((option) => (
-                                            <option
-                                                key={option.value}
-                                                value={option.value}
+                                        {(field) => (
+                                            <NativeSelect
+                                                {...field}
+                                                value={chosen}
+                                                onChange={(event) =>
+                                                    form.setData(
+                                                        'outcome',
+                                                        event.target.value,
+                                                    )
+                                                }
                                             >
-                                                {option.label}
-                                            </option>
-                                        ))}
-                                    </NativeSelect>
-                                )}
-                            </FormField>
-
-                            <FormField
-                                label={t(
-                                    'delivery_outcome.ui.courier_reference',
-                                )}
-                                error={errors.courier_reference}
-                            >
-                                {(field) => (
-                                    <Input
-                                        {...field}
-                                        value={form.data.courier_reference}
-                                        onChange={(event) =>
-                                            form.setData(
-                                                'courier_reference',
-                                                event.target.value,
-                                            )
-                                        }
-                                    />
-                                )}
-                            </FormField>
-                        </div>
-
-                        {chosen === 'partially_delivered' && (
-                            <ChoiceGroup<
-                                'paid_delivery' | 'none' | 'all' | 'some'
-                            >
-                                name="partial_kind"
-                                label={t('delivery_outcome.bulk.kept')}
-                                value={partialKind}
-                                onChange={setPartialKind}
-                                choices={[
-                                    {
-                                        value: 'paid_delivery',
-                                        label: t(
-                                            'delivery_outcome.bulk.kept_none_paid_delivery',
-                                        ),
-                                    },
-                                    {
-                                        value: 'none',
-                                        label: t(
-                                            'delivery_outcome.bulk.kept_none_paid_less',
-                                        ),
-                                    },
-                                    {
-                                        value: 'all',
-                                        label: t(
-                                            'delivery_outcome.bulk.kept_all',
-                                        ),
-                                    },
-                                    {
-                                        value: 'some',
-                                        label: t(
-                                            'delivery_outcome.ui.kept_some',
-                                        ),
-                                    },
-                                ]}
-                            />
-                        )}
-
-                        {!cod && outcome !== '' && (
-                            <Notice tone="info" inset>
-                                {t('delivery_outcome.ui.online_note')}
-                            </Notice>
-                        )}
-
-                        {partial && !cod && (
-                            <Notice tone="info" inset>
-                                {t('delivery_outcome.ui.partial_online_refund')}
-                            </Notice>
-                        )}
-
-                        {partial && lines.length > 0 && (
-                            <div className="space-y-2" data-test="partial-kept">
-                                <p className="text-sm font-medium">
-                                    {t('delivery_outcome.ui.kept_title')}
-                                </p>
-                                <div className="divide-border divide-y rounded-lg border">
-                                    {lines.map((line) => (
-                                        <div
-                                            key={line.id}
-                                            className="flex items-center justify-between gap-3 px-3 py-2 text-sm"
-                                        >
-                                            <div className="min-w-0">
-                                                <p className="truncate font-medium">
-                                                    {line.product}
-                                                </p>
-                                                <p className="text-muted-foreground text-xs">
-                                                    {line.variant &&
-                                                        `${line.variant} · `}
+                                                <option value="">
                                                     {t(
-                                                        'delivery_outcome.ui.kept_sent',
-                                                        {
-                                                            count: String(
-                                                                line.quantity,
-                                                            ),
-                                                        },
+                                                        'delivery_outcome.ui.choose',
                                                     )}
-                                                </p>
-                                            </div>
-                                            <Input
-                                                type="number"
-                                                min={0}
-                                                max={line.quantity}
-                                                inputMode="numeric"
-                                                aria-label={t(
-                                                    'delivery_outcome.ui.kept_label',
-                                                    { product: line.product },
+                                                </option>
+                                                {panel.outcomes.map(
+                                                    (option) => (
+                                                        <option
+                                                            key={option.value}
+                                                            value={option.value}
+                                                        >
+                                                            {option.label}
+                                                        </option>
+                                                    ),
                                                 )}
-                                                className="w-20 text-right"
+                                            </NativeSelect>
+                                        )}
+                                    </FormField>
+
+                                    <FormField
+                                        label={t(
+                                            'delivery_outcome.ui.courier_reference',
+                                        )}
+                                        error={errors.courier_reference}
+                                    >
+                                        {(field) => (
+                                            <Input
+                                                {...field}
                                                 value={
-                                                    form.data.kept[line.id] ??
-                                                    ''
+                                                    form.data.courier_reference
                                                 }
                                                 onChange={(event) =>
-                                                    form.setData('kept', {
-                                                        ...form.data.kept,
-                                                        [line.id]:
-                                                            event.target.value,
-                                                    })
+                                                    form.setData(
+                                                        'courier_reference',
+                                                        event.target.value,
+                                                    )
                                                 }
                                             />
-                                        </div>
-                                    ))}
-                                </div>
-                                <InputError message={errors.kept} />
-                            </div>
-                        )}
-
-                        {(delivered || partial) && cod && (
-                            <div className="grid gap-4 sm:grid-cols-2">
-                                <div className="space-y-1 text-sm">
-                                    <p className="text-muted-foreground">
-                                        {t('delivery_outcome.ui.original_cod')}
-                                    </p>
-                                    <MoneyAmount
-                                        amount={panel.original_cod}
-                                        direction="neutral"
-                                    />
-                                </div>
-                                <MoneyInput
-                                    id="collected_cod"
-                                    name="collected_cod"
-                                    label={t(
-                                        partial
-                                            ? 'delivery_outcome.ui.collected_partial'
-                                            : 'delivery_outcome.ui.collected_cod',
-                                    )}
-                                    value={form.data.collected_cod}
-                                    onChange={(value) =>
-                                        form.setData('collected_cod', value)
-                                    }
-                                    helpText={t(
-                                        partial
-                                            ? 'delivery_outcome.ui.collected_partial_help'
-                                            : 'delivery_outcome.ui.collected_cod_help',
-                                    )}
-                                    error={errors.collected_cod}
-                                />
-                                <FormField
-                                    label={t(
-                                        'delivery_outcome.ui.adjustment_reason',
-                                    )}
-                                    error={errors.adjustment_reason}
-                                    className="sm:col-span-2"
-                                >
-                                    {(field) => (
-                                        <Textarea
-                                            {...field}
-                                            rows={2}
-                                            value={form.data.adjustment_reason}
-                                            onChange={(event) =>
-                                                form.setData(
-                                                    'adjustment_reason',
-                                                    event.target.value,
-                                                )
-                                            }
-                                        />
-                                    )}
-                                </FormField>
-                            </div>
-                        )}
-
-                        {notKept && (
-                            <div className="grid gap-4 sm:grid-cols-2">
-                                {cod && !partial && !paidDelivery && (
-                                    <MoneyInput
-                                        id="delivery_charge_collected"
-                                        name="delivery_charge_collected"
-                                        label={t(
-                                            'delivery_outcome.ui.delivery_collected',
                                         )}
-                                        value={
-                                            form.data.delivery_charge_collected
-                                        }
-                                        onChange={(value) =>
-                                            form.setData(
-                                                'delivery_charge_collected',
-                                                value,
-                                            )
-                                        }
-                                        helpText={t(
-                                            'delivery_outcome.ui.delivery_of',
+                                    </FormField>
+                                </div>
+
+                                {chosen === 'partially_delivered' && (
+                                    <ChoiceGroup<
+                                        | 'paid_delivery'
+                                        | 'none'
+                                        | 'all'
+                                        | 'some'
+                                    >
+                                        name="partial_kind"
+                                        label={t('delivery_outcome.bulk.kept')}
+                                        value={partialKind}
+                                        onChange={setPartialKind}
+                                        choices={[
                                             {
-                                                amount: panel.original_delivery
-                                                    .formatted,
+                                                value: 'paid_delivery',
+                                                label: t(
+                                                    'delivery_outcome.bulk.kept_none_paid_delivery',
+                                                ),
                                             },
-                                        )}
-                                        error={errors.delivery_charge_collected}
+                                            {
+                                                value: 'none',
+                                                label: t(
+                                                    'delivery_outcome.bulk.kept_none_paid_less',
+                                                ),
+                                            },
+                                            {
+                                                value: 'all',
+                                                label: t(
+                                                    'delivery_outcome.bulk.kept_all',
+                                                ),
+                                            },
+                                            {
+                                                value: 'some',
+                                                label: t(
+                                                    'delivery_outcome.ui.kept_some',
+                                                ),
+                                            },
+                                        ]}
                                     />
                                 )}
 
-                                <div className="grid gap-1.5 sm:col-span-2">
-                                    <ChoiceGroup
-                                        name="responsibility"
-                                        label={t(
-                                            paidDelivery
-                                                ? 'delivery_outcome.ui.who_pays_return'
-                                                : 'delivery_outcome.ui.responsibility',
+                                {!cod && outcome !== '' && (
+                                    <Notice tone="info" inset>
+                                        {t(
+                                            partial
+                                                ? 'delivery_outcome.ui.partial_online_refund'
+                                                : 'delivery_outcome.ui.online_note',
                                         )}
-                                        value={form.data.responsibility}
-                                        onChange={(value) =>
-                                            form.setData(
-                                                'responsibility',
-                                                value,
-                                            )
-                                        }
-                                        choices={panel.responsibilities.map(
-                                            (option) => ({
-                                                value: option.value,
-                                                label: option.label,
-                                            }),
-                                        )}
-                                    />
-                                    {panel.return_charge && (
-                                        <p
-                                            className="text-muted-foreground text-xs"
-                                            data-test="return-charge-hint"
-                                        >
+                                    </Notice>
+                                )}
+
+                                {partial && lines.length > 0 && (
+                                    <div
+                                        className="grid gap-1.5"
+                                        data-test="partial-kept"
+                                    >
+                                        <span className="text-sm font-medium">
                                             {t(
-                                                'delivery_outcome.ui.return_charge_hint',
+                                                'delivery_outcome.ui.kept_title',
+                                            )}
+                                        </span>
+                                        <ul className="divide-border divide-y rounded-lg border">
+                                            {lines.map((line) => (
+                                                <li
+                                                    key={line.id}
+                                                    className="flex items-center justify-between gap-3 px-3 py-2 text-sm"
+                                                >
+                                                    <span className="min-w-0">
+                                                        <span className="block truncate font-medium">
+                                                            {line.product}
+                                                        </span>
+                                                        <span className="text-muted-foreground text-xs">
+                                                            {line.variant &&
+                                                                `${line.variant} · `}
+                                                            {t(
+                                                                'delivery_outcome.ui.kept_sent',
+                                                                {
+                                                                    count: String(
+                                                                        line.quantity,
+                                                                    ),
+                                                                },
+                                                            )}
+                                                        </span>
+                                                    </span>
+                                                    <Input
+                                                        type="number"
+                                                        min={0}
+                                                        max={line.quantity}
+                                                        inputMode="numeric"
+                                                        aria-label={t(
+                                                            'delivery_outcome.ui.kept_label',
+                                                            {
+                                                                product:
+                                                                    line.product,
+                                                            },
+                                                        )}
+                                                        className="w-20 text-right"
+                                                        value={
+                                                            form.data.kept[
+                                                                line.id
+                                                            ] ?? ''
+                                                        }
+                                                        onChange={(event) =>
+                                                            form.setData(
+                                                                'kept',
+                                                                {
+                                                                    ...form.data
+                                                                        .kept,
+                                                                    [line.id]:
+                                                                        event
+                                                                            .target
+                                                                            .value,
+                                                                },
+                                                            )
+                                                        }
+                                                    />
+                                                </li>
+                                            ))}
+                                        </ul>
+                                        <InputError message={errors.kept} />
+                                    </div>
+                                )}
+
+                                {(delivered || partial) && cod && (
+                                    <div className="grid gap-4 sm:grid-cols-2">
+                                        <MoneyInput
+                                            id="collected_cod"
+                                            name="collected_cod"
+                                            label={t(
+                                                partial
+                                                    ? 'delivery_outcome.ui.collected_partial'
+                                                    : 'delivery_outcome.ui.collected_cod',
+                                            )}
+                                            value={form.data.collected_cod}
+                                            onChange={(value) =>
+                                                form.setData(
+                                                    'collected_cod',
+                                                    value,
+                                                )
+                                            }
+                                            helpText={t(
+                                                'delivery_outcome.ui.total_of',
                                                 {
-                                                    amount: panel.return_charge
+                                                    amount: panel.original_cod
                                                         .formatted,
                                                 },
                                             )}
-                                        </p>
-                                    )}
-                                    <InputError
-                                        message={errors.responsibility}
-                                    />
-                                </div>
+                                            error={errors.collected_cod}
+                                        />
+                                        <FormField
+                                            label={t(
+                                                'delivery_outcome.ui.adjustment_reason',
+                                            )}
+                                            error={errors.adjustment_reason}
+                                        >
+                                            {(field) => (
+                                                <Input
+                                                    {...field}
+                                                    value={
+                                                        form.data
+                                                            .adjustment_reason
+                                                    }
+                                                    onChange={(event) =>
+                                                        form.setData(
+                                                            'adjustment_reason',
+                                                            event.target.value,
+                                                        )
+                                                    }
+                                                />
+                                            )}
+                                        </FormField>
+                                    </div>
+                                )}
 
-                                {fixedReturn === 'pending' && (
-                                    <p
-                                        className="text-muted-foreground text-xs sm:col-span-2"
-                                        data-test="waits-for-return"
-                                    >
-                                        {t(
-                                            'delivery_outcome.bulk.waits_for_return',
+                                {notKept && (
+                                    <div className="space-y-4">
+                                        {cod && !partial && !paidDelivery && (
+                                            <MoneyInput
+                                                id="delivery_charge_collected"
+                                                name="delivery_charge_collected"
+                                                label={t(
+                                                    'delivery_outcome.ui.delivery_collected',
+                                                )}
+                                                value={
+                                                    form.data
+                                                        .delivery_charge_collected
+                                                }
+                                                onChange={(value) =>
+                                                    form.setData(
+                                                        'delivery_charge_collected',
+                                                        value,
+                                                    )
+                                                }
+                                                helpText={t(
+                                                    'delivery_outcome.ui.delivery_of',
+                                                    {
+                                                        amount: panel
+                                                            .original_delivery
+                                                            .formatted,
+                                                    },
+                                                )}
+                                                error={
+                                                    errors.delivery_charge_collected
+                                                }
+                                                className="sm:max-w-[calc(50%-0.5rem)]"
+                                            />
                                         )}
-                                    </p>
+
+                                        <div className="grid gap-1.5">
+                                            <ChoiceGroup
+                                                name="responsibility"
+                                                label={t(
+                                                    paidDelivery
+                                                        ? 'delivery_outcome.ui.who_pays_return'
+                                                        : 'delivery_outcome.ui.responsibility',
+                                                )}
+                                                value={form.data.responsibility}
+                                                onChange={(value) =>
+                                                    form.setData(
+                                                        'responsibility',
+                                                        value,
+                                                    )
+                                                }
+                                                choices={panel.responsibilities.map(
+                                                    (option) => ({
+                                                        value: option.value,
+                                                        label: option.label,
+                                                    }),
+                                                )}
+                                            />
+                                            {panel.return_charge && (
+                                                <p
+                                                    className="text-muted-foreground text-xs"
+                                                    data-test="return-charge-hint"
+                                                >
+                                                    {t(
+                                                        'delivery_outcome.ui.return_charge_hint',
+                                                        {
+                                                            amount: panel
+                                                                .return_charge
+                                                                .formatted,
+                                                        },
+                                                    )}
+                                                </p>
+                                            )}
+                                            <InputError
+                                                message={errors.responsibility}
+                                            />
+                                        </div>
+                                    </div>
+                                )}
+
+                                {outcome !== '' && (
+                                    <div className="grid gap-4 sm:grid-cols-2">
+                                        <FormField
+                                            label={t(
+                                                'delivery_outcome.ui.remarks',
+                                            )}
+                                            error={errors.remarks}
+                                        >
+                                            {(field) => (
+                                                <Textarea
+                                                    {...field}
+                                                    rows={2}
+                                                    value={form.data.remarks}
+                                                    onChange={(event) =>
+                                                        form.setData(
+                                                            'remarks',
+                                                            event.target.value,
+                                                        )
+                                                    }
+                                                />
+                                            )}
+                                        </FormField>
+                                        <FormField
+                                            label={t(
+                                                'delivery_outcome.ui.evidence',
+                                            )}
+                                            error={errors.evidence}
+                                        >
+                                            {(field) => (
+                                                <Input
+                                                    {...field}
+                                                    type="file"
+                                                    accept="image/*,application/pdf"
+                                                    onChange={(event) =>
+                                                        form.setData(
+                                                            'evidence',
+                                                            event.target
+                                                                .files?.[0] ??
+                                                                null,
+                                                        )
+                                                    }
+                                                />
+                                            )}
+                                        </FormField>
+                                    </div>
                                 )}
                             </div>
-                        )}
 
-                        {outcome !== '' && (
-                            <div className="grid gap-4 sm:grid-cols-2">
-                                <FormField
-                                    label={t('delivery_outcome.ui.remarks')}
-                                    error={errors.remarks}
-                                >
-                                    {(field) => (
-                                        <Textarea
-                                            {...field}
-                                            rows={2}
-                                            value={form.data.remarks}
-                                            onChange={(event) =>
-                                                form.setData(
-                                                    'remarks',
-                                                    event.target.value,
-                                                )
-                                            }
-                                        />
-                                    )}
-                                </FormField>
-                                <FormField
-                                    label={t('delivery_outcome.ui.evidence')}
-                                    error={errors.evidence}
-                                >
-                                    {(field) => (
-                                        <Input
-                                            {...field}
-                                            type="file"
-                                            accept="image/*,application/pdf"
-                                            onChange={(event) =>
-                                                form.setData(
-                                                    'evidence',
-                                                    event.target.files?.[0] ??
-                                                        null,
-                                                )
-                                            }
-                                        />
-                                    )}
-                                </FormField>
-                            </div>
-                        )}
-
-                        {outcome !== '' && (
-                            <section
+                            <aside
                                 aria-live="polite"
-                                className="bg-surface-subtle space-y-3 rounded-lg border p-4"
+                                className="bg-muted/40 min-w-0 space-y-4 border-t px-5 py-5 text-sm sm:px-6 lg:overflow-y-auto lg:border-t-0 lg:border-l"
                             >
-                                <h3 className="flex items-center gap-2 text-sm font-semibold">
+                                <h3 className="flex items-center gap-2 font-medium">
                                     {t('delivery_outcome.ui.preview_title')}
                                     {previewing && <Spinner />}
                                 </h3>
 
+                                {outcome === '' && (
+                                    <p className="text-muted-foreground">
+                                        {t('delivery_outcome.ui.preview_empty')}
+                                    </p>
+                                )}
+
                                 {preview?.valid === false && (
-                                    <Notice tone="warning" inset>
+                                    <p className="text-danger" role="alert">
                                         {preview.message}
-                                    </Notice>
+                                    </p>
                                 )}
 
-                                {preview?.valid && preview.preview && (
-                                    <dl className="grid gap-x-6 gap-y-1.5 text-sm sm:grid-cols-2">
-                                        {PREVIEW_ROWS.map((row) => {
-                                            const amount =
-                                                preview.preview?.[row];
+                                {outcome !== '' &&
+                                    preview?.valid &&
+                                    preview.preview && (
+                                        <dl className="space-y-1.5">
+                                            {PREVIEW_ROWS.map((row) => {
+                                                const amount =
+                                                    preview.preview?.[row];
 
-                                            // Only a partial delivery paid online refunds the customer (D67).
-                                            if (
-                                                row === 'customer_refund' &&
-                                                !amount
-                                            ) {
-                                                return null;
-                                            }
+                                                // Only a partial delivery paid online refunds the customer (D67).
+                                                if (
+                                                    row === 'customer_refund' &&
+                                                    !amount
+                                                ) {
+                                                    return null;
+                                                }
 
-                                            return (
-                                                <div
-                                                    key={row}
-                                                    className="flex justify-between gap-4"
-                                                >
-                                                    <dt className="text-muted-foreground">
-                                                        {t(
-                                                            `delivery_outcome.preview.${row}`,
-                                                        )}
-                                                    </dt>
-                                                    <dd>
-                                                        {amount ? (
+                                                return (
+                                                    <div
+                                                        key={row}
+                                                        className="flex items-baseline justify-between gap-3"
+                                                    >
+                                                        <dt className="text-muted-foreground">
+                                                            {t(
+                                                                `delivery_outcome.preview.${row}`,
+                                                            )}
+                                                        </dt>
+                                                        <dd className="text-end tabular-nums">
+                                                            {amount ? (
+                                                                <MoneyAmount
+                                                                    amount={
+                                                                        amount
+                                                                    }
+                                                                    direction="neutral"
+                                                                />
+                                                            ) : (
+                                                                '—'
+                                                            )}
+                                                        </dd>
+                                                    </div>
+                                                );
+                                            })}
+                                        </dl>
+                                    )}
+
+                                {outcome !== '' &&
+                                    preview?.valid &&
+                                    charges.length > 0 && (
+                                        <div className="space-y-1.5 border-t pt-3">
+                                            <h4 className="font-medium">
+                                                {t(
+                                                    'delivery_outcome.ui.charges',
+                                                )}
+                                            </h4>
+                                            <ul className="space-y-1.5">
+                                                {charges.map(
+                                                    (charge, index) => (
+                                                        <li
+                                                            key={`${charge.kind}-${charge.party}-${index}`}
+                                                            className="flex items-baseline justify-between gap-3"
+                                                        >
+                                                            <span className="text-muted-foreground">
+                                                                {
+                                                                    charge.kind_label
+                                                                }{' '}
+                                                                ·{' '}
+                                                                {
+                                                                    charge.party_label
+                                                                }
+                                                            </span>
                                                             <MoneyAmount
-                                                                amount={amount}
-                                                                direction="neutral"
+                                                                amount={
+                                                                    charge.amount
+                                                                }
+                                                                direction="debit"
                                                             />
-                                                        ) : (
-                                                            '—'
-                                                        )}
-                                                    </dd>
-                                                </div>
-                                            );
-                                        })}
-                                    </dl>
-                                )}
+                                                        </li>
+                                                    ),
+                                                )}
+                                            </ul>
+                                        </div>
+                                    )}
+                            </aside>
+                        </div>
 
-                                {preview?.valid && charges.length > 0 && (
-                                    <ul className="space-y-1 text-sm">
-                                        {charges.map((charge, index) => (
-                                            <li
-                                                key={`${charge.kind}-${charge.party}-${index}`}
-                                                className="flex justify-between gap-4"
-                                            >
-                                                <span>
-                                                    {charge.kind_label} —{' '}
-                                                    {charge.party_label}
-                                                </span>
-                                                <MoneyAmount
-                                                    amount={charge.amount}
-                                                    direction="debit"
-                                                />
-                                            </li>
-                                        ))}
-                                    </ul>
-                                )}
-                            </section>
-                        )}
-
-                        <DialogFooter>
+                        <DialogFooter className="border-t px-5 py-4 sm:px-6">
                             <Button
                                 type="button"
-                                variant="ghost"
+                                variant="outline"
                                 onClick={close}
                             >
                                 {t('common.actions.cancel')}

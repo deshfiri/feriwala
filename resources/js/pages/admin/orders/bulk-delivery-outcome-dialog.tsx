@@ -124,7 +124,7 @@ export default function BulkDeliveryOutcomeDialog({
     return (
         <Dialog open onOpenChange={(open) => !open && !processing && onClose()}>
             <DialogContent
-                className="sm:max-w-md"
+                className="sm:max-w-lg"
                 data-test="bulk-delivery-dialog"
             >
                 <DialogHeader>
@@ -132,7 +132,9 @@ export default function BulkDeliveryOutcomeDialog({
                         {t('delivery_outcome.bulk.heading')}
                     </DialogTitle>
                     <DialogDescription>
-                        {t('delivery_outcome.bulk.selected', { count })}
+                        {ids.length === 1
+                            ? t('delivery_outcome.bulk.selected_one')
+                            : t('delivery_outcome.bulk.selected', { count })}
                     </DialogDescription>
                 </DialogHeader>
 
@@ -171,6 +173,7 @@ export default function BulkDeliveryOutcomeDialog({
                             <ChoiceGroup<PartialKind>
                                 name="bulk_partial_kind"
                                 label={t('delivery_outcome.bulk.kept')}
+                                columns={1}
                                 value={partialKind}
                                 onChange={setPartialKind}
                                 choices={[
@@ -271,7 +274,15 @@ export default function BulkDeliveryOutcomeDialog({
                         <div className="grid gap-1.5">
                             <ChoiceGroup
                                 name="bulk_responsibility"
-                                label={t('delivery_outcome.ui.responsibility')}
+                                label={
+                                    partial && partialKind === 'paid_delivery'
+                                        ? t(
+                                              'delivery_outcome.ui.who_pays_return',
+                                          )
+                                        : t(
+                                              'delivery_outcome.ui.responsibility',
+                                          )
+                                }
                                 value={responsibility}
                                 onChange={setResponsibility}
                                 choices={options.responsibilities.map(
@@ -283,6 +294,9 @@ export default function BulkDeliveryOutcomeDialog({
                                     }),
                                 )}
                             />
+                            <p className="text-muted-foreground text-xs">
+                                {t('delivery_outcome.bulk.return_charge_each')}
+                            </p>
                             <InputError message={errors.responsibility} />
                         </div>
                     )}
@@ -326,7 +340,9 @@ export default function BulkDeliveryOutcomeDialog({
                         {processing && <Spinner />}
                         {processing
                             ? t('orders.admin.bulk.applying')
-                            : t('delivery_outcome.bulk.apply', { count })}
+                            : ids.length === 1
+                              ? t('delivery_outcome.bulk.apply_one')
+                              : t('delivery_outcome.bulk.apply', { count })}
                     </Button>
                 </DialogFooter>
             </DialogContent>

@@ -8,9 +8,11 @@ export type Choice<T extends string> = {
 };
 
 /**
- * A few options shown side by side as cards, one of which is chosen — the
- * coupon form's scope cards, as one control. A real radio group underneath,
- * so the keyboard and screen readers work as they do for any radio.
+ * A few options shown as cards, one of which is chosen: a radio mark and a
+ * label, so it reads as a choice and never as a box to type in. A real radio
+ * group underneath, so the keyboard and screen readers work as they do for
+ * any radio. The text keeps one weight whether chosen or not, so choosing
+ * never changes a card's height.
  */
 export default function ChoiceGroup<T extends string>({
     name,
@@ -28,19 +30,20 @@ export default function ChoiceGroup<T extends string>({
     choices: Choice<T>[];
     value: T | '';
     onChange: (value: T) => void;
-    columns?: 2 | 3;
+    /** 1 stacks the cards; 2 sets them side by side from a small screen up. */
+    columns?: 1 | 2;
     disabled?: boolean;
     className?: string;
 }) {
     return (
-        <fieldset className={cn('grid gap-1.5', className)}>
-            <legend className="mb-1.5 text-sm font-medium">{label}</legend>
+        <fieldset className={cn('grid gap-2', className)}>
+            <legend className="mb-2 text-sm font-medium">{label}</legend>
             <div
                 role="radiogroup"
                 aria-label={label}
                 className={cn(
-                    'grid gap-2',
-                    columns === 3 ? 'sm:grid-cols-3' : 'grid-cols-2',
+                    'grid auto-rows-fr gap-2',
+                    columns === 2 && 'sm:grid-cols-2',
                 )}
             >
                 {choices.map((choice) => {
@@ -50,11 +53,11 @@ export default function ChoiceGroup<T extends string>({
                         <label
                             key={choice.value}
                             className={cn(
-                                'border-border flex min-h-11 cursor-pointer flex-col justify-center rounded-lg border-[1.5px] px-3 py-2 text-sm transition-colors',
+                                'flex cursor-pointer items-center gap-3 rounded-lg border px-3 py-2.5 text-sm transition-colors',
                                 'has-[:focus-visible]:ring-ring/50 has-[:focus-visible]:ring-[3px]',
                                 selected
-                                    ? 'border-brand bg-brand-subtle font-semibold'
-                                    : 'hover:bg-muted/60',
+                                    ? 'border-brand bg-brand-subtle'
+                                    : 'border-input hover:bg-muted/60',
                                 disabled && 'cursor-not-allowed opacity-50',
                             )}
                         >
@@ -67,12 +70,29 @@ export default function ChoiceGroup<T extends string>({
                                 onChange={() => onChange(choice.value)}
                                 className="sr-only"
                             />
-                            <span>{choice.label}</span>
-                            {choice.hint && (
-                                <span className="text-muted-foreground text-xs font-normal">
-                                    {choice.hint}
+                            <span
+                                aria-hidden="true"
+                                className={cn(
+                                    'flex size-4 shrink-0 items-center justify-center rounded-full border',
+                                    selected
+                                        ? 'border-brand bg-brand'
+                                        : 'border-input bg-background',
+                                )}
+                            >
+                                {selected && (
+                                    <span className="bg-brand-foreground size-1.5 rounded-full" />
+                                )}
+                            </span>
+                            <span className="min-w-0">
+                                <span className="block font-medium">
+                                    {choice.label}
                                 </span>
-                            )}
+                                {choice.hint && (
+                                    <span className="text-muted-foreground block text-xs">
+                                        {choice.hint}
+                                    </span>
+                                )}
+                            </span>
                         </label>
                     );
                 })}

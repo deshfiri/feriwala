@@ -17,6 +17,8 @@ return [
         'fixed_summary' => ':amount per return',
     ],
     'ui' => [
+        'total_of' => 'Order total :amount',
+        'preview_empty' => 'Choose a status to see what it records.',
         'who_pays_return' => 'Who pays the return charge',
         'return_charge_hint' => 'Return charge :amount, billed when the parcel is back.',
         'kept_some' => 'Some items',
@@ -106,6 +108,9 @@ return [
     ],
     // One delivery outcome for many orders at once (D60).
     'bulk' => [
+        'selected_one' => '1 order selected',
+        'apply_one' => 'Update 1 order',
+        'return_charge_each' => 'Each return charge is billed when its parcel is back.',
         'kept_none_paid_delivery' => 'Nothing, paid the delivery charge',
         'kept_none_paid_less' => 'Nothing, paid less',
         'amount_required' => 'Enter the amount each customer paid.',
