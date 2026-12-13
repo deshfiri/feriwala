@@ -17,6 +17,7 @@ import {
     DialogHeader,
     DialogTitle,
 } from '@/components/ui/dialog';
+import ChoiceGroup from '@/components/forms/choice-group';
 import { Input } from '@/components/ui/input';
 import { Spinner } from '@/components/ui/spinner';
 import { useTranslation } from '@/hooks/use-translation';
@@ -81,8 +82,6 @@ const NOT_KEPT = [
     'return_in_progress',
     'returned',
 ];
-
-const PARTIES = ['partner', 'banij', 'customer', 'courier'] as const;
 
 /** The settlement figures, in the order staff read them. */
 const PREVIEW_ROWS = [
@@ -161,7 +160,22 @@ export default function DeliveryOutcomeDialog({
         kept: {},
     });
 
-    const outcome = form.data.outcome;
+    // "Partially delivered" asks what happened, and each answer is recorded as
+    // the outcome it is (D55, amended 2026-12-14): the customer kept nothing
+    // and paid the delivery charge or less (a failed delivery); kept it all
+    // and paid less (delivered, with what was collected); or kept some items.
+    const [partialKind, setPartialKind] = useState<'some' | 'none' | 'all'>(
+        'some',
+    );
+    const chosen = form.data.outcome;
+    const outcome =
+        chosen === 'partially_delivered'
+            ? partialKind === 'none'
+                ? 'failed_delivery'
+                : partialKind === 'all'
+                  ? 'delivered'
+                  : 'partially_delivered'
+            : chosen;
     const delivered = outcome === 'delivered';
     // A partial delivery (D65): the customer kept some units and paid for them.
     const partial = outcome === 'partially_delivered';
@@ -171,10 +185,12 @@ export default function DeliveryOutcomeDialog({
         !partial ||
         lines.every((line) => (form.data.kept[line.id] ?? '') !== '');
     const notKept = NOT_KEPT.includes(outcome);
+    // A failed delivery always waits for the parcel to come back; Receive
+    // return then records its condition (D55, amended 2026-12-14).
     const fixedReturn =
         outcome === 'returned'
             ? 'confirmed'
-            : outcome === 'return_in_progress'
+            : outcome === 'return_in_progress' || outcome === 'failed_delivery'
               ? 'pending'
               : null;
 
@@ -183,7 +199,7 @@ export default function DeliveryOutcomeDialog({
         const data = form.data;
 
         return {
-            outcome: data.outcome,
+            outcome,
             collected_cod:
                 (delivered || partial) && cod ? data.collected_cod : '',
             adjustment_reason:
@@ -206,7 +222,7 @@ export default function DeliveryOutcomeDialog({
                   )
                 : {},
         };
-    }, [form.data, delivered, partial, notKept, cod, fixedReturn]);
+    }, [form.data, outcome, delivered, partial, notKept, cod, fixedReturn]);
 
     // Ask the server what confirming would do, a moment after the last change.
     useEffect(() => {
@@ -249,6 +265,7 @@ export default function DeliveryOutcomeDialog({
 
         setOpen(false);
         form.reset();
+        setPartialKind('some');
         form.clearErrors();
         setPreview(null);
     };
@@ -303,7 +320,7 @@ export default function DeliveryOutcomeDialog({
                                 {(field) => (
                                     <NativeSelect
                                         {...field}
-                                        value={outcome}
+                                        value={chosen}
                                         onChange={(event) =>
                                             form.setData(
                                                 'outcome',
@@ -347,6 +364,36 @@ export default function DeliveryOutcomeDialog({
                             </FormField>
                         </div>
 
+                        {chosen === 'partially_delivered' && (
+                            <ChoiceGroup<'none' | 'all' | 'some'>
+                                name="partial_kind"
+                                label={t('delivery_outcome.bulk.kept')}
+                                value={partialKind}
+                                onChange={setPartialKind}
+                                columns={3}
+                                choices={[
+                                    {
+                                        value: 'none',
+                                        label: t(
+                                            'delivery_outcome.bulk.kept_none',
+                                        ),
+                                    },
+                                    {
+                                        value: 'all',
+                                        label: t(
+                                            'delivery_outcome.bulk.kept_all',
+                                        ),
+                                    },
+                                    {
+                                        value: 'some',
+                                        label: t(
+                                            'delivery_outcome.ui.kept_some',
+                                        ),
+                                    },
+                                ]}
+                            />
+                        )}
+
                         {!cod && outcome !== '' && (
                             <Notice tone="info" inset>
                                 {t('delivery_outcome.ui.online_note')}
@@ -363,9 +410,6 @@ export default function DeliveryOutcomeDialog({
                             <div className="space-y-2" data-test="partial-kept">
                                 <p className="text-sm font-medium">
                                     {t('delivery_outcome.ui.kept_title')}
-                                </p>
-                                <p className="text-muted-foreground text-xs">
-                                    {t('delivery_outcome.ui.kept_help')}
                                 </p>
                                 <div className="divide-border divide-y rounded-lg border">
                                     {lines.map((line) => (
@@ -475,26 +519,6 @@ export default function DeliveryOutcomeDialog({
 
                         {notKept && (
                             <div className="grid gap-4 sm:grid-cols-2">
-                                <div className="space-y-1 text-sm">
-                                    <p className="text-muted-foreground">
-                                        {t(
-                                            'delivery_outcome.ui.original_delivery',
-                                        )}
-                                    </p>
-                                    <MoneyAmount
-                                        amount={panel.original_delivery}
-                                        direction="neutral"
-                                    />
-                                    <p className="text-muted-foreground">
-                                        {t('delivery_outcome.ui.acceptance')}:{' '}
-                                        {t(
-                                            partial
-                                                ? 'status.product_acceptance.partial'
-                                                : 'status.product_acceptance.refused',
-                                        )}
-                                    </p>
-                                </div>
-
                                 {cod && !partial && (
                                     <MoneyInput
                                         id="delivery_charge_collected"
@@ -511,105 +535,52 @@ export default function DeliveryOutcomeDialog({
                                                 value,
                                             )
                                         }
+                                        helpText={t(
+                                            'delivery_outcome.ui.delivery_of',
+                                            {
+                                                amount: panel.original_delivery
+                                                    .formatted,
+                                            },
+                                        )}
                                         error={errors.delivery_charge_collected}
                                     />
                                 )}
 
-                                <FormField
-                                    label={t(
-                                        'delivery_outcome.ui.return_status',
-                                        {
-                                            percent: panel.return_percent,
-                                        },
-                                    )}
-                                    error={errors.return_status}
-                                >
-                                    {(field) => (
-                                        <NativeSelect
-                                            {...field}
-                                            disabled={fixedReturn !== null}
-                                            value={
-                                                fixedReturn ??
-                                                form.data.return_status
-                                            }
-                                            onChange={(event) =>
-                                                form.setData(
-                                                    'return_status',
-                                                    event.target.value,
-                                                )
-                                            }
-                                        >
-                                            <option value="pending">
-                                                {t(
-                                                    'status.return_progress.pending',
-                                                )}
-                                            </option>
-                                            <option value="confirmed">
-                                                {t(
-                                                    'status.return_progress.confirmed',
-                                                )}
-                                            </option>
-                                        </NativeSelect>
-                                    )}
-                                </FormField>
+                                <div className="grid gap-1.5 sm:col-span-2">
+                                    <ChoiceGroup
+                                        name="responsibility"
+                                        label={t(
+                                            'delivery_outcome.ui.responsibility',
+                                        )}
+                                        value={form.data.responsibility}
+                                        onChange={(value) =>
+                                            form.setData(
+                                                'responsibility',
+                                                value,
+                                            )
+                                        }
+                                        choices={panel.responsibilities.map(
+                                            (option) => ({
+                                                value: option.value,
+                                                label: option.label,
+                                            }),
+                                        )}
+                                    />
+                                    <InputError
+                                        message={errors.responsibility}
+                                    />
+                                </div>
 
-                                <FormField
-                                    label={t(
-                                        'delivery_outcome.ui.responsibility',
-                                    )}
-                                    error={errors.responsibility}
-                                    description={t(
-                                        'delivery_outcome.ui.responsibility_help',
-                                    )}
-                                >
-                                    {(field) => (
-                                        <NativeSelect
-                                            {...field}
-                                            value={form.data.responsibility}
-                                            onChange={(event) =>
-                                                form.setData(
-                                                    'responsibility',
-                                                    event.target.value,
-                                                )
-                                            }
-                                        >
-                                            <option value="">
-                                                {t(
-                                                    'delivery_outcome.ui.choose',
-                                                )}
-                                            </option>
-                                            {panel.responsibilities.map(
-                                                (option) => (
-                                                    <option
-                                                        key={option.value}
-                                                        value={option.value}
-                                                    >
-                                                        {option.label}
-                                                    </option>
-                                                ),
-                                            )}
-                                        </NativeSelect>
-                                    )}
-                                </FormField>
-
-                                {form.data.responsibility === 'shared' &&
-                                    PARTIES.map((party) => (
-                                        <MoneyInput
-                                            key={party}
-                                            id={`split_${party}`}
-                                            name={`split[${party}]`}
-                                            label={t(
-                                                `status.charge_party.${party}`,
-                                            )}
-                                            value={form.data.split[party] ?? ''}
-                                            onChange={(value) =>
-                                                form.setData('split', {
-                                                    ...form.data.split,
-                                                    [party]: value,
-                                                })
-                                            }
-                                        />
-                                    ))}
+                                {fixedReturn === 'pending' && (
+                                    <p
+                                        className="text-muted-foreground text-xs sm:col-span-2"
+                                        data-test="waits-for-return"
+                                    >
+                                        {t(
+                                            'delivery_outcome.bulk.waits_for_return',
+                                        )}
+                                    </p>
+                                )}
                             </div>
                         )}
 
@@ -636,9 +607,6 @@ export default function DeliveryOutcomeDialog({
                                 <FormField
                                     label={t('delivery_outcome.ui.evidence')}
                                     error={errors.evidence}
-                                    description={t(
-                                        'delivery_outcome.ui.evidence_help',
-                                    )}
                                 >
                                     {(field) => (
                                         <Input

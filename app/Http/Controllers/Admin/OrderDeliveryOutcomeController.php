@@ -109,13 +109,15 @@ class OrderDeliveryOutcomeController extends Controller
 
         $money = ['nullable', new DecimalAmountRule];
         $validated = $request->validate([
-            'outcome' => ['required', Rule::enum(DeliveryOutcome::class)],
+            // Only what staff choose from now (D55, amended 2026-12-14).
+            'outcome' => ['required', Rule::enum(DeliveryOutcome::class)->only(DeliveryOutcome::OFFERED)],
             'collected_cod' => $money,
             'adjustment_reason' => ['nullable', 'string', 'max:1000'],
             'delivery_charge_collected' => $money,
             'product_acceptance' => ['nullable', Rule::enum(ProductAcceptance::class)],
             'return_status' => ['nullable', Rule::enum(ReturnProgress::class)],
-            'responsibility' => ['nullable', Rule::enum(ChargeResponsibility::class)],
+            // Partner or Banij (D55, amended 2026-12-14).
+            'responsibility' => ['nullable', Rule::enum(ChargeResponsibility::class)->only(ChargeResponsibility::CHOSEN)],
             'split' => ['nullable', 'array'],
             'split.*' => $money,
             'courier_reference' => ['nullable', 'string', 'max:120'],
@@ -162,7 +164,11 @@ class OrderDeliveryOutcomeController extends Controller
             adjustmentReason: $validated['adjustment_reason'] ?? null,
             deliveryChargeCollected: $amount($validated['delivery_charge_collected'] ?? null),
             productAcceptance: isset($validated['product_acceptance']) ? ProductAcceptance::from($validated['product_acceptance']) : null,
-            returnStatus: isset($validated['return_status']) ? ReturnProgress::from($validated['return_status']) : null,
+            // A failed delivery always waits for the parcel to come back; Receive return
+            // then records its condition (D55, amended 2026-12-14).
+            returnStatus: $validated['outcome'] === DeliveryOutcome::FailedDelivery->value
+                ? ReturnProgress::Pending
+                : (isset($validated['return_status']) ? ReturnProgress::from($validated['return_status']) : null),
             responsibility: isset($validated['responsibility']) ? ChargeResponsibility::from($validated['responsibility']) : null,
             split: $split,
             courierReference: $validated['courier_reference'] ?? null,

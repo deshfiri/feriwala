@@ -14,18 +14,25 @@ use App\Domain\Order\Actions\AdvanceOrderDeliveryStatus;
 use App\Domain\Order\Actions\ConfirmCodOrder;
 use App\Domain\Order\Actions\PlaceWebsiteOrder;
 use App\Domain\Order\Actions\ReceiveCourierReturn;
+use App\Domain\Order\Actions\RecordDeliveryOutcome;
 use App\Domain\Order\Actions\SendCodConfirmationCode;
 use App\Domain\Order\Actions\TrackCourierReturn;
+use App\Domain\Order\Data\DeliveryOutcomeSubmission;
 use App\Domain\Order\Data\WebsiteOrderSubmission;
 use App\Domain\Order\Enums\ChargeParty;
+use App\Domain\Order\Enums\ChargeResponsibility;
 use App\Domain\Order\Enums\CourierReturnStatus;
+use App\Domain\Order\Enums\DeliveryChargeKind;
+use App\Domain\Order\Enums\DeliveryOutcome;
 use App\Domain\Order\Enums\OrderCourierStatus;
 use App\Domain\Order\Enums\OrderDeliveryStatus;
 use App\Domain\Order\Enums\OrderStatusChangeSource;
+use App\Domain\Order\Enums\ReturnProgress;
 use App\Domain\Order\Exceptions\ReturnRefused;
 use App\Domain\Order\Models\CourierReturn;
 use App\Domain\Order\Models\Order;
 use App\Domain\Order\Models\OrderDeliveryCharge;
+use App\Domain\Order\Models\OrderDeliveryOutcome;
 use App\Domain\Website\Data\WebsiteCustomerDetails;
 use App\Domain\Website\Enums\WebsiteProductStatus;
 use App\Domain\Website\Enums\WebsiteSyncStatus;
@@ -321,5 +328,64 @@ describe('receiving the parcel', function () {
 
         expect(fn () => app(ReceiveCourierReturn::class)->handle($this->orderManager, $return, courierReturnCounts($return, 3, 0)))
             ->toThrow(ReturnRefused::class, 'no longer waiting');
+    });
+});
+
+/*
+ * A failed delivery waits for its parcel (D55, amended 2026-12-14): receiving
+ * it here confirms the return, which is when the courier's return charge is
+ * due — to whoever was chosen when the delivery failed, else to the one
+ * chosen on receipt.
+ */
+describe('confirming the return on receipt', function () {
+    it('bills the return charge once the parcel is back, to whoever was chosen when it failed', function () {
+        $order = courierReturnShipped();
+
+        $failed = app(RecordDeliveryOutcome::class)->handle($this->orderManager, $order->refresh(), new DeliveryOutcomeSubmission(
+            outcome: DeliveryOutcome::FailedDelivery,
+            returnStatus: ReturnProgress::Pending,
+            responsibility: ChargeResponsibility::Partner,
+        ));
+
+        $kinds = fn () => OrderDeliveryCharge::query()->where('order_id', $order->id)->where('entry_type', 'charge')->where('status', '<>', 'reversed')->pluck('kind')->map(fn ($kind) => $kind->value)->all();
+
+        expect($failed->return_status)->toBe(ReturnProgress::Pending)
+            ->and($kinds())->not->toContain(DeliveryChargeKind::ReturnCharge->value);
+
+        $return = courierReturnFor($order);
+        app(ReceiveCourierReturn::class)->handle($this->orderManager, $return, courierReturnCounts($return, 3, 0));
+
+        $latest = OrderDeliveryOutcome::query()->where('order_id', $order->id)->orderByDesc('revision')->first();
+
+        expect($latest->return_status)->toBe(ReturnProgress::Confirmed)
+            ->and($latest->responsibility)->toBe(ChargeResponsibility::Partner)
+            ->and($kinds())->toContain(DeliveryChargeKind::ReturnCharge->value);
+    });
+
+    it('asks who pays the return charge when nobody was chosen when it failed', function () {
+        $order = courierReturnShipped();
+
+        // The customer paid the courier the whole delivery charge: nothing was due then.
+        app(RecordDeliveryOutcome::class)->handle($this->orderManager, $order->refresh(), new DeliveryOutcomeSubmission(
+            outcome: DeliveryOutcome::FailedDelivery,
+            deliveryChargeCollected: Money::fromDecimal('80.00', Currency::BDT),
+            returnStatus: ReturnProgress::Pending,
+        ));
+
+        $return = courierReturnFor($order);
+
+        $this->actingAs($this->orderManager)
+            ->get(route('admin.cases.courier-returns.show', $return->public_id))
+            ->assertInertia(fn ($page) => $page->where('return_charge_needs_party', true));
+
+        expect(fn () => app(ReceiveCourierReturn::class)->handle($this->orderManager, $return, courierReturnCounts($return, 3, 0)))
+            ->toThrow(ReturnRefused::class);
+
+        expect($return->refresh()->status)->toBe(CourierReturnStatus::WaitingForParcel);
+
+        app(ReceiveCourierReturn::class)->handle($this->orderManager, $return, courierReturnCounts($return, 3, 0), null, null, ChargeResponsibility::Banij);
+
+        expect(OrderDeliveryOutcome::query()->where('order_id', $order->id)->orderByDesc('revision')->first()->responsibility)->toBe(ChargeResponsibility::Banij)
+            ->and($return->refresh()->status)->toBe(CourierReturnStatus::Received);
     });
 });

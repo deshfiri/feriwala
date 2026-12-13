@@ -358,6 +358,29 @@ describe('booking orders left in Processing or Packed without a parcel', functio
         expect(Shipment::query()->whereIn('order_id', [$processing->id, $packed->id])->count())->toBe(2);
     });
 
+    it('books an unbooked order on its next step, so nobody books it by hand (2026-12-14)', function () {
+        $admin = testPlatformStaff(PlatformRole::SuperAdmin);
+        courierAccountReady(CourierProviderCode::Redx);
+        app(ConfigureCourierAccount::class)->makeDefault($admin, CourierProviderCode::Redx);
+
+        $processing = unbookedCourierOrder(OrderStatus::Processing, 'SF-OLD-NEXT');
+
+        Http::fake([
+            '*/areas*' => Http::response(['areas' => [['id' => 7, 'name' => 'Dhaka']]]),
+            '*/parcel' => Http::response(['tracking_id' => 'RX-NEXT-1']),
+        ]);
+
+        $this->actingAs($admin)
+            ->post(route('admin.orders.bulk.steps'), ['steps' => [$processing->public_id => 'mark_packed']])
+            ->assertSessionHasNoErrors();
+
+        $shipment = Shipment::query()->where('order_id', $processing->id)->sole();
+
+        expect($shipment->tracking_number)->toBe('RX-NEXT-1')
+            ->and(ShipmentLabel::query()->where('shipment_id', $shipment->id)->exists())->toBeTrue()
+            ->and($processing->refresh()->status)->toBe(OrderStatus::ReadyForPickup);
+    });
+
     it('is closed to a business, and to staff who may not manage parcels', function () {
         $order = unbookedCourierOrder(OrderStatus::Processing, 'SF-OLD-CLOSED');
 

@@ -114,6 +114,10 @@ class OrderBulkController extends Controller
             'responsibility' => ['nullable', Rule::in(array_map(fn (ChargeResponsibility $party) => $party->value, self::bulkResponsibilities()))],
             'return_status' => ['nullable', Rule::in([ReturnProgress::Pending->value, ReturnProgress::Confirmed->value])],
             'remarks' => ['nullable', 'string', 'max:2000'],
+            // Partially delivered (D55, amended 2026-12-14): kept nothing, or kept it all and paid less.
+            'partial_kind' => ['nullable', 'required_if:outcome,'.DeliveryOutcome::PartiallyDelivered->value, Rule::in(['none', 'all'])],
+            'amounts' => ['nullable', 'array', 'max:'.RecordDeliveryOutcomesInBulk::LIMIT],
+            'amounts.*' => ['nullable', 'string', 'max:20', 'regex:/^\d+(\.\d{1,2})?$/'],
         ]);
 
         $outcome = DeliveryOutcome::from($validated['outcome']);
@@ -123,8 +127,11 @@ class OrderBulkController extends Controller
             array_values($validated['orders']),
             $outcome,
             isset($validated['responsibility']) ? ChargeResponsibility::from($validated['responsibility']) : null,
-            isset($validated['return_status']) ? ReturnProgress::from($validated['return_status']) : null,
+            // A failed delivery always waits for the parcel to come back (D55, amended 2026-12-14).
+            $outcome === DeliveryOutcome::FailedDelivery ? ReturnProgress::Pending : (isset($validated['return_status']) ? ReturnProgress::from($validated['return_status']) : null),
             $validated['remarks'] ?? null,
+            $validated['partial_kind'] ?? null,
+            array_filter((array) ($validated['amounts'] ?? []), fn ($amount) => is_string($amount) && $amount !== ''),
         );
 
         Inertia::flash([
@@ -151,7 +158,7 @@ class OrderBulkController extends Controller
      */
     public static function bulkResponsibilities(): array
     {
-        return [ChargeResponsibility::Partner, ChargeResponsibility::Banij, ChargeResponsibility::Customer, ChargeResponsibility::Courier];
+        return ChargeResponsibility::CHOSEN;
     }
 
     /**

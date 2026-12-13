@@ -3038,3 +3038,17 @@ The sidebar has one line for each list. "All orders" is gone. Without a section,
   - Paid online: the whole amount is credited as withdrawable money, which can be withdrawn like any other.
 - **Stock goes back to sale once.** A reservation still held is released; units the paid order moved into processing return to available through the stock ledger. An order whose stock comes from a Vendor offer, an allocation or anywhere but Banij's own stock is cancelled by Banij support.
 - **Edit order** on a wholesale order is the shared dialog with the customer, address and note only; products and prices stay Banij's. The mobile app's wholesale cancellation still covers unpaid orders only.
+
+**Amended 2026-12-14: updating a shipped order's delivery** (Project Owner: "this delivery status update … only be available when product is shipped. And the status will be updated is delivered, out for delivery or failed delivery … also partially delivered"). This amends D55's list of outcomes staff choose from.
+
+- **Only once it is shipped.** Update delivery opens on an order the courier has taken: not before, and not while the parcel is only booked. Bulk Update delivery appears only when the selection holds shipped orders. The server refuses an order that has not shipped.
+- **Four outcomes.** Staff choose Out for delivery, Delivered, Partially delivered or Failed delivery (bulk: all but Partially delivered, which asks per line what the customer kept). A delivery charge the customer paid is entered on a failed delivery. The older outcomes stay only for what was recorded before.
+- **A failed delivery waits for its return.** It is always recorded as waiting for the parcel; there is no "already returned" choice.
+- **Receiving the parcel confirms the return.** In Returns, Exchanges & Damages → Back from courier, staff count each item back into stock or as damaged (D65: damage charged to the Partner's wallet, owed when it cannot cover, or Banij's loss). Receiving it also confirms the return on the order's delivery outcome, which is when the courier's return charge is billed: to whoever was chosen when the delivery failed, else to the one chosen on receipt. A shared split stays for staff on the order.
+- **Partner or Banij bears a charge.** The delivery shortfall and the return charge are borne by the Partner (from its wallet, owed when it cannot cover) or by Banij (its own cost). Customer, Courier and a shared split are no longer offered; they stay only for what was recorded before.
+- **Partially delivered asks what happened**, and each answer is recorded as the outcome it is:
+  - *The customer kept nothing* and paid the courier the delivery charge, or a smaller amount staff enter: a failed delivery waiting for its parcel; the unpaid part is the shortfall.
+  - *The customer kept everything but paid less*: delivered, with the amount collected and the reason; the difference is borne as chosen.
+  - *The customer kept some items*: as before (D65), on the order's own page, item by item; the kept items are sold and the rest is expected back.
+  - In bulk, the first two take an amount for each selected order (or each order's own delivery charge). The third needs per-item quantities, so it is done on each order's page.
+- **No separate Book courier.** Every step from Processing on books the default courier first when the order is not booked yet — on the order page and in bulk — so an order that got past Processing unbooked is booked on its next step rather than by hand. The Book courier buttons are gone.

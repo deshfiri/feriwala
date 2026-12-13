@@ -16,12 +16,17 @@ use App\Domain\Inventory\Exceptions\InventoryRefused;
 use App\Domain\Inventory\Models\StockReservation;
 use App\Domain\Inventory\PartnerStock;
 use App\Domain\Inventory\StockLedger;
+use App\Domain\Order\Data\DeliveryOutcomeSubmission;
 use App\Domain\Order\Enums\ChargeParty;
+use App\Domain\Order\Enums\ChargeResponsibility;
 use App\Domain\Order\Enums\CourierReturnStatus;
 use App\Domain\Order\Enums\DeliveryChargeKind;
+use App\Domain\Order\Enums\DeliveryOutcome;
+use App\Domain\Order\Enums\ReturnProgress;
 use App\Domain\Order\Exceptions\ReturnRefused;
 use App\Domain\Order\Models\CourierReturn;
 use App\Domain\Order\Models\CourierReturnItem;
+use App\Domain\Order\Models\OrderDeliveryOutcome;
 use App\Domain\Order\Models\OrderItem;
 use App\Domain\Supplier\SupplierStockLedger;
 use App\Models\User;
@@ -29,6 +34,7 @@ use App\Support\Money\Money;
 use Carbon\CarbonImmutable;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Database\DatabaseManager;
+use InvalidArgumentException;
 
 /**
  * The parcel is back from the courier: count each line into stock or into
@@ -68,7 +74,7 @@ class ReceiveCourierReturn
      * @throws ReturnRefused
      * @throws AuthorizationException
      */
-    public function handle(User $actor, CourierReturn $return, array $counts, ?string $note = null, ?ChargeParty $damageResponsibility = null): CourierReturn
+    public function handle(User $actor, CourierReturn $return, array $counts, ?string $note = null, ?ChargeParty $damageResponsibility = null, ?ChargeResponsibility $returnChargeResponsibility = null): CourierReturn
     {
         if (! $actor->can(PermissionCatalogue::name(PermissionModule::ReturnCase, PermissionAction::Receive))) {
             throw new AuthorizationException('This account may not receive a returned parcel.');
@@ -80,7 +86,7 @@ class ReceiveCourierReturn
             throw ReturnRefused::courierReturnDamageResponsibilityRequired();
         }
 
-        return $this->database->transaction(function () use ($actor, $return, $counts, $note, $damageResponsibility) {
+        return $this->database->transaction(function () use ($actor, $return, $counts, $note, $damageResponsibility, $returnChargeResponsibility) {
             /** @var CourierReturn $locked */
             $locked = CourierReturn::query()->lockForUpdate()->findOrFail($return->id);
 
@@ -135,6 +141,8 @@ class ReceiveCourierReturn
                 'received_note' => $note,
             ])->save();
 
+            $this->confirmReturn($actor, $locked, $returnChargeResponsibility);
+
             $this->audit->handle(new AuditEntry(
                 action: 'order.courier_return.received',
                 actorId: $actor->id,
@@ -164,6 +172,55 @@ class ReceiveCourierReturn
      * The damaged units' wholesale cost, on whoever staff say is responsible.
      * Once per returned line, whatever arrives twice.
      */
+    /**
+     * The parcel is back, so the order's delivery outcome says so (D55, amended
+     * 2026-12-14): a failed delivery waits for its return, and receiving it here
+     * is that return confirmed — which is when the courier's return charge is
+     * due. It falls to whoever was chosen when the delivery failed, else to the
+     * one chosen here. A shared split stays for staff to settle on the order.
+     *
+     * @throws ReturnRefused when a return charge is due and nobody bears it yet
+     */
+    protected function confirmReturn(User $actor, CourierReturn $return, ?ChargeResponsibility $chosen): void
+    {
+        $order = $return->order()->firstOrFail();
+        $latest = OrderDeliveryOutcome::query()->where('order_id', $order->id)->orderByDesc('revision')->first();
+
+        if ($latest === null
+            || $latest->return_status !== ReturnProgress::Pending
+            || ! $latest->outcome->isUndelivered()
+            || $latest->responsibility === ChargeResponsibility::Shared) {
+            return;
+        }
+
+        $kept = [];
+
+        if ($latest->kept_quantities !== null) {
+            $publicIds = $order->items()->pluck('public_id', 'id');
+
+            foreach ($latest->kept_quantities as $itemId => $quantity) {
+                $kept[(string) $publicIds[$itemId]] = (int) $quantity;
+            }
+        }
+
+        try {
+            app(RecordDeliveryOutcome::class)->handle($actor, $order, new DeliveryOutcomeSubmission(
+                outcome: $latest->outcome === DeliveryOutcome::ReturnInProgress ? DeliveryOutcome::Returned : $latest->outcome,
+                collectedCod: $latest->collected_cod_amount,
+                adjustmentReason: $latest->adjustment_reason,
+                deliveryChargeCollected: $latest->delivery_charge_collected,
+                productAcceptance: $latest->product_acceptance,
+                returnStatus: ReturnProgress::Confirmed,
+                responsibility: $latest->responsibility ?? $chosen,
+                courierReference: $latest->courier_reference,
+                remarks: __('delivery_outcome.reason.return_received', ['reference' => $return->reference]),
+                keptQuantities: $kept,
+            ));
+        } catch (InvalidArgumentException $refused) {
+            throw new ReturnRefused(422, 'return_charge_responsibility_required', $refused->getMessage());
+        }
+    }
+
     protected function chargeDamage(CourierReturn $return, CourierReturnItem $item, ChargeParty $party, User $actor): void
     {
         $orderItem = $item->orderItem;

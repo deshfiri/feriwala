@@ -379,7 +379,7 @@ describe('the return charge rate', function () {
     it('follows the administrator\'s setting, 50% by default, and freezes the rate on the outcome', function () {
         expect(app(ReturnChargeRate::class)->percent())->toBe('50.00');
 
-        app(ReturnChargeRate::class)->configure($this->staff, '40');
+        app(ReturnChargeRate::class)->configure($this->staff, 'percent', '40');
         $order = deliveryOutcomeShippedOrder();
 
         $outcome = deliveryOutcomeRecord($order, DeliveryOutcome::Returned, ['responsibility' => ChargeResponsibility::Banij]);
@@ -459,6 +459,35 @@ describe('who may record it', function () {
     });
 });
 
+describe('what staff choose from (D55, amended 2026-12-14)', function () {
+    it('offers out for delivery, delivered, partially delivered and failed delivery, and nothing else', function () {
+        $order = deliveryOutcomeShippedOrder();
+
+        $this->actingAs($this->staff)->get(route('admin.orders.show', $order->public_id))
+            ->assertInertia(fn (Assert $page) => $page->where('delivery_settlement.outcomes', fn ($outcomes) => collect($outcomes)->pluck('value')->all() === ['out_for_delivery', 'delivered', 'partially_delivered', 'failed_delivery']));
+
+        $this->actingAs($this->staff)
+            ->post(route('admin.orders.delivery-outcome.store', $order->public_id), ['outcome' => DeliveryOutcome::InTransit->value])
+            ->assertSessionHasErrors('outcome');
+
+        $this->actingAs($this->staff)
+            ->post(route('admin.orders.delivery-outcome.store', $order->public_id), ['outcome' => DeliveryOutcome::OutForDelivery->value])
+            ->assertSessionHasNoErrors();
+
+        expect($order->refresh()->delivery_status)->toBe(OrderDeliveryStatus::OutForDelivery);
+    });
+
+    it('refuses an order the courier has not taken yet, even once it is booked', function () {
+        $order = deliveryOutcomeShippedOrder(ship: false);
+        $order->moveDeliveryTo(OrderDeliveryStatus::CourierAssigned, new StatusChange(reason: 'test'), OrderStatusChangeSource::Staff);
+
+        expect(fn () => deliveryOutcomeRecord($order, DeliveryOutcome::Delivered))->toThrow(InvalidArgumentException::class, 'not been shipped');
+
+        $this->actingAs($this->staff)->get(route('admin.orders.show', $order->public_id))
+            ->assertInertia(fn (Assert $page) => $page->where('delivery_settlement.can_record', false));
+    });
+});
+
 describe('the Update delivery status modal', function () {
     it('previews the settlement from the server and writes nothing', function () {
         $order = deliveryOutcomeShippedOrder();
@@ -466,26 +495,25 @@ describe('the Update delivery status modal', function () {
         $this->actingAs($this->staff)
             ->postJson(route('admin.orders.delivery-outcome.preview', $order->public_id), [
                 'outcome' => DeliveryOutcome::FailedDelivery->value,
+                // Asked for, and still only waiting: the return is confirmed when the parcel is received.
                 'return_status' => ReturnProgress::Confirmed->value,
                 'responsibility' => ChargeResponsibility::Partner->value,
             ])
             ->assertOk()
             ->assertJsonPath('valid', true)
-            ->assertJsonPath('return_charge.amount', '60.00')
+            ->assertJsonPath('return_status', ReturnProgress::Pending->value)
             ->assertJsonPath('charges.0.kind', 'delivery_shortfall')
             ->assertJsonPath('charges.0.amount.amount', '120.00')
-            ->assertJsonPath('charges.1.kind', 'return_charge')
-            ->assertJsonPath('charges.1.amount.amount', '60.00');
+            ->assertJsonCount(1, 'charges');
 
         // An incomplete choice is answered in words, not with an error page.
         $this->actingAs($this->staff)
             ->postJson(route('admin.orders.delivery-outcome.preview', $order->public_id), [
                 'outcome' => DeliveryOutcome::FailedDelivery->value,
-                'return_status' => ReturnProgress::Confirmed->value,
             ])
             ->assertOk()
             ->assertJsonPath('valid', false)
-            ->assertJsonPath('message', __('delivery_outcome.refused.responsibility_required', ['amount' => '180.00']));
+            ->assertJsonPath('message', __('delivery_outcome.refused.responsibility_required', ['amount' => '120.00']));
 
         expect(OrderDeliveryOutcome::query()->where('order_id', $order->id)->exists())->toBeFalse()
             ->and(OrderDeliveryCharge::query()->where('order_id', $order->id)->exists())->toBeFalse();
@@ -574,22 +602,48 @@ describe('the Update delivery status modal', function () {
     });
 });
 
-describe('the return charge rate setting', function () {
-    it('is shown and changed on the payments settings page by an administrator only', function () {
+describe('the return charge setting (D55, amended 2026-12-14)', function () {
+    it('is shown on the delivery settings page and changed as a percentage by an administrator only', function () {
         $admin = testPlatformStaff(PlatformRole::SuperAdmin);
 
-        $this->actingAs($admin)->get(route('admin.gateways.switches'))
-            ->assertInertia(fn (Assert $page) => $page->where('return_charge.percent', '50.00'));
+        $this->actingAs($admin)->get(route('admin.delivery-settings.index'))
+            ->assertInertia(fn (Assert $page) => $page
+                ->where('return_charge.mode', 'percent')
+                ->where('return_charge.percent', '50.00'));
 
-        $this->actingAs($admin)->put(route('admin.gateways.return-charge.update'), ['percent' => '101'])
+        $this->actingAs($admin)->put(route('admin.gateways.return-charge.update'), ['mode' => 'percent', 'percent' => '101'])
             ->assertSessionHasErrors('percent');
-        $this->actingAs($this->staff)->put(route('admin.gateways.return-charge.update'), ['percent' => '40'])
+        $this->actingAs($this->staff)->put(route('admin.gateways.return-charge.update'), ['mode' => 'percent', 'percent' => '40'])
             ->assertForbidden();
 
-        $this->actingAs($admin)->put(route('admin.gateways.return-charge.update'), ['percent' => '40'])
+        $this->actingAs($admin)->put(route('admin.gateways.return-charge.update'), ['mode' => 'percent', 'percent' => '40'])
             ->assertSessionHasNoErrors();
 
         expect(app(ReturnChargeRate::class)->percent())->toBe('40.00');
+    });
+
+    it('can be one fixed amount for every return, which a failed delivery then charges', function () {
+        $admin = testPlatformStaff(PlatformRole::SuperAdmin);
+
+        $this->actingAs($admin)->put(route('admin.gateways.return-charge.update'), ['mode' => 'fixed'])
+            ->assertSessionHasErrors('amount');
+
+        $this->actingAs($admin)->put(route('admin.gateways.return-charge.update'), ['mode' => 'fixed', 'amount' => '45.00'])
+            ->assertSessionHasNoErrors();
+
+        $this->actingAs($admin)->get(route('admin.delivery-settings.index'))
+            ->assertInertia(fn (Assert $page) => $page
+                ->where('return_charge.mode', 'fixed')
+                ->where('return_charge.amount.amount', '45.00'));
+
+        $order = deliveryOutcomeShippedOrder();
+        $outcome = deliveryOutcomeRecord($order, DeliveryOutcome::FailedDelivery, [
+            'returnStatus' => ReturnProgress::Confirmed,
+            'responsibility' => ChargeResponsibility::Partner,
+        ]);
+
+        expect($outcome->return_charge_amount->toDecimal())->toBe('45.00')
+            ->and($outcome->return_charge_percent)->toBeNull();
     });
 });
 
@@ -837,6 +891,72 @@ describe('the undelivered orders list', function () {
     });
 });
 
+describe('a partial delivery for many orders at once (D55, amended 2026-12-14)', function () {
+    it('records a customer who kept nothing and paid their own delivery charge as a failed delivery waiting for its parcel', function () {
+        $order = deliveryOutcomeShippedOrder();
+
+        $this->actingAs($this->staff)
+            ->post(route('admin.orders.bulk.delivery'), [
+                'orders' => [$order->public_id],
+                'outcome' => 'partially_delivered',
+                'partial_kind' => 'none',
+                'responsibility' => 'partner',
+            ])
+            ->assertSessionHasNoErrors()
+            ->assertInertiaFlash('bulk_result.changed', 1);
+
+        $outcome = OrderDeliveryOutcome::query()->where('order_id', $order->id)->sole();
+
+        expect($outcome->outcome)->toBe(DeliveryOutcome::FailedDelivery)
+            ->and($outcome->delivery_charge_collected->toDecimal())->toBe('120.00')
+            ->and($outcome->return_status)->toBe(ReturnProgress::Pending)
+            ->and($order->refresh()->delivery_status)->toBe(OrderDeliveryStatus::FailedDelivery);
+    });
+
+    it('takes the amount entered for each order when a customer paid less than the delivery charge', function () {
+        $order = deliveryOutcomeShippedOrder();
+
+        $this->actingAs($this->staff)
+            ->post(route('admin.orders.bulk.delivery'), [
+                'orders' => [$order->public_id],
+                'outcome' => 'partially_delivered',
+                'partial_kind' => 'none',
+                'responsibility' => 'banij',
+                'amounts' => [$order->public_id => '50.00'],
+            ])
+            ->assertSessionHasNoErrors();
+
+        $outcome = OrderDeliveryOutcome::query()->where('order_id', $order->id)->sole();
+
+        expect($outcome->delivery_charge_collected->toDecimal())->toBe('50.00')
+            ->and($outcome->responsibility)->toBe(ChargeResponsibility::Banij)
+            ->and(collect(deliveryOutcomeCharges($order))->contains(fn (string $charge) => str_starts_with($charge, 'delivery_shortfall:banij:70.00:')))->toBeTrue();
+    });
+
+    it('records a customer who kept everything but paid less as delivered, with what was collected and why', function () {
+        $order = deliveryOutcomeShippedOrder();
+
+        $this->actingAs($this->staff)
+            ->post(route('admin.orders.bulk.delivery'), [
+                'orders' => [$order->public_id],
+                'outcome' => 'partially_delivered',
+                'partial_kind' => 'all',
+                'responsibility' => 'partner',
+                'amounts' => [$order->public_id => '2500.00'],
+                'remarks' => 'Customer had a dent and paid less.',
+            ])
+            ->assertSessionHasNoErrors()
+            ->assertInertiaFlash('bulk_result.changed', 1);
+
+        $outcome = OrderDeliveryOutcome::query()->where('order_id', $order->id)->sole();
+
+        expect($outcome->outcome)->toBe(DeliveryOutcome::Delivered)
+            ->and($outcome->collected_cod_amount->toDecimal())->toBe('2500.00')
+            ->and($outcome->adjustment_reason)->toBe('Customer had a dent and paid less.')
+            ->and($order->refresh()->delivery_status)->toBe(OrderDeliveryStatus::Delivered);
+    });
+});
+
 describe('recording one delivery outcome for many orders at once (D60)', function () {
     it('records each shipped order as delivered in full, leaves one already delivered alone, and names the order it does not fit', function () {
         $first = deliveryOutcomeShippedOrder();
@@ -887,13 +1007,16 @@ describe('recording one delivery outcome for many orders at once (D60)', functio
         }
     });
 
-    it('offers only the outcomes that need no per-order figures, never a shared split, and only to staff who may work orders', function () {
+    it('names Partner or Banij only, never a shared split, and only to staff who may work orders', function () {
         $order = deliveryOutcomeShippedOrder();
         $post = fn (array $fields) => $this->post(route('admin.orders.bulk.delivery'), ['orders' => [$order->public_id], ...$fields]);
 
         $this->actingAs($this->staff);
-        $post(['outcome' => 'partially_delivered'])->assertSessionHasErrors('outcome');
+        // Partially delivered asks what the customer kept.
+        $post(['outcome' => 'partially_delivered'])->assertSessionHasErrors('partial_kind');
         $post(['outcome' => 'failed_delivery', 'responsibility' => 'shared'])->assertSessionHasErrors('responsibility');
+        $post(['outcome' => 'failed_delivery', 'responsibility' => 'customer'])->assertSessionHasErrors('responsibility');
+        $post(['outcome' => 'failed_delivery', 'responsibility' => 'courier'])->assertSessionHasErrors('responsibility');
 
         $this->actingAs(testPlatformStaff(PlatformRole::KycManager));
         $post(['outcome' => 'delivered'])->assertForbidden();

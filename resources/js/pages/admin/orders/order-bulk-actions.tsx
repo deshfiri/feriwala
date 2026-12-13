@@ -9,12 +9,11 @@ import {
     PackageCheck,
     PackageOpen,
     Tag,
-    Truck,
     X,
     type LucideIcon,
+    Truck,
 } from 'lucide-react';
 import { useState } from 'react';
-import { useConfirm } from '@/hooks/use-confirm';
 import Textarea from '@/components/forms/textarea';
 import {
     ShippingLabelSizePicker,
@@ -31,13 +30,11 @@ import {
 } from '@/components/ui/dialog';
 import { Spinner } from '@/components/ui/spinner';
 import { useTranslation } from '@/hooks/use-translation';
+import type { Money } from '@/lib/money';
 import { usePrintLabels } from '@/pages/admin/orders/print-labels';
 import BulkDeliveryOutcomeDialog from '@/pages/admin/orders/bulk-delivery-outcome-dialog';
 import type { BulkDeliveryOptions } from '@/pages/admin/orders/bulk-delivery-outcome-dialog';
-import {
-    book as bulkBook,
-    steps as bulkSteps,
-} from '@/routes/admin/orders/bulk';
+import { steps as bulkSteps } from '@/routes/admin/orders/bulk';
 import { print as printInvoices } from '@/routes/admin/orders/invoices';
 
 /** What one bulk action did, order by order. */
@@ -66,13 +63,6 @@ const STEP_STAGE: Record<string, { stage: string; icon: LucideIcon }> = {
     mark_delivered: { stage: 'delivered', icon: CircleCheckBig },
 };
 
-/**
- * The next steps of an order already in Processing or Packed: one of these
- * with no parcel booked was never booked (it got there before moving into
- * Processing booked the courier), and "Book courier" catches it up.
- */
-const PAST_PROCESSING = ['start_packing', 'mark_packed', 'dispatch'];
-
 /** One request carries at most this many orders (the server's own limit). */
 export const BULK_LIMIT = 100;
 
@@ -91,22 +81,22 @@ export default function OrderBulkActions({
     ids,
     canStep,
     canLabels,
-    canBook = false,
     delivery,
     bookedIds,
     nextSteps,
+    selectedOrders = [],
     onDone,
     onClear,
 }: {
     ids: string[];
     canStep: boolean;
     canLabels: boolean;
-    /** May book the courier (orders left in Processing or Packed unbooked). */
-    canBook?: boolean;
     /** Recording one delivery outcome for every selected order (D60); absent when not allowed. */
     delivery?: BulkDeliveryOptions;
     /** The selected orders whose parcel is booked with a courier. */
     bookedIds: string[];
+    /** The selected orders' references and totals, for the delivery update's amounts. */
+    selectedOrders?: { id: string; reference: string; total: Money }[];
     /** Each selected order's next step, as the list shows it. */
     nextSteps: NextStep[];
     onDone: (result: BulkResult) => void;
@@ -124,56 +114,6 @@ export default function OrderBulkActions({
     const shared =
         stepKeys.length === 1 && stepKeys[0] ? STEP_STAGE[stepKeys[0]] : null;
     const MoveIcon = shared?.icon ?? ArrowRight;
-    const confirm = useConfirm();
-    const [bookingCourier, setBookingCourier] = useState(false);
-    // In Processing or Packed with no parcel booked: never booked.
-    const unbooked = nextSteps.filter(
-        (order) =>
-            order.step !== null &&
-            PAST_PROCESSING.includes(order.step.key) &&
-            !bookedIds.includes(order.id),
-    );
-
-    const bookCourier = async () => {
-        if (bookingCourier || unbooked.length === 0) {
-            return;
-        }
-
-        const count = String(unbooked.length);
-        const yes = await confirm({
-            title: t('orders.admin.bulk.book_title', { count }),
-            description: t('orders.admin.bulk.book_description'),
-            confirmLabel: t('orders.admin.bulk.book_confirm', { count }),
-        });
-
-        if (!yes) {
-            return;
-        }
-
-        let received: BulkResult | null = null;
-
-        router.post(
-            bulkBook.url(),
-            { orders: unbooked.map((order) => order.id) },
-            {
-                preserveScroll: true,
-                onStart: () => setBookingCourier(true),
-                onFinish: () => setBookingCourier(false),
-                onFlash: (flash) => {
-                    const result = flash.bulk_result as
-                        | Omit<BulkResult, 'kind'>
-                        | undefined;
-
-                    received = result ? { kind: 'booking', ...result } : null;
-                },
-                onSuccess: () => {
-                    if (received) {
-                        onDone(received);
-                    }
-                },
-            },
-        );
-    };
 
     const invoiceUrl = printInvoices.url({
         query: { orders: ids, size: 'letter', autoprint: 1 },
@@ -243,25 +183,6 @@ export default function OrderBulkActions({
                 </Button>
             )}
 
-            {canBook && unbooked.length > 0 && (
-                <Button
-                    size="sm"
-                    variant="outline"
-                    onClick={() => void bookCourier()}
-                    disabled={bookingCourier}
-                    data-test="bulk-book"
-                >
-                    {bookingCourier ? (
-                        <Spinner />
-                    ) : (
-                        <Truck aria-hidden="true" />
-                    )}
-                    {t('orders.admin.bulk.book_count', {
-                        count: String(unbooked.length),
-                    })}
-                </Button>
-            )}
-
             {delivery && delivery.outcomes.length > 0 && (
                 <Button
                     size="sm"
@@ -324,6 +245,7 @@ export default function OrderBulkActions({
             {deliveryOpen && delivery && (
                 <BulkDeliveryOutcomeDialog
                     ids={ids}
+                    orders={selectedOrders}
                     options={delivery}
                     onClose={() => setDeliveryOpen(false)}
                     onDone={(result) => {
