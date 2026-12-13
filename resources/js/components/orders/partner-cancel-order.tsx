@@ -27,10 +27,13 @@ export default function PartnerCancelOrder({
     url,
     size = 'sm',
     className,
+    help,
 }: {
     url: string;
     size?: 'sm' | 'default';
     className?: string;
+    /** What cancelling does here; the storefront order's words otherwise. */
+    help?: string;
 }) {
     const { t } = useTranslation();
     const [open, setOpen] = useState(false);
@@ -76,7 +79,7 @@ export default function PartnerCancelOrder({
                             {t('store_orders.cancel_title')}
                         </DialogTitle>
                         <DialogDescription>
-                            {t('store_orders.cancel_help')}
+                            {help ?? t('store_orders.cancel_help')}
                         </DialogDescription>
                     </DialogHeader>
                     <form onSubmit={submit} className="space-y-4">

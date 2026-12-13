@@ -63,6 +63,8 @@ export type IntendedResaleChannel =
 export type WholesaleOrderAbilities = {
     pay: boolean;
     cancel: boolean;
+    /** A paid order Banij has not started processing: cancelling refunds it to the wallet. */
+    cancel_refunds?: boolean;
 };
 
 export type WholesaleOrderSummary = {
