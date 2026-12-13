@@ -55,9 +55,11 @@ export type CourierProviderOption = {
  * from here; staff type the tracking number and move its status by hand.
  *
  * Connected couriers (Steadfast, Pathao, RedX, Carrybee) are booked from the
- * order's progress card. On an order that books one (`connected`), this is
- * only a quiet button until a parcel exists. Only the manual provider is
- * selectable here; the rest are shown disabled, with the reason.
+ * order's progress card, and its label is printed and corrected there too. On
+ * an order that books one (`connected`), this card only lists the parcel: its
+ * reference, courier, tracking number and status, with nothing to do twice.
+ * Only the manual provider is selectable here; the rest are shown disabled,
+ * with the reason.
  */
 export default function ShipmentsPanel({
     orderId,
@@ -121,7 +123,7 @@ export default function ShipmentsPanel({
         <Button
             type="button"
             size="sm"
-            variant={connected ? 'ghost' : 'outline'}
+            variant="outline"
             onClick={() => setCreating(true)}
             data-test="record-parcel"
         >
@@ -329,19 +331,17 @@ export default function ShipmentsPanel({
         </Dialog>
     );
 
-    // The order books a connected courier from its progress card: with no
-    // parcel yet, this is only the quiet way to note one sent another way.
+    // The order books a connected courier from its progress card: until the
+    // parcel exists there is nothing to list, and none is recorded by hand.
     if (connected && shipments.length === 0) {
-        return (
-            <div className="flex justify-end">
-                {recordButton}
-                {dialog}
-            </div>
-        );
+        return null;
     }
 
     return (
-        <SectionCard title={t('courier.admin.title')} actions={recordButton}>
+        <SectionCard
+            title={t('courier.admin.title')}
+            actions={connected ? undefined : recordButton}
+        >
             {shipments.length === 0 ? (
                 <p className="text-muted-foreground text-sm">
                     {t('courier.admin.empty')}
@@ -374,16 +374,19 @@ export default function ShipmentsPanel({
                                     label={shipment.status_label}
                                 />
                             </div>
-                            <StaffShippingLabelPanel
-                                label={shipment.label}
-                                compact
-                            />
+                            {/* A connected courier's label lives on the progress card. */}
+                            {!connected && (
+                                <StaffShippingLabelPanel
+                                    label={shipment.label}
+                                    compact
+                                />
+                            )}
                         </li>
                     ))}
                 </ul>
             )}
 
-            {dialog}
+            {!connected && dialog}
         </SectionCard>
     );
 }

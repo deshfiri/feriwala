@@ -1,13 +1,13 @@
 import { Link, router, useForm } from '@inertiajs/react';
-import { FileText, Lock, PackageOpen, Printer, Truck } from 'lucide-react';
+import { FileText, Lock, PackageOpen, Truck } from 'lucide-react';
 import { useState } from 'react';
 import CourierLogo from '@/components/courier/courier-logo';
 import InputError from '@/components/input-error';
 import SectionCard from '@/components/section-card';
 import {
-    ShippingLabelSizePicker,
-    shippingLabelUrl,
-    useShippingLabelSize,
+    IssueLabelButton,
+    ReissueLabelButton,
+    ShippingLabelPrintControl,
     type StaffShippingLabel,
 } from '@/components/shipping-label';
 import {
@@ -407,36 +407,33 @@ function ProcessingTools({
     printLabel: boolean;
 }) {
     const { t } = useTranslation();
-    const [size, setSize] = useShippingLabelSize();
 
     return (
         <div className="space-y-2" data-test="processing-tools">
             <div className="flex flex-wrap items-center gap-2 empty:hidden">
                 {!printLabel ? null : label && ready && label.can.print ? (
                     <>
-                        <Button asChild size="sm" variant="outline">
-                            <a
-                                href={shippingLabelUrl(label.print_url, size)}
-                                target="_blank"
-                                rel="noopener noreferrer"
-                                data-test="processing-print-label"
-                            >
-                                <Printer
-                                    className="size-4"
-                                    aria-hidden="true"
-                                />
-                                {t('store_orders.print_label')}
-                            </a>
-                        </Button>
-                        <ShippingLabelSizePicker
-                            size={size}
-                            onChange={setSize}
+                        <ShippingLabelPrintControl
+                            url={label.print_url}
+                            testId="processing-print-label"
                         />
+                        {/* A label printed with a mistake is put right here, beside it. */}
+                        {label.can.reissue && (
+                            <ReissueLabelButton label={label} />
+                        )}
                     </>
                 ) : (
-                    <span className="text-muted-foreground text-sm">
-                        {label?.message ?? t('store_orders.label_making')}
-                    </span>
+                    <>
+                        {/* "Being made" only while it is: a label staff may
+                            generate says so with its button instead. */}
+                        {(label?.message || !label?.can.issue) && (
+                            <span className="text-muted-foreground text-sm">
+                                {label?.message ??
+                                    t('store_orders.label_making')}
+                            </span>
+                        )}
+                        {label?.can.issue && <IssueLabelButton label={label} />}
+                    </>
                 )}
                 {orderId && (
                     <Button asChild size="sm" variant="outline">

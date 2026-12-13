@@ -53,22 +53,46 @@ describe('shipping label', () => {
         );
     });
 
-    it('offers Print and Save as PDF at both sizes, each opening the same page per size', () => {
+    it('offers one Print label link that follows the chosen size', () => {
         render(<StaffShippingLabelPanel label={shippingLabelStaff()} />);
 
-        const prints = screen
-            .getAllByRole('link', { name: /shipping_label.panel.print_size/ })
-            .map((link) => link.getAttribute('href'));
-        const pdfs = screen
-            .getAllByRole('link', { name: /shipping_label.panel.pdf_size/ })
-            .map((link) => link.getAttribute('href'));
+        const prints = screen.getAllByRole('link', {
+            name: /shipping_label.panel.print/,
+        });
 
-        expect(prints).toEqual([
-            expect.stringContaining('size=3x3'),
-            expect.stringContaining('size=3x4'),
-        ]);
-        // The PDF is the printed page saved: it cannot differ from the print.
-        expect(pdfs).toEqual(prints);
+        // One link; the print page offers "Save as PDF" as a printer.
+        expect(prints).toHaveLength(1);
+        // 3 × 4 until somebody picks 3 × 3, which is remembered.
+        expect(prints[0].getAttribute('href')).toContain('size=3x4');
+        expect(
+            screen.getByRole('radio', { name: '3 × 3' }),
+        ).toBeInTheDocument();
+    });
+
+    it('offers a bordered Regenerate corrected label only when allowed', () => {
+        const { rerender } = render(
+            <StaffShippingLabelPanel label={shippingLabelStaff()} />,
+        );
+
+        expect(
+            screen.queryByRole('button', {
+                name: 'shipping_label.panel.reissue',
+            }),
+        ).not.toBeInTheDocument();
+
+        rerender(
+            <StaffShippingLabelPanel
+                label={shippingLabelStaff({
+                    can: { print: true, issue: false, reissue: true },
+                })}
+            />,
+        );
+
+        expect(
+            screen.getByRole('button', {
+                name: 'shipping_label.panel.reissue',
+            }),
+        ).toBeInTheDocument();
     });
 
     it('offers no printing while the label waits, and says why', () => {
@@ -90,7 +114,7 @@ describe('shipping label', () => {
         ).toBeInTheDocument();
         expect(
             screen.queryByRole('link', {
-                name: /shipping_label.panel.print_size/,
+                name: /shipping_label.panel.print/,
             }),
         ).not.toBeInTheDocument();
         expect(
@@ -118,12 +142,12 @@ describe('shipping label', () => {
 
         render(<PartnerShippingLabels labels={labels} />);
 
-        // Print 3 × 3 and Print 3 × 4 for the ready parcel only.
+        // One Print label link, for the ready parcel only.
         expect(
             screen.getAllByRole('link', {
-                name: /shipping_label.panel.print_size/,
+                name: /shipping_label.panel.print/,
             }),
-        ).toHaveLength(2);
+        ).toHaveLength(1);
         expect(
             screen.getByText('shipping_label.panel.partner_waiting'),
         ).toBeInTheDocument();
