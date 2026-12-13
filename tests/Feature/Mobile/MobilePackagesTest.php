@@ -57,6 +57,49 @@ function mobilePackagesRenewable(UserPackage $term): void
     $term->forceFill(['expires_at' => now()->addDays(5)])->save();
 }
 
+describe('the package list', function () {
+    test('marks the package the account is on as active, with its term, and no other', function () {
+        $other = mobilePackagesTarget();
+        $mine = $this->term->package->slug;
+        Sanctum::actingAs($this->owner);
+
+        $response = $this->getJson(route('mobile.v1.packages.index'))
+            ->assertOk()
+            ->assertJsonPath('active_slug', $mine)
+            ->assertJsonPath('selected_slug', null);
+
+        $packages = collect($response->json('data'))->keyBy('slug');
+
+        expect($packages[$mine]['is_active'])->toBeTrue()
+            ->and($packages[$mine]['active_term']['status'])->toBe('active')
+            ->and($packages[$mine]['active_term']['expires_at'])->toBe($this->term->expires_at?->toIso8601String())
+            ->and($packages[$other->slug]['is_active'])->toBeFalse()
+            ->and($packages[$other->slug]['active_term'])->toBeNull();
+    });
+
+    test('still counts a term in its grace period as active', function () {
+        $this->term->forceFill(['status' => UserPackageStatus::GracePeriod])->save();
+        Sanctum::actingAs($this->owner);
+
+        $this->getJson(route('mobile.v1.packages.index'))
+            ->assertOk()
+            ->assertJsonPath('active_slug', $this->term->package->slug)
+            ->assertJsonPath('data.0.is_active', true)
+            ->assertJsonPath('data.0.active_term.status', 'grace_period');
+    });
+
+    test('has no active package once the term has expired or been cancelled', function (UserPackageStatus $status) {
+        $this->term->forceFill(['status' => $status])->save();
+        Sanctum::actingAs($this->owner);
+
+        $this->getJson(route('mobile.v1.packages.index'))
+            ->assertOk()
+            ->assertJsonPath('active_slug', null)
+            ->assertJsonPath('data.0.is_active', false)
+            ->assertJsonPath('data.0.active_term', null);
+    })->with([UserPackageStatus::Expired, UserPackageStatus::Cancelled]);
+});
+
 describe('the subscription', function () {
     test('shows the current term with its captured terms and whether it can be renewed', function () {
         Sanctum::actingAs($this->owner);
