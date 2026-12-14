@@ -49,13 +49,16 @@ use App\Domain\Order\Actions\AdvanceOrderStep;
 use App\Domain\Order\Actions\CancelPaidWholesaleOrder;
 use App\Domain\Order\Actions\ExpireUnpaidOrders;
 use App\Domain\Order\Actions\PlaceWholesaleOrder;
+use App\Domain\Order\Actions\ReleaseOrderHold;
 use App\Domain\Order\Enums\IntendedResaleChannel;
 use App\Domain\Order\Enums\OrderFulfillmentStatus;
 use App\Domain\Order\Enums\OrderStage;
 use App\Domain\Order\Enums\OrderStatus;
 use App\Domain\Order\Enums\OrderStatusChangeSource;
 use App\Domain\Order\Enums\WholesaleDestination;
+use App\Domain\Order\Exceptions\StoreOrderRefused;
 use App\Domain\Order\Models\Order;
+use App\Domain\Order\Models\OrderHoldReservation;
 use App\Domain\Package\Enums\PackageFeature;
 use App\Domain\Package\Enums\UserPackageStatus;
 use App\Domain\Package\Models\Package;
@@ -994,6 +997,65 @@ describe('a settled order whose stock is not there (P4-10)', function () {
             ->and(json_encode($page->viewData('page')))->not->toContain((string) $order->hold_reason);
     });
 
+    it('goes on as paid once staff let it, with its stock set aside again and its invoice issued', function () {
+        $order = wholesaleOrderPlaced();
+        app(StockReservations::class)->release($order->items()->sole()->stockReservation, 'Released by hand');
+        wholesaleOrderNotify($order);
+        expect($order->refresh()->status)->toBe(OrderStatus::OnHold);
+
+        app(ReleaseOrderHold::class)->handle($order, testPlatformStaff(PlatformRole::OrderManager), 'Stock found on the shelf.');
+
+        $order->refresh();
+        $again = OrderHoldReservation::query()->where('order_item_id', $order->items()->sole()->id)->sole();
+
+        // Not sent back to Confirmed, where a paid wholesale order has no next step (found 2026-12-15).
+        expect($order->status)->toBe(OrderStatus::Paid)
+            ->and($order->paid_at)->not->toBeNull()
+            ->and($order->held_at)->toBeNull()
+            ->and(Invoice::query()->count())->toBe(1)
+            ->and($again->purpose)->toBe(OrderHoldReservation::PAYMENT_HELD)
+            ->and($again->reservation->status)->toBe(StockReservationStatus::Committed)
+            ->and($this->stock->refresh()->processing)->toBe(10)
+            ->and($this->stock->available)->toBe(40);
+    });
+
+    it('puts a held purchase kept at Banij Warehouse in My Products once staff let it go on, and stores it', function () {
+        wholesaleOrderStoreAtWarehouse();
+        wholesaleOrderConfirm($this->karim);
+        $order = wholesaleOrderPlaced();
+        app(StockReservations::class)->release($order->items()->sole()->stockReservation, 'Released by hand');
+        wholesaleOrderNotify($order);
+
+        app(ReleaseOrderHold::class)->handle($order, testPlatformStaff(PlatformRole::OrderManager), 'Stock found on the shelf.');
+
+        $row = PartnerStockItem::query()->where('business_account_id', $this->karim->id)->where('product_id', $this->kettle->id)->sole();
+        $lot = PartnerStockCostLot::query()->where('partner_stock_item_id', $row->id)->sole();
+
+        expect($order->refresh()->status)->toBe(OrderStatus::Stored)
+            ->and($row->available)->toBe(10)
+            // The lot knows the warehouse the units were set aside in again.
+            ->and($lot->getAttribute('warehouse_id'))->toBe($this->warehouse->id)
+            ->and($this->stock->refresh()->sold)->toBe(10)
+            ->and($this->stock->processing)->toBe(0)
+            ->and(Invoice::query()->count())->toBe(1);
+    });
+
+    it('stays held, with nothing changed, when its stock cannot be found again', function () {
+        $order = wholesaleOrderPlaced();
+        app(StockReservations::class)->release($order->items()->sole()->stockReservation, 'Released by hand');
+        wholesaleOrderNotify($order);
+        // Somebody else took the shelf meanwhile.
+        app(StockLedger::class)->move($this->stock, StockBucket::Available, null, 45, StockMovementType::Adjustment);
+
+        expect(fn () => app(ReleaseOrderHold::class)->handle($order, testPlatformStaff(PlatformRole::OrderManager), 'Trying.'))
+            ->toThrow(StoreOrderRefused::class);
+
+        expect($order->refresh()->status)->toBe(OrderStatus::OnHold)
+            ->and($order->paid_at)->toBeNull()
+            ->and(Invoice::query()->count())->toBe(0)
+            ->and(OrderHoldReservation::query()->count())->toBe(0);
+    });
+
     it('finishes an order whose settlement recorded the money and stopped', function () {
         $order = wholesaleOrderPlaced();
         $payment = $order->payment;
@@ -1766,6 +1828,42 @@ describe('the business cancelling a paid order before processing (D34, amended 2
         expect($order->refresh()->status)->toBe(OrderStatus::Paid)
             ->and($order->payment->status)->toBe(PaymentStatus::Paid)
             ->and($wallet->refresh()->total->toDecimal())->toBe('5000.00');
+    });
+
+    it('lists, reading only, the orders cancelled after Banij had started on them, before the gap was closed', function () {
+        wholesaleOrderWalletFunded('0.00', '25000.00');
+        wholesaleOrderPlaceFromWallet()->assertSessionHasNoErrors();
+        $order = Order::query()->where('business_account_id', $this->karim->id)->sole();
+
+        // As the cancel did before 2026-12-14: processing had begun, and the business still cancelled it.
+        $order->refresh();
+        if (! in_array(OrderFulfillmentStatus::Processing, $order->fulfillment_status->transitionsTo(), true)) {
+            app(AdvanceOrderFulfilmentStatus::class)->handle($order, OrderFulfillmentStatus::SourceAllocationPending, null, 'Test.');
+        }
+        app(AdvanceOrderFulfilmentStatus::class)->handle($order->refresh(), OrderFulfillmentStatus::Processing, null, 'Test.');
+        $this->travel(1)->minutes();
+        $order->refresh()->forceFill(['cancelled_at' => now(), 'cancellation_reason' => 'Changed my mind.']);
+        $order->moveTo(OrderStatus::RefundPending, new StatusChange(reason: 'Changed my mind.'), OrderStatusChangeSource::Account);
+
+        $this->artisan('orders:late-wholesale-cancellations')
+            ->expectsOutputToContain($order->reference)
+            ->expectsOutputToContain('1 order(s) were cancelled after Banij had started on them. Nothing was changed.')
+            ->assertSuccessful();
+
+        expect($order->refresh()->status)->toBe(OrderStatus::RefundPending);
+    });
+
+    it('lists nothing for an order cancelled before Banij started on it', function () {
+        wholesaleOrderWalletFunded('0.00', '25000.00');
+        wholesaleOrderPlaceFromWallet()->assertSessionHasNoErrors();
+        $order = Order::query()->where('business_account_id', $this->karim->id)->sole();
+
+        $this->post(route('wholesale.orders.cancellation.store', $order->public_id), ['reason' => 'Changed my mind.'])
+            ->assertSessionHasNoErrors();
+
+        $this->artisan('orders:late-wholesale-cancellations')
+            ->expectsOutputToContain('No paid wholesale order was cancelled by its business after Banij had started on it.')
+            ->assertSuccessful();
     });
 
     it('offers Cancel order with the refund on a paid order\'s page', function () {

@@ -33,6 +33,7 @@ class ReleaseOrderHold
         protected OrderHolds $holds,
         protected RecordAuditLog $audit,
         protected DatabaseManager $database,
+        protected ResumeHeldPaidOrder $resumePaid,
     ) {}
 
     /**
@@ -60,7 +61,10 @@ class ReleaseOrderHold
 
             $locked->forceFill(['held_at' => null, 'hold_reason' => null, 'hold_resume' => null]);
 
-            if ($locked->status === OrderStatus::OnHold) {
+            if (ResumeHeldPaidOrder::applies($locked)) {
+                // Held when its payment settled without its stock: it goes on as paid (2026-12-15).
+                $this->resumePaid->handle($locked, $actor, $reason);
+            } elseif ($locked->status === OrderStatus::OnHold) {
                 $to = OrderStatus::tryFrom((string) ($resume['value'] ?? '')) ?? OrderStatus::Confirmed;
 
                 $locked->moveTo(
