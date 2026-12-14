@@ -2,6 +2,7 @@
 
 namespace App\Domain\Learning\Queries;
 
+use App\Domain\Learning\Enums\LearningVideoSource;
 use App\Domain\Learning\LearningCache;
 use App\Domain\Learning\Models\LearningCategory;
 use App\Domain\Learning\Models\LearningVideo;
@@ -177,11 +178,37 @@ class LearningLibrary
         return [
             ...$this->card($video, $progress),
             'description' => $video->description,
+            'posters' => $this->posters($video),
             'player' => $this->player($video),
             'previous' => $at === false ? null : $neighbour($at > 0 ? $at - 1 : false),
             'next' => $at === false ? null : $neighbour($at + 1 < $siblings->count() ? $at + 1 : false),
             'related' => $this->cards($user, $relatedIds),
         ];
+    }
+
+    /**
+     * The large picture shown before play, best first: an uploaded thumbnail
+     * as it is, else the provider's at the largest size it may have (a card's
+     * is small and blurs when stretched). YouTube has full size only for some
+     * videos, so the page tries each in turn, then the card's thumbnail.
+     *
+     * @return list<string>
+     */
+    public function posters(LearningVideo $video): array
+    {
+        if ($video->thumbnail_file_id !== null) {
+            return array_values(array_filter([$video->thumbnail()]));
+        }
+
+        return match ($video->source) {
+            LearningVideoSource::Youtube => array_map(
+                fn (string $size) => 'https://i.ytimg.com/vi/'.$video->provider_id.'/'.$size.'.jpg',
+                ['maxresdefault', 'sddefault', 'hqdefault'],
+            ),
+            LearningVideoSource::Vimeo => $video->thumbnail_url === null
+                ? []
+                : [(string) preg_replace('/-d_\d+(x\d+)?(?=\?|$)/', '-d_1280x720', $video->thumbnail_url)],
+        };
     }
 
     /**

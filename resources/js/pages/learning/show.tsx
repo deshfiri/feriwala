@@ -1,15 +1,17 @@
 import { Head, Link } from '@inertiajs/react';
 import { ChevronLeft, ChevronRight } from 'lucide-react';
 import { useCallback, useState } from 'react';
+import DetailList, { DetailItem } from '@/components/detail-list';
 import { formatDuration } from '@/components/learning/format';
 import VideoCard, { VideoGrid } from '@/components/learning/video-card';
 import VideoPlayer from '@/components/learning/video-player';
-import Notice from '@/components/notice';
 import PageContainer from '@/components/page-container';
 import PageHeader from '@/components/page-header';
 import SectionCard from '@/components/section-card';
-import { Button } from '@/components/ui/button';
+import StatusPill from '@/components/status-pill';
 import { useTranslation } from '@/hooks/use-translation';
+import type { StatusTone } from '@/lib/status';
+import { cn } from '@/lib/utils';
 import {
     index as learningIndex,
     show as learningShow,
@@ -21,23 +23,24 @@ type Props = {
     progress_url: string;
 };
 
+type Progress = LearningVideoDetail['progress'];
+
 /**
- * One learning video (decided 2026-12-14): its player, what it is about, how
- * far this person got, the one before and after it in its category, and
- * related videos.
+ * One learning video (decided 2026-12-14), laid out as Banij's other detail
+ * pages are: the header with its status, the player and what the video is
+ * about in the main column, and beside it the person's progress, the
+ * video's details and the one before and after it in its category. Related
+ * videos follow.
  */
 export default function LearningVideo({ video, progress_url }: Props) {
     const { t, locale } = useTranslation();
-    const [progress, setProgress] = useState(video.progress);
+    const [progress, setProgress] = useState<Progress>(video.progress);
     const onProgress = useCallback(
-        (answer: {
-            percent: number;
-            position_seconds: number;
-            completed: boolean;
-        }) => setProgress(answer),
+        (answer: NonNullable<Progress>) => setProgress(answer),
         [],
     );
 
+    const status = watchStatus(progress);
     const published = video.published_at
         ? new Date(video.published_at).toLocaleDateString(locale, {
               dateStyle: 'medium',
@@ -57,149 +60,109 @@ export default function LearningVideo({ video, progress_url }: Props) {
                         label: t('learning.show.back'),
                     }}
                     meta={
-                        <span className="text-muted-foreground text-sm">
-                            {[video.category.name, published, duration]
-                                .filter(Boolean)
-                                .join(' · ')}
-                        </span>
+                        <>
+                            <span className="text-muted-foreground text-sm">
+                                {video.category.name}
+                            </span>
+                            <StatusPill
+                                tone={status.tone}
+                                label={t(`learning.show.status.${status.key}`)}
+                            />
+                        </>
                     }
                 />
 
-                <div className="grid gap-6 xl:grid-cols-[minmax(0,1fr)_20rem]">
-                    <div className="min-w-0 space-y-4">
-                        <VideoPlayer
-                            video={video}
-                            progressUrl={progress_url}
-                            onProgress={onProgress}
-                        />
-
-                        {progress?.completed ? (
-                            <Notice tone="success" inset>
-                                {t('learning.show.completed')}
-                            </Notice>
-                        ) : null}
-
-                        <div className="flex flex-wrap items-center justify-between gap-3">
-                            {video.previous ? (
-                                <Button variant="outline" size="sm" asChild>
-                                    <Link
-                                        href={
-                                            learningShow(video.previous.id).url
-                                        }
-                                    >
-                                        <ChevronLeft aria-hidden="true" />
-                                        <span className="max-w-48 truncate">
-                                            {t('learning.show.previous')}:{' '}
-                                            {video.previous.title}
-                                        </span>
-                                    </Link>
-                                </Button>
-                            ) : (
-                                <span />
-                            )}
-                            {video.next && (
-                                <Button variant="outline" size="sm" asChild>
-                                    <Link
-                                        href={learningShow(video.next.id).url}
-                                    >
-                                        <span className="max-w-48 truncate">
-                                            {t('learning.show.next')}:{' '}
-                                            {video.next.title}
-                                        </span>
-                                        <ChevronRight aria-hidden="true" />
-                                    </Link>
-                                </Button>
-                            )}
-                        </div>
+                <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_20rem] xl:grid-cols-[minmax(0,1fr)_22rem]">
+                    <div className="grid min-w-0 content-start gap-6">
+                        <SectionCard contentClassName="p-0">
+                            <VideoPlayer
+                                video={video}
+                                progressUrl={progress_url}
+                                onProgress={onProgress}
+                            />
+                        </SectionCard>
 
                         {video.description && (
-                            <SectionCard>
-                                <p className="text-sm leading-relaxed whitespace-pre-line">
+                            <SectionCard title={t('learning.show.about')}>
+                                <p className="text-sm leading-relaxed text-pretty whitespace-pre-line">
                                     {video.description}
                                 </p>
                             </SectionCard>
                         )}
                     </div>
 
-                    <aside className="space-y-4">
-                        <SectionCard title={t('learning.show.about')}>
-                            <dl className="space-y-2 text-sm">
-                                <div className="flex justify-between gap-3">
-                                    <dt className="text-muted-foreground">
-                                        {t('learning.show.category')}
-                                    </dt>
-                                    <dd className="text-right font-medium">
-                                        {video.category.name}
-                                    </dd>
-                                </div>
+                    <aside className="grid min-w-0 content-start gap-6">
+                        <SectionCard title={t('learning.show.your_progress')}>
+                            <ProgressSummary
+                                progress={progress}
+                                tone={status.tone}
+                            />
+                        </SectionCard>
+
+                        <SectionCard title={t('learning.show.details')}>
+                            <DetailList columns={1}>
+                                <DetailItem label={t('learning.show.category')}>
+                                    {video.category.name}
+                                </DetailItem>
                                 {published && (
-                                    <div className="flex justify-between gap-3">
-                                        <dt className="text-muted-foreground">
-                                            {t('learning.show.published')}
-                                        </dt>
-                                        <dd className="text-right font-medium">
-                                            {published}
-                                        </dd>
-                                    </div>
+                                    <DetailItem
+                                        label={t('learning.show.published')}
+                                    >
+                                        {published}
+                                    </DetailItem>
                                 )}
                                 {duration && (
-                                    <div className="flex justify-between gap-3">
-                                        <dt className="text-muted-foreground">
-                                            {t('learning.show.duration')}
-                                        </dt>
-                                        <dd className="text-right font-medium tabular-nums">
+                                    <DetailItem
+                                        label={t('learning.show.duration')}
+                                    >
+                                        <span className="tabular-nums">
                                             {duration}
-                                        </dd>
-                                    </div>
+                                        </span>
+                                    </DetailItem>
                                 )}
-                                {progress && (
-                                    <div className="space-y-1.5 pt-1">
-                                        <div className="flex justify-between gap-3">
-                                            <dt className="text-muted-foreground">
-                                                {t('learning.show.progress', {
-                                                    percent: progress.percent,
-                                                })}
-                                            </dt>
-                                        </div>
-                                        <div
-                                            className="bg-muted h-1.5 overflow-hidden rounded-full"
-                                            aria-hidden="true"
-                                        >
-                                            <div
-                                                className={
-                                                    progress.completed
-                                                        ? 'bg-success h-full'
-                                                        : 'bg-primary h-full'
-                                                }
-                                                style={{
-                                                    width: `${Math.min(100, progress.percent)}%`,
-                                                }}
-                                            />
-                                        </div>
-                                    </div>
-                                )}
-                            </dl>
+                            </DetailList>
                         </SectionCard>
+
+                        {(video.previous || video.next) && (
+                            <SectionCard
+                                title={t('learning.show.in_category')}
+                                description={video.category.name}
+                                contentClassName="p-2"
+                            >
+                                <ul className="grid gap-1">
+                                    {video.previous && (
+                                        <li>
+                                            <Neighbour
+                                                direction="previous"
+                                                video={video.previous}
+                                            />
+                                        </li>
+                                    )}
+                                    {video.next && (
+                                        <li>
+                                            <Neighbour
+                                                direction="next"
+                                                video={video.next}
+                                            />
+                                        </li>
+                                    )}
+                                </ul>
+                            </SectionCard>
+                        )}
                     </aside>
                 </div>
 
                 {video.related.length > 0 && (
-                    <section
-                        className="space-y-3"
-                        aria-labelledby="related-videos"
+                    <SectionCard
+                        title={t('learning.show.related')}
+                        contentClassName="p-4"
                     >
-                        <h2
-                            id="related-videos"
-                            className="text-base font-semibold"
-                        >
-                            {t('learning.show.related')}
-                        </h2>
                         <VideoGrid>
                             {video.related.map((related) => (
                                 <VideoCard key={related.id} video={related} />
                             ))}
                         </VideoGrid>
-                    </section>
+                    </SectionCard>
                 )}
             </PageContainer>
         </>
@@ -209,3 +172,96 @@ export default function LearningVideo({ video, progress_url }: Props) {
 LearningVideo.layout = {
     breadcrumbs: [{ title: 'nav.learning_center', href: learningIndex() }],
 };
+
+/** Where the person is with this video, as a status everyone reads the same way. */
+function watchStatus(progress: Progress): {
+    key: 'completed' | 'in_progress' | 'not_started';
+    tone: StatusTone;
+} {
+    if (progress?.completed) {
+        return { key: 'completed', tone: 'success' };
+    }
+
+    if (progress && progress.percent > 0) {
+        return { key: 'in_progress', tone: 'info' };
+    }
+
+    return { key: 'not_started', tone: 'neutral' };
+}
+
+function ProgressSummary({
+    progress,
+    tone,
+}: {
+    progress: Progress;
+    tone: StatusTone;
+}) {
+    const { t } = useTranslation();
+    const percent = Math.min(100, progress?.percent ?? 0);
+    const stoppedAt =
+        progress && !progress.completed && progress.position_seconds > 0
+            ? formatDuration(progress.position_seconds)
+            : null;
+
+    return (
+        <div className="space-y-3">
+            <p className="text-2xl font-semibold tracking-tight tabular-nums">
+                {t('learning.show.progress', { percent: String(percent) })}
+            </p>
+            <div
+                className="bg-muted h-1.5 overflow-hidden rounded-full"
+                role="progressbar"
+                aria-valuenow={percent}
+                aria-valuemin={0}
+                aria-valuemax={100}
+                aria-label={t('learning.show.your_progress')}
+            >
+                <div
+                    className={cn(
+                        'h-full transition-[width] duration-300',
+                        tone === 'success' ? 'bg-success' : 'bg-brand',
+                    )}
+                    style={{ width: `${percent}%` }}
+                />
+            </div>
+            <p className="text-muted-foreground text-sm">
+                {progress?.completed
+                    ? t('learning.show.completed')
+                    : stoppedAt
+                      ? t('learning.show.stopped_at', { time: stoppedAt })
+                      : t('learning.show.progress_hint')}
+            </p>
+        </div>
+    );
+}
+
+/** The video before or after this one in its category. */
+function Neighbour({
+    direction,
+    video,
+}: {
+    direction: 'previous' | 'next';
+    video: { id: string; title: string };
+}) {
+    const { t } = useTranslation();
+    const Icon = direction === 'previous' ? ChevronLeft : ChevronRight;
+
+    return (
+        <Link
+            href={learningShow(video.id).url}
+            className="hover:bg-muted/60 focus-visible:ring-ring/50 flex items-center gap-3 rounded-lg px-3 py-2.5 transition-colors outline-none focus-visible:ring-3"
+        >
+            <span className="bg-muted text-muted-foreground flex size-8 shrink-0 items-center justify-center rounded-md">
+                <Icon className="size-4" aria-hidden="true" />
+            </span>
+            <span className="grid min-w-0">
+                <span className="text-muted-foreground text-xs">
+                    {t(`learning.show.${direction}`)}
+                </span>
+                <span className="truncate text-sm font-medium">
+                    {video.title}
+                </span>
+            </span>
+        </Link>
+    );
+}
