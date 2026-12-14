@@ -1,6 +1,12 @@
 // @vitest-environment jsdom
 
-import { render, screen, waitFor, within } from '@testing-library/react';
+import {
+    fireEvent,
+    render,
+    screen,
+    waitFor,
+    within,
+} from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import type { ComponentProps } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -78,6 +84,7 @@ const base: Props = {
     },
     reasons: [{ value: 'not_as_described', label: 'Not as described' }],
     replacements: [{ sku: 'FW-2000-WHT-L', label: 'White panjabi' }],
+    replacement_search: '/cases/request/01ORDER/products',
     estimate: {
         type: 'return',
         original_delivery: money('80.00'),
@@ -107,6 +114,9 @@ const estimateFor = (type: 'return' | 'exchange') => ({
 const sentBody = (init: RequestInit): string =>
     typeof init.body === 'string' ? init.body : '';
 
+const quantityBox = () =>
+    screen.getByRole('textbox', { name: /cases\.create\.quantity/ });
+
 describe('asking for a return or an exchange', () => {
     const fetchMock = vi.fn();
 
@@ -133,13 +143,24 @@ describe('asking for a return or an exchange', () => {
     it('offers only what can still come back, up to the quantity the server allows', () => {
         render(<CreateCase {...base} />);
 
-        const quantity = screen.getByRole('spinbutton');
+        const submit = () =>
+            screen.getByRole('button', { name: 'cases.create.submit.return' });
 
-        expect(quantity).toHaveAttribute('max', '3');
+        // Nothing chosen yet: nothing to send.
+        expect(submit()).toBeDisabled();
         expect(screen.getByText('cases.create.up_to')).toBeVisible();
-        expect(
-            screen.getByRole('button', { name: 'cases.create.submit.return' }),
-        ).toBeDisabled();
+
+        // A − / + quantity that never goes past what can still come back.
+        const increase = screen.getByRole('button', {
+            name: 'common.increase',
+        });
+
+        for (let press = 0; press < 5; press++) {
+            fireEvent.click(increase);
+        }
+
+        expect(quantityBox()).toHaveValue('3');
+        expect(submit()).toBeEnabled();
     });
 
     it('asks for the reason and an explicit confirmation, and sends one key for a double submit', () => {
@@ -200,8 +221,9 @@ describe('asking for a return or an exchange', () => {
             screen.queryByText('cases.create.refund_after_inspection'),
         ).toBeNull();
 
-        await user.clear(screen.getByRole('spinbutton'));
-        await user.type(screen.getByRole('spinbutton'), '2');
+        await user.clear(quantityBox());
+        await user.type(quantityBox(), '2');
+        await user.tab();
 
         // The server's own figures arrive; the browser adds nothing up.
         const aside = screen.getByRole('complementary', {
@@ -223,24 +245,52 @@ describe('asking for a return or an exchange', () => {
         expect(sentBody(init)).not.toMatch(/charge|amount|total/);
     });
 
-    it('lets an exchange be for another product, never the same one offered twice', async () => {
+    it('picks another product for an exchange from the storefront, as the order editor does', async () => {
         const user = userEvent.setup();
-        render(<CreateCase {...base} />);
+        const estimate = fetchMock.getMockImplementation()!;
+        fetchMock.mockImplementation(async (url: string, init: RequestInit) =>
+            String(url).includes('/products')
+                ? new Response(
+                      JSON.stringify({
+                          data: [
+                              {
+                                  sku: 'FW-2000-WHT-L',
+                                  label: 'White panjabi',
+                                  price: money('1450.00'),
+                                  image: null,
+                                  stock: 5,
+                              },
+                          ],
+                      }),
+                      { status: 200 },
+                  )
+                : estimate(url, init),
+        );
+        const { container } = render(<CreateCase {...base} />);
 
         await user.click(
             screen.getByRole('radio', { name: /cases\.kinds\.exchange/ }),
         );
-        await user.clear(screen.getByRole('spinbutton'));
-        await user.type(screen.getByRole('spinbutton'), '1');
+        await user.clear(quantityBox());
+        await user.type(quantityBox(), '1');
+        await user.tab();
 
-        const replacement = await screen.findByRole('combobox', {
-            name: /cases\.create\.replacement/,
+        // Searched from the storefront's own products, with price and stock.
+        fireEvent.focus(
+            await screen.findByRole('combobox', {
+                name: /cases\.create\.replacement/,
+            }),
+        );
+        const option = await screen.findByRole('option', {
+            name: /White panjabi/,
         });
-        const options = within(replacement)
-            .getAllByRole('option')
-            .map((option) => option.textContent);
+        fireEvent.mouseDown(option);
 
-        expect(options).toEqual(['cases.create.same_product', 'White panjabi']);
+        expect(
+            container.querySelector<HTMLInputElement>(
+                'input[name="replacements[FW-1043-NVY-M]"]',
+            )?.value,
+        ).toBe('FW-2000-WHT-L');
     });
 
     it('shows why an estimate could not be worked out, and keeps the last one', async () => {
@@ -253,8 +303,9 @@ describe('asking for a return or an exchange', () => {
         );
         render(<CreateCase {...base} />);
 
-        await user.clear(screen.getByRole('spinbutton'));
-        await user.type(screen.getByRole('spinbutton'), '2');
+        await user.clear(quantityBox());
+        await user.type(quantityBox(), '2');
+        await user.tab();
 
         expect(await screen.findByText('Too many units.')).toBeVisible();
     });

@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react';
 import MoneyAmount from '@/components/money-amount';
 import SectionCard from '@/components/section-card';
 import StatusPill from '@/components/status-pill';
@@ -167,8 +168,11 @@ export type PendingStorefrontProfit = {
  */
 export function StorefrontProfitCard({
     profit,
+    actions,
 }: {
     profit: StorefrontProfitSummary | null | undefined;
+    /** Shown in the card's header, such as staff's link to the profit's own page. */
+    actions?: ReactNode;
 }) {
     const { t, locale } = useTranslation();
 
@@ -179,7 +183,7 @@ export function StorefrontProfitCard({
     const when = (value: string) => new Date(value).toLocaleString(locale);
 
     return (
-        <SectionCard title={t('storefront_profit.title')}>
+        <SectionCard title={t('storefront_profit.title')} actions={actions}>
             <div className="space-y-3 text-sm">
                 <div className="flex flex-wrap items-center justify-between gap-2">
                     <StatusPill

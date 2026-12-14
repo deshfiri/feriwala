@@ -1,5 +1,5 @@
 import { Link, useForm, useHttp } from '@inertiajs/react';
-import { Lock, Pencil } from 'lucide-react';
+import { Eye, Lock, Pencil } from 'lucide-react';
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import FormField from '@/components/forms/form-field';
 import SubmitButton from '@/components/forms/submit-button';
@@ -68,15 +68,19 @@ export default function AdminStorefrontProfitPanel({
 
     return (
         <div className="space-y-3">
-            <StorefrontProfitCard profit={data.summary} />
-
-            {data.id && (
-                <Button asChild variant="outline" size="sm">
-                    <Link href={showProfit(data.id)}>
-                        {t('storefront_profit.actions.view')}
-                    </Link>
-                </Button>
-            )}
+            <StorefrontProfitCard
+                profit={data.summary}
+                actions={
+                    data.id ? (
+                        <Button asChild variant="outline" size="sm">
+                            <Link href={showProfit(data.id)}>
+                                <Eye className="size-4" aria-hidden="true" />
+                                {t('storefront_profit.actions.view')}
+                            </Link>
+                        </Button>
+                    ) : undefined
+                }
+            />
 
             {data.cod && (
                 <CodCollectedBox
@@ -125,29 +129,31 @@ function CodCollectedBox({
                         {t('storefront_profit.cod.not_yet')}
                     </p>
                 ) : (
-                    <div className="space-y-1.5">
-                        <div className="flex flex-wrap items-baseline gap-x-2 gap-y-1">
-                            <span className="text-foreground text-lg font-semibold tabular-nums">
-                                <MoneyAmount
-                                    amount={cod.collected}
-                                    direction="neutral"
-                                />
-                            </span>
-                            <span className="text-muted-foreground text-xs">
-                                {t('storefront_profit.cod.of_total', {
-                                    total: total.formatted,
-                                })}
-                            </span>
-                            {cod.short_by && (
-                                <StatusPill
-                                    tone="warning"
-                                    label={t('storefront_profit.cod.short_by', {
-                                        amount: cod.short_by.formatted,
-                                    })}
-                                />
-                            )}
+                    // Laid out as the Storefront profit card is: a tag and the
+                    // figure on one line, the words under it.
+                    <div className="space-y-3 text-sm">
+                        <div className="flex flex-wrap items-center justify-between gap-2">
+                            <StatusPill
+                                tone={cod.short_by ? 'warning' : 'success'}
+                                label={
+                                    cod.short_by
+                                        ? t('storefront_profit.cod.short_by', {
+                                              amount: cod.short_by.formatted,
+                                          })
+                                        : t('storefront_profit.cod.full')
+                                }
+                            />
+                            <MoneyAmount
+                                amount={cod.collected}
+                                direction="neutral"
+                                className="text-base font-semibold"
+                            />
                         </div>
-                        <p className="text-muted-foreground text-xs">
+                        <p className="text-muted-foreground">
+                            {t('storefront_profit.cod.order_total', {
+                                total: total.formatted,
+                            })}
+                            {' · '}
                             {cod.confirmed_by
                                 ? t('storefront_profit.cod.confirmed_by', {
                                       name: cod.confirmed_by,
@@ -155,14 +161,14 @@ function CodCollectedBox({
                                 : t('storefront_profit.cod.assumed')}
                         </p>
                         {cod.reason && (
-                            <p className="text-muted-foreground text-xs">
+                            <p className="text-muted-foreground">
                                 {t('storefront_profit.cod.reason', {
                                     reason: cod.reason,
                                 })}
                             </p>
                         )}
                         {cod.locked_reason && (
-                            <p className="text-muted-foreground flex items-start gap-1.5 text-xs">
+                            <p className="text-muted-foreground flex items-start gap-1.5 border-t pt-3">
                                 <Lock
                                     className="mt-0.5 size-3.5 shrink-0"
                                     aria-hidden="true"

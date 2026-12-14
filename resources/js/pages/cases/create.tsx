@@ -4,6 +4,7 @@ import { useEffect, useMemo, useState } from 'react';
 import EvidenceDraftUploader from '@/components/cases/evidence-draft-uploader';
 import ChoiceGroup from '@/components/forms/choice-group';
 import FormField from '@/components/forms/form-field';
+import QuantityStepper from '@/components/forms/quantity-stepper';
 import NativeSelect from '@/components/forms/native-select';
 import Textarea from '@/components/forms/textarea';
 import InputError from '@/components/input-error';
@@ -11,9 +12,11 @@ import MoneyAmount from '@/components/money-amount';
 import Notice from '@/components/notice';
 import PageContainer from '@/components/page-container';
 import PageHeader from '@/components/page-header';
+import ProductSearchSelect, {
+    ProductThumb,
+} from '@/components/product-search-select';
 import SectionCard from '@/components/section-card';
 import { Button } from '@/components/ui/button';
-import { Input } from '@/components/ui/input';
 import { Spinner } from '@/components/ui/spinner';
 import { useTranslation } from '@/hooks/use-translation';
 import { isZero } from '@/lib/money';
@@ -34,6 +37,8 @@ type Props = {
     eligibility: Eligibility;
     reasons: { value: string; label: string }[];
     replacements: { sku: string; label: string }[];
+    /** Where "Replace with" searches the storefront's products. */
+    replacement_search: string;
     estimate: EstimatePreview;
     drafts: EvidenceFile[];
     evidence_limits: {
@@ -67,7 +72,7 @@ export default function CreateCase({
     order,
     eligibility,
     reasons,
-    replacements,
+    replacement_search,
     estimate: initialEstimate,
     drafts,
     evidence_limits,
@@ -79,6 +84,8 @@ export default function CreateCase({
     const [type, setType] = useState<'return' | 'exchange'>('return');
     const [lines, setLines] = useState<Record<string, string>>({});
     const [swaps, setSwaps] = useState<Record<string, string>>({});
+    // The chosen replacement's name, to show in the picker once chosen.
+    const [swapLabels, setSwapLabels] = useState<Record<string, string>>({});
     const [estimate, setEstimate] = useState<EstimatePreview>(initialEstimate);
     const [estimating, setEstimating] = useState(false);
     const [estimateError, setEstimateError] = useState<string | null>(null);
@@ -348,7 +355,17 @@ export default function CreateCase({
                                                         key={line.id}
                                                         className="space-y-3 px-5 py-4"
                                                     >
-                                                        <div className="flex flex-wrap items-start justify-between gap-4">
+                                                        <div className="flex flex-wrap items-center gap-4">
+                                                            <ProductThumb
+                                                                src={
+                                                                    line.image ??
+                                                                    null
+                                                                }
+                                                                label={
+                                                                    line.name
+                                                                }
+                                                                className="size-14 shrink-0 rounded-lg"
+                                                            />
                                                             <div className="min-w-0 flex-1">
                                                                 <p className="leading-6 font-medium">
                                                                     {line.name}
@@ -359,65 +376,62 @@ export default function CreateCase({
                                                                         ? ` · ${line.variant}`
                                                                         : ''}
                                                                 </p>
+                                                                <p className="text-muted-foreground text-xs">
+                                                                    {t(
+                                                                        'cases.create.up_to',
+                                                                        {
+                                                                            count: String(
+                                                                                line.returnable,
+                                                                            ),
+                                                                        },
+                                                                    )}
+                                                                </p>
                                                             </div>
-                                                            <FormField
-                                                                label={t(
-                                                                    'cases.create.quantity',
-                                                                )}
-                                                                hint={t(
-                                                                    'cases.create.up_to',
-                                                                    {
-                                                                        count: String(
-                                                                            line.returnable,
-                                                                        ),
-                                                                    },
-                                                                )}
-                                                                error={
-                                                                    errors[
-                                                                        `lines.${line.sku}`
-                                                                    ]
-                                                                }
-                                                                className="w-48"
-                                                            >
-                                                                {(field) => (
-                                                                    <Input
-                                                                        {...field}
-                                                                        type="number"
-                                                                        inputMode="numeric"
-                                                                        min={0}
-                                                                        max={
-                                                                            line.returnable
-                                                                        }
-                                                                        name={`lines[${line.sku}]`}
-                                                                        value={
-                                                                            lines[
-                                                                                line
-                                                                                    .sku
-                                                                            ] ??
-                                                                            '0'
-                                                                        }
-                                                                        onChange={(
-                                                                            event,
-                                                                        ) =>
-                                                                            setLines(
-                                                                                (
-                                                                                    all,
-                                                                                ) => ({
-                                                                                    ...all,
-                                                                                    [line.sku]:
-                                                                                        event
-                                                                                            .target
-                                                                                            .value,
-                                                                                }),
-                                                                            )
-                                                                        }
-                                                                        disabled={
-                                                                            line.returnable ===
-                                                                            0
-                                                                        }
-                                                                    />
-                                                                )}
-                                                            </FormField>
+                                                            <div className="space-y-1">
+                                                                <QuantityStepper
+                                                                    name={`lines[${line.sku}]`}
+                                                                    label={`${t('cases.create.quantity')}: ${line.name}`}
+                                                                    // The current quantity, so going back to 0 counts as a change too.
+                                                                    defaultValue={
+                                                                        quantity
+                                                                    }
+                                                                    min={0}
+                                                                    max={
+                                                                        line.returnable
+                                                                    }
+                                                                    disabled={
+                                                                        line.returnable ===
+                                                                        0
+                                                                    }
+                                                                    invalid={Boolean(
+                                                                        errors[
+                                                                            `lines.${line.sku}`
+                                                                        ],
+                                                                    )}
+                                                                    onCommit={(
+                                                                        next,
+                                                                    ) =>
+                                                                        setLines(
+                                                                            (
+                                                                                all,
+                                                                            ) => ({
+                                                                                ...all,
+                                                                                [line.sku]:
+                                                                                    String(
+                                                                                        next,
+                                                                                    ),
+                                                                            }),
+                                                                        )
+                                                                    }
+                                                                />
+                                                                <InputError
+                                                                    message={
+                                                                        errors[
+                                                                            `lines.${line.sku}`
+                                                                        ]
+                                                                    }
+                                                                />
+                                                            </div>
                                                         </div>
 
                                                         {type === 'exchange' &&
@@ -430,67 +444,84 @@ export default function CreateCase({
                                                                         'cases.create.replacement_help',
                                                                     )}
                                                                 >
-                                                                    {(
-                                                                        field,
-                                                                    ) => (
-                                                                        <NativeSelect
-                                                                            {...field}
-                                                                            name={`replacements[${line.sku}]`}
-                                                                            value={
-                                                                                swaps[
-                                                                                    line
-                                                                                        .sku
-                                                                                ] ??
-                                                                                ''
-                                                                            }
-                                                                            onChange={(
-                                                                                event,
-                                                                            ) =>
-                                                                                setSwaps(
-                                                                                    (
-                                                                                        all,
-                                                                                    ) => ({
-                                                                                        ...all,
-                                                                                        [line.sku]:
-                                                                                            event
-                                                                                                .target
-                                                                                                .value,
-                                                                                    }),
-                                                                                )
-                                                                            }
-                                                                        >
-                                                                            <option value="">
-                                                                                {t(
-                                                                                    'cases.create.same_product',
-                                                                                )}
-                                                                            </option>
-                                                                            {replacements
-                                                                                .filter(
-                                                                                    (
-                                                                                        option,
-                                                                                    ) =>
-                                                                                        option.sku !==
-                                                                                        line.sku,
-                                                                                )
-                                                                                .map(
-                                                                                    (
-                                                                                        option,
-                                                                                    ) => (
-                                                                                        <option
-                                                                                            key={
-                                                                                                option.sku
-                                                                                            }
-                                                                                            value={
-                                                                                                option.sku
-                                                                                            }
-                                                                                        >
-                                                                                            {
-                                                                                                option.label
-                                                                                            }
-                                                                                        </option>
-                                                                                    ),
-                                                                                )}
-                                                                        </NativeSelect>
+                                                                    {() => (
+                                                                        <>
+                                                                            {/* What the form sends; empty sends the same product again. */}
+                                                                            <input
+                                                                                type="hidden"
+                                                                                name={`replacements[${line.sku}]`}
+                                                                                value={
+                                                                                    swaps[
+                                                                                        line
+                                                                                            .sku
+                                                                                    ] ??
+                                                                                    ''
+                                                                                }
+                                                                            />
+                                                                            <ProductSearchSelect
+                                                                                inline
+                                                                                value={
+                                                                                    swaps[
+                                                                                        line
+                                                                                            .sku
+                                                                                    ] ??
+                                                                                    ''
+                                                                                }
+                                                                                selectedLabel={
+                                                                                    swapLabels[
+                                                                                        line
+                                                                                            .sku
+                                                                                    ] ??
+                                                                                    null
+                                                                                }
+                                                                                onSelect={(
+                                                                                    option,
+                                                                                ) => {
+                                                                                    setSwaps(
+                                                                                        (
+                                                                                            all,
+                                                                                        ) => ({
+                                                                                            ...all,
+                                                                                            [line.sku]:
+                                                                                                option.sku,
+                                                                                        }),
+                                                                                    );
+                                                                                    setSwapLabels(
+                                                                                        (
+                                                                                            all,
+                                                                                        ) => ({
+                                                                                            ...all,
+                                                                                            [line.sku]:
+                                                                                                option.label,
+                                                                                        }),
+                                                                                    );
+                                                                                }}
+                                                                                onClear={() =>
+                                                                                    setSwaps(
+                                                                                        (
+                                                                                            all,
+                                                                                        ) => {
+                                                                                            const next =
+                                                                                                {
+                                                                                                    ...all,
+                                                                                                };
+                                                                                            delete next[
+                                                                                                line
+                                                                                                    .sku
+                                                                                            ];
+
+                                                                                            return next;
+                                                                                        },
+                                                                                    )
+                                                                                }
+                                                                                searchUrl={(
+                                                                                    term,
+                                                                                ) =>
+                                                                                    `${replacement_search}?search=${encodeURIComponent(term)}`
+                                                                                }
+                                                                                ariaLabel={`${t('cases.create.replacement')}: ${line.name}`}
+                                                                            />
+                                                                        </>
                                                                     )}
                                                                 </FormField>
                                                             )}
