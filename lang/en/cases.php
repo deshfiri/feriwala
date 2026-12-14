@@ -284,6 +284,8 @@ return [
             ],
             'failed' => 'Could not be posted yet; it is tried again automatically',
             'credited' => 'Credited to the Partner\'s wallet',
+            'taken_back' => 'The replacement came back, like a normal return: taken back from the Partner for those units.',
+            'given_back' => 'The replacement came back: the charge on the Partner was given back.',
             'charged' => 'Deducted from the Partner\'s wallet',
             'owed' => 'Owed: the wallet could not cover it. It is taken when the wallet can',
             'owed_collected' => 'Owed at first; since taken from the Partner\'s wallet',
@@ -310,6 +312,8 @@ return [
         'max_value_note' => 'What the item was worth when it was sold, at most.',
         'rows' => [
             'exchange_partner_share' => 'Partner\'s share of the price difference',
+            'exchange_share_taken_back' => 'Exchange share taken back',
+            'exchange_share_given_back' => 'Exchange charge given back',
             'exchange_banij_part' => 'Banij\'s part of what the shop collected',
             'exchange_extra_wholesale' => 'Banij\'s extra wholesale cost',
             'exchange_cod_charge' => 'COD fee on the exchange',
@@ -463,6 +467,10 @@ return [
     ],
 
     'exchange_share' => [
+
+        'taken_back_reason' => 'The replacement on exchange :reference came back: the exchange share no longer stands for those units.',
+
+        'given_back_reason' => 'The replacement on exchange :reference came back: the exchange charge no longer stands.',
         'ledger' => 'Share of the price difference on exchange :reference',
         'charge_reason' => 'The price difference on exchange :reference left the Partner owing, once Banij took its charges.',
         'charge_reason_shop' => 'The shop collected the price difference on exchange :reference itself: Banij\'s part of it is owed to Banij.',

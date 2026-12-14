@@ -12,13 +12,16 @@ use App\Domain\Inventory\Models\Warehouse;
 use App\Domain\Inventory\PartnerStock;
 use App\Domain\Inventory\StockLedger;
 use App\Domain\Order\Data\ReturnedLine;
+use App\Domain\Order\Enums\OrderSource;
 use App\Domain\Order\Exceptions\ReturnRefused;
+use App\Domain\Order\Models\OrderReturn;
 use App\Domain\Order\Models\OrderReturnItem;
 use App\Domain\Supplier\Actions\ReverseSupplierPayable;
 use App\Domain\Supplier\Models\SupplierOfferStock;
 use App\Domain\Supplier\SupplierStockLedger;
 use App\Models\User;
 use Carbon\CarbonImmutable;
+use Illuminate\Support\Facades\DB;
 
 /**
  * Put the units of one returned line where the person who judged them said
@@ -87,6 +90,20 @@ class RestoreReturnedStock
         // units still count as sold — worked out again, and taken back if
         // already credited, once this commits.
         $this->storefrontProfit->syncAfterCommit($orderItem->order);
+
+        // A replacement that came back is like a normal return (decided 2026-12-14): the
+        // original sale is worked out again — those units are undone — and the
+        // exchange's share is taken back for them, once this commits.
+        $cameBack = $orderItem->order;
+
+        if ($cameBack->source === OrderSource::Exchange && $cameBack->exchange_return_id !== null) {
+            $exchange = OrderReturn::query()->find($cameBack->exchange_return_id);
+
+            if ($exchange !== null) {
+                $this->storefrontProfit->syncAfterCommit($exchange->order);
+                DB::afterCommit(fn () => app(SettleExchangeShare::class)->replacementCameBack($exchange->id));
+            }
+        }
 
         if ($orderItem->stockReservation?->isPartnerSourced() === true) {
             $item->forceFill([

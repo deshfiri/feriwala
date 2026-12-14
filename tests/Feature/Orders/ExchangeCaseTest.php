@@ -27,6 +27,7 @@ use App\Domain\Courier\Models\Shipment;
 use App\Domain\Inventory\Actions\ReceivePartnerPurchase;
 use App\Domain\Inventory\Enums\PartnerStockMovementType;
 use App\Domain\Inventory\Enums\StockBucket;
+use App\Domain\Inventory\Enums\StockReservationStatus;
 use App\Domain\Inventory\Models\Warehouse;
 use App\Domain\Inventory\PartnerStock;
 use App\Domain\Inventory\StockReservations;
@@ -91,7 +92,9 @@ use App\Domain\Order\ExchangePayments;
 use App\Domain\Order\Models\Order;
 use App\Domain\Order\Models\OrderReturn;
 use App\Domain\Order\Models\PartnerStorefrontProfitLine;
+use App\Domain\Order\Models\PartnerStorefrontProfitReversal;
 use App\Domain\Order\Models\ReturnCharge;
+use App\Domain\Order\Queries\ExchangeProfitReview;
 use App\Domain\Package\Enums\PackageFeature;
 use App\Domain\Settings\Enums\SettingType;
 use App\Domain\Settings\SettingsRepository;
@@ -1472,6 +1475,164 @@ describe('the original sale, on an exchange (D35, amended 2027-01-16)', function
             ->and(exMoneyRows($case)->has('exchange_partner_share'))->toBeFalse()
             ->and($wallet->refresh()->total->toDecimal())->toBe('0.00')
             ->and($case->charges()->where('kind', ReturnChargeKind::ExchangeShare->value)->exists())->toBeFalse();
+    });
+});
+
+/** The customer sends the replacement back on a plain return of `$quantity` units, received and approved. */
+function exSendReplacementBack(Order $replacement, int $quantity): OrderReturn
+{
+    // Dispatched and delivered from stock, as fulfilment and the courier would record it.
+    foreach ($replacement->refresh()->items()->with('stockReservation')->get() as $sent) {
+        if ($sent->stockReservation?->status === StockReservationStatus::Active) {
+            app(StockReservations::class)->commit($sent->stockReservation);
+        }
+    }
+
+    app(MarkPartnerStockSold::class)->handle($replacement->refresh());
+
+    // The replacement's own order moved on to Delivered, as fulfilment would.
+    foreach ([
+        OrderStatus::ReadyForFulfillment, OrderStatus::Picking, OrderStatus::Packing,
+        OrderStatus::ReadyForPickup, OrderStatus::CourierAssigned, OrderStatus::Shipped, OrderStatus::Delivered,
+    ] as $status) {
+        if ($replacement->refresh()->canTransitionTo($status)) {
+            $replacement->moveTo($status, new StatusChange(reason: 'Moved by the test.'), OrderStatusChangeSource::System);
+        }
+    }
+
+    $line = $replacement->refresh()->items()->sole();
+    [$return] = app(RequestOrderReturn::class)->handle($replacement, new ReturnSubmission(
+        reason: ReturnReason::NotAsDescribed,
+        lines: [['sku' => $line->sku, 'quantity' => $quantity]],
+        customerNote: 'Not as described either.',
+        caseType: ReturnCaseType::Return,
+    ), OrderStatusChangeSource::Account);
+
+    return exAdvance($return, ReturnStatus::InspectionApproved);
+}
+
+describe('the review of exchanges settled before the sale stood (decided 2026-12-14)', function () {
+    it('lists what an exchange wrongly took back, changes nothing, and is for staff who see orders', function () {
+        websiteTestWallet($this->account, '0.00');
+        $order = exDeliveredOrder();
+        exDeliverOriginal($order);
+
+        $profit = app(SettleStorefrontProfit::class)->sync($order->refresh());
+        $this->travelTo(now()->addHours(25));
+        app(ReleaseDueStorefrontProfits::class)->handle(CarbonImmutable::now());
+
+        $exchange = exAsk($order);
+        exAdvance($exchange, ReturnStatus::InspectionApproved);
+
+        // What the old rule did: the two swapped units' profit was taken back.
+        PartnerStorefrontProfitReversal::create([
+            'partner_storefront_profit_id' => $profit->id,
+            'currency_code' => 'BDT',
+            'amount' => Money::fromDecimal('100.00', Currency::BDT),
+            'status' => PartnerStorefrontProfitReversal::STATUS_OWED,
+            'cause' => 'return',
+            'idempotency_key' => 'partner-storefront-profit-reversal:'.$order->public_id.':old-rule',
+            'reason' => 'Units of this order came back after its profit was credited.',
+        ]);
+
+        $before = PartnerStorefrontProfitReversal::query()->count();
+        $rows = app(ExchangeProfitReview::class)->rows();
+
+        expect($rows)->toHaveCount(1)
+            ->and($rows[0]['order']['reference'])->toBe($order->reference)
+            ->and($rows[0]['exchanges'])->toBe([$exchange->exchange_number])
+            ->and($rows[0]['taken_back']['amount'])->toBe('100.00')
+            ->and($rows[0]['give_back']['amount'])->toBe('100.00')
+            // Read-only: nothing written.
+            ->and(PartnerStorefrontProfitReversal::query()->count())->toBe($before);
+
+        $this->actingAs($this->manager)
+            ->get(route('admin.storefront-profits.exchange-review'))
+            ->assertOk()
+            ->assertInertia(fn (Assert $page) => $page
+                ->component('admin/storefront-profits/exchange-review')
+                ->where('summary.orders', 1)
+                ->where('summary.give_back.amount', '100.00'));
+
+        $this->actingAs($this->account->owner)
+            ->get(route('admin.storefront-profits.exchange-review'))
+            ->assertForbidden();
+    });
+});
+
+describe('a replacement that comes back after its share was credited (decided 2026-12-14)', function () {
+    it('is like a normal return: the share is taken back, and the original sale is undone for those units', function () {
+        $wallet = websiteTestWallet($this->account, '0.00');
+        $order = exDeliveredOrder();
+        exDeliverOriginal($order);
+
+        // The original sale's profit, credited.
+        $settle = app(SettleStorefrontProfit::class);
+        $profit = $settle->sync($order->refresh());
+        $this->travelTo(now()->addHours(25));
+        app(ReleaseDueStorefrontProfits::class)->handle(CarbonImmutable::now());
+        $originalProfit = $wallet->refresh()->total;
+
+        // Two units swapped for a dearer product; its ৳592 share credited 24 hours after delivery.
+        $case = exDearerCase(['order' => $order]);
+        $replacement = exShip($case, cod: '800.00');
+        exHandOver($replacement);
+        app(SettleExchangeShare::class)->releaseDue(now()->addHours(25)->toImmutable());
+
+        expect($case->refresh()->exchange_share_status)->toBe(SettleExchangeShare::CREDITED)
+            ->and($wallet->refresh()->total->toDecimal())->toBe($originalProfit->plus(Money::fromDecimal('592.00', Currency::BDT))->toDecimal());
+
+        // Both replacement units come back.
+        exSendReplacementBack($replacement, 2);
+
+        $line = PartnerStorefrontProfitLine::query()->where('order_item_id', $order->items()->sole()->id)->sole();
+        $takenBack = $case->refresh()->charges()->where('kind', ReturnChargeKind::ExchangeShare->value)->sole();
+
+        expect($takenBack->amount->toDecimal())->toBe('592.00')
+            ->and($case->exchange_share_breakdown['taken_back'])->toBe('592.00')
+            ->and(exMoneyRows($case)['exchange_share_taken_back']['amount']['amount'])->toBe('592.00')
+            // The original sale is undone for the two units: their profit is taken back as for a return.
+            ->and($line->refresh()->returned_quantity)->toBe(2)
+            ->and($profit->refresh()->reversals()->count())->toBe(1)
+            ->and($wallet->refresh()->total->lessThan($originalProfit))->toBeTrue();
+
+        // Once: nothing more is taken when it is looked at again.
+        app(SettleExchangeShare::class)->replacementCameBack($case->id);
+
+        expect($case->refresh()->charges()->where('kind', ReturnChargeKind::ExchangeShare->value)->count())->toBe(1);
+    });
+
+    it('takes back only what the units that came back earned', function () {
+        websiteTestWallet($this->account, '0.00');
+        $case = exDearerCase();
+        $replacement = exShip($case, cod: '800.00');
+        exHandOver($replacement);
+        app(SettleExchangeShare::class)->releaseDue(now()->addHours(25)->toImmutable());
+
+        exSendReplacementBack($replacement, 1);
+
+        // One of two back: ৳592 credited, ৳296 still stands for the unit kept.
+        $takenBack = $case->refresh()->charges()->where('kind', ReturnChargeKind::ExchangeShare->value)->sole();
+
+        expect($takenBack->amount->toDecimal())->toBe('296.00')
+            ->and($case->exchange_share_breakdown['taken_back'])->toBe('296.00');
+    });
+
+    it('gives a share that was charged back once every replacement unit is back', function () {
+        $wallet = websiteTestWallet($this->account, '1000.00');
+        // Banij pays ৳1,500 more at wholesale than the ৳800 more the customer paid: a ৳700-odd charge.
+        $case = exDearerCase(wholesale: '2350.00');
+        $replacement = exShip($case, cod: '800.00');
+        exHandOver($replacement);
+        app(SettleExchangeShare::class)->releaseDue(now()->addHours(25)->toImmutable());
+
+        expect($case->refresh()->exchange_share_status)->toBe(SettleExchangeShare::CHARGED);
+        $afterCharge = $wallet->refresh()->total;
+
+        exSendReplacementBack($replacement, 2);
+
+        expect($case->refresh()->exchange_share_breakdown['given_back'] ?? null)->not->toBeNull()
+            ->and($wallet->refresh()->total->greaterThan($afterCharge))->toBeTrue();
     });
 });
 
