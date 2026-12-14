@@ -2,8 +2,10 @@
 
 namespace App\Domain\Cases\Queries;
 
+use App\Domain\Order\CodFeeRate;
 use App\Domain\Order\Data\ExchangeSplit;
 use App\Domain\Order\Enums\ExchangeDeliveryBearer;
+use App\Domain\Order\Enums\ExchangePaymentMethod;
 use App\Domain\Order\Enums\ReturnCaseType;
 use App\Domain\Order\Exceptions\ReturnRefused;
 use App\Domain\Order\Models\Order;
@@ -12,6 +14,7 @@ use App\Domain\Order\Queries\PriceExchange;
 use App\Domain\Order\Queries\ReturnChargeCalculator;
 use App\Domain\Order\Queries\ReturnEligibility;
 use App\Domain\Website\Models\Website;
+use App\Support\Money\Money;
 
 /**
  * What a return or an exchange would cost, before the Partner asks for it (D35).
@@ -33,6 +36,7 @@ class CaseEstimate
         protected ReturnChargeCalculator $charges,
         protected ReturnEligibility $eligibility,
         protected PriceExchange $pricing,
+        protected CodFeeRate $codFee,
     ) {}
 
     /**
@@ -42,7 +46,7 @@ class CaseEstimate
      *
      * @throws ReturnRefused
      */
-    public function for(Order $order, ReturnCaseType $type, array $quantities, array $replacements = [], ?ExchangeDeliveryBearer $bearer = null): array
+    public function for(Order $order, ReturnCaseType $type, array $quantities, array $replacements = [], ?ExchangeDeliveryBearer $bearer = null, ?ExchangePaymentMethod $payment = null): array
     {
         $order->loadMissing('items');
 
@@ -57,6 +61,9 @@ class CaseEstimate
             // What the customer pays, by cash on delivery or online (D35, amended 2027-01-16).
             'customer_pays' => null,
             'delivery_bearer' => $bearer?->value,
+            // Banij's COD fee on the cash the courier collects for the exchange (D35, amended 2027-01-16).
+            'cod_fee' => null,
+            'cod_fee_percent' => null,
         ];
 
         if ($type !== ReturnCaseType::Exchange || $quantities === []) {
@@ -91,10 +98,27 @@ class CaseEstimate
 
         $split = ExchangeSplit::of($quote, $bearer);
 
+        // Cash on delivery: Banij's COD fee (the rate in Delivery settings) on what the courier
+        // collects, without the tax in it, taken from the Partner's share as on a Storefront sale.
+        $codFee = Money::zero($quote->currency);
+
+        if (($payment ?? ExchangePaymentMethod::Cod) === ExchangePaymentMethod::Cod && $split->customerDue->isPositive()) {
+            $base = $split->customerDue->minus($quote->tax);
+            $estimate['cod_fee_percent'] = $this->codFee->percent();
+            $codFee = $this->codFee->charge($base->isPositive() ? $base : Money::zero($quote->currency), $estimate['cod_fee_percent']);
+            $estimate['cod_fee'] = $codFee->jsonSerialize();
+        }
+
         $estimate['exchange_delivery'] = $quote->delivery->jsonSerialize();
-        // The charges on the case: the return charge, and the delivery unless the customer pays it.
-        $estimate['estimated_total'] = $returnCharge->plus($split->chargedDelivery)->jsonSerialize();
-        $estimate['exchange'] = [...$quote->preview(), 'refund_due' => $split->refundDue->jsonSerialize()];
+        // The charges: the return charge, the delivery unless the customer pays it, and the COD fee.
+        $estimate['estimated_total'] = $returnCharge->plus($split->chargedDelivery)->plus($codFee)->jsonSerialize();
+        $estimate['exchange'] = [
+            ...$quote->preview(),
+            // The cheaper replacement's difference as priced, and what is left of it for the customer
+            // once a delivery they pay is taken off.
+            'price_refund' => $quote->refundDue->jsonSerialize(),
+            'refund_due' => $split->refundDue->jsonSerialize(),
+        ];
         $estimate['customer_pays'] = $split->customerDue->jsonSerialize();
 
         return $estimate;

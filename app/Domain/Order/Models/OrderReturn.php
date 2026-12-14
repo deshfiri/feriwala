@@ -13,6 +13,7 @@ use App\Domain\Cases\Models\CaseEvidence;
 use App\Domain\Notification\Actions\AnnounceCaseEvent;
 use App\Domain\Order\Enums\ExchangeDeliveryBearer;
 use App\Domain\Order\Enums\ExchangePaymentMethod;
+use App\Domain\Order\Enums\OrderStatus;
 use App\Domain\Order\Enums\OrderStatusChangeSource;
 use App\Domain\Order\Enums\ReturnCaseType;
 use App\Domain\Order\Enums\ReturnInitiator;
@@ -26,6 +27,7 @@ use App\Support\References\ReferencePrefix;
 use App\Support\StateMachine\TransitionableState;
 use App\Support\StatusHistory\StatusChange;
 use Carbon\CarbonImmutable;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -84,6 +86,14 @@ use RuntimeException;
  * @property ExchangePaymentMethod|null $exchange_payment_method how the customer pays what they owe for the exchange
  * @property ExchangeDeliveryBearer|null $exchange_delivery_bearer who pays the replacement's delivery; null keeps the responsible party
  * @property Money|null $exchange_customer_due what the customer pays: the difference, plus the delivery when it is theirs
+ * @property string|null $exchange_collected_by who took what the customer paid: `courier`, `gateway` (Banij's) or `shop` (Banij never had it)
+ * @property Money|null $exchange_partner_share the Partner's share of the price difference, settled like a sale: credited when positive, charged when negative
+ * @property string|null $exchange_share_status where the share stands: holding, review, blocked, failed, none, credited, charged or owed
+ * @property string|null $exchange_share_reason why it is held back or waits for review
+ * @property array<string, mixed>|null $exchange_share_breakdown the whole calculation, frozen with the share
+ * @property CarbonImmutable|null $exchange_share_release_at when the share is posted: 24 hours after the replacement is delivered
+ * @property CarbonImmutable|null $exchange_share_posted_at when it was credited, charged or recorded as owed
+ * @property int|null $exchange_share_wallet_transaction_id
  * @property CarbonImmutable $requested_at
  * @property CarbonImmutable|null $decided_at
  * @property CarbonImmutable|null $received_at
@@ -109,6 +119,19 @@ use RuntimeException;
 class OrderReturn extends Model
 {
     use HasPublicId, HasReference, HasStateMachine, RecordsStatusHistory;
+
+    /**
+     * Where a case ends without its goods being taken: refused, withdrawn, or
+     * failed at inspection. An exchange that ends here is called off, and its
+     * replacement with it (D35).
+     *
+     * @var list<string>
+     */
+    public const CALLED_OFF = [
+        ReturnStatus::Rejected->value,
+        ReturnStatus::Cancelled->value,
+        ReturnStatus::InspectionRejected->value,
+    ];
 
     protected $guarded = [];
 
@@ -156,6 +179,10 @@ class OrderReturn extends Model
             'other_adjustments' => MoneyCast::class,
             'exchange_additional_due' => MoneyCast::class,
             'exchange_customer_due' => MoneyCast::class,
+            'exchange_partner_share' => MoneyCast::class,
+            'exchange_share_breakdown' => 'array',
+            'exchange_share_release_at' => 'immutable_datetime',
+            'exchange_share_posted_at' => 'immutable_datetime',
             'exchange_payment_method' => ExchangePaymentMethod::class,
             'exchange_delivery_bearer' => ExchangeDeliveryBearer::class,
             'exchange_refund_due' => MoneyCast::class,
@@ -294,6 +321,38 @@ class OrderReturn extends Model
     public function isExchange(): bool
     {
         return $this->case_type === ReturnCaseType::Exchange;
+    }
+
+    /**
+     * Whether the case ended without its goods being taken ({@see self::CALLED_OFF}):
+     * for an exchange, nothing more is owed for it, and anything already paid
+     * for it is to be given back (D35, amended 2027-01-16).
+     */
+    public function isCalledOff(): bool
+    {
+        return in_array($this->status->value, self::CALLED_OFF, true);
+    }
+
+    /**
+     * Cases whose goods coming back undo the sale they were sold on: a return
+     * that was not refused, withdrawn or failed at inspection. Not an exchange —
+     * the goods were swapped, not refunded, so the original sale stands (D35,
+     * amended 2027-01-16) — unless its replacement was called off.
+     *
+     * @param  Builder<self>  $query
+     * @return Builder<self>
+     */
+    public function scopeUndoesTheSale(Builder $query): Builder
+    {
+        return $query
+            ->whereNotIn('status', [
+                ReturnStatus::Rejected->value,
+                ReturnStatus::Cancelled->value,
+                ReturnStatus::InspectionRejected->value,
+            ])
+            ->where(fn (Builder $kept) => $kept
+                ->where('case_type', '!=', ReturnCaseType::Exchange->value)
+                ->orWhereHas('exchangeOrder', fn (Builder $replacement) => $replacement->where('status', OrderStatus::Cancelled->value)));
     }
 
     /**

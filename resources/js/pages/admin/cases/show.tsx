@@ -6,6 +6,8 @@ import CaseTimeline from '@/components/cases/case-timeline';
 import LinkedRef from '@/components/cases/linked-ref';
 import EvidenceGallery from '@/components/cases/evidence-gallery';
 import FinancialsPanel from '@/components/cases/financials-panel';
+import OrderPaymentCard from '@/components/store-order-form/order-payment-card';
+import ExchangePaymentNotice from '@/components/cases/exchange-payment-notice';
 import FormField from '@/components/forms/form-field';
 import NativeSelect from '@/components/forms/native-select';
 import InputError from '@/components/input-error';
@@ -315,6 +317,23 @@ export default function AdminCase(props: AdminCaseProps) {
                                 audience="staff"
                             />
                         </SectionCard>
+                    )}
+
+                    {tab === 'financials' && props.exchange_payment && (
+                        <OrderPaymentCard
+                            payment={props.exchange_payment}
+                            linkUrl={props.exchange_payment.link_url}
+                            title={t('cases.exchange_payment.title')}
+                            amountLabel={t(
+                                'cases.financials.rows.exchange_customer_pays',
+                            )}
+                            reloadOnly="exchange_payment"
+                            notice={
+                                <ExchangePaymentNotice
+                                    payment={props.exchange_payment}
+                                />
+                            }
+                        />
                     )}
 
                     {tab === 'linked' && (

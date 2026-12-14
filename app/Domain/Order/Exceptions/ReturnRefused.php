@@ -209,6 +209,33 @@ class ReturnRefused extends RuntimeException
         return new self(409, 'exchange_delivery_bearer_locked', (string) __('cases.errors.exchange_delivery_bearer_locked'));
     }
 
+    public static function exchangeNotPayableOnline(): self
+    {
+        return new self(409, 'exchange_not_payable_online', (string) __('cases.errors.exchange_not_payable_online'));
+    }
+
+    /**
+     * The customer's payment for the exchange is with the gateway, waiting for
+     * its answer: nothing that changes what they owe, or opens another payment,
+     * may happen until it comes (D35, amended 2027-01-16).
+     */
+    public static function exchangePaymentInFlight(): self
+    {
+        return new self(409, 'exchange_payment_in_flight', (string) __('cases.errors.exchange_payment_in_flight'));
+    }
+
+    /** Money already arrived for the exchange online: no second payment is opened for it. */
+    public static function exchangeAlreadyPaid(): self
+    {
+        return new self(409, 'exchange_already_paid', (string) __('cases.errors.exchange_already_paid'));
+    }
+
+    /** No Banij gateway can take the payment just now. */
+    public static function exchangeGatewayUnavailable(): self
+    {
+        return new self(422, 'exchange_gateway_unavailable', (string) __('cases.errors.exchange_gateway_unavailable'));
+    }
+
     public static function wrongWorkflow(): self
     {
         return new self(409, 'return_uses_the_earlier_flow', 'This return was placed before the case workflow and is finished the way it started.');

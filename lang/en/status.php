@@ -504,6 +504,7 @@ return [
         'exchange_delivery' => 'Exchange delivery',
         'damage_loss' => 'Damage loss',
         'damage_delivery' => 'Damaged-item delivery',
+        'exchange_share' => 'Exchange price difference',
     ],
 
     'delivery_outcome' => [

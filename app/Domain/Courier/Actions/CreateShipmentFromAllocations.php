@@ -93,16 +93,19 @@ class CreateShipmentFromAllocations
 
             // An exchange's replacement collects what its customer owes (D35,
             // amended 2027-01-16): by cash on delivery, the case's figure unless
-            // staff entered another; paid online, nothing at the door.
+            // staff entered another, while it is still owed; paid online, or
+            // already collected by the shop, nothing at the door — the customer
+            // never pays twice.
             if ($locked->source === OrderSource::Exchange && $locked->exchange_return_id !== null) {
                 /** @var OrderReturn|null $case */
                 $case = OrderReturn::query()->find($locked->exchange_return_id);
+                $paidAlready = $case !== null && $case->exchange_difference_state === 'collected' && $case->exchange_collected_by !== 'courier';
 
-                if ($case?->exchange_payment_method === ExchangePaymentMethod::Online) {
+                if ($case?->exchange_payment_method === ExchangePaymentMethod::Online || $paidAlready) {
                     if ($codAmount?->isPositive() === true) {
                         throw CourierBookingRefused::because('prepaid_no_cod');
                     }
-                } elseif ($codAmount === null && $case?->exchange_customer_due !== null) {
+                } elseif ($codAmount === null && $case !== null && $case->exchange_difference_state === 'collection_pending') {
                     $codAmount = $case->exchange_customer_due;
                 }
             }

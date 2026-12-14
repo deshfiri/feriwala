@@ -14,9 +14,11 @@ use App\Support\Money\Money;
 use Illuminate\Support\Facades\Http;
 
 /*
- * Every payment purpose §26.3 names, wired (P2-33).
+ * Every payment purpose §26.3 names, wired (P2-33), and the one the platform
+ * added since: what a customer pays online for an exchange (D35, amended
+ * 2027-01-16).
  *
- * Twelve purposes, and the platform is being built in phases — so for a while
+ * Thirteen purposes, and the platform is being built in phases — so for a while
  * some are real purposes with nothing on the other side yet. What matters is
  * that each one is answered explicitly: a purpose that fell silently into
  * "nothing" would be money arriving for something nobody wired up, which is the
@@ -65,8 +67,9 @@ function settlePurpose(Payment $payment): void
     app(SettlePayment::class)->handle($payment, 'val-'.$payment->id);
 }
 
-it('names all twelve purposes §26.3 lists', function () {
-    expect(PaymentPurpose::cases())->toHaveCount(12);
+it('names all twelve purposes §26.3 lists, and the exchange payment', function () {
+    expect(PaymentPurpose::cases())->toHaveCount(13)
+        ->and(PaymentPurpose::cases())->toContain(PaymentPurpose::ExchangeDifference);
 });
 
 it('says which purposes have a module behind them and which do not', function () {
@@ -89,18 +92,36 @@ it('says which purposes have a module behind them and which do not', function ()
         PaymentPurpose::WebsiteOrder,
         PaymentPurpose::WalletDeposit,
         PaymentPurpose::WalletTopUp,
+        // Settling it marks the exchange paid and lets its replacement go (D35).
+        PaymentPurpose::ExchangeDifference,
     ]);
 });
 
-it('issues the invoice when the payment is recorded for everything but a wholesale order', function () {
+it('issues the invoice when the payment is recorded for everything but an order, and never for an exchange', function () {
     // A wholesale order's invoice records a sale, so it waits for the order to be paid (P4-11).
     $later = array_values(array_filter(
         PaymentPurpose::cases(),
         fn (PaymentPurpose $purpose) => ! $purpose->issuesInvoiceWhenRecorded(),
     ));
 
-    // An order's invoice is a record of a sale, issued once it is paid (P4-11).
-    expect($later)->toBe([PaymentPurpose::WholesaleOrder, PaymentPurpose::WebsiteOrder]);
+    // An order's invoice is a record of a sale, issued once it is paid (P4-11). An
+    // exchange's payment is no sale: the original sale stands (D35, amended 2027-01-16).
+    expect($later)->toBe([PaymentPurpose::WholesaleOrder, PaymentPurpose::WebsiteOrder, PaymentPurpose::ExchangeDifference]);
+});
+
+it('says whose money it is: a shop\'s customer pays for their order and their exchange, the account for everything else', function () {
+    $customers = array_values(array_filter(
+        PaymentPurpose::cases(),
+        fn (PaymentPurpose $purpose) => ! $purpose->isPaidByAccount(),
+    ));
+
+    expect($customers)->toBe([PaymentPurpose::WebsiteOrder, PaymentPurpose::ExchangeDifference])
+        // Never "the payment this account was in the middle of" on a checkout return.
+        ->and(PaymentPurpose::notAccountCheckouts())->toBe([
+            PaymentPurpose::WholesaleOrder,
+            PaymentPurpose::WebsiteOrder,
+            PaymentPurpose::ExchangeDifference,
+        ]);
 });
 
 it('credits a wallet for exactly two of them', function () {

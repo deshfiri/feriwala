@@ -9,7 +9,6 @@ use App\Domain\Address\Enums\AddressOwnerType;
 use App\Domain\Address\Enums\AddressStatus;
 use App\Domain\Address\Models\SharedAddress;
 use App\Domain\Location\Queries\AreaAddress;
-use App\Domain\Order\Enums\OrderSource;
 use App\Domain\Order\Models\Order;
 use App\Integrations\Payment\Data\PayerAddress;
 
@@ -156,9 +155,10 @@ class ResolvePayerAddress
             }
         }
 
-        // A storefront customer pays for their own order: their address or none.
-        // The Partner's address book is the Partner's, never the customer's.
-        if ($account === null || $order?->source === OrderSource::Website) {
+        // A storefront customer pays for their own order, or exchange: their
+        // address or none. The Partner's address book is the Partner's, never
+        // the customer's.
+        if ($account === null || $order?->isPaidByItsCustomer() === true) {
             return;
         }
 

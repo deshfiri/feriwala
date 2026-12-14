@@ -184,7 +184,8 @@ class CreditSettledPayment
             PaymentPurpose::WebsiteSetup,
             PaymentPurpose::DomainCharge,
             PaymentPurpose::HostingCharge,
-            PaymentPurpose::MaintenanceCharge => null,
+            PaymentPurpose::MaintenanceCharge,
+            PaymentPurpose::ExchangeDifference => null,
         };
     }
 }

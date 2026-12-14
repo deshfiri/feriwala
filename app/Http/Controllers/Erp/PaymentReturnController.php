@@ -323,11 +323,13 @@ class PaymentReturnController extends Controller
          *
          * Never an order's payment. Those return to addresses that
          * name their order, and closing one here would leave the order's stock
-         * held for a payment that no longer exists (P4-9).
+         * held for a payment that no longer exists (P4-9). Nor what a shop's
+         * customer pays for an exchange, which is recorded on the account but
+         * is the customer's (D35, amended 2027-01-16).
          */
         $open = Payment::query()
             ->where('business_account_id', $accountId)
-            ->whereNotIn('purpose', [PaymentPurpose::WholesaleOrder, PaymentPurpose::WebsiteOrder])
+            ->whereNotIn('purpose', PaymentPurpose::notAccountCheckouts())
             ->whereIn('status', PaymentStatus::open())
             ->latest('id')
             ->first();
@@ -345,7 +347,7 @@ class PaymentReturnController extends Controller
          */
         return Payment::query()
             ->where('business_account_id', $accountId)
-            ->whereNotIn('purpose', [PaymentPurpose::WholesaleOrder, PaymentPurpose::WebsiteOrder])
+            ->whereNotIn('purpose', PaymentPurpose::notAccountCheckouts())
             ->latest('id')
             ->first();
     }

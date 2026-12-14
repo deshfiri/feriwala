@@ -3,6 +3,8 @@ import CaseTimeline from '@/components/cases/case-timeline';
 import EvidenceGallery from '@/components/cases/evidence-gallery';
 import ConfirmButton from '@/components/confirm/confirm-button';
 import FinancialsPanel from '@/components/cases/financials-panel';
+import OrderPaymentCard from '@/components/store-order-form/order-payment-card';
+import ExchangePaymentNotice from '@/components/cases/exchange-payment-notice';
 import LinkedRef from '@/components/cases/linked-ref';
 import InputError from '@/components/input-error';
 import LineThumb from '@/components/line-thumb';
@@ -31,6 +33,7 @@ export default function PartnerCase({
     evidence,
     legacy_evidence,
     financials,
+    exchange_payment,
     refund,
     timeline,
 }: PartnerCaseDetail) {
@@ -254,6 +257,24 @@ export default function PartnerCase({
                                 audience="partner"
                             />
                         </SectionCard>
+
+                        {exchange_payment && (
+                            <OrderPaymentCard
+                                payment={exchange_payment}
+                                linkUrl={exchange_payment.link_url}
+                                title={t('cases.exchange_payment.title')}
+                                amountLabel={t(
+                                    'cases.financials.rows.exchange_customer_pays',
+                                )}
+                                reloadOnly="exchange_payment"
+                                notice={
+                                    <ExchangePaymentNotice
+                                        payment={exchange_payment}
+                                        audience="partner"
+                                    />
+                                }
+                            />
+                        )}
 
                         <SectionCard title={t('cases.partner.refund')}>
                             <div className="space-y-1 text-sm">

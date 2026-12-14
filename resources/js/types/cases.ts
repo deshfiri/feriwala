@@ -1,5 +1,6 @@
 import type { StatusTone } from '@/lib/status';
 import type { Money } from '@/lib/money';
+import type { OrderPaymentPanel } from '@/components/store-order-form/order-payment-card';
 
 /**
  * What the server sends for return, exchange and damage screens (D35).
@@ -232,6 +233,25 @@ export type InspectionPanel = {
     };
 };
 
+/** What needs a person about an exchange's online payment, if anything. */
+export type ExchangePaymentNotice = {
+    kind: 'give_back' | 'give_back_extra' | 'short' | 'in_flight';
+    /** To give back, or (short) what arrived. */
+    amount: Money | null;
+    /** Short: what the exchange owes now. */
+    due: Money | null;
+};
+
+/** The order payment card's online shape, with where its link is sent from. */
+export type ExchangePaymentPanel = Extract<
+    OrderPaymentPanel,
+    { method: 'online' }
+> & {
+    link_url: string;
+    give_back: boolean;
+    notice: ExchangePaymentNotice | null;
+};
+
 export type AdminCaseProps = {
     case: AdminCase;
     items: CaseItem[];
@@ -239,6 +259,8 @@ export type AdminCaseProps = {
     legacy_evidence: LegacyEvidence[];
     inspection: InspectionPanel;
     financials: Financials;
+    /** An exchange the customer pays for online: its payment and link (D35). */
+    exchange_payment?: ExchangePaymentPanel | null;
     linked: {
         damages: { reference: string; status_label: string; url: string }[];
     };
@@ -312,6 +334,7 @@ export type PartnerCaseDetail = {
     evidence: EvidenceFile[];
     legacy_evidence: LegacyEvidence[];
     financials: Financials;
+    exchange_payment?: ExchangePaymentPanel | null;
     refund: {
         amount: Money | null;
         state_label: string;
@@ -331,6 +354,9 @@ export type EstimatePreview = {
     customer_pays?: Money | null;
     /** An exchange: who pays the replacement's delivery, as chosen. */
     delivery_bearer?: string | null;
+    /** Cash on delivery: Banij's COD fee on what the courier collects, and its rate. */
+    cod_fee?: Money | null;
+    cod_fee_percent?: string | null;
     exchange: {
         lines: {
             replaces_sku: string;
@@ -342,6 +368,9 @@ export type EstimatePreview = {
             difference: Money;
         }[];
         additional_due: Money;
+        /** The cheaper replacement's difference, as priced. */
+        price_refund: Money;
+        /** What the customer gets back, once a delivery they pay is taken off. */
         refund_due: Money;
         delivery: Money;
     } | null;

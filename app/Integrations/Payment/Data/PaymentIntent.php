@@ -5,7 +5,6 @@ namespace App\Integrations\Payment\Data;
 use App\Domain\Billing\Actions\PreparePaymentAttempt;
 use App\Domain\Billing\Actions\QuoteGatewayCharge;
 use App\Domain\Billing\Models\Payment;
-use App\Domain\Order\Enums\OrderSource;
 use App\Domain\Order\Models\Order;
 use App\Support\Money\Money;
 
@@ -58,10 +57,11 @@ class PaymentIntent
     ): self {
         $user = $payment->businessAccount?->owner;
 
-        // A storefront customer pays for their own order (D12): the gateway is
-        // told who they are, not who runs the shop.
-        $order = Order::query()->where('payment_id', $payment->id)->first();
-        $customer = $order?->source === OrderSource::Website ? $order->customer : null;
+        // A storefront customer pays for their own order (D12), and for what they
+        // owe on an exchange (D35, amended 2027-01-16): the gateway is told who
+        // they are, not who runs the shop.
+        $order = Order::forGatewayPayment($payment);
+        $customer = $order?->isPaidByItsCustomer() === true ? $order->customer : null;
 
         $attempt = app(PreparePaymentAttempt::class)->handle($payment);
 

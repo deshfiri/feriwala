@@ -29,6 +29,11 @@ use Throwable;
  *      may never come. Cancelled, and its stock given back; money that arrives
  *      later is reconciled, never applied to the cancelled order.
  *
+ * And one kind of exchange: **paid online, but still waiting** — what a customer
+ * owed on an exchange arrived and the settlement stopped before the case (D35,
+ * amended 2027-01-16). Looked at again by {@see MarkExchangePaid::catchUp()}, so
+ * its replacement is not held for money Banij already has.
+ *
  * **Every minute**, like the reservation sweep it sits beside, and idempotent: each
  * order is re-read under its payment's settlement lock and its own row lock, so a
  * second pass or a racing callback finds the work done. One order failing is
@@ -39,6 +44,7 @@ class ExpireUnpaidOrders
     public function __construct(
         protected ConfirmOrderPayment $confirm,
         protected CancelUnpaidOrder $cancel,
+        protected MarkExchangePaid $exchanges,
         protected LogManager $log,
     ) {}
 
@@ -86,6 +92,9 @@ class ExpireUnpaidOrders
                 }
             },
         );
+
+        // Exchanges are cases, not orders waiting for payment: caught up beside them.
+        $this->exchanges->catchUp();
 
         return $counts;
     }

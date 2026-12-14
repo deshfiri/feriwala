@@ -10,10 +10,12 @@ use App\Concerns\RecordsStatusHistory;
 use App\Domain\Account\Enums\AccountType;
 use App\Domain\Account\Models\BusinessAccount;
 use App\Domain\Billing\Enums\DeliveryArea;
+use App\Domain\Billing\Enums\PaymentPurpose;
 use App\Domain\Billing\Models\Payment;
 use App\Domain\Courier\Models\Shipment;
 use App\Domain\Notification\Actions\AnnounceCaseEvent;
 use App\Domain\Order\Actions\AnnounceWebsiteOrderStatus;
+use App\Domain\Order\Enums\ExchangePaymentMethod;
 use App\Domain\Order\Enums\IntendedResaleChannel;
 use App\Domain\Order\Enums\OrderCourierStatus;
 use App\Domain\Order\Enums\OrderDeliveryStatus;
@@ -469,6 +471,83 @@ class Order extends Model
     public function hasFreeDelivery(): bool
     {
         return $this->delivery_area !== null && $this->delivery->isZero();
+    }
+
+    /**
+     * The payment a gateway takes for this order: its own, or, for an exchange's
+     * replacement, the newest payment for what its customer owes on the
+     * exchange (D35, amended 2027-01-16). A replacement's own payment column
+     * is never written, so the exchange's payment is found through its case.
+     */
+    public function gatewayPayment(): ?Payment
+    {
+        if ($this->payment_id !== null) {
+            return Payment::query()->find($this->payment_id);
+        }
+
+        if ($this->source !== OrderSource::Exchange || $this->exchange_return_id === null) {
+            return null;
+        }
+
+        return Payment::query()
+            ->where('purpose', PaymentPurpose::ExchangeDifference->value)
+            ->where('payable_type', (new OrderReturn)->getMorphClass())
+            ->where('payable_id', $this->exchange_return_id)
+            ->latest('id')
+            ->first();
+    }
+
+    /**
+     * The order a gateway payment is for: the one that names it, or, for what a
+     * customer pays on an exchange, its replacement (D35, amended 2027-01-16),
+     * whose own payment column is never written.
+     */
+    public static function forGatewayPayment(Payment $payment): ?self
+    {
+        $order = self::query()->where('payment_id', $payment->id)->first();
+
+        if ($order !== null || $payment->purpose !== PaymentPurpose::ExchangeDifference
+            || $payment->payable_type !== (new OrderReturn)->getMorphClass()) {
+            return $order;
+        }
+
+        return self::query()
+            ->where('source', OrderSource::Exchange)
+            ->where('exchange_return_id', $payment->payable_id)
+            ->first();
+    }
+
+    /**
+     * Whether the shop's customer pays this order's gateway payment themselves:
+     * a storefront order, or an exchange's replacement (D12; D35, amended
+     * 2027-01-16). The gateway is told who they are, never who runs the shop.
+     */
+    public function isPaidByItsCustomer(): bool
+    {
+        return $this->source === OrderSource::Website || $this->source === OrderSource::Exchange;
+    }
+
+    /**
+     * Whether the order is waiting for a payment through a gateway: waiting for
+     * its own payment, or, for an exchange's replacement, for what its customer
+     * pays online for an exchange that is still going ahead (D35, amended
+     * 2027-01-16).
+     */
+    public function awaitsPayment(): bool
+    {
+        if ($this->status === OrderStatus::PaymentPending) {
+            return true;
+        }
+
+        return $this->source === OrderSource::Exchange
+            && $this->exchange_return_id !== null
+            && $this->status !== OrderStatus::Cancelled
+            && OrderReturn::query()
+                ->whereKey($this->exchange_return_id)
+                ->where('exchange_payment_method', ExchangePaymentMethod::Online->value)
+                ->where('exchange_difference_state', 'collection_pending')
+                ->whereNotIn('status', OrderReturn::CALLED_OFF)
+                ->exists();
     }
 
     /**

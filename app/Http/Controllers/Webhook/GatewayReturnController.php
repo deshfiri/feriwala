@@ -115,13 +115,17 @@ class GatewayReturnController extends Controller
      *
      * Nothing is settled here either; the order's own status is what the
      * storefront reads back afterwards.
+     *
+     * An exchange's replacement comes back the same way: its customer paid
+     * what they owed for the exchange, and goes back to the same shop (D35,
+     * amended 2027-01-16).
      */
     protected function receiveForWebsite(Request $request, string $event, string $order): RedirectResponse
     {
         /** @var Order|null $record */
         $record = Order::query()
             ->where('public_id', $order)
-            ->where('source', OrderSource::Website)
+            ->whereIn('source', [OrderSource::Website, OrderSource::Exchange])
             ->with('website')
             ->first();
 
@@ -192,13 +196,15 @@ class GatewayReturnController extends Controller
     }
 
     /**
-     * The website order's own payment, and only if the gateway named exactly it.
+     * The website order's own payment — or a replacement's exchange payment,
+     * which the order finds through its case — and only if the gateway named
+     * exactly it.
      *
      * @return array{0: Payment|null, 1: GatewayResult|null}
      */
     protected function namedForWebsiteOrder(Request $request, ?Order $order): array
     {
-        $payment = $order?->payment;
+        $payment = $order?->gatewayPayment();
 
         if ($payment === null || ! is_string($payment->gateway) || $payment->gateway === '') {
             return [null, null];
@@ -249,8 +255,9 @@ class GatewayReturnController extends Controller
      *
      * The shared checkout addresses do not say which gateway sent the person, so
      * each driver reads the request its own way; the payment found must belong to
-     * that gateway, as a notification's must. An order's payment has return
-     * addresses of its own and is never matched here.
+     * that gateway, as a notification's must. An order's payment, and a
+     * customer's for an exchange, has return addresses of its own and is
+     * never matched here.
      *
      * @return array{0: Payment|null, 1: GatewayResult|null}
      */
@@ -266,7 +273,7 @@ class GatewayReturnController extends Controller
             $result = $this->read($name, $request);
             $payment = $result === null ? null : $this->payments->handle($name, $result);
 
-            if ($payment !== null && ! $payment->purpose->paysForOrder()) {
+            if ($payment !== null && $payment->purpose->isAccountCheckout()) {
                 return [$payment, $result];
             }
         }

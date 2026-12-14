@@ -488,6 +488,7 @@ return [
         'exchange_delivery' => 'বদলের ডেলিভারি',
         'damage_loss' => 'ক্ষতির খরচ',
         'damage_delivery' => 'ক্ষতিগ্রস্ত পণ্যের ডেলিভারি',
+        'exchange_share' => 'বদলের দামের পার্থক্য',
     ],
 
     'delivery_outcome' => [

@@ -11,7 +11,6 @@ use App\Domain\Order\Data\WebsiteOrderLine;
 use App\Domain\Order\Data\WebsiteOrderQuote;
 use App\Domain\Order\Exceptions\WebsiteOrderRefused;
 use App\Domain\Order\Queries\PriceWebsiteOrder;
-use App\Domain\Order\Queries\StorefrontProfitCalculator;
 use App\Domain\Package\Entitlements;
 use App\Domain\Website\Enums\WebsiteCouponScope;
 use App\Domain\Website\Enums\WebsiteCouponType;
@@ -39,6 +38,7 @@ class WebsiteCouponDiscount
         protected WholesalePriceResolver $wholesalePrices,
         protected ResolveWebsitePriceRule $priceRules,
         protected Entitlements $entitlements,
+        protected CodFeeRate $codFee,
     ) {}
 
     /**
@@ -128,7 +128,8 @@ class WebsiteCouponDiscount
         $goods = $quote->subtotal->minus($quote->discount)->minus($quote->tax->includedTotal());
 
         if ($claim->paymentMethod === 'cod') {
-            $left = $left->minus($goods->plus($quote->delivery)->percentage(StorefrontProfitCalculator::COD_CHARGE_PERCENT));
+            // The COD fee at today's rate, on all the courier will collect.
+            $left = $left->minus($this->codFee->charge($goods->plus($quote->delivery)));
         } elseif (! PaymentGatewayFee::customerPays($website)) {
             // Online, the Partner covers the payment gateway fee instead (D54).
             $left = $left->minus(app(PaymentGatewayFee::class)->on($quote->total));

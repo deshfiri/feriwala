@@ -870,6 +870,10 @@ Route::middleware(['auth', 'business.activated'])->group(function () {
             ->name('cases.store');
         Route::get('cases/{case}', [ErpCaseController::class, 'show'])->name('cases.show');
         Route::post('cases/{case}/cancellation', [ErpCaseController::class, 'cancel'])->name('cases.cancel');
+        // The payment link for what the customer owes on an exchange paid online.
+        Route::post('cases/{case}/exchange-payment-link', [ErpCaseController::class, 'exchangePaymentLink'])
+            ->middleware('throttle:20,1')
+            ->name('cases.exchange-payment-link');
 
         Route::get('my-damages', [ErpDamageController::class, 'index'])->name('damages.index');
         Route::get('my-damages/report/{order}', [ErpDamageController::class, 'create'])->name('damages.create');
@@ -2283,6 +2287,9 @@ Route::middleware(['auth', 'noindex', 'two-factor'])
             Route::post('inspection-rejection', [ReturnCaseActionController::class, 'rejectInspection'])->name('inspection-rejection');
             Route::post('responsibility', [ReturnCaseActionController::class, 'changeResponsibility'])->name('responsibility');
             Route::post('delivery-bearer', [ReturnCaseActionController::class, 'changeDeliveryBearer'])->name('delivery-bearer');
+            Route::post('exchange-payment-link', [ReturnCaseActionController::class, 'exchangePaymentLink'])
+                ->middleware('throttle:20,1')
+                ->name('exchange-payment-link');
             Route::post('settlement', [ReturnCaseActionController::class, 'settle'])->name('settlement');
             Route::post('collection', [ReturnCaseActionController::class, 'recordCollection'])->name('collection');
             Route::post('damages', [ReturnCaseActionController::class, 'openDamage'])->name('damages.store');

@@ -382,3 +382,46 @@ describe('delivery settings, the districts', () => {
         });
     });
 });
+
+describe('delivery settings, the shipments', () => {
+    it('shows the COD fee as it is saved, and offers it to change', async () => {
+        const { container } = show({
+            settings: {
+                volumetric_divisor: 5000,
+                use_greater_of_actual_and_volumetric: true,
+                additional_per_kg_charge: money('0.00'),
+                per_box_charge: money('0.00'),
+                fragile_handling_charge: money('0.00'),
+                minimum_charge: money('50.00'),
+                maximum_charge: null,
+                free_delivery_threshold: null,
+                delivery_success_fee_percent: '1.50',
+            },
+        });
+        await tab('shipments');
+
+        expect(
+            screen.getByText(
+                'delivery_settings.admin.delivery_success_fee_percent',
+            ),
+        ).toBeInTheDocument();
+        expect(screen.getByText('1.50%')).toBeInTheDocument();
+
+        await userEvent.click(
+            screen.getByRole('button', {
+                name: /delivery_settings.admin.settings_title/,
+            }),
+        );
+
+        expect(
+            container.querySelector(
+                'input[name="delivery_success_fee_percent"]',
+            ),
+        ).toHaveValue(1.5);
+        expect(
+            screen.getByText(
+                'delivery_settings.admin.delivery_success_fee_percent_help',
+            ),
+        ).toBeInTheDocument();
+    });
+});

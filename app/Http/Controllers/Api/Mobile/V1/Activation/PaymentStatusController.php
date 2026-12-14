@@ -66,13 +66,14 @@ class PaymentStatusController extends MobileController
 
     /**
      * The most recent payment this account started and has not finished; failing that, its last
-     * activation payment. Never a wholesale or website order's payment.
+     * activation payment. Never a wholesale or website order's payment, nor a
+     * customer's exchange payment (D35, amended 2027-01-16).
      */
     protected function paymentFor(BusinessAccount $account): ?Payment
     {
         $open = Payment::query()
             ->where('business_account_id', $account->id)
-            ->whereNotIn('purpose', [PaymentPurpose::WholesaleOrder, PaymentPurpose::WebsiteOrder])
+            ->whereNotIn('purpose', PaymentPurpose::notAccountCheckouts())
             ->whereIn('status', PaymentStatus::open())
             ->latest('id')
             ->first();

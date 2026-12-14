@@ -63,10 +63,13 @@ const MONEY_COLUMN_INVENTORY = [
     'order_receivable_collections' => ['amount'],
     'order_proceeds_settlements' => ['resale_amount', 'recovered_amount', 'cod_amount_collected', 'reseller_earning', 'reversed_amount', 'payment_collected_amount'],
     'order_return_items' => ['refund_amount'],
+    // An exchange: what the customer pays for it, and the Partner's share of its
+    // price difference, settled like a sale (D35, amended 2027-01-16).
     'order_returns' => [
         'refund_amount', 'original_delivery_charge', 'return_charge',
         'exchange_delivery_charge', 'other_adjustments',
         'exchange_additional_due', 'exchange_refund_due',
+        'exchange_customer_due', 'exchange_partner_share',
     ],
     'order_return_charges' => ['amount'],
     // Applied order revisions (D38): what the order came to before and after,

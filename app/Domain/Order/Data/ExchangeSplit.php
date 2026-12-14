@@ -28,6 +28,17 @@ final readonly class ExchangeSplit
         public Money $chargedDelivery,
     ) {}
 
+    /**
+     * What the customer was owed back before their delivery was taken off it:
+     * the price difference itself, whoever pays the delivery.
+     */
+    public static function priceRefund(Money $additionalDue, Money $refundDue, Money $delivery, Money $customerDue, ?ExchangeDeliveryBearer $bearer): Money
+    {
+        return $bearer === ExchangeDeliveryBearer::Customer
+            ? $refundDue->plus($additionalDue->plus($delivery)->minus($customerDue))
+            : $refundDue;
+    }
+
     public static function of(ExchangeQuote $quote, ?ExchangeDeliveryBearer $bearer): self
     {
         return self::from($quote->additionalDue, $quote->refundDue, $quote->delivery, $bearer);

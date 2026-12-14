@@ -3,7 +3,6 @@
 namespace App\Http\Controllers\Api\Storefront\V1;
 
 use App\Domain\Billing\Models\Payment;
-use App\Domain\Order\Enums\OrderSource;
 use App\Domain\Order\Models\Order;
 use App\Domain\Website\Api\StorefrontError;
 use Illuminate\Http\JsonResponse;
@@ -25,14 +24,11 @@ class PaymentController extends StorefrontController
         /** @var Payment|null $record */
         $record = Payment::query()->where('public_id', $payment)->first();
 
-        /** @var Order|null $order */
-        $order = $record === null ? null : Order::query()
-            ->where('payment_id', $record->id)
-            ->where('source', OrderSource::Website)
-            ->where('website_id', $website->id)
-            ->first();
+        // The order the customer paid for on this website: a storefront order, or an
+        // exchange's replacement, whose payment is found through its case (D35, amended 2027-01-16).
+        $order = $record === null ? null : Order::forGatewayPayment($record);
 
-        if ($record === null || $order === null) {
+        if ($record === null || $order === null || ! $order->isPaidByItsCustomer() || $order->website_id !== $website->id) {
             return StorefrontError::respond($request, 404, 'not_found', 'No such payment on this website.');
         }
 

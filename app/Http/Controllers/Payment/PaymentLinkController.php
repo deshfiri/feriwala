@@ -8,7 +8,7 @@ use App\Domain\Billing\Models\PaymentLinkToken;
 use App\Domain\Billing\PaymentLinkTokens;
 use App\Domain\Billing\StorefrontPaymentHub;
 use App\Domain\Order\Actions\InitiateOrderPayment;
-use App\Domain\Order\Enums\OrderStatus;
+use App\Domain\Order\Enums\OrderSource;
 use App\Domain\Order\Exceptions\OrderRefused;
 use App\Domain\Order\Models\Order;
 use App\Domain\Order\WebsiteOrderLanding;
@@ -68,10 +68,17 @@ class PaymentLinkController extends Controller
         /** @var Payment $payment */
         $payment = $link->payment;
 
+        // An exchange's link opens what its customer owes now: a payment closed
+        // because the amount changed gives way to the one made in its place, never
+        // to a second one at the old amount (D35, amended 2027-01-16).
+        if ($order->source === OrderSource::Exchange) {
+            $payment = $order->gatewayPayment() ?? $payment;
+        }
+
         $outcome = match (true) {
             $payment->status->isSettled(), $payment->status === PaymentStatus::Pending => 'return',
             $link->hasExpired() => 'expired',
-            $order->status !== OrderStatus::PaymentPending => 'fail',
+            ! $order->awaitsPayment() => 'fail',
             default => null,
         };
 

@@ -87,7 +87,7 @@ class OrderCaseRequestController extends Controller
             'replacements' => $website === null ? [] : $this->form->replacementChoices($website),
             'replacement_search' => route('admin.orders.cases.products', $record->public_id),
             // An exchange's choices: how the customer pays, and who pays the delivery.
-            'exchange_payments' => array_map(fn (ExchangePaymentMethod $method) => ['value' => $method->value, 'label' => $method->label()], ExchangePaymentMethod::cases()),
+            'exchange_payments' => array_map(fn (ExchangePaymentMethod $method) => ['value' => $method->value, 'label' => $method->label()], $this->form->paymentMethods($record)),
             'delivery_bearers' => array_map(fn (ExchangeDeliveryBearer $bearer) => ['value' => $bearer->value, 'label' => $bearer->label()], ExchangeDeliveryBearer::cases()),
             'estimate' => $this->estimates->for($record, ReturnCaseType::Return, []),
             'drafts' => [],
@@ -128,6 +128,7 @@ class OrderCaseRequestController extends Controller
                 $this->form->quantities($validated['lines']),
                 $this->form->replacements($validated['replacements'] ?? null),
                 ExchangeDeliveryBearer::tryFrom((string) ($validated['delivery_bearer'] ?? '')),
+                ExchangePaymentMethod::tryFrom((string) ($validated['exchange_payment'] ?? '')),
             );
         } catch (ReturnRefused $refused) {
             return response()->json(['message' => $this->refusal($refused), 'code' => $refused->errorCode], $refused->status);
@@ -150,7 +151,7 @@ class OrderCaseRequestController extends Controller
             'replacements' => ['nullable', 'array'],
             'replacements.*' => ['nullable', 'string', 'max:64'],
             // An exchange: how the customer pays, and who pays the replacement's delivery.
-            'exchange_payment' => ['nullable', Rule::in(ExchangePaymentMethod::values())],
+            'exchange_payment' => ['nullable', Rule::in(array_map(fn (ExchangePaymentMethod $method) => $method->value, $this->form->paymentMethods($record)))],
             'delivery_bearer' => ['nullable', Rule::in(ExchangeDeliveryBearer::values())],
             'on_behalf_of' => ['required', Rule::enum(ReturnParty::class)],
             'responsible' => ['required', Rule::enum(ReturnParty::class)],
