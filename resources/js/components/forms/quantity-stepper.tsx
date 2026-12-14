@@ -10,23 +10,34 @@ import { cn } from '@/lib/utils';
  * the number field it replaces. Typing is allowed; the value is held to
  * `min`…`max` when the field is left or a button is pressed. The server checks
  * the quantity again whatever is sent.
+ *
+ * Holds its own value from `defaultValue`, or follows `value` when the form
+ * keeps it (then `onValueChange` hears every change, an empty field as '').
+ * The one quantity control for every order, return, exchange and damage.
  */
 export default function QuantityStepper({
     id,
     name,
     defaultValue,
+    value,
+    onValueChange,
     min = 1,
     max,
     label,
     size = 'default',
     invalid,
     disabled,
+    required,
+    describedBy,
     onCommit,
     className,
 }: {
     id?: string;
     name: string;
-    defaultValue: number;
+    defaultValue?: number;
+    /** The quantity as the form holds it; '' while nothing is entered. */
+    value?: string;
+    onValueChange?: (text: string) => void;
     min?: number;
     max?: number | null;
     /** Read out for the field; the buttons say "Decrease" / "Increase". */
@@ -34,12 +45,26 @@ export default function QuantityStepper({
     size?: 'default' | 'large';
     invalid?: boolean;
     disabled?: boolean;
+    required?: boolean;
+    /** The hint or error the field's label points to, from `FormField`. */
+    describedBy?: string;
     /** Called with the held value when − or + is pressed, or a typed number is left or entered. */
     onCommit?: (quantity: number) => void;
     className?: string;
 }) {
     const { t } = useTranslation();
-    const [text, setText] = useState(String(defaultValue));
+    const [ownText, setOwnText] = useState(
+        defaultValue === undefined ? '' : String(defaultValue),
+    );
+    const controlled = value !== undefined;
+    const text = controlled ? value : ownText;
+    const setText = (next: string) => {
+        if (!controlled) {
+            setOwnText(next);
+        }
+
+        onValueChange?.(next);
+    };
 
     const clamp = (value: number) => {
         const floored = Number.isFinite(value) ? Math.trunc(value) : min;
@@ -85,13 +110,22 @@ export default function QuantityStepper({
                 id={id}
                 name={name}
                 type="text"
+                role="spinbutton"
+                aria-valuemin={min}
+                aria-valuemax={max ?? undefined}
+                aria-valuenow={text === '' ? undefined : current}
                 inputMode="numeric"
                 autoComplete="off"
                 value={text}
                 onChange={(event) =>
                     setText(event.target.value.replace(/[^0-9]/g, ''))
                 }
-                onBlur={() => commit(current)}
+                onBlur={() => {
+                    // A form-held field left empty stays empty: "not entered yet".
+                    if (!(controlled && text === '')) {
+                        commit(current);
+                    }
+                }}
                 onKeyDown={(event) => {
                     if (event.key === 'Enter' && onCommit) {
                         event.preventDefault();
@@ -99,7 +133,9 @@ export default function QuantityStepper({
                     }
                 }}
                 disabled={disabled}
+                required={required}
                 aria-label={label}
+                aria-describedby={describedBy}
                 aria-invalid={invalid || undefined}
                 className={cn(
                     'border-input w-14 border-x bg-transparent text-center font-medium tabular-nums outline-none',
