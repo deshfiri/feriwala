@@ -4,9 +4,7 @@ import {
     Banknote,
     CreditCard,
     History,
-    Minus,
     PackagePlus,
-    Plus,
     RotateCcw,
     Store,
     Trash2,
@@ -17,6 +15,7 @@ import AreaPicker from '@/components/address-book/area-picker';
 import type { AddressPlace } from '@/components/address-book/area-picker';
 import NativeSelect from '@/components/forms/native-select';
 import Textarea from '@/components/forms/textarea';
+import QuantityStepper from '@/components/forms/quantity-stepper';
 import InputError from '@/components/input-error';
 import MoneyAmount from '@/components/money-amount';
 import MoneyInput from '@/components/money-input';
@@ -361,26 +360,6 @@ export default function NewStoreOrder({
         setLines((previous) =>
             previous.map((line) =>
                 line.sku === sku ? { ...line, quantity } : line,
-            ),
-        );
-
-    const step = (sku: string, by: number) =>
-        setLines((previous) =>
-            previous.map((line) =>
-                line.sku === sku
-                    ? {
-                          ...line,
-                          quantity: String(
-                              Math.max(
-                                  1,
-                                  Math.min(
-                                      MAX_QUANTITY,
-                                      Number(line.quantity || 0) + by,
-                                  ),
-                              ),
-                          ),
-                      }
-                    : line,
             ),
         );
 
@@ -744,9 +723,6 @@ export default function NewStoreOrder({
                                                             line.sku,
                                                             quantity,
                                                         )
-                                                    }
-                                                    onStep={(by) =>
-                                                        step(line.sku, by)
                                                     }
                                                     onRemove={() =>
                                                         setLines((previous) =>
@@ -1353,14 +1329,12 @@ function OrderLineRow({
     priced,
     pricing,
     onQuantity,
-    onStep,
     onRemove,
 }: {
     line: Line;
     priced: Quote['lines'][number] | undefined;
     pricing: boolean;
     onQuantity: (quantity: string) => void;
-    onStep: (by: number) => void;
     onRemove: () => void;
 }) {
     const { t } = useTranslation();
@@ -1430,39 +1404,15 @@ function OrderLineRow({
                 <Trash2 aria-hidden="true" />
             </Button>
 
-            <div className="border-input bg-background focus-within:border-ring focus-within:ring-ring/50 flex h-9 w-fit items-center rounded-lg border shadow-xs focus-within:ring-[3px] sm:order-2 sm:justify-self-center">
-                <Button
-                    type="button"
-                    variant="ghost"
-                    size="icon"
-                    className="size-9 rounded-e-none"
-                    onClick={() => onStep(-1)}
-                    disabled={quantity <= 1}
-                    aria-label={t('store_orders.create.decrease')}
-                >
-                    <Minus aria-hidden="true" />
-                </Button>
-                <Input
-                    type="number"
-                    min={1}
-                    max={MAX_QUANTITY}
-                    inputMode="numeric"
-                    className="h-full w-14 [appearance:textfield] rounded-none border-0 border-x text-center tabular-nums shadow-none focus-visible:ring-0 [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none"
-                    value={line.quantity}
-                    onChange={(event) => onQuantity(event.target.value)}
-                    aria-label={t('store_orders.create.quantity')}
-                />
-                <Button
-                    type="button"
-                    variant="ghost"
-                    size="icon"
-                    className="size-9 rounded-s-none"
-                    onClick={() => onStep(1)}
-                    aria-label={t('store_orders.create.increase')}
-                >
-                    <Plus aria-hidden="true" />
-                </Button>
-            </div>
+            <QuantityStepper
+                name={`quantity-${line.sku}`}
+                min={1}
+                max={MAX_QUANTITY}
+                label={t('store_orders.create.quantity')}
+                value={line.quantity}
+                onValueChange={onQuantity}
+                className="sm:order-2 sm:justify-self-center"
+            />
 
             <div
                 className={cn(
