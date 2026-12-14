@@ -13,6 +13,7 @@ use App\Domain\Order\Enums\OrderSource;
 use App\Domain\Order\Enums\OrderStatus;
 use App\Domain\Order\Enums\OrderStatusChangeSource;
 use App\Domain\Order\Models\Order;
+use App\Domain\Order\Queries\OrderLineReservation;
 use App\Support\StatusHistory\StatusChange;
 
 /**
@@ -43,7 +44,8 @@ class StoreWholesalePurchase
         }
 
         foreach ($order->items()->with('stockReservation')->get() as $item) {
-            $reservation = $item->stockReservation;
+            // The line's own hold, or the one set aside again for it (a paid order let go on after a hold).
+            $reservation = OrderLineReservation::current($item);
 
             if ($reservation === null || $reservation->stock_item_id === null || $reservation->status !== StockReservationStatus::Committed) {
                 continue;
