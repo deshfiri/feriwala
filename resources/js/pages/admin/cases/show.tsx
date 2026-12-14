@@ -9,6 +9,7 @@ import FinancialsPanel from '@/components/cases/financials-panel';
 import OrderPaymentCard from '@/components/store-order-form/order-payment-card';
 import ExchangePaymentNotice from '@/components/cases/exchange-payment-notice';
 import FormField from '@/components/forms/form-field';
+import QuantityStepper from '@/components/forms/quantity-stepper';
 import NativeSelect from '@/components/forms/native-select';
 import InputError from '@/components/input-error';
 import LineThumb from '@/components/line-thumb';
@@ -582,17 +583,19 @@ function OpenDamageDialog({
                                 required
                             >
                                 {(field) => (
-                                    <Input
-                                        {...field}
-                                        type="number"
-                                        inputMode="numeric"
+                                    <QuantityStepper
+                                        id={field.id}
+                                        describedBy={field['aria-describedby']}
+                                        invalid={field['aria-invalid']}
                                         name="quantity"
                                         min={1}
                                         max={item.received ?? item.requested}
+                                        label={t(
+                                            'cases.fields.damaged_quantity',
+                                        )}
                                         defaultValue={
                                             item.received ?? item.requested
                                         }
-                                        className="w-28"
                                     />
                                 )}
                             </FormField>

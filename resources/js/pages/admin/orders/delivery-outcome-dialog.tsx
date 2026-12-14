@@ -18,6 +18,7 @@ import {
     DialogTitle,
 } from '@/components/ui/dialog';
 import ChoiceGroup from '@/components/forms/choice-group';
+import QuantityStepper from '@/components/forms/quantity-stepper';
 import { Input } from '@/components/ui/input';
 import { Spinner } from '@/components/ui/spinner';
 import { useTranslation } from '@/hooks/use-translation';
@@ -446,10 +447,10 @@ export default function DeliveryOutcomeDialog({
 
                                 {partial && lines.length > 0 && (
                                     <div
-                                        className="grid gap-1.5"
+                                        className="min-w-0 space-y-2"
                                         data-test="partial-kept"
                                     >
-                                        <span className="text-sm font-medium">
+                                        <span className="block text-sm font-medium">
                                             {t(
                                                 'delivery_outcome.ui.kept_title',
                                             )}
@@ -458,9 +459,9 @@ export default function DeliveryOutcomeDialog({
                                             {lines.map((line) => (
                                                 <li
                                                     key={line.id}
-                                                    className="flex items-center justify-between gap-3 px-3 py-2 text-sm"
+                                                    className="flex items-center gap-3 px-3 py-2.5 text-sm"
                                                 >
-                                                    <span className="min-w-0">
+                                                    <span className="min-w-0 flex-1">
                                                         <span className="block truncate font-medium">
                                                             {line.product}
                                                         </span>
@@ -477,34 +478,31 @@ export default function DeliveryOutcomeDialog({
                                                             )}
                                                         </span>
                                                     </span>
-                                                    <Input
-                                                        type="number"
+                                                    <QuantityStepper
+                                                        className="shrink-0"
+                                                        name={`kept[${line.id}]`}
                                                         min={0}
                                                         max={line.quantity}
-                                                        inputMode="numeric"
-                                                        aria-label={t(
+                                                        label={t(
                                                             'delivery_outcome.ui.kept_label',
                                                             {
                                                                 product:
                                                                     line.product,
                                                             },
                                                         )}
-                                                        className="w-20 text-right"
                                                         value={
                                                             form.data.kept[
                                                                 line.id
                                                             ] ?? ''
                                                         }
-                                                        onChange={(event) =>
+                                                        onValueChange={(text) =>
                                                             form.setData(
                                                                 'kept',
                                                                 {
                                                                     ...form.data
                                                                         .kept,
                                                                     [line.id]:
-                                                                        event
-                                                                            .target
-                                                                            .value,
+                                                                        text,
                                                                 },
                                                             )
                                                         }

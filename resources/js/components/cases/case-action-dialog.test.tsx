@@ -171,7 +171,7 @@ describe('inspecting by quantity', () => {
             name: 'cases.dialog.confirm',
         });
 
-        expect(quantity).toHaveValue(2);
+        expect(quantity).toHaveValue('2');
         expect(confirm).toBeEnabled();
 
         await user.clear(quantity);

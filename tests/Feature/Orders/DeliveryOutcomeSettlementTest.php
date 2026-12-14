@@ -23,6 +23,7 @@ use App\Domain\Order\DeliveryAttemptLimit;
 use App\Domain\Order\Enums\ChargeResponsibility;
 use App\Domain\Order\Enums\DeliveryOutcome;
 use App\Domain\Order\Enums\OrderDeliveryStatus;
+use App\Domain\Order\Enums\OrderStatus;
 use App\Domain\Order\Enums\OrderStatusChangeSource;
 use App\Domain\Order\Enums\ReturnProgress;
 use App\Domain\Order\Enums\StorefrontProfitStatus;
@@ -33,6 +34,7 @@ use App\Domain\Order\Models\OrderDeliveryOutcome;
 use App\Domain\Order\Models\OrderRedelivery;
 use App\Domain\Order\Models\OrderUndeliveredRefund;
 use App\Domain\Order\Models\PartnerStorefrontProfit;
+use App\Domain\Order\Queries\OrderRevisionEligibility;
 use App\Domain\Order\ReturnChargeRate;
 use App\Domain\Package\Enums\PackageFeature;
 use App\Domain\Settings\Enums\SettingType;
@@ -573,6 +575,124 @@ describe('what staff choose from (D55, amended 2026-12-14)', function () {
     });
 });
 
+describe('updated only while shipped (2026-12-14)', function () {
+    it('is offered for a shipped order and no longer once it is delivered or failed', function () {
+        $order = deliveryOutcomeShippedOrder();
+
+        $this->actingAs($this->staff)->get(route('admin.orders.show', $order->public_id))
+            ->assertInertia(fn (Assert $page) => $page->where('delivery_settlement.can_record', true));
+
+        deliveryOutcomeRecord($order, DeliveryOutcome::Delivered);
+
+        $this->actingAs($this->staff)->get(route('admin.orders.show', $order->public_id))
+            ->assertInertia(fn (Assert $page) => $page->where('delivery_settlement.can_record', false));
+
+        // Saving is refused too, with the reason, and nothing new is recorded.
+        $this->actingAs($this->staff)
+            ->post(route('admin.orders.delivery-outcome.store', $order->public_id), [
+                'outcome' => DeliveryOutcome::PartiallyDelivered->value,
+                'responsibility' => ChargeResponsibility::Partner->value,
+            ])
+            ->assertSessionHasErrors(['outcome' => __('delivery_outcome.refused.settled')]);
+
+        expect(OrderDeliveryOutcome::query()->where('order_id', $order->id)->count())->toBe(1);
+    });
+
+    it('is offered once staff move the order to Shipped, before the courier reports the pickup', function () {
+        // As on the live site: dispatched by its step, the delivery still reads Courier assigned.
+        $order = deliveryOutcomeShippedOrder(ship: false);
+        $order->moveDeliveryTo(OrderDeliveryStatus::CourierAssigned, new StatusChange(reason: 'test'), OrderStatusChangeSource::Staff);
+        foreach ([OrderStatus::Processing, OrderStatus::Packing, OrderStatus::ReadyForPickup, OrderStatus::Shipped] as $step) {
+            $order->refresh()->moveTo($step, new StatusChange(reason: 'test'), OrderStatusChangeSource::Staff);
+        }
+        $order->refresh();
+
+        // On its way, so the edit notice says so rather than "cancelled or refunded".
+        expect(app(OrderRevisionEligibility::class)->blocker($order))->toBe('in_transit');
+
+        $this->actingAs($this->staff)->get(route('admin.orders.show', $order->public_id))
+            ->assertInertia(fn (Assert $page) => $page->where('delivery_settlement.can_record', true));
+
+        $this->actingAs($this->staff)
+            ->post(route('admin.orders.delivery-outcome.store', $order->public_id), [
+                'outcome' => DeliveryOutcome::OutForDelivery->value,
+            ])
+            ->assertSessionHasNoErrors();
+
+        expect($order->refresh()->delivery_status)->toBe(OrderDeliveryStatus::OutForDelivery);
+
+        $this->actingAs($this->staff)->get(route('admin.orders.show', $order->public_id))
+            ->assertInertia(fn (Assert $page) => $page->where('delivery_settlement.can_record', true));
+
+        deliveryOutcomeRecord($order, DeliveryOutcome::Delivered);
+
+        expect($order->refresh()->delivery_status)->toBe(OrderDeliveryStatus::Delivered);
+    });
+
+    it('updates a shipped order with its courier booked from the grid too', function () {
+        $order = deliveryOutcomeShippedOrder(ship: false);
+        $order->moveDeliveryTo(OrderDeliveryStatus::CourierAssigned, new StatusChange(reason: 'test'), OrderStatusChangeSource::Staff);
+        foreach ([OrderStatus::Processing, OrderStatus::Packing, OrderStatus::ReadyForPickup, OrderStatus::Shipped] as $step) {
+            $order->refresh()->moveTo($step, new StatusChange(reason: 'test'), OrderStatusChangeSource::Staff);
+        }
+
+        $this->actingAs($this->staff)
+            ->post(route('admin.orders.bulk.delivery'), [
+                'orders' => [$order->public_id],
+                'outcome' => DeliveryOutcome::Delivered->value,
+            ])
+            ->assertSessionHasNoErrors()
+            ->assertInertiaFlash('bulk_result.changed', 1);
+
+        expect($order->refresh()->delivery_status)->toBe(OrderDeliveryStatus::Delivered);
+    });
+
+    it('refuses an order on hold, on the order and in the grid, and moves nothing', function () {
+        $order = deliveryOutcomeShippedOrder(ship: false);
+        foreach ([OrderDeliveryStatus::CourierAssigned, OrderDeliveryStatus::OnHold] as $step) {
+            $order->refresh()->moveDeliveryTo($step, new StatusChange(reason: 'test'), OrderStatusChangeSource::Staff);
+        }
+
+        $this->actingAs($this->staff)
+            ->post(route('admin.orders.delivery-outcome.store', $order->public_id), [
+                'outcome' => DeliveryOutcome::Delivered->value,
+            ])
+            ->assertSessionHasErrors(['outcome' => __('delivery_outcome.refused.settled')]);
+
+        $this->actingAs($this->staff)
+            ->post(route('admin.orders.bulk.delivery'), [
+                'orders' => [$order->public_id],
+                'outcome' => DeliveryOutcome::Delivered->value,
+            ])
+            ->assertInertiaFlash('bulk_result.changed', 0);
+
+        expect($order->refresh()->delivery_status)->toBe(OrderDeliveryStatus::OnHold)
+            ->and(OrderDeliveryOutcome::query()->where('order_id', $order->id)->exists())->toBeFalse();
+    });
+
+    it('says a shipped order whose delivery failed is closed, not on its way', function () {
+        $order = deliveryOutcomeShippedOrder(ship: false);
+        $order->moveDeliveryTo(OrderDeliveryStatus::CourierAssigned, new StatusChange(reason: 'test'), OrderStatusChangeSource::Staff);
+        foreach ([OrderStatus::Processing, OrderStatus::Packing, OrderStatus::ReadyForPickup, OrderStatus::Shipped] as $step) {
+            $order->refresh()->moveTo($step, new StatusChange(reason: 'test'), OrderStatusChangeSource::Staff);
+        }
+
+        deliveryOutcomeRecord($order, DeliveryOutcome::FailedDelivery, ['responsibility' => ChargeResponsibility::Banij]);
+
+        expect($order->refresh()->status)->toBe(OrderStatus::Shipped)
+            ->and(app(OrderRevisionEligibility::class)->blocker($order))->toBe('closed');
+    });
+
+    it('is no longer offered once the delivery has failed', function () {
+        $order = deliveryOutcomeShippedOrder();
+
+        deliveryOutcomeRecord($order, DeliveryOutcome::FailedDelivery, ['responsibility' => ChargeResponsibility::Banij]);
+
+        $this->actingAs($this->staff)->get(route('admin.orders.show', $order->public_id))
+            ->assertInertia(fn (Assert $page) => $page->where('delivery_settlement.can_record', false));
+    });
+});
+
 describe('who pays the return charge (2026-12-14)', function () {
     it('is asked for every failed delivery on the order page, and is the one the return charge goes to', function () {
         $order = deliveryOutcomeShippedOrder();
@@ -651,7 +771,8 @@ describe('the Update delivery status modal', function () {
 
         $this->actingAs($this->staff)->get(route('admin.orders.show', $order->public_id))
             ->assertInertia(fn (Assert $page) => $page
-                ->where('delivery_settlement.can_record', true)
+                // Delivered: nothing left to update (2026-12-14).
+                ->where('delivery_settlement.can_record', false)
                 ->where('delivery_settlement.delivery_status.value', OrderDeliveryStatus::Delivered->value)
                 ->where('delivery_settlement.history.0.outcome', DeliveryOutcome::Delivered->value)
                 ->where('delivery_settlement.history.0.collected_cod.amount', '2520.00')
