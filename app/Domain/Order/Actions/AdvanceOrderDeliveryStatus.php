@@ -9,6 +9,7 @@ use App\Domain\Order\DispatchGate;
 use App\Domain\Order\Enums\OrderDeliveryStatus;
 use App\Domain\Order\Enums\OrderSource;
 use App\Domain\Order\Enums\OrderStatusChangeSource;
+use App\Domain\Order\Exceptions\StoreOrderRefused;
 use App\Domain\Order\Models\Order;
 use App\Domain\Order\Models\OrderDeliveryStatusChange;
 use App\Models\User;
@@ -42,6 +43,16 @@ use InvalidArgumentException;
  */
 class AdvanceOrderDeliveryStatus
 {
+    /** Moves that mean the parcel has left Banij: its units are on their way. */
+    private const HANDED_OVER = [
+        OrderDeliveryStatus::Shipped,
+        OrderDeliveryStatus::InTransit,
+        OrderDeliveryStatus::OutForDelivery,
+        OrderDeliveryStatus::Delivered,
+        OrderDeliveryStatus::PartiallyDelivered,
+        OrderDeliveryStatus::FailedDelivery,
+    ];
+
     /** @var array<int, OrderDeliveryStatus> */
     private const REASON_REQUIRED = [
         OrderDeliveryStatus::OnHold,
@@ -60,6 +71,7 @@ class AdvanceOrderDeliveryStatus
         protected SynchronizeOrderProceedsWithDelivery $orderProceeds,
         protected SettleStorefrontProfit $storefrontProfit,
         protected TrackCourierReturn $courierReturns,
+        protected CommitPartnerStockAtDispatch $partnerStockAtDispatch,
     ) {}
 
     public function handle(
@@ -83,6 +95,16 @@ class AdvanceOrderDeliveryStatus
             // Asked of the locked row: fulfilment may have moved since this order was loaded.
             if ($this->dispatchGate->blocksDelivery($locked, $to)) {
                 throw new InvalidArgumentException($this->dispatchGate->refusal($locked));
+            }
+
+            // "Send my stock to me" (2026-12-15): the Partner's own units it holds go on
+            // their way at handover, whether staff or the courier moved it.
+            if ($locked->shipsPartnerStock() && in_array($to, self::HANDED_OVER, true)) {
+                try {
+                    $this->partnerStockAtDispatch->handle($locked);
+                } catch (StoreOrderRefused $refused) {
+                    throw new InvalidArgumentException($refused->getMessage());
+                }
             }
 
             /** @var OrderDeliveryStatusChange $entry */
