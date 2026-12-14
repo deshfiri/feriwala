@@ -3,10 +3,16 @@
 namespace App\Http\Controllers\Erp;
 
 use App\Concerns\ResolvesBusinessAccount;
+use App\Domain\Address\Enums\AddressOwnerType;
+use App\Domain\Address\Enums\AddressStatus;
+use App\Domain\Address\Models\SharedAddress;
 use App\Domain\Catalog\Models\Product;
 use App\Domain\Inventory\Models\PartnerStockItem;
 use App\Domain\Inventory\Queries\MyProductsOverview;
+use App\Domain\Wallet\WalletPaymentMethod;
 use App\Http\Controllers\Controller;
+use App\Integrations\Payment\PaymentGatewayManager;
+use App\Support\Money\Currency;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Inertia\Inertia;
@@ -26,6 +32,7 @@ class MyProductsController extends Controller
 
     public function __construct(
         protected MyProductsOverview $overview,
+        protected PaymentGatewayManager $gateways,
     ) {}
 
     public function index(Request $request): Response
@@ -36,6 +43,32 @@ class MyProductsController extends Controller
         return Inertia::render('catalog/my-products', [
             'products' => $this->overview->page($account, $search),
             'filters' => ['search' => $search],
+            // Send my stock to me (2026-12-15): where it can go and how it can be paid.
+            'send' => [
+                'addresses' => SharedAddress::query()
+                    ->where('owner_type', AddressOwnerType::BusinessAccount->value)
+                    ->where('owner_id', $account->id)
+                    ->where('status', AddressStatus::Active->value)
+                    ->orderByDesc('is_default')
+                    ->orderBy('id')
+                    ->get()
+                    ->map(fn (SharedAddress $address) => [
+                        'id' => $address->public_id,
+                        'label' => $address->contact_name.' · '.$address->detailed_address.(($place = $address->location_snapshot['district']['en'] ?? null) ? ', '.$place : ''),
+                        'is_default' => $address->is_default,
+                        // An address saved before areas cannot be priced; it says so when chosen.
+                        'has_area' => $address->area_id !== null,
+                    ])
+                    ->values()
+                    ->all(),
+                'payment_methods' => [
+                    ...array_map(fn (string $name) => [
+                        'name' => $name,
+                        'label' => is_string($label = config("payment.gateways.{$name}.label")) && $label !== '' ? $label : $name,
+                    ], $this->gateways->availableFor(Currency::base())),
+                    ['name' => WalletPaymentMethod::NAME, 'label' => WalletPaymentMethod::label()],
+                ],
+            ],
         ]);
     }
 

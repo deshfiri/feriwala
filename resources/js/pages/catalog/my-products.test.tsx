@@ -79,6 +79,7 @@ function card(overrides: Partial<MyProductCard> = {}): MyProductCard {
                 on_the_way: 4,
                 sold: 0,
                 back: 0,
+                sent_to_you: 0,
             },
         ],
         totals: {
@@ -88,6 +89,7 @@ function card(overrides: Partial<MyProductCard> = {}): MyProductCard {
             on_the_way: 4,
             sold: 0,
             back: 0,
+            sent_to_you: 0,
         },
         can_sell: true,
         can_buy_more: true,
@@ -95,6 +97,21 @@ function card(overrides: Partial<MyProductCard> = {}): MyProductCard {
         ...overrides,
     };
 }
+
+const send = {
+    addresses: [
+        {
+            id: '01ADDRESS',
+            label: 'Karim · House 12, Dhaka',
+            is_default: true,
+            has_area: true,
+        },
+    ],
+    payment_methods: [
+        { name: 'sslcommerz', label: 'SSLCommerz' },
+        { name: 'wallet', label: 'Wallet' },
+    ],
+};
 
 function page(products: MyProductCard[]) {
     return {
@@ -112,7 +129,11 @@ function page(products: MyProductCard[]) {
 describe('My Products', () => {
     it('shows what the Partner owns, with no warehouse named', () => {
         render(
-            <MyProducts products={page([card()])} filters={{ search: '' }} />,
+            <MyProducts
+                products={page([card()])}
+                filters={{ search: '' }}
+                send={send}
+            />,
         );
 
         expect(byTest('figure-bought')).toHaveTextContent('25');
@@ -123,7 +144,11 @@ describe('My Products', () => {
 
     it('buys more kept at Banij Warehouse, from the smallest quantity allowed', () => {
         render(
-            <MyProducts products={page([card()])} filters={{ search: '' }} />,
+            <MyProducts
+                products={page([card()])}
+                filters={{ search: '' }}
+                send={send}
+            />,
         );
 
         fireEvent.click(byTest('buy-more'));
@@ -148,6 +173,7 @@ describe('My Products', () => {
                     card({ can_sell: false, can_buy_more: false }),
                 ])}
                 filters={{ search: '' }}
+                send={send}
             />,
         );
 

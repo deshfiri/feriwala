@@ -108,6 +108,7 @@ class MyProductsOverview
 
         $itemIds = array_values($items->pluck('id')->map(fn (mixed $id) => (int) $id)->all());
         $bought = $this->bought($itemIds);
+        $sent = $this->sentToOwner($itemIds);
         $costs = $this->costs($itemIds);
         $storefronts = $this->summary->forProducts($account, $productIds);
         $sells = $this->eligibility->allowsChannel($account, SalesChannel::Dropshipping);
@@ -128,7 +129,7 @@ class MyProductsOverview
             $owned = ['cost' => Money::zero($currency), 'units' => 0];
             $all = ['cost' => Money::zero($currency), 'units' => 0];
 
-            $units = $mine->map(function (PartnerStockItem $item) use ($bought, $costs, $product, &$owned, &$all): array {
+            $units = $mine->map(function (PartnerStockItem $item) use ($bought, $sent, $costs, $product, &$owned, &$all): array {
                 $cost = $costs[$item->id] ?? null;
 
                 if ($cost !== null) {
@@ -151,6 +152,8 @@ class MyProductsOverview
                     'on_the_way' => $item->processing,
                     'sold' => $item->sold,
                     'back' => $item->returned + $item->damaged,
+                    // Delivered to the Partner themself by "Send my stock to me".
+                    'sent_to_you' => $sent[$item->id] ?? 0,
                     'price_paid' => $cost === null ? null : $this->average($cost['owned_cost'], $cost['owned_units'], $cost['all_cost'], $cost['all_units'])?->jsonSerialize(),
                 ];
             })->all();
@@ -174,6 +177,7 @@ class MyProductsOverview
                     'on_the_way' => (int) array_sum(array_column($units, 'on_the_way')),
                     'sold' => (int) array_sum(array_column($units, 'sold')),
                     'back' => (int) array_sum(array_column($units, 'back')),
+                    'sent_to_you' => (int) array_sum(array_column($units, 'sent_to_you')),
                 ],
                 // Selling it on a storefront and buying more follow the catalogue's
                 // rules as they are today; what is owned shows either way.
@@ -252,6 +256,8 @@ class MyProductsOverview
             $from === StockBucket::Reserved && $to === StockBucket::Available => 'released',
             $from === StockBucket::Reserved && $to === StockBucket::Processing => 'sent_out',
             $from === StockBucket::Processing && $to === StockBucket::Sold => 'delivered',
+            // Delivered to the Partner themself: out of their stock at Banij.
+            $from === StockBucket::Processing && $to === null => 'sent_to_you',
             $to === StockBucket::Damaged => 'damaged',
             in_array($from, [StockBucket::Processing, StockBucket::Sold, StockBucket::Returned, StockBucket::Damaged], true) && $to === StockBucket::Available => 'back_in_stock',
             $to === StockBucket::Returned => 'returned',
@@ -293,6 +299,30 @@ class MyProductsOverview
             ->selectRaw('partner_stock_item_id, sum(case when type = ? then quantity else -quantity end) as units', [PartnerStockMovementType::PurchaseReceived->value])
             ->pluck('units', 'partner_stock_item_id')
             ->map(fn (mixed $units) => max(0, (int) $units))
+            ->all();
+    }
+
+    /**
+     * Units delivered to the Partner themself per stock row ("Send my stock to
+     * me"): the moves out of their stock from on-the-way.
+     *
+     * @param  list<int>  $itemIds
+     * @return array<int, int>
+     */
+    protected function sentToOwner(array $itemIds): array
+    {
+        if ($itemIds === []) {
+            return [];
+        }
+
+        return PartnerStockMovement::query()
+            ->whereIn('partner_stock_item_id', $itemIds)
+            ->where('from_bucket', StockBucket::Processing->value)
+            ->whereNull('to_bucket')
+            ->groupBy('partner_stock_item_id')
+            ->selectRaw('partner_stock_item_id, sum(quantity) as units')
+            ->pluck('units', 'partner_stock_item_id')
+            ->map(fn (mixed $units) => (int) $units)
             ->all();
     }
 

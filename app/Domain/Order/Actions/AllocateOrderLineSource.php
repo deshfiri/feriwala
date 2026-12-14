@@ -156,10 +156,13 @@ class AllocateOrderLineSource
             // A website order's line is filled from the stock its own reservation
             // holds — the Partner's own or Banij's. Allocating another source on top
             // would set aside the same units twice (found 2026-12-14).
-            $held = $order->source === OrderSource::Website ? OrderLineReservation::current($locked) : null;
+            // The same holds for any line filled from the Partner's own units, such as
+            // "Send my stock to me" (2026-12-15).
+            $held = OrderLineReservation::current($locked);
+            $guarded = $held !== null && ($order->source === OrderSource::Website || $held->isPartnerSourced());
 
-            if ($held !== null && in_array($held->status, [StockReservationStatus::Active, StockReservationStatus::Committed], true)) {
-                throw AllocationRefused::because('This website order line already has its stock set aside, so no other source can be allocated to it.');
+            if ($guarded && in_array($held->status, [StockReservationStatus::Active, StockReservationStatus::Committed], true)) {
+                throw AllocationRefused::because('This order line already has its stock set aside, so no other source can be allocated to it.');
             }
 
             $activeAllocations = OrderItemAllocation::query()

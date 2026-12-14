@@ -101,6 +101,8 @@ class PurchasedProducts
                 ->select('id')
                 ->where('business_account_id', $account->id)
                 ->where('source', OrderSource::ErpWholesale)
+                // "Send my stock to me" ships units already owned: it buys nothing.
+                ->where('ships_partner_stock', false)
                 ->whereNotNull('paid_at')
                 ->whereNull('cancelled_at'))
             ->whereExists(fn ($owned) => $owned

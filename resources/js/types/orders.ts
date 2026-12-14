@@ -100,6 +100,8 @@ export type WholesaleOrderDetail = WholesaleOrderSummary & {
     cancelled_at: string | null;
     placed_by: string | null;
     account_type: 'conditional' | 'non_conditional';
+    /** "Send my stock to me": the Partner's own units, delivery charge only. */
+    ships_partner_stock?: boolean;
     lines: WholesaleOrderLine[];
     totals: {
         subtotal: Money;

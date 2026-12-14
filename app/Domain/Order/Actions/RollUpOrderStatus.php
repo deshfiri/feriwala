@@ -28,6 +28,13 @@ class RollUpOrderStatus
 {
     public function handle(Order $order): void
     {
+        // "Send my stock to me" (2026-12-15): a wholesale order stays Paid, which never
+        // rolls up to Delivered, yet its units leave the Partner's stock on delivery.
+        // Keyed by line, so the next roll-up moves nothing twice.
+        if ($order->delivery_status === OrderDeliveryStatus::Delivered && $order->shipsPartnerStock()) {
+            app(MarkPartnerStockSold::class)->handle($order);
+        }
+
         if ($order->delivery_status === OrderDeliveryStatus::Delivered
             && $order->canTransitionTo(OrderStatus::Delivered)) {
             app(MarkPartnerStockSold::class)->handle($order);

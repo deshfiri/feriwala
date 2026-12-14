@@ -540,7 +540,8 @@ class OrderController extends Controller
                     'sku' => $item->sku,
                     'variant' => $item->variant_label,
                     // A website order's line: from the Partner's own stock or Banij's (2026-12-14).
-                    'stock_source' => $record->source === OrderSource::Website ? OrderLineReservation::source($item) : null,
+                    // and on "Send my stock to me" (2026-12-15).
+                    'stock_source' => $record->source === OrderSource::Website || $record->shipsPartnerStock() ? OrderLineReservation::source($item) : null,
                     'quantity' => $item->quantity,
                     'unit_price' => $item->unit_price->jsonSerialize(),
                     'discount' => $item->discount->jsonSerialize(),

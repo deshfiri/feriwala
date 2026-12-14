@@ -34,6 +34,7 @@ use Illuminate\Database\DatabaseManager;
 class AdvanceStoreOrder
 {
     public function __construct(
+        protected CommitPartnerStockAtDispatch $partnerStockAtDispatch,
         protected StockReservations $reservations,
         protected DatabaseManager $database,
         protected DispatchGate $gate,
@@ -108,24 +109,7 @@ class AdvanceStoreOrder
      */
     protected function consumeStock(Order $order): void
     {
-        foreach ($order->items()->with('stockReservation')->get() as $item) {
-            // The line's own reservation, or the stock set aside again for it.
-            $reservation = OrderLineReservation::current($item);
-
-            if ($reservation === null || ! $reservation->isPartnerSourced()) {
-                continue;
-            }
-
-            if ($reservation->status === StockReservationStatus::Committed) {
-                continue;
-            }
-
-            if ($reservation->status !== StockReservationStatus::Active) {
-                throw StoreOrderRefused::stockNotHeld($item->sku);
-            }
-
-            $this->reservations->commit($reservation);
-        }
+        $this->partnerStockAtDispatch->handle($order);
     }
 
     /**
