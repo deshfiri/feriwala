@@ -50,9 +50,8 @@ it('shows the owner their own business only, even when the address names another
                 ->where('kpis.sales_placed.value.amount', '1200.00')
                 ->where('kpis.orders.value', 1)
                 ->where('charts.stages.total', 1)
-                ->has('panels.sources')
-                ->has('panels.wallets')
-                ->missing('panels.wallets.ledger_check')
+                // The area-by-area panels are off the partner dashboard (decided 2026-12-15).
+                ->missing('panels')
                 ->has('lists.recent_orders', 1)));
 });
 
@@ -90,7 +89,6 @@ it('keeps sales away from a member who may not see orders, and shows them the wa
                 ->missing('kpis.orders')
                 ->has('kpis.profit_released')
                 ->where('charts', [])
-                ->missing('panels.sources')
-                ->has('panels.wallets')
+                ->missing('panels')
                 ->where('lists', [])));
 });

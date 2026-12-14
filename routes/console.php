@@ -11,6 +11,7 @@ use App\Domain\Health\Actions\CheckBackgroundWork;
 use App\Domain\Health\Queries\BackgroundWorkHealth;
 use App\Domain\Inventory\Actions\ReleaseExpiredReservations;
 use App\Domain\Kyc\Actions\SweepKycDeadlines;
+use App\Domain\Learning\Actions\PublishDueLearningVideos;
 use App\Domain\Notification\Website\CollectSmsCharges;
 use App\Domain\Order\Actions\ExpireUnconfirmedCodOrders;
 use App\Domain\Order\Actions\ExpireUnpaidOrders;
@@ -499,6 +500,18 @@ Schedule::call(fn () => app(RefreshWebsiteBestSellers::class)->handle())
     ->onOneServer()
     ->withoutOverlapping()
     ->description('Rebuild each website\'s 30-day best sellers (C3)');
+
+/*
+ * The Learning Center (decided 2026-12-14): every scheduled learning video
+ * whose publication time has come goes live, and Partners are told when staff
+ * asked for it. Each video is re-read under its lock, so it goes live once.
+ */
+Schedule::call(fn () => app(PublishDueLearningVideos::class)->handle())
+    ->name('learning-publish-due')
+    ->everyMinute()
+    ->onOneServer()
+    ->withoutOverlapping()
+    ->description('Publish learning videos whose scheduled time has come');
 
 /*
  * Flash deals opening and closing (C4). Every minute, because a window's edge

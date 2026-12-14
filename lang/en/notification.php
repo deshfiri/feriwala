@@ -15,6 +15,7 @@ return [
      * words say what to do, this line only says what happened.
      */
     'events' => [
+        'learning.video_published' => ['title' => 'New learning video', 'description' => 'A new video is in the Learning Center.'],
         'wallet.order_refused' => [
             'title' => 'An order could not be taken: wallet balance too low',
             'description' => 'Add balance so the wholesale price and delivery charge of your next orders are covered.',

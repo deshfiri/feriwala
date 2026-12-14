@@ -169,6 +169,11 @@ class RecentNotifications
     protected function href(string $event, array $data = [], ?User $user = null): ?string
     {
         return match ($event) {
+            // A new learning video opens it; one taken down since opens the Learning Center.
+            'learning.video_published' => is_string($data['video'] ?? null)
+                ? route('learning.show', $data['video'])
+                : route('learning.index'),
+
             // Straight to the stock in question, where it can be adjusted (§19).
             'inventory.stock_low',
             'inventory.stock_out' => is_string($data['stock_item'] ?? null)

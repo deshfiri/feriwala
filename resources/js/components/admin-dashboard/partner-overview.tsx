@@ -6,13 +6,11 @@ import {
     ShoppingCart,
     type LucideIcon,
 } from 'lucide-react';
-import AreaPanels, { type Row } from '@/components/admin-dashboard/area-panels';
 import DashboardFilterBar from '@/components/admin-dashboard/dashboard-filter-bar';
 import MetricCard from '@/components/admin-dashboard/metric-card';
 import {
     DashboardSection,
     KpiSkeleton,
-    PanelsSkeleton,
     SalesCharts,
     SimpleList,
 } from '@/components/admin-dashboard/overview-blocks';
@@ -30,7 +28,6 @@ import type {
     DashboardCharts,
     DashboardFilterState,
     DashboardOption,
-    DashboardPanels,
     MetricValue,
 } from '@/types/admin-dashboard';
 
@@ -59,30 +56,6 @@ export type PartnerLists = {
     }[];
 };
 
-/** Which figures each area of a partner's own business shows. */
-const PARTNER_LAYOUT: Record<string, Row[]> = {
-    sources: [
-        { field: 'store', period: true },
-        { field: 'wholesale', period: true },
-    ],
-    wallets: [
-        { field: 'balance' },
-        { field: 'profit_holding' },
-        { field: 'outstanding_deductions' },
-        { field: 'withdrawals_open' },
-    ],
-    websites: [
-        { field: 'live' },
-        { field: 'connection_problems' },
-        { field: 'domains_expiring' },
-    ],
-    customers: [
-        { field: 'registered' },
-        { field: 'new_registered', period: true },
-    ],
-    support: [{ field: 'open' }, { field: 'awaiting_reply' }],
-};
-
 type Card = {
     key: string;
     metric: MetricValue;
@@ -93,9 +66,9 @@ type Card = {
 /**
  * A partner's whole business at a glance, built from the same blocks as
  * Banij's own dashboard: the filters, the headline figures, the sales trend
- * and stages, each area, and what is selling and what came in. The server
- * scopes every figure to this business and leaves out what this person may
- * not see.
+ * and stages, and what is selling and what came in. The server scopes every
+ * figure to this business and leaves out what this person may not see. (The
+ * area-by-area panels were taken off, decided 2026-12-15.)
  */
 export default function PartnerOverview({
     walletUsable,
@@ -103,7 +76,6 @@ export default function PartnerOverview({
     websiteOptions,
     kpis,
     charts,
-    panels,
     lists,
 }: {
     /** What the business could spend right now: the wallet page's own figure. */
@@ -112,7 +84,6 @@ export default function PartnerOverview({
     websiteOptions: DashboardOption[];
     kpis?: PartnerKpis;
     charts?: DashboardCharts;
-    panels?: DashboardPanels;
     lists?: PartnerLists;
 }) {
     const { t, locale } = useTranslation();
@@ -148,21 +119,6 @@ export default function PartnerOverview({
                     <SalesCharts charts={charts} />
                 </Deferred>
             </section>
-
-            <Deferred data="panels" fallback={<PanelsSkeleton />}>
-                {panels && Object.keys(panels).length > 0 ? (
-                    <DashboardSection
-                        title={t('dashboard.partner.areas')}
-                        description={t('dashboard.admin.areas_description')}
-                    >
-                        <AreaPanels
-                            panels={panels}
-                            layout={PARTNER_LAYOUT}
-                            labels="dashboard.partner.panels"
-                        />
-                    </DashboardSection>
-                ) : null}
-            </Deferred>
 
             <Deferred
                 data="lists"
