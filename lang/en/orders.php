@@ -384,6 +384,7 @@ return [
     ],
 
     'notes' => [
+        'sent_from_my_products' => 'Asked to send your own stock from My Products. Waiting for the delivery charge to be paid.',
         'stored' => 'Paid and kept at Banij Warehouse as your own stock. Find it in My Products.',
         'placed' => 'Order placed. Waiting for your payment.',
         'placed_on_website' => 'Order placed on the website. Waiting for the customer\'s payment.',

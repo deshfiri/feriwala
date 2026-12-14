@@ -12,6 +12,7 @@ use App\Domain\Order\Actions\CancelUnpaidOrder;
 use App\Domain\Order\Actions\ChangeOrderPaymentMethod;
 use App\Domain\Order\Actions\InitiateOrderPayment;
 use App\Domain\Order\Actions\PayOrderFromWallet;
+use App\Domain\Order\Actions\PlacePartnerStockDelivery;
 use App\Domain\Order\Actions\PlaceWholesaleOrder;
 use App\Domain\Order\Actions\ReviseOrderDetails;
 use App\Domain\Order\Enums\IntendedResaleChannel;
@@ -32,6 +33,7 @@ use App\Integrations\Payment\GatewayNavigation;
 use App\Integrations\Payment\PaymentGatewayManager;
 use App\Models\User;
 use App\Support\Concurrency\Exceptions\LockTimeout;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Gate;
@@ -163,6 +165,91 @@ class WholesaleOrderController extends Controller
         }
 
         return $this->sendToGateway($request, $order, $initiate);
+    }
+
+    /**
+     * "Send my stock to me" (My Products release C2): what sending these units of
+     * the Partner's own stock to one of their saved addresses would cost — the
+     * delivery charge and its tax, as the order would be charged — and whether
+     * the wallet covers it. Nothing is held or paid here.
+     */
+    public function sendQuote(Request $request, PlacePartnerStockDelivery $place): JsonResponse
+    {
+        $account = $this->businessAccountFor($request);
+        $validated = $this->validatedSend($request);
+
+        try {
+            $quote = $place->quote($account, $validated['lines'], $validated['address']);
+        } catch (OrderRefused $refused) {
+            throw ValidationException::withMessages([$refused->field => $refused->getMessage()]);
+        }
+
+        return new JsonResponse(['data' => [
+            'delivery' => $quote['delivery']->jsonSerialize(),
+            'tax' => $quote['tax']->jsonSerialize(),
+            'total' => $quote['total']->jsonSerialize(),
+            'wallet' => WalletPaymentMethod::offer($account, $quote['total']),
+        ]]);
+    }
+
+    /**
+     * "Send my stock to me": hold the units, place the order for its delivery
+     * charge, and pay it — from the wallet at once, or online at the gateway.
+     */
+    public function send(Request $request, PlacePartnerStockDelivery $place, InitiateOrderPayment $initiate, PayOrderFromWallet $wallet): SymfonyResponse
+    {
+        $account = $this->businessAccountFor($request);
+        $validated = $this->validatedSend($request);
+        $payment = $request->validate([
+            'payment_method' => ['required', 'string', 'max:32'],
+            'key' => ['required', 'uuid'],
+        ]);
+
+        try {
+            $order = $place->handle(
+                $this->person($request),
+                $account,
+                $validated['lines'],
+                $validated['address'],
+                (string) $payment['payment_method'],
+                (string) $payment['key'],
+            );
+        } catch (OrderRefused $refused) {
+            throw ValidationException::withMessages([$refused->field => $refused->getMessage()]);
+        } catch (LockTimeout) {
+            throw ValidationException::withMessages(['lines' => __('orders.refused.busy')]);
+        }
+
+        if ($this->settlesWithoutGateway($order)) {
+            return $this->payFromWallet($request, $order, $wallet);
+        }
+
+        return $this->sendToGateway($request, $order, $initiate);
+    }
+
+    /**
+     * @return array{lines: list<array{product: string, variant: string|null, quantity: int}>, address: string}
+     */
+    protected function validatedSend(Request $request): array
+    {
+        $validated = $request->validate([
+            'lines' => ['required', 'array', 'min:1', 'max:50'],
+            'lines.*.product' => ['required', 'string', 'max:255'],
+            'lines.*.variant' => ['nullable', 'string', 'max:64'],
+            'lines.*.quantity' => ['required', 'integer', 'min:0', 'max:1000000'],
+            'address' => ['required', 'string', 'max:64'],
+        ]);
+
+        $lines = array_values(array_map(fn (array $line) => [
+            'product' => (string) $line['product'],
+            'variant' => isset($line['variant']) && $line['variant'] !== '' ? (string) $line['variant'] : null,
+            'quantity' => (int) $line['quantity'],
+        ], $validated['lines']));
+
+        return [
+            'lines' => $lines,
+            'address' => (string) $validated['address'],
+        ];
     }
 
     /**

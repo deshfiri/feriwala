@@ -96,6 +96,8 @@ class WholesaleOrderTracking
         return [
             ...$this->summary($order),
             'paid_at' => $order->paid_at?->toIso8601String(),
+            // "Send my stock to me": the Partner's own units, paid for delivery only.
+            'ships_partner_stock' => $order->shipsPartnerStock(),
             'cancelled_at' => $order->cancelled_at?->toIso8601String(),
             'placed_by' => $order->placedBy?->name,
             'account_type' => $order->account_type->value,
