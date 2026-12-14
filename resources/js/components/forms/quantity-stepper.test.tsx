@@ -71,4 +71,44 @@ describe('the quantity stepper', () => {
         fireEvent.blur(input());
         expect(onCommit).not.toHaveBeenCalled();
     });
+
+    it('follows a quantity the form keeps, and leaves an untouched field empty', () => {
+        const onValueChange = vi.fn();
+        const { rerender } = render(
+            <QuantityStepper
+                name="kept"
+                value=""
+                onValueChange={onValueChange}
+                min={0}
+                max={3}
+                label="Kept"
+            />,
+        );
+
+        // Nothing entered yet: leaving the field does not fill in a number.
+        fireEvent.blur(input());
+        expect(onValueChange).not.toHaveBeenCalled();
+        expect(input().value).toBe('');
+        expect(input()).toHaveAttribute('role', 'spinbutton');
+        expect(input()).toHaveAttribute('aria-valuemin', '0');
+        expect(input()).toHaveAttribute('aria-valuemax', '3');
+
+        fireEvent.click(button('common.increase'));
+        expect(onValueChange).toHaveBeenLastCalledWith('1');
+
+        // The form's value is what shows, whatever was typed before.
+        rerender(
+            <QuantityStepper
+                name="kept"
+                value="3"
+                onValueChange={onValueChange}
+                min={0}
+                max={3}
+                label="Kept"
+            />,
+        );
+        expect(input().value).toBe('3');
+        expect(input()).toHaveAttribute('aria-valuenow', '3');
+        expect(button('common.increase').disabled).toBe(true);
+    });
 });

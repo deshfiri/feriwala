@@ -91,7 +91,10 @@ describe('reporting a damaged item', () => {
     it('offers the item, up to what can still be reported', () => {
         render(<ReportDamage {...base} />);
 
-        expect(screen.getByRole('spinbutton')).toHaveAttribute('max', '3');
+        expect(screen.getByRole('spinbutton')).toHaveAttribute(
+            'aria-valuemax',
+            '3',
+        );
         expect(screen.getByText('damages.report.up_to')).toBeVisible();
         expect(
             screen.getByRole('option', { name: /Cotton panjabi/ }),
