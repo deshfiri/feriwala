@@ -202,8 +202,8 @@ export default function BulkDeliveryOutcomeDialog({
                             </p>
 
                             {needsAmounts && (
-                                <div className="grid gap-1.5">
-                                    <span className="text-sm font-medium">
+                                <div className="min-w-0 space-y-2">
+                                    <span className="block text-sm font-medium">
                                         {t('delivery_outcome.bulk.amount_paid')}
                                     </span>
                                     <ul
@@ -218,9 +218,9 @@ export default function BulkDeliveryOutcomeDialog({
                                             return (
                                                 <li
                                                     key={id}
-                                                    className="flex items-center justify-between gap-3 px-3 py-2"
+                                                    className="flex items-center gap-3 px-3 py-2.5"
                                                 >
-                                                    <span className="min-w-0 text-sm">
+                                                    <span className="min-w-0 flex-1 text-sm">
                                                         <span className="block truncate font-mono text-xs font-medium">
                                                             {order?.reference ??
                                                                 id}
@@ -259,7 +259,7 @@ export default function BulkDeliveryOutcomeDialog({
                                                                 `amounts.${id}`
                                                             ]
                                                         }
-                                                        className="w-32 [&_label]:sr-only"
+                                                        className="w-32 shrink-0 [&_label]:sr-only"
                                                     />
                                                 </li>
                                             );

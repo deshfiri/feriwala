@@ -2,6 +2,7 @@ import { Form } from '@inertiajs/react';
 import { Search } from 'lucide-react';
 import { useEffect, useMemo, useState } from 'react';
 import OrderController from '@/actions/App/Http/Controllers/Admin/OrderController';
+import QuantityStepper from '@/components/forms/quantity-stepper';
 import NativeSelect from '@/components/forms/native-select';
 import InputError from '@/components/input-error';
 import MoneyAmount from '@/components/money-amount';
@@ -704,11 +705,13 @@ function ConfirmAllocationDialog({
                                 name="source_id"
                                 value={candidate.source_id}
                             />
-                            <input
-                                type="hidden"
-                                name="quantity"
-                                value={quantity}
-                            />
+                            {maxQuantity <= 1 && (
+                                <input
+                                    type="hidden"
+                                    name="quantity"
+                                    value={quantity}
+                                />
+                            )}
                             {line.replacingAllocationId && (
                                 <input
                                     type="hidden"
@@ -722,26 +725,18 @@ function ConfirmAllocationDialog({
                                     <Label htmlFor="allocation-quantity">
                                         {t('orders.admin.allocation.quantity')}
                                     </Label>
-                                    <Input
+                                    <QuantityStepper
+                                        key={`${candidate.source_type}-${candidate.source_id}-${maxQuantity}`}
                                         id="allocation-quantity"
-                                        type="number"
+                                        name="quantity"
                                         min={1}
                                         max={maxQuantity}
-                                        value={quantity}
-                                        onChange={(event) =>
-                                            setQuantity(
-                                                Math.min(
-                                                    maxQuantity,
-                                                    Math.max(
-                                                        1,
-                                                        Number(
-                                                            event.target.value,
-                                                        ) || 1,
-                                                    ),
-                                                ),
-                                            )
-                                        }
-                                        className="max-w-32"
+                                        label={t(
+                                            'orders.admin.allocation.quantity',
+                                        )}
+                                        defaultValue={quantity}
+                                        onCommit={setQuantity}
+                                        invalid={errors.quantity !== undefined}
                                     />
                                     <p className="text-muted-foreground text-xs">
                                         {t(
