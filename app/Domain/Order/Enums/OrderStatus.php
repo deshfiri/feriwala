@@ -61,6 +61,13 @@ enum OrderStatus: string implements TransitionableState
     case Refunded = 'refunded';
 
     /**
+     * A paid wholesale purchase kept at Banij Warehouse as the Partner's own
+     * stock (D34, amended 2026-12-14): where it ends instead of being shipped.
+     * It may still be cancelled and refunded while none of its units are used.
+     */
+    case Stored = 'stored';
+
+    /**
      * @return array<int, self>
      */
     public function transitionsTo(): array
@@ -85,7 +92,8 @@ enum OrderStatus: string implements TransitionableState
             self::PaymentPending => [self::Paid, self::OnHold, self::Cancelled],
 
             // Money has arrived, so the way out that is not fulfilment is a refund.
-            self::Paid => [self::Processing, self::StockReserved, self::ReadyForFulfillment, self::OnHold, self::RefundPending],
+            // Or, kept at Banij Warehouse, it is Stored instead of fulfilled.
+            self::Paid => [self::Processing, self::StockReserved, self::ReadyForFulfillment, self::OnHold, self::RefundPending, self::Stored],
 
             self::Processing => [self::StockReserved, self::ReadyForFulfillment, self::Packing, self::OnHold, self::RefundPending, self::Cancelled],
             self::StockReserved => [self::Processing, self::ReadyForFulfillment, self::Packing, self::OnHold, self::RefundPending, self::Cancelled],
@@ -129,6 +137,9 @@ enum OrderStatus: string implements TransitionableState
                 self::Picking, self::Packing, self::ReadyForPickup, self::CourierAssigned, self::OnHold,
             ],
             self::Refunded => [],
+
+            // Cancelled and refunded while none of its units are used.
+            self::Stored => [self::RefundPending],
         };
     }
 
@@ -149,7 +160,7 @@ enum OrderStatus: string implements TransitionableState
     public function tone(): string
     {
         return match ($this) {
-            self::Paid, self::Delivered, self::Completed => 'success',
+            self::Paid, self::Delivered, self::Completed, self::Stored => 'success',
 
             self::PaymentPending, self::PendingConfirmation, self::CustomerVerificationPending,
             self::OnHold, self::DeliveryFailed, self::ReturnRequested,

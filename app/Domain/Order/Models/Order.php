@@ -26,6 +26,7 @@ use App\Domain\Order\Enums\OrderStage;
 use App\Domain\Order\Enums\OrderStatus;
 use App\Domain\Order\Enums\OrderStatusChangeSource;
 use App\Domain\Order\Enums\ReturnStatus;
+use App\Domain\Order\Enums\WholesaleDestination;
 use App\Domain\Order\Enums\WholesalePaymentModel;
 use App\Domain\Risk\Models\OrderRiskAssessment;
 use App\Domain\Website\Models\Website;
@@ -106,6 +107,7 @@ use LogicException;
  * @property int|null $original_order_id the order an exchange order replaces goods of (D35)
  * @property int|null $exchange_return_id the case that asked for this exchange order (D35)
  * @property WholesalePaymentModel|null $wholesale_payment_model null on an order placed under the earlier delivery-only rule
+ * @property WholesaleDestination|null $wholesale_destination null on an order placed before Store or Deliver was asked (2026-12-14)
  * @property CarbonImmutable $placed_at
  * @property CarbonImmutable|null $paid_at
  * @property CarbonImmutable|null $cancelled_at
@@ -147,6 +149,7 @@ class Order extends Model
             'status' => OrderStatus::class,
             'account_type' => AccountType::class,
             'wholesale_payment_model' => WholesalePaymentModel::class,
+            'wholesale_destination' => WholesaleDestination::class,
             'fulfillment_status' => OrderFulfillmentStatus::class,
             'courier_status' => OrderCourierStatus::class,
             'stage' => OrderStage::class,

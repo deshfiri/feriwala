@@ -16,6 +16,7 @@ use App\Domain\Inventory\Models\StockReservation;
 use App\Domain\Inventory\PartnerStock;
 use App\Domain\Inventory\PartnerStockCostLots;
 use App\Domain\Inventory\PartnerStockReservations;
+use App\Domain\Order\Enums\WholesaleDestination;
 use App\Domain\Order\Models\Order;
 use App\Support\Money\Currency;
 use App\Support\Money\Money;
@@ -34,7 +35,7 @@ beforeEach(function () {
 
 function costLotsPurchase(BusinessAccount $account, Product $product, int $quantity, string $unit, string $discount = '0.00', string $taxIncluded = '0.00', ?CarbonImmutable $paidAt = null): Order
 {
-    $order = Order::factory()->create(['business_account_id' => $account->id, 'paid_at' => $paidAt ?? now()]);
+    $order = Order::factory()->create(['business_account_id' => $account->id, 'wholesale_destination' => WholesaleDestination::Warehouse, 'paid_at' => $paidAt ?? now()]);
     $subtotal = Money::fromDecimal($unit, Currency::BDT)->multipliedBy($quantity);
 
     $order->items()->create([

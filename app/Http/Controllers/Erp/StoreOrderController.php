@@ -34,6 +34,7 @@ use App\Domain\Order\Exceptions\WebsiteOrderRefused;
 use App\Domain\Order\Models\Order;
 use App\Domain\Order\Queries\CreatableStorefronts;
 use App\Domain\Order\Queries\OrderCustomerDetails;
+use App\Domain\Order\Queries\OrderLineReservation;
 use App\Domain\Order\Queries\PartnerOrderEditor;
 use App\Domain\Order\Queries\ReturnEligibility;
 use App\Domain\Order\Queries\StorefrontProductOptions;
@@ -155,6 +156,8 @@ class StoreOrderController extends Controller
                     'sku' => $item->sku,
                     'name' => $item->product_name,
                     'variant' => $item->variant_label,
+                    // From the Partner's own stock (My Products) or Banij's (2026-12-14).
+                    'stock_source' => OrderLineReservation::source($item),
                     'quantity' => $item->quantity,
                     'unit_price' => $item->unit_price->jsonSerialize(),
                     'line_total' => $item->line_total->jsonSerialize(),

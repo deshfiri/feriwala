@@ -5,6 +5,7 @@ namespace App\Domain\Wholesale\Models;
 use App\Casts\MoneyCast;
 use App\Concerns\HasPublicId;
 use App\Domain\Account\Models\BusinessAccount;
+use App\Domain\Order\Enums\WholesaleDestination;
 use App\Models\User;
 use App\Support\Money\Money;
 use Carbon\CarbonImmutable;
@@ -31,6 +32,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
  * @property string|null $coupon_code
  * @property string $currency_code
  * @property string|null $payment_method
+ * @property WholesaleDestination|null $destination Store at Banij Warehouse or deliver, chosen at checkout
  * @property CarbonImmutable|null $confirmed_at
  * @property string|null $confirmed_fingerprint
  * @property Money|null $confirmed_total
@@ -52,6 +54,7 @@ class Cart extends Model
     protected function casts(): array
     {
         return [
+            'destination' => WholesaleDestination::class,
             'confirmed_at' => 'immutable_datetime',
             'confirmed_total' => MoneyCast::class,
             'created_at' => 'immutable_datetime',

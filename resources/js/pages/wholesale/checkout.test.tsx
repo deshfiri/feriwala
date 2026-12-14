@@ -96,6 +96,19 @@ function checkout(overrides: Partial<CheckoutSummary> = {}): CheckoutSummary {
         address_book: [],
         selected_address_id: null,
         ready_to_confirm: true,
+        destination: 'address',
+        destinations: [
+            {
+                value: 'warehouse',
+                label: 'Store at Banij Warehouse',
+                hint: 'Kept for you in My Products.',
+            },
+            {
+                value: 'address',
+                label: 'Deliver to My Address',
+                hint: 'Sent to your address.',
+            },
+        ],
         pending_order: null,
         resale_channels: ['own_website', 'marketplace', 'other'],
         ...overrides,
@@ -107,6 +120,50 @@ function checkout(overrides: Partial<CheckoutSummary> = {}): CheckoutSummary {
  * summary's fingerprint and nothing priced, offers the optional resale channel,
  * and never offers a second way to pay while an order waits for its payment.
  */
+describe('where the products go (2026-12-14)', () => {
+    it('offers only Store at Banij Warehouse and Deliver to My Address, and saves the choice at once', () => {
+        render(<WholesaleCheckout checkout={checkout()} />);
+
+        const store = screen.getByRole('radio', {
+            name: /Store at Banij Warehouse/,
+        });
+        const deliver = screen.getByRole('radio', {
+            name: /Deliver to My Address/,
+        });
+
+        expect(
+            screen.getAllByRole('radio', {
+                name: /Banij Warehouse|My Address/,
+            }),
+        ).toHaveLength(2);
+        expect(deliver).toBeChecked();
+        expect(store).not.toBeChecked();
+
+        fireEvent.click(store);
+
+        expect(put).toHaveBeenCalledWith(
+            expect.stringContaining('/wholesale/checkout/destination'),
+            { destination: 'warehouse' },
+            expect.anything(),
+        );
+    });
+
+    it('asks only for a billing address when the products are kept at Banij Warehouse', () => {
+        render(
+            <WholesaleCheckout
+                checkout={checkout({ destination: 'warehouse' })}
+            />,
+        );
+
+        expect(
+            screen.getByText('wholesale.checkout.destination.billing_title'),
+        ).toBeInTheDocument();
+        expect(
+            screen.queryByText('wholesale.checkout.address.choose'),
+        ).not.toBeInTheDocument();
+    });
+});
+
 describe('wholesale checkout payment', () => {
     it('places the order in one step, sending the method and fingerprint and no figure', () => {
         const { container } = render(

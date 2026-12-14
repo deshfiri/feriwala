@@ -16,12 +16,14 @@ use App\Domain\Order\Enums\AllocationSourceType;
 use App\Domain\Order\Enums\AllocationStatus;
 use App\Domain\Order\Enums\OrderDeliveryStatus;
 use App\Domain\Order\Enums\OrderFulfillmentStatus;
+use App\Domain\Order\Enums\OrderSource;
 use App\Domain\Order\Exceptions\AllocationRefused;
 use App\Domain\Order\Models\Order;
 use App\Domain\Order\Models\OrderItem;
 use App\Domain\Order\Models\OrderItemAllocation;
 use App\Domain\Order\Policies\OrderPolicy;
 use App\Domain\Order\Queries\AllocationSourceCandidates;
+use App\Domain\Order\Queries\OrderLineReservation;
 use App\Domain\Supplier\Actions\AccrueSupplierPayable;
 use App\Domain\Supplier\Actions\AdvanceSupplierFulfilmentCommitment;
 use App\Domain\Supplier\Actions\CancelSupplierPayable;
@@ -150,6 +152,15 @@ class AllocateOrderLineSource
             /** @var OrderItem $locked */
             $locked = OrderItem::query()->lockForUpdate()->findOrFail($line->id);
             $order = $locked->order()->lockForUpdate()->firstOrFail();
+
+            // A website order's line is filled from the stock its own reservation
+            // holds — the Partner's own or Banij's. Allocating another source on top
+            // would set aside the same units twice (found 2026-12-14).
+            $held = $order->source === OrderSource::Website ? OrderLineReservation::current($locked) : null;
+
+            if ($held !== null && in_array($held->status, [StockReservationStatus::Active, StockReservationStatus::Committed], true)) {
+                throw AllocationRefused::because('This website order line already has its stock set aside, so no other source can be allocated to it.');
+            }
 
             $activeAllocations = OrderItemAllocation::query()
                 ->where('order_item_id', $locked->id)

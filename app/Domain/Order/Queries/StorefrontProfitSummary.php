@@ -78,6 +78,8 @@ class StorefrontProfitSummary
                 'delivery' => $money($breakdown['delivery_charge'] ?? null),
                 'customer_collection' => $money($breakdown['customer_collection'] ?? null),
                 'cost' => $money($breakdown['calculated_wholesale_price_total'] ?? null),
+                // Already paid for the Partner's own units: shown, never deducted (formula 4).
+                'prepaid_cost' => $money($breakdown['prepaid_cost'] ?? '0'),
                 'cod_charge' => $money($breakdown['cod_charge'] ?? '0'),
                 'cod_charge_percent' => (string) ($breakdown['cod_charge_percent'] ?? '0'),
                 // Online orders carry the payment gateway fee instead (D54).

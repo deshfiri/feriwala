@@ -60,6 +60,7 @@ class ConfirmOrderPayment
     public function __construct(
         protected StockReservations $reservations,
         protected ReceivePartnerPurchase $partnerPurchases,
+        protected StoreWholesalePurchase $stored,
         protected IssueInvoice $invoices,
         protected CloseOrderedCart $carts,
         protected RecordPaymentLog $logs,
@@ -205,9 +206,11 @@ class ConfirmOrderPayment
             OrderStatusChangeSource::PaymentGateway,
         );
 
-        // A wholesale purchase gives the Partner the units a storefront may
-        // sell (D34); a storefront order, which sells them, gives nothing.
+        // A wholesale purchase kept at Banij Warehouse gives the Partner the units
+        // a storefront may sell, and ends Stored (D34, amended 2026-12-14); one
+        // delivered to them, or a storefront order, gives nothing.
         $this->partnerPurchases->handle($locked);
+        $this->stored->handle($locked);
 
         // Only now: an invoice is a record of a sale this order has become (P4-11).
         $this->invoices->handle($settled);

@@ -87,6 +87,7 @@ use App\Domain\Order\Enums\ReturnReason;
 use App\Domain\Order\Enums\ReturnRefundState;
 use App\Domain\Order\Enums\ReturnStatus;
 use App\Domain\Order\Enums\StorefrontProfitStatus;
+use App\Domain\Order\Enums\WholesaleDestination;
 use App\Domain\Order\Exceptions\OrderRefused;
 use App\Domain\Order\Exceptions\ReturnRefused;
 use App\Domain\Order\ExchangePayments;
@@ -1335,7 +1336,7 @@ describe('the exchange payment, kept to what is owed (D35, amended 2027-01-16)',
  */
 function exOwnsAt(WebsiteProduct $selection, int $units, string $unitPrice): void
 {
-    $order = Order::factory()->create(['business_account_id' => test()->account->id, 'paid_at' => now()]);
+    $order = Order::factory()->create(['business_account_id' => test()->account->id, 'wholesale_destination' => WholesaleDestination::Warehouse, 'paid_at' => now()]);
     $unit = Money::fromDecimal($unitPrice, Currency::BDT);
 
     $order->items()->create([
