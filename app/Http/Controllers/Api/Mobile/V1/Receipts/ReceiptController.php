@@ -10,6 +10,7 @@ use App\Domain\Billing\Documents\BillingParties;
 use App\Domain\Billing\Models\Payment;
 use App\Domain\Settings\CompanyProfile;
 use App\Http\Controllers\Api\Mobile\V1\MobileController;
+use App\Http\Resources\Mobile\Receipts\ReceiptDetailResource;
 use App\Http\Resources\Mobile\Receipts\ReceiptResource;
 use App\Support\Money\Money;
 use Illuminate\Http\Request;
@@ -64,6 +65,40 @@ class ReceiptController extends MobileController
     }
 
     /**
+     * Show a receipt
+     *
+     * One receipt by its `id` from the list: every field the list gives, plus what the payment
+     * was for (`purpose`), its `lines` (each with `is_deduction` for a discount), any processed
+     * `refunds` with their `refunded_total`, and `settled` when the provider settled a different
+     * figure. `404` for a payment that is not this account's, or one whose money never arrived.
+     */
+    public function show(Request $request, string $receipt): ReceiptDetailResource
+    {
+        $account = $this->businessAccountFor($request);
+
+        $payment = Payment::query()
+            ->where('business_account_id', $account->id)
+            ->where('public_id', $receipt)
+            ->whereNotNull('completed_at')
+            ->with(['invoice', 'allocations'])
+            ->firstOrFail();
+
+        $document = PaymentReceipt::forPayment($payment);
+
+        abort_if($document === null, 404);
+
+        return new ReceiptDetailResource([
+            ...$this->receipt($payment, $account, $this->parties->customer($account), $this->company->details()['legal_name']),
+            'purpose' => $payment->purpose->value,
+            'purpose_label' => $payment->purpose->label(),
+            'lines' => $this->lines($payment, $document),
+            'refunds' => $document->refunds,
+            'refunded_total' => $document->refundedTotal,
+            'settled' => $document->settled,
+        ]);
+    }
+
+    /**
      * One receipt row, as {@see ReceiptResource} documents it.
      *
      * @param  array{name: string, contact: string|null, email: string|null, phone: string|null, address: list<string>}  $customer
@@ -98,6 +133,28 @@ class ReceiptController extends MobileController
             'status_tone' => $payment->status->tone(),
             'is_sandbox' => $payment->gateway_mode === 'sandbox',
         ];
+    }
+
+    /**
+     * What the payment was for, component by component, as the receipt lists it.
+     *
+     * A payment recorded without components, such as a storefront order's, is
+     * its own single line, as on the printed receipt, so the list is never empty.
+     *
+     * @return array<int, array<string, mixed>>
+     */
+    protected function lines(Payment $payment, PaymentReceipt $document): array
+    {
+        if ($document->lines !== []) {
+            return $document->lines;
+        }
+
+        return [[
+            'type' => $payment->purpose->value,
+            'label' => $payment->purpose->label(),
+            'amount' => $payment->amount->jsonSerialize(),
+            'is_deduction' => false,
+        ]];
     }
 
     /**

@@ -7,11 +7,13 @@ use App\Domain\Billing\Enums\AllocationType;
 use App\Domain\Billing\Enums\GatewayOwnership;
 use App\Domain\Billing\Enums\PaymentPurpose;
 use App\Domain\Billing\Enums\PaymentStatus;
+use App\Domain\Billing\Enums\RefundStatus;
 use App\Domain\Billing\Models\Invoice;
 use App\Domain\Billing\Models\PartnerGatewayConfiguration;
 use App\Domain\Billing\Models\PartnerGatewayConfigurationVersion;
 use App\Domain\Billing\Models\Payment;
 use App\Domain\Billing\Models\PaymentAllocation;
+use App\Domain\Billing\Models\RefundRequest;
 use App\Domain\Website\Models\Website;
 use App\Support\Money\Currency;
 use App\Support\Money\Money;
@@ -20,10 +22,14 @@ use Laravel\Sanctum\Sanctum;
 
 /*
  * The business's own payment receipts on the mobile API (§26.4): one row per
- * payment that actually arrived, self-scoped, with the invoice it settles.
+ * payment that actually arrived, self-scoped, with the invoice it settles, and
+ * each one in full by its id.
  */
 
-function mobileReceiptPayment(BusinessAccount $account, array $attributes = []): Payment
+/**
+ * @param  array<string, mixed>  $attributes
+ */
+function mobileReceiptPayment(BusinessAccount $account, array $attributes = [], bool $itemised = true): Payment
 {
     $payment = Payment::create([
         'business_account_id' => $account->id,
@@ -37,6 +43,10 @@ function mobileReceiptPayment(BusinessAccount $account, array $attributes = []):
         'completed_at' => CarbonImmutable::parse('2026-12-01 10:00:00'),
         ...$attributes,
     ]);
+
+    if (! $itemised) {
+        return $payment;
+    }
 
     PaymentAllocation::create([
         'payment_id' => $payment->id,
@@ -163,6 +173,87 @@ it('never lists another business\'s receipts', function () {
     $response->assertOk()->assertJsonCount(0, 'data');
 });
 
-it('is closed without a token', function () {
-    $this->getJson(route('mobile.v1.receipts.index'))->assertUnauthorized();
+it('shows one receipt in full, with what was paid for', function () {
+    $account = BusinessAccount::factory()->create(['status' => AccountStatus::Active]);
+    $payment = mobileReceiptPayment($account);
+    $invoice = app(IssueInvoice::class)->handle($payment);
+    Sanctum::actingAs($account->owner);
+
+    $response = $this->getJson(route('mobile.v1.receipts.show', $payment->public_id));
+
+    $response->assertOk()
+        ->assertJsonPath('data.id', $payment->public_id)
+        ->assertJsonPath('data.receipt_number', 'RCP-'.$payment->reference)
+        ->assertJsonPath('data.invoice.number', $invoice->number)
+        ->assertJsonPath('data.paid_amount.amount', '6000.00')
+        ->assertJsonPath('data.transaction_id', 'TRX-8841')
+        ->assertJsonPath('data.purpose', 'activation')
+        ->assertJsonPath('data.purpose_label', 'Account activation')
+        ->assertJsonCount(1, 'data.lines')
+        ->assertJsonPath('data.lines.0.label', 'Growth package')
+        ->assertJsonPath('data.lines.0.amount.amount', '6000.00')
+        ->assertJsonPath('data.lines.0.is_deduction', false)
+        ->assertJsonPath('data.refunds', [])
+        ->assertJsonPath('data.refunded_total', null)
+        ->assertJsonPath('data.settled', null);
 });
+
+it('shows a payment recorded without components as its own single line', function () {
+    $account = BusinessAccount::factory()->create(['status' => AccountStatus::Active]);
+    $payment = mobileReceiptPayment($account, itemised: false);
+    Sanctum::actingAs($account->owner);
+
+    $response = $this->getJson(route('mobile.v1.receipts.show', $payment->public_id));
+
+    $response->assertJsonCount(1, 'data.lines')
+        ->assertJsonPath('data.lines.0.label', 'Account activation')
+        ->assertJsonPath('data.lines.0.amount.amount', '6000.00');
+});
+
+it('shows the refunds that actually went back', function () {
+    $account = BusinessAccount::factory()->create(['status' => AccountStatus::Active]);
+    $payment = mobileReceiptPayment($account);
+    RefundRequest::factory()->create([
+        'payment_id' => $payment->id,
+        'business_account_id' => $account->id,
+        'status' => RefundStatus::Processed,
+        'currency_code' => 'BDT',
+        'amount' => Money::fromDecimal('1000.00', Currency::BDT),
+        'processed_at' => now(),
+    ]);
+    Sanctum::actingAs($account->owner);
+
+    $response = $this->getJson(route('mobile.v1.receipts.show', $payment->public_id));
+
+    $response->assertJsonCount(1, 'data.refunds')
+        ->assertJsonPath('data.refunds.0.amount.amount', '1000.00')
+        ->assertJsonPath('data.refunded_total.amount', '1000.00');
+});
+
+it('never finds another business\'s receipt', function () {
+    $mine = BusinessAccount::factory()->create(['status' => AccountStatus::Active]);
+    $stranger = BusinessAccount::factory()->create(['status' => AccountStatus::Active]);
+    $theirs = mobileReceiptPayment($stranger);
+    Sanctum::actingAs($mine->owner);
+
+    $response = $this->getJson(route('mobile.v1.receipts.show', $theirs->public_id));
+
+    $response->assertNotFound();
+});
+
+it('has no receipt for a payment whose money never arrived', function () {
+    $account = BusinessAccount::factory()->create(['status' => AccountStatus::Active]);
+    $payment = mobileReceiptPayment($account, ['status' => PaymentStatus::Initiated, 'completed_at' => null]);
+    Sanctum::actingAs($account->owner);
+
+    $response = $this->getJson(route('mobile.v1.receipts.show', $payment->public_id));
+
+    $response->assertNotFound();
+});
+
+it('is closed without a token', function (string $route, array $parameters) {
+    $this->getJson(route($route, $parameters))->assertUnauthorized();
+})->with([
+    'the list' => ['mobile.v1.receipts.index', []],
+    'one receipt' => ['mobile.v1.receipts.show', ['receipt' => '01JF0000000000000000000000']],
+]);

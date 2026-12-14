@@ -52,7 +52,7 @@ class ReceiptResource extends JsonResource
         $due = $receipt['remaining_due'];
 
         return [
-            /** Public id of the payment (ULID). */
+            /** Public id of the payment (ULID). Opens the receipt in full at `/receipts/{id}`. */
             'id' => $receipt['id'],
             /** The number the receipt is issued under, e.g. `RCP-PAY-…`. Never changes. */
             'receipt_number' => $receipt['receipt_number'],

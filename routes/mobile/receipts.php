@@ -10,4 +10,5 @@ use Illuminate\Support\Facades\Route;
  */
 Route::prefix('receipts')->name('receipts.')->group(function () {
     Route::get('/', [ReceiptController::class, 'index'])->name('index');
+    Route::get('{receipt}', [ReceiptController::class, 'show'])->name('show');
 });
