@@ -135,18 +135,19 @@ export default function GlobalSearch() {
                 onClick={() => setIsOpen(true)}
                 aria-label={t('nav.search.open')}
                 className={cn(
-                    'text-muted-foreground bg-card flex h-9 w-9 items-center justify-center gap-2 rounded-lg border shadow-xs',
-                    'hover:border-input hover:text-foreground transition-colors',
-                    'md:w-56 md:justify-start md:px-3 lg:w-72',
+                    // Soft and borderless, like the rest of the top bar (2026-12-15).
+                    'text-muted-foreground bg-muted/60 hover:bg-muted hover:text-foreground flex h-9 w-9 items-center justify-center gap-2 rounded-lg transition-colors',
+                    'focus-visible:ring-ring/50 focus-visible:ring-2 focus-visible:outline-hidden',
+                    'lg:w-64 lg:justify-start lg:pr-1.5 lg:pl-3 xl:w-80 2xl:w-96',
                 )}
             >
                 <Search aria-hidden="true" className="size-4 shrink-0" />
-                <span className="hidden flex-1 truncate text-left text-sm md:inline">
+                <span className="hidden flex-1 truncate text-left text-sm lg:inline">
                     {t('nav.search.placeholder')}
                 </span>
                 <kbd
                     aria-hidden="true"
-                    className="bg-surface-subtle text-muted-foreground text-2xs hidden rounded border px-1.5 font-sans font-medium md:inline"
+                    className="bg-background/60 text-muted-foreground text-2xs hidden rounded-md px-1.5 py-0.5 font-sans font-medium lg:inline"
                 >
                     {isAppleDevice ? '⌘K' : 'Ctrl K'}
                 </kbd>

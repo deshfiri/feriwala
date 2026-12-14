@@ -18,7 +18,7 @@ export default function AppSidebarLayout({
     useRealtimeUpdates();
 
     return (
-        <AppShell variant="sidebar">
+        <AppShell variant="sidebar" className="flex-col">
             <BrandingHead />
             <a
                 href="#main-content"
@@ -26,18 +26,25 @@ export default function AppSidebarLayout({
             >
                 {t('common.nav.skip')}
             </a>
-            <AppSidebar />
-            <AppContent
-                id="main-content"
-                variant="sidebar"
-                className="min-w-0 overflow-x-clip"
-            >
-                <ImpersonationBanner />
-                <AppSidebarHeader breadcrumbs={breadcrumbs} />
-                <NavigationSkeleton mainId="main-content">
-                    {children}
-                </NavigationSkeleton>
-            </AppContent>
+            {/*
+             * The white bar across the whole top, the logo in it, and the rail
+             * beside the page: one frame. The page sits inside it on its own
+             * canvas with rounded top corners (2026-12-15).
+             */}
+            <AppSidebarHeader breadcrumbs={breadcrumbs} />
+            <div className="flex flex-1">
+                <AppSidebar />
+                <AppContent
+                    id="main-content"
+                    variant="sidebar"
+                    className="min-h-[calc(100svh-var(--header-height))] min-w-0 overflow-x-clip md:rounded-t-2xl md:border-t md:border-l"
+                >
+                    <ImpersonationBanner />
+                    <NavigationSkeleton mainId="main-content">
+                        {children}
+                    </NavigationSkeleton>
+                </AppContent>
+            </div>
         </AppShell>
     );
 }

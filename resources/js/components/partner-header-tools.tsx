@@ -1,6 +1,10 @@
 import { Link, usePage } from '@inertiajs/react';
-import { Eye, EyeOff, ShoppingCart } from 'lucide-react';
+import { Eye, EyeOff, ShoppingCart, Wallet } from 'lucide-react';
 import { useCallback, useEffect, useRef, useState } from 'react';
+import {
+    headerControl,
+    headerIconControl,
+} from '@/components/header/header-bar';
 import MoneyAmount from '@/components/money-amount';
 import { Button } from '@/components/ui/button';
 import {
@@ -10,6 +14,7 @@ import {
 } from '@/components/ui/tooltip';
 import { useTranslation } from '@/hooks/use-translation';
 import type { Money } from '@/lib/money';
+import { cn } from '@/lib/utils';
 import { show as cartShow } from '@/routes/wholesale/cart';
 import { quickView, show as walletShow } from '@/routes/wallet';
 
@@ -29,10 +34,15 @@ export default function PartnerHeaderTools() {
     }
 
     return (
-        <>
+        <div className="flex items-center gap-0.5">
+            {/* On a phone the wallet is a tap away under Finance; the bar keeps to one row. */}
+            {account.status === 'active' && (
+                <div className="hidden sm:block">
+                    <WalletEye />
+                </div>
+            )}
             {account.allowsWholesale && <CartShortcut />}
-            {account.status === 'active' && <WalletEye />}
-        </>
+        </div>
     );
 }
 
@@ -56,7 +66,7 @@ function CartShortcut() {
                     asChild
                     variant="ghost"
                     size="icon"
-                    className="text-muted-foreground hover:text-foreground relative size-9"
+                    className={cn(headerIconControl, 'relative')}
                 >
                     <Link
                         href={cartShow()}
@@ -177,21 +187,39 @@ function WalletEye() {
         <div className="relative">
             <Tooltip>
                 <TooltipTrigger asChild>
+                    {/* A labelled chip, so what the eye is for is plain (2026-12-15). */}
                     <Button
                         type="button"
                         variant="ghost"
-                        size="icon"
-                        className="text-muted-foreground hover:text-foreground size-9"
+                        className={cn(
+                            headerControl,
+                            // A circle on a phone; a labelled pill from `sm`.
+                            'w-9 gap-2 px-0 sm:w-auto sm:px-3',
+                            open && 'bg-muted text-foreground',
+                        )}
                         aria-label={label}
                         aria-expanded={open}
                         aria-controls="header-wallet-panel"
                         onClick={reveal}
                         data-test="header-wallet-eye"
                     >
+                        <Wallet className="size-4" aria-hidden="true" />
+                        <span
+                            aria-hidden="true"
+                            className="hidden text-sm font-medium xl:inline"
+                        >
+                            {t('header.wallet.chip')}
+                        </span>
                         {open ? (
-                            <EyeOff className="size-4" aria-hidden="true" />
+                            <EyeOff
+                                className="hidden size-3.5 opacity-70 sm:block"
+                                aria-hidden="true"
+                            />
                         ) : (
-                            <Eye className="size-4" aria-hidden="true" />
+                            <Eye
+                                className="hidden size-3.5 opacity-70 sm:block"
+                                aria-hidden="true"
+                            />
                         )}
                     </Button>
                 </TooltipTrigger>
