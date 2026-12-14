@@ -25,14 +25,20 @@ use App\Domain\Catalog\Models\Category;
 use App\Domain\Catalog\Models\Product;
 use App\Domain\Catalog\Models\ProductVariant;
 use App\Domain\Inventory\Actions\ReleaseExpiredReservations;
+use App\Domain\Inventory\Actions\ReversePartnerPurchase;
+use App\Domain\Inventory\Data\MovementContext;
 use App\Domain\Inventory\Enums\ReservationKind;
 use App\Domain\Inventory\Enums\StockBucket;
 use App\Domain\Inventory\Enums\StockMovementType;
 use App\Domain\Inventory\Enums\StockReservationStatus;
 use App\Domain\Inventory\Exceptions\InventoryRefused;
+use App\Domain\Inventory\Models\PartnerStockCostLot;
+use App\Domain\Inventory\Models\PartnerStockItem;
+use App\Domain\Inventory\Models\PartnerStockMovement;
 use App\Domain\Inventory\Models\StockItem;
 use App\Domain\Inventory\Models\StockReservation;
 use App\Domain\Inventory\Models\Warehouse;
+use App\Domain\Inventory\PartnerStock;
 use App\Domain\Inventory\PartnerStockReservations;
 use App\Domain\Inventory\ReservationWindows;
 use App\Domain\Inventory\StockEnforcement;
@@ -1407,6 +1413,68 @@ describe('the business cancelling a paid order before processing (D34, amended 2
         // The stock the paid order moved into processing is on sale again.
         expect($this->stock->refresh()->available)->toBe(50)
             ->and($this->stock->processing)->toBe(0);
+    });
+
+    it('takes back the units the purchase gave the Partner, from that purchase\'s own lot', function () {
+        // Two kettles the Partner already owned before this purchase.
+        app(PartnerStock::class)->receive($this->karim, $this->kettle->id, null, 2, new MovementContext(reason: 'Earlier stock', idempotencyKey: 'earlier-kettles'));
+
+        wholesaleOrderWalletFunded('0.00', '21000.00');
+        wholesaleOrderPlaceFromWallet()->assertSessionHasNoErrors();
+        $order = Order::query()->where('business_account_id', $this->karim->id)->sole();
+        $line = $order->items()->sole();
+        $row = PartnerStockItem::query()->where('business_account_id', $this->karim->id)->where('product_id', $this->kettle->id)->sole();
+
+        expect($row->available)->toBe(12);
+
+        $this->post(route('wholesale.orders.cancellation.store', $order->public_id), ['reason' => 'Ordered the wrong model.'])
+            ->assertSessionHasNoErrors();
+
+        // Refunded, so the ten kettles are no longer the Partner's to sell; the two it owned stay.
+        expect($row->refresh()->available)->toBe(2)
+            ->and(PartnerStockMovement::query()->where('idempotency_key', ReversePartnerPurchase::reversalKey($line))->value('quantity'))->toBe(10)
+            ->and(PartnerStockCostLot::query()->where('source_order_item_id', $line->id)->value('remaining_quantity'))->toBe(0)
+            ->and((int) PartnerStockCostLot::query()->where('partner_stock_item_id', $row->id)->whereNull('source_order_item_id')->sum('remaining_quantity'))->toBe(2);
+
+        // Asking again moves nothing more.
+        expect(app(ReversePartnerPurchase::class)->handle($order->refresh(), null, 'again'))->toBe(0)
+            ->and($row->refresh()->available)->toBe(2);
+    });
+
+    it('refuses to cancel once some of the units are held for an order on the Partner\'s website, and changes nothing', function () {
+        $wallet = wholesaleOrderWalletFunded('0.00', '21000.00');
+        wholesaleOrderPlaceFromWallet()->assertSessionHasNoErrors();
+        $order = Order::query()->where('business_account_id', $this->karim->id)->sole();
+
+        app(StockReservations::class)->reserveFromPartner($this->karim, $this->kettle, null, 1, ReservationKind::CashOnDelivery, 'SF-TEST-1');
+
+        $this->post(route('wholesale.orders.cancellation.store', $order->public_id), ['reason' => 'Ordered the wrong model.'])
+            ->assertSessionHasErrors(['reason' => __('orders.wholesale_cancel.stock_in_use')]);
+
+        $row = PartnerStockItem::query()->where('business_account_id', $this->karim->id)->where('product_id', $this->kettle->id)->sole();
+
+        expect($order->refresh()->status)->toBe(OrderStatus::Paid)
+            ->and($order->payment->status)->toBe(PaymentStatus::Paid)
+            ->and($wallet->refresh()->total->toDecimal())->toBe('1000.00')
+            ->and($row->available)->toBe(9)
+            ->and($row->reserved)->toBe(1)
+            ->and($this->stock->refresh()->processing)->toBe(10);
+    });
+
+    it('lists, without changing anything, a cancelled purchase whose units were never taken back', function () {
+        wholesaleOrderWalletFunded('0.00', '21000.00');
+        wholesaleOrderPlaceFromWallet()->assertSessionHasNoErrors();
+        $order = Order::query()->where('business_account_id', $this->karim->id)->sole();
+
+        // As the live code did before the fix: cancelled and refunded, the units left in place.
+        DB::table('orders')->where('id', $order->id)->update(['cancelled_at' => now()]);
+
+        $this->artisan('partner-stock:cancelled-purchases')
+            ->expectsOutputToContain($order->reference)
+            ->expectsOutputToContain('1 line(s) still in Partner stock. Nothing was changed.')
+            ->assertSuccessful();
+
+        expect(PartnerStockItem::query()->where('business_account_id', $this->karim->id)->sole()->available)->toBe(10);
     });
 
     it('offers Cancel in the order sidebar while paid, never once Banij starts processing it', function () {
