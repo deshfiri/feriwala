@@ -56,7 +56,14 @@ export function AppSidebarHeader({
          * breadcrumbs give way first, and the wallet's and account's words
          * show only once there is room for them.
          */
-        <HeaderBar className="grid grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] gap-0">
+        <HeaderBar
+            className="grid grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] gap-0"
+            frame
+            frameClassName={cn(
+                'md:left-(--sidebar-width)',
+                collapsed && 'md:left-(--sidebar-width-icon)',
+            )}
+        >
             <div className="flex min-w-0 items-center">
                 {/*
                  * The logo, over the rail and as wide as it. When the rail

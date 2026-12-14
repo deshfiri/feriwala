@@ -1,4 +1,3 @@
-import { useEffect, useState } from 'react';
 import type { ReactElement, ReactNode } from 'react';
 import {
     Tooltip,
@@ -18,51 +17,58 @@ export const headerControl =
 /** A square control holding only an icon. */
 export const headerIconControl = cn(headerControl, 'size-9 px-0');
 
-/** Whether the page has scrolled under the top bar. */
-export function useScrolled(offset = 4): boolean {
-    const [scrolled, setScrolled] = useState(false);
-
-    useEffect(() => {
-        const update = () => setScrolled(window.scrollY > offset);
-
-        update();
-        window.addEventListener('scroll', update, { passive: true });
-
-        return () => window.removeEventListener('scroll', update);
-    }, [offset]);
-
-    return scrolled;
-}
-
 /**
  * The top bar (§33.2; redesigned 2026-12-15 to the owner's reference: "this
  * kind of design, from the corners", all in white — "do not make other
  * colors").
  *
  * White, and one frame with the rail beside the page; the page, white too, is
- * outlined by a fine rule with its top-left corner rounded where it meets that
- * frame. Once the page scrolls under the bar, a fine rule appears beneath the
- * bar, so the two never run together.
+ * outlined by a fine rule with its top corners rounded where it meets that
+ * frame. With `frame`, those corners and the rule between them hang from this
+ * bar rather than from the page, so they stay exactly where they are while the
+ * page scrolls beneath ("when we are scrolling it becoming like before").
+ * `frameClassName` places them where the page starts, beside the rail.
  */
 export function HeaderBar({
     className,
+    frame = false,
+    frameClassName,
     children,
 }: {
     className?: string;
+    frame?: boolean;
+    frameClassName?: string;
     children: ReactNode;
 }) {
-    const scrolled = useScrolled();
-
     return (
         <header
-            data-scrolled={scrolled}
             className={cn(
-                'bg-sidebar text-foreground sticky top-0 z-40 flex h-(--header-height) w-full shrink-0 items-center gap-2 border-b border-transparent transition-colors duration-200',
-                'data-[scrolled=true]:border-border',
+                'bg-sidebar text-foreground sticky top-0 z-40 flex h-(--header-height) w-full shrink-0 items-center gap-2',
                 className,
             )}
         >
             {children}
+
+            {frame && (
+                <div
+                    aria-hidden="true"
+                    className={cn(
+                        'pointer-events-none absolute top-full right-0 left-0 hidden h-4 transition-[left] duration-200 ease-linear md:flex',
+                        frameClassName,
+                    )}
+                >
+                    {/* The top-left corner: the frame outside the curve, the page inside it. */}
+                    <span className="bg-sidebar size-4 shrink-0">
+                        <span className="bg-background block size-4 rounded-tl-2xl border-t border-l" />
+                    </span>
+                    {/* The rule along the page's top. */}
+                    <span className="h-px flex-1 border-t" />
+                    {/* The top-right corner, curving into the screen's edge. */}
+                    <span className="bg-sidebar size-4 shrink-0">
+                        <span className="bg-background block size-4 rounded-tr-2xl border-t border-r" />
+                    </span>
+                </div>
+            )}
         </header>
     );
 }
