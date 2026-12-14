@@ -4,11 +4,14 @@ namespace App\Http\Controllers\Erp;
 
 use App\Concerns\ResolvesBusinessAccount;
 use App\Domain\Learning\Actions\RecordLearningProgress;
+use App\Domain\Learning\Enums\LearningVideoSource;
 use App\Domain\Learning\Models\LearningVideo;
+use App\Domain\Learning\PrivateR2Videos;
 use App\Domain\Learning\Queries\LearningLibrary;
 use App\Http\Controllers\Controller;
 use App\Models\User;
 use Illuminate\Http\JsonResponse;
+use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
 use Inertia\Inertia;
@@ -129,6 +132,27 @@ class LearningCenterController extends Controller
             'sort' => in_array($sort, LearningLibrary::SORTS, true) ? $sort : 'newest',
             'learning' => in_array($learning, LearningLibrary::LEARNING, true) ? $learning : 'all',
         ];
+    }
+
+    /**
+     * A private Cloudflare R2 video (decided 2026-12-15): a link signed at this
+     * moment, for the signed-in Partner's player — never stored, never shown.
+     * The player asks again when a link runs out mid-video.
+     */
+    public function stream(string $video, PrivateR2Videos $r2): RedirectResponse
+    {
+        $found = $this->visible($video);
+
+        abort_unless($found->source === LearningVideoSource::R2 && $found->storage_key !== null, 404);
+
+        $url = $r2->signedUrl($found->storage_key, $found->duration_seconds);
+
+        abort_if($url === null, 503);
+
+        return redirect()->away($url)->withHeaders([
+            'Cache-Control' => 'no-store, private',
+            'Referrer-Policy' => 'no-referrer',
+        ]);
     }
 
     protected function visible(string $video): LearningVideo

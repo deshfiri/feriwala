@@ -36,7 +36,8 @@ class SaveLearningVideoRequest extends FormRequest
             'description' => ['nullable', 'string', 'max:5000'],
             'category' => ['required', 'string', Rule::exists('learning_categories', 'public_id')],
             'source' => ['required', Rule::in(LearningVideoSource::values())],
-            'url' => ['required', 'string', 'max:2048', 'url:https'],
+            // A link, or for Cloudflare Stream the bare video id; each source's own rules are SaveLearningVideo's.
+            'url' => ['required', 'string', 'max:2048'],
             'thumbnail' => ['nullable', 'file', 'mimetypes:'.implode(',', VideoLinks::IMAGE_TYPES), 'max:'.(int) (VideoLinks::THUMBNAIL_MAX_BYTES / 1024)],
             'remove_thumbnail' => ['boolean'],
             // Seconds, "m:ss" or "h:mm:ss".

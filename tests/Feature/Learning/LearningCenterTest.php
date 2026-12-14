@@ -13,6 +13,7 @@ use App\Domain\Learning\Models\LearningCategory;
 use App\Domain\Learning\Models\LearningVideo;
 use App\Domain\Learning\Models\LearningVideoProgress;
 use App\Domain\Learning\Models\LearningVideoView;
+use App\Domain\Learning\PrivateR2Videos;
 use App\Domain\Notification\Queries\RecentNotifications;
 use App\Notifications\Learning\LearningVideoPublished;
 use Carbon\CarbonImmutable;
@@ -130,12 +131,14 @@ describe('managing videos', function () {
             ->and($video->thumbnail())->toBe('https://i.ytimg.com/vi/dQw4w9WgXcQ/mqdefault.jpg');
     });
 
-    it('takes only YouTube and Vimeo embeds: no file upload, no direct video link', function () {
-        foreach (['upload', 'url'] as $source) {
-            $this->actingAs($this->staff)
-                ->post(route('admin.learning-center.videos.store'), learningPayload(['source' => $source, 'url' => 'https://cdn.example.com/lesson.mp4']))
-                ->assertSessionHasErrors('source');
-        }
+    it('has no upload option: a video always plays from a link', function () {
+        $this->actingAs($this->staff)
+            ->post(route('admin.learning-center.videos.store'), learningPayload([
+                'source' => 'upload',
+                'url' => 'https://cdn.example.com/lesson.mp4',
+                'video_file' => UploadedFile::fake()->create('lesson.mp4', 100, 'video/mp4'),
+            ]))
+            ->assertSessionHasErrors('source');
 
         expect(LearningVideo::query()->count())->toBe(0);
     });
@@ -212,6 +215,121 @@ describe('managing videos', function () {
             ->get(route('admin.learning-center.videos.index'))
             ->assertOk()
             ->assertInertia(fn (Assert $page) => $page->component('admin/learning-center/videos/index')->where('can.publish', true));
+    });
+});
+
+describe('video sources', function () {
+    // A link into Banij's own R2 bucket, through R2's API address: private.
+    $privateR2 = 'https://0123456789abcdef0123456789abcdef.r2.cloudflarestorage.com/banij-media/lessons/intro.mp4';
+
+    it('reads each source\'s link and keeps it in one form', function (string $source, string $input, string $url, ?string $providerId, ?string $thumbnail) {
+        $this->actingAs($this->staff)
+            ->post(route('admin.learning-center.videos.store'), learningPayload(['source' => $source, 'url' => $input]))
+            ->assertSessionHasNoErrors();
+
+        $video = LearningVideo::query()->sole();
+
+        expect($video->source->value)->toBe($source)
+            ->and($video->url)->toBe($url)
+            ->and($video->provider_id)->toBe($providerId)
+            ->and($video->storage_key)->toBeNull()
+            ->and($video->thumbnail_url)->toBe($thumbnail);
+    })->with([
+        'Bunny Stream play link' => ['bunny', 'https://iframe.mediadelivery.net/play/12345/0F1E2D3C-4B5A-6978-8091-A2B3C4D5E6F7', 'https://iframe.mediadelivery.net/embed/12345/0f1e2d3c-4b5a-6978-8091-a2b3c4d5e6f7', '12345/0f1e2d3c-4b5a-6978-8091-a2b3c4d5e6f7', null],
+        'Cloudflare Stream id' => ['cloudflare_stream', '0123456789ABCDEF0123456789abcdef', 'https://iframe.videodelivery.net/0123456789abcdef0123456789abcdef', '0123456789abcdef0123456789abcdef', 'https://videodelivery.net/0123456789abcdef0123456789abcdef/thumbnails/thumbnail.jpg?time=2s&height=360'],
+        'Cloudflare Stream watch link' => ['cloudflare_stream', 'https://customer-abc123xyz.cloudflarestream.com/0123456789abcdef0123456789abcdef/watch', 'https://customer-abc123xyz.cloudflarestream.com/0123456789abcdef0123456789abcdef/iframe', '0123456789abcdef0123456789abcdef', 'https://customer-abc123xyz.cloudflarestream.com/0123456789abcdef0123456789abcdef/thumbnails/thumbnail.jpg?time=2s&height=360'],
+        'public R2 link' => ['r2', 'https://pub-0a1b2c.r2.dev/lessons/intro.mp4', 'https://pub-0a1b2c.r2.dev/lessons/intro.mp4', null, null],
+        'external HLS playlist' => ['url', 'https://cdn.example.com/lesson/index.m3u8', 'https://cdn.example.com/lesson/index.m3u8', null, null],
+    ]);
+
+    it('refuses a link that is not of its source, with that source\'s own message', function (string $source, string $input, string $error) use ($privateR2) {
+        $input = $input === 'private-r2' ? $privateR2 : $input;
+
+        $this->actingAs($this->staff)
+            ->post(route('admin.learning-center.videos.store'), learningPayload(['source' => $source, 'url' => $input]))
+            ->assertSessionHasErrors(['url' => __('learning.admin.errors.link.'.$error)]);
+
+        expect(LearningVideo::query()->count())->toBe(0);
+    })->with([
+        'YouTube link as Bunny' => ['bunny', 'https://www.youtube.com/watch?v=dQw4w9WgXcQ', 'bunny'],
+        'short Cloudflare id' => ['cloudflare_stream', 'abc123', 'cloudflare_stream'],
+        'web page as a file' => ['url', 'https://example.com/lesson', 'url'],
+        'plain http file' => ['url', 'http://cdn.example.com/lesson.mp4', 'url'],
+        'private R2 link as external' => ['url', 'private-r2', 'url_is_private_r2'],
+        'private R2 not connected' => ['r2', 'private-r2', 'r2_not_connected'],
+    ]);
+
+    it('takes a private R2 link only into the connected bucket, to a file that is there, never a playlist', function () use ($privateR2) {
+        $this->mock(PrivateR2Videos::class, function ($mock) {
+            $mock->shouldReceive('canSign')->with('banij-media')->andReturnTrue();
+            $mock->shouldReceive('exists')->with('lessons/missing.mp4')->andReturnFalse();
+        });
+
+        $this->actingAs($this->staff)
+            ->post(route('admin.learning-center.videos.store'), learningPayload(['source' => 'r2', 'url' => str_replace('intro', 'missing', $privateR2)]))
+            ->assertSessionHasErrors(['url' => __('learning.admin.errors.link.r2_missing')]);
+
+        $this->actingAs($this->staff)
+            ->post(route('admin.learning-center.videos.store'), learningPayload(['source' => 'r2', 'url' => str_replace('intro.mp4', 'intro/index.m3u8', $privateR2)]))
+            ->assertSessionHasErrors(['url' => __('learning.admin.errors.link.r2_private_hls')]);
+
+        expect(LearningVideo::query()->count())->toBe(0);
+    });
+
+    it('plays a private R2 video only through a link signed for the signed-in Partner at that moment', function () use ($privateR2) {
+        $this->mock(PrivateR2Videos::class, function ($mock) {
+            $mock->shouldReceive('canSign')->with('banij-media')->andReturnTrue();
+            $mock->shouldReceive('exists')->with('lessons/intro.mp4')->andReturnTrue();
+            $mock->shouldReceive('signedUrl')->with('lessons/intro.mp4', 245)->andReturn('https://signed.example/intro.mp4?X-Amz-Signature=abc');
+        });
+
+        $this->actingAs($this->staff)
+            ->post(route('admin.learning-center.videos.store'), learningPayload(['source' => 'r2', 'url' => $privateR2]))
+            ->assertSessionHasNoErrors();
+
+        $video = LearningVideo::query()->sole();
+        expect($video->storage_key)->toBe('lessons/intro.mp4');
+
+        // The page never holds the signed link, only Banij's own address for it.
+        $this->actingAs($this->partner)
+            ->get(route('learning.show', $video->public_id))
+            ->assertOk()
+            ->assertInertia(fn (Assert $page) => $page
+                ->where('video.player.source', 'r2')
+                ->where('video.player.private', true)
+                ->where('video.player.src', route('learning.stream', $video->public_id)));
+
+        $this->actingAs($this->partner)
+            ->get(route('learning.stream', $video->public_id))
+            ->assertRedirect('https://signed.example/intro.mp4?X-Amz-Signature=abc')
+            ->assertHeader('Cache-Control', 'no-store, private');
+
+        // Signed out, or a video that is not live: nothing is signed.
+        auth()->logout();
+        $this->get(route('learning.stream', $video->public_id))->assertRedirect();
+
+        $video->update(['status' => LearningVideoStatus::Unpublished]);
+        $this->actingAs($this->partner)->get(route('learning.stream', $video->public_id))->assertNotFound();
+    });
+
+    it('signs nothing for a video that is not a private R2 one', function () {
+        $video = learningVideo();
+
+        $this->actingAs($this->partner)->get(route('learning.stream', $video->public_id))->assertNotFound();
+    });
+
+    it('tells the admin form which source a link is, with a picture where the provider has one', function () {
+        $this->actingAs($this->staff)
+            ->getJson(route('admin.learning-center.videos.metadata', ['url' => 'https://iframe.videodelivery.net/0123456789abcdef0123456789abcdef']))
+            ->assertOk()
+            ->assertJsonPath('data.source', 'cloudflare_stream')
+            ->assertJsonPath('data.thumbnail_url', 'https://videodelivery.net/0123456789abcdef0123456789abcdef/thumbnails/thumbnail.jpg?time=2s&height=360');
+
+        $this->actingAs($this->staff)
+            ->getJson(route('admin.learning-center.videos.metadata', ['url' => 'https://pub-0a1b2c.r2.dev/lessons/intro.mp4']))
+            ->assertOk()
+            ->assertJsonPath('data.source', 'r2')
+            ->assertJsonPath('data.read_url', 'https://pub-0a1b2c.r2.dev/lessons/intro.mp4');
     });
 });
 

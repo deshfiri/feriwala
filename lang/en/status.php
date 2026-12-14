@@ -607,6 +607,14 @@ return [
 
         'vimeo' => 'Vimeo',
 
+        'bunny' => 'Bunny Stream',
+
+        'cloudflare_stream' => 'Cloudflare Stream',
+
+        'r2' => 'Cloudflare R2',
+
+        'url' => 'External video link (MP4 or HLS)',
+
     ],
 
     'return_initiator' => [

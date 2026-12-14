@@ -638,6 +638,10 @@ Route::middleware(['auth', 'business.activated'])->group(function () {
         Route::get('learning', [LearningCenterController::class, 'index'])->name('learning.index');
         Route::get('learning/more', [LearningCenterController::class, 'more'])->name('learning.more');
         Route::get('learning/{video}', [LearningCenterController::class, 'show'])->name('learning.show');
+        // A private R2 video: a freshly signed link, for the signed-in Partner's player.
+        Route::get('learning/{video}/stream', [LearningCenterController::class, 'stream'])
+            ->middleware('throttle:60,1')
+            ->name('learning.stream');
         Route::post('learning/{video}/progress', [LearningCenterController::class, 'progress'])
             ->middleware('throttle:120,1')
             ->name('learning.progress');

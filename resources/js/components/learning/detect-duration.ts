@@ -1,7 +1,8 @@
 /**
- * A YouTube video's length, read through a muted, hidden player (decided
- * 2026-12-14) — YouTube's oEmbed does not say it, Vimeo's does. Null when it
- * cannot be read in time — staff can type it.
+ * A video's length and picture, read in the admin form (decided 2026-12-14,
+ * file links 2026-12-15): YouTube's length through a muted, hidden player —
+ * its oEmbed does not say it, Vimeo's does — and a file link's through a
+ * hidden <video>. Null when it cannot be read in time — staff can type it.
  */
 const TIMEOUT_MS = 15_000;
 
@@ -80,6 +81,65 @@ export function durationOfYoutube(id: string): Promise<number | null> {
                 script.onerror = () => resolve(null);
                 document.head.appendChild(script);
             }
+        }),
+    );
+}
+
+/** The length of a video file or a direct link, read through a hidden <video>. */
+export function durationOfMedia(src: string): Promise<number | null> {
+    return withTimeout(
+        new Promise<number | null>((resolve) => {
+            const video = document.createElement('video');
+            video.preload = 'metadata';
+            video.muted = true;
+            video.onloadedmetadata = () =>
+                resolve(
+                    Number.isFinite(video.duration) && video.duration > 0
+                        ? Math.round(video.duration)
+                        : null,
+                );
+            video.onerror = () => resolve(null);
+            video.src = src;
+        }),
+    );
+}
+
+/**
+ * A picture from a video file to use as its thumbnail (decided 2026-12-15):
+ * the frame a tenth of the way in, at most two seconds, as a JPEG at most
+ * 1280 wide. Null when it cannot be taken — the site holding the file must
+ * allow it to be read (CORS); staff then choose a picture themselves.
+ */
+export function captureFrame(src: string): Promise<Blob | null> {
+    return withTimeout(
+        new Promise<Blob | null>((resolve) => {
+            const video = document.createElement('video');
+            video.crossOrigin = 'anonymous';
+            video.preload = 'auto';
+            video.muted = true;
+            video.playsInline = true;
+            video.onloadedmetadata = () => {
+                video.currentTime = Math.min(2, (video.duration || 0) / 10);
+            };
+            video.onseeked = () => {
+                try {
+                    const width = Math.min(1280, video.videoWidth);
+                    const height = Math.round(
+                        (video.videoHeight / video.videoWidth) * width,
+                    );
+                    const canvas = document.createElement('canvas');
+                    canvas.width = width;
+                    canvas.height = height;
+                    canvas
+                        .getContext('2d')
+                        ?.drawImage(video, 0, 0, width, height);
+                    canvas.toBlob((blob) => resolve(blob), 'image/jpeg', 0.85);
+                } catch {
+                    resolve(null);
+                }
+            };
+            video.onerror = () => resolve(null);
+            video.src = src;
         }),
     );
 }
