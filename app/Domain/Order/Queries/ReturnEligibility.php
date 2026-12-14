@@ -43,7 +43,7 @@ class ReturnEligibility
      *     lines: array<int, array{
      *         id: string, sku: string, name: string, variant: string|null,
      *         sold: int, returned: int, returnable: int,
-     *         unit_price: array<string, mixed>
+     *         unit_price: array<string, mixed>, image: string|null
      *     }>
      * }
      */
@@ -53,6 +53,8 @@ class ReturnEligibility
 
         $refusal = $this->refusalFor($order);
         $lines = [];
+        // Each line's photo, so the request shows which item is which.
+        $images = app(StorefrontProductOptions::class)->lineImages($order->items);
 
         foreach ($order->items as $item) {
             $returned = $this->claimedOn($item);
@@ -66,6 +68,7 @@ class ReturnEligibility
                 'returned' => $returned,
                 'returnable' => max(0, $item->quantity - $returned),
                 'unit_price' => $item->unit_price->jsonSerialize(),
+                'image' => $images[(string) $item->public_id] ?? null,
             ];
         }
 

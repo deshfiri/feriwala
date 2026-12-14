@@ -24,6 +24,7 @@ use App\Domain\Order\Exceptions\ReturnRefused;
 use App\Domain\Order\Models\Order;
 use App\Domain\Order\Models\OrderReturn;
 use App\Domain\Order\Queries\ReturnEligibility;
+use App\Domain\Order\Queries\StorefrontProductOptions;
 use App\Domain\Website\Models\Website;
 use App\Http\Controllers\Concerns\RunsCaseActions;
 use App\Http\Controllers\Controller;
@@ -110,6 +111,21 @@ class CaseController extends Controller
     }
 
     /**
+     * The storefront's own products, searched, for an exchange's "Replace
+     * with": the same answer, photo, price and stock, the order editor uses.
+     */
+    public function replacementProducts(Request $request, string $order, StorefrontProductOptions $options): JsonResponse
+    {
+        $account = $this->businessAccountFor($request);
+        $record = $this->orderFor($request, $account->id, $order);
+        $website = Website::query()->find($record->website_id);
+
+        abort_if($website === null || ! Gate::forUser($this->person($request))->allows('manage', $website), 403);
+
+        return response()->json(['data' => $options->search($website, (string) $request->query('search', ''))]);
+    }
+
+    /**
      * The form for asking for a return or an exchange on one order.
      */
     public function create(Request $request, string $order): Response
@@ -129,6 +145,8 @@ class CaseController extends Controller
             'eligibility' => $report,
             'reasons' => array_map(fn (ReturnReason $reason) => ['value' => $reason->value, 'label' => $reason->label()], ReturnReason::cases()),
             'replacements' => $website === null ? [] : $this->form->replacementChoices($website),
+            // Where "Replace with" searches the storefront's products.
+            'replacement_search' => route('cases.replacement-products', $record->public_id),
             'estimate' => $this->estimates->for($record, ReturnCaseType::Return, []),
             // Attachments from an earlier, unsent attempt on this order.
             'drafts' => $this->drafts($this->person($request), $record),

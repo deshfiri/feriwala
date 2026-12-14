@@ -356,6 +356,8 @@ export type Eligibility = {
         returned: number;
         returnable: number;
         unit_price: Money;
+        /** The line's product photo; null without one. */
+        image?: string | null;
     }[];
 };
 

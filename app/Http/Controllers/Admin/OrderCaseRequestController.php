@@ -16,6 +16,7 @@ use App\Domain\Order\Enums\ReturnReason;
 use App\Domain\Order\Exceptions\ReturnRefused;
 use App\Domain\Order\Models\Order;
 use App\Domain\Order\Queries\ReturnEligibility;
+use App\Domain\Order\Queries\StorefrontProductOptions;
 use App\Domain\Website\Models\Website;
 use App\Http\Controllers\Concerns\RunsCaseActions;
 use App\Http\Controllers\Controller;
@@ -48,6 +49,21 @@ class OrderCaseRequestController extends Controller
         protected CaseRequestForm $form,
     ) {}
 
+    /**
+     * The storefront's own products, searched, for an exchange's "Replace with".
+     */
+    public function replacementProducts(Request $request, string $order, StorefrontProductOptions $options): JsonResponse
+    {
+        $actor = $this->actor($request);
+        $record = $this->order($order);
+
+        abort_unless($this->mayOpen($actor), 403);
+
+        $website = Website::query()->find($record->website_id);
+
+        return response()->json(['data' => $website === null ? [] : $options->search($website, (string) $request->query('search', ''))]);
+    }
+
     public function create(Request $request, string $order): Response
     {
         $actor = $this->actor($request);
@@ -67,6 +83,7 @@ class OrderCaseRequestController extends Controller
             'eligibility' => $report,
             'reasons' => array_map(fn (ReturnReason $reason) => ['value' => $reason->value, 'label' => $reason->label()], ReturnReason::cases()),
             'replacements' => $website === null ? [] : $this->form->replacementChoices($website),
+            'replacement_search' => route('admin.orders.cases.products', $record->public_id),
             'estimate' => $this->estimates->for($record, ReturnCaseType::Return, []),
             'drafts' => [],
             'evidence_limits' => ['max_bytes' => 0, 'max_per_case' => 0, 'mime_types' => []],
