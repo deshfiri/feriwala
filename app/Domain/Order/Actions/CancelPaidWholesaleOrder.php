@@ -13,10 +13,12 @@ use App\Domain\Billing\Enums\RefundStatus;
 use App\Domain\Billing\Models\Payment;
 use App\Domain\Billing\Models\RefundRequest;
 use App\Domain\Billing\Queries\RefundableAmount;
+use App\Domain\Inventory\Actions\ReversePartnerPurchase;
 use App\Domain\Inventory\Data\MovementContext;
 use App\Domain\Inventory\Enums\StockBucket;
 use App\Domain\Inventory\Enums\StockMovementType;
 use App\Domain\Inventory\Enums\StockReservationStatus;
+use App\Domain\Inventory\Exceptions\InventoryRefused;
 use App\Domain\Inventory\Models\StockItem;
 use App\Domain\Inventory\StockLedger;
 use App\Domain\Inventory\StockReservations;
@@ -47,6 +49,10 @@ use Illuminate\Database\DatabaseManager;
  *
  *   - only an ERP wholesale order the business paid in full and Banij has not
  *     started processing: nothing has been processed, packed or sent;
+ *   - the units the purchase gave the Partner's own stock are taken back
+ *     first, from that purchase's own lot ({@see ReversePartnerPurchase});
+ *     when some are already held or sold on the Partner's website, nothing
+ *     is cancelled and the business is told why;
  *   - its stock goes back to sale once — a reservation still held is
  *     released, units a paid order moved into processing return to available
  *     through the stock ledger under a key. An order whose stock comes from a
@@ -82,6 +88,7 @@ class CancelPaidWholesaleOrder
         protected WalletService $wallets,
         protected ProcessRefund $refunds,
         protected RecordAuditLog $audit,
+        protected ReversePartnerPurchase $partnerPurchases,
     ) {}
 
     /**
@@ -142,6 +149,14 @@ class CancelPaidWholesaleOrder
 
             if ($wallet === null) {
                 throw new OrderRefused(__('orders.wholesale_cancel.needs_support'), 'order');
+            }
+
+            // The units the purchase gave the Partner go first, all or none: a
+            // refunded purchase never leaves them sellable (found 2026-12-14).
+            try {
+                $this->partnerPurchases->handle($locked, $actor->id, $locked->reference.': '.$reason);
+            } catch (InventoryRefused) {
+                throw new OrderRefused(__('orders.wholesale_cancel.stock_in_use'), 'order');
             }
 
             $this->returnStock($locked, $reason);

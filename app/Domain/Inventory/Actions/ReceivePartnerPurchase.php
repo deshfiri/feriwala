@@ -39,7 +39,7 @@ class ReceivePartnerPurchase
                 continue;
             }
 
-            $key = 'wholesale-line:'.$item->public_id;
+            $key = ReversePartnerPurchase::creditKey($item);
 
             $movement = $this->stock->receive(
                 $account,
