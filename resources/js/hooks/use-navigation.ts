@@ -193,6 +193,8 @@ function flattenNavItems(items: NavItem[]): NavItem[] {
 
 export function useNavigation(): {
     sidebarGroups: NavGroup[];
+    /** Entries pinned to the foot of the sidebar (the Partner panel's Learning Center and Settings). */
+    sidebarFooter: NavItem[];
     searchGroups: NavGroup[];
 } {
     const page = usePage();
@@ -562,11 +564,16 @@ export function useNavigation(): {
                                     },
                                 ]
                               : []),
-                          // Learning videos from Banij, for every member of every account.
+                          /*
+                           * Learning videos from Banij, for every member of every
+                           * account, and Settings: both pinned to the foot of the
+                           * Partner sidebar (decided 2026-12-15).
+                           */
                           {
                               title: t('nav.learning_center'),
                               href: learningCenter(),
                               icon: GraduationCap,
+                              footer: true,
                           },
                           ...section(
                               t('nav.groups.settings'),
@@ -601,7 +608,7 @@ export function useNavigation(): {
                                   ],
                                   [t('nav.support')],
                               ),
-                          ),
+                          ).map((item) => ({ ...item, footer: true })),
                       ],
                   },
               ];
@@ -1460,8 +1467,19 @@ export function useNavigation(): {
         },
     ];
 
+    // The entries pinned to the foot leave the list above it; search still finds them.
+    const sidebarFooter = visibleSidebarGroups.flatMap((group) =>
+        group.items.filter((item) => item.footer),
+    );
+
     return {
-        sidebarGroups: visibleSidebarGroups,
+        sidebarGroups: visibleSidebarGroups
+            .map((group) => ({
+                ...group,
+                items: group.items.filter((item) => !item.footer),
+            }))
+            .filter((group) => group.items.length > 0),
+        sidebarFooter,
         searchGroups: searchGroups.filter((group) => group.items.length > 0),
     };
 }
