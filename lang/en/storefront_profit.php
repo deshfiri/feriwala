@@ -113,6 +113,8 @@ return [
     'cod' => [
         'title' => 'COD collected',
         'collected' => 'Cash collected',
+        'full' => 'Full amount',
+        'order_total' => 'Order total :total',
         'of_total' => 'of :total',
         'short_by' => 'Short by :amount',
         'assumed' => 'Taken as the full total when it was delivered.',

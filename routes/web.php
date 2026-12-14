@@ -858,6 +858,10 @@ Route::middleware(['auth', 'business.activated'])->group(function () {
          */
         Route::get('cases', [ErpCaseController::class, 'index'])->name('cases.index');
         Route::get('cases/request/{order}', [ErpCaseController::class, 'create'])->name('cases.create');
+        // The storefront's products, searched, for an exchange's "Replace with".
+        Route::get('cases/request/{order}/products', [ErpCaseController::class, 'replacementProducts'])
+            ->middleware('throttle:60,1')
+            ->name('cases.replacement-products');
         Route::post('cases/request/{order}/estimate', [ErpCaseController::class, 'estimate'])
             ->middleware('throttle:store-actions')
             ->name('cases.estimate');
@@ -2229,6 +2233,9 @@ Route::middleware(['auth', 'noindex', 'two-factor'])
          */
         // Staff opening a return or an exchange on a Partner's order (D35, spec §6).
         Route::get('orders/{order}/cases/create', [OrderCaseRequestController::class, 'create'])->name('orders.cases.create');
+        Route::get('orders/{order}/cases/products', [OrderCaseRequestController::class, 'replacementProducts'])
+            ->middleware('throttle:60,1')
+            ->name('orders.cases.products');
         Route::post('orders/{order}/cases/estimate', [OrderCaseRequestController::class, 'estimate'])
             ->middleware('throttle:60,1')
             ->name('orders.cases.estimate');

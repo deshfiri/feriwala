@@ -113,6 +113,8 @@ return [
     'cod' => [
         'title' => 'সংগৃহীত COD',
         'collected' => 'সংগৃহীত টাকা',
+        'full' => 'পুরো টাকা',
+        'order_total' => 'অর্ডারের মোট :total',
         'of_total' => ':total এর মধ্যে',
         'short_by' => ':amount কম',
         'assumed' => 'ডেলিভারির সময় পুরো মোট ধরা হয়েছে।',
