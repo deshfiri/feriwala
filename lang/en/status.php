@@ -504,6 +504,7 @@ return [
         'exchange_delivery' => 'Exchange delivery',
         'damage_loss' => 'Damage loss',
         'damage_delivery' => 'Damaged-item delivery',
+        'exchange_share' => 'Exchange price difference',
     ],
 
     'delivery_outcome' => [
@@ -588,6 +589,17 @@ return [
         'partner' => 'Partner',
         'staff' => 'Staff',
         'customer' => 'Customer (storefront)',
+    ],
+
+    'exchange_payment_method' => [
+        'cod' => 'Cash on delivery',
+        'online' => 'Online',
+    ],
+
+    'exchange_delivery_bearer' => [
+        'customer' => 'Customer',
+        'partner' => 'Partner',
+        'banij' => 'Banij',
     ],
 
     'return_party' => [

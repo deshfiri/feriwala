@@ -15,8 +15,8 @@ return [
         'maximum_charge_help' => 'Blank means no cap.',
         'free_delivery_threshold' => 'Free-delivery order threshold',
         'free_delivery_threshold_help' => 'Blank means delivery is never free regardless of order value.',
-        'delivery_success_fee_percent' => 'Delivery success fee (%)',
-        'delivery_success_fee_percent_help' => 'Charged to the vendor, on their own gross payable for the line, the moment delivery is confirmed.',
+        'delivery_success_fee_percent' => 'COD fee (%)',
+        'delivery_success_fee_percent_help' => 'Banij\'s cash-on-delivery fee. Taken from the Partner\'s profit on the cash the courier collects on a COD sale, and charged to the vendor on their gross payable for the line when delivery is confirmed.',
         'settings_saved' => 'Delivery charge settings saved.',
 
         'rules_title' => 'Weight-tier rules',

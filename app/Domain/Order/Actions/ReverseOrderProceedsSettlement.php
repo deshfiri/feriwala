@@ -6,6 +6,7 @@ use App\Domain\Access\Enums\PermissionModule;
 use App\Domain\Audit\Actions\RecordAuditLog;
 use App\Domain\Audit\Data\AuditEntry;
 use App\Domain\Order\Models\OrderProceedsSettlement;
+use App\Domain\Order\Models\OrderReturn;
 use App\Domain\Order\Models\OrderReturnItem;
 use App\Domain\Wallet\Data\PostingContext;
 use App\Domain\Wallet\Enums\LedgerDirection;
@@ -40,7 +41,9 @@ use Illuminate\Log\LogManager;
  *
  * A line that credited nothing — not yet settled, a shortfall, or a profit of
  * zero — has nothing to take back, and a line that is not a Non-Conditional
- * storefront line has no settlement at all.
+ * storefront line has no settlement at all. Nor does a unit an exchange took
+ * back: it was swapped, not refunded, and the sale stands (D35, amended
+ * 2027-01-16).
  */
 class ReverseOrderProceedsSettlement
 {
@@ -53,6 +56,10 @@ class ReverseOrderProceedsSettlement
 
     public function forReturn(OrderReturnItem $returnItem): ?WalletTransaction
     {
+        if ($returnItem->orderReturn->isExchange()) {
+            return null;
+        }
+
         $orderItem = $returnItem->orderItem;
 
         /** @var OrderProceedsSettlement|null $settlement */
@@ -88,9 +95,11 @@ class ReverseOrderProceedsSettlement
             return null;
         }
 
+        // Units an exchange swapped are still sold (D35, amended 2027-01-16).
         $quantity = (int) $locked->orderItem->quantity;
         $returned = min($quantity, (int) OrderReturnItem::query()
             ->where('order_item_id', $locked->order_item_id)
+            ->whereIn('order_return_id', OrderReturn::query()->undoesTheSale()->select('id'))
             ->sum('received_quantity'));
 
         // What all the returned units are worth of the credited profit, less

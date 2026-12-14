@@ -43,8 +43,9 @@ class PreparePaymentAttempt
             return ['reference' => null, 'address' => null, 'missing' => []];
         }
 
-        // An order's payment is addressed with what the order was placed with.
-        $order = Order::query()->where('payment_id', $payment->id)->first();
+        // An order's payment is addressed with what the order was placed with; an
+        // exchange's with what its replacement was (D35, amended 2027-01-16).
+        $order = Order::forGatewayPayment($payment);
 
         $address = $this->address->handle($payment->businessAccount, $order);
         $reference = $this->newReference();

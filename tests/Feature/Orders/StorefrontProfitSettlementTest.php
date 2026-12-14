@@ -3,6 +3,7 @@
 use App\Domain\Access\Enums\PlatformRole;
 use App\Domain\Account\Enums\AccountType;
 use App\Domain\Account\Models\BusinessAccount;
+use App\Domain\Billing\DeliveryChargeSettings;
 use App\Domain\Billing\Enums\AllocationType;
 use App\Domain\Billing\Enums\FeeType;
 use App\Domain\Billing\Enums\GatewayOwnership;
@@ -24,6 +25,7 @@ use App\Domain\Order\Actions\ConfirmOrderPayment;
 use App\Domain\Order\Actions\PlaceWebsiteOrder;
 use App\Domain\Order\Actions\ReleaseDueStorefrontProfits;
 use App\Domain\Order\Actions\SettleStorefrontProfit;
+use App\Domain\Order\CodFeeRate;
 use App\Domain\Order\Data\WebsiteOrderSubmission;
 use App\Domain\Order\Enums\OrderDeliveryStatus;
 use App\Domain\Order\Enums\OrderPaymentState;
@@ -1367,6 +1369,135 @@ describe('the 1% cash-on-delivery charge', function () {
 
         $this->actingAs($other->owner)->get(route('wallet.show'))
             ->assertInertia(fn ($page) => $page->where('storefront_profits.data', []));
+    });
+});
+
+/*
+ * The COD fee rate (owner's decision of 2026-12-14): the charge above is the
+ * COD fee set in Admin → Delivery settings (stored as the delivery success
+ * fee), 1% unless changed. A profit not yet credited takes the current rate; a
+ * profit credited keeps the rate it was credited at.
+ *
+ *   ৳1,080 collected × 2.5% = ৳27.00, so ৳400 − ৳27 = ৳373.00 profit.
+ */
+describe('the COD fee rate', function () {
+    /** Set the COD fee as Admin → Delivery settings saves it. */
+    function storefrontProfitCodFee(string $percent): void
+    {
+        $settings = app(SettingsRepository::class);
+        $settings->define(DeliveryChargeSettings::SUCCESS_FEE_PERCENT, 'delivery', SettingType::Decimal, label: 'COD fee (%)');
+        $settings->set(DeliveryChargeSettings::SUCCESS_FEE_PERCENT, $percent);
+    }
+
+    it('takes the rate set in Delivery settings off a profit not yet credited, and credits it at the rate of the day it is paid', function () {
+        storefrontProfitCodFee('2.5');
+        [$account, $order] = codChargeOrder('cod');
+        $delivered = CarbonImmutable::parse('2026-11-01 10:00:00');
+        storefrontProfitDeliver($order, $delivered);
+
+        $profit = storefrontProfitOf($order);
+        expect($profit->status)->toBe(StorefrontProfitStatus::Holding)
+            ->and($profit->cod_charge_percent)->toBe('2.50')
+            ->and($profit->breakdown['cod_charge_percent'])->toBe('2.50')
+            ->and($profit->breakdown['cod_charge'])->toBe('27.00')
+            ->and($profit->breakdown['banij_receivable'])->toBe('707.00')
+            ->and($profit->profit_amount->toDecimal())->toBe('373.00');
+
+        // Changed again before it is paid: the profit follows the setting.
+        storefrontProfitCodFee('3');
+        app(SettleStorefrontProfit::class)->sync($order->refresh());
+
+        expect(storefrontProfitOf($order)->breakdown['cod_charge'])->toBe('32.40')
+            ->and(storefrontProfitOf($order)->profit_amount->toDecimal())->toBe('367.60');
+
+        storefrontProfitSweep($delivered->addHours(24));
+
+        $profit = storefrontProfitOf($order);
+        expect($profit->status)->toBe(StorefrontProfitStatus::Released)
+            ->and($profit->cod_charge_percent)->toBe('3.00')
+            ->and(storefrontProfitCredited($account))->toBe('367.60');
+
+        // The calculator alone: the rate it was credited at, not today's.
+        storefrontProfitCodFee('0.5');
+        $calculator = app(StorefrontProfitCalculator::class);
+        expect($calculator->codChargePercentFor($order))->toBe('3.00')
+            ->and($calculator->totals($order, $calculator->lines($order))['cod_charge']->toDecimal())->toBe('32.40');
+    });
+
+    it('keeps the rate a profit was credited at when the COD fee changes later', function () {
+        [$account, $order] = codChargeOrder('cod');
+        $delivered = CarbonImmutable::parse('2026-11-01 10:00:00');
+        storefrontProfitDeliver($order, $delivered);
+        storefrontProfitSweep($delivered->addHours(24));
+
+        expect(storefrontProfitOf($order)->status)->toBe(StorefrontProfitStatus::Released)
+            ->and(storefrontProfitOf($order)->cod_charge_percent)->toBe('1.00')
+            ->and(storefrontProfitCredited($account))->toBe('389.20');
+
+        storefrontProfitCodFee('5');
+        app(SettleStorefrontProfit::class)->sync($order->refresh());
+
+        $profit = storefrontProfitOf($order);
+        $calculator = app(StorefrontProfitCalculator::class);
+        expect($profit->cod_charge_percent)->toBe('1.00')
+            ->and($profit->breakdown['cod_charge_percent'])->toBe('1.00')
+            ->and($profit->breakdown['cod_charge'])->toBe('10.80')
+            ->and($profit->profit_amount->toDecimal())->toBe('389.20')
+            ->and(PartnerStorefrontProfitReversal::query()->count())->toBe(0)
+            ->and(storefrontProfitCredited($account))->toBe('389.20')
+            ->and($calculator->codChargePercentFor($order))->toBe('1.00')
+            ->and($calculator->totals($order, $calculator->lines($order))['cod_charge']->toDecimal())->toBe('10.80')
+            // A new sale takes the new rate.
+            ->and(app(CodFeeRate::class)->percent())->toBe('5.00');
+
+        // A profit credited before the rate was stored with it was credited at
+        // 1%; one not yet credited takes today's rate whatever it last had.
+        expect(app(CodFeeRate::class)->forProfit((new PartnerStorefrontProfit)->forceFill(['status' => StorefrontProfitStatus::Released, 'cod_charge_percent' => null])))->toBe('1.00')
+            ->and(app(CodFeeRate::class)->forProfit((new PartnerStorefrontProfit)->forceFill(['status' => StorefrontProfitStatus::Holding, 'cod_charge_percent' => '1.00'])))->toBe('5.00');
+
+        // Once credited, the rate cannot be changed in the database either.
+        expect(fn () => DB::table('partner_storefront_profits')->where('id', $profit->id)->update(['cod_charge_percent' => '5.00']))
+            ->toThrow(QueryException::class);
+    });
+
+    it('takes no COD fee off an order paid online, whatever the rate', function () {
+        storefrontProfitCodFee('5');
+        [$account, $order] = codChargeOrder('online');
+        storefrontProfitPay($order);
+        $delivered = CarbonImmutable::parse('2026-11-01 10:00:00');
+        storefrontProfitDeliver($order, $delivered);
+
+        // The 3% payment gateway fee on ৳1,080, and no COD fee.
+        $profit = storefrontProfitOf($order);
+        expect($profit->breakdown['payment_method'])->toBe('online')
+            ->and($profit->breakdown['cod_charge'])->toBe('0.00')
+            ->and($profit->breakdown['cod_charge_percent'])->toBe('0')
+            ->and($profit->breakdown['gateway_fee'])->toBe('32.40')
+            ->and($profit->profit_amount->toDecimal())->toBe('367.60');
+
+        storefrontProfitSweep($delivered->addHours(24));
+        expect(storefrontProfitCredited($account))->toBe('367.60');
+    });
+
+    it('shows the Partner the real rate on the breakdown and the settlement statement', function () {
+        storefrontProfitCodFee('1.5');
+        [$account, $order] = codChargeOrder('cod');
+        app(OpenWallet::class)->handle($account, Currency::BDT);
+        storefrontProfitDeliver($order, CarbonImmutable::parse('2026-11-01 10:00:00'));
+        storefrontProfitConfirmCod($order);
+
+        // 1.5% of the ৳1,080 collected.
+        $this->actingAs($account->owner)->get(route('wallet.show'))
+            ->assertInertia(fn ($page) => $page
+                ->where('storefront_profits.data.0.breakdown.cod_charge_percent', '1.50')
+                ->where('storefront_profits.data.0.breakdown.cod_charge.amount', '16.20')
+                ->where('storefront_profits.data.0.profit.amount', '383.80'));
+
+        $this->actingAs($account->owner)->get(route('store-orders.settlement', $order->public_id))
+            ->assertOk()
+            ->assertInertia(fn (Assert $page) => $page
+                ->where('document.grand_total', '383.80')
+                ->where('document.totals', fn ($rows) => collect($rows)->contains(fn ($row) => $row['label'] === 'Less: cash on delivery charge (1.50%)' && $row['value'] === '−16.20')));
     });
 });
 

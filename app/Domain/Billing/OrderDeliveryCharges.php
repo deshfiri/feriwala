@@ -124,6 +124,37 @@ class OrderDeliveryCharges
         return new DeliveryPlace($district, $area, $area->zone ?? $this->zoneOfDistrict($district));
     }
 
+    /**
+     * The zone of a district named in text, as an address saved before areas
+     * names it: its English or Bangla name, or an older spelling ("Barisal",
+     * "Chittagong"), case and spacing aside. Null when no active district of
+     * the address list goes by that name.
+     */
+    public function zoneOfDistrictNamed(?string $name): ?DeliveryArea
+    {
+        $wanted = $this->comparable($name);
+
+        if ($wanted === '') {
+            return null;
+        }
+
+        $district = AddressDistrict::query()
+            ->where('is_active', true)
+            ->get()
+            ->first(fn (AddressDistrict $row): bool => in_array(
+                $wanted,
+                array_map($this->comparable(...), [$row->name_en, $row->name_bn, ...$row->aliases]),
+                true,
+            ));
+
+        return $district?->zone;
+    }
+
+    protected function comparable(?string $name): string
+    {
+        return mb_strtolower(trim((string) preg_replace('/\s+/u', ' ', (string) $name)));
+    }
+
     /** The zone a district's areas follow. */
     public function zoneOfDistrict(BdLocation $district): DeliveryArea
     {

@@ -40,7 +40,9 @@ use Carbon\CarbonImmutable;
  * allocated to one (D25, P13-22) — in which case its Supplier payable is
  * reversed for the same quantity — and the warehouse's otherwise. A profit
  * already credited on the returned units is taken back out of the kind of money
- * it was credited as.
+ * it was credited as — unless an exchange took them back: they were swapped,
+ * not refunded, so the original sale and its profit stand (D35, amended
+ * 2027-01-16).
  */
 class RestoreReturnedStock
 {
@@ -76,12 +78,14 @@ class RestoreReturnedStock
 
         // A profit already credited on the returned units is taken back, out of
         // the kind of money it was credited as. Never fails the return itself.
+        // Not for an exchange: the goods were swapped, and the sale stands (D35).
         $this->proceeds->forReturn($item);
 
         $orderItem = $item->orderItem;
 
-        // A Storefront order's profit counts only the units kept: worked out
-        // again, and taken back if already credited, once this commits.
+        // A Storefront order's profit counts only the units kept — an exchange's
+        // units still count as sold — worked out again, and taken back if
+        // already credited, once this commits.
         $this->storefrontProfit->syncAfterCommit($orderItem->order);
 
         if ($orderItem->stockReservation?->isPartnerSourced() === true) {

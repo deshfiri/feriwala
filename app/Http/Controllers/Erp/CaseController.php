@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Erp;
 
 use App\Concerns\ResolvesBusinessAccount;
 use App\Domain\Account\Enums\AccountPermission;
+use App\Domain\Account\Exceptions\ResendTooSoon;
 use App\Domain\Account\Models\BusinessAccount;
 use App\Domain\Cases\Actions\AttachDraftEvidence;
 use App\Domain\Cases\Actions\StoreCaseEvidence;
@@ -15,12 +16,16 @@ use App\Domain\Cases\Queries\EvidencePayload;
 use App\Domain\Cases\Queries\PartnerCasePayload;
 use App\Domain\Order\Actions\CancelOrderReturn;
 use App\Domain\Order\Actions\RequestOrderReturn;
+use App\Domain\Order\Actions\SendExchangePaymentLink;
 use App\Domain\Order\Data\ReturnSubmission;
+use App\Domain\Order\Enums\ExchangeDeliveryBearer;
+use App\Domain\Order\Enums\ExchangePaymentMethod;
 use App\Domain\Order\Enums\OrderSource;
 use App\Domain\Order\Enums\OrderStatusChangeSource;
 use App\Domain\Order\Enums\ReturnCaseType;
 use App\Domain\Order\Enums\ReturnReason;
 use App\Domain\Order\Exceptions\ReturnRefused;
+use App\Domain\Order\Exceptions\StoreOrderRefused;
 use App\Domain\Order\Models\Order;
 use App\Domain\Order\Models\OrderReturn;
 use App\Domain\Order\Queries\ReturnEligibility;
@@ -106,8 +111,14 @@ class CaseController extends Controller
     public function show(Request $request, string $case): Response
     {
         $account = $this->reader($request);
+        $record = $this->own($account->id, $case);
+        $website = $record->website_id === null ? null : Website::query()->find($record->website_id);
 
-        return Inertia::render('cases/show', $this->payload->detail($this->own($account->id, $case)));
+        // The exchange's payment link is offered to whoever may make one: the
+        // same check the link endpoint makes, as a Store Order's payment card does.
+        $mayShareLink = $website !== null && Gate::forUser($this->person($request))->allows('manage', $website);
+
+        return Inertia::render('cases/show', $this->payload->detail($record, $mayShareLink));
     }
 
     /**
@@ -147,6 +158,9 @@ class CaseController extends Controller
             'replacements' => $website === null ? [] : $this->form->replacementChoices($website),
             // Where "Replace with" searches the storefront's products.
             'replacement_search' => route('cases.replacement-products', $record->public_id),
+            // An exchange's choices: how the customer pays, and who pays the delivery.
+            'exchange_payments' => array_map(fn (ExchangePaymentMethod $method) => ['value' => $method->value, 'label' => $method->label()], $this->form->paymentMethods($record)),
+            'delivery_bearers' => array_map(fn (ExchangeDeliveryBearer $bearer) => ['value' => $bearer->value, 'label' => $bearer->label()], ExchangeDeliveryBearer::PARTNER_CHOICES),
             'estimate' => $this->estimates->for($record, ReturnCaseType::Return, []),
             // Attachments from an earlier, unsent attempt on this order.
             'drafts' => $this->drafts($this->person($request), $record),
@@ -173,6 +187,9 @@ class CaseController extends Controller
             'lines.*' => ['integer', 'min:0'],
             'replacements' => ['nullable', 'array'],
             'replacements.*' => ['nullable', 'string', 'max:64'],
+            // An exchange: how the customer pays, and who pays the replacement's delivery.
+            'exchange_payment' => ['nullable', Rule::in(ExchangePaymentMethod::values())],
+            'delivery_bearer' => ['nullable', Rule::in(array_map(fn (ExchangeDeliveryBearer $bearer) => $bearer->value, ExchangeDeliveryBearer::PARTNER_CHOICES))],
         ]);
 
         try {
@@ -181,6 +198,8 @@ class CaseController extends Controller
                 ReturnCaseType::from($validated['type']),
                 $this->form->quantities($validated['lines']),
                 $this->form->replacements($validated['replacements'] ?? null),
+                ExchangeDeliveryBearer::tryFrom((string) ($validated['delivery_bearer'] ?? '')),
+                ExchangePaymentMethod::tryFrom((string) ($validated['exchange_payment'] ?? '')),
             );
         } catch (ReturnRefused $refused) {
             return response()->json(['message' => $this->refusal($refused), 'code' => $refused->errorCode], $refused->status);
@@ -207,6 +226,9 @@ class CaseController extends Controller
             'lines.*' => ['integer', 'min:0'],
             'replacements' => ['nullable', 'array'],
             'replacements.*' => ['nullable', 'string', 'max:64'],
+            // An exchange: how the customer pays, and who pays the replacement's delivery.
+            'exchange_payment' => ['nullable', Rule::in(array_map(fn (ExchangePaymentMethod $method) => $method->value, $this->form->paymentMethods($record)))],
+            'delivery_bearer' => ['nullable', Rule::in(array_map(fn (ExchangeDeliveryBearer $bearer) => $bearer->value, ExchangeDeliveryBearer::PARTNER_CHOICES))],
             'evidence' => ['nullable', 'array', 'max:'.$this->uploads->maxPerCase()],
             'evidence.*' => ['string', 'max:40'],
             'confirmed' => ['accepted'],
@@ -229,6 +251,8 @@ class CaseController extends Controller
                     idempotencyKey: 'account:'.$validated['idempotency_key'],
                     caseType: ReturnCaseType::from($validated['type']),
                     replacements: $this->form->replacements($validated['replacements'] ?? null),
+                    exchangePaymentMethod: ExchangePaymentMethod::tryFrom((string) ($validated['exchange_payment'] ?? '')),
+                    exchangeDeliveryBearer: ExchangeDeliveryBearer::tryFrom((string) ($validated['delivery_bearer'] ?? '')),
                 ), OrderStatusChangeSource::Account, $actor);
 
                 // A retry of the same request finds the case and attaches nothing more.
@@ -245,6 +269,44 @@ class CaseController extends Controller
         Inertia::flash('toast', ['type' => 'success', 'message' => __('cases.partner.flash.requested')]);
 
         return to_route('cases.show', $case->public_id);
+    }
+
+    /**
+     * Send, or make, the payment link for what the customer owes on an exchange
+     * they pay for online (D35, amended 2027-01-16).
+     */
+    public function exchangePaymentLink(Request $request, string $case, SendExchangePaymentLink $links): JsonResponse
+    {
+        $account = $this->businessAccountFor($request);
+        $record = $this->own($account->id, $case);
+        $actor = $this->person($request);
+        $website = Website::query()->find($record->website_id);
+
+        abort_if($website === null || ! Gate::forUser($actor)->allows('manage', $website), 403);
+
+        $validated = $request->validate([
+            'sms' => ['sometimes', 'boolean'],
+            'email' => ['sometimes', 'boolean'],
+        ]);
+
+        try {
+            $link = $links->handle($record, (bool) ($validated['sms'] ?? false), (bool) ($validated['email'] ?? false), $actor);
+        } catch (ReturnRefused|StoreOrderRefused $refused) {
+            throw ValidationException::withMessages(['link' => $refused->getMessage()]);
+        } catch (ResendTooSoon $tooSoon) {
+            throw ValidationException::withMessages(['link' => $tooSoon->secondsRemaining > 0
+                ? __('store_orders.paying.resend_wait', ['seconds' => $tooSoon->secondsRemaining])
+                : $tooSoon->getMessage()]);
+        }
+
+        return new JsonResponse(['data' => [
+            'url' => $link['url'],
+            'expires_at' => $link['expires_at']->toIso8601String(),
+            'sent' => $link['sent'],
+            'message' => $link['sent'] === []
+                ? __('store_orders.paying.link_ready')
+                : __('store_orders.paying.link_sent.'.implode('_', $link['sent'])),
+        ]]);
     }
 
     public function cancel(Request $request, string $case): RedirectResponse

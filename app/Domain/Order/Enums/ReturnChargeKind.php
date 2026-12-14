@@ -28,6 +28,13 @@ enum ReturnChargeKind: string
     /** Delivering a damaged item to the Partner who asked for it. */
     case DamageDelivery = 'damage_delivery';
 
+    /**
+     * An exchange's price difference left the Partner owing, once Banij took its
+     * charges, or the shop collected it and owes Banij its part (D35, amended
+     * 2027-01-16). Always the Partner's: never re-attributed.
+     */
+    case ExchangeShare = 'exchange_share';
+
     public function ledgerType(): LedgerTransactionType
     {
         return match ($this) {
@@ -35,6 +42,7 @@ enum ReturnChargeKind: string
             self::ExchangeDelivery => LedgerTransactionType::ExchangeDeliveryDebit,
             self::DamageLoss => LedgerTransactionType::DamageLossDebit,
             self::DamageDelivery => LedgerTransactionType::DamageDeliveryDebit,
+            self::ExchangeShare => LedgerTransactionType::ExchangeShareDebit,
         };
     }
 

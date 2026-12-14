@@ -11,6 +11,7 @@ use App\Domain\Billing\Models\PaymentLog;
 use App\Domain\Billing\PartnerGatewayResolver;
 use App\Domain\Order\Actions\CancelUnpaidOrder;
 use App\Domain\Order\Actions\ConfirmOrderPayment;
+use App\Domain\Order\Actions\MarkExchangePaid;
 use App\Domain\Order\Actions\SynchronizeOnlineCollectionWithPayment;
 use App\Domain\Order\Enums\UnpaidOrderCancellation;
 use App\Domain\Order\Models\Order;
@@ -58,6 +59,7 @@ class SettlePayment
         protected DatabaseManager $database,
         protected DistributedLock $lock,
         protected LogManager $log,
+        protected MarkExchangePaid $exchangePaid,
     ) {}
 
     /**
@@ -472,6 +474,9 @@ class SettlePayment
             PaymentPurpose::WholesaleOrder,
             PaymentPurpose::WebsiteOrder => $this->confirmOrder($payment),
 
+            // What a customer owed on an exchange: paid, and its replacement free to go (D35).
+            PaymentPurpose::ExchangeDifference => $this->markExchangePaid($payment),
+
             /*
              * Charged to the wallet, never through a gateway (P5-10). Reaching
              * this means something reached the payment table it should not
@@ -585,6 +590,38 @@ class SettlePayment
                 payment: $payment,
                 amount: $payment->amount,
                 outcome: 'order_unconfirmed',
+                context: ['error' => $throwable->getMessage()],
+            );
+        }
+    }
+
+    /**
+     * Record that what a customer owed on an exchange arrived (D35, amended
+     * 2027-01-16), so its replacement may be sent.
+     *
+     * Wrapped like every other consequence: the money arrived either way. A
+     * case left waiting is picked up by the unpaid-order sweep, which runs the
+     * same idempotent step ({@see MarkExchangePaid::catchUp()}).
+     */
+    protected function markExchangePaid(Payment $payment): void
+    {
+        try {
+            $this->exchangePaid->handle($payment);
+        } catch (Throwable $throwable) {
+            $this->log->channel('payment')->critical('Could not record a settled exchange payment on its case', [
+                'payment' => $payment->reference,
+                'business_account' => $payment->business_account_id,
+                'amount' => $payment->amount->toDecimal(),
+                'error' => $throwable->getMessage(),
+            ]);
+
+            $this->logs->handle(
+                gateway: (string) $payment->gateway,
+                direction: PaymentLog::OUTBOUND,
+                event: 'settle',
+                payment: $payment,
+                amount: $payment->amount,
+                outcome: 'exchange_unapplied',
                 context: ['error' => $throwable->getMessage()],
             );
         }
@@ -772,10 +809,15 @@ class SettlePayment
         $this->markFailed($payment, $result->error ?? 'The gateway did not confirm this payment.');
     }
 
+    /**
+     * A storefront order's payment, or what a shop's customer pays for an
+     * exchange through the same link and page (D35, amended 2027-01-16): one
+     * attempt that did not go through leaves it open to pay again.
+     */
     protected function staysOpenToPayAgain(Payment $payment): bool
     {
         return $payment->website_id !== null
-            && $payment->purpose->paysForOrder()
+            && ($payment->purpose->paysForOrder() || $payment->purpose === PaymentPurpose::ExchangeDifference)
             && $payment->status === PaymentStatus::Initiated
             && ($payment->expires_at === null || $payment->expires_at->isFuture());
     }

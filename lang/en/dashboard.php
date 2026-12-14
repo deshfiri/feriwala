@@ -147,11 +147,11 @@ return [
         ],
         'revenue' => [
             'title' => 'Banij revenue, piece by piece',
-            'description' => 'Gross revenue as defined for this dashboard: fees partners pay, plus Banij\'s margins on delivered orders, plus delivery success fees and SMS charges collected. No costs are deducted.',
+            'description' => 'Gross revenue as defined for this dashboard: fees partners pay, plus Banij\'s margins on delivered orders, plus COD fees charged to vendors and SMS charges collected. No costs are deducted.',
             'fees' => 'Fees (packages, website, domain, hosting, maintenance)',
             'supplier_margin' => 'Margin on vendor-sourced lines',
             'central_stock' => 'Kept on central-stock storefront lines',
-            'delivery_success_fees' => 'Delivery success fees from vendors',
+            'delivery_success_fees' => 'COD fees from vendors',
             'sms_charges' => 'SMS charges collected',
         ],
         'reasons' => [
@@ -223,6 +223,7 @@ return [
             'domain_charge' => 'Domain',
             'hosting_charge' => 'Hosting',
             'maintenance_charge' => 'Maintenance',
+            'exchange_difference' => 'Exchange payment',
         ],
         'panels' => [
             'partners' => ['title' => 'Partners', 'total' => 'All partners', 'active' => 'Active', 'kyc_pending' => 'KYC pending', 'payment_pending' => 'Payment pending', 'approval_pending' => 'Awaiting approval', 'suspended' => 'Suspended or disabled', 'expired' => 'Package expired', 'new' => 'New sign-ups', 'activated' => 'Activated', 'without_sales' => 'Active partners with no orders'],

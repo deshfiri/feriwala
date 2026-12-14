@@ -488,6 +488,7 @@ return [
         'exchange_delivery' => 'বদলের ডেলিভারি',
         'damage_loss' => 'ক্ষতির খরচ',
         'damage_delivery' => 'ক্ষতিগ্রস্ত পণ্যের ডেলিভারি',
+        'exchange_share' => 'বদলের দামের পার্থক্য',
     ],
 
     'delivery_outcome' => [
@@ -572,6 +573,17 @@ return [
         'partner' => 'পার্টনার',
         'staff' => 'কর্মী',
         'customer' => 'ক্রেতা (স্টোরফ্রন্ট)',
+    ],
+
+    'exchange_payment_method' => [
+        'cod' => 'ক্যাশ অন ডেলিভারি',
+        'online' => 'অনলাইন',
+    ],
+
+    'exchange_delivery_bearer' => [
+        'customer' => 'গ্রাহক',
+        'partner' => 'পার্টনার',
+        'banij' => 'Banij',
     ],
 
     'return_party' => [

@@ -3,9 +3,12 @@
 namespace App\Domain\Order\Actions;
 
 use App\Domain\Catalog\Models\ProductAttributeValue;
+use App\Domain\Catalog\WholesalePriceResolver;
 use App\Domain\Order\Data\ExchangeLine;
 use App\Domain\Order\Data\ExchangeQuote;
+use App\Domain\Order\Data\ExchangeSplit;
 use App\Domain\Order\Data\ReturnSubmission;
+use App\Domain\Order\Enums\ExchangePaymentMethod;
 use App\Domain\Order\Enums\OrderSource;
 use App\Domain\Order\Enums\OrderStatus;
 use App\Domain\Order\Enums\OrderStatusChangeSource;
@@ -22,6 +25,7 @@ use App\Support\Money\Money;
 use App\Support\StatusHistory\StatusChange;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Str;
+use Throwable;
 
 /**
  * Make the replacement order an exchange sends (D35).
@@ -129,7 +133,7 @@ class CreateExchangeOrder
             $by === OrderStatusChangeSource::Staff ? OrderStatusChangeSource::Staff : OrderStatusChangeSource::System,
         );
 
-        $this->recordDifference($case, $quote, $order);
+        $this->recordDifference($case, $quote, $order, $submission);
 
         return $order->refresh();
     }
@@ -159,6 +163,11 @@ class CreateExchangeOrder
             'tax_rate_basis_points' => $line->taxRateBasisPoints,
             'tax_mode' => $line->taxMode,
             'replaces_order_item_id' => $line->replaces->id,
+            // Its wholesale price, frozen now, for the Partner's share of a price difference (D35,
+            // amended 2027-01-16); the same product keeps the price the original was sold on.
+            'calculated_wholesale_unit_price' => $line->sameProduct
+                ? $line->replaces->calculated_wholesale_unit_price
+                : $this->wholesaleUnitPrice($line),
             'suggested_unit_price' => $this->suggestedUnitPriceFor($order, $line),
         ]);
     }
@@ -180,15 +189,29 @@ class CreateExchangeOrder
         return $suggested?->isPositive() === true ? $suggested : null;
     }
 
+    /** The replacement's calculated wholesale unit price, or null when it cannot be worked out. */
+    protected function wholesaleUnitPrice(ExchangeLine $line): ?Money
+    {
+        try {
+            return app(WholesalePriceResolver::class)->calculatedUnitPrice($line->product, $line->variant, $line->quantity);
+        } catch (Throwable) {
+            return null;
+        }
+    }
+
     /**
      * Write the exchange's money onto the case, once: the one new delivery, and
      * the price difference with who owes whom.
      */
-    protected function recordDifference(OrderReturn $case, ExchangeQuote $quote, Order $order): void
+    protected function recordDifference(OrderReturn $case, ExchangeQuote $quote, Order $order, ReturnSubmission $submission): void
     {
+        // Who pays the delivery decides what the customer pays and is owed (D35,
+        // amended 2027-01-16); worked out in the one place the estimate uses too.
+        $split = ExchangeSplit::of($quote, $submission->exchangeDeliveryBearer);
+
         $state = match (true) {
-            $quote->additionalDue->isPositive() => 'collection_pending',
-            $quote->refundDue->isPositive() => 'refund_due',
+            $split->customerDue->isPositive() => 'collection_pending',
+            $split->refundDue->isPositive() => 'refund_due',
             default => 'not_applicable',
         };
 
@@ -196,8 +219,13 @@ class CreateExchangeOrder
             'exchange_order_id' => $order->id,
             'exchange_delivery_charge' => $quote->delivery,
             'exchange_additional_due' => $quote->additionalDue,
-            'exchange_refund_due' => $quote->refundDue,
+            'exchange_refund_due' => $split->refundDue,
             'exchange_difference_state' => $state,
+            'exchange_customer_due' => $split->customerDue,
+            'exchange_payment_method' => $split->customerDue->isPositive()
+                ? ($submission->exchangePaymentMethod ?? ExchangePaymentMethod::Cod)
+                : null,
+            'exchange_delivery_bearer' => $submission->exchangeDeliveryBearer,
         ])->save();
     }
 }

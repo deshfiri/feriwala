@@ -195,7 +195,7 @@ describe('asking for a return or an exchange', () => {
 
         // A return shows no exchange delivery at all.
         expect(
-            screen.queryByText('cases.financials.rows.exchange_delivery'),
+            screen.queryByText('cases.create.replacement_delivery'),
         ).toBeNull();
         expect(
             screen.getByText('cases.create.refund_after_inspection'),
@@ -212,7 +212,7 @@ describe('asking for a return or an exchange', () => {
             screen.getByText('cases.create.confirm_text.exchange'),
         ).toBeVisible();
         expect(
-            screen.getByText('cases.financials.rows.exchange_delivery'),
+            screen.getByText('cases.create.replacement_delivery'),
         ).toBeVisible();
         expect(
             screen.getByText('cases.create.choose_items_first'),
@@ -233,8 +233,8 @@ describe('asking for a return or an exchange', () => {
         await waitFor(() =>
             expect(within(aside).getByText('৳120.00')).toBeVisible(),
         );
-        // The original delivery (৳80, never charged again) and the new exchange delivery (৳80).
-        expect(within(aside).getAllByText('৳80.00')).toHaveLength(2);
+        // The new exchange delivery (৳80); the original delivery is only the return charge's note.
+        expect(within(aside).getAllByText('৳80.00')).toHaveLength(1);
         expect(within(aside).getByText('৳40.00')).toBeVisible();
 
         // The estimate is asked for after a short pause: wait for the one with the item in it.
@@ -282,6 +282,27 @@ describe('asking for a return or an exchange', () => {
         await user.type(quantityBox(), '1');
         await user.tab();
 
+        // The same product is shown first, as a product row; Change opens the search.
+        expect(
+            container.querySelector<HTMLInputElement>(
+                'input[name="replacements[FW-1043-NVY-M]"]',
+            )?.value,
+        ).toBe('');
+        await user.click(
+            await screen.findByRole('button', {
+                name: /^store_orders\.create\.change: /,
+            }),
+        );
+
+        // Change hands the focus to the search box.
+        await waitFor(() =>
+            expect(
+                screen.getByRole('combobox', {
+                    name: /cases\.create\.replacement/,
+                }),
+            ).toHaveFocus(),
+        );
+
         // Searched from the storefront's own products, with price and stock.
         fireEvent.focus(
             await screen.findByRole('combobox', {
@@ -299,6 +320,82 @@ describe('asking for a return or an exchange', () => {
             )?.value,
         ).toBe('FW-2000-WHT-L');
     });
+
+    it.each([
+        {
+            what: 'a dearer replacement, the customer paying the delivery',
+            exchange: {
+                additional_due: money('800.00'),
+                price_refund: money('0.00'),
+                refund_due: money('0.00'),
+            },
+            customerPays: money('880.00'),
+            result: 'cases.create.pay.customer_pays',
+            amount: '৳880.00',
+        },
+        {
+            what: 'a cheaper replacement, the delivery taken off the refund',
+            exchange: {
+                additional_due: money('0.00'),
+                price_refund: money('840.00'),
+                refund_due: money('760.00'),
+            },
+            customerPays: money('0.00'),
+            result: 'cases.create.customer_gets_back',
+            amount: '৳760.00',
+        },
+    ])(
+        'shows each amount once, the charges and then what is settled with the customer: $what',
+        async ({ exchange, customerPays, result, amount }) => {
+            const user = userEvent.setup();
+            fetchMock.mockImplementation(
+                async () =>
+                    new Response(
+                        JSON.stringify({
+                            ...estimateFor('exchange'),
+                            // The customer pays the delivery: not a charge on the case.
+                            estimated_total: money('40.00'),
+                            delivery_bearer: 'customer',
+                            customer_pays: customerPays,
+                            exchange: {
+                                lines: [],
+                                delivery: money('80.00'),
+                                ...exchange,
+                            },
+                        }),
+                        { status: 200 },
+                    ),
+            );
+            render(<CreateCase {...base} />);
+
+            await user.click(
+                screen.getByRole('radio', { name: /cases\.kinds\.exchange/ }),
+            );
+            await user.clear(quantityBox());
+            await user.type(quantityBox(), '1');
+            await user.tab();
+
+            const aside = screen.getByRole('complementary', {
+                name: 'cases.create.estimate',
+            });
+
+            await waitFor(() =>
+                expect(within(aside).getByText(amount)).toBeVisible(),
+            );
+            expect(within(aside).getByText(result)).toBeVisible();
+            expect(
+                within(aside).getByText('cases.create.with_customer'),
+            ).toBeVisible();
+            // The delivery shows once, with the customer; the charges are the return charge alone.
+            expect(
+                within(aside).getAllByText('cases.create.replacement_delivery'),
+            ).toHaveLength(1);
+            expect(within(aside).getAllByText('৳40.00')).toHaveLength(2);
+            expect(
+                within(aside).getByText('cases.create.charges_total'),
+            ).toBeVisible();
+        },
+    );
 
     it('shows why an estimate could not be worked out, and keeps the last one', async () => {
         const user = userEvent.setup();

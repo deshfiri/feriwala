@@ -1,12 +1,15 @@
 <?php
 
 use App\Domain\Account\Enums\AccountType;
+use App\Domain\Billing\DeliveryChargeSettings;
 use App\Domain\Billing\Enums\FeeType;
 use App\Domain\Catalog\Models\Brand;
 use App\Domain\Catalog\Models\Category;
 use App\Domain\Order\Enums\OrderStatus;
 use App\Domain\Order\Models\Order;
 use App\Domain\Package\Enums\PackageFeature;
+use App\Domain\Settings\Enums\SettingType;
+use App\Domain\Settings\SettingsRepository;
 use App\Domain\Website\Enums\CredentialScope;
 use App\Domain\Website\Enums\WebsiteProductStatus;
 use App\Domain\Website\Enums\WebsiteSyncStatus;
@@ -330,6 +333,34 @@ it('refuses, never trims, a coupon that would lose money on the sale', function 
 
     $coupon->forceFill(['amount_off' => Money::fromDecimal('9000', Currency::BDT)])->save();
     shopCouponRefused(shopCouponQuote(), 'too_large');
+});
+
+it('counts the COD fee at the rate set in Delivery settings when deciding whether a coupon loses money', function () {
+    $fee = function (string $percent): void {
+        $settings = app(SettingsRepository::class);
+        $settings->define(DeliveryChargeSettings::SUCCESS_FEE_PERCENT, 'delivery', SettingType::Decimal, label: 'COD fee (%)');
+        $settings->set(DeliveryChargeSettings::SUCCESS_FEE_PERCENT, $percent);
+    };
+
+    // 2,170 off two at 2,600 leaves 30 over the 3,000 wholesale: less than 1% of the 3,090 collected.
+    $coupon = shopCouponCoupon(['amount_off' => '2170']);
+    shopCouponRefused(shopCouponQuote(), 'too_large');
+
+    // No COD fee: the 30 is enough.
+    $fee('0');
+    shopCouponQuote()->assertOk()->assertJsonPath('data.discount.amount', '2170.00');
+
+    // 2%: 2,150 off leaves 50, less than the 62.20 fee on 3,110; 2,100 off leaves 100 over 63.20.
+    $fee('2');
+    $coupon->forceFill(['amount_off' => Money::fromDecimal('2150', Currency::BDT)])->save();
+    shopCouponRefused(shopCouponQuote(), 'too_large');
+    $coupon->forceFill(['amount_off' => Money::fromDecimal('2100', Currency::BDT)])->save();
+    shopCouponQuote()->assertOk()->assertJsonPath('data.discount.amount', '2100.00');
+
+    // Paid online there is no COD fee at any rate: the gateway fee instead (D54).
+    $fee('10');
+    $coupon->forceFill(['amount_off' => Money::fromDecimal('2000', Currency::BDT)])->save();
+    shopCouponQuote(['payment_method' => 'online'])->assertOk()->assertJsonPath('data.discount.amount', '2000.00');
 });
 
 it('refuses a coupon that takes a Non-Conditional shop under the minimum price', function () {

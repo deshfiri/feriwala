@@ -90,7 +90,7 @@ class SetDeliveryChargeSettings
         $this->settings->define(DeliveryChargeSettings::MINIMUM_CHARGE, 'delivery', SettingType::Money, label: 'Minimum delivery charge');
         $this->settings->define(DeliveryChargeSettings::MAXIMUM_CHARGE, 'delivery', SettingType::Money, label: 'Maximum delivery charge');
         $this->settings->define(DeliveryChargeSettings::FREE_DELIVERY_THRESHOLD, 'delivery', SettingType::Money, label: 'Free-delivery order threshold');
-        $this->settings->define(DeliveryChargeSettings::SUCCESS_FEE_PERCENT, 'delivery', SettingType::Decimal, label: 'Delivery success fee (%)');
+        $this->settings->define(DeliveryChargeSettings::SUCCESS_FEE_PERCENT, 'delivery', SettingType::Decimal, label: 'COD fee (%)');
 
         $this->settings->set(DeliveryChargeSettings::VOLUMETRIC_DIVISOR, $volumetricDivisor, $actor->id);
         $this->settings->set(DeliveryChargeSettings::USE_GREATER_OF_ACTUAL_AND_VOLUMETRIC, $useGreaterOfActualAndVolumetric, $actor->id);

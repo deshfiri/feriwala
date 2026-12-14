@@ -2,6 +2,7 @@
 
 namespace App\Domain\Billing;
 
+use App\Domain\Order\CodFeeRate;
 use App\Domain\Settings\SettingsRepository;
 use App\Support\Money\Currency;
 use App\Support\Money\Money;
@@ -39,6 +40,10 @@ class DeliveryChargeSettings
     /**
      * The Delivery Success Fee's own default (D-new): 1% of the supplier's
      * gross payable per line, applied once at `Delivered`.
+     *
+     * Shown as the **COD fee** since the owner's decision of 2026-12-14: the
+     * same rate is Banij's cash-on-delivery fee on a Partner's storefront
+     * profit ({@see CodFeeRate}).
      */
     public const DEFAULT_SUCCESS_FEE_PERCENT = '1';
 
@@ -108,7 +113,8 @@ class DeliveryChargeSettings
 
     /**
      * The Delivery Success Fee's rate, as a plain decimal string — never a
-     * float, since it is about to multiply a Money amount (D-new).
+     * float, since it is about to multiply a Money amount (D-new). Also the
+     * COD fee on a Partner's cash-on-delivery sale ({@see CodFeeRate}).
      */
     public function deliverySuccessFeePercent(): string
     {
