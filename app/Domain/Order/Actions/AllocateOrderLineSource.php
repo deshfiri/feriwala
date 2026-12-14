@@ -445,25 +445,17 @@ class AllocateOrderLineSource
         // point of the link. Best-effort against any active warehouse
         // holding it, the same "any warehouse in priority order" mechanism
         // the exact-match path below already relies on.
-        if ($linkedStockItem !== null) {
-            return $this->reservations->reserve(
-                $linkedStockItem->product,
-                $linkedStockItem->product_variant_id === null ? null : $linkedStockItem->variant,
-                $quantity,
-                $kind,
-                $reference,
-                $account,
-            );
+        $product = $linkedStockItem !== null ? $linkedStockItem->product : $line->product;
+        $variant = $linkedStockItem !== null
+            ? ($linkedStockItem->product_variant_id === null ? null : $linkedStockItem->variant)
+            : ($line->product_variant_id === null ? null : $line->variant);
+
+        // A product removed from the catalogue since: nothing of it can be set aside.
+        if ($product === null) {
+            throw AllocationRefused::because('This line\'s product is no longer in the catalogue, so no stock can be set aside for it.');
         }
 
-        return $this->reservations->reserve(
-            $line->product,
-            $line->product_variant_id === null ? null : $line->variant,
-            $quantity,
-            $kind,
-            $reference,
-            $account,
-        );
+        return $this->reservations->reserve($product, $variant, $quantity, $kind, $reference, $account);
     }
 
     /**
@@ -569,6 +561,7 @@ class AllocateOrderLineSource
             OrderDeliveryStatus::InTransit,
             OrderDeliveryStatus::OutForDelivery,
             OrderDeliveryStatus::Delivered,
+            OrderDeliveryStatus::PartiallyDelivered,
             OrderDeliveryStatus::FailedDelivery,
             OrderDeliveryStatus::ReturnRequested,
             OrderDeliveryStatus::Returned,

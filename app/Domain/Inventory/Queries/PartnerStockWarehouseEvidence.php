@@ -8,6 +8,7 @@ use App\Domain\Order\Enums\AllocationSourceType;
 use App\Domain\Order\Enums\AllocationStatus;
 use App\Domain\Order\Models\OrderItem;
 use App\Domain\Order\Models\OrderItemAllocation;
+use App\Domain\Order\Queries\OrderLineReservation;
 use Illuminate\Support\Facades\DB;
 
 /**
@@ -54,14 +55,18 @@ class PartnerStockWarehouseEvidence
         }
 
         /** @var OrderItem|null $line */
-        $line = OrderItem::query()->find($orderItemId, ['id', 'stock_reservation_id']);
+        $line = OrderItem::query()->with('stockReservation')->find($orderItemId, ['id', 'stock_reservation_id']);
 
         if ($line === null || $line->stock_reservation_id === null) {
             return new WarehouseEvidence([], true, null);
         }
 
+        // The hold that stands for the line: its own, or the one set aside again
+        // for it after the first ended (a paid order let go on after a hold).
+        $current = OrderLineReservation::current($line);
+
         /** @var StockReservation|null $reservation */
-        $reservation = StockReservation::query()->with(['item', 'allocation.item'])->find($line->stock_reservation_id);
+        $reservation = $current === null ? null : StockReservation::query()->with(['item', 'allocation.item'])->find($current->id);
         $warehouseId = $reservation === null ? null : ($reservation->item->warehouse_id ?? $reservation->allocation->item->warehouse_id ?? null);
 
         return $warehouseId === null
