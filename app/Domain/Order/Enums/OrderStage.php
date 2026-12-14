@@ -228,7 +228,7 @@ enum OrderStage: string
      * The order is on its way again after a failed attempt (D56): the delivery
      * track has moved back onto the road, whatever the courier said last time.
      */
-    protected static function outAgain(OrderDeliveryStatus $delivery): bool
+    protected static function outAgain(?OrderDeliveryStatus $delivery): bool
     {
         return in_array($delivery, [
             OrderDeliveryStatus::CourierAssigned,
