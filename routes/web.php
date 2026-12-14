@@ -40,6 +40,9 @@ use App\Http\Controllers\Admin\KycReverificationCancellationController;
 use App\Http\Controllers\Admin\KycReviewController;
 use App\Http\Controllers\Admin\KycUpdateRequestController;
 use App\Http\Controllers\Admin\KycUploadOnBehalfController;
+use App\Http\Controllers\Admin\LearningAnalyticsController;
+use App\Http\Controllers\Admin\LearningCategoryController;
+use App\Http\Controllers\Admin\LearningVideoController;
 use App\Http\Controllers\Admin\ManagedAccountController;
 use App\Http\Controllers\Admin\ManagedSupplierController;
 use App\Http\Controllers\Admin\OrderBulkController;
@@ -154,6 +157,7 @@ use App\Http\Controllers\Erp\ExternalStoreController;
 use App\Http\Controllers\Erp\KycController;
 use App\Http\Controllers\Erp\KycDocumentController;
 use App\Http\Controllers\Erp\KycEvidenceController;
+use App\Http\Controllers\Erp\LearningCenterController;
 use App\Http\Controllers\Erp\MobileVerificationController;
 use App\Http\Controllers\Erp\MyProductsController;
 use App\Http\Controllers\Erp\MyProductWebsiteController;
@@ -625,6 +629,18 @@ Route::middleware(['auth', 'business.activated'])->group(function () {
          * through the membership; no identifier in the URL.
          */
         Route::get('referrals', [ReferralController::class, 'index'])->name('referrals.index');
+
+        /*
+         * The Learning Center (decided 2026-12-14): every published learning
+         * video, to every member of every business account alike. The player
+         * reports playback and progress to `learning.progress`.
+         */
+        Route::get('learning', [LearningCenterController::class, 'index'])->name('learning.index');
+        Route::get('learning/more', [LearningCenterController::class, 'more'])->name('learning.more');
+        Route::get('learning/{video}', [LearningCenterController::class, 'show'])->name('learning.show');
+        Route::post('learning/{video}/progress', [LearningCenterController::class, 'progress'])
+            ->middleware('throttle:120,1')
+            ->name('learning.progress');
 
         /*
          * The account's own dedicated websites (§16, P5-8–P5-11, P5-15).
@@ -1825,6 +1841,28 @@ Route::middleware(['auth', 'noindex', 'two-factor'])
             ->name('content-library.update');
         Route::delete('content-library/{item}', [ContentLibraryController::class, 'destroy'])
             ->name('content-library.destroy');
+
+        /*
+         * The Learning Center (decided 2026-12-14): learning videos for every
+         * Partner. `learning_center.view` to read, `.create` and `.edit` for
+         * videos and categories, `.publish` to publish, schedule, unpublish or
+         * archive, `.delete` to delete.
+         */
+        Route::get('learning-center/videos', [LearningVideoController::class, 'index'])->name('learning-center.videos.index');
+        Route::get('learning-center/videos/create', [LearningVideoController::class, 'create'])->name('learning-center.videos.create');
+        Route::get('learning-center/videos/metadata', [LearningVideoController::class, 'metadata'])->name('learning-center.videos.metadata');
+        Route::post('learning-center/videos', [LearningVideoController::class, 'store'])->name('learning-center.videos.store');
+        Route::get('learning-center/videos/{video}/edit', [LearningVideoController::class, 'edit'])->name('learning-center.videos.edit');
+        Route::patch('learning-center/videos/{video}', [LearningVideoController::class, 'update'])->name('learning-center.videos.update');
+        Route::post('learning-center/videos/{video}/status', [LearningVideoController::class, 'status'])->name('learning-center.videos.status');
+        Route::delete('learning-center/videos/{video}', [LearningVideoController::class, 'destroy'])->name('learning-center.videos.destroy');
+        Route::get('learning-center/categories', [LearningCategoryController::class, 'index'])->name('learning-center.categories.index');
+        Route::post('learning-center/categories', [LearningCategoryController::class, 'store'])->name('learning-center.categories.store');
+        Route::patch('learning-center/categories/{category}', [LearningCategoryController::class, 'update'])->name('learning-center.categories.update');
+        Route::post('learning-center/categories/{category}/move', [LearningCategoryController::class, 'move'])->name('learning-center.categories.move');
+        Route::post('learning-center/categories/{category}/toggle', [LearningCategoryController::class, 'toggle'])->name('learning-center.categories.toggle');
+        Route::delete('learning-center/categories/{category}', [LearningCategoryController::class, 'destroy'])->name('learning-center.categories.destroy');
+        Route::get('learning-center/analytics', [LearningAnalyticsController::class, 'index'])->name('learning-center.analytics');
 
         // Every Product, page by page, for the right-hand Product pickers.
         Route::get('catalog/product-browse', [ProductBrowseController::class, 'index'])

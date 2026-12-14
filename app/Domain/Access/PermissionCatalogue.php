@@ -322,6 +322,13 @@ class PermissionCatalogue
                 Action::View, Action::Create, Action::Edit, Action::Delete,
             ],
 
+            // The Learning Center: `create` adds videos and categories, `edit`
+            // changes them, `publish` puts a video live, schedules it or takes
+            // it down, `delete` removes one.
+            Module::LearningCenter->value => [
+                Action::View, Action::Create, Action::Edit, Action::Publish, Action::Delete,
+            ],
+
             // Product suppliers: which Suppliers actually have a Product.
             // `create` assigns a Supplier, `edit` removes one. No price here.
             Module::ProductSupplier->value => [

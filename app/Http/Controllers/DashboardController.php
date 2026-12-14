@@ -8,6 +8,7 @@ use App\Domain\Account\Enums\AccountPermission;
 use App\Domain\Account\Enums\AccountStatus;
 use App\Domain\Account\Models\BusinessAccount;
 use App\Domain\Billing\Queries\AccountSpendSummary;
+use App\Domain\Learning\Queries\LearningLibrary;
 use App\Domain\Reporting\Data\DashboardFilters;
 use App\Domain\Reporting\Queries\PartnerOverview;
 use App\Domain\Wallet\Models\Wallet;
@@ -44,7 +45,7 @@ class DashboardController extends Controller
 {
     use ResolvesBusinessAccount;
 
-    public function __invoke(Request $request, AccountSpendSummary $spend, PartnerOverview $overview): Response
+    public function __invoke(Request $request, AccountSpendSummary $spend, PartnerOverview $overview, LearningLibrary $learning): Response
     {
         $account = $this->businessAccountFor($request);
 
@@ -78,6 +79,11 @@ class DashboardController extends Controller
             'charts' => Inertia::defer(fn () => $this->safely(fn () => $overview->charts($filters, $viewsOrders)), 'overview'),
             'panels' => Inertia::defer(fn () => $overview->panels($filters, $viewsOrders, $managesSupport, fn (callable $widget) => $this->safely($widget)), 'panels'),
             'lists' => Inertia::defer(fn () => $this->safely(fn () => $overview->lists($filters, $viewsOrders)), 'lists'),
+            // The Learning Center's newest videos, for every member alike (decided 2026-12-14).
+            'learning' => Inertia::defer(fn () => $this->safely(fn () => [
+                'videos' => $request->user('web') === null ? [] : $learning->dashboard($request->user('web')),
+                'url' => route('learning.index'),
+            ]), 'learning'),
             'generatedAt' => $overview->generatedAt(),
         ]);
     }

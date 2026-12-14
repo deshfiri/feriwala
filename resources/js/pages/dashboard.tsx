@@ -4,6 +4,7 @@ import PartnerOverview, {
     type PartnerKpis,
     type PartnerLists,
 } from '@/components/admin-dashboard/partner-overview';
+import LearningDashboardSection from '@/components/learning/learning-dashboard-section';
 import PageContainer from '@/components/page-container';
 import StatusPill from '@/components/status-pill';
 import { Button } from '@/components/ui/button';
@@ -21,6 +22,7 @@ import type {
     DashboardOption,
     DashboardPanels,
 } from '@/types/admin-dashboard';
+import type { LearningDashboard } from '@/types/learning';
 
 type Props = {
     greeting: DashboardGreeting;
@@ -37,6 +39,8 @@ type Props = {
     charts?: DashboardCharts;
     panels?: DashboardPanels;
     lists?: PartnerLists;
+    /** Deferred: the Learning Center's newest videos, at the bottom. */
+    learning?: LearningDashboard;
 };
 
 /**
@@ -60,6 +64,7 @@ export default function Dashboard({
     charts,
     panels,
     lists,
+    learning,
 }: Props) {
     const { t } = useTranslation();
 
@@ -79,6 +84,8 @@ export default function Dashboard({
                     panels={panels}
                     lists={lists}
                 />
+
+                <LearningDashboardSection learning={learning} />
             </PageContainer>
         </>
     );

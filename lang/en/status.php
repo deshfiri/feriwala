@@ -587,6 +587,32 @@ return [
         'quarantine' => 'Held for inspection',
     ],
 
+    'learning_video' => [
+
+        'draft' => 'Draft',
+
+        'scheduled' => 'Scheduled',
+
+        'published' => 'Published',
+
+        'unpublished' => 'Unpublished',
+
+        'archived' => 'Archived',
+
+    ],
+
+    'learning_source' => [
+
+        'youtube' => 'YouTube',
+
+        'vimeo' => 'Vimeo',
+
+        'upload' => 'Uploaded to Banij (Cloudflare R2)',
+
+        'url' => 'Direct video link',
+
+    ],
+
     'return_initiator' => [
         'partner' => 'Partner',
         'staff' => 'Staff',
