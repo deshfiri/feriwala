@@ -342,36 +342,74 @@ describe('watching', function () {
         expect($video->refresh()->views_count)->toBe(2);
     });
 
-    it('completes a video once 90% of it was watched — a jump to the end is not watching', function () {
+    it('completes a video once 90% of it was played — replaying a part, or jumping to the end, is not watching it', function () {
         $video = learningVideo(['duration_seconds' => 100]);
-        $report = fn (string $event, int $position, int $watched) => $this->actingAs($this->partner)
-            ->postJson(route('learning.progress', $video->public_id), ['event' => $event, 'position' => $position, 'duration' => 100, 'watched' => $watched]);
+        $report = fn (string $event, int $position, int $watched, array $segments = []) => $this->actingAs($this->partner)
+            ->postJson(route('learning.progress', $video->public_id), ['event' => $event, 'position' => $position, 'duration' => 100, 'watched' => $watched, 'segments' => $segments]);
 
         $report('play', 0, 0);
-        // Jumping to the end: no watching, no completion.
-        $report('ended', 100, 0)->assertJsonPath('data.completed', false);
 
-        foreach (range(1, 3) as $step) {
-            $report('progress', $step * 30, 30);
+        // Jumping to the end: nothing played, nothing finished.
+        $this->travel(10)->seconds();
+        $report('ended', 100, 0)->assertJsonPath('data.completed', false)->assertJsonPath('data.percent', 0);
+
+        // The first twenty seconds, five times over, is still twenty seconds of the video.
+        foreach (range(1, 5) as $time) {
+            foreach ([[0, 10], [10, 20]] as $segment) {
+                $this->travel(10)->seconds();
+                $last = $report('progress', $segment[1], 10, [$segment]);
+            }
         }
 
-        $report('progress', 95, 30)->assertJsonPath('data.completed', true)->assertJsonPath('data.percent', 100);
+        $last->assertJsonPath('data.percent', 20)->assertJsonPath('data.completed', false);
 
-        // A report claiming more than a player could have played since is held to the step.
+        // The rest, played in real time.
+        foreach (range(2, 9) as $step) {
+            $this->travel(10)->seconds();
+            $last = $report('progress', ($step + 1) * 10, 10, [[$step * 10, ($step + 1) * 10]]);
+        }
+
+        $last->assertJsonPath('data.completed', true)->assertJsonPath('data.percent', 100);
+
         $progress = LearningVideoProgress::query()->sole();
-        expect($progress->completed_at)->not->toBeNull()
+        expect($progress->watched_ranges)->toBe([[0, 100]])
+            ->and($progress->watched_seconds)->toBe(180)
+            ->and($progress->completed_at)->not->toBeNull()
             ->and($progress->business_account_id)->toBe($this->account->id);
     });
 
-    it('caps what one report may add, and keeps the furthest position for resuming', function () {
+    it('adds no more than the clock allows, and never takes a player\'s length over Banij\'s', function () {
         $video = learningVideo(['duration_seconds' => 600]);
+        $record = app(RecordLearningProgress::class);
 
-        app(RecordLearningProgress::class)->handle($this->partner, $this->account, $video, 'progress', 300, 600, 500);
-
+        // Ten minutes claimed at once, with a ten-second "length": nothing gained, the position kept.
+        $record->handle($this->partner, $this->account, $video, 'progress', 300, 10, 600, [[0, 600]]);
         $progress = LearningVideoProgress::query()->sole();
-        expect($progress->watched_seconds)->toBe(RecordLearningProgress::WATCH_STEP_MAX)
-            ->and($progress->position_seconds)->toBe(300)
+
+        expect($progress->watched_seconds)->toBe(0)
+            ->and($progress->percent)->toBe(0)
+            ->and($progress->duration_seconds)->toBe(600)
+            ->and($progress->position_seconds)->toBe(300);
+
+        // Ten seconds later, at most twenty (the fastest speed) can be added.
+        $this->travel(10)->seconds();
+        $record->handle($this->partner, $this->account, $video, 'progress', 320, 600, 600, [[0, 600]]);
+
+        expect($progress->refresh()->watched_seconds)->toBe(20)
+            ->and($progress->watched_ranges)->toBe([[0, 20]]);
+
+        // A second tab reporting at the same moment adds nothing more.
+        $record->handle($this->partner, $this->account, $video, 'progress', 330, 600, 10, [[20, 30]]);
+
+        expect($progress->refresh()->watched_seconds)->toBe(20)
+            ->and($progress->watched_ranges)->toBe([[0, 20]])
             ->and($progress->completed_at)->toBeNull();
+    });
+
+    it('joins the stretches played, whole seconds inside the video', function () {
+        expect(RecordLearningProgress::join([[30, 40], [0, 10], [10, 20], [39, 45], [60, 70]]))->toBe([[0, 20], [30, 45], [60, 70]])
+            ->and(RecordLearningProgress::clip([[-5, 10.7], [95.2, 140]], 100, 60))->toBe([[0, 10], [95, 100]])
+            ->and(RecordLearningProgress::clip([[0, 50], [50, 100]], 100, 60))->toBe([[0, 50], [50, 60]]);
     });
 
     it('refuses progress on a video a Partner cannot see', function () {
@@ -393,8 +431,9 @@ describe('analytics', function () {
             app(RecordLearningProgress::class)->handle($user, $account, $video, 'play', 0, 100, 0);
         }
 
-        foreach (range(1, 4) as $step) {
-            app(RecordLearningProgress::class)->handle($this->partner, $this->account, $video, 'progress', $step * 25, 100, 25);
+        foreach (range(0, 9) as $step) {
+            $this->travel(10)->seconds();
+            app(RecordLearningProgress::class)->handle($this->partner, $this->account, $video, 'progress', ($step + 1) * 10, 100, 10, [[$step * 10, ($step + 1) * 10]]);
         }
 
         $this->actingAs($this->staff)

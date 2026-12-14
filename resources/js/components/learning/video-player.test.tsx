@@ -22,6 +22,7 @@ const youtubeVideo: LearningVideoDetail = {
     progress: { percent: 20, position_seconds: 30, completed: false },
     url: '/learning/v1',
     description: null,
+    posters: [],
     player: { source: 'youtube', provider_id: 'dQw4w9WgXcQ' },
     previous: null,
     next: null,
@@ -144,7 +145,7 @@ describe('the learning video embed', () => {
         );
 
         expect(youtubePlayers).toHaveLength(0);
-        expect(screen.getByText('learning.show.resume')).toBeVisible();
+        expect(screen.getByText('learning.show.resume_from')).toBeVisible();
     });
 
     it('embeds YouTube privately, resuming where the person stopped, with no controls of its own', async () => {
@@ -179,7 +180,11 @@ describe('the learning video embed', () => {
 
         await waitFor(() => expect(fetchMock).toHaveBeenCalled());
         expect(fetchMock.mock.calls[0][0]).toBe('/learning/v1/progress');
-        expect(body(0)).toMatchObject({ event: 'play', watched: 0 });
+        expect(body(0)).toMatchObject({
+            event: 'play',
+            watched: 0,
+            segments: [],
+        });
     });
 
     it('reports how much was really watched every ten seconds, and a jump as nothing', async () => {
@@ -204,6 +209,7 @@ describe('the learning video embed', () => {
             position: 40,
             duration: 120,
             watched: 10,
+            segments: [[30, 40]],
         });
 
         // A jump to near the end is not watching.
@@ -214,13 +220,92 @@ describe('the learning video embed', () => {
             event: 'progress',
             position: 115,
             watched: 0,
+            segments: [],
         });
 
         // The end is reported as the end.
         now = 120;
         act(() => player.events.onStateChange({ data: ENDED }));
         await vi.waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(4));
-        expect(body(3)).toMatchObject({ event: 'ended', position: 120 });
+        expect(body(3)).toMatchObject({
+            event: 'ended',
+            position: 120,
+            watched: 5,
+            segments: [[115, 120]],
+        });
+    });
+
+    it('counts nothing while the page is hidden, saving what was watched when it is hidden', async () => {
+        vi.useFakeTimers({ shouldAdvanceTime: true });
+        let hidden = false;
+        Object.defineProperty(document, 'hidden', {
+            configurable: true,
+            get: () => hidden,
+        });
+        render(
+            <VideoPlayer
+                video={youtubeVideo}
+                progressUrl="/learning/v1/progress"
+            />,
+        );
+
+        const player = await startYoutube();
+        act(() => player.events.onStateChange({ data: PLAYING }));
+        await vi.waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(1));
+
+        // Five seconds in view, then the page is hidden: those five are saved at once.
+        now = 35;
+        hidden = true;
+        document.dispatchEvent(new Event('visibilitychange'));
+        await vi.waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(2));
+        expect(body(1)).toMatchObject({ watched: 5, segments: [[30, 35]] });
+        expect((fetchMock.mock.calls[1][1] as RequestInit).keepalive).toBe(
+            true,
+        );
+
+        // Playing on while hidden is not watching.
+        now = 45;
+        await vi.advanceTimersByTimeAsync(10_000);
+        await vi.waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(3));
+        expect(body(2)).toMatchObject({ watched: 0, segments: [] });
+
+        // Back in view: counted from there.
+        now = 50;
+        hidden = false;
+        document.dispatchEvent(new Event('visibilitychange'));
+        await vi.waitFor(() => undefined);
+        now = 60;
+        await vi.advanceTimersByTimeAsync(10_000);
+        await vi.waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(4));
+        expect(body(3)).toMatchObject({ watched: 10, segments: [[50, 60]] });
+
+        Reflect.deleteProperty(document, 'hidden');
+    });
+
+    it('keeps a report that failed and sends it with the next', async () => {
+        vi.useFakeTimers({ shouldAdvanceTime: true });
+        render(
+            <VideoPlayer
+                video={youtubeVideo}
+                progressUrl="/learning/v1/progress"
+            />,
+        );
+
+        const player = await startYoutube();
+        act(() => player.events.onStateChange({ data: PLAYING }));
+        await vi.waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(1));
+
+        fetchMock.mockImplementationOnce(() =>
+            Promise.resolve(new Response('{}', { status: 500 })),
+        );
+        now = 40;
+        await vi.advanceTimersByTimeAsync(10_000);
+        await vi.waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(2));
+
+        now = 50;
+        await vi.advanceTimersByTimeAsync(10_000);
+        await vi.waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(3));
+        expect(body(2)).toMatchObject({ watched: 20, segments: [[30, 50]] });
     });
 
     it('embeds Vimeo, resumes it, and reports its playback the same way', async () => {

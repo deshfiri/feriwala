@@ -88,6 +88,11 @@ class LearningCenterController extends Controller
             'position' => ['required', 'integer', 'min:0', 'max:86400'],
             'duration' => ['nullable', 'integer', 'min:1', 'max:86400'],
             'watched' => ['required', 'integer', 'min:0', 'max:600'],
+            // The stretches of the video played since the last report.
+            'segments' => ['nullable', 'array', 'max:50'],
+            'segments.*' => ['array', 'size:2'],
+            'segments.*.0' => ['required', 'numeric', 'min:0', 'max:86400'],
+            'segments.*.1' => ['required', 'numeric', 'min:0', 'max:86400'],
         ]);
 
         $progress = $record->handle(
@@ -98,6 +103,7 @@ class LearningCenterController extends Controller
             (int) $validated['position'],
             isset($validated['duration']) ? (int) $validated['duration'] : null,
             (int) $validated['watched'],
+            array_values(array_map(fn (array $segment) => [(float) $segment[0], (float) $segment[1]], $validated['segments'] ?? [])),
         );
 
         return new JsonResponse(['data' => [

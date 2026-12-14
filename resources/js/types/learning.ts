@@ -23,6 +23,8 @@ export type LearningPlayerSource = 'youtube' | 'vimeo';
 
 export type LearningVideoDetail = LearningVideoCard & {
     description: string | null;
+    /** Large pictures for before play, best first; the card's thumbnail after them. */
+    posters: string[];
     player: {
         source: LearningPlayerSource;
         /** YouTube's or Vimeo's own id. */

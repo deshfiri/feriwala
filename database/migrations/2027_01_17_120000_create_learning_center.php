@@ -18,7 +18,9 @@ use Illuminate\Support\Str;
  *     be embed video", no player of Banij's own); draft, scheduled,
  *     published, unpublished or archived; soft-deleted.
  *   - learning_video_progress: one row per person and video, kept across
- *     devices: where they stopped, how much they watched, and when they finished.
+ *     devices: where they stopped, how long they watched, which stretches of
+ *     the video they played (so each second counts once), and when they
+ *     finished.
  *   - learning_video_views: one row per playback started.
  *   - learning_video_notifications: who was told of a video, so a retried
  *     delivery tells nobody twice.
@@ -96,6 +98,8 @@ return new class extends Migration
             $table->foreignId('business_account_id')->nullable()->constrained('business_accounts')->nullOnDelete();
             $table->unsignedInteger('position_seconds')->default(0);
             $table->unsignedInteger('watched_seconds')->default(0);
+            // The stretches of the video played, joined: [[from, to], …] in seconds.
+            $table->jsonb('watched_ranges')->default('[]');
             $table->unsignedInteger('duration_seconds')->nullable();
             $table->unsignedSmallInteger('percent')->default(0);
             $table->timestampTz('started_at');

@@ -5,15 +5,16 @@ import { useTranslation } from '@/hooks/use-translation';
 import { xsrfToken } from '@/lib/xsrf';
 import type { LearningVideoDetail } from '@/types/learning';
 import { formatDuration } from './format';
-import { VideoThumbnail } from './video-card';
 
 /** How often the player reports where the person is, while playing. */
 const REPORT_EVERY_MS = 10_000;
 /**
- * Playback faster than this between two reports is a seek, not watching. The
+ * Playback faster than this between two checks is a seek, not watching. The
  * embed's own speed setting goes up to 2×.
  */
 const MAX_RATE = 2.5;
+/** The most stretches one report carries; the rest go with the next. */
+const SEGMENTS_PER_REPORT = 50;
 
 /** What both embeds give the reporter, whichever provider it is. */
 type Controls = {
@@ -23,16 +24,28 @@ type Controls = {
 
 type Answer = { percent: number; position_seconds: number; completed: boolean };
 
+/** A stretch of the video that was played, from and to, in seconds. */
+type Segment = [number, number];
+
+const roundTenth = (seconds: number) => Math.round(seconds * 10) / 10;
+
 /**
  * Plays a learning video inside Banij as an embed (decided 2026-12-14: "it
  * will be embed video") — the YouTube or Vimeo player with its own controls,
  * speed and fullscreen included. Nothing loads until the person presses play.
  *
- * It resumes where they stopped, and reports to the server: "play" once
- * playback really starts (a view), then every few seconds how far they are and
- * how much they actually watched since — a jump forward counts as nothing — so
- * completion (90%) means watching, not seeking. A report that fails is kept
- * and sent with the next.
+ * It resumes where they stopped, and reports to the server (made strict the
+ * same day: "make the video watching tracking strong"):
+ *
+ *   - "play" once playback really starts (a view);
+ *   - every ten seconds, and on pause, end, leaving or hiding the page: where
+ *     they are, how long they watched since, and which stretches of the video
+ *     that was. A jump is not a stretch, and time with the page hidden is not
+ *     watching, so only seconds really played in front of the person count;
+ *   - a report that fails is kept and sent with the next.
+ *
+ * The server counts each second of the video once and holds every report to
+ * the clock; see RecordLearningProgress.
  */
 export default function VideoPlayer({
     video,
@@ -53,24 +66,19 @@ export default function VideoPlayer({
             ? video.progress.position_seconds
             : 0;
 
-    // What was watched but not yet saved, and where playback was at the last tick.
+    // Watched but not yet saved: seconds, and the stretches they were.
     const pending = useRef(0);
+    const segments = useRef<Segment[]>([]);
+    // Where playback was at the last check, and what the player last said.
     const last = useRef<number | null>(null);
+    const position = useRef(resumeAt);
+    const length = useRef<number | null>(video.duration_seconds);
     const playing = useRef(false);
 
     const report = useCallback(
         async (event: 'play' | 'progress' | 'ended', keepalive = false) => {
-            const player = controls.current;
-
-            if (!player) {
-                return;
-            }
-
-            const [position, duration] = await Promise.all([
-                player.time(),
-                player.duration(),
-            ]);
             const watched = Math.min(600, Math.round(pending.current));
+            const sent = segments.current.slice(0, SEGMENTS_PER_REPORT);
 
             try {
                 const response = await fetch(progressUrl, {
@@ -83,12 +91,16 @@ export default function VideoPlayer({
                     },
                     body: JSON.stringify({
                         event,
-                        position: Math.max(0, Math.floor(position)),
+                        position: Math.max(0, Math.floor(position.current)),
                         duration:
-                            duration > 0 && Number.isFinite(duration)
-                                ? Math.round(duration)
+                            length.current && Number.isFinite(length.current)
+                                ? Math.round(length.current)
                                 : null,
                         watched,
+                        segments: sent.map(([from, to]) => [
+                            roundTenth(from),
+                            roundTenth(to),
+                        ]),
                     }),
                 });
 
@@ -97,33 +109,50 @@ export default function VideoPlayer({
                 }
 
                 pending.current = Math.max(0, pending.current - watched);
+                segments.current = unsent(segments.current, sent);
                 setFailed(false);
                 onProgress?.(
                     ((await response.json()) as { data: Answer }).data,
                 );
             } catch {
-                // Kept in `pending`: the next report carries it.
+                // Kept in `pending` and `segments`: the next report carries it.
                 setFailed(true);
             }
         },
         [progressUrl, onProgress],
     );
 
-    // Count real playback between ticks; a jump is not watching.
-    const tick = useCallback(async () => {
+    /**
+     * Count real playback since the last check. A jump is not watching, and
+     * neither is time with the page hidden — unless `visible` says the page
+     * was in view until just now.
+     */
+    const tick = useCallback(async (visible = !document.hidden) => {
         const player = controls.current;
 
-        if (!player || !playing.current) {
+        if (!player) {
             return;
         }
 
-        const now = await player.time();
+        const [now, duration] = await Promise.all([
+            player.time(),
+            player.duration(),
+        ]);
+        position.current = now;
 
-        if (last.current !== null) {
+        if (duration > 0 && Number.isFinite(duration)) {
+            length.current = duration;
+        }
+
+        if (playing.current && visible && last.current !== null) {
             const step = now - last.current;
 
             if (step > 0 && step <= (REPORT_EVERY_MS / 1000) * MAX_RATE) {
                 pending.current += step;
+                segments.current = extend(segments.current, [
+                    last.current,
+                    now,
+                ]);
             }
         }
 
@@ -160,17 +189,38 @@ export default function VideoPlayer({
             }
         }, REPORT_EVERY_MS);
 
+        const unsaved = () =>
+            pending.current > 0 || segments.current.length > 0;
+
+        // Hiding the page saves what was watched until then, and stops the count.
+        const onVisibility = async () => {
+            if (document.hidden) {
+                await tick(true);
+
+                if (playing.current || unsaved()) {
+                    void report('progress', true);
+                }
+            } else {
+                // Back in view: count from here, not from when it was hidden.
+                last.current = controls.current
+                    ? await controls.current.time()
+                    : null;
+            }
+        };
+
         // Leaving the page saves where they were.
         const leave = () => {
-            if (playing.current || pending.current > 0) {
+            if (playing.current || unsaved()) {
                 void report('progress', true);
             }
         };
 
+        document.addEventListener('visibilitychange', onVisibility);
         window.addEventListener('pagehide', leave);
 
         return () => {
             window.clearInterval(timer);
+            document.removeEventListener('visibilitychange', onVisibility);
             window.removeEventListener('pagehide', leave);
             leave();
         };
@@ -184,31 +234,35 @@ export default function VideoPlayer({
     };
 
     return (
-        <div className="space-y-3">
-            <div className="overflow-hidden rounded-xl bg-black">
+        <div>
+            <div className="relative aspect-video w-full overflow-hidden bg-black">
                 {!started ? (
                     <button
                         type="button"
                         onClick={() => setStarted(true)}
-                        className="group focus-visible:ring-ring/50 relative block w-full focus-visible:ring-3 focus-visible:outline-none"
+                        className="group focus-visible:ring-ring/50 absolute inset-0 block size-full focus-visible:ring-3 focus-visible:outline-none focus-visible:ring-inset"
                         aria-label={t('learning.show.play')}
                     >
-                        <VideoThumbnail
-                            video={video}
-                            eager
-                            className="rounded-none"
-                        />
-                        <span className="absolute inset-0 flex items-center justify-center bg-black/25 transition-colors group-hover:bg-black/35">
-                            <span className="bg-primary text-primary-foreground flex size-16 items-center justify-center rounded-full shadow-lg">
+                        <Poster video={video} />
+                        <span className="absolute inset-0 bg-gradient-to-t from-black/50 via-black/10 to-transparent transition-colors group-hover:from-black/60" />
+                        <span className="absolute inset-0 flex items-center justify-center">
+                            <span className="bg-primary text-primary-foreground inline-flex h-12 items-center gap-2 rounded-full px-6 text-sm font-semibold shadow-lg transition-transform group-hover:scale-105">
                                 <Play
-                                    className="ml-1 size-7"
+                                    className="size-4 fill-current"
                                     aria-hidden="true"
                                 />
+                                {resumeAt > 0
+                                    ? t('learning.show.resume_from', {
+                                          time:
+                                              formatDuration(resumeAt) ??
+                                              '0:00',
+                                      })
+                                    : t('learning.show.play')}
                             </span>
                         </span>
                     </button>
                 ) : unavailable ? (
-                    <div className="flex aspect-video items-center justify-center p-6 text-center text-sm text-white">
+                    <div className="flex size-full items-center justify-center p-6 text-center text-sm text-white">
                         {t('learning.show.unavailable')}
                     </div>
                 ) : video.player.source === 'youtube' ? (
@@ -228,20 +282,79 @@ export default function VideoPlayer({
                 )}
             </div>
 
-            {resumeAt > 0 && !started && (
-                <p className="text-muted-foreground text-sm">
-                    {t('learning.show.resume', {
-                        time: formatDuration(resumeAt) ?? '0:00',
-                    })}
-                </p>
-            )}
-
             {failed && (
-                <Notice tone="warning" inset>
-                    {t('learning.show.progress_failed')}
-                </Notice>
+                <div className="border-t p-4">
+                    <Notice tone="warning" inset>
+                        {t('learning.show.progress_failed')}
+                    </Notice>
+                </div>
             )}
         </div>
+    );
+}
+
+/** The stretch just played, joined to the one before when it carries on from it. */
+function extend(segments: Segment[], [from, to]: Segment): Segment[] {
+    const previous = segments.at(-1);
+
+    if (previous && Math.abs(previous[1] - from) < 0.5) {
+        return [...segments.slice(0, -1), [previous[0], to]];
+    }
+
+    return [...segments, [from, to]];
+}
+
+/**
+ * What is left to send once `sent` was saved. The last stretch sent may have
+ * grown while the report was on its way; what it grew by is still unsent.
+ */
+function unsent(current: Segment[], sent: Segment[]): Segment[] {
+    const rest = current.slice(sent.length);
+    const lastSent = sent.at(-1);
+    const nowLast = current[sent.length - 1];
+
+    if (
+        lastSent &&
+        nowLast &&
+        nowLast !== lastSent &&
+        nowLast[1] > lastSent[1]
+    ) {
+        return [[lastSent[1], nowLast[1]], ...rest];
+    }
+
+    return rest;
+}
+
+/**
+ * The picture before play: the largest the provider has, trying each size in
+ * turn (YouTube answers a missing size with a tiny grey stand-in), then the
+ * card's thumbnail.
+ */
+function Poster({ video }: { video: LearningVideoDetail }) {
+    const sources = [...video.posters, video.thumbnail].filter(
+        (source): source is string => Boolean(source),
+    );
+    const [at, setAt] = useState(0);
+    const source = sources[at];
+
+    if (!source) {
+        return <span className="bg-muted absolute inset-0" />;
+    }
+
+    return (
+        <img
+            src={source}
+            alt=""
+            loading="eager"
+            decoding="async"
+            className="absolute inset-0 size-full object-cover"
+            onLoad={(event) => {
+                if (event.currentTarget.naturalWidth <= 120) {
+                    setAt((index) => index + 1);
+                }
+            }}
+            onError={() => setAt((index) => index + 1)}
+        />
     );
 }
 
