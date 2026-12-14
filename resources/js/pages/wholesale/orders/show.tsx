@@ -97,7 +97,11 @@ export default function WholesaleOrder({
             <PageContainer>
                 <PageHeader
                     title={title}
-                    description={placed}
+                    description={
+                        order.ships_partner_stock
+                            ? `${t('my_products_order.sent_from_my_products')} · ${placed}`
+                            : placed
+                    }
                     actions={
                         <div className="flex flex-wrap items-center gap-2">
                             <Button asChild variant="outline" size="sm">
@@ -185,14 +189,25 @@ export default function WholesaleOrder({
                                                     : ''}
                                             </p>
                                             <p className="text-muted-foreground text-xs tabular-nums">
-                                                {t(
-                                                    'orders.lines.quantity_each',
-                                                    {
-                                                        quantity: line.quantity,
-                                                        amount: line.unit_price
-                                                            .formatted,
-                                                    },
-                                                )}
+                                                {order.ships_partner_stock
+                                                    ? t(
+                                                          'my_products_order.from_your_stock',
+                                                          {
+                                                              quantity: String(
+                                                                  line.quantity,
+                                                              ),
+                                                          },
+                                                      )
+                                                    : t(
+                                                          'orders.lines.quantity_each',
+                                                          {
+                                                              quantity:
+                                                                  line.quantity,
+                                                              amount: line
+                                                                  .unit_price
+                                                                  .formatted,
+                                                          },
+                                                      )}
                                                 {isPositive(line.discount) &&
                                                     ` · ${t('orders.lines.discount', { amount: line.discount.formatted })}`}
                                                 {isPositive(line.tax) &&
@@ -211,10 +226,12 @@ export default function WholesaleOrder({
                                                 </p>
                                             )}
                                         </div>
-                                        <MoneyAmount
-                                            amount={line.total}
-                                            className="shrink-0 font-semibold"
-                                        />
+                                        {!order.ships_partner_stock && (
+                                            <MoneyAmount
+                                                amount={line.total}
+                                                className="shrink-0 font-semibold"
+                                            />
+                                        )}
                                     </li>
                                 ))}
                             </ul>

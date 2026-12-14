@@ -22,6 +22,7 @@ use App\Domain\Inventory\Exceptions\InventoryRefused;
 use App\Domain\Inventory\Models\StockItem;
 use App\Domain\Inventory\StockLedger;
 use App\Domain\Inventory\StockReservations;
+use App\Domain\Order\Enums\OrderFulfillmentStatus;
 use App\Domain\Order\Enums\OrderSource;
 use App\Domain\Order\Enums\OrderStage;
 use App\Domain\Order\Enums\OrderStatus;
@@ -113,7 +114,12 @@ class CancelPaidWholesaleOrder
      */
     public static function notStarted(Order $order): bool
     {
-        return in_array(OrderStage::of($order), [OrderStage::Confirmed, OrderStage::Stored], true);
+        // "Send my stock to me" may be cancelled until it is packed (2026-12-15).
+        $open = $order->shipsPartnerStock()
+            ? [OrderStage::Confirmed, OrderStage::Processing]
+            : [OrderStage::Confirmed, OrderStage::Stored];
+
+        return in_array(OrderStage::of($order), $open, true);
     }
 
     /**
@@ -176,6 +182,10 @@ class CancelPaidWholesaleOrder
 
             $this->returnStock($locked, $reason);
 
+            if ($locked->shipsPartnerStock()) {
+                $this->stopFulfilment($locked, $actor, $reason);
+            }
+
             $now = CarbonImmutable::now();
 
             $locked->forceFill([
@@ -191,7 +201,8 @@ class CancelPaidWholesaleOrder
             $request = RefundRequest::create([
                 'payment_id' => $payment->id,
                 'business_account_id' => $payment->business_account_id,
-                'allocation_type' => AllocationType::WholesaleGoods,
+                // "Send my stock to me" paid only its delivery charge.
+                'allocation_type' => $locked->shipsPartnerStock() ? AllocationType::DeliveryCharge : AllocationType::WholesaleGoods,
                 'currency_code' => $payment->amount->currency->value,
                 'amount' => $payment->amount,
                 // Not the general refund rule for wholesale goods: the business's
@@ -243,6 +254,26 @@ class CancelPaidWholesaleOrder
     }
 
     /**
+     * "Send my stock to me" may be cancelled while Banij is still picking or
+     * packing it (2026-12-15): the warehouse's work on it stops, so nothing is
+     * packed or handed over for units already given back. Picking and packing
+     * cannot be cancelled directly; they are held first, as staff would.
+     */
+    protected function stopFulfilment(Order $order, User $actor, string $reason): void
+    {
+        $change = new StatusChange(actorId: $actor->id, reason: $reason);
+
+        if (! $order->canTransitionTo(OrderFulfillmentStatus::Cancelled, 'fulfillment_status')
+            && $order->canTransitionTo(OrderFulfillmentStatus::OnHold, 'fulfillment_status')) {
+            $order->moveFulfilmentTo(OrderFulfillmentStatus::OnHold, $change, OrderStatusChangeSource::Account);
+        }
+
+        if ($order->canTransitionTo(OrderFulfillmentStatus::Cancelled, 'fulfillment_status')) {
+            $order->moveFulfilmentTo(OrderFulfillmentStatus::Cancelled, $change, OrderStatusChangeSource::Account);
+        }
+    }
+
+    /**
      * Money paid online comes back as withdrawable money in the wallet: a new
      * credit on the ledger, under a key, so a repeat posts once.
      */
@@ -290,6 +321,17 @@ class CancelPaidWholesaleOrder
 
             if ($reservation === null) {
                 continue;
+            }
+
+            // "Send my stock to me": the Partner's own units it held go back to them.
+            if ($reservation->isPartnerSourced() && $order->shipsPartnerStock()) {
+                if ($reservation->status === StockReservationStatus::Active) {
+                    $this->reservations->release($reservation, $order->reference.': '.$reason);
+
+                    continue;
+                }
+
+                throw new OrderRefused(__('orders.wholesale_cancel.too_late'), 'order');
             }
 
             if ($reservation->isPartnerSourced() || $reservation->stock_item_id === null) {

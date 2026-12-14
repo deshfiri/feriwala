@@ -27,10 +27,13 @@ class MarkPartnerStockSold
     public function handle(Order $order): void
     {
         // A storefront order, or the replacement an exchange sends (D35): both are
-        // filled from, and consume, the Partner's own units.
-        if (! in_array($order->source, [OrderSource::Website, OrderSource::Exchange], true)) {
+        // filled from, and consume, the Partner's own units. So does "Send my stock
+        // to me", whose units leave the Partner's stock once they reach them.
+        if (! self::consumesPartnerStock($order)) {
             return;
         }
+
+        $toOwner = $order->shipsPartnerStock();
 
         foreach ($order->items()->with('stockReservation.partnerStock')->get() as $item) {
             $reservation = $item->stockReservation;
@@ -43,14 +46,14 @@ class MarkPartnerStockSold
                 $this->stock->move(
                     $reservation->partnerStock,
                     StockBucket::Processing,
-                    StockBucket::Sold,
+                    $toOwner ? null : StockBucket::Sold,
                     $item->quantity,
                     PartnerStockMovementType::Adjustment,
                     new MovementContext(
-                        reason: 'Delivered on '.$order->reference.'.',
+                        reason: ($toOwner ? 'Sent to the Partner on ' : 'Delivered on ').$order->reference.'.',
                         sourceType: 'order_item',
                         sourceId: $item->id,
-                        idempotencyKey: 'delivered-line:'.$item->public_id,
+                        idempotencyKey: ($toOwner ? 'sent-to-owner:' : 'delivered-line:').$item->public_id,
                     ),
                 );
             } catch (InventoryRefused) {
@@ -68,9 +71,11 @@ class MarkPartnerStockSold
      */
     public function kept(Order $order, array $kept): void
     {
-        if (! in_array($order->source, [OrderSource::Website, OrderSource::Exchange], true)) {
+        if (! self::consumesPartnerStock($order)) {
             return;
         }
+
+        $toOwner = $order->shipsPartnerStock();
 
         foreach ($order->items()->with('stockReservation.partnerStock')->get() as $item) {
             $quantity = min($item->quantity, $kept[$item->id] ?? 0);
@@ -84,19 +89,26 @@ class MarkPartnerStockSold
                 $this->stock->move(
                     $reservation->partnerStock,
                     StockBucket::Processing,
-                    StockBucket::Sold,
+                    $toOwner ? null : StockBucket::Sold,
                     $quantity,
                     PartnerStockMovementType::Adjustment,
                     new MovementContext(
-                        reason: 'Partly delivered on '.$order->reference.'.',
+                        reason: ($toOwner ? 'Partly sent to the Partner on ' : 'Partly delivered on ').$order->reference.'.',
                         sourceType: 'order_item',
                         sourceId: $item->id,
-                        idempotencyKey: 'partially-delivered-line:'.$item->public_id,
+                        idempotencyKey: ($toOwner ? 'partly-sent-to-owner:' : 'partially-delivered-line:').$item->public_id,
                     ),
                 );
             } catch (InventoryRefused) {
                 // Nothing committed to move (never dispatched through the workflow): leave it.
             }
         }
+    }
+
+    /** Orders whose lines take, and so give up, the Partner's own units. */
+    public static function consumesPartnerStock(Order $order): bool
+    {
+        return in_array($order->source, [OrderSource::Website, OrderSource::Exchange], true)
+            || ($order->source === OrderSource::ErpWholesale && $order->shipsPartnerStock());
     }
 }

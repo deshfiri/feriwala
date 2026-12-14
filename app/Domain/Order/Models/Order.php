@@ -108,6 +108,7 @@ use LogicException;
  * @property int|null $exchange_return_id the case that asked for this exchange order (D35)
  * @property WholesalePaymentModel|null $wholesale_payment_model null on an order placed under the earlier delivery-only rule
  * @property WholesaleDestination|null $wholesale_destination null on an order placed before Store or Deliver was asked (2026-12-14)
+ * @property bool $ships_partner_stock a "Send my stock to me" order: the Partner's own units, delivery charge only (2026-12-15)
  * @property CarbonImmutable $placed_at
  * @property CarbonImmutable|null $paid_at
  * @property CarbonImmutable|null $cancelled_at
@@ -150,6 +151,7 @@ class Order extends Model
             'account_type' => AccountType::class,
             'wholesale_payment_model' => WholesalePaymentModel::class,
             'wholesale_destination' => WholesaleDestination::class,
+            'ships_partner_stock' => 'boolean',
             'fulfillment_status' => OrderFulfillmentStatus::class,
             'courier_status' => OrderCourierStatus::class,
             'stage' => OrderStage::class,
@@ -620,6 +622,15 @@ class Order extends Model
      * placed (D34). False for an order from before that, which is handled by
      * what it stored and never inferred from the account's current type.
      */
+    /**
+     * "Send my stock to me": this order ships units of the Partner's own stock
+     * to them, and is paid for its delivery charge only (2026-12-15).
+     */
+    public function shipsPartnerStock(): bool
+    {
+        return $this->ships_partner_stock === true;
+    }
+
     public function usesFullPaymentModel(): bool
     {
         return $this->wholesale_payment_model === WholesalePaymentModel::Full;

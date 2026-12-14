@@ -546,6 +546,11 @@ Route::middleware(['auth', 'business.activated'])->group(function () {
             ->name('catalog.mine');
         Route::get('my-products/{product}/history', [MyProductsController::class, 'history'])
             ->name('catalog.mine.history');
+        // Send my stock to me (2026-12-15): the quote, then holding, placing and paying.
+        Route::post('my-products/send/quote', [WholesaleOrderController::class, 'sendQuote'])
+            ->name('catalog.mine.send.quote');
+        Route::post('my-products/send', [WholesaleOrderController::class, 'send'])
+            ->name('catalog.mine.send');
         // Put a bought product on one of the Partner's storefronts, or take it off.
         Route::put('my-products/{product}/websites/{website}', [MyProductWebsiteController::class, 'update'])
             ->name('catalog.mine.websites.update');

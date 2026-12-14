@@ -284,7 +284,7 @@ describe('the My Products screen', function () {
                 ->has('products.data', 1)
                 // 4 sent out are on their way, not sold, until they are delivered.
                 ->where('products.data.0.totals', [
-                    'bought' => 25, 'available' => 18, 'reserved' => 3, 'on_the_way' => 4, 'sold' => 0, 'back' => 0,
+                    'bought' => 25, 'available' => 18, 'reserved' => 3, 'on_the_way' => 4, 'sold' => 0, 'back' => 0, 'sent_to_you' => 0,
                 ])
                 ->where('products.data.0.storefronts.0.id', $this->first->public_id)
                 ->where('products.data.0.storefronts.0.name', 'First shop')
