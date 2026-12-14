@@ -44,10 +44,13 @@ use App\Domain\Inventory\ReservationWindows;
 use App\Domain\Inventory\StockEnforcement;
 use App\Domain\Inventory\StockLedger;
 use App\Domain\Inventory\StockReservations;
+use App\Domain\Order\Actions\AdvanceOrderFulfilmentStatus;
 use App\Domain\Order\Actions\AdvanceOrderStep;
+use App\Domain\Order\Actions\CancelPaidWholesaleOrder;
 use App\Domain\Order\Actions\ExpireUnpaidOrders;
 use App\Domain\Order\Actions\PlaceWholesaleOrder;
 use App\Domain\Order\Enums\IntendedResaleChannel;
+use App\Domain\Order\Enums\OrderFulfillmentStatus;
 use App\Domain\Order\Enums\OrderStage;
 use App\Domain\Order\Enums\OrderStatus;
 use App\Domain\Order\Enums\OrderStatusChangeSource;
@@ -1735,6 +1738,33 @@ describe('the business cancelling a paid order before processing (D34, amended 2
             ->assertSessionHasErrors(['reason' => __('orders.wholesale_cancel.too_late')]);
 
         expect($order->refresh()->status)->toBe(OrderStatus::Processing)
+            ->and($wallet->refresh()->total->toDecimal())->toBe('5000.00');
+    });
+
+    it('is closed once Banij starts on the order, though the order\'s own status still reads Paid', function () {
+        $wallet = wholesaleOrderWalletFunded('0.00', '25000.00');
+        wholesaleOrderPlaceFromWallet()->assertSessionHasNoErrors();
+        $order = Order::query()->where('business_account_id', $this->karim->id)->sole();
+
+        // Staff start processing: the fulfilment track moves, the status does not (found 2026-12-15).
+        $order->refresh();
+        if (! in_array(OrderFulfillmentStatus::Processing, $order->fulfillment_status->transitionsTo(), true)) {
+            app(AdvanceOrderFulfilmentStatus::class)->handle($order, OrderFulfillmentStatus::SourceAllocationPending, null, 'Test.');
+        }
+        app(AdvanceOrderFulfilmentStatus::class)->handle($order->refresh(), OrderFulfillmentStatus::Processing, null, 'Test.');
+
+        expect($order->refresh()->status)->toBe(OrderStatus::Paid)
+            ->and($order->stage)->toBe(OrderStage::Processing)
+            ->and(CancelPaidWholesaleOrder::cancellable($order))->toBeFalse();
+
+        $this->get(route('wholesale.orders.show', $order->public_id))
+            ->assertInertia(fn ($page) => $page->where('can.cancel_refunds', false));
+
+        $this->post(route('wholesale.orders.cancellation.store', $order->public_id), ['reason' => 'Changed my mind after dispatch.'])
+            ->assertSessionHasErrors(['reason' => __('orders.wholesale_cancel.too_late')]);
+
+        expect($order->refresh()->status)->toBe(OrderStatus::Paid)
+            ->and($order->payment->status)->toBe(PaymentStatus::Paid)
             ->and($wallet->refresh()->total->toDecimal())->toBe('5000.00');
     });
 
