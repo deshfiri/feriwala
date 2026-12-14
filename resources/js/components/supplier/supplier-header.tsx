@@ -2,6 +2,11 @@ import { Link, router } from '@inertiajs/react';
 import { Bell, LogOut, ShieldCheck, UserCog } from 'lucide-react';
 import { Breadcrumbs } from '@/components/breadcrumbs';
 import AppearanceToggleTab from '@/components/appearance-tabs';
+import {
+    HeaderBar,
+    HeaderHint,
+    headerIconControl,
+} from '@/components/header/header-bar';
 import { Button } from '@/components/ui/button';
 import {
     DropdownMenu,
@@ -34,6 +39,8 @@ type SupplierAccount = {
  * The Supplier portal's command bar — the same row §33.2 asks every ERP
  * shell for (rail toggle, breadcrumbs, quick actions, account menu), wired
  * to the Supplier's own guard session rather than the Client/Partner one.
+ * Drawn with the same blended top bar and controls as Banij's own panels
+ * (2026-12-15).
  */
 export function SupplierHeader({
     breadcrumbs = [],
@@ -46,15 +53,15 @@ export function SupplierHeader({
     const unread = account?.unread_notifications ?? 0;
 
     return (
-        <header className="border-sidebar-border/60 bg-background/95 supports-[backdrop-filter]:bg-background/80 sticky top-0 z-30 flex h-16 shrink-0 items-center gap-2 border-b px-4 backdrop-blur transition-[height] ease-linear group-has-data-[collapsible=icon]/sidebar-wrapper:h-14 md:px-6">
-            <div className="flex min-w-0 flex-1 items-center gap-2">
-                <SidebarTrigger className="-ml-1 shrink-0" />
+        <HeaderBar>
+            <div className="flex min-w-0 flex-1 items-center gap-1.5">
+                <SidebarTrigger className={`${headerIconControl} shrink-0`} />
                 <div className="hidden min-w-0 sm:block">
                     <Breadcrumbs breadcrumbs={breadcrumbs} />
                 </div>
             </div>
 
-            <div className="flex shrink-0 items-center gap-1">
+            <div className="flex shrink-0 items-center gap-1.5">
                 {account && (
                     <StatusPill
                         tone={
@@ -67,33 +74,35 @@ export function SupplierHeader({
                     />
                 )}
 
-                <Button
-                    variant="ghost"
-                    size="icon"
-                    className="relative size-9"
-                    asChild
-                >
-                    <Link
-                        href={notifications()}
-                        aria-label={
-                            unread > 0
-                                ? t('nav.notifications.unread', {
-                                      count: unread,
-                                  })
-                                : t('nav.notifications.none')
-                        }
+                <HeaderHint label={t('nav.notifications.title')}>
+                    <Button
+                        variant="ghost"
+                        size="icon"
+                        className={`${headerIconControl} relative`}
+                        asChild
                     >
-                        <Bell aria-hidden="true" className="size-4" />
-                        {unread > 0 && (
-                            <span
-                                aria-hidden="true"
-                                className="bg-brand text-brand-foreground ring-background absolute -top-0.5 -right-0.5 flex h-4 min-w-4 items-center justify-center rounded-full px-1 text-[10px] leading-none font-semibold tabular-nums ring-2"
-                            >
-                                {unread > 99 ? '99+' : unread}
-                            </span>
-                        )}
-                    </Link>
-                </Button>
+                        <Link
+                            href={notifications()}
+                            aria-label={
+                                unread > 0
+                                    ? t('nav.notifications.unread', {
+                                          count: unread,
+                                      })
+                                    : t('nav.notifications.none')
+                            }
+                        >
+                            <Bell aria-hidden="true" className="size-4" />
+                            {unread > 0 && (
+                                <span
+                                    aria-hidden="true"
+                                    className="bg-brand text-brand-foreground ring-background absolute -top-0.5 -right-0.5 flex h-4 min-w-4 items-center justify-center rounded-full px-1 text-[10px] leading-none font-semibold tabular-nums ring-2"
+                                >
+                                    {unread > 99 ? '99+' : unread}
+                                </span>
+                            )}
+                        </Link>
+                    </Button>
+                </HeaderHint>
 
                 <LanguageSwitcher />
                 <AppearanceToggleTab iconOnly />
@@ -103,7 +112,7 @@ export function SupplierHeader({
                         <Button
                             variant="ghost"
                             size="icon"
-                            className="ml-1 size-9"
+                            className={headerIconControl}
                             aria-label={
                                 account?.business_name ??
                                 t('supplier.portal_name')
@@ -150,6 +159,6 @@ export function SupplierHeader({
                     </DropdownMenuContent>
                 </DropdownMenu>
             </div>
-        </header>
+        </HeaderBar>
     );
 }
