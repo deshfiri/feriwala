@@ -362,7 +362,7 @@ class SettleStorefrontProfit
             $currency = Currency::from($profit->currency_code);
             $profitAmount = $profit->profit_amount;
             $entitled = $profitAmount->minus($profit->legacy_credited_amount);
-            $claimed = $profit->reversals()->get()->reduce(fn (Money $sum, PartnerStorefrontProfitReversal $reversal) => $sum->plus($reversal->amount), Money::zero($currency));
+            $claimed = $profit->claimedTotal();
             $due = $entitled->minus($profit->creditedTotal()->minus($claimed));
 
             if (! $due->isPositive()) {
@@ -975,9 +975,7 @@ class SettleStorefrontProfit
             $profit->forceFill(['status_reason' => 'negative_profit_after_release']);
         }
 
-        $claimed = $profit->reversals()
-            ->get()
-            ->reduce(fn (Money $sum, PartnerStorefrontProfitReversal $reversal) => $sum->plus($reversal->amount), Money::zero($currency));
+        $claimed = $profit->claimedTotal();
 
         $due = $profit->creditedTotal()->minus($claimed)->minus($entitled);
 

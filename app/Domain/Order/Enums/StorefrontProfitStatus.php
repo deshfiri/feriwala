@@ -52,7 +52,9 @@ enum StorefrontProfitStatus: string implements TransitionableState
             ],
             self::Failed => [self::Holding, self::Blocked, self::ReviewRequired, self::Released, self::NoProfit, self::Cancelled],
             self::Released => [self::Reversed],
-            self::Reversed, self::Cancelled => [],
+            // Given back after everything had been taken back (decided 2026-12-14).
+            self::Reversed => [self::Released],
+            self::Cancelled => [],
         };
     }
 
