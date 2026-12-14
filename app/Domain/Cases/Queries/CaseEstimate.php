@@ -2,6 +2,8 @@
 
 namespace App\Domain\Cases\Queries;
 
+use App\Domain\Order\Data\ExchangeSplit;
+use App\Domain\Order\Enums\ExchangeDeliveryBearer;
 use App\Domain\Order\Enums\ReturnCaseType;
 use App\Domain\Order\Exceptions\ReturnRefused;
 use App\Domain\Order\Models\Order;
@@ -40,7 +42,7 @@ class CaseEstimate
      *
      * @throws ReturnRefused
      */
-    public function for(Order $order, ReturnCaseType $type, array $quantities, array $replacements = []): array
+    public function for(Order $order, ReturnCaseType $type, array $quantities, array $replacements = [], ?ExchangeDeliveryBearer $bearer = null): array
     {
         $order->loadMissing('items');
 
@@ -52,6 +54,9 @@ class CaseEstimate
             'exchange_delivery' => null,
             'estimated_total' => $returnCharge->jsonSerialize(),
             'exchange' => null,
+            // What the customer pays, by cash on delivery or online (D35, amended 2027-01-16).
+            'customer_pays' => null,
+            'delivery_bearer' => $bearer?->value,
         ];
 
         if ($type !== ReturnCaseType::Exchange || $quantities === []) {
@@ -84,9 +89,13 @@ class CaseEstimate
         $website = Website::query()->findOrFail($order->website_id);
         $quote = $this->pricing->quote($order, $website, $pairs);
 
+        $split = ExchangeSplit::of($quote, $bearer);
+
         $estimate['exchange_delivery'] = $quote->delivery->jsonSerialize();
-        $estimate['estimated_total'] = $returnCharge->plus($quote->delivery)->jsonSerialize();
-        $estimate['exchange'] = $quote->preview();
+        // The charges on the case: the return charge, and the delivery unless the customer pays it.
+        $estimate['estimated_total'] = $returnCharge->plus($split->chargedDelivery)->jsonSerialize();
+        $estimate['exchange'] = [...$quote->preview(), 'refund_due' => $split->refundDue->jsonSerialize()];
+        $estimate['customer_pays'] = $split->customerDue->jsonSerialize();
 
         return $estimate;
     }

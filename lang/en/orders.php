@@ -602,6 +602,7 @@ return [
         'lifecycle_updated' => 'Order status updated.',
         'refused' => [
             'confirm_first' => 'Confirm the order before booking a courier or issuing its label.',
+            'exchange_payment_first' => 'The customer pays for this replacement online: it is sent once the payment arrives.',
             'fulfilment_first' => 'Fulfilment is :status. Delivery and the courier can start only once fulfilment is :needed.',
         ],
         'cod_collection_recorded' => 'COD collection recorded.',

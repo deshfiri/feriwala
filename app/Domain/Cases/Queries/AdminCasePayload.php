@@ -16,6 +16,7 @@ use App\Domain\Damage\Enums\DamageStatus;
 use App\Domain\Damage\Models\OrderDamage;
 use App\Domain\Damage\Queries\DamagePayload;
 use App\Domain\Inventory\Models\Warehouse;
+use App\Domain\Order\Actions\ChangeExchangeDeliveryBearer;
 use App\Domain\Order\Actions\DecideOrderReturn;
 use App\Domain\Order\Enums\ReturnChargeStatus;
 use App\Domain\Order\Enums\ReturnDisposition;
@@ -443,6 +444,14 @@ class AdminCasePayload
             $to = $case->responsible_party === ReturnParty::Partner ? ReturnParty::Banij : ReturnParty::Partner;
 
             $actions[] = $this->action('change_responsibility', $url('responsibility'), $summary(['reason' => 10, 'amounts' => $this->chargeAmounts($case)]), 'default', ['party' => $to->value, 'party_label' => $to->label()]);
+        }
+
+        // Who pays an exchange's replacement delivery, while nothing has moved for it (D35, amended 2027-01-16).
+        if ($case->isExchange()
+            && in_array($status, [ReturnStatus::Requested, ReturnStatus::Approved, ReturnStatus::WaitingForParcel, ReturnStatus::ParcelReceived, ReturnStatus::UnderInspection, ReturnStatus::InspectionApproved], true)
+            && ChangeExchangeDeliveryBearer::stillOpen($case)
+            && $can(PermissionModule::Exchange, PermissionAction::Review)) {
+            $actions[] = $this->action('change_delivery_bearer', $url('delivery-bearer'), $summary(['reason' => 10]), 'default', ['current' => $case->exchange_delivery_bearer->value ?? '']);
         }
 
         return $actions;

@@ -590,6 +590,17 @@ return [
         'customer' => 'Customer (storefront)',
     ],
 
+    'exchange_payment_method' => [
+        'cod' => 'Cash on delivery',
+        'online' => 'Online',
+    ],
+
+    'exchange_delivery_bearer' => [
+        'customer' => 'Customer',
+        'partner' => 'Partner',
+        'banij' => 'Banij',
+    ],
+
     'return_party' => [
         'partner' => 'Partner',
         'banij' => 'Banij',

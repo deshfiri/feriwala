@@ -574,6 +574,17 @@ return [
         'customer' => 'ক্রেতা (স্টোরফ্রন্ট)',
     ],
 
+    'exchange_payment_method' => [
+        'cod' => 'ক্যাশ অন ডেলিভারি',
+        'online' => 'অনলাইন',
+    ],
+
+    'exchange_delivery_bearer' => [
+        'customer' => 'গ্রাহক',
+        'partner' => 'পার্টনার',
+        'banij' => 'Banij',
+    ],
+
     'return_party' => [
         'partner' => 'পার্টনার',
         'banij' => 'বণিজ',

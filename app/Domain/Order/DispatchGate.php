@@ -3,12 +3,14 @@
 namespace App\Domain\Order;
 
 use App\Domain\Courier\Models\Shipment;
+use App\Domain\Order\Enums\ExchangePaymentMethod;
 use App\Domain\Order\Enums\OrderCourierStatus;
 use App\Domain\Order\Enums\OrderDeliveryStatus;
 use App\Domain\Order\Enums\OrderFulfillmentStatus;
 use App\Domain\Order\Enums\OrderSource;
 use App\Domain\Order\Enums\StoreOrderStep;
 use App\Domain\Order\Models\Order;
+use App\Domain\Order\Models\OrderReturn;
 
 /**
  * When a courier may be booked, and when goods may be handed over (D50).
@@ -42,6 +44,10 @@ class DispatchGate
      */
     public function isOpen(Order $order): bool
     {
+        if ($this->awaitsExchangePayment($order)) {
+            return false;
+        }
+
         return $order->source === OrderSource::Website
             ? StoreOrderStep::hasDispatched($order->status)
             : $order->fulfillment_status->isReadyForDispatch();
@@ -53,6 +59,11 @@ class DispatchGate
      */
     public function mayBook(Order $order): bool
     {
+        // A replacement the customer pays for online waits for that payment.
+        if ($this->awaitsExchangePayment($order)) {
+            return false;
+        }
+
         if ($this->isOpen($order)) {
             return true;
         }
@@ -66,6 +77,24 @@ class DispatchGate
             OrderFulfillmentStatus::Processing, OrderFulfillmentStatus::Picking, OrderFulfillmentStatus::Packing,
             OrderFulfillmentStatus::PartiallyFulfilled,
         ], true);
+    }
+
+    /**
+     * An exchange's replacement whose customer pays online, not yet paid: it is
+     * neither booked nor handed over until the payment arrives (D35, amended
+     * 2027-01-16). Cash on delivery is collected by the courier, so it never waits.
+     */
+    public function awaitsExchangePayment(Order $order): bool
+    {
+        if ($order->source !== OrderSource::Exchange || $order->exchange_return_id === null) {
+            return false;
+        }
+
+        return OrderReturn::query()
+            ->whereKey($order->exchange_return_id)
+            ->where('exchange_payment_method', ExchangePaymentMethod::Online->value)
+            ->where('exchange_difference_state', 'collection_pending')
+            ->exists();
     }
 
     /**
@@ -127,6 +156,10 @@ class DispatchGate
      */
     public function refusal(Order $order): string
     {
+        if ($this->awaitsExchangePayment($order)) {
+            return __('orders.admin.refused.exchange_payment_first');
+        }
+
         if (! $this->mayBook($order)) {
             return __('orders.admin.refused.confirm_first');
         }

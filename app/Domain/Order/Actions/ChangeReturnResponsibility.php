@@ -8,6 +8,7 @@ use App\Domain\Access\PermissionCatalogue;
 use App\Domain\Audit\Actions\RecordAuditLog;
 use App\Domain\Audit\Data\AuditEntry;
 use App\Domain\Notification\Actions\AnnounceCaseEvent;
+use App\Domain\Order\Enums\ReturnChargeKind;
 use App\Domain\Order\Enums\ReturnParty;
 use App\Domain\Order\Exceptions\ReturnRefused;
 use App\Domain\Order\Models\OrderReturn;
@@ -107,6 +108,11 @@ class ChangeReturnResponsibility
                 ->get();
 
             foreach ($live as $charge) {
+                // A replacement's delivery with a payer of its own stays with that payer.
+                if ($charge->kind === ReturnChargeKind::ExchangeDelivery && $locked->exchange_delivery_bearer !== null) {
+                    continue;
+                }
+
                 $answer = 'Attribution changed from '.($previous?->label() ?? 'nobody').' to '.$to->label().': '.$reason;
 
                 $this->reversals->handle($charge, $answer, $actor);

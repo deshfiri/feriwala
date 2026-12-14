@@ -137,7 +137,8 @@ export default function CaseActionDialog({
                         <>
                             {Object.entries(action.fields).map(
                                 ([name, value]) =>
-                                    name === 'party_label' ? null : (
+                                    name === 'party_label' ||
+                                    name === 'current' ? null : (
                                         <input
                                             key={name}
                                             type="hidden"
@@ -247,6 +248,37 @@ function ActionFields({
         case 'change_responsibility':
         case 'record_collection':
             return <Reason minLength={minimum} errors={errors} />;
+
+        case 'change_delivery_bearer':
+            return (
+                <>
+                    <FormField
+                        label={t('cases.fields.delivery_bearer')}
+                        error={errors.bearer}
+                        required
+                    >
+                        {(field) => (
+                            <NativeSelect
+                                {...field}
+                                name="bearer"
+                                defaultValue={
+                                    action.fields.current || 'partner'
+                                }
+                                required
+                            >
+                                {(
+                                    ['customer', 'partner', 'banij'] as const
+                                ).map((bearer) => (
+                                    <option key={bearer} value={bearer}>
+                                        {t(`cases.fields.bearers.${bearer}`)}
+                                    </option>
+                                ))}
+                            </NativeSelect>
+                        )}
+                    </FormField>
+                    <Reason minLength={minimum} errors={errors} />
+                </>
+            );
 
         case 'reject_refund':
             return <Reason name="note" minLength={minimum} errors={errors} />;

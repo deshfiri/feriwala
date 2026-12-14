@@ -327,6 +327,10 @@ export type EstimatePreview = {
     return_charge: Money;
     exchange_delivery: Money | null;
     estimated_total: Money;
+    /** An exchange: what the customer pays, by cash on delivery or online. */
+    customer_pays?: Money | null;
+    /** An exchange: who pays the replacement's delivery, as chosen. */
+    delivery_bearer?: string | null;
     exchange: {
         lines: {
             replaces_sku: string;

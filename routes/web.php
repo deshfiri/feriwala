@@ -2282,6 +2282,7 @@ Route::middleware(['auth', 'noindex', 'two-factor'])
             Route::post('inspection-approval', [ReturnCaseActionController::class, 'approveInspection'])->name('inspection-approval');
             Route::post('inspection-rejection', [ReturnCaseActionController::class, 'rejectInspection'])->name('inspection-rejection');
             Route::post('responsibility', [ReturnCaseActionController::class, 'changeResponsibility'])->name('responsibility');
+            Route::post('delivery-bearer', [ReturnCaseActionController::class, 'changeDeliveryBearer'])->name('delivery-bearer');
             Route::post('settlement', [ReturnCaseActionController::class, 'settle'])->name('settlement');
             Route::post('collection', [ReturnCaseActionController::class, 'recordCollection'])->name('collection');
             Route::post('damages', [ReturnCaseActionController::class, 'openDamage'])->name('damages.store');

@@ -8,6 +8,7 @@ use App\Domain\Damage\Actions\ReportDamage;
 use App\Domain\Damage\Data\DamageReport;
 use App\Domain\Damage\Enums\DamageCondition;
 use App\Domain\Inventory\Models\Warehouse;
+use App\Domain\Order\Actions\ChangeExchangeDeliveryBearer;
 use App\Domain\Order\Actions\ChangeReturnResponsibility;
 use App\Domain\Order\Actions\DecideOrderReturn;
 use App\Domain\Order\Actions\FinalizeReturnInspection;
@@ -16,6 +17,7 @@ use App\Domain\Order\Actions\RecordExchangeCollection;
 use App\Domain\Order\Actions\StartReturnInspection;
 use App\Domain\Order\Actions\StartReturnSettlement;
 use App\Domain\Order\Data\ReturnedLine;
+use App\Domain\Order\Enums\ExchangeDeliveryBearer;
 use App\Domain\Order\Enums\ReturnDisposition;
 use App\Domain\Order\Enums\ReturnParty;
 use App\Domain\Order\Models\OrderReturn;
@@ -150,6 +152,26 @@ class ReturnCaseActionController extends Controller
         return $this->attempt(
             fn () => $this->responsibilities->handle($actor, $case, ReturnParty::from($validated['party']), $validated['reason']),
             'cases.flash.responsibility_changed',
+            'reason',
+        );
+    }
+
+    /**
+     * Who pays an exchange's replacement delivery, decided at review (D35, amended 2027-01-16).
+     */
+    public function changeDeliveryBearer(Request $request, string $return, ChangeExchangeDeliveryBearer $bearers): RedirectResponse
+    {
+        $actor = $this->actor($request);
+        $case = $this->find($return);
+
+        $validated = $request->validate([
+            'bearer' => ['required', Rule::enum(ExchangeDeliveryBearer::class)],
+            'reason' => ['required', 'string', 'min:'.ChangeExchangeDeliveryBearer::MINIMUM_REASON, 'max:1000'],
+        ]);
+
+        return $this->attempt(
+            fn () => $bearers->handle($actor, $case, ExchangeDeliveryBearer::from($validated['bearer']), $validated['reason']),
+            'cases.flash.delivery_bearer_changed',
             'reason',
         );
     }
