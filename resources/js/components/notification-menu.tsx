@@ -1,5 +1,6 @@
 import { Link, router, usePage } from '@inertiajs/react';
 import { Bell, BellOff, Check, CheckCheck } from 'lucide-react';
+import { HeaderHint, headerIconControl } from '@/components/header/header-bar';
 import { Button } from '@/components/ui/button';
 import {
     DropdownMenu,
@@ -38,32 +39,34 @@ export default function NotificationMenu() {
 
     return (
         <DropdownMenu>
-            <DropdownMenuTrigger asChild>
-                <Button
-                    variant="ghost"
-                    size="icon"
-                    className="text-muted-foreground hover:text-foreground relative size-9"
-                    aria-label={
-                        hasUnread
-                            ? t('nav.notifications.unread', {
-                                  count: unreadCount,
-                              })
-                            : t('nav.notifications.none')
-                    }
-                >
-                    <Bell aria-hidden="true" className="size-4" />
-                    {hasUnread && (
-                        <span
-                            aria-hidden="true"
-                            className="bg-brand text-brand-foreground ring-background absolute -top-0.5 -right-0.5 flex h-4 min-w-4 items-center justify-center rounded-full px-1 text-[10px] leading-none font-semibold tabular-nums ring-2"
-                        >
-                            {unreadCount > BADGE_CAP
-                                ? `${BADGE_CAP}+`
-                                : unreadCount}
-                        </span>
-                    )}
-                </Button>
-            </DropdownMenuTrigger>
+            <HeaderHint label={t('nav.notifications.title')}>
+                <DropdownMenuTrigger asChild>
+                    <Button
+                        variant="ghost"
+                        size="icon"
+                        className={cn(headerIconControl, 'relative')}
+                        aria-label={
+                            hasUnread
+                                ? t('nav.notifications.unread', {
+                                      count: unreadCount,
+                                  })
+                                : t('nav.notifications.none')
+                        }
+                    >
+                        <Bell aria-hidden="true" className="size-4" />
+                        {hasUnread && (
+                            <span
+                                aria-hidden="true"
+                                className="bg-brand text-brand-foreground ring-background absolute -top-0.5 -right-0.5 flex h-4 min-w-4 items-center justify-center rounded-full px-1 text-[10px] leading-none font-semibold tabular-nums ring-2"
+                            >
+                                {unreadCount > BADGE_CAP
+                                    ? `${BADGE_CAP}+`
+                                    : unreadCount}
+                            </span>
+                        )}
+                    </Button>
+                </DropdownMenuTrigger>
+            </HeaderHint>
 
             <DropdownMenuContent
                 align="end"

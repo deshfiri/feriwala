@@ -6,9 +6,10 @@ import type { AppVariant } from '@/types';
 type Props = {
     children: ReactNode;
     variant?: AppVariant;
+    className?: string;
 };
 
-export function AppShell({ children, variant = 'sidebar' }: Props) {
+export function AppShell({ children, variant = 'sidebar', className }: Props) {
     const isOpen = usePage().props.sidebarOpen;
 
     if (variant === 'header') {
@@ -20,6 +21,7 @@ export function AppShell({ children, variant = 'sidebar' }: Props) {
     return (
         <SidebarProvider
             defaultOpen={isOpen}
+            className={className}
             /*
              * Set here rather than in `ui/sidebar.tsx`, which is vendored and
              * must not be hand-edited — the provider reads these off its own

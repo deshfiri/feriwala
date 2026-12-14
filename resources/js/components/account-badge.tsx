@@ -42,7 +42,7 @@ export function AccountBadge({ inHeader = false }: { inHeader?: boolean }) {
         <SidebarMenuButton
             tooltip={{ children: account.name }}
             // Not a button in behaviour: there is nowhere for it to go.
-            className="bg-card hover:bg-card active:bg-card h-11 cursor-default gap-2.5 rounded-lg border px-1.5 shadow-xs group-data-[collapsible=icon]:size-8! group-data-[collapsible=icon]:rounded-md group-data-[collapsible=icon]:border-0 group-data-[collapsible=icon]:bg-transparent group-data-[collapsible=icon]:p-0 group-data-[collapsible=icon]:shadow-none"
+            className="bg-card hover:bg-card active:bg-card h-11 cursor-default gap-2.5 rounded-lg border px-1.5 shadow-xs group-data-[collapsible=icon]:size-8! group-data-[collapsible=icon]:rounded-md group-data-[collapsible=icon]:border-0 group-data-[collapsible=icon]:bg-transparent group-data-[collapsible=icon]:p-0! group-data-[collapsible=icon]:shadow-none"
         >
             <BusinessMark logoUrl={account.logoUrl} name={account.name} />
             {state === 'expanded' || isMobile ? (

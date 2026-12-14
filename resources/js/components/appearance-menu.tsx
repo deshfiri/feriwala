@@ -9,6 +9,7 @@ import {
     DropdownMenuSeparator,
     DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
+import { HeaderHint, headerIconControl } from '@/components/header/header-bar';
 import { useAppearance, type Appearance } from '@/hooks/use-appearance';
 import { useTranslation } from '@/hooks/use-translation';
 import { cn } from '@/lib/utils';
@@ -41,23 +42,25 @@ export default function AppearanceMenu({ className }: { className?: string }) {
 
     return (
         <DropdownMenu>
-            <DropdownMenuTrigger asChild>
-                <Button
-                    variant="ghost"
-                    size="icon"
-                    className={cn(
-                        'text-muted-foreground hover:text-foreground size-9',
-                        className,
-                    )}
-                    aria-label={t('common.appearance.label')}
-                >
-                    <Sun aria-hidden="true" className="size-4 dark:hidden" />
-                    <Moon
-                        aria-hidden="true"
-                        className="hidden size-4 dark:block"
-                    />
-                </Button>
-            </DropdownMenuTrigger>
+            <HeaderHint label={t('common.appearance.label')}>
+                <DropdownMenuTrigger asChild>
+                    <Button
+                        variant="ghost"
+                        size="icon"
+                        className={cn(headerIconControl, className)}
+                        aria-label={t('common.appearance.label')}
+                    >
+                        <Sun
+                            aria-hidden="true"
+                            className="size-4 dark:hidden"
+                        />
+                        <Moon
+                            aria-hidden="true"
+                            className="hidden size-4 dark:block"
+                        />
+                    </Button>
+                </DropdownMenuTrigger>
+            </HeaderHint>
 
             <DropdownMenuContent align="end" sideOffset={8} className="w-48">
                 <DropdownMenuLabel className="text-muted-foreground text-xs font-medium">

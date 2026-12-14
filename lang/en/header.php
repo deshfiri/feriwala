@@ -7,6 +7,7 @@ return [
     ],
 
     'wallet' => [
+        'chip' => 'Balance',
         'show' => 'Show wallet balance',
         'hide' => 'Hide wallet balance',
         'label' => 'Available balance',
