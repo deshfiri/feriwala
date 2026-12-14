@@ -108,8 +108,8 @@ class RecordDeliveryOutcomesInBulk
             }
 
             // Updated only while shipped (2026-12-14): once delivered there is nothing to update.
-            if (DeliveryOutcomeSettlement::isPastShipping($order)) {
-                $result['refused'][] = ['id' => $id, 'reference' => $order->reference, 'reason' => __('delivery_outcome.refused.settled')];
+            if (($refusal = DeliveryOutcomeSettlement::refusal($order)) !== null) {
+                $result['refused'][] = ['id' => $id, 'reference' => $order->reference, 'reason' => $refusal];
 
                 continue;
             }
