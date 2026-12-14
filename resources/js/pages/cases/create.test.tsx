@@ -115,7 +115,7 @@ const sentBody = (init: RequestInit): string =>
     typeof init.body === 'string' ? init.body : '';
 
 const quantityBox = () =>
-    screen.getByRole('textbox', { name: /cases\.create\.quantity/ });
+    screen.getByRole('spinbutton', { name: /cases\.create\.quantity/ });
 
 describe('asking for a return or an exchange', () => {
     const fetchMock = vi.fn();
@@ -237,11 +237,18 @@ describe('asking for a return or an exchange', () => {
         expect(within(aside).getAllByText('৳80.00')).toHaveLength(2);
         expect(within(aside).getByText('৳40.00')).toBeVisible();
 
-        const [, init] = fetchMock.mock.calls.at(-1) as [string, RequestInit];
-        expect(JSON.parse(sentBody(init))).toMatchObject({
-            type: 'exchange',
-            lines: { 'FW-1043-NVY-M': '2' },
+        // The estimate is asked for after a short pause: wait for the one with the item in it.
+        await waitFor(() => {
+            const [, sent] = fetchMock.mock.calls.at(-1) as [
+                string,
+                RequestInit,
+            ];
+            expect(JSON.parse(sentBody(sent))).toMatchObject({
+                type: 'exchange',
+                lines: { 'FW-1043-NVY-M': '2' },
+            });
         });
+        const [, init] = fetchMock.mock.calls.at(-1) as [string, RequestInit];
         expect(sentBody(init)).not.toMatch(/charge|amount|total/);
     });
 
