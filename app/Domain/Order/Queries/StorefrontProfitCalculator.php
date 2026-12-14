@@ -12,8 +12,6 @@ use App\Domain\Order\CodFeeRate;
 use App\Domain\Order\Models\Order;
 use App\Domain\Order\Models\OrderDeliveryOutcome;
 use App\Domain\Order\Models\OrderItem;
-use App\Domain\Order\Models\OrderReturn;
-use App\Domain\Order\Models\OrderReturnItem;
 use App\Domain\Order\Models\PartnerStorefrontProfit;
 use App\Domain\Order\Models\PartnerStorefrontProfitLine;
 use App\Domain\Tax\Enums\TaxMode;
@@ -497,12 +495,7 @@ class StorefrontProfitCalculator
      */
     protected function returnedOnCases(Order $order): array
     {
-        return OrderReturnItem::query()
-            ->whereIn('order_item_id', $order->items->pluck('id'))
-            ->whereIn('order_return_id', OrderReturn::query()->undoesTheSale()->select('id'))
-            ->get(['order_item_id', 'received_quantity'])
-            ->groupBy('order_item_id')
-            ->map(fn ($rows) => (int) $rows->sum('received_quantity'))
-            ->all();
+        // Returns, and exchanges whose replacement came back too ({@see UnitsBack}).
+        return UnitsBack::forItems($order->items->pluck('id'));
     }
 }

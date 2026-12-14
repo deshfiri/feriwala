@@ -4,6 +4,21 @@ return [
     'title' => 'Storefront profit',
     'admin_title' => 'Storefront profits',
     'admin_description' => 'Every Partner\'s profit on Storefront orders: held for 24 hours after delivery, then credited to their withdrawable balance.',
+    'exchange_review' => [
+        'title' => 'Exchanges: profit taken back',
+        'description' => 'Exchanges settled before 14 December 2026 counted the swapped units as returned, so the original sale\'s profit was taken back although the customer kept a replacement.',
+        'read_only' => 'Read-only. Nothing is given back or changed here: it shows what would be, so Finance can decide.',
+        'exchanges' => 'Exchanges',
+        'credited' => 'Credited',
+        'taken_back' => 'Taken back',
+        'stands_now' => 'Stands now',
+        'give_back' => 'To give back',
+        'orders' => 'Orders affected',
+        'total' => 'Total to give back',
+        'unproven' => 'Cost unknown',
+        'empty' => 'No exchange took back more than stands.',
+        'open' => 'Exchanges: profit taken back',
+    ],
 
     'fields' => [
         'order' => 'Order',

@@ -28,6 +28,7 @@ use App\Domain\Order\Models\OrderItem;
 use App\Domain\Order\Models\OrderReturn;
 use App\Domain\Order\Queries\ReturnRefundAmount;
 use App\Domain\Order\Queries\StorefrontProfitCalculator;
+use App\Domain\Order\Queries\UnitsBack;
 use App\Domain\Wallet\Actions\OpenWallet;
 use App\Domain\Wallet\Data\PostingContext;
 use App\Domain\Wallet\Enums\BalanceType;
@@ -252,6 +253,132 @@ class SettleExchangeShare
     }
 
     /**
+     * The replacement came back after delivery (decided 2026-12-14, Project Owner):
+     * like a normal return. The original sale is undone for those units
+     * ({@see UnitsBack}) and the exchange's share is worked out again on what the
+     * customer still has. A share not yet posted simply follows; one already
+     * credited is taken back for the units that came back — as a charge on the
+     * Partner, owed when the wallet cannot cover it — and one already charged is
+     * given back once every replacement unit is back. Once per count of units.
+     */
+    public function replacementCameBack(int $caseId): void
+    {
+        $this->database->transaction(function () use ($caseId): void {
+            /** @var OrderReturn|null $case */
+            $case = OrderReturn::query()->with(['businessAccount', 'charges'])->lockForUpdate()->find($caseId);
+
+            if ($case === null || ! $case->isExchange() || $case->exchange_order_id === null || $case->exchange_share_status === null) {
+                return;
+            }
+
+            if (! in_array($case->exchange_share_status, self::POSTED, true)) {
+                $this->refresh($case);
+
+                return;
+            }
+
+            /** @var Order $replacement */
+            $replacement = Order::query()->with('items')->findOrFail($case->exchange_order_id);
+            $back = UnitsBack::forItems($replacement->items->pluck('id'));
+            $unitsBack = array_sum($back);
+
+            if ($unitsBack === 0) {
+                return;
+            }
+
+            $currency = Currency::from($case->currency_code);
+            $breakdown = $case->exchange_share_breakdown ?? [];
+            /** @var Money $posted */
+            $posted = $case->exchange_partner_share;
+            $allBack = $unitsBack >= (int) $replacement->items->sum('quantity');
+
+            if ($posted->isPositive()) {
+                $stands = $this->figures($case, $replacement)['share'];
+
+                if ($stands === null) {
+                    $this->flagForReview($case, $unitsBack);
+
+                    return;
+                }
+
+                $takenBack = is_string($breakdown['taken_back'] ?? null) ? Money::fromDecimal($breakdown['taken_back'], $currency) : Money::zero($currency);
+                $due = $posted->minus($stands->isPositive() ? $stands : Money::zero($currency))->minus($takenBack);
+
+                if ($allBack) {
+                    $due = $posted->minus($takenBack);
+                }
+
+                if (! $due->isPositive()) {
+                    return;
+                }
+
+                $this->charges->handle(
+                    case: $case,
+                    kind: ReturnChargeKind::ExchangeShare,
+                    amount: $due,
+                    bearer: ReturnParty::Partner,
+                    reason: __('cases.exchange_share.taken_back_reason', ['reference' => $case->reference]),
+                    subject: 'came-back-'.$unitsBack,
+                );
+
+                $case->forceFill(['exchange_share_breakdown' => [...$breakdown, 'taken_back' => $takenBack->plus($due)->toDecimal()]])->save();
+                $this->auditCameBack($case, $unitsBack, 'taken_back', $due);
+
+                return;
+            }
+
+            // A share that was a charge on the Partner: given back once nothing of the swap stands.
+            if (! $allBack || isset($breakdown['given_back'])) {
+                if (! $allBack) {
+                    $this->flagForReview($case, $unitsBack);
+                }
+
+                return;
+            }
+
+            $given = Money::zero($currency);
+
+            foreach ($case->charges as $charge) {
+                if ($charge->kind === ReturnChargeKind::ExchangeShare && ! $charge->isReversal()
+                    && app(ReverseReturnCharge::class)->handle($charge, (string) __('cases.exchange_share.given_back_reason', ['reference' => $case->reference])) !== null) {
+                    $given = $given->plus($charge->amount);
+                }
+            }
+
+            $case->forceFill(['exchange_share_breakdown' => [...$breakdown, 'given_back' => $given->toDecimal()]])->save();
+            $this->auditCameBack($case, $unitsBack, 'given_back', $given);
+        });
+    }
+
+    protected function flagForReview(OrderReturn $case, int $unitsBack): void
+    {
+        $this->audit->handle(new AuditEntry(
+            action: 'order_return.exchange_share_came_back_review',
+            actorType: 'system',
+            auditableType: OrderReturn::class,
+            auditableId: $case->id,
+            after: ['reference' => $case->reference, 'units_back' => $unitsBack, 'share' => $case->exchange_partner_share?->toDecimal()],
+            reason: 'Part of the replacement came back after the exchange share was charged: Finance settles what is left.',
+            accountId: $case->business_account_id,
+            module: 'return',
+            isSensitive: true,
+        ));
+    }
+
+    protected function auditCameBack(OrderReturn $case, int $unitsBack, string $what, Money $amount): void
+    {
+        $this->audit->handle(new AuditEntry(
+            action: 'order_return.exchange_share_'.$what,
+            actorType: 'system',
+            auditableType: OrderReturn::class,
+            auditableId: $case->id,
+            after: ['reference' => $case->reference, 'units_back' => $unitsBack, 'amount' => $amount->toDecimal()],
+            accountId: $case->business_account_id,
+            module: 'return',
+        ));
+    }
+
+    /**
      * The sweep's step for one case: post its share if the hold has ended and,
      * worked out again now, nothing holds it back. A technical failure is
      * recorded on the case and tried again an hour later.
@@ -306,6 +433,11 @@ class SettleExchangeShare
         // A partial delivery (D65): the share is on what the customer kept.
         $outcome = OrderDeliveryOutcome::currentFor($replacement);
         $notKept = $outcome?->returnedQuantities($replacement) ?? [];
+
+        // A replacement that came back later is no longer kept either (decided 2026-12-14).
+        foreach (UnitsBack::forItems($replacement->items->pluck('id')) as $itemId => $units) {
+            $notKept[$itemId] = ($notKept[$itemId] ?? 0) + $units;
+        }
         $replacementCosts = collect($this->calculator->lines($replacement, $notKept))->keyBy(fn (array $line) => $line['item']->id);
 
         $goods = $tax = $replacementWholesale = $returnedWholesale = $zero;
