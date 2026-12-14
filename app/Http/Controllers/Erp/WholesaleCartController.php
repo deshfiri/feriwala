@@ -10,17 +10,20 @@ use App\Domain\Catalog\Models\ProductMedia;
 use App\Domain\Catalog\Models\ProductVariant;
 use App\Domain\Catalog\ProductEligibility;
 use App\Domain\Catalog\ProductMediaStore;
+use App\Domain\Order\Enums\WholesaleDestination;
 use App\Domain\Wholesale\Actions\AcceptCartPrices;
 use App\Domain\Wholesale\Actions\OpenCart;
 use App\Domain\Wholesale\Actions\SetCartLine;
 use App\Domain\Wholesale\Data\CartLineQuote;
 use App\Domain\Wholesale\Exceptions\CartRefused;
+use App\Domain\Wholesale\Models\Cart;
 use App\Domain\Wholesale\Models\CartItem;
 use App\Domain\Wholesale\Queries\PriceCart;
 use App\Http\Controllers\Controller;
 use App\Models\User;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
 use Inertia\Inertia;
 use Inertia\Response;
@@ -78,6 +81,8 @@ class WholesaleCartController extends Controller
             'product' => ['required', 'string', 'max:255'],
             'variant' => ['nullable', 'string', 'max:64'],
             'quantity' => ['required', 'integer', 'min:1', 'max:1000000'],
+            // "Buy more" from My Products keeps the purchase at Banij Warehouse (2026-12-14).
+            'destination' => ['nullable', Rule::enum(WholesaleDestination::class)],
             'order_now' => ['nullable', 'boolean'],
         ]);
 
@@ -98,6 +103,16 @@ class WholesaleCartController extends Controller
         }
 
         $this->set($request, $account, fn () => $this->setLine->handle($this->person($request), $account, $product, $variant, (int) $validated['quantity']));
+
+        if (filled($validated['destination'] ?? null) && ($cart = $this->carts->find($this->person($request), $account)) !== null) {
+            Cart::query()->whereKey($cart->id)->update([
+                'destination' => $validated['destination'],
+                'payment_method' => null,
+                'confirmed_at' => null,
+                'confirmed_fingerprint' => null,
+                'confirmed_total' => null,
+            ]);
+        }
 
         Inertia::flash('toast', ['type' => 'success', 'message' => __('wholesale.cart.added', ['name' => $product->name])]);
 
