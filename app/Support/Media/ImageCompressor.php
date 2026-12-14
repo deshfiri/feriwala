@@ -19,6 +19,14 @@ use Illuminate\Support\Facades\Log;
  * transparency), a WebP stays a WebP. Every surface checks the type from the
  * file's own bytes against its own allow-list, and a quiet switch from PNG to
  * JPEG would fail a list that only takes PNG.
+ *
+ * Memory (2026-12-15, after a Learning Center thumbnail failed with "memory
+ * exceeds"): a photo is opened straight from its file, never also held as a
+ * string or a base64 copy; it is made smaller before it is turned upright, so
+ * only the small copy is ever rotated; and before opening it, the memory it
+ * needs is worked out from its size. When PHP cannot give that much — some
+ * servers do not let the limit be raised — the photo is left as it is and the
+ * reason logged, rather than the request failing outright.
  */
 class ImageCompressor
 {
@@ -38,6 +46,18 @@ class ImageCompressor
 
     protected const SHRINK_STEP = 0.8;
 
+    /**
+     * What GD holds per pixel of an opened photo, with room for its working
+     * buffers: 4 bytes of colour, the rest overhead.
+     */
+    protected const BYTES_PER_PIXEL = 5;
+
+    /** Headroom kept free for the rest of the request. */
+    protected const HEADROOM_BYTES = 32 * 1024 * 1024;
+
+    /** The most the limit is raised to while a photo is being compressed. */
+    protected const RAISED_LIMIT = '1024M';
+
     protected static bool $warnedUnavailable = false;
 
     public function isAvailable(): bool
@@ -55,12 +75,33 @@ class ImageCompressor
 
     /**
      * The compressed bytes, or null when the photo is left as it is: already
-     * small enough, not a type this compresses, unreadable, or the server has
-     * no image library.
+     * small enough, not a type this compresses, unreadable, too large for the
+     * memory PHP can give, or the server has no image library.
      */
     public function compress(string $bytes, string $mime): ?string
     {
         if (! $this->needsCompression(strlen($bytes), $mime)) {
+            return null;
+        }
+
+        $path = (string) tempnam(sys_get_temp_dir(), 'banij-compress-');
+
+        try {
+            file_put_contents($path, $bytes);
+
+            return $this->compressFile($path, $mime);
+        } finally {
+            @unlink($path);
+        }
+    }
+
+    /**
+     * {@see compress()} for a photo already in a file — an upload — opened
+     * straight from it, so the photo is never also held in memory as a string.
+     */
+    public function compressFile(string $path, string $mime): ?string
+    {
+        if (! is_file($path) || ! $this->needsCompression((int) filesize($path), $mime)) {
             return null;
         }
 
@@ -73,24 +114,113 @@ class ImageCompressor
             return null;
         }
 
+        $size = @getimagesize($path);
+
+        if ($size === false || $size[0] < 1 || $size[1] < 1) {
+            return null;
+        }
+
+        [$width, $height] = $size;
         $previousLimit = ini_get('memory_limit');
-        ini_set('memory_limit', '1024M');
 
         try {
-            $image = @imagecreatefromstring($bytes);
+            if (! $this->makeRoomFor($width, $height)) {
+                Log::warning('Image compression skipped: the photo needs more memory than PHP can give.', [
+                    'width' => $width,
+                    'height' => $height,
+                    'needed_mb' => (int) ceil($this->memoryNeeded($width, $height) / 1048576),
+                    'memory_limit' => ini_get('memory_limit'),
+                ]);
+
+                return null;
+            }
+
+            $image = $this->open($path, $mime);
 
             if (! $image instanceof GdImage) {
                 return null;
             }
 
-            if ($mime === 'image/jpeg') {
-                $image = $this->uprighted($image, $bytes);
-            }
-
-            return $this->encodeUnderTarget($image, $mime);
+            return $this->encodeUnderTarget($image, $mime, $mime === 'image/jpeg' ? $this->orientation($path) : 1);
         } finally {
             ini_set('memory_limit', (string) $previousLimit);
         }
+    }
+
+    /** What opening and shrinking a photo of this size takes, about. */
+    public function memoryNeeded(int $width, int $height): int
+    {
+        $scale = min(1.0, self::MAX_DIMENSION / max($width, $height));
+        $resized = (int) ($width * $scale * $height * $scale * 4);
+
+        return (int) ($width * $height * self::BYTES_PER_PIXEL) + $resized;
+    }
+
+    /**
+     * Whether the photo fits in memory, raising PHP's limit for it when it
+     * does not and the server allows that.
+     */
+    protected function makeRoomFor(int $width, int $height): bool
+    {
+        // GD built into PHP holds the photo in PHP's own memory; a GD of the
+        // system's own holds it outside, where PHP's limit does not reach.
+        $needed = ($this->gdUsesPhpMemory() ? $this->memoryNeeded($width, $height) : 0) + self::HEADROOM_BYTES;
+
+        if ($this->available() >= $needed) {
+            return true;
+        }
+
+        @ini_set('memory_limit', self::RAISED_LIMIT);
+
+        return $this->available() >= $needed;
+    }
+
+    /**
+     * Whether this server's GD is the one built into PHP ("bundled (2.1.0
+     * compatible)"), which keeps photos in PHP's memory, rather than the
+     * system's own library. It differs from server to server, so GD is asked.
+     */
+    protected function gdUsesPhpMemory(): bool
+    {
+        return function_exists('gd_info') && str_contains(strtolower((string) (gd_info()['GD Version'] ?? '')), 'bundled');
+    }
+
+    /** Memory still free under PHP's limit; unlimited counts as plenty. */
+    protected function available(): int
+    {
+        $limit = $this->bytes((string) ini_get('memory_limit'));
+
+        return $limit < 0 ? PHP_INT_MAX : $limit - memory_get_usage(true);
+    }
+
+    protected function bytes(string $limit): int
+    {
+        $limit = trim($limit);
+
+        if ($limit === '' || $limit === '-1') {
+            return -1;
+        }
+
+        $number = (int) $limit;
+
+        return match (strtolower(substr($limit, -1))) {
+            'g' => $number * 1024 * 1024 * 1024,
+            'm' => $number * 1024 * 1024,
+            'k' => $number * 1024,
+            default => $number,
+        };
+    }
+
+    protected function open(string $path, string $mime): ?GdImage
+    {
+        $image = match ($mime) {
+            'image/jpeg' => @imagecreatefromjpeg($path),
+            'image/png' => @imagecreatefrompng($path),
+            'image/webp' => @imagecreatefromwebp($path),
+            default => false,
+        };
+
+        return $image instanceof GdImage ? $image : null;
     }
 
     /**
@@ -99,7 +229,7 @@ class ImageCompressor
      * the smallest size, the smallest result is returned — still far smaller
      * than what came in.
      */
-    protected function encodeUnderTarget(GdImage $original, string $mime): string
+    protected function encodeUnderTarget(GdImage $original, string $mime, int $orientation = 1): string
     {
         $width = imagesx($original);
         $height = imagesy($original);
@@ -107,7 +237,11 @@ class ImageCompressor
         $smallest = null;
 
         while (true) {
-            $resized = $this->resized($original, (int) max(1, round($width * $scale)), (int) max(1, round($height * $scale)), $mime);
+            // Made smaller first, then turned upright: only the small copy is ever rotated.
+            $resized = $this->upright(
+                $this->resized($original, (int) max(1, round($width * $scale)), (int) max(1, round($height * $scale)), $mime),
+                $orientation,
+            );
 
             foreach ($mime === 'image/png' ? [9] : self::QUALITIES as $quality) {
                 $encoded = $this->encode($resized, $mime, $quality);
@@ -170,17 +304,22 @@ class ImageCompressor
     /**
      * A phone photo is often stored sideways with a note saying which way up
      * it goes. Re-encoding drops that note, so the turn is applied to the
-     * pixels first or the stored photo would come out on its side.
+     * pixels or the stored photo would come out on its side. The note is read
+     * from the file itself.
      */
-    protected function uprighted(GdImage $image, string $bytes): GdImage
+    protected function orientation(string $path): int
     {
         if (! function_exists('exif_read_data')) {
-            return $image;
+            return 1;
         }
 
-        $exif = @exif_read_data('data://image/jpeg;base64,'.base64_encode($bytes));
-        $orientation = is_array($exif) ? (int) ($exif['Orientation'] ?? 1) : 1;
+        $exif = @exif_read_data($path);
 
+        return is_array($exif) ? (int) ($exif['Orientation'] ?? 1) : 1;
+    }
+
+    protected function upright(GdImage $image, int $orientation): GdImage
+    {
         $turned = match ($orientation) {
             3 => imagerotate($image, 180, 0),
             6 => imagerotate($image, -90, 0),
