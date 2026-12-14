@@ -45,8 +45,61 @@ const encodeWithCanvas: Encode = (bitmap, width, height, type, quality) => {
     return new Promise((resolve) => canvas.toBlob(resolve, type, quality));
 };
 
+/**
+ * What the photo is. Some browsers and apps name a JPEG `image/jpg` or
+ * `image/pjpeg`, or give a picked file no type at all; those are still photos
+ * (2026-12-15: a thumbnail that went up whole for this reason failed on the
+ * server), so the name's ending decides when the type does not.
+ */
+export function photoType(file: File): string | null {
+    const type = file.type.toLowerCase();
+
+    if (COMPRESSIBLE.includes(type)) {
+        return type;
+    }
+
+    if (type === 'image/jpg' || type === 'image/pjpeg') {
+        return 'image/jpeg';
+    }
+
+    if (type !== '') {
+        return null;
+    }
+
+    const ending = file.name.toLowerCase().split('.').pop() ?? '';
+
+    return (
+        {
+            jpg: 'image/jpeg',
+            jpeg: 'image/jpeg',
+            png: 'image/png',
+            webp: 'image/webp',
+        }[ending] ?? null
+    );
+}
+
 export function needsCompression(file: File): boolean {
-    return COMPRESSIBLE.includes(file.type) && file.size > IMAGE_TARGET_BYTES;
+    return photoType(file) !== null && file.size > IMAGE_TARGET_BYTES;
+}
+
+/**
+ * The photo opened, turned the right way up: phone photos are often stored on
+ * their side with a note saying which way up they go. A browser that will not
+ * open it with that request is asked again plainly (it then follows the note
+ * itself, or the photo stays as stored); null when it cannot open it at all.
+ */
+async function openPhoto(file: File): Promise<ImageBitmap | null> {
+    try {
+        return await createImageBitmap(file, {
+            imageOrientation: 'from-image',
+        });
+    } catch {
+        try {
+            return await createImageBitmap(file);
+        } catch {
+            return null;
+        }
+    }
 }
 
 /**
@@ -57,19 +110,19 @@ export async function compressImage(
     file: File,
     encode: Encode = encodeWithCanvas,
 ): Promise<File> {
-    if (!needsCompression(file) || typeof createImageBitmap !== 'function') {
+    const type = photoType(file);
+
+    if (
+        type === null ||
+        !needsCompression(file) ||
+        typeof createImageBitmap !== 'function'
+    ) {
         return file;
     }
 
-    let bitmap: ImageBitmap;
+    const bitmap = await openPhoto(file);
 
-    try {
-        // Turned the right way up first: phone photos are often stored on
-        // their side with a note saying which way up they go.
-        bitmap = await createImageBitmap(file, {
-            imageOrientation: 'from-image',
-        });
-    } catch {
+    if (bitmap === null) {
         return file;
     }
 
@@ -82,20 +135,14 @@ export async function compressImage(
             const width = Math.max(1, Math.round(bitmap.width * scale));
             const height = Math.max(1, Math.round(bitmap.height * scale));
 
-            for (const quality of file.type === 'image/png'
+            for (const quality of type === 'image/png'
                 ? [undefined]
                 : QUALITIES) {
-                const blob = await encode(
-                    bitmap,
-                    width,
-                    height,
-                    file.type,
-                    quality,
-                );
+                const blob = await encode(bitmap, width, height, type, quality);
 
                 // A browser that cannot write this type hands back another;
                 // the original is better than a quiet change of format.
-                if (blob === null || blob.type !== file.type) {
+                if (blob === null || blob.type !== type) {
                     return file;
                 }
 
@@ -104,13 +151,13 @@ export async function compressImage(
                 }
 
                 if (blob.size <= IMAGE_TARGET_BYTES) {
-                    return asFile(blob, file);
+                    return asFile(blob, file, type);
                 }
             }
 
             if (longest * scale * SHRINK_STEP < MIN_DIMENSION) {
                 return smallest !== null && smallest.size < file.size
-                    ? asFile(smallest, file)
+                    ? asFile(smallest, file, type)
                     : file;
             }
 
@@ -121,9 +168,9 @@ export async function compressImage(
     }
 }
 
-function asFile(blob: Blob, original: File): File {
+function asFile(blob: Blob, original: File, type: string): File {
     return new File([blob], original.name, {
-        type: original.type,
+        type,
         lastModified: original.lastModified,
     });
 }

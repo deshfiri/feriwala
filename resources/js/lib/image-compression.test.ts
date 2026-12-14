@@ -113,10 +113,47 @@ describe('compressing a photo before it is uploaded', () => {
             big,
         );
 
-        vi.mocked(createImageBitmap).mockRejectedValueOnce(
-            new Error('cannot decode'),
-        );
+        // Asked both ways, and it cannot open it either way.
+        vi.mocked(createImageBitmap)
+            .mockRejectedValueOnce(new Error('cannot decode'))
+            .mockRejectedValueOnce(new Error('cannot decode'));
         expect(await compressImage(big, fakeEncoder().encode)).toBe(big);
+    });
+
+    it('asks again plainly when the browser will not open the photo turned upright', async () => {
+        vi.mocked(createImageBitmap).mockRejectedValueOnce(
+            new TypeError('imageOrientation is not supported'),
+        );
+
+        const result = await compressImage(
+            photo('camera.jpg', 'image/jpeg', 9 * MB),
+            fakeEncoder().encode,
+        );
+
+        expect(result.size).toBeLessThanOrEqual(IMAGE_TARGET_BYTES);
+        expect(createImageBitmap).toHaveBeenCalledTimes(2);
+        expect(createImageBitmap).toHaveBeenLastCalledWith(expect.any(File));
+    });
+
+    it('treats a photo named oddly, or with no type at all, as the photo it is', async () => {
+        for (const original of [
+            photo('camera.jpg', 'image/jpg', 9 * MB),
+            photo('camera.JPEG', '', 9 * MB),
+            photo('screen.png', '', 6 * MB),
+        ]) {
+            const result = await compressImage(original, fakeEncoder().encode);
+
+            expect(result.size).toBeLessThanOrEqual(IMAGE_TARGET_BYTES);
+            expect(result.type).toBe(
+                original.name.endsWith('.png') ? 'image/png' : 'image/jpeg',
+            );
+            expect(result.name).toBe(original.name);
+        }
+
+        const document = photo('notes.txt', '', 9 * MB);
+        expect(await compressImage(document, fakeEncoder().encode)).toBe(
+            document,
+        );
     });
 });
 
