@@ -23,6 +23,7 @@ use App\Domain\Inventory\Models\StockItem;
 use App\Domain\Inventory\StockLedger;
 use App\Domain\Inventory\StockReservations;
 use App\Domain\Order\Enums\OrderSource;
+use App\Domain\Order\Enums\OrderStage;
 use App\Domain\Order\Enums\OrderStatus;
 use App\Domain\Order\Enums\OrderStatusChangeSource;
 use App\Domain\Order\Exceptions\OrderRefused;
@@ -100,7 +101,19 @@ class CancelPaidWholesaleOrder
     {
         return $order->source === OrderSource::ErpWholesale
             && in_array($order->status, self::CANCELLABLE, true)
+            && self::notStarted($order)
             && $order->payment?->status === PaymentStatus::Paid;
+    }
+
+    /**
+     * Banij has not started on it: its stage is still Confirmed (paid, nothing
+     * processed, packed or sent) or Stored. A wholesale order's own status stays
+     * Paid while its fulfilment and delivery tracks move, so the status alone
+     * cannot say so (found 2026-12-15: a shipped order could be cancelled).
+     */
+    public static function notStarted(Order $order): bool
+    {
+        return in_array(OrderStage::of($order), [OrderStage::Confirmed, OrderStage::Stored], true);
     }
 
     /**
@@ -129,7 +142,7 @@ class CancelPaidWholesaleOrder
                 return [$locked, false];
             }
 
-            if (! in_array($locked->status, self::CANCELLABLE, true)) {
+            if (! in_array($locked->status, self::CANCELLABLE, true) || ! self::notStarted($locked)) {
                 throw new OrderRefused(__('orders.wholesale_cancel.too_late'), 'order');
             }
 
