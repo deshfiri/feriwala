@@ -3,13 +3,13 @@ import { AlertTriangle } from 'lucide-react';
 import { useState } from 'react';
 import EvidenceDraftUploader from '@/components/cases/evidence-draft-uploader';
 import FormField from '@/components/forms/form-field';
+import QuantityStepper from '@/components/forms/quantity-stepper';
 import NativeSelect from '@/components/forms/native-select';
 import InputError from '@/components/input-error';
 import PageContainer from '@/components/page-container';
 import PageHeader from '@/components/page-header';
 import SectionCard from '@/components/section-card';
 import { Button } from '@/components/ui/button';
-import { Input } from '@/components/ui/input';
 import { Spinner } from '@/components/ui/spinner';
 import { useTranslation } from '@/hooks/use-translation';
 import { index } from '@/routes/damages';
@@ -216,21 +216,21 @@ export default function ReportDamage({
                                         required
                                     >
                                         {(field) => (
-                                            <Input
-                                                {...field}
-                                                type="number"
-                                                inputMode="numeric"
+                                            <QuantityStepper
+                                                id={field.id}
+                                                describedBy={
+                                                    field['aria-describedby']
+                                                }
+                                                invalid={field['aria-invalid']}
                                                 min={1}
                                                 max={selected?.reportable ?? 1}
                                                 name="quantity"
                                                 required
+                                                label={t(
+                                                    'damages.report.quantity',
+                                                )}
                                                 value={quantity}
-                                                onChange={(event) =>
-                                                    setQuantity(
-                                                        event.target.value,
-                                                    )
-                                                }
-                                                className="w-28"
+                                                onValueChange={setQuantity}
                                             />
                                         )}
                                     </FormField>
