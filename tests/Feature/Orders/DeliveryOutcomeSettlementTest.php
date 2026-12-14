@@ -573,6 +573,39 @@ describe('what staff choose from (D55, amended 2026-12-14)', function () {
     });
 });
 
+describe('updated only while shipped (2026-12-14)', function () {
+    it('is offered for a shipped order and no longer once it is delivered or failed', function () {
+        $order = deliveryOutcomeShippedOrder();
+
+        $this->actingAs($this->staff)->get(route('admin.orders.show', $order->public_id))
+            ->assertInertia(fn (Assert $page) => $page->where('delivery_settlement.can_record', true));
+
+        deliveryOutcomeRecord($order, DeliveryOutcome::Delivered);
+
+        $this->actingAs($this->staff)->get(route('admin.orders.show', $order->public_id))
+            ->assertInertia(fn (Assert $page) => $page->where('delivery_settlement.can_record', false));
+
+        // Saving is refused too, with the reason, and nothing new is recorded.
+        $this->actingAs($this->staff)
+            ->post(route('admin.orders.delivery-outcome.store', $order->public_id), [
+                'outcome' => DeliveryOutcome::PartiallyDelivered->value,
+                'responsibility' => ChargeResponsibility::Partner->value,
+            ])
+            ->assertSessionHasErrors(['outcome' => __('delivery_outcome.refused.settled')]);
+
+        expect(OrderDeliveryOutcome::query()->where('order_id', $order->id)->count())->toBe(1);
+    });
+
+    it('is no longer offered once the delivery has failed', function () {
+        $order = deliveryOutcomeShippedOrder();
+
+        deliveryOutcomeRecord($order, DeliveryOutcome::FailedDelivery, ['responsibility' => ChargeResponsibility::Banij]);
+
+        $this->actingAs($this->staff)->get(route('admin.orders.show', $order->public_id))
+            ->assertInertia(fn (Assert $page) => $page->where('delivery_settlement.can_record', false));
+    });
+});
+
 describe('who pays the return charge (2026-12-14)', function () {
     it('is asked for every failed delivery on the order page, and is the one the return charge goes to', function () {
         $order = deliveryOutcomeShippedOrder();
@@ -651,7 +684,8 @@ describe('the Update delivery status modal', function () {
 
         $this->actingAs($this->staff)->get(route('admin.orders.show', $order->public_id))
             ->assertInertia(fn (Assert $page) => $page
-                ->where('delivery_settlement.can_record', true)
+                // Delivered: nothing left to update (2026-12-14).
+                ->where('delivery_settlement.can_record', false)
                 ->where('delivery_settlement.delivery_status.value', OrderDeliveryStatus::Delivered->value)
                 ->where('delivery_settlement.history.0.outcome', DeliveryOutcome::Delivered->value)
                 ->where('delivery_settlement.history.0.collected_cod.amount', '2520.00')
