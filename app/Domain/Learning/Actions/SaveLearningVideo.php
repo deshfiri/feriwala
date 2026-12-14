@@ -24,16 +24,13 @@ use Illuminate\Validation\ValidationException;
  *
  * The status staff pick is made true to the clock: "published" with a time
  * still to come is scheduled, "published" with no time is published now, and
- * "scheduled" needs a time to come. The link is read for its provider and id,
- * and a provider's thumbnail is used unless staff uploaded one. Uploads go to
- * Banij's managed storage (Cloudflare R2 when it is set up), publicly
- * readable, as a player needs. Partners are told once, when the video first
- * goes live with "Notify partners" ticked.
+ * "scheduled" needs a time to come. The YouTube or Vimeo link is read for its
+ * id, and the provider's thumbnail is used unless staff uploaded one to
+ * Banij's managed storage (Cloudflare R2 when it is set up). Partners are told
+ * once, when the video first goes live with "Notify partners" ticked.
  */
 class SaveLearningVideo
 {
-    public const PURPOSE_VIDEO = 'learning-videos';
-
     public const PURPOSE_THUMBNAIL = 'learning-thumbnails';
 
     public function __construct(
@@ -60,12 +57,8 @@ class SaveLearningVideo
 
         $providerId = VideoLinks::providerId($input->source, $input->url);
 
-        if (in_array($input->source, [LearningVideoSource::Youtube, LearningVideoSource::Vimeo], true) && $providerId === null) {
+        if ($providerId === null) {
             throw ValidationException::withMessages(['url' => __('learning.admin.errors.link_not_recognised')]);
-        }
-
-        if ($input->source === LearningVideoSource::Upload && $input->videoFile === null && $video?->video_file_id === null) {
-            throw ValidationException::withMessages(['video_file' => __('learning.admin.errors.video_file_required')]);
         }
 
         // Vimeo says what its thumbnail and length are; asked once, outside the transaction.
@@ -82,7 +75,7 @@ class SaveLearningVideo
                 'title' => trim($input->title),
                 'description' => $input->description === null ? null : trim($input->description),
                 'source' => $input->source,
-                'url' => $input->source->isLink() ? trim((string) $input->url) : null,
+                'url' => trim($input->url),
                 'provider_id' => $providerId,
                 'duration_seconds' => $input->durationSeconds,
                 'keywords' => $input->keywords,
@@ -94,21 +87,6 @@ class SaveLearningVideo
                 'status' => $status,
                 'updated_by' => $actor->id,
             ]);
-
-            if ($input->source === LearningVideoSource::Upload && $input->videoFile !== null) {
-                $video->video_file_id = $this->files->handle(
-                    file: $input->videoFile,
-                    purpose: self::PURPOSE_VIDEO,
-                    visibility: StorageVisibility::Public,
-                    allowedMimeTypes: VideoLinks::VIDEO_TYPES,
-                    maxBytes: PHP_INT_MAX,
-                    createdBy: $actor->id,
-                )->id;
-            }
-
-            if ($input->source !== LearningVideoSource::Upload) {
-                $video->video_file_id = null;
-            }
 
             if ($input->thumbnail !== null) {
                 $video->thumbnail_file_id = $this->files->handle(
@@ -125,9 +103,8 @@ class SaveLearningVideo
 
             // The provider's own thumbnail, found from the link; an uploaded one is shown first.
             $video->thumbnail_url = match ($input->source) {
-                LearningVideoSource::Youtube => VideoLinks::youtubeThumbnail((string) $providerId),
+                LearningVideoSource::Youtube => VideoLinks::youtubeThumbnail($providerId),
                 LearningVideoSource::Vimeo => $vimeo['thumbnail_url'] ?? $video->thumbnail_url,
-                default => null,
             };
 
             // Vimeo tells the length; fill it when staff left it empty.

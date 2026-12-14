@@ -2,12 +2,10 @@
 
 namespace App\Domain\Learning\Queries;
 
-use App\Domain\Learning\Enums\LearningVideoSource;
 use App\Domain\Learning\LearningCache;
 use App\Domain\Learning\Models\LearningCategory;
 use App\Domain\Learning\Models\LearningVideo;
 use App\Domain\Learning\Models\LearningVideoProgress;
-use App\Domain\Learning\VideoLinks;
 use App\Models\User;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 use Illuminate\Database\Eloquent\Builder;
@@ -141,7 +139,7 @@ class LearningLibrary
      */
     public function detail(User $user, LearningVideo $video): array
     {
-        $video->loadMissing(['category', 'thumbnailFile', 'videoFile']);
+        $video->loadMissing(['category', 'thumbnailFile']);
         $progress = LearningVideoProgress::query()->where('user_id', $user->id)->where('learning_video_id', $video->id)->first();
 
         $siblings = LearningVideo::query()
@@ -187,18 +185,15 @@ class LearningLibrary
     }
 
     /**
-     * How the page plays it: a provider's player by id, or a file's address.
+     * How the page embeds it: the provider and its id for the video.
      *
-     * @return array{source: string, provider_id: string|null, src: string|null}
+     * @return array{source: string, provider_id: string}
      */
     public function player(LearningVideo $video): array
     {
         return [
             'source' => $video->source->value,
-            'provider_id' => in_array($video->source, [LearningVideoSource::Youtube, LearningVideoSource::Vimeo], true)
-                ? ($video->provider_id ?? VideoLinks::providerId($video->source, $video->url))
-                : null,
-            'src' => $video->playbackUrl(),
+            'provider_id' => $video->provider_id,
         ];
     }
 

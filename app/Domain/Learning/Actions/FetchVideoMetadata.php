@@ -50,7 +50,7 @@ class FetchVideoMetadata
         }
 
         return [
-            'source' => VideoLinks::isPlayableLink($url) ? LearningVideoSource::Url->value : null,
+            'source' => null,
             'provider_id' => null,
             'title' => null,
             'thumbnail_url' => null,

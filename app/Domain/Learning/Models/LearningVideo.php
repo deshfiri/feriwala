@@ -24,9 +24,8 @@ use Illuminate\Database\Eloquent\SoftDeletes;
  * @property string $title
  * @property string|null $description
  * @property LearningVideoSource $source
- * @property string|null $url
- * @property string|null $provider_id
- * @property int|null $video_file_id
+ * @property string $url
+ * @property string $provider_id
  * @property string|null $thumbnail_url
  * @property int|null $thumbnail_file_id
  * @property int|null $duration_seconds
@@ -45,7 +44,6 @@ use Illuminate\Database\Eloquent\SoftDeletes;
  * @property CarbonImmutable $updated_at
  * @property CarbonImmutable|null $deleted_at
  * @property-read LearningCategory $category
- * @property-read StoredFile|null $videoFile
  * @property-read StoredFile|null $thumbnailFile
  */
 class LearningVideo extends Model
@@ -84,14 +82,6 @@ class LearningVideo extends Model
     public function category(): BelongsTo
     {
         return $this->belongsTo(LearningCategory::class, 'learning_category_id');
-    }
-
-    /**
-     * @return BelongsTo<StoredFile, $this>
-     */
-    public function videoFile(): BelongsTo
-    {
-        return $this->belongsTo(StoredFile::class, 'video_file_id');
     }
 
     /**
@@ -161,15 +151,5 @@ class LearningVideo extends Model
         }
 
         return $this->thumbnail_url;
-    }
-
-    /** Where an uploaded file or a direct link plays from; null for a provider's player. */
-    public function playbackUrl(): ?string
-    {
-        return match ($this->source) {
-            LearningVideoSource::Upload => $this->videoFile === null ? null : app(ManagedStorage::class)->url($this->videoFile),
-            LearningVideoSource::Url => $this->url,
-            default => null,
-        };
     }
 }

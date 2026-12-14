@@ -14,9 +14,9 @@ use Illuminate\Support\Str;
  *
  *   - learning_categories: dynamic, ordered, can be turned off; seeded with the
  *     owner's thirteen starting categories, in English and Bangla.
- *   - learning_videos: from YouTube, Vimeo, a file uploaded to Banij's storage
- *     (Cloudflare R2 when it is set up) or a direct video link; draft,
- *     scheduled, published, unpublished or archived; soft-deleted.
+ *   - learning_videos: YouTube or Vimeo embeds (decided 2026-12-14: "it will
+ *     be embed video", no player of Banij's own); draft, scheduled,
+ *     published, unpublished or archived; soft-deleted.
  *   - learning_video_progress: one row per person and video, kept across
  *     devices: where they stopped, how much they watched, and when they finished.
  *   - learning_video_views: one row per playback started.
@@ -64,10 +64,9 @@ return new class extends Migration
             $table->string('title', 200);
             $table->text('description')->nullable();
             $table->string('source', 16);
-            $table->string('url', 2048)->nullable();
+            $table->string('url', 2048);
             // The provider's own id (YouTube or Vimeo), worked out from the link.
-            $table->string('provider_id', 64)->nullable();
-            $table->foreignId('video_file_id')->nullable()->constrained('stored_files')->nullOnDelete();
+            $table->string('provider_id', 64);
             // A provider's own thumbnail, and an image staff uploaded in its place.
             $table->string('thumbnail_url', 2048)->nullable();
             $table->foreignId('thumbnail_file_id')->nullable()->constrained('stored_files')->nullOnDelete();
@@ -135,10 +134,7 @@ return new class extends Migration
                     status IN ('draft', 'scheduled', 'published', 'unpublished', 'archived')
                 ),
                 ADD CONSTRAINT learning_videos_source_known CHECK (
-                    source IN ('youtube', 'vimeo', 'upload', 'url')
-                ),
-                ADD CONSTRAINT learning_videos_has_something_to_play CHECK (
-                    (source = 'upload' AND video_file_id IS NOT NULL) OR (source <> 'upload' AND url IS NOT NULL)
+                    source IN ('youtube', 'vimeo')
                 ),
                 ADD CONSTRAINT learning_videos_live_has_date CHECK (
                     status NOT IN ('scheduled', 'published') OR published_at IS NOT NULL

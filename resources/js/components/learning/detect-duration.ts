@@ -1,7 +1,7 @@
 /**
- * A video's length, read the way its own player reads it (decided 2026-12-14):
- * a file or direct link through a hidden <video>, YouTube through a muted,
- * hidden player. Null when it cannot be read in time — staff can type it.
+ * A YouTube video's length, read through a muted, hidden player (decided
+ * 2026-12-14) — YouTube's oEmbed does not say it, Vimeo's does. Null when it
+ * cannot be read in time — staff can type it.
  */
 const TIMEOUT_MS = 15_000;
 
@@ -12,30 +12,6 @@ function withTimeout<T>(work: Promise<T>): Promise<T | null> {
             window.setTimeout(() => resolve(null), TIMEOUT_MS),
         ),
     ]);
-}
-
-export function durationOfMedia(src: string): Promise<number | null> {
-    return withTimeout(
-        new Promise<number | null>((resolve) => {
-            const video = document.createElement('video');
-            video.preload = 'metadata';
-            video.muted = true;
-            video.onloadedmetadata = () =>
-                resolve(
-                    Number.isFinite(video.duration) && video.duration > 0
-                        ? Math.round(video.duration)
-                        : null,
-                );
-            video.onerror = () => resolve(null);
-            video.src = src;
-        }),
-    );
-}
-
-export function durationOfFile(file: File): Promise<number | null> {
-    const url = URL.createObjectURL(file);
-
-    return durationOfMedia(url).finally(() => URL.revokeObjectURL(url));
 }
 
 export function durationOfYoutube(id: string): Promise<number | null> {

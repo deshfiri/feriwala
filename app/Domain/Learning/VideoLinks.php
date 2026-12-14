@@ -12,9 +12,6 @@ use App\Domain\Learning\Enums\LearningVideoSource;
  */
 class VideoLinks
 {
-    /** Video file types a browser plays itself, for a direct link or an upload. */
-    public const VIDEO_TYPES = ['video/mp4', 'video/webm', 'video/ogg', 'video/quicktime'];
-
     /** Images a thumbnail may be. */
     public const IMAGE_TYPES = ['image/jpeg', 'image/png', 'image/webp'];
 
@@ -58,7 +55,7 @@ class VideoLinks
         return null;
     }
 
-    /** The provider's id for a link of that source; null for a source with none. */
+    /** The provider's id for a link of that source; null when the link is not one of it. */
     public static function providerId(LearningVideoSource $source, ?string $url): ?string
     {
         if ($url === null) {
@@ -68,7 +65,6 @@ class VideoLinks
         return match ($source) {
             LearningVideoSource::Youtube => self::youtubeId($url),
             LearningVideoSource::Vimeo => self::vimeoId($url),
-            default => null,
         };
     }
 
@@ -76,13 +72,5 @@ class VideoLinks
     public static function youtubeThumbnail(string $id): string
     {
         return 'https://i.ytimg.com/vi/'.$id.'/mqdefault.jpg';
-    }
-
-    /** A direct link the browser can play: https, to a file. */
-    public static function isPlayableLink(string $url): bool
-    {
-        $parts = parse_url(trim($url));
-
-        return ($parts['scheme'] ?? null) === 'https' && is_string($parts['host'] ?? null) && ($parts['path'] ?? '') !== '';
     }
 }
