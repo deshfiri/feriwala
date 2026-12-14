@@ -1,5 +1,6 @@
 <?php
 
+use App\Domain\Catalog\Enums\ProductStatus;
 use App\Domain\Catalog\Models\ProductVariant;
 use App\Domain\Inventory\Enums\ReservationKind;
 use App\Domain\Inventory\Models\StockItem;
@@ -191,11 +192,11 @@ describe('the price the owner charges', function () {
         $this->actingAs($this->account->owner)
             ->get(route('catalog.mine'))
             ->assertInertia(fn (Assert $page) => $page
-                ->where('products.data.0.ownership.storefronts.0.price.amount', '2200.00')
-                ->where('products.data.0.ownership.storefronts.0.terms.minimum.amount', '2000.00')
-                ->where('products.data.0.ownership.storefronts.0.terms.maximum.amount', '4000.00')
-                ->where('products.data.0.ownership.storefronts.0.terms.suggested.amount', '2500.00')
-                ->where('products.data.0.ownership.storefronts.1.price', null));
+                ->where('products.data.0.storefronts.0.price.amount', '2200.00')
+                ->where('products.data.0.storefronts.0.terms.minimum.amount', '2000.00')
+                ->where('products.data.0.storefronts.0.terms.maximum.amount', '4000.00')
+                ->where('products.data.0.storefronts.0.terms.suggested.amount', '2500.00')
+                ->where('products.data.0.storefronts.1.price', null));
     });
 
     it('does not let another partner price on these storefronts', function () {
@@ -281,15 +282,62 @@ describe('the My Products screen', function () {
             ->get(route('catalog.mine'))
             ->assertInertia(fn ($page) => $page
                 ->has('products.data', 1)
-                ->where('products.data.0.ownership.totals', [
-                    'purchased' => 25, 'available' => 18, 'reserved' => 3, 'sold' => 4, 'unavailable' => 0,
+                // 4 sent out are on their way, not sold, until they are delivered.
+                ->where('products.data.0.totals', [
+                    'bought' => 25, 'available' => 18, 'reserved' => 3, 'on_the_way' => 4, 'sold' => 0, 'back' => 0,
                 ])
-                ->where('products.data.0.ownership.storefronts.0.id', $this->first->public_id)
-                ->where('products.data.0.ownership.storefronts.0.name', 'First shop')
-                ->where('products.data.0.ownership.storefronts.0.state', 'published')
-                ->where('products.data.0.ownership.storefronts.1.id', $this->second->public_id)
-                ->where('products.data.0.ownership.storefronts.1.name', 'Second shop')
-                ->where('products.data.0.ownership.storefronts.1.state', 'not_selected'));
+                ->where('products.data.0.storefronts.0.id', $this->first->public_id)
+                ->where('products.data.0.storefronts.0.name', 'First shop')
+                ->where('products.data.0.storefronts.0.state', 'published')
+                ->where('products.data.0.storefronts.1.id', $this->second->public_id)
+                ->where('products.data.0.storefronts.1.name', 'Second shop')
+                ->where('products.data.0.storefronts.1.state', 'not_selected'));
+    });
+
+    it('shows the average price paid for the units still owned, from their purchases', function () {
+        // 1 at ৳1,500, then 2 more at ৳1,500: one average whatever the split.
+        websiteTestPurchase($this->account, $this->product, quantity: 1);
+        websiteTestPurchase($this->account, $this->product, quantity: 2);
+
+        $this->actingAs($this->account->owner)->get(route('catalog.mine'))
+            ->assertInertia(fn (Assert $page) => $page
+                ->component('catalog/my-products')
+                ->where('products.data.0.price_paid.amount', '1500.00')
+                ->where('products.data.0.totals.bought', 3)
+                ->where('products.data.0.units.0.bpc', $this->product->sku));
+    });
+
+    it('keeps a product the Partner owns on the page after it is switched off, without selling or buying it again', function () {
+        websiteTestPurchase($this->account, $this->product, quantity: 2);
+        $this->product->forceFill(['status' => ProductStatus::Inactive])->save();
+
+        $this->actingAs($this->account->owner)->get(route('catalog.mine'))
+            ->assertInertia(fn (Assert $page) => $page
+                ->has('products.data', 1)
+                ->where('products.data.0.totals.available', 2)
+                ->where('products.data.0.can_sell', false)
+                ->where('products.data.0.can_buy_more', false));
+    });
+
+    it('lists each product\'s history, newest first, in the Partner\'s words and only to its owner', function () {
+        websiteTestPurchase($this->account, $this->product, quantity: 5);
+        app(StockReservations::class)->reserveFromPartner($this->account, $this->product, null, 2, ReservationKind::OnlinePayment, 'SF-HIST-L1');
+
+        $rows = $this->actingAs($this->account->owner)
+            ->getJson(route('catalog.mine.history', $this->product->slug))
+            ->assertOk()
+            ->json('data');
+
+        expect(array_column($rows, 'event'))->toBe(['held', 'bought'])
+            ->and($rows[0]['quantity'])->toBe(2)
+            ->and($rows[0]['reference'])->toBe('SF-HIST')
+            ->and($rows[1]['unit_price']['amount'])->toBe('1500.00')
+            ->and(json_encode($rows))->not->toContain('warehouse');
+
+        // Another account, or a product never owned: not found.
+        $other = websiteTestAccount();
+        $this->actingAs($other->owner)->getJson(route('catalog.mine.history', $this->product->slug))->assertNotFound();
+        $this->actingAs($this->account->owner)->getJson(route('catalog.mine.history', websiteTestProduct()->slug))->assertNotFound();
     });
 
     it('never shows another partner\'s units or storefronts', function () {
@@ -301,7 +349,7 @@ describe('the My Products screen', function () {
         $this->actingAs($this->account->owner)
             ->get(route('catalog.mine'))
             ->assertInertia(fn ($page) => $page
-                ->where('products.data.0.ownership.totals.purchased', 2)
-                ->where('products.data.0.ownership.storefronts', fn ($shops) => collect($shops)->pluck('name')->sort()->values()->all() === ['First shop', 'Second shop']));
+                ->where('products.data.0.totals.bought', 2)
+                ->where('products.data.0.storefronts', fn ($shops) => collect($shops)->pluck('name')->sort()->values()->all() === ['First shop', 'Second shop']));
     });
 });

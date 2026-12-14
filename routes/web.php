@@ -155,6 +155,7 @@ use App\Http\Controllers\Erp\KycController;
 use App\Http\Controllers\Erp\KycDocumentController;
 use App\Http\Controllers\Erp\KycEvidenceController;
 use App\Http\Controllers\Erp\MobileVerificationController;
+use App\Http\Controllers\Erp\MyProductsController;
 use App\Http\Controllers\Erp\MyProductWebsiteController;
 use App\Http\Controllers\Erp\NewStoreOrderController as ErpNewStoreOrderController;
 use App\Http\Controllers\Erp\NotificationController;
@@ -536,8 +537,11 @@ Route::middleware(['auth', 'business.activated'])->group(function () {
         Route::get('catalog', [BusinessCatalogController::class, 'products'])
             ->name('catalog.index');
         // What the account has bought, with reordering. Products does not offer it again.
-        Route::get('my-products', [BusinessCatalogController::class, 'mine'])
+        // My Products: the Partner's own stock at Banij Warehouse (2026-12-14).
+        Route::get('my-products', [MyProductsController::class, 'index'])
             ->name('catalog.mine');
+        Route::get('my-products/{product}/history', [MyProductsController::class, 'history'])
+            ->name('catalog.mine.history');
         // Put a bought product on one of the Partner's storefronts, or take it off.
         Route::put('my-products/{product}/websites/{website}', [MyProductWebsiteController::class, 'update'])
             ->name('catalog.mine.websites.update');
