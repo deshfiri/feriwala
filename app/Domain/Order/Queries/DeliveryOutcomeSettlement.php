@@ -10,6 +10,7 @@ use App\Domain\Order\Enums\DeliveryChargeStatus;
 use App\Domain\Order\Enums\DeliveryOutcome;
 use App\Domain\Order\Enums\OrderDeliveryStatus;
 use App\Domain\Order\Enums\OrderSource;
+use App\Domain\Order\Enums\OrderStage;
 use App\Domain\Order\Enums\ProductAcceptance;
 use App\Domain\Order\Enums\ReturnChargeStatus;
 use App\Domain\Order\Enums\ReturnProgress;
@@ -52,13 +53,23 @@ use InvalidArgumentException;
 class DeliveryOutcomeSettlement
 {
     /**
-     * Shipped, or out for delivery as one of its updates: the only time a delivery
-     * is updated (2026-12-14). Once delivered there is nothing to update; a failed
-     * delivery comes back through Back from courier.
+     * Shipped, or out for delivery as one of its updates: the only time staff update
+     * a delivery (2026-12-14). It is the stage the order page shows, so an order moved
+     * to Shipped counts even before the courier reports picking the parcel up. Once
+     * delivered there is nothing to update; a failed delivery comes back through
+     * Back from courier.
      */
     public const OPEN = [
-        OrderDeliveryStatus::Shipped,
-        OrderDeliveryStatus::OutForDelivery,
+        OrderStage::Shipped,
+        OrderStage::OutForDelivery,
+    ];
+
+    /** Stages before the parcel leaves: "not shipped yet" is the reason given. */
+    public const BEFORE_SHIPPING = [
+        OrderStage::Pending,
+        OrderStage::Confirmed,
+        OrderStage::Processing,
+        OrderStage::Packed,
     ];
 
     public function __construct(
@@ -86,8 +97,9 @@ class DeliveryOutcomeSettlement
         $online = $order->payment?->gateway !== null;
         $originalCod = $online ? $zero : $order->total;
 
-        // Booked is not shipped: the courier has not taken the parcel yet.
-        if (in_array($order->delivery_status, [OrderDeliveryStatus::NotShipped, OrderDeliveryStatus::CourierAssigned], true)) {
+        // Booked is not shipped: the courier has not taken the parcel yet, unless
+        // staff have moved the order to Shipped, which hands it over.
+        if (in_array($order->delivery_status, [OrderDeliveryStatus::NotShipped, OrderDeliveryStatus::CourierAssigned], true) && ! self::isOpen($order)) {
             throw new InvalidArgumentException(__('delivery_outcome.refused.not_shipped'));
         }
 
@@ -292,19 +304,28 @@ class DeliveryOutcomeSettlement
     /** Whether the order is shipped and on its way, so staff may update its delivery. */
     public static function isOpen(Order $order): bool
     {
-        return in_array($order->delivery_status, self::OPEN, true);
+        return in_array(OrderStage::of($order), self::OPEN, true);
     }
 
     /**
-     * Whether staff can no longer update its delivery because it is past shipping:
-     * delivered, failed, returned, refunded or cancelled. Only staff's update is
-     * held to this; a COD correction, a return received and a reversal still
-     * work the settlement out again through {@see plan()}.
+     * Why staff may not update this order's delivery now, or null when they may.
+     *
+     * Anything but Shipped or Out for delivery is refused, on hold included: not
+     * shipped yet before the parcel leaves, and otherwise nothing to update.
+     * Only staff's update is held to this; a COD correction, a return received
+     * and a reversal still work the settlement out again through {@see plan()}.
      */
-    public static function isPastShipping(Order $order): bool
+    public static function refusal(Order $order): ?string
     {
-        return ! self::isOpen($order)
-            && ! in_array($order->delivery_status, [OrderDeliveryStatus::NotShipped, OrderDeliveryStatus::CourierAssigned], true);
+        $stage = OrderStage::of($order);
+
+        if (in_array($stage, self::OPEN, true)) {
+            return null;
+        }
+
+        return in_array($stage, self::BEFORE_SHIPPING, true)
+            ? __('delivery_outcome.refused.not_shipped')
+            : __('delivery_outcome.refused.settled');
     }
 
     /** Whether the order was ever delivered: a later return is a D35 case, not this. */
