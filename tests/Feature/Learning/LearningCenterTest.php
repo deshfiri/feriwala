@@ -62,15 +62,6 @@ function learningPayload(array $overrides = []): array
     ];
 }
 
-/** A real (tiny) MP4 upload: a fake file would be typed by its name alone. */
-function learningMp4(): UploadedFile
-{
-    $path = tempnam(sys_get_temp_dir(), 'learning').'.mp4';
-    file_put_contents($path, "\x00\x00\x00\x18ftypmp42\x00\x00\x00\x00mp42isom".str_repeat("\x00", 2048));
-
-    return new UploadedFile($path, 'lesson.mp4', 'video/mp4', null, true);
-}
-
 function learningVideo(array $attributes = []): LearningVideo
 {
     return LearningVideo::create([
@@ -117,25 +108,36 @@ describe('managing videos', function () {
             ->and($video->duration_seconds)->toBe(312);
     });
 
-    it('stores an uploaded video file and plays it from Banij\'s storage', function () {
+    it('shows an uploaded thumbnail instead of the provider\'s, until it is removed', function () {
         Storage::fake('public');
 
         $this->actingAs($this->staff)
             ->post(route('admin.learning-center.videos.store'), learningPayload([
-                'source' => 'upload',
-                'url' => null,
-                // The start of a real MP4 file, its type read from its bytes as a browser upload's is.
-                'video_file' => learningMp4(),
                 'thumbnail' => UploadedFile::fake()->image('cover.jpg', 1280, 720),
             ]))
             ->assertSessionHasNoErrors();
 
-        $video = LearningVideo::query()->with(['videoFile', 'thumbnailFile'])->sole();
+        $video = LearningVideo::query()->with('thumbnailFile')->sole();
 
-        expect($video->video_file_id)->not->toBeNull()
-            ->and($video->thumbnail_file_id)->not->toBeNull()
-            ->and($video->playbackUrl())->toBeString()
-            ->and($video->thumbnail())->toBeString();
+        expect($video->thumbnail_file_id)->not->toBeNull()
+            ->and($video->thumbnail())->not->toBe('https://i.ytimg.com/vi/dQw4w9WgXcQ/mqdefault.jpg');
+
+        $this->actingAs($this->staff)
+            ->patch(route('admin.learning-center.videos.update', $video->public_id), learningPayload(['remove_thumbnail' => '1']))
+            ->assertSessionHasNoErrors();
+
+        expect($video->refresh()->thumbnail_file_id)->toBeNull()
+            ->and($video->thumbnail())->toBe('https://i.ytimg.com/vi/dQw4w9WgXcQ/mqdefault.jpg');
+    });
+
+    it('takes only YouTube and Vimeo embeds: no file upload, no direct video link', function () {
+        foreach (['upload', 'url'] as $source) {
+            $this->actingAs($this->staff)
+                ->post(route('admin.learning-center.videos.store'), learningPayload(['source' => $source, 'url' => 'https://cdn.example.com/lesson.mp4']))
+                ->assertSessionHasErrors('source');
+        }
+
+        expect(LearningVideo::query()->count())->toBe(0);
     });
 
     it('refuses a link that is not a YouTube video, and a schedule in the past', function () {

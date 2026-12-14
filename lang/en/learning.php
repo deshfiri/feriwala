@@ -52,13 +52,13 @@ return [
     'show' => [
         'back' => 'Learning Center',
         'category' => 'Category',
+        'about' => 'About this video',
         'published' => 'Published',
         'duration' => 'Length',
         'related' => 'Related videos',
         'previous' => 'Previous',
         'next' => 'Next',
         'play' => 'Play video',
-        'speed' => 'Speed',
         'resume' => 'Resumes from :time',
         'start_over' => 'Start from the beginning',
         'completed' => 'You finished this video.',
@@ -108,7 +108,7 @@ return [
             'back' => 'Learning videos',
             'sections' => [
                 'video' => 'Video',
-                'video_description' => 'Where it plays from. YouTube and Vimeo play in their own player; an upload or a direct link plays in Banij\'s.',
+                'video_description' => 'A YouTube or Vimeo link. Partners watch it inside Banij in that site\'s own player, with its speed and fullscreen controls.',
                 'details' => 'Details',
                 'publishing' => 'Publishing',
             ],
@@ -121,11 +121,7 @@ return [
             'url_help' => [
                 'youtube' => 'A YouTube link, such as https://www.youtube.com/watch?v=… — unlisted videos work.',
                 'vimeo' => 'A Vimeo link, such as https://vimeo.com/123456789.',
-                'url' => 'An https link straight to a video file (MP4 or WebM), such as one on Cloudflare R2.',
             ],
-            'video_file' => 'Video file',
-            'video_file_help' => 'MP4, WebM, Ogg or MOV. Stored in Banij\'s storage (Cloudflare R2 when it is set up).',
-            'current_file' => 'A file is uploaded. Choose another to replace it.',
             'thumbnail' => 'Thumbnail',
             'thumbnail_help' => 'Shown on the video card, 16:9, up to 5 MB. Leave empty to use the provider\'s own.',
             'remove_thumbnail' => 'Remove the uploaded thumbnail',
@@ -154,7 +150,6 @@ return [
         ],
         'errors' => [
             'link_not_recognised' => 'This is not a YouTube or Vimeo video link.',
-            'video_file_required' => 'Upload the video file.',
             'schedule_in_future' => 'Pick a publication time still to come to schedule it.',
             'category_has_videos' => 'This category still has videos. Move or delete them first.',
         ],

@@ -8,8 +8,8 @@ use Carbon\CarbonImmutable;
 use Illuminate\Http\UploadedFile;
 
 /**
- * A learning video as staff filled it in (decided 2026-12-14). Files are the
- * ones just uploaded; null keeps what the video already has.
+ * A learning video as staff filled it in (decided 2026-12-14). The thumbnail
+ * is the one just uploaded; null keeps what the video already has.
  */
 readonly class LearningVideoInput
 {
@@ -21,8 +21,7 @@ readonly class LearningVideoInput
         public ?string $description,
         public int $categoryId,
         public LearningVideoSource $source,
-        public ?string $url,
-        public ?UploadedFile $videoFile,
+        public string $url,
         public ?UploadedFile $thumbnail,
         public bool $removeThumbnail,
         public ?int $durationSeconds,

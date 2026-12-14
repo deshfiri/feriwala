@@ -1,6 +1,5 @@
 import { Play } from 'lucide-react';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import NativeSelect from '@/components/forms/native-select';
 import Notice from '@/components/notice';
 import { useTranslation } from '@/hooks/use-translation';
 import { xsrfToken } from '@/lib/xsrf';
@@ -10,23 +9,24 @@ import { VideoThumbnail } from './video-card';
 
 /** How often the player reports where the person is, while playing. */
 const REPORT_EVERY_MS = 10_000;
-/** Playback faster than this between two reports is a seek, not watching. */
+/**
+ * Playback faster than this between two reports is a seek, not watching. The
+ * embed's own speed setting goes up to 2×.
+ */
 const MAX_RATE = 2.5;
-const SPEEDS = [0.5, 0.75, 1, 1.25, 1.5, 1.75, 2];
 
-/** What every player gives the reporter, whichever provider it is. */
+/** What both embeds give the reporter, whichever provider it is. */
 type Controls = {
     time: () => Promise<number>;
     duration: () => Promise<number>;
-    setRate: (rate: number) => void;
 };
 
 type Answer = { percent: number; position_seconds: number; completed: boolean };
 
 /**
- * Plays a learning video inside Banij (decided 2026-12-14) — YouTube and Vimeo
- * through their own player APIs, an uploaded file or a direct link through the
- * browser's. Nothing loads until the person presses play.
+ * Plays a learning video inside Banij as an embed (decided 2026-12-14: "it
+ * will be embed video") — the YouTube or Vimeo player with its own controls,
+ * speed and fullscreen included. Nothing loads until the person presses play.
  *
  * It resumes where they stopped, and reports to the server: "play" once
  * playback really starts (a view), then every few seconds how far they are and
@@ -45,7 +45,6 @@ export default function VideoPlayer({
 }) {
     const { t } = useTranslation();
     const [started, setStarted] = useState(false);
-    const [rate, setRate] = useState(1);
     const [failed, setFailed] = useState(false);
     const [unavailable, setUnavailable] = useState(false);
     const controls = useRef<Controls | null>(null);
@@ -177,11 +176,6 @@ export default function VideoPlayer({
         };
     }, [started, tick, report]);
 
-    const changeRate = (next: number) => {
-        setRate(next);
-        controls.current?.setRate(next);
-    };
-
     const handlers = {
         onPlay,
         onPause,
@@ -217,66 +211,30 @@ export default function VideoPlayer({
                     <div className="flex aspect-video items-center justify-center p-6 text-center text-sm text-white">
                         {t('learning.show.unavailable')}
                     </div>
-                ) : video.player.source === 'youtube' &&
-                  video.player.provider_id ? (
+                ) : video.player.source === 'youtube' ? (
                     <YoutubeFrame
                         id={video.player.provider_id}
                         start={resumeAt}
                         controls={controls}
                         {...handlers}
                     />
-                ) : video.player.source === 'vimeo' &&
-                  video.player.provider_id ? (
+                ) : (
                     <VimeoFrame
                         id={video.player.provider_id}
                         start={resumeAt}
                         controls={controls}
                         {...handlers}
                     />
-                ) : video.player.src ? (
-                    <FileVideo
-                        src={video.player.src}
-                        start={resumeAt}
-                        controls={controls}
-                        {...handlers}
-                    />
-                ) : (
-                    <div className="flex aspect-video items-center justify-center p-6 text-center text-sm text-white">
-                        {t('learning.show.unavailable')}
-                    </div>
                 )}
             </div>
 
-            <div className="flex flex-wrap items-center justify-between gap-3 text-sm">
-                <p className="text-muted-foreground">
-                    {resumeAt > 0 && !started
-                        ? t('learning.show.resume', {
-                              time: formatDuration(resumeAt) ?? '0:00',
-                          })
-                        : null}
+            {resumeAt > 0 && !started && (
+                <p className="text-muted-foreground text-sm">
+                    {t('learning.show.resume', {
+                        time: formatDuration(resumeAt) ?? '0:00',
+                    })}
                 </p>
-                {started && !unavailable && (
-                    <label className="flex items-center gap-2">
-                        <span className="text-muted-foreground">
-                            {t('learning.show.speed')}
-                        </span>
-                        <NativeSelect
-                            size="sm"
-                            value={String(rate)}
-                            onChange={(event) =>
-                                changeRate(Number(event.target.value))
-                            }
-                            className="w-24"
-                        >
-                            {SPEEDS.map((speed) => (
-                                <option key={speed} value={speed}>
-                                    {speed}×
-                                </option>
-                            ))}
-                        </NativeSelect>
-                    </label>
-                )}
-            </div>
+            )}
 
             {failed && (
                 <Notice tone="warning" inset>
@@ -332,7 +290,6 @@ function loadScript(
 type YoutubePlayer = {
     getCurrentTime: () => number;
     getDuration: () => number;
-    setPlaybackRate: (rate: number) => void;
     destroy: () => void;
 };
 
@@ -399,8 +356,6 @@ function YoutubeFrame({
                                 time: async () => player?.getCurrentTime() ?? 0,
                                 duration: async () =>
                                     player?.getDuration() ?? 0,
-                                setRate: (rate) =>
-                                    player?.setPlaybackRate(rate),
                             };
                         },
                         onStateChange: (event: { data: number }) => {
@@ -438,7 +393,6 @@ type VimeoPlayer = {
     getCurrentTime: () => Promise<number>;
     getDuration: () => Promise<number>;
     setCurrentTime: (seconds: number) => Promise<number>;
-    setPlaybackRate: (rate: number) => Promise<number>;
     on: (event: string, callback: () => void) => void;
     destroy: () => Promise<void>;
 };
@@ -473,11 +427,6 @@ function VimeoFrame({
                 controls.current = {
                     time: () => player?.getCurrentTime() ?? Promise.resolve(0),
                     duration: () => player?.getDuration() ?? Promise.resolve(0),
-                    // Some Vimeo plans do not allow a speed: the player keeps its own.
-                    setRate: (rate) =>
-                        void player
-                            ?.setPlaybackRate(rate)
-                            .catch(() => undefined),
                 };
 
                 if (start > 0) {
@@ -501,56 +450,5 @@ function VimeoFrame({
 
     return (
         <div ref={host} className="aspect-video w-full [&_iframe]:size-full" />
-    );
-}
-
-function FileVideo({
-    src,
-    start,
-    controls,
-    onPlay,
-    onPause,
-    onEnded,
-    onUnavailable,
-}: FrameProps & { src: string }) {
-    const element = useRef<HTMLVideoElement>(null);
-
-    useEffect(() => {
-        const video = element.current;
-
-        controls.current = {
-            time: async () => video?.currentTime ?? 0,
-            duration: async () => video?.duration ?? 0,
-            setRate: (rate) => {
-                if (video) {
-                    video.playbackRate = rate;
-                }
-            },
-        };
-
-        return () => {
-            controls.current = null;
-        };
-    }, [controls]);
-
-    return (
-        <video
-            ref={element}
-            src={src}
-            controls
-            autoPlay
-            playsInline
-            preload="metadata"
-            className="aspect-video w-full bg-black"
-            onLoadedMetadata={(event) => {
-                if (start > 0 && start < event.currentTarget.duration) {
-                    event.currentTarget.currentTime = start;
-                }
-            }}
-            onPlay={onPlay}
-            onPause={onPause}
-            onEnded={onEnded}
-            onError={onUnavailable}
-        />
     );
 }

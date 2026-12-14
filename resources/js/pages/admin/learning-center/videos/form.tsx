@@ -5,11 +5,7 @@ import LearningVideoController from '@/actions/App/Http/Controllers/Admin/Learni
 import FormField from '@/components/forms/form-field';
 import NativeSelect from '@/components/forms/native-select';
 import Textarea from '@/components/forms/textarea';
-import {
-    durationOfFile,
-    durationOfMedia,
-    durationOfYoutube,
-} from '@/components/learning/detect-duration';
+import { durationOfYoutube } from '@/components/learning/detect-duration';
 import { formatDuration } from '@/components/learning/format';
 import Notice from '@/components/notice';
 import PageContainer from '@/components/page-container';
@@ -31,9 +27,7 @@ type Video = {
     description: string | null;
     category: string;
     source: Source;
-    url: string | null;
-    has_video_file: boolean;
-    video_file_url: string | null;
+    url: string;
     thumbnail: string | null;
     has_custom_thumbnail: boolean;
     duration_seconds: number | null;
@@ -48,7 +42,8 @@ type Video = {
     views: number;
 };
 
-type Source = 'youtube' | 'vimeo' | 'upload' | 'url';
+/** Learning videos are YouTube or Vimeo embeds (decided 2026-12-14). */
+type Source = 'youtube' | 'vimeo';
 
 type Props = {
     video: Video | null;
@@ -134,11 +129,7 @@ export default function LearningVideoForm({
 
             const data = ((await response.json()) as { data: Metadata }).data;
 
-            if (
-                data.source &&
-                data.source !== source &&
-                data.source !== 'upload'
-            ) {
+            if (data.source && data.source !== source) {
                 setSource(data.source);
             }
 
@@ -158,8 +149,6 @@ export default function LearningVideoForm({
                 data.provider_id
             ) {
                 seconds = await durationOfYoutube(data.provider_id);
-            } else if (seconds === null && data.source === 'url') {
-                seconds = await durationOfMedia(url);
             }
 
             if (seconds) {
@@ -262,100 +251,49 @@ export default function LearningVideoForm({
                                         )}
                                     </FormField>
 
-                                    {source === 'upload' ? (
-                                        <FormField
-                                            label={t(
-                                                'learning.admin.form.video_file',
-                                            )}
-                                            description={
-                                                video?.has_video_file
-                                                    ? t(
-                                                          'learning.admin.form.current_file',
-                                                      )
-                                                    : t(
-                                                          'learning.admin.form.video_file_help',
-                                                      )
-                                            }
-                                            error={errors.video_file}
-                                            required={!video?.has_video_file}
-                                        >
-                                            {(field) => (
+                                    <FormField
+                                        label={t('learning.admin.form.url')}
+                                        description={t(
+                                            `learning.admin.form.url_help.${source}`,
+                                        )}
+                                        error={errors.url}
+                                        required
+                                    >
+                                        {(field) => (
+                                            <div className="flex flex-col gap-2 sm:flex-row">
                                                 <Input
                                                     {...field}
-                                                    type="file"
-                                                    name="video_file"
-                                                    accept="video/mp4,video/webm,video/ogg,video/quicktime"
-                                                    onChange={async (event) => {
-                                                        const file =
-                                                            event.target
-                                                                .files?.[0];
-
-                                                        if (file) {
-                                                            const seconds =
-                                                                await durationOfFile(
-                                                                    file,
-                                                                );
-
-                                                            if (seconds) {
-                                                                setDuration(
-                                                                    formatDuration(
-                                                                        seconds,
-                                                                    ) ?? '',
-                                                                );
-                                                            }
-                                                        }
-                                                    }}
+                                                    type="url"
+                                                    name="url"
+                                                    inputMode="url"
+                                                    value={url}
+                                                    onChange={(event) =>
+                                                        setUrl(
+                                                            event.target.value,
+                                                        )
+                                                    }
+                                                    placeholder="https://"
                                                 />
-                                            )}
-                                        </FormField>
-                                    ) : (
-                                        <FormField
-                                            label={t('learning.admin.form.url')}
-                                            description={t(
-                                                `learning.admin.form.url_help.${source}`,
-                                            )}
-                                            error={errors.url}
-                                            required
-                                        >
-                                            {(field) => (
-                                                <div className="flex flex-col gap-2 sm:flex-row">
-                                                    <Input
-                                                        {...field}
-                                                        type="url"
-                                                        name="url"
-                                                        inputMode="url"
-                                                        value={url}
-                                                        onChange={(event) =>
-                                                            setUrl(
-                                                                event.target
-                                                                    .value,
-                                                            )
-                                                        }
-                                                        placeholder="https://"
-                                                    />
-                                                    <Button
-                                                        type="button"
-                                                        variant="outline"
-                                                        onClick={() =>
-                                                            void readLink()
-                                                        }
-                                                        disabled={
-                                                            reading || !url
-                                                        }
-                                                    >
-                                                        <Wand2 aria-hidden="true" />
-                                                        {reading
-                                                            ? t(
-                                                                  'learning.admin.form.fetching',
-                                                              )
-                                                            : t(
-                                                                  'learning.admin.form.fetch',
-                                                              )}
-                                                    </Button>
-                                                </div>
-                                            )}
-                                        </FormField>
-                                    )}
+                                                <Button
+                                                    type="button"
+                                                    variant="outline"
+                                                    onClick={() =>
+                                                        void readLink()
+                                                    }
+                                                    disabled={reading || !url}
+                                                >
+                                                    <Wand2 aria-hidden="true" />
+                                                    {reading
+                                                        ? t(
+                                                              'learning.admin.form.fetching',
+                                                          )
+                                                        : t(
+                                                              'learning.admin.form.fetch',
+                                                          )}
+                                                </Button>
+                                            </div>
+                                        )}
+                                    </FormField>
 
                                     {readNote && (
                                         <Notice tone={readNote.tone} inset>

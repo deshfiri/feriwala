@@ -18,16 +18,15 @@ export type LearningVideoCard = {
     url: string;
 };
 
-export type LearningPlayerSource = 'youtube' | 'vimeo' | 'upload' | 'url';
+/** Learning videos are YouTube or Vimeo embeds (decided 2026-12-14). */
+export type LearningPlayerSource = 'youtube' | 'vimeo';
 
 export type LearningVideoDetail = LearningVideoCard & {
     description: string | null;
     player: {
         source: LearningPlayerSource;
         /** YouTube's or Vimeo's own id. */
-        provider_id: string | null;
-        /** An uploaded file's or a direct link's address. */
-        src: string | null;
+        provider_id: string;
     };
     previous: { id: string; title: string } | null;
     next: { id: string; title: string } | null;

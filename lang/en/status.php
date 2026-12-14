@@ -607,10 +607,6 @@ return [
 
         'vimeo' => 'Vimeo',
 
-        'upload' => 'Uploaded to Banij (Cloudflare R2)',
-
-        'url' => 'Direct video link',
-
     ],
 
     'return_initiator' => [

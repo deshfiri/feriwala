@@ -1,16 +1,18 @@
 // @vitest-environment jsdom
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 vi.mock('@inertiajs/react', () => ({
     usePage: () => ({ props: { translations: {} } }),
 }));
 
+import type { LearningVideoDetail } from '@/types/learning';
 import VideoPlayer from './video-player';
 
-const video = {
+const youtubeVideo: LearningVideoDetail = {
     id: 'v1',
-    title: 'Uploaded lesson',
+    title: 'Set up your first product',
     category: { id: 'c', name: 'Getting Started' },
     thumbnail: null,
     duration_seconds: 120,
@@ -20,87 +22,272 @@ const video = {
     progress: { percent: 20, position_seconds: 30, completed: false },
     url: '/learning/v1',
     description: null,
-    player: {
-        source: 'upload' as const,
-        provider_id: null,
-        src: 'https://cdn.example/lesson.mp4',
-    },
+    player: { source: 'youtube', provider_id: 'dQw4w9WgXcQ' },
     previous: null,
     next: null,
     related: [],
 };
 
-describe('the learning video player', () => {
-    const fetchMock = vi.fn();
+const vimeoVideo: LearningVideoDetail = {
+    ...youtubeVideo,
+    player: { source: 'vimeo', provider_id: '76979871' },
+};
 
+const PLAYING = 1;
+const PAUSED = 2;
+const ENDED = 0;
+
+type YoutubeOptions = {
+    videoId: string;
+    host: string;
+    playerVars: Record<string, unknown>;
+    events: {
+        onReady: () => void;
+        onStateChange: (event: { data: number }) => void;
+        onError: () => void;
+    };
+};
+
+/** Where the embedded video is, as the provider's player would say. */
+let now = 30;
+let youtubePlayers: YoutubeOptions[] = [];
+let vimeoPlayers: FakeVimeo[] = [];
+
+class FakeVimeo {
+    handlers: Record<string, () => unknown> = {};
+    setCurrentTime = vi.fn(() => Promise.resolve(0));
+
+    constructor(
+        _element: HTMLElement,
+        public options: Record<string, unknown>,
+    ) {
+        vimeoPlayers.push(this);
+    }
+
+    on(event: string, callback: () => unknown) {
+        this.handlers[event] = callback;
+    }
+
+    getCurrentTime = () => Promise.resolve(now);
+    getDuration = () => Promise.resolve(120);
+    destroy = () => Promise.resolve();
+}
+
+class FakeYoutube {
+    constructor(_element: HTMLElement, options: YoutubeOptions) {
+        youtubePlayers.push(options);
+    }
+
+    getCurrentTime = () => now;
+    getDuration = () => 120;
+    destroy = () => undefined;
+}
+
+/** Press play, let YouTube's script "load", and return the embed it made. */
+async function startYoutube() {
+    fireEvent.click(screen.getByRole('button', { name: 'learning.show.play' }));
+    act(() => window.onYouTubeIframeAPIReady?.());
+    await waitFor(() => expect(youtubePlayers).toHaveLength(1));
+    const player = youtubePlayers[0];
+    act(() => player.events.onReady());
+
+    return player;
+}
+
+const fetchMock = vi.fn();
+
+function body(call: number): Record<string, unknown> {
+    return JSON.parse(
+        (fetchMock.mock.calls[call][1] as RequestInit).body as string,
+    ) as Record<string, unknown>;
+}
+
+describe('the learning video embed', () => {
     beforeEach(() => {
+        now = 30;
+        youtubePlayers = [];
+        vimeoPlayers = [];
+        window.YT = {
+            Player: FakeYoutube as never,
+            PlayerState: { PLAYING, PAUSED, ENDED },
+        };
+        window.Vimeo = { Player: FakeVimeo as never };
         fetchMock.mockReset();
-        fetchMock.mockResolvedValue(
-            new Response(
-                JSON.stringify({
-                    data: {
-                        percent: 20,
-                        position_seconds: 30,
-                        completed: false,
-                    },
-                }),
-                { status: 200 },
+        fetchMock.mockImplementation(() =>
+            Promise.resolve(
+                new Response(
+                    JSON.stringify({
+                        data: {
+                            percent: 20,
+                            position_seconds: 30,
+                            completed: false,
+                        },
+                    }),
+                    { status: 200 },
+                ),
             ),
         );
         vi.stubGlobal('fetch', fetchMock);
     });
 
-    afterEach(() => vi.unstubAllGlobals());
+    afterEach(() => {
+        vi.unstubAllGlobals();
+        vi.useRealTimers();
+    });
 
-    it('loads nothing until play is pressed, and says where it resumes', () => {
-        const { container } = render(
-            <VideoPlayer video={video} progressUrl="/learning/v1/progress" />,
+    it('loads no embed until play is pressed, and says where it resumes', () => {
+        render(
+            <VideoPlayer
+                video={youtubeVideo}
+                progressUrl="/learning/v1/progress"
+            />,
         );
 
-        expect(container.querySelector('video')).toBeNull();
+        expect(youtubePlayers).toHaveLength(0);
         expect(screen.getByText('learning.show.resume')).toBeVisible();
     });
 
+    it('embeds YouTube privately, resuming where the person stopped, with no controls of its own', async () => {
+        render(
+            <VideoPlayer
+                video={youtubeVideo}
+                progressUrl="/learning/v1/progress"
+            />,
+        );
+
+        const player = await startYoutube();
+
+        expect(player.videoId).toBe('dQw4w9WgXcQ');
+        expect(player.host).toBe('https://www.youtube-nocookie.com');
+        expect(player.playerVars).toMatchObject({ start: 30, rel: 0 });
+        // Speed and fullscreen are the embed's own.
+        expect(screen.queryByRole('combobox')).toBeNull();
+    });
+
     it('reports a view once playback really starts', async () => {
-        const { container } = render(
-            <VideoPlayer video={video} progressUrl="/learning/v1/progress" />,
+        render(
+            <VideoPlayer
+                video={youtubeVideo}
+                progressUrl="/learning/v1/progress"
+            />,
+        );
+
+        const player = await startYoutube();
+        expect(fetchMock).not.toHaveBeenCalled();
+
+        act(() => player.events.onStateChange({ data: PLAYING }));
+
+        await waitFor(() => expect(fetchMock).toHaveBeenCalled());
+        expect(fetchMock.mock.calls[0][0]).toBe('/learning/v1/progress');
+        expect(body(0)).toMatchObject({ event: 'play', watched: 0 });
+    });
+
+    it('reports how much was really watched every ten seconds, and a jump as nothing', async () => {
+        vi.useFakeTimers({ shouldAdvanceTime: true });
+        render(
+            <VideoPlayer
+                video={youtubeVideo}
+                progressUrl="/learning/v1/progress"
+            />,
+        );
+
+        const player = await startYoutube();
+        act(() => player.events.onStateChange({ data: PLAYING }));
+        await vi.waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(1));
+
+        // Ten seconds of playing.
+        now = 40;
+        await vi.advanceTimersByTimeAsync(10_000);
+        await vi.waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(2));
+        expect(body(1)).toMatchObject({
+            event: 'progress',
+            position: 40,
+            duration: 120,
+            watched: 10,
+        });
+
+        // A jump to near the end is not watching.
+        now = 115;
+        await vi.advanceTimersByTimeAsync(10_000);
+        await vi.waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(3));
+        expect(body(2)).toMatchObject({
+            event: 'progress',
+            position: 115,
+            watched: 0,
+        });
+
+        // The end is reported as the end.
+        now = 120;
+        act(() => player.events.onStateChange({ data: ENDED }));
+        await vi.waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(4));
+        expect(body(3)).toMatchObject({ event: 'ended', position: 120 });
+    });
+
+    it('embeds Vimeo, resumes it, and reports its playback the same way', async () => {
+        render(
+            <VideoPlayer
+                video={vimeoVideo}
+                progressUrl="/learning/v1/progress"
+            />,
         );
 
         fireEvent.click(
             screen.getByRole('button', { name: 'learning.show.play' }),
         );
-
-        const element = container.querySelector('video');
-        expect(element).not.toBeNull();
-        expect(fetchMock).not.toHaveBeenCalled();
-
-        fireEvent.play(element!);
-
-        await waitFor(() => expect(fetchMock).toHaveBeenCalled());
-        const [url, init] = fetchMock.mock.calls[0] as [string, RequestInit];
-        expect(url).toBe('/learning/v1/progress');
-        expect(JSON.parse(init.body as string)).toMatchObject({
-            event: 'play',
-            watched: 0,
+        const script = document.head.querySelector(
+            'script[src="https://player.vimeo.com/api/player.js"]',
+        );
+        expect(script).not.toBeNull();
+        act(() => {
+            script!.dispatchEvent(new Event('load'));
         });
+
+        await waitFor(() => expect(vimeoPlayers).toHaveLength(1));
+        const player = vimeoPlayers[0];
+        expect(player.options).toMatchObject({ id: 76979871, dnt: true });
+        expect(player.setCurrentTime).toHaveBeenCalledWith(30);
+
+        // Vimeo calls the async handler itself; its promise is not act's to wait on.
+        act(() => {
+            void player.handlers.play();
+        });
+        await waitFor(() => expect(fetchMock).toHaveBeenCalled());
+        expect(body(0)).toMatchObject({ event: 'play', position: 30 });
+    });
+
+    it('says the video cannot be played when the provider refuses it', async () => {
+        render(
+            <VideoPlayer
+                video={youtubeVideo}
+                progressUrl="/learning/v1/progress"
+            />,
+        );
+
+        const player = await startYoutube();
+        act(() => player.events.onError());
+
+        expect(screen.getByText('learning.show.unavailable')).toBeVisible();
     });
 
     it('warns, without stopping playback, when progress cannot be saved', async () => {
-        fetchMock.mockResolvedValue(new Response('{}', { status: 500 }));
-        const { container } = render(
-            <VideoPlayer video={video} progressUrl="/learning/v1/progress" />,
+        fetchMock.mockImplementation(() =>
+            Promise.resolve(new Response('{}', { status: 500 })),
+        );
+        render(
+            <VideoPlayer
+                video={youtubeVideo}
+                progressUrl="/learning/v1/progress"
+            />,
         );
 
-        fireEvent.click(
-            screen.getByRole('button', { name: 'learning.show.play' }),
-        );
-        fireEvent.play(container.querySelector('video')!);
+        const player = await startYoutube();
+        act(() => player.events.onStateChange({ data: PLAYING }));
 
         await waitFor(() =>
             expect(
                 screen.getByText('learning.show.progress_failed'),
             ).toBeVisible(),
         );
-        expect(container.querySelector('video')).not.toBeNull();
+        expect(screen.queryByText('learning.show.unavailable')).toBeNull();
     });
 });

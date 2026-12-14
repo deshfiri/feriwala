@@ -122,7 +122,7 @@ export default function LearningVideo({ video, progress_url }: Props) {
                     </div>
 
                     <aside className="space-y-4">
-                        <SectionCard title={t('learning.show.category')}>
+                        <SectionCard title={t('learning.show.about')}>
                             <dl className="space-y-2 text-sm">
                                 <div className="flex justify-between gap-3">
                                     <dt className="text-muted-foreground">

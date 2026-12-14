@@ -146,7 +146,7 @@ class LearningVideoController extends Controller
 
     protected function form(User $actor, ?LearningVideo $video): Response
     {
-        $video?->loadMissing(['category', 'thumbnailFile', 'videoFile']);
+        $video?->loadMissing(['category', 'thumbnailFile']);
 
         return Inertia::render('admin/learning-center/videos/form', [
             'video' => $video === null ? null : [
@@ -156,8 +156,6 @@ class LearningVideoController extends Controller
                 'category' => $video->category->public_id,
                 'source' => $video->source->value,
                 'url' => $video->url,
-                'has_video_file' => $video->video_file_id !== null,
-                'video_file_url' => $video->playbackUrl(),
                 'thumbnail' => $video->thumbnail(),
                 'has_custom_thumbnail' => $video->thumbnail_file_id !== null,
                 'duration_seconds' => $video->duration_seconds,
