@@ -96,7 +96,8 @@ class CompressUploadedImages
             return null;
         }
 
-        $bytes = $this->compressor->compress((string) file_get_contents($file->getPathname()), $mime);
+        // Opened straight from the upload, never also read into memory first.
+        $bytes = $this->compressor->compressFile($file->getPathname(), $mime);
 
         if ($bytes === null) {
             return null;
