@@ -1477,6 +1477,43 @@ describe('the business cancelling a paid order before processing (D34, amended 2
         expect(PartnerStockItem::query()->where('business_account_id', $this->karim->id)->sole()->available)->toBe(10);
     });
 
+    it('takes back, with --apply, a cancelled purchase whose units are all unused, once', function () {
+        wholesaleOrderWalletFunded('0.00', '21000.00');
+        wholesaleOrderPlaceFromWallet()->assertSessionHasNoErrors();
+        $order = Order::query()->where('business_account_id', $this->karim->id)->sole();
+        DB::table('orders')->where('id', $order->id)->update(['cancelled_at' => now()]);
+
+        $this->artisan('partner-stock:cancelled-purchases', ['--apply' => true])
+            ->expectsOutputToContain('Took back 10 unit(s) from 1 order(s).')
+            ->assertSuccessful();
+
+        expect(PartnerStockItem::query()->where('business_account_id', $this->karim->id)->sole()->available)->toBe(0);
+
+        // Nothing is left to list, and a second run moves nothing.
+        $this->artisan('partner-stock:cancelled-purchases', ['--apply' => true])
+            ->expectsOutputToContain('No cancelled wholesale purchase still has units')
+            ->assertSuccessful();
+
+        expect(PartnerStockMovement::query()->where('type', 'purchase_reversed')->count())->toBe(1);
+    });
+
+    it('leaves, with --apply, a cancelled purchase whose units are partly used, and says so', function () {
+        wholesaleOrderWalletFunded('0.00', '21000.00');
+        wholesaleOrderPlaceFromWallet()->assertSessionHasNoErrors();
+        $order = Order::query()->where('business_account_id', $this->karim->id)->sole();
+        DB::table('orders')->where('id', $order->id)->update(['cancelled_at' => now()]);
+        app(StockReservations::class)->reserveFromPartner($this->karim, $this->kettle, null, 1, ReservationKind::CashOnDelivery, 'SF-TEST-2');
+
+        $this->artisan('partner-stock:cancelled-purchases', ['--apply' => true])
+            ->expectsOutputToContain('Left as they are, some units already used: '.$order->reference)
+            ->assertSuccessful();
+
+        $row = PartnerStockItem::query()->where('business_account_id', $this->karim->id)->sole();
+
+        expect($row->available)->toBe(9)
+            ->and($row->reserved)->toBe(1);
+    });
+
     it('offers Cancel in the order sidebar while paid, never once Banij starts processing it', function () {
         $order = wholesaleOrderPlaced();
         wholesaleOrderNotify($order)->assertOk();
