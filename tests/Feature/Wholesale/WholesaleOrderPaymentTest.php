@@ -1414,6 +1414,21 @@ describe('store at Banij Warehouse or deliver to my address (D34, amended 2026-1
             ->assertSessionHasErrors('destination');
     });
 
+    it('lets Buy more from My Products put the product in the cart kept at Banij Warehouse and go to checkout', function () {
+        $this->post(route('wholesale.cart.items.store'), [
+            'product' => $this->kettle->slug,
+            'quantity' => 3,
+            'destination' => 'warehouse',
+            'order_now' => true,
+        ])->assertSessionHasNoErrors()->assertRedirect(route('wholesale.checkout.show'));
+
+        expect(wholesaleOrderCartOf()->destination)->toBe(WholesaleDestination::Warehouse)
+            ->and(wholesaleOrderCartOf()->items()->sole()->quantity)->toBe(3);
+
+        $this->post(route('wholesale.cart.items.store'), ['product' => $this->kettle->slug, 'quantity' => 1, 'destination' => 'moon'])
+            ->assertSessionHasErrors('destination');
+    });
+
     it('keeps a stored purchase at Banij Warehouse: no delivery charge or shipping address, the Partner\'s own stock, Stored', function () {
         wholesaleOrderStoreAtWarehouse();
         wholesaleOrderWalletFunded('0.00', '21000.00');

@@ -214,3 +214,17 @@ describe('presentation', function () {
         ]);
     });
 });
+
+describe('division', function () {
+    it('divides by a whole number of units, rounding half away from zero', function () {
+        // An average price per unit: 1 × ৳1,000 + 2 × ৳1,200 over 3 units.
+        expect(Money::fromDecimal('3400.00')->dividedBy(3)->toDecimal())->toBe('1133.33')
+            ->and(Money::fromDecimal('10.00')->dividedBy(3)->toDecimal())->toBe('3.33')
+            ->and(Money::fromDecimal('0.05')->dividedBy(2)->toDecimal())->toBe('0.03')
+            ->and(Money::fromDecimal('2400.00')->dividedBy(2)->toDecimal())->toBe('1200.00');
+    });
+
+    it('refuses to divide by nothing or by a negative number', function (int $divisor) {
+        Money::fromDecimal('100.00')->dividedBy($divisor);
+    })->with([0, -2])->throws(InvalidArgumentException::class);
+});

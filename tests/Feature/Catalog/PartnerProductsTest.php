@@ -121,14 +121,14 @@ describe('the unified Products page', function () {
         expect($all->firstWhere('sku', 'PP-BOTH')['purchased'])->toBeTrue()
             ->and($all->firstWhere('sku', 'PP-WHOLE')['purchased'])->toBeFalse();
 
+        // My Products lists what the account owns at Banij Warehouse (2026-12-14).
         $this->actingAs($this->account->owner)->get(route('catalog.mine'))
             ->assertOk()
             ->assertInertia(fn (Assert $page) => $page
-                ->component('catalog/products')
-                ->where('filters.scope', 'mine')
+                ->component('catalog/my-products')
                 ->has('products.data', 1)
-                ->where('products.data.0.sku', 'PP-BOTH')
-                ->where('products.data.0.purchased', true));
+                ->where('products.data.0.bpc', 'PP-BOTH')
+                ->where('products.data.0.totals.bought', 1));
     });
 
     it('does not list an unpaid order\'s product under My Products', function () {
