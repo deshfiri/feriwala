@@ -57,15 +57,20 @@ export function HeaderBar({
                         frameClassName,
                     )}
                 >
-                    {/* The top-left corner: the frame outside the curve, the page inside it. */}
-                    <span className="bg-sidebar size-4 shrink-0">
-                        <span className="bg-background block size-4 rounded-tl-2xl border-t border-l" />
+                    {/*
+                     * The top-left corner: the frame's white outside the curve
+                     * and the curve's rule. Inside the curve nothing is drawn,
+                     * so whatever the page shows there — a banner, a coloured
+                     * card — shows, with its corner rounded.
+                     */}
+                    <span className="relative size-4 shrink-0 bg-[radial-gradient(circle_at_100%_100%,transparent_1rem,var(--sidebar)_calc(1rem+0.5px))]">
+                        <span className="absolute inset-0 rounded-tl-2xl border-t border-l" />
                     </span>
                     {/* The rule along the page's top. */}
                     <span className="h-px flex-1 border-t" />
-                    {/* The top-right corner, curving into the screen's edge. */}
-                    <span className="bg-sidebar size-4 shrink-0">
-                        <span className="bg-background block size-4 rounded-tr-2xl border-t border-r" />
+                    {/* The top-right corner, curving into the screen's edge, drawn the same way. */}
+                    <span className="relative size-4 shrink-0 bg-[radial-gradient(circle_at_0%_100%,transparent_1rem,var(--sidebar)_calc(1rem+0.5px))]">
+                        <span className="absolute inset-0 rounded-tr-2xl border-t border-r" />
                     </span>
                 </div>
             )}
