@@ -77,6 +77,8 @@ class CheckoutResource extends JsonResource
             /** The `id` of the saved address this checkout currently uses, or `null`. */
             'selected_address_id' => $context['selected_address_id'],
             'ready_to_confirm' => $quote->isReadyToConfirm(),
+            /** `warehouse` (kept at Banij Warehouse as your own stock) or `address` (delivered). */
+            'destination' => $quote->destination?->value,
             /** An order from this cart already waiting for payment. */
             'pending_order' => $context['pending_order'],
             /** Accepted values of `intended_resale_channel` when placing the order. */

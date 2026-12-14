@@ -59,6 +59,20 @@ return [
     ],
 
     'checkout' => [
+        'destination' => [
+            'title' => 'Where should your products go?',
+            'warehouse' => [
+                'label' => 'Store at Banij Warehouse',
+                'hint' => 'Kept for you in My Products, to sell from your website. No delivery charge.',
+            ],
+            'address' => [
+                'label' => 'Deliver to My Address',
+                'hint' => 'Sent to your address. Not added to My Products.',
+            ],
+            'billing_title' => 'Billing address',
+            'billing_hint' => 'For your invoice and the payment. Nothing is sent here.',
+            'saving' => 'Saving your choice…',
+        ],
         'steps' => [
             'label' => 'Checkout progress',
             'address' => 'Address',
@@ -98,6 +112,8 @@ return [
             'online' => 'Continue to payment',
             'wallet' => 'Place order',
             'needs_address' => 'Add the billing and delivery address to place the order.',
+            'needs_destination' => 'Choose where your products go to place the order.',
+            'needs_billing' => 'Add a billing address to place the order.',
         ],
 
         'confirmation' => [
@@ -170,6 +186,8 @@ return [
     ],
 
     'refused' => [
+        'destination_missing' => 'Choose whether to store your products at Banij Warehouse or have them delivered.',
+        'billing_address_missing' => 'Add a billing address before confirming.',
         'unavailable' => 'This product is not available to your account for wholesale.',
         'choose_variation' => 'Choose a variation of this product.',
         'variation_unavailable' => 'That variation is not available.',

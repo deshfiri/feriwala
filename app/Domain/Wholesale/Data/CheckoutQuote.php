@@ -4,6 +4,7 @@ namespace App\Domain\Wholesale\Data;
 
 use App\Domain\Account\Models\UserAddress;
 use App\Domain\Billing\Data\CouponOutcome;
+use App\Domain\Order\Enums\WholesaleDestination;
 use App\Domain\Tax\Data\TaxBreakdown;
 use App\Domain\Tax\Data\TaxCharge;
 use App\Support\Money\Money;
@@ -33,6 +34,7 @@ readonly class CheckoutQuote
         public ?UserAddress $shippingAddress = null,
         public array $lineCharges = [],
         public ?TaxCharge $deliveryTax = null,
+        public ?WholesaleDestination $destination = null,
     ) {}
 
     /**
@@ -77,13 +79,20 @@ readonly class CheckoutQuote
             ], $this->tax->charges),
             'total' => $this->total->toDecimal(),
             'billing' => $this->billingAddress?->toSnapshot(),
-            'shipping' => $this->shippingAddress?->toSnapshot(),
+            'destination' => $this->destination?->value,
+            // Kept at Banij Warehouse, nothing is sent anywhere.
+            'shipping' => $this->destination === WholesaleDestination::Warehouse ? null : $this->shippingAddress?->toSnapshot(),
         ], JSON_THROW_ON_ERROR));
     }
 
+    /**
+     * The order has somewhere to be billed, and, when it is delivered, somewhere
+     * to go. Kept at Banij Warehouse it needs no shipping address.
+     */
     public function hasAddresses(): bool
     {
-        return $this->billingAddress !== null && $this->shippingAddress !== null;
+        return $this->billingAddress !== null
+            && ($this->destination === WholesaleDestination::Warehouse || $this->shippingAddress !== null);
     }
 
     /**
@@ -92,6 +101,6 @@ readonly class CheckoutQuote
      */
     public function isReadyToConfirm(): bool
     {
-        return $this->cart->isReadyForCheckout() && $this->hasAddresses();
+        return $this->cart->isReadyForCheckout() && $this->destination !== null && $this->hasAddresses();
     }
 }

@@ -44,11 +44,14 @@ use App\Domain\Inventory\ReservationWindows;
 use App\Domain\Inventory\StockEnforcement;
 use App\Domain\Inventory\StockLedger;
 use App\Domain\Inventory\StockReservations;
+use App\Domain\Order\Actions\AdvanceOrderStep;
 use App\Domain\Order\Actions\ExpireUnpaidOrders;
 use App\Domain\Order\Actions\PlaceWholesaleOrder;
 use App\Domain\Order\Enums\IntendedResaleChannel;
+use App\Domain\Order\Enums\OrderStage;
 use App\Domain\Order\Enums\OrderStatus;
 use App\Domain\Order\Enums\OrderStatusChangeSource;
+use App\Domain\Order\Enums\WholesaleDestination;
 use App\Domain\Order\Models\Order;
 use App\Domain\Package\Enums\PackageFeature;
 use App\Domain\Package\Enums\UserPackageStatus;
@@ -1194,6 +1197,12 @@ function wholesaleOrderWalletFunded(string $platform, string $withdrawable): Wal
 /**
  * Confirm Karim's checkout to be paid from the wallet, and place the order.
  */
+/** Store at Banij Warehouse rather than deliver, as the Partner chooses at checkout. */
+function wholesaleOrderStoreAtWarehouse(): void
+{
+    Cart::query()->where('business_account_id', test()->karim->id)->update(['destination' => WholesaleDestination::Warehouse->value]);
+}
+
 function wholesaleOrderPlaceFromWallet(): TestResponse
 {
     app(ConfirmCheckout::class)->handle(test()->karim->owner, test()->karim, 'wallet', wholesaleOrderFingerprint());
@@ -1380,6 +1389,89 @@ describe('paying from the wallet', function () {
     });
 });
 
+describe('store at Banij Warehouse or deliver to my address (D34, amended 2026-12-14)', function () {
+    it('delivers unless the Partner chooses to store, and prices the checkout for the choice', function () {
+        $this->get(route('wholesale.checkout.show'))
+            ->assertInertia(fn (Assert $page) => $page
+                ->where('checkout.destination', 'address')
+                ->where('checkout.destinations.0.value', 'warehouse')
+                ->where('checkout.destinations.1.value', 'address'));
+
+        $delivered = $this->get(route('wholesale.checkout.show'))->viewData('page')['props']['checkout'];
+
+        $this->put(route('wholesale.checkout.destination.update'), ['destination' => 'warehouse'])->assertSessionHasNoErrors();
+
+        $this->get(route('wholesale.checkout.show'))
+            ->assertInertia(fn (Assert $page) => $page
+                ->where('checkout.destination', 'warehouse')
+                ->where('checkout.delivery.amount', '0.00')
+                ->where('checkout.ready_to_confirm', true));
+
+        // A summary confirmed for delivery no longer stands once storing is chosen.
+        expect($delivered['fingerprint'])->not->toBe(wholesaleOrderFingerprint());
+
+        $this->put(route('wholesale.checkout.destination.update'), ['destination' => 'somewhere'])
+            ->assertSessionHasErrors('destination');
+    });
+
+    it('keeps a stored purchase at Banij Warehouse: no delivery charge or shipping address, the Partner\'s own stock, Stored', function () {
+        wholesaleOrderStoreAtWarehouse();
+        wholesaleOrderWalletFunded('0.00', '21000.00');
+        wholesaleOrderPlaceFromWallet()->assertSessionHasNoErrors();
+
+        $order = Order::query()->where('business_account_id', $this->karim->id)->sole();
+        $row = PartnerStockItem::query()->where('business_account_id', $this->karim->id)->where('product_id', $this->kettle->id)->sole();
+
+        expect($order->wholesale_destination)->toBe(WholesaleDestination::Warehouse)
+            ->and($order->status)->toBe(OrderStatus::Stored)
+            ->and($order->stage)->toBe(OrderStage::Stored)
+            ->and($order->delivery->toDecimal())->toBe('0.00')
+            ->and($order->shipping_address)->toBeNull()
+            ->and($order->billing_address)->not->toBeNull()
+            ->and($row->available)->toBe(10)
+            // Banij's own count: sold to the Partner, still on its shelves as theirs.
+            ->and($this->stock->refresh()->processing)->toBe(0)
+            ->and($this->stock->sold)->toBe(10)
+            ->and($this->stock->available)->toBe(40);
+
+        // Nothing to process or ship: no step is offered for it.
+        expect(AdvanceOrderStep::nextFor($order))->toBeNull();
+
+        // The choice is the order's for good.
+        expect(fn () => DB::table('orders')->where('id', $order->id)->update(['wholesale_destination' => 'address']))
+            ->toThrow(QueryException::class);
+    });
+
+    it('delivers a purchase as an ordinary one: nothing in the Partner\'s own stock', function () {
+        wholesaleOrderWalletFunded('0.00', '21000.00');
+        wholesaleOrderPlaceFromWallet()->assertSessionHasNoErrors();
+
+        $order = Order::query()->where('business_account_id', $this->karim->id)->sole();
+
+        expect($order->wholesale_destination)->toBe(WholesaleDestination::Address)
+            ->and($order->status)->toBe(OrderStatus::Paid)
+            ->and($order->shipping_address)->not->toBeNull()
+            ->and(PartnerStockItem::query()->where('business_account_id', $this->karim->id)->exists())->toBeFalse()
+            ->and($this->stock->refresh()->processing)->toBe(10);
+    });
+
+    it('cancels a stored purchase while its units are unused, giving them back to sale', function () {
+        wholesaleOrderStoreAtWarehouse();
+        $wallet = wholesaleOrderWalletFunded('0.00', '21000.00');
+        wholesaleOrderPlaceFromWallet()->assertSessionHasNoErrors();
+        $order = Order::query()->where('business_account_id', $this->karim->id)->sole();
+
+        $this->post(route('wholesale.orders.cancellation.store', $order->public_id), ['reason' => 'Changed my plans.'])
+            ->assertSessionHasNoErrors();
+
+        expect($order->refresh()->status)->toBe(OrderStatus::Refunded)
+            ->and($wallet->refresh()->total->toDecimal())->toBe('21000.00')
+            ->and(PartnerStockItem::query()->where('business_account_id', $this->karim->id)->sole()->available)->toBe(0)
+            ->and($this->stock->refresh()->available)->toBe(50)
+            ->and($this->stock->sold)->toBe(0);
+    });
+});
+
 describe('the business cancelling a paid order before processing (D34, amended 2026-12-13)', function () {
     it('gives the wallet back what it paid, as it was paid, and the statement shows it', function () {
         $wallet = wholesaleOrderWalletFunded('5000.00', '16000.00');
@@ -1419,6 +1511,7 @@ describe('the business cancelling a paid order before processing (D34, amended 2
         // Two kettles the Partner already owned before this purchase.
         app(PartnerStock::class)->receive($this->karim, $this->kettle->id, null, 2, new MovementContext(reason: 'Earlier stock', idempotencyKey: 'earlier-kettles'));
 
+        wholesaleOrderStoreAtWarehouse();
         wholesaleOrderWalletFunded('0.00', '21000.00');
         wholesaleOrderPlaceFromWallet()->assertSessionHasNoErrors();
         $order = Order::query()->where('business_account_id', $this->karim->id)->sole();
@@ -1442,6 +1535,7 @@ describe('the business cancelling a paid order before processing (D34, amended 2
     });
 
     it('refuses to cancel once some of the units are held for an order on the Partner\'s website, and changes nothing', function () {
+        wholesaleOrderStoreAtWarehouse();
         $wallet = wholesaleOrderWalletFunded('0.00', '21000.00');
         wholesaleOrderPlaceFromWallet()->assertSessionHasNoErrors();
         $order = Order::query()->where('business_account_id', $this->karim->id)->sole();
@@ -1453,15 +1547,16 @@ describe('the business cancelling a paid order before processing (D34, amended 2
 
         $row = PartnerStockItem::query()->where('business_account_id', $this->karim->id)->where('product_id', $this->kettle->id)->sole();
 
-        expect($order->refresh()->status)->toBe(OrderStatus::Paid)
+        expect($order->refresh()->status)->toBe(OrderStatus::Stored)
             ->and($order->payment->status)->toBe(PaymentStatus::Paid)
             ->and($wallet->refresh()->total->toDecimal())->toBe('1000.00')
             ->and($row->available)->toBe(9)
             ->and($row->reserved)->toBe(1)
-            ->and($this->stock->refresh()->processing)->toBe(10);
+            ->and($this->stock->refresh()->sold)->toBe(10);
     });
 
     it('lists, without changing anything, a cancelled purchase whose units were never taken back', function () {
+        wholesaleOrderStoreAtWarehouse();
         wholesaleOrderWalletFunded('0.00', '21000.00');
         wholesaleOrderPlaceFromWallet()->assertSessionHasNoErrors();
         $order = Order::query()->where('business_account_id', $this->karim->id)->sole();
@@ -1478,6 +1573,7 @@ describe('the business cancelling a paid order before processing (D34, amended 2
     });
 
     it('takes back, with --apply, a cancelled purchase whose units are all unused, once', function () {
+        wholesaleOrderStoreAtWarehouse();
         wholesaleOrderWalletFunded('0.00', '21000.00');
         wholesaleOrderPlaceFromWallet()->assertSessionHasNoErrors();
         $order = Order::query()->where('business_account_id', $this->karim->id)->sole();
@@ -1498,6 +1594,7 @@ describe('the business cancelling a paid order before processing (D34, amended 2
     });
 
     it('leaves, with --apply, a cancelled purchase whose units are partly used, and says so', function () {
+        wholesaleOrderStoreAtWarehouse();
         wholesaleOrderWalletFunded('0.00', '21000.00');
         wholesaleOrderPlaceFromWallet()->assertSessionHasNoErrors();
         $order = Order::query()->where('business_account_id', $this->karim->id)->sole();

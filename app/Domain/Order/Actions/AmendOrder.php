@@ -1053,6 +1053,8 @@ class AmendOrder
             $profit = [
                 'net_selling' => $totals['selling']->jsonSerialize(),
                 'product_base_price' => $totals['cost']?->jsonSerialize(),
+                // The Partner's own units: already paid for, reported, never charged (formula 4).
+                'prepaid_cost' => $totals['prepaid_cost']->jsonSerialize(),
                 'delivery_charge' => $totals['delivery']->jsonSerialize(),
                 // The COD fee of the customer's payment on a cash-on-delivery order (D40).
                 'cod_charge' => $totals['cod_charge']->jsonSerialize(),

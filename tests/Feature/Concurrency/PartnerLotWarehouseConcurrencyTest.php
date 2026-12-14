@@ -8,6 +8,7 @@ use App\Domain\Inventory\PartnerLotWarehouseScope;
 use App\Domain\Inventory\StockReservations;
 use App\Domain\Order\Enums\AllocationSourceType;
 use App\Domain\Order\Enums\AllocationStatus;
+use App\Domain\Order\Enums\WholesaleDestination;
 use App\Domain\Order\Models\Order;
 use App\Domain\Order\Models\OrderItemAllocation;
 use App\Support\Money\Currency;
@@ -88,7 +89,7 @@ afterEach(function () {
  */
 function partnerLotRaceBuy(Warehouse $warehouse, int $units): object
 {
-    $order = Order::factory()->create(['business_account_id' => test()->account->id, 'paid_at' => now()]);
+    $order = Order::factory()->create(['business_account_id' => test()->account->id, 'wholesale_destination' => WholesaleDestination::Warehouse, 'paid_at' => now()]);
     $unit = Money::fromDecimal('1500.00', Currency::BDT);
     $line = $order->items()->create([
         'line_number' => 1, 'product_id' => test()->product->id, 'sku' => test()->product->sku,

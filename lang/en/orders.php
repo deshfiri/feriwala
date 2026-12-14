@@ -1,6 +1,10 @@
 <?php
 
 return [
+    'stock_source' => [
+        'my_products' => 'From My Products',
+        'banij' => 'From Banij stock',
+    ],
     // Stopping an order by hand, and letting it go on from the same step (D50).
     'hold' => [
         'reason_required' => 'Say why the order is being held.',
@@ -380,6 +384,7 @@ return [
     ],
 
     'notes' => [
+        'stored' => 'Paid and kept at Banij Warehouse as your own stock. Find it in My Products.',
         'placed' => 'Order placed. Waiting for your payment.',
         'placed_on_website' => 'Order placed on the website. Waiting for the customer\'s payment.',
         'paid' => 'Payment received. The stock for your order is set aside.',
@@ -864,6 +869,7 @@ return [
         ],
         // The status tabs across the top of the list: groupings of statuses, not statuses.
         'tabs' => [
+            'stored' => 'Stored at Banij Warehouse',
             'label' => 'Order status',
             'all' => 'All orders',
             'pending' => 'Pending',

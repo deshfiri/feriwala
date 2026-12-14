@@ -98,7 +98,9 @@ class AdvanceOrderStep
      */
     public static function nextFor(Order $order): ?OrderStepAction
     {
-        if ($order->source === OrderSource::Website) {
+        // A purchase kept at Banij Warehouse is never processed or shipped: it is
+        // the Partner's own stock, Stored (D34, amended 2026-12-14).
+        if ($order->source === OrderSource::Website || $order->wholesale_destination?->storesStock() === true) {
             return null;
         }
 

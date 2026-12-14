@@ -69,8 +69,17 @@ use InvalidArgumentException;
  */
 class StorefrontProfitCalculator
 {
-    /** The formula a profit not yet credited is worked out under. */
-    public const CURRENT_FORMULA = 3;
+    /**
+     * The formula a profit not yet credited is worked out under.
+     *
+     * Formula 4 (2026-12-14, Project Owner: "When fulfilling orders from that
+     * partner's owned inventory, Banij charges only the applicable service
+     * charges, never the product purchase cost again"): the Partner's own
+     * units were paid for when they bought them, so their cost is reported
+     * (`prepaid_cost`) and never taken from the sale. A profit already credited
+     * keeps the formula it was credited under.
+     */
+    public const CURRENT_FORMULA = 4;
 
     public function __construct(
         protected PartnerStockCostLots $lots,
@@ -139,7 +148,7 @@ class StorefrontProfitCalculator
      *                                                                                                                                                                                                actually collected. Banij's cost, delivery and fees are never reduced by it.
      * @param  int|null  $formula  null: the version this order's profit is worked out under
      * @param  Money|null  $codAdjustment  null: the order's own recorded adjustment, if any
-     * @return array{selling: Money, goods: Money, delivery: Money, tax: Money, fees: Money, collection: Money, cod_charge: Money, cod_charge_percent: string, cod_adjustment: Money, gateway_fee: Money, gateway_fee_percent: string|null, gateway_fee_payer: string|null, customer_gateway_fee: Money, cost: Money|null, profit: Money|null, banij_receivable: Money|null, formula: int, payment_method: string}
+     * @return array{selling: Money, goods: Money, delivery: Money, tax: Money, fees: Money, collection: Money, cod_charge: Money, cod_charge_percent: string, cod_adjustment: Money, gateway_fee: Money, gateway_fee_percent: string|null, gateway_fee_payer: string|null, customer_gateway_fee: Money, cost: Money|null, prepaid_cost: Money, profit: Money|null, banij_receivable: Money|null, formula: int, payment_method: string}
      */
     public function totals(Order $order, array $lines, ?int $formula = null, ?Money $codAdjustment = null): array
     {
@@ -149,6 +158,7 @@ class StorefrontProfitCalculator
         $goods = Money::zero($currency);
         $tax = Money::zero($currency);
         $cost = Money::zero($currency);
+        $prepaid = Money::zero($currency);
         $proven = true;
         $kept = 0;
 
@@ -157,6 +167,16 @@ class StorefrontProfitCalculator
             $goods = $goods->plus($line['selling']);
             $tax = $tax->plus($this->lots->share($line['item']->tax->plus($line['item']->tax_included), $line['quantity'], 0, $lineKept));
             $kept += $lineKept;
+
+            // The Partner's own units (formula 4): already paid for, so their cost
+            // is reported and never charged again, and an unknown one holds nothing up.
+            if ($formula >= 4 && $line['item']->stockReservation?->isPartnerSourced() === true) {
+                if ($line['cost'] !== null) {
+                    $prepaid = $prepaid->plus($line['cost']);
+                }
+
+                continue;
+            }
 
             if ($line['cost'] === null) {
                 $proven = false;
@@ -234,6 +254,9 @@ class StorefrontProfitCalculator
             'gateway_fee_payer' => $cod ? null : $order->payment_fee_payer,
             'customer_gateway_fee' => $customerFee,
             'cost' => $proven ? $cost : null,
+            // What the Partner already paid for its own units sold here: for profit
+            // and loss only, never in `profit` or `banij_receivable` (formula 4).
+            'prepaid_cost' => $prepaid,
             'cod_adjustment' => $adjustment,
             'profit' => $proven ? $selling->minus($delivery)->minus($cost)->minus($tax)->minus($fees)->minus($codCharge)->minus($gatewayFee)->minus($adjustment) : null,
             'banij_receivable' => $proven ? $cost->plus($delivery)->plus($fees)->plus($codCharge)->plus($gatewayFee) : null,

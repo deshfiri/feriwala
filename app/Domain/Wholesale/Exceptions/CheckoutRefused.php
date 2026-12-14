@@ -27,6 +27,16 @@ class CheckoutRefused extends RuntimeException
         return new self(__('wholesale.refused.cart_not_ready'), 'cart');
     }
 
+    public static function destinationMissing(): self
+    {
+        return new self(__('wholesale.refused.destination_missing'), 'destination');
+    }
+
+    public static function billingAddressMissing(): self
+    {
+        return new self(__('wholesale.refused.billing_address_missing'), 'addresses');
+    }
+
     public static function addressesMissing(): self
     {
         return new self(__('wholesale.refused.addresses_missing'), 'addresses');

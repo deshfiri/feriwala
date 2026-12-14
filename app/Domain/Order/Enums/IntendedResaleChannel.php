@@ -19,7 +19,7 @@ enum IntendedResaleChannel: string
     case Other = 'other';
 
     /**
-     * @return array<int, string>
+     * @return list<string>
      */
     public static function values(): array
     {

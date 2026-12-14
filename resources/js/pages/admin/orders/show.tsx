@@ -139,6 +139,8 @@ export type AdminOrderDetail = {
         image?: string | null;
         sku: string;
         variant: string | null;
+        /** A website order's line: from the Partner's own stock or Banij's. */
+        stock_source?: 'my_products' | 'banij' | null;
         quantity: number;
         unit_price: Money;
         total: Money;
@@ -547,6 +549,16 @@ export default function AdminOrder({
                                                     ? ` · ${line.variant}`
                                                     : ''}
                                             </p>
+                                            {line.stock_source && (
+                                                <p
+                                                    className="text-muted-foreground text-xs"
+                                                    data-test="line-stock-source"
+                                                >
+                                                    {t(
+                                                        `orders.stock_source.${line.stock_source}`,
+                                                    )}
+                                                </p>
+                                            )}
                                             <p className="text-muted-foreground text-xs tabular-nums">
                                                 {t(
                                                     'orders.lines.quantity_each',

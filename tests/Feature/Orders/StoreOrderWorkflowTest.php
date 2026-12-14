@@ -6,10 +6,12 @@ use App\Domain\Billing\Enums\FeeType;
 use App\Domain\Billing\Enums\PaymentStatus;
 use App\Domain\Inventory\Enums\StockReservationStatus;
 use App\Domain\Inventory\Models\PartnerStockItem;
+use App\Domain\Inventory\Models\StockReservation;
 use App\Domain\Inventory\Models\Warehouse;
 use App\Domain\Order\Actions\AdvanceOrderCourierStatus;
 use App\Domain\Order\Actions\AdvanceOrderDeliveryStatus;
 use App\Domain\Order\Actions\AdvanceStoreOrder;
+use App\Domain\Order\Actions\AllocateOrderLineSource;
 use App\Domain\Order\Actions\CancelStoreOrder;
 use App\Domain\Order\Actions\ConfirmCodOrder;
 use App\Domain\Order\Actions\ConfirmOrderPayment;
@@ -25,6 +27,7 @@ use App\Domain\Order\Data\ReturnedLine;
 use App\Domain\Order\Data\ReturnSubmission;
 use App\Domain\Order\Data\WebsiteOrderSubmission;
 use App\Domain\Order\DispatchGate;
+use App\Domain\Order\Enums\AllocationSourceType;
 use App\Domain\Order\Enums\OrderCourierStatus;
 use App\Domain\Order\Enums\OrderDeliveryStatus;
 use App\Domain\Order\Enums\OrderFulfillmentStatus;
@@ -34,6 +37,7 @@ use App\Domain\Order\Enums\OrderStatusChangeSource;
 use App\Domain\Order\Enums\ReturnDisposition;
 use App\Domain\Order\Enums\ReturnReason;
 use App\Domain\Order\Enums\StoreOrderAction;
+use App\Domain\Order\Exceptions\AllocationRefused;
 use App\Domain\Order\Exceptions\StoreOrderRefused;
 use App\Domain\Order\Models\Order;
 use App\Domain\Order\Models\OrderHoldReservation;
@@ -57,6 +61,7 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Str;
 use Illuminate\Testing\TestResponse;
+use Inertia\Testing\AssertableInertia as Assert;
 
 /**
  * The Store Order workflow (D34): one named action per step, in one fixed order;
@@ -395,6 +400,11 @@ describe('taking a cancellation back', function () {
             ->and(storeOrderBuckets())->toMatchArray(['available' => 18, 'reserved' => 2])
             ->and(OrderHoldReservation::query()->where('purpose', OrderHoldReservation::REINSTATED)->count())->toBe(1);
 
+        // Back past confirmation, it is held until dispatch, not on a new order's
+        // short window that would lapse before it ships (2026-12-14).
+        $held = StockReservation::query()->findOrFail(OrderHoldReservation::query()->where('purpose', OrderHoldReservation::REINSTATED)->value('stock_reservation_id'));
+        expect($held->expires_at->greaterThan(now()->addYear()))->toBeTrue();
+
         // And it goes on as before: packed and dispatched from the stock set aside again.
         storeOrderAdvance($order, [StoreOrderAction::MarkPacked, StoreOrderAction::Dispatch]);
 
@@ -433,6 +443,27 @@ describe('taking a cancellation back', function () {
             'cancel' => null,
             'reinstate' => route('admin.orders.reinstate', $order->public_id),
         ]);
+    });
+});
+
+describe('where each line\'s stock comes from (2026-12-14)', function () {
+    it('shows the Partner and staff that a line is filled from My Products', function () {
+        $order = storeOrderPlace(codeNeeded: false);
+
+        $this->actingAs($this->account->owner)->get(route('store-orders.show', $order->public_id))
+            ->assertInertia(fn (Assert $page) => $page->where('order.items.0.stock_source', 'my_products'));
+
+        $this->actingAs($this->staff)->get(route('admin.orders.show', $order->public_id))
+            ->assertInertia(fn (Assert $page) => $page->where('order.lines.0.stock_source', 'my_products'));
+    });
+
+    it('refuses to allocate another source to a website order line that already holds its stock', function () {
+        $order = storeOrderPlace(codeNeeded: false);
+
+        expect(fn () => app(AllocateOrderLineSource::class)->handle($order->items()->sole(), AllocationSourceType::Warehouse, 'any', $this->staff, 'Trying a second source.'))
+            ->toThrow(AllocationRefused::class, 'already has its stock set aside');
+
+        expect(storeOrderBuckets())->toMatchArray(['reserved' => 2]);
     });
 });
 

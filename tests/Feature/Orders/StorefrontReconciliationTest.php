@@ -30,6 +30,7 @@ use App\Domain\Order\Data\StorefrontReconciliationOptions;
 use App\Domain\Order\Data\WebsiteOrderSubmission;
 use App\Domain\Order\Enums\OrderDeliveryStatus;
 use App\Domain\Order\Enums\OrderStatusChangeSource;
+use App\Domain\Order\Enums\WholesaleDestination;
 use App\Domain\Order\Models\Order;
 use App\Domain\Order\Models\PartnerStorefrontProfit;
 use App\Domain\Order\Queries\StorefrontProfitCalculator;
@@ -117,7 +118,7 @@ function reconcilePartner(AccountType $type, string $price = '2600.00'): array
 
 function reconcilePurchase(BusinessAccount $account, int $quantity, string $unit, string $paidAt = '2026-10-01'): void
 {
-    $order = Order::factory()->create(['business_account_id' => $account->id, 'paid_at' => CarbonImmutable::parse($paidAt)]);
+    $order = Order::factory()->create(['business_account_id' => $account->id, 'wholesale_destination' => WholesaleDestination::Warehouse, 'paid_at' => CarbonImmutable::parse($paidAt)]);
     $price = Money::fromDecimal($unit, Currency::BDT);
     $order->items()->create([
         'line_number' => 1, 'product_id' => test()->product->id, 'sku' => test()->product->sku, 'product_name' => 'x',
@@ -294,7 +295,7 @@ describe('historical Partner profit', function () {
             ->and(reconcileCredited($account))->toBe('0.00');
     });
 
-    it('credits a Conditional order from proven purchase lots', function () {
+    it('credits a Conditional order from its own stock with no purchase cost charged again, its lots still proven', function () {
         [$account, $website] = reconcilePartner(AccountType::Conditional, '2200.00');
         reconcilePurchase($account, 3, '1500.00');
         $order = reconcilePlace($website, 2, '2200.00');
@@ -303,21 +304,29 @@ describe('historical Partner profit', function () {
 
         reconcileRun();
 
-        expect(reconcileCredited($account))->toBe('1356.00');
+        // The two units' ৳3,000 from their lots was paid when bought: reported,
+        // not charged. ৳4,400 less the 1% COD charge (৳44).
+        expect(PartnerStorefrontProfit::query()->where('order_id', $order->id)->sole()->breakdown['prepaid_cost'])->toBe('3000.00')
+            ->and(reconcileCredited($account))->toBe('4356.00');
     });
 
     it('sends a sale with no order-time wholesale value to review, never today\'s catalogue price', function () {
-        [$account, $website] = reconcilePartner(AccountType::Conditional, '2200.00');
-        reconcilePurchase($account, 1, '1000.00', '2026-10-01');
-        reconcilePurchase($account, 1, '1200.00', '2026-10-02');
-        $order = reconcilePlace($website, 1, '2200.00');
-        concurrencyTestForgetCostLotsOf($order);
+        // A central-stock sale, whose wholesale price is charged (a Partner's own
+        // units are not, formula 4), from before the price was frozen on the
+        // line, whose Product has since been force-deleted: nothing proves what
+        // the units cost. Set past the guards on purpose — only a test may do this.
+        [$account, $website] = reconcilePartner(AccountType::NonConditional);
+        $order = reconcilePlace($website, 1, '2600.00');
         reconcileDeliveredAgo($order);
         reconcileConfirmCod($order);
+        DB::statement('ALTER TABLE order_items DISABLE TRIGGER USER');
+        DB::table('order_items')->where('order_id', $order->id)->update(['calculated_wholesale_unit_price' => null, 'product_id' => null]);
+        DB::statement('ALTER TABLE order_items ENABLE TRIGGER USER');
 
         $result = reconcileRun();
 
         expect(reconcileRow($result, $order)['classification'])->toBe('cost_basis_review_required')
+            ->and(PartnerStorefrontProfit::query()->where('order_id', $order->id)->sole()->profit_amount)->toBeNull()
             ->and(reconcileCredited($account))->toBe('0.00');
     });
 
@@ -362,9 +371,13 @@ describe('historical Partner profit', function () {
     });
 
     it('sends a negative profit to review', function () {
-        [$account, $website] = reconcilePartner(AccountType::Conditional, '1400.00');
-        reconcilePurchase($account, 1, '1600.00');
-        $order = reconcilePlace($website, 1, '1400.00');
+        // Banij's central stock, whose wholesale price is still charged (a
+        // Partner's own units are not): sold at ৳2,600, the wholesale price raised
+        // to ৳2,700 before the profit is paid — ৳2,600 − ৳2,700 − the ৳26 COD
+        // charge is below zero.
+        [$account, $website] = reconcilePartner(AccountType::NonConditional);
+        $order = reconcilePlace($website, 1, '2600.00');
+        $this->product->refresh()->forceFill(['wholesale_price' => Money::fromDecimal('2700.00', Currency::BDT)])->save();
         reconcileDeliveredAgo($order);
         reconcileConfirmCod($order);
 
@@ -755,13 +768,4 @@ function reconcileReturn(Order $order, int $quantity): void
         'public_id' => (string) Str::ulid(), 'order_return_id' => $id, 'order_item_id' => $item->id, 'quantity' => $quantity,
         'approved_quantity' => $quantity, 'received_quantity' => $quantity, 'created_at' => now(), 'updated_at' => now(),
     ]);
-}
-
-/** As if the sale was placed before cost lots existed: its hold took no lot. */
-function concurrencyTestForgetCostLotsOf(Order $order): void
-{
-    $reservation = $order->items->first()->stock_reservation_id;
-    DB::statement('ALTER TABLE partner_stock_lot_movements DISABLE TRIGGER partner_stock_lot_movements_no_delete');
-    DB::table('partner_stock_lot_movements')->where('stock_reservation_id', $reservation)->delete();
-    DB::statement('ALTER TABLE partner_stock_lot_movements ENABLE TRIGGER partner_stock_lot_movements_no_delete');
 }

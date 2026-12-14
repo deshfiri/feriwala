@@ -24,6 +24,7 @@ use App\Domain\Order\Enums\OrderStatusChangeSource;
 use App\Domain\Order\Enums\RevisionAdjustmentKind;
 use App\Domain\Order\Enums\RevisionLineChange;
 use App\Domain\Order\Enums\RevisionPaymentConsequence;
+use App\Domain\Order\Enums\WholesaleDestination;
 use App\Domain\Order\Exceptions\OrderRevisionRefused;
 use App\Domain\Order\Models\Order;
 use App\Domain\Order\Models\OrderItem;
@@ -242,10 +243,10 @@ describe('lines and stock', function () {
 });
 
 describe('the Partner\'s own stock and profit', function () {
-    it('releases a Conditional Partner\'s hold and takes the new quantity from their lots, oldest first', function () {
+    it('releases a Conditional Partner\'s hold and takes the new quantity from their lots, oldest first, charging no purchase cost again', function () {
         $this->account->forceFill(['account_type' => AccountType::Conditional])->save();
         foreach ([[1, '1000.00', '2026-10-01'], [4, '1200.00', '2026-10-05']] as [$quantity, $unit, $paidAt]) {
-            $purchase = Order::factory()->create(['business_account_id' => $this->account->id, 'paid_at' => CarbonImmutable::parse($paidAt)]);
+            $purchase = Order::factory()->create(['business_account_id' => $this->account->id, 'wholesale_destination' => WholesaleDestination::Warehouse, 'paid_at' => CarbonImmutable::parse($paidAt)]);
             $price = Money::fromDecimal($unit, Currency::BDT);
             $purchase->items()->create([
                 'line_number' => 1, 'product_id' => $this->product->id, 'sku' => $this->product->sku, 'product_name' => 'x', 'quantity' => $quantity,
@@ -264,11 +265,12 @@ describe('the Partner\'s own stock and profit', function () {
             ->and($line->stockReservation->isPartnerSourced())->toBeTrue()
             ->and($line->stockReservation->status)->toBe(StockReservationStatus::Active)
             ->and($line->platform_retained_amount)->toBeNull()
-            // 1 × ৳1,000 + 2 × ৳1,200: the oldest lot first.
-            ->and($preview['profit']['product_base_price']['amount'])->toBe('3400.00')
-            // Less the 1% COD charge on the ৳7,800 the customer pays.
+            // 1 × ৳1,000 + 2 × ৳1,200: the oldest lot first, already paid for (formula 4).
+            ->and($preview['profit']['prepaid_cost']['amount'])->toBe('3400.00')
+            ->and($preview['profit']['product_base_price']['amount'])->toBe('0.00')
+            // Only the 1% COD charge on the ৳7,800 the customer pays comes off.
             ->and($preview['profit']['cod_charge']['amount'])->toBe('78.00')
-            ->and($preview['profit']['partner_profit']['amount'])->toBe('4322.00');
+            ->and($preview['profit']['partner_profit']['amount'])->toBe('7722.00');
     });
 
     it('settles the Partner\'s profit on the amended lines', function () {
