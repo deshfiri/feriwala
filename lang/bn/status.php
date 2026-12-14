@@ -571,6 +571,36 @@ return [
         'quarantine' => 'যাচাইয়ের জন্য আলাদা রাখা',
     ],
 
+    'learning_video' => [
+
+        'draft' => 'খসড়া',
+
+        'scheduled' => 'নির্ধারিত',
+
+        'published' => 'প্রকাশিত',
+
+        'unpublished' => 'অপ্রকাশিত',
+
+        'archived' => 'আর্কাইভ করা',
+
+    ],
+
+    'learning_source' => [
+
+        'youtube' => 'ইউটিউব',
+
+        'vimeo' => 'ভিমিও',
+
+        'bunny' => 'বানি স্ট্রিম',
+
+        'cloudflare_stream' => 'ক্লাউডফ্লেয়ার স্ট্রিম',
+
+        'r2' => 'ক্লাউডফ্লেয়ার R2',
+
+        'url' => 'বাইরের ভিডিও লিংক (MP4 বা HLS)',
+
+    ],
+
     'return_initiator' => [
         'partner' => 'পার্টনার',
         'staff' => 'কর্মী',

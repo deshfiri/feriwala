@@ -248,11 +248,13 @@ enum PlatformRole: string
 
                 Module::ProductSupplier->value => [Action::View, Action::Create, Action::Edit],
                 Module::ContentLibrary->value => [Action::View, Action::Create, Action::Edit, Action::Delete],
+                Module::LearningCenter->value => [Action::View, Action::Create, Action::Edit, Action::Publish, Action::Delete],
                 Module::Support->value => [Action::View, Action::Create, Action::Edit, Action::Assign, Action::ManageSettings],
             ],
 
             self::ContentManager => [
                 Module::ContentLibrary->value => [Action::View, Action::Create, Action::Edit, Action::Delete],
+                Module::LearningCenter->value => [Action::View, Action::Create, Action::Edit, Action::Publish, Action::Delete],
                 Module::Catalog->value => [Action::View],
                 Module::Cms->value => [...$manage, Action::Publish, Action::Unpublish, Action::Archive],
                 Module::Seo->value => [Action::View, Action::Edit],

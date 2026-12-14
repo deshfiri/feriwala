@@ -587,6 +587,36 @@ return [
         'quarantine' => 'Held for inspection',
     ],
 
+    'learning_video' => [
+
+        'draft' => 'Draft',
+
+        'scheduled' => 'Scheduled',
+
+        'published' => 'Published',
+
+        'unpublished' => 'Unpublished',
+
+        'archived' => 'Archived',
+
+    ],
+
+    'learning_source' => [
+
+        'youtube' => 'YouTube',
+
+        'vimeo' => 'Vimeo',
+
+        'bunny' => 'Bunny Stream',
+
+        'cloudflare_stream' => 'Cloudflare Stream',
+
+        'r2' => 'Cloudflare R2',
+
+        'url' => 'External video link (MP4 or HLS)',
+
+    ],
+
     'return_initiator' => [
         'partner' => 'Partner',
         'staff' => 'Staff',

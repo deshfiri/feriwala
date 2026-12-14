@@ -34,6 +34,9 @@ export type NavItem = {
      * dead end for anyone driving the sidebar from the keyboard.
      */
     items?: NavItem[];
+
+    /** Pinned to the foot of the sidebar instead of sitting in its list. */
+    footer?: boolean;
 };
 
 /**

@@ -54,6 +54,7 @@ class EnsureBusinessAccountIsActivated
         'staff.invitation.', // joining someone else's account needs no account
         'locale.',
         'notifications.',   // the header bell's read state
+        'learning.',        // the Learning Center: every Partner may learn, activated or not
         'logout',
         'password.',
 

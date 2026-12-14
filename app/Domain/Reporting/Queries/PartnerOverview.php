@@ -14,9 +14,10 @@ use Illuminate\Support\Facades\DB;
  * scoped to this one business by {@see DashboardFilters::forAccount()} and
  * linked to the partner's own screens, never the admin's.
  *
- * What a member sees follows what they may open elsewhere: sales, orders,
- * customers and websites need `order:view`; support needs `support:manage`;
- * the wallet is everyone's in the business, as on the wallet page.
+ * What a member sees follows what they may open elsewhere: sales and orders
+ * need `order:view`; the wallet is everyone's in the business, as on the
+ * wallet page. The area-by-area panels were taken off the partner dashboard
+ * (decided 2026-12-15: "remove these from dashboard partner panel").
  */
 class PartnerOverview
 {
@@ -48,35 +49,6 @@ class PartnerOverview
         return $viewsOrders
             ? ['trend' => $this->orders->trend($filters), 'stages' => $this->orders->stages($filters)]
             : [];
-    }
-
-    /**
-     * Each area this member may open, linked to their own screens.
-     *
-     * @return array<string, mixed>
-     */
-    public function panels(DashboardFilters $filters, bool $viewsOrders, bool $managesSupport, callable $safely): array
-    {
-        $out = [];
-
-        if ($viewsOrders) {
-            $out['sources'] = $safely(fn () => [...$this->orders->bySource($filters), 'href' => route('orders.index')]);
-            $out['websites'] = $safely(fn () => [...$this->panels->websites($filters), 'href' => route('websites.index')]);
-            $out['customers'] = $safely(fn () => [...$this->panels->customers($filters), 'href' => route('customers.index')]);
-        }
-
-        $out['wallets'] = $safely(function () use ($filters) {
-            $wallet = $this->panels->wallets($filters);
-            unset($wallet['ledger_check']);
-
-            return [...$wallet, 'href' => route('wallet.show')];
-        });
-
-        if ($managesSupport) {
-            $out['support'] = $safely(fn () => [...$this->panels->support($filters), 'href' => route('support.index')]);
-        }
-
-        return $out;
     }
 
     /**
