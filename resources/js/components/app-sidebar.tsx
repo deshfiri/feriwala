@@ -5,6 +5,7 @@ import { NavMain } from '@/components/nav-main';
 import {
     Sidebar,
     SidebarContent,
+    SidebarFooter,
     SidebarHeader,
     SidebarMenu,
     SidebarMenuButton,
@@ -25,10 +26,12 @@ import { dashboard } from '@/routes';
  * the two read as one frame around the page. The account being worked in is
  * pinned beneath it and does not scroll away; only the navigation does, in its
  * own scroll area, so a long administration section never pushes the
- * account's name out of sight.
+ * account's name out of sight. In the Partner panel, the Learning Center and
+ * Settings are pinned to the foot (decided 2026-12-15), below that scroll
+ * area, so they are always in the same place.
  */
 export function AppSidebar() {
-    const { sidebarGroups } = useNavigation();
+    const { sidebarGroups, sidebarFooter } = useNavigation();
     const { account } = usePage().props;
 
     return (
@@ -64,6 +67,12 @@ export function AppSidebar() {
             <SidebarContent className="scrollbar-thin gap-5 py-4">
                 <NavMain groups={sidebarGroups} />
             </SidebarContent>
+
+            {sidebarFooter.length > 0 && (
+                <SidebarFooter className="border-t px-0 py-3">
+                    <NavMain groups={[{ label: '', items: sidebarFooter }]} />
+                </SidebarFooter>
+            )}
 
             {/* Drag or click the edge to collapse, for people who never find the header trigger. */}
             <SidebarRail />

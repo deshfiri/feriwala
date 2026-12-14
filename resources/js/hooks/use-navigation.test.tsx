@@ -23,6 +23,8 @@ declare global {
 let titles: string[] = [];
 let sidebarTitles: string[] = [];
 let sidebarItems: NavItem[] = [];
+let footerTitles: string[] = [];
+let listTitles: string[] = [];
 
 function Harness() {
     const navigation = useNavigation();
@@ -30,9 +32,14 @@ function Harness() {
     // Every page reachable from the sidebar, at any depth of section.
     const walk = (items: NavItem[]): NavItem[] =>
         items.flatMap((item) => [item, ...walk(item.items ?? [])]);
-    sidebarItems = walk(
-        navigation.sidebarGroups.flatMap((group) => group.items),
-    );
+    sidebarItems = walk([
+        ...navigation.sidebarGroups.flatMap((group) => group.items),
+        ...navigation.sidebarFooter,
+    ]);
+    footerTitles = navigation.sidebarFooter.map((item) => item.title);
+    listTitles = navigation.sidebarGroups
+        .flatMap((group) => group.items)
+        .map((item) => item.title);
     sidebarTitles = sidebarItems.map((item) => item.title);
     titles = navigation.searchGroups
         .flatMap((group) => group.items)
@@ -70,6 +77,36 @@ describe('catalogue navigation', () => {
     afterEach(() => {
         act(() => root.unmount());
         titles = [];
+    });
+
+    it('pins the Learning Center and Settings to the foot of the partner sidebar, and still finds them in search', () => {
+        renderFor({
+            permissions: {},
+            account: {
+                status: 'active',
+                allowsWholesale: true,
+                allowsDropshipping: true,
+                managesStaff: false,
+            },
+        });
+
+        expect(footerTitles).toEqual([
+            'nav.learning_center',
+            'nav.groups.settings',
+        ]);
+        expect(listTitles).not.toContain('nav.learning_center');
+        expect(listTitles).not.toContain('nav.groups.settings');
+        expect(titles).toContain('nav.learning_center');
+        expect(titles).toContain('nav.profile');
+    });
+
+    it('keeps the admin sidebar as it is, with nothing pinned to its foot', () => {
+        renderFor({
+            permissions: { 'learning_center.view': true },
+            account: null,
+        });
+
+        expect(footerTitles).toEqual([]);
     });
 
     it('gives a partner one Products door and none of the administration', () => {

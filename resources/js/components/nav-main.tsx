@@ -423,9 +423,12 @@ export function NavMain({ groups }: { groups: NavGroup[] }) {
                         key={group.label}
                         className="px-3 py-0 group-data-[collapsible=icon]:px-2"
                     >
-                        <SidebarGroupLabel className="text-muted-foreground h-7 px-2.5 text-xs font-semibold">
-                            {titleCase(group.label)}
-                        </SidebarGroupLabel>
+                        {/* A group without a label (the sidebar's foot) shows none. */}
+                        {group.label !== '' && (
+                            <SidebarGroupLabel className="text-muted-foreground h-7 px-2.5 text-xs font-semibold">
+                                {titleCase(group.label)}
+                            </SidebarGroupLabel>
+                        )}
 
                         <SidebarMenu className="gap-0.5">
                             {group.items.map((item) =>
