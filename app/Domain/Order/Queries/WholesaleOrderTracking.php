@@ -15,6 +15,7 @@ use App\Domain\Order\Models\OrderStatusChange;
 use App\Domain\Wallet\WalletPaymentMethod;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Pagination\LengthAwarePaginator;
+use Illuminate\Support\Facades\Lang;
 
 /**
  * An account's own wholesale orders, as its people may see them (§10.2, P4-12).
@@ -192,7 +193,9 @@ class WholesaleOrderTracking
      */
     protected function publicNote(?string $note): ?string
     {
-        if ($note === null || ! str_starts_with($note, 'orders.notes.')) {
+        // Any of Banij's own order wordings (orders.notes.*, the cancellation
+        // notes under orders.wholesale_cancel.*), never a sentence someone typed.
+        if ($note === null || ! str_starts_with($note, 'orders.') || ! Lang::has($note)) {
             return $note;
         }
 

@@ -321,6 +321,26 @@ describe('prices and money', function () {
             ->and($order->payment->amount->toDecimal())->toBe('5100.00');
     });
 
+    it('lists a price change in the revision history as money, without Banij\'s own record keys', function () {
+        config(['inertia.ssr.enabled' => false]);
+        $order = amendOrderPlace(2);
+
+        amendOrderApply($order, amendOrderRequest($order, null, ['discount' => '200.00', 'delivery' => '100.00', 'password' => true]));
+
+        $this->actingAs($this->staff)
+            ->get(route('admin.orders.show', $order->public_id))
+            ->assertOk()
+            ->assertInertia(function ($page) {
+                $changes = collect($page->toArray()['props']['revision']['history'][0]['changes'])->keyBy('field');
+
+                expect($changes['discount']['before'])->toBe('৳0.00')
+                    ->and($changes['discount']['after'])->toBe('৳200.00')
+                    ->and($changes['total']['after'])->toBe('৳5,100.00')
+                    ->and($changes->keys())->not->toContain('delivery_fee_rule_id')
+                    ->and($changes->keys())->not->toContain('delivery_district_id');
+            });
+    });
+
     it('requests a refund of exactly the difference on a paid order, and never lets a paid total grow', function () {
         $order = amendOrderPlace(2, 'online');
         $payment = $order->payment;

@@ -18,7 +18,8 @@ import { useTranslation } from '@/hooks/use-translation';
 import { cn } from '@/lib/utils';
 
 /**
- * "Cancel order" for the business's own storefront order, until it is packed
+ * "Cancel order" for the business's own order while it is still confirmed,
+ * never once Banij starts processing it
  * (D34, amended 2026-12-13): a reason, then "Are you sure?". The same button
  * sits on the order's page and in the order list's quick view. The server
  * checks again that the order may still be cancelled.
@@ -28,12 +29,15 @@ export default function PartnerCancelOrder({
     size = 'sm',
     className,
     help,
+    reasons = 'store',
 }: {
     url: string;
     size?: 'sm' | 'default';
     className?: string;
     /** What cancelling does here; the storefront order's words otherwise. */
     help?: string;
+    /** Which ready-made reasons fit: a storefront order's, or stock bought from Banij. */
+    reasons?: 'store' | 'wholesale';
 }) {
     const { t } = useTranslation();
     const [open, setOpen] = useState(false);
@@ -88,7 +92,11 @@ export default function PartnerCancelOrder({
                                 {t('store_orders.cancel_reason')}
                             </Label>
                             <ReasonTextarea
-                                context="order_cancel"
+                                context={
+                                    reasons === 'wholesale'
+                                        ? 'partner_wholesale_cancel'
+                                        : 'partner_order_cancel'
+                                }
                                 id="cancel-reason"
                                 value={form.data.reason}
                                 onChange={(event) =>

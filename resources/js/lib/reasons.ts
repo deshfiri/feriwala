@@ -38,6 +38,8 @@ export type ReasonContext =
     | 'order'
     | 'order_allocation'
     | 'order_cancel'
+    | 'partner_order_cancel'
+    | 'partner_wholesale_cancel'
     | 'support_close'
     | 'return'
     | 'payment_manual'
@@ -328,6 +330,24 @@ export const REASON_PRESETS: Record<ReasonContext, string[]> = {
         'duplicate_order',
         'price_error',
         'customer_unreachable',
+    ],
+    // A business cancelling its own storefront order: the customer's reasons, not staff's.
+    partner_order_cancel: [
+        'customer_changed_mind',
+        'customer_unreachable',
+        'address_issue',
+        'ordered_by_mistake',
+        'wrong_items',
+        'duplicate_order',
+    ],
+    // A business cancelling stock it bought from Banij.
+    partner_wholesale_cancel: [
+        'ordered_by_mistake',
+        'wrong_items',
+        'customer_cancelled',
+        'no_longer_needed',
+        'delivery_too_slow',
+        'duplicate_order',
     ],
     support_close: [
         'support_solved_myself',

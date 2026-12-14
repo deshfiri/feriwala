@@ -949,13 +949,6 @@ export default function OrderEditorDialog({
                                                     form.processing
                                                 }
                                                 error={errors.delivery}
-                                                helpText={
-                                                    canDelivery
-                                                        ? undefined
-                                                        : t(
-                                                              'orders.amend.delivery_fixed',
-                                                          )
-                                                }
                                             />
                                         </div>
                                         <TotalsList
@@ -1148,11 +1141,6 @@ export default function OrderEditorDialog({
                                                     )
                                                 }
                                             />
-                                            <p className="text-muted-foreground text-xs">
-                                                {t(
-                                                    'orders.amend.password_help',
-                                                )}
-                                            </p>
                                             <InputError
                                                 message={errors.password}
                                             />

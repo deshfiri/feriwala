@@ -19,7 +19,9 @@ use App\Domain\Order\Actions\AdvanceOrderDeliveryStatus;
 use App\Domain\Order\Actions\AdvanceOrderFulfilmentStatus;
 use App\Domain\Order\Actions\AdvanceOrderStep;
 use App\Domain\Order\Actions\AllocateOrderLineSource;
+use App\Domain\Order\Actions\CancelPaidWholesaleOrder;
 use App\Domain\Order\Actions\CancelUnpaidOrderByStaff;
+use App\Domain\Order\Actions\CorrectCodCollection;
 use App\Domain\Order\Actions\EvaluateOrderProceedsEligibility;
 use App\Domain\Order\Actions\HoldOrder;
 use App\Domain\Order\Actions\RecordCodCollection;
@@ -46,6 +48,7 @@ use App\Domain\Order\Exceptions\OrderRefused;
 use App\Domain\Order\Exceptions\StoreOrderRefused;
 use App\Domain\Order\Models\Order;
 use App\Domain\Order\Models\OrderCourierStatusChange;
+use App\Domain\Order\Models\OrderDeliveryOutcome;
 use App\Domain\Order\Models\OrderDeliveryStatusChange;
 use App\Domain\Order\Models\OrderFulfillmentStatusChange;
 use App\Domain\Order\Models\OrderItem;
@@ -58,7 +61,6 @@ use App\Domain\Order\Queries\AdminOrderIndex;
 use App\Domain\Order\Queries\AllocationSourceCandidates;
 use App\Domain\Order\Queries\CodConfirmationState;
 use App\Domain\Order\Queries\OrderAddressPlace;
-use App\Domain\Order\Queries\OrderCustomerContactLog;
 use App\Domain\Order\Queries\OrderCustomerDetails;
 use App\Domain\Order\Queries\OrderDeliveryPanel;
 use App\Domain\Order\Queries\OrderRevisionEligibility;
@@ -74,12 +76,15 @@ use App\Domain\Supplier\Enums\FulfilmentCommitmentStatus;
 use App\Domain\Supplier\Enums\SupplierStatusChangeSource;
 use App\Domain\Supplier\Enums\SupplyMode;
 use App\Domain\Supplier\Models\SupplierFulfilmentCommitment;
+use App\Domain\Tax\Enums\TaxMode;
 use App\Http\Controllers\Controller;
 use App\Integrations\Courier\CourierManager;
 use App\Models\User;
 use App\Support\Concurrency\Exceptions\LockTimeout;
 use App\Support\Localization\InternationalMobile;
+use App\Support\Money\Currency;
 use App\Support\Money\DecimalAmount;
+use App\Support\Money\Money;
 use App\Support\Money\Rules\DecimalAmountRule;
 use App\Support\StateMachine\Exceptions\IllegalStateTransition;
 use App\Support\StateMachine\TransitionableState;
@@ -361,8 +366,6 @@ class OrderController extends Controller
                 'print_labels' => Gate::forUser($actor)->allows('viewAny', Shipment::class),
                 'add_note' => Gate::forUser($actor)->allows('transition', $record),
             ],
-            // Calls and messages with the customer (D59).
-            'customer_contacts' => app(OrderCustomerContactLog::class)->for($record, $actor),
             // Hold, release, cancel and take a cancellation back, each back to the step it was at (D50).
             'order_actions' => $this->orderActions($record, $actor),
             'urls' => [
@@ -428,8 +431,6 @@ class OrderController extends Controller
         $lineImages = app(StorefrontProductOptions::class)->lineImages($record->items);
 
         return Inertia::render('admin/orders/show', [
-            // Calls and messages with the customer (D59).
-            'customer_contacts' => app(OrderCustomerContactLog::class)->for($record, $actor),
             'order' => [
                 'id' => $record->public_id,
                 'reference' => $record->reference,
@@ -445,11 +446,9 @@ class OrderController extends Controller
                 'storefront_profit' => $record->source === OrderSource::Website ? [
                     'summary' => app(StorefrontProfitSummary::class)->forOrder($record),
                     'id' => PartnerStorefrontProfit::query()->where('order_id', $record->id)->value('public_id'),
-                    'can_confirm_cod' => $canRecordCodCollection
-                        && $payment !== null
-                        && $payment->gateway_ownership === null
-                        && $record->cancelled_at === null
-                        && PartnerStorefrontProfit::query()->where('order_id', $record->id)->whereNotNull('collected_at')->doesntExist(),
+                    // The cash collected on delivery: read-only, with an Edit that
+                    // stays open until the profit is credited (D55).
+                    'cod' => $record->isCashOnDelivery() ? $this->codCollection($record, $canRecordCodCollection) : null,
                     'total' => $record->total->jsonSerialize(),
                 ] : null,
                 'lifecycle' => [
@@ -653,12 +652,20 @@ class OrderController extends Controller
             ],
             'can' => [
                 // Waiting for a payment, or for a cash-on-delivery customer to
-                // confirm: nobody has paid for either (§18.4, P6-10).
+                // confirm: nobody has paid for either (§18.4, P6-10). Or a paid
+                // wholesale order Banij has not started processing: cancelled
+                // with the money back in the business's wallet, as when the
+                // business cancels it itself.
                 'cancel' => $actor->can('transition', $record)
-                    && in_array($record->status, [OrderStatus::PaymentPending, OrderStatus::CustomerVerificationPending], true)
-                    && $payment !== null
-                    && $payment->status !== PaymentStatus::Pending
-                    && ! $payment->status->isSettled(),
+                    && ((in_array($record->status, [OrderStatus::PaymentPending, OrderStatus::CustomerVerificationPending], true)
+                        && $payment !== null
+                        && $payment->status !== PaymentStatus::Pending
+                        && ! $payment->status->isSettled())
+                        || CancelPaidWholesaleOrder::cancellable($record)),
+                // Cancelling refunds: the dialog says how much goes back to the wallet.
+                'cancel_refund' => CancelPaidWholesaleOrder::cancellable($record)
+                    ? $record->total->jsonSerialize()
+                    : null,
                 'override_fulfilment_state' => $canOverrideFulfilmentState,
                 'manage_shipments' => $canManageShipments,
                 'record_cod_collection' => $canRecordCodCollection,
@@ -681,8 +688,9 @@ class OrderController extends Controller
             'order_steps' => $record->source === OrderSource::Website ? null : $this->orderSteps($record, $actor),
             // Correcting the order through revisions, and every revision so far (D38).
             'revision' => $this->revisionPanel($record, $actor),
-            // What actually happened to the parcel and the charges it raised (D55),
-            // once the order has gone out.
+            // What the "Update delivery status" button at the top of the page opens
+            // with, and an undelivered order's send-again or refund choices (D55,
+            // D56), once the order has gone out.
             'delivery_settlement' => $record->delivery_status === OrderDeliveryStatus::NotShipped
                 ? null
                 : app(OrderDeliveryPanel::class)->for($record, $actor),
@@ -742,7 +750,7 @@ class OrderController extends Controller
                 'payment_consequence' => $revision->payment_consequence->label(),
                 'courier_consequence' => $revision->courier_consequence->label(),
                 'total_difference' => $revision->total_difference->jsonSerialize(),
-                'changes' => $this->revisionChanges($revision),
+                'changes' => $this->revisionChanges($revision, $record->currency_code),
                 'is_current' => $revision->revision_number === $record->revision_number,
             ])->all(),
         ];
@@ -823,13 +831,19 @@ class OrderController extends Controller
      *
      * @return list<array{field: string, before: string|null, after: string|null}>
      */
-    protected function revisionChanges(OrderRevision $revision): array
+    protected function revisionChanges(OrderRevision $revision, string $currency): array
     {
         $before = (array) ($revision->before_snapshot['order'] ?? []);
         $after = (array) ($revision->final_snapshot['order'] ?? []);
         $changes = [];
 
         foreach (RevisableOrderState::changedColumns($before, $after) as $column) {
+            // Record keys only Banij reads; the area and the charge they set
+            // are listed in words and money beside them.
+            if (in_array($column, ['delivery_district_id', 'delivery_fee_rule_id'], true)) {
+                continue;
+            }
+
             $old = $before[$column] ?? null;
             $new = $after[$column] ?? null;
 
@@ -846,7 +860,7 @@ class OrderController extends Controller
                 continue;
             }
 
-            $changes[] = ['field' => $column, 'before' => $old === null ? null : (string) $old, 'after' => $new === null ? null : (string) $new];
+            $changes[] = ['field' => $column, 'before' => $this->revisionValue($column, $old, $currency), 'after' => $this->revisionValue($column, $new, $currency)];
         }
 
         $noteBefore = $revision->before_snapshot['customer_note'] ?? null;
@@ -857,6 +871,51 @@ class OrderController extends Controller
         }
 
         return $changes;
+    }
+
+    /**
+     * The "COD collected" box on a Storefront COD order: what was collected,
+     * who confirmed it (or that delivery is taken as the full total), and
+     * whether it may still be corrected, with the reason when not.
+     *
+     * @return array<string, mixed>
+     */
+    protected function codCollection(Order $record, bool $mayRecord): array
+    {
+        $profit = PartnerStorefrontProfit::query()->where('order_id', $record->id)->first();
+        $outcome = OrderDeliveryOutcome::currentFor($record);
+        $refusal = app(CorrectCodCollection::class)->refusal($record);
+        $collected = $profit?->collected_amount;
+
+        return [
+            'collected' => $collected?->jsonSerialize(),
+            'short_by' => $collected !== null && $collected->lessThan($record->total) ? $record->total->minus($collected)->jsonSerialize() : null,
+            'confirmed_by' => $profit?->cod_confirmed_by !== null ? User::query()->whereKey($profit->cod_confirmed_by)->value('name') : null,
+            'reason' => $outcome?->hasApprovedCodAdjustment() ? $outcome->adjustment_reason : null,
+            'can_edit' => $mayRecord && $refusal === null,
+            'locked_reason' => $collected !== null ? $refusal : null,
+        ];
+    }
+
+    /**
+     * One recorded value of a revision as a reader sees it: money in the
+     * order's currency (৳720.00), the tax mode in words, the rest as stored.
+     */
+    protected function revisionValue(string $column, mixed $value, string $currency): ?string
+    {
+        if ($value === null || $value === '') {
+            return null;
+        }
+
+        if (in_array($column, ['subtotal', 'discount', 'delivery', 'delivery_tax', 'tax', 'tax_included', 'cod_fee', 'total'], true)) {
+            return Money::fromDecimal((string) $value, Currency::from($currency))->format();
+        }
+
+        if ($column === 'delivery_tax_mode') {
+            return TaxMode::tryFrom((string) $value)?->label() ?? (string) $value;
+        }
+
+        return is_scalar($value) ? (string) $value : null;
     }
 
     /**
@@ -1000,15 +1059,25 @@ class OrderController extends Controller
             'reason' => ['required', 'string', 'min:'.CancelUnpaidOrderByStaff::MINIMUM_REASON, 'max:1000'],
         ]);
 
+        // A paid wholesale order: cancelled and refunded to the business's
+        // wallet at once, the same action the business cancels it with.
+        $refunds = CancelPaidWholesaleOrder::cancellable($record);
+
         try {
-            $this->cancel->handle($actor, $record, $validated['reason']);
+            if ($refunds) {
+                app(CancelPaidWholesaleOrder::class)->handle($record, $actor, $validated['reason']);
+            } else {
+                $this->cancel->handle($actor, $record, $validated['reason']);
+            }
         } catch (OrderRefused $refused) {
             throw ValidationException::withMessages(['reason' => $refused->getMessage()]);
         } catch (LockTimeout) {
             throw ValidationException::withMessages(['reason' => __('orders.refused.busy')]);
         }
 
-        Inertia::flash('toast', ['type' => 'success', 'message' => __('orders.admin.cancelled', ['reference' => $record->reference])]);
+        Inertia::flash('toast', ['type' => 'success', 'message' => $refunds
+            ? __('orders.admin.cancelled_refunded', ['reference' => $record->reference, 'amount' => $record->total->format()])
+            : __('orders.admin.cancelled', ['reference' => $record->reference])]);
 
         return back();
     }

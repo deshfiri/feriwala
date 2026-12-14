@@ -191,7 +191,13 @@ class OrderController extends Controller
             $found,
             $kind === 'website'
                 ? $editor->for($found, $user instanceof User && $website !== null && Gate::forUser($user)->allows('manage', $website))
-                : null,
+                // A wholesale order is edited as on its own page: by whoever may
+                // cancel it, through the wholesale details address.
+                : $editor->for(
+                    $found,
+                    $user instanceof User && Gate::forUser($user)->allows('cancel', $found),
+                    route('wholesale.orders.details', $found->public_id),
+                ),
         )]);
     }
 

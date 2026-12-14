@@ -2,6 +2,7 @@ import { Form, Head, Link, useForm } from '@inertiajs/react';
 import {
     AlertTriangle,
     ArrowLeft,
+    Check,
     CheckCircle2,
     Clock,
     CreditCard,
@@ -120,6 +121,7 @@ export default function WholesaleOrder({
                                     help={t('orders.wholesale_cancel.help', {
                                         amount: order.total.formatted,
                                     })}
+                                    reasons="wholesale"
                                 />
                             )}
                         </div>
@@ -614,40 +616,60 @@ function Timeline({ order }: Props) {
                     {t('orders.timeline.empty')}
                 </p>
             ) : (
-                <ol className="space-y-5">
-                    {order.timeline.map((entry, position) => (
-                        <li
-                            key={`${entry.status}-${position}`}
-                            className="relative pl-6"
-                        >
-                            {position < order.timeline.length - 1 && (
+                // Drawn as the Progress timeline is: each change that happened
+                // as a ticked green step, the latest one ringed in Banij orange.
+                <ol className="space-y-0">
+                    {order.timeline.map((entry, position) => {
+                        const latest = position === order.timeline.length - 1;
+
+                        return (
+                            <li
+                                key={`${entry.status}-${position}`}
+                                aria-current={latest ? 'step' : undefined}
+                                className="relative flex gap-3 pb-4 last:pb-0"
+                            >
+                                {!latest && (
+                                    <span
+                                        aria-hidden="true"
+                                        className="bg-border absolute top-6 bottom-0 left-2.5 w-px"
+                                    />
+                                )}
                                 <span
                                     aria-hidden="true"
-                                    className="bg-border absolute top-4 bottom-[-1.25rem] left-[5px] w-px"
-                                />
-                            )}
-                            <span
-                                aria-hidden="true"
-                                className={cn(
-                                    'absolute top-1.5 left-0 size-[11px] rounded-full border-2',
-                                    position === order.timeline.length - 1
-                                        ? 'border-brand bg-brand'
-                                        : 'border-border bg-background',
-                                )}
-                            />
-                            <p className="text-sm font-medium">
-                                {t(`orders.statuses.${entry.status}`)}
-                            </p>
-                            <p className="text-muted-foreground text-xs">
-                                <time dateTime={entry.at}>
-                                    {new Date(entry.at).toLocaleString(locale)}
-                                </time>
-                            </p>
-                            {entry.note && (
-                                <p className="mt-1 text-sm">{entry.note}</p>
-                            )}
-                        </li>
-                    ))}
+                                    className={cn(
+                                        'relative mt-0.5 grid size-5 shrink-0 place-items-center rounded-full border text-[10px]',
+                                        latest
+                                            ? 'border-primary bg-primary text-primary-foreground ring-primary/25 ring-4'
+                                            : 'border-emerald-600 bg-emerald-600 text-white',
+                                    )}
+                                >
+                                    {!latest && <Check className="size-3" />}
+                                </span>
+                                <div className="min-w-0">
+                                    <p
+                                        className={cn(
+                                            'text-sm',
+                                            latest && 'font-semibold',
+                                        )}
+                                    >
+                                        {t(`orders.statuses.${entry.status}`)}
+                                    </p>
+                                    <p className="text-muted-foreground text-xs">
+                                        <time dateTime={entry.at}>
+                                            {new Date(entry.at).toLocaleString(
+                                                locale,
+                                            )}
+                                        </time>
+                                    </p>
+                                    {entry.note && (
+                                        <p className="text-muted-foreground mt-1 text-sm">
+                                            {entry.note}
+                                        </p>
+                                    )}
+                                </div>
+                            </li>
+                        );
+                    })}
                 </ol>
             )}
         </SectionCard>

@@ -60,8 +60,10 @@ type QuickViewData = {
     payment: { label: string; method: string | null } | null;
     href: string;
     editor: PartnerOrderEditorData | null;
-    /** Where "Cancel order" posts, while the order may still be cancelled (until it is packed); null otherwise. */
+    /** Where "Cancel order" posts, while the order may still be cancelled (until Banij starts processing it); null otherwise. */
     cancel_url?: string | null;
+    /** What cancelling does to a wholesale order's money; null for a storefront order. */
+    cancel_help?: string | null;
 };
 
 /**
@@ -236,6 +238,12 @@ export default function PartnerOrderQuickView({
                                     <PartnerCancelOrder
                                         key={`cancel-${data.id}`}
                                         url={data.cancel_url}
+                                        help={data.cancel_help ?? undefined}
+                                        reasons={
+                                            data.kind === 'wholesale'
+                                                ? 'wholesale'
+                                                : 'store'
+                                        }
                                     />
                                 )}
                             </div>
