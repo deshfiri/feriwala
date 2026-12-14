@@ -69,7 +69,7 @@ export function AppSidebar() {
             </SidebarContent>
 
             {sidebarFooter.length > 0 && (
-                <SidebarFooter className="border-t px-0 py-3">
+                <SidebarFooter className="px-0 py-3">
                     <NavMain groups={[{ label: '', items: sidebarFooter }]} />
                 </SidebarFooter>
             )}
