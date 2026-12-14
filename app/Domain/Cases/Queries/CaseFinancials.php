@@ -7,6 +7,7 @@ use App\Domain\Access\Enums\PermissionModule;
 use App\Domain\Access\PermissionCatalogue;
 use App\Domain\Damage\Models\DamageCharge;
 use App\Domain\Damage\Models\OrderDamage;
+use App\Domain\Order\Enums\ExchangeDeliveryBearer;
 use App\Domain\Order\Enums\ReturnChargeStatus;
 use App\Domain\Order\Enums\ReturnParty;
 use App\Domain\Order\Models\OrderReturn;
@@ -55,7 +56,15 @@ class CaseFinancials
         ];
 
         if ($case->isExchange()) {
-            $summary[] = $this->row('exchange_delivery', $case->exchange_delivery_charge, 'debit', bearer: $bearer);
+            // The replacement's delivery: charged to whoever pays it, or in what the customer pays.
+            $deliveryParty = $case->exchange_delivery_bearer === null ? $bearer : $case->exchange_delivery_bearer->party();
+            $summary[] = $case->exchange_delivery_bearer === ExchangeDeliveryBearer::Customer
+                ? $this->row('exchange_delivery', $case->exchange_delivery_charge, 'neutral', note: 'cases.financials.paid_by_customer')
+                : $this->row('exchange_delivery', $case->exchange_delivery_charge, 'debit', bearer: $deliveryParty);
+
+            if ($case->exchange_customer_due?->isPositive() === true && $case->exchange_payment_method !== null) {
+                $summary[] = $this->row('exchange_customer_pays', $case->exchange_customer_due, 'neutral', note: 'cases.financials.customer_pays.'.$case->exchange_payment_method->value);
+            }
 
             if ($case->exchange_additional_due?->isPositive() === true) {
                 $summary[] = $this->row('exchange_additional_due', $case->exchange_additional_due, 'neutral', note: 'cases.financials.collected_from_customer');

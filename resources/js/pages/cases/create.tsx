@@ -39,6 +39,9 @@ type Props = {
     replacements: { sku: string; label: string }[];
     /** Where "Replace with" searches the storefront's products. */
     replacement_search: string;
+    /** An exchange's choices: how the customer pays, and who pays the delivery. */
+    exchange_payments?: { value: 'cod' | 'online'; label: string }[];
+    delivery_bearers?: { value: string; label: string }[];
     estimate: EstimatePreview;
     drafts: EvidenceFile[];
     evidence_limits: {
@@ -73,6 +76,8 @@ export default function CreateCase({
     eligibility,
     reasons,
     replacement_search,
+    exchange_payments = [],
+    delivery_bearers = [],
     estimate: initialEstimate,
     drafts,
     evidence_limits,
@@ -86,6 +91,9 @@ export default function CreateCase({
     const [swaps, setSwaps] = useState<Record<string, string>>({});
     // The chosen replacement's name, to show in the picker once chosen.
     const [swapLabels, setSwapLabels] = useState<Record<string, string>>({});
+    // An exchange: how the customer pays what they owe, and who pays the delivery.
+    const [payment, setPayment] = useState<'cod' | 'online'>('cod');
+    const [bearer, setBearer] = useState<string>('');
     const [estimate, setEstimate] = useState<EstimatePreview>(initialEstimate);
     const [estimating, setEstimating] = useState(false);
     const [estimateError, setEstimateError] = useState<string | null>(null);
@@ -137,6 +145,7 @@ export default function CreateCase({
                                 string,
                                 string
                             >,
+                            delivery_bearer: bearer || null,
                         }),
                     },
                 );
@@ -164,7 +173,7 @@ export default function CreateCase({
             controller.abort();
             clearTimeout(timer);
         };
-    }, [type, chosenKey, swapsKey, order.id, can_request, t]);
+    }, [type, chosenKey, swapsKey, bearer, order.id, can_request, t]);
 
     if (!can_request) {
         return (
@@ -265,6 +274,13 @@ export default function CreateCase({
                   ]
                 : []),
         ];
+    // What the customer pays, once an exchange has something for them to pay.
+    const customerPays =
+        type === 'exchange' &&
+        estimate.customer_pays &&
+        !isZero(estimate.customer_pays)
+            ? estimate.customer_pays
+            : null;
 
     return (
         <>
@@ -539,6 +555,96 @@ export default function CreateCase({
                                     )}
                                 </SectionCard>
 
+                                {/* An exchange: how the customer pays what they owe, and who pays the replacement's delivery. */}
+                                {type === 'exchange' && (
+                                    <SectionCard
+                                        title={t('cases.create.pay.title')}
+                                        description={t(
+                                            'cases.create.pay.description',
+                                        )}
+                                    >
+                                        <input
+                                            type="hidden"
+                                            name="exchange_payment"
+                                            value={payment}
+                                        />
+                                        <input
+                                            type="hidden"
+                                            name="delivery_bearer"
+                                            value={bearer}
+                                        />
+                                        <div className="space-y-5">
+                                            <ChoiceGroup
+                                                name="exchange_payment_choice"
+                                                label={t(
+                                                    'cases.create.pay.method',
+                                                )}
+                                                value={payment}
+                                                onChange={setPayment}
+                                                choices={exchange_payments.map(
+                                                    (option) => ({
+                                                        value: option.value,
+                                                        label: option.label,
+                                                        hint: t(
+                                                            `cases.create.pay.method_help.${option.value}`,
+                                                        ),
+                                                    }),
+                                                )}
+                                            />
+                                            <FormField
+                                                label={t(
+                                                    'cases.create.pay.bearer',
+                                                )}
+                                                hint={t(
+                                                    'cases.create.pay.bearer_help',
+                                                )}
+                                                error={errors.delivery_bearer}
+                                            >
+                                                {(field) => (
+                                                    <NativeSelect
+                                                        {...field}
+                                                        value={bearer}
+                                                        onChange={(event) =>
+                                                            setBearer(
+                                                                event.target
+                                                                    .value,
+                                                            )
+                                                        }
+                                                        data-test="case-delivery-bearer"
+                                                    >
+                                                        <option value="">
+                                                            {t(
+                                                                'cases.create.pay.bearer_default',
+                                                            )}
+                                                        </option>
+                                                        {delivery_bearers.map(
+                                                            (option) => (
+                                                                <option
+                                                                    key={
+                                                                        option.value
+                                                                    }
+                                                                    value={
+                                                                        option.value
+                                                                    }
+                                                                >
+                                                                    {
+                                                                        option.label
+                                                                    }
+                                                                </option>
+                                                            ),
+                                                        )}
+                                                    </NativeSelect>
+                                                )}
+                                            </FormField>
+                                            <InputError
+                                                message={
+                                                    errors.exchange_payment
+                                                }
+                                            />
+                                        </div>
+                                    </SectionCard>
+                                )}
+
                                 {staff && (
                                     <SectionCard
                                         title={t('cases.create.staff.title')}
@@ -767,6 +873,26 @@ export default function CreateCase({
                                         </div>
                                     ))}
                                 </dl>
+                                {customerPays && (
+                                    <div className="bg-brand-subtle/50 border-brand/20 flex items-start justify-between gap-4 rounded-lg border px-3 py-2.5 text-sm">
+                                        <div className="min-w-0">
+                                            <p className="font-medium">
+                                                {t(
+                                                    'cases.create.pay.customer_pays',
+                                                )}
+                                            </p>
+                                            <p className="text-muted-foreground text-xs">
+                                                {t(
+                                                    `cases.create.pay.method_help.${payment}`,
+                                                )}
+                                            </p>
+                                        </div>
+                                        <MoneyAmount
+                                            amount={customerPays}
+                                            className="font-semibold"
+                                        />
+                                    </div>
+                                )}
                                 {estimateError && (
                                     <InputError message={estimateError} />
                                 )}

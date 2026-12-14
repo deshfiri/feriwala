@@ -162,6 +162,7 @@ return [
     ],
 
     'actions' => [
+        'change_delivery_bearer' => 'Change who pays delivery',
         'approve' => 'Approve request',
         'reject' => 'Reject',
         'receive_parcel' => 'Mark parcel received',
@@ -198,6 +199,12 @@ return [
     ],
 
     'fields' => [
+        'bearers' => [
+            'customer' => 'The customer (added to what they pay)',
+            'partner' => 'The Partner (from their wallet)',
+            'banij' => 'Banij',
+        ],
+        'delivery_bearer' => 'Who pays the replacement\'s delivery',
         'reason' => 'Reason',
         'note' => 'Note',
         'how_settled' => 'How it was settled',
@@ -262,6 +269,11 @@ return [
     ],
 
     'financials' => [
+        'customer_pays' => [
+            'cod' => 'By cash on delivery, with the replacement',
+            'online' => 'Online, by payment link; the replacement waits for it',
+        ],
+        'paid_by_customer' => 'Paid by the customer, in what they pay',
         'no_entries' => 'No money has moved for this case.',
         'open_ledger' => 'Open the wallet transaction',
         'covered_by_banij' => 'Covered by Banij',
@@ -272,6 +284,7 @@ return [
         'refund_note' => 'Refunded only after the parcel is received and the goods are approved.',
         'max_value_note' => 'What the item was worth when it was sold, at most.',
         'rows' => [
+            'exchange_customer_pays' => 'The customer pays',
             'original_delivery' => 'Original delivery charge',
             'return_charge' => 'Return charge',
             'exchange_delivery' => 'Exchange delivery charge',
@@ -312,6 +325,7 @@ return [
     ],
 
     'flash' => [
+        'delivery_bearer_changed' => 'Who pays the replacement\'s delivery has been changed.',
         'courier_return_received' => 'Parcel received. Its units are back in stock or set aside as damaged.',
         'opened_by_staff' => ':reference is open. Work it from here.',
         'approved' => 'Request approved.',
@@ -334,6 +348,7 @@ return [
     ],
 
     'errors' => [
+        'exchange_delivery_bearer_locked' => 'Who pays this delivery can no longer be changed here: it has been charged, or the customer has paid or been refunded. Change the responsibility instead.',
         'courier_return_damage_responsibility_required' => 'Some items are damaged. Choose who is responsible for them: the Partner or Banij.',
         'courier_return_closed' => 'This parcel is no longer waiting to be received.',
         'courier_return_over_counted' => 'More units of BPC :sku were counted than went out with the parcel.',
@@ -412,6 +427,19 @@ return [
     ],
 
     'create' => [
+        'pay' => [
+            'title' => 'Payment and delivery',
+            'description' => 'How the customer pays what they owe for the exchange, and who pays to send the replacement.',
+            'method' => 'The customer pays',
+            'method_help' => [
+                'cod' => 'The courier collects it with the replacement.',
+                'online' => 'The customer gets a payment link; the replacement is sent once it is paid.',
+            ],
+            'bearer' => 'Delivery charge paid by',
+            'bearer_help' => 'The customer: added to what they pay. The Partner: from the Partner\'s wallet. Banij: Banij pays it.',
+            'bearer_default' => 'Decided at review',
+            'customer_pays' => 'The customer pays',
+        ],
         'staff' => [
             'title' => 'Who it is for',
             'description' => 'Opened by staff after checking. Choose Banij when the mistake was ours (packing or fulfilment); the charges then fall on Banij.',

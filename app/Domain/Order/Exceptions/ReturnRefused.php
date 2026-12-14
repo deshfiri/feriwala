@@ -204,6 +204,11 @@ class ReturnRefused extends RuntimeException
         return new self(409, 'nothing_to_collect', 'This exchange has no extra amount waiting to be collected.');
     }
 
+    public static function deliveryBearerLocked(): self
+    {
+        return new self(409, 'exchange_delivery_bearer_locked', (string) __('cases.errors.exchange_delivery_bearer_locked'));
+    }
+
     public static function wrongWorkflow(): self
     {
         return new self(409, 'return_uses_the_earlier_flow', 'This return was placed before the case workflow and is finished the way it started.');

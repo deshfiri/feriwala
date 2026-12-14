@@ -9,6 +9,8 @@ use App\Domain\Cases\Queries\CaseEstimate;
 use App\Domain\Cases\Queries\CaseRequestForm;
 use App\Domain\Order\Actions\RequestOrderReturn;
 use App\Domain\Order\Data\ReturnSubmission;
+use App\Domain\Order\Enums\ExchangeDeliveryBearer;
+use App\Domain\Order\Enums\ExchangePaymentMethod;
 use App\Domain\Order\Enums\OrderStatusChangeSource;
 use App\Domain\Order\Enums\ReturnCaseType;
 use App\Domain\Order\Enums\ReturnParty;
@@ -84,6 +86,9 @@ class OrderCaseRequestController extends Controller
             'reasons' => array_map(fn (ReturnReason $reason) => ['value' => $reason->value, 'label' => $reason->label()], ReturnReason::cases()),
             'replacements' => $website === null ? [] : $this->form->replacementChoices($website),
             'replacement_search' => route('admin.orders.cases.products', $record->public_id),
+            // An exchange's choices: how the customer pays, and who pays the delivery.
+            'exchange_payments' => array_map(fn (ExchangePaymentMethod $method) => ['value' => $method->value, 'label' => $method->label()], ExchangePaymentMethod::cases()),
+            'delivery_bearers' => array_map(fn (ExchangeDeliveryBearer $bearer) => ['value' => $bearer->value, 'label' => $bearer->label()], ExchangeDeliveryBearer::cases()),
             'estimate' => $this->estimates->for($record, ReturnCaseType::Return, []),
             'drafts' => [],
             'evidence_limits' => ['max_bytes' => 0, 'max_per_case' => 0, 'mime_types' => []],
@@ -111,6 +116,9 @@ class OrderCaseRequestController extends Controller
             'lines.*' => ['integer', 'min:0'],
             'replacements' => ['nullable', 'array'],
             'replacements.*' => ['nullable', 'string', 'max:64'],
+            // An exchange: how the customer pays, and who pays the replacement's delivery.
+            'exchange_payment' => ['nullable', Rule::in(ExchangePaymentMethod::values())],
+            'delivery_bearer' => ['nullable', Rule::in(ExchangeDeliveryBearer::values())],
         ]);
 
         try {
@@ -119,6 +127,7 @@ class OrderCaseRequestController extends Controller
                 ReturnCaseType::from($validated['type']),
                 $this->form->quantities($validated['lines']),
                 $this->form->replacements($validated['replacements'] ?? null),
+                ExchangeDeliveryBearer::tryFrom((string) ($validated['delivery_bearer'] ?? '')),
             );
         } catch (ReturnRefused $refused) {
             return response()->json(['message' => $this->refusal($refused), 'code' => $refused->errorCode], $refused->status);
@@ -140,6 +149,9 @@ class OrderCaseRequestController extends Controller
             'lines.*' => ['integer', 'min:0'],
             'replacements' => ['nullable', 'array'],
             'replacements.*' => ['nullable', 'string', 'max:64'],
+            // An exchange: how the customer pays, and who pays the replacement's delivery.
+            'exchange_payment' => ['nullable', Rule::in(ExchangePaymentMethod::values())],
+            'delivery_bearer' => ['nullable', Rule::in(ExchangeDeliveryBearer::values())],
             'on_behalf_of' => ['required', Rule::enum(ReturnParty::class)],
             'responsible' => ['required', Rule::enum(ReturnParty::class)],
             'confirmed' => ['accepted'],
@@ -161,6 +173,8 @@ class OrderCaseRequestController extends Controller
                 idempotencyKey: 'staff:'.$validated['idempotency_key'],
                 caseType: ReturnCaseType::from($validated['type']),
                 replacements: $this->form->replacements($validated['replacements'] ?? null),
+                exchangePaymentMethod: ExchangePaymentMethod::tryFrom((string) ($validated['exchange_payment'] ?? '')),
+                exchangeDeliveryBearer: ExchangeDeliveryBearer::tryFrom((string) ($validated['delivery_bearer'] ?? '')),
                 onBehalfOf: ReturnParty::from($validated['on_behalf_of']),
                 responsibleParty: ReturnParty::from($validated['responsible']),
             ), OrderStatusChangeSource::Staff, $actor);

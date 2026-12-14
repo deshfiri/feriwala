@@ -11,6 +11,8 @@ use App\Domain\Account\Models\BusinessAccount;
 use App\Domain\Billing\Models\RefundRequest;
 use App\Domain\Cases\Models\CaseEvidence;
 use App\Domain\Notification\Actions\AnnounceCaseEvent;
+use App\Domain\Order\Enums\ExchangeDeliveryBearer;
+use App\Domain\Order\Enums\ExchangePaymentMethod;
 use App\Domain\Order\Enums\OrderStatusChangeSource;
 use App\Domain\Order\Enums\ReturnCaseType;
 use App\Domain\Order\Enums\ReturnInitiator;
@@ -79,6 +81,9 @@ use RuntimeException;
  * @property Money|null $exchange_additional_due what the customer owes for a dearer replacement
  * @property Money|null $exchange_refund_due what the customer is owed for a cheaper one
  * @property string|null $exchange_difference_state
+ * @property ExchangePaymentMethod|null $exchange_payment_method how the customer pays what they owe for the exchange
+ * @property ExchangeDeliveryBearer|null $exchange_delivery_bearer who pays the replacement's delivery; null keeps the responsible party
+ * @property Money|null $exchange_customer_due what the customer pays: the difference, plus the delivery when it is theirs
  * @property CarbonImmutable $requested_at
  * @property CarbonImmutable|null $decided_at
  * @property CarbonImmutable|null $received_at
@@ -150,6 +155,9 @@ class OrderReturn extends Model
             'exchange_delivery_charge' => MoneyCast::class,
             'other_adjustments' => MoneyCast::class,
             'exchange_additional_due' => MoneyCast::class,
+            'exchange_customer_due' => MoneyCast::class,
+            'exchange_payment_method' => ExchangePaymentMethod::class,
+            'exchange_delivery_bearer' => ExchangeDeliveryBearer::class,
             'exchange_refund_due' => MoneyCast::class,
             'requested_at' => 'immutable_datetime',
             'decided_at' => 'immutable_datetime',

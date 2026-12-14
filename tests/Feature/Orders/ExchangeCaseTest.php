@@ -14,6 +14,7 @@ use App\Domain\Inventory\Enums\StockBucket;
 use App\Domain\Inventory\Models\Warehouse;
 use App\Domain\Inventory\PartnerStock;
 use App\Domain\Inventory\StockReservations;
+use App\Domain\Order\Actions\ChangeExchangeDeliveryBearer;
 use App\Domain\Order\Actions\ChangeReturnResponsibility;
 use App\Domain\Order\Actions\ConfirmCodOrder;
 use App\Domain\Order\Actions\DecideOrderReturn;
@@ -30,11 +31,15 @@ use App\Domain\Order\Actions\StartReturnSettlement;
 use App\Domain\Order\Data\ReturnedLine;
 use App\Domain\Order\Data\ReturnSubmission;
 use App\Domain\Order\Data\WebsiteOrderSubmission;
+use App\Domain\Order\DispatchGate;
+use App\Domain\Order\Enums\ExchangeDeliveryBearer;
+use App\Domain\Order\Enums\ExchangePaymentMethod;
 use App\Domain\Order\Enums\OrderSource;
 use App\Domain\Order\Enums\OrderStage;
 use App\Domain\Order\Enums\OrderStatus;
 use App\Domain\Order\Enums\OrderStatusChangeSource;
 use App\Domain\Order\Enums\ReturnCaseType;
+use App\Domain\Order\Enums\ReturnChargeKind;
 use App\Domain\Order\Enums\ReturnChargeStatus;
 use App\Domain\Order\Enums\ReturnDisposition;
 use App\Domain\Order\Enums\ReturnInitiator;
@@ -187,6 +192,8 @@ function exAsk(Order $order, int $quantity = 2, array $options = []): OrderRetur
         onBehalfOf: $options['on_behalf_of'] ?? null,
         responsibleParty: $options['responsible'] ?? null,
         replacements: $options['replacements'] ?? [],
+        exchangePaymentMethod: $options['payment'] ?? null,
+        exchangeDeliveryBearer: $options['bearer'] ?? null,
     ), $options['source'] ?? OrderStatusChangeSource::Account, $options['actor'] ?? null);
 
     return $case;
@@ -642,6 +649,107 @@ describe('what an exchange costs', function () {
         expect($replacement->payment_id)->toBeNull()
             ->and($replacement->items()->get()->every(fn ($line) => ! $line->defersProductCost() && $line->supplier_offer_id === null))->toBeTrue()
             ->and(DB::table('order_proceeds_settlements')->count())->toBe(0);
+    });
+});
+
+describe('paying for an exchange (D35, amended 2027-01-16)', function () {
+    it('adds the delivery to what the customer pays when it is theirs, and charges the Partner only the return charge', function () {
+        $wallet = websiteTestWallet($this->account, '500.00');
+        $dearer = exOtherProduct('3000.00');
+        $case = exAsk(exDeliveredOrder(), options: [
+            'replacements' => [test()->selection->product->sku => $dearer->product->sku],
+            'bearer' => ExchangeDeliveryBearer::Customer,
+        ]);
+
+        // ৳800 dearer, plus the ৳80 delivery that is the customer's; by cash on delivery unless asked otherwise.
+        expect($case->exchange_customer_due->toDecimal())->toBe('880.00')
+            ->and($case->exchange_payment_method)->toBe(ExchangePaymentMethod::Cod)
+            ->and($case->exchange_delivery_bearer)->toBe(ExchangeDeliveryBearer::Customer)
+            ->and($case->exchange_difference_state)->toBe('collection_pending');
+
+        exAdvance($case, ReturnStatus::InspectionApproved);
+        app(StartReturnSettlement::class)->handle($this->finance, $case);
+
+        expect($case->charges()->pluck('kind')->map(fn ($kind) => $kind->value)->all())->toBe([ReturnChargeKind::ReturnCharge->value])
+            ->and($wallet->refresh()->total->toDecimal())->toBe('460.00');
+    });
+
+    it('takes a customer\'s delivery off what they are owed back first', function () {
+        $cheaper = exOtherProduct('2500.00');
+        $case = exAsk(exDeliveredOrder(), options: [
+            'replacements' => [test()->selection->product->sku => $cheaper->product->sku],
+            'bearer' => ExchangeDeliveryBearer::Customer,
+        ]);
+
+        // ৳200 owed back for two cheaper units, less the ৳80 delivery: ৳120 back, nothing to pay.
+        expect($case->exchange_refund_due->toDecimal())->toBe('120.00')
+            ->and($case->exchange_customer_due->toDecimal())->toBe('0.00')
+            ->and($case->exchange_payment_method)->toBeNull()
+            ->and($case->exchange_difference_state)->toBe('refund_due');
+    });
+
+    it('charges the delivery to Banij when Banij pays it, and the return charge still to the Partner', function () {
+        websiteTestWallet($this->account, '500.00');
+        $case = exAsk(exDeliveredOrder(), options: ['bearer' => ExchangeDeliveryBearer::Banij]);
+
+        exAdvance($case, ReturnStatus::InspectionApproved);
+        app(StartReturnSettlement::class)->handle($this->finance, $case);
+
+        $bearers = $case->charges()->get()->mapWithKeys(fn (ReturnCharge $charge) => [$charge->kind->value => $charge->bearer->value])->all();
+
+        expect($bearers)->toBe([
+            ReturnChargeKind::ReturnCharge->value => 'partner',
+            ReturnChargeKind::ExchangeDelivery->value => 'banij',
+        ]);
+    });
+
+    it('lets staff change who pays the delivery at review, working what the customer pays out again, until it is charged', function () {
+        websiteTestWallet($this->account, '500.00');
+        $dearer = exOtherProduct('3000.00');
+        $case = exAsk(exDeliveredOrder(), options: ['replacements' => [test()->selection->product->sku => $dearer->product->sku]]);
+        $change = app(ChangeExchangeDeliveryBearer::class);
+
+        expect($case->exchange_customer_due->toDecimal())->toBe('800.00');
+
+        $change->handle($this->manager, $case, ExchangeDeliveryBearer::Customer, 'The customer asked for the bigger size.');
+        expect($case->refresh()->exchange_customer_due->toDecimal())->toBe('880.00');
+
+        $change->handle($this->manager, $case, ExchangeDeliveryBearer::Partner, 'Agreed with the Partner after all.');
+        expect($case->refresh()->exchange_customer_due->toDecimal())->toBe('800.00')
+            ->and($case->exchange_delivery_bearer)->toBe(ExchangeDeliveryBearer::Partner);
+
+        exAdvance($case, ReturnStatus::InspectionApproved);
+        app(StartReturnSettlement::class)->handle($this->finance, $case);
+
+        expect(fn () => $change->handle($this->manager, $case->refresh(), ExchangeDeliveryBearer::Banij, 'Too late to change it here.'))
+            ->toThrow(ReturnRefused::class);
+    });
+
+    it('holds a replacement paid for online until the payment arrives, and lets cash on delivery go', function () {
+        $dearer = exOtherProduct('3000.00');
+        $online = exAsk(exDeliveredOrder(), options: [
+            'replacements' => [test()->selection->product->sku => $dearer->product->sku],
+            'payment' => ExchangePaymentMethod::Online,
+        ]);
+        exAdvance($online, ReturnStatus::InspectionApproved);
+        $gate = app(DispatchGate::class);
+        $replacement = $online->refresh()->exchangeOrder;
+
+        expect($gate->awaitsExchangePayment($replacement))->toBeTrue()
+            ->and($gate->mayBook($replacement))->toBeFalse()
+            ->and($gate->refusal($replacement))->toBe(__('orders.admin.refused.exchange_payment_first'));
+
+        $online->forceFill(['exchange_difference_state' => 'collected'])->save();
+
+        expect($gate->awaitsExchangePayment($replacement->refresh()))->toBeFalse();
+
+        $cod = exAsk(exDeliveredOrder(), options: [
+            'replacements' => [test()->selection->product->sku => $dearer->product->sku],
+            'payment' => ExchangePaymentMethod::Cod,
+        ]);
+        exAdvance($cod, ReturnStatus::InspectionApproved);
+
+        expect($gate->awaitsExchangePayment($cod->refresh()->exchangeOrder))->toBeFalse();
     });
 });
 
