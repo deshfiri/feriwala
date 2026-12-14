@@ -15,6 +15,12 @@ use RuntimeException;
  */
 class InventoryRefused extends RuntimeException
 {
+    /** A cancelled purchase whose units are no longer all on the shelf. */
+    public static function purchaseInUse(): self
+    {
+        return new self(__('inventory.refused.purchase_in_use'));
+    }
+
     public static function warehouseInactive(): self
     {
         return new self(__('inventory.refused.warehouse_inactive'));
