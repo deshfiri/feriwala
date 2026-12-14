@@ -16,9 +16,12 @@ use App\Domain\Courier\Models\Shipment;
 use App\Domain\Courier\Queries\ResolveShipmentWarehouse;
 use App\Domain\Order\Actions\AdvanceOrderCourierStatus;
 use App\Domain\Order\Actions\AdvanceOrderDeliveryStatus;
+use App\Domain\Order\Enums\ExchangePaymentMethod;
 use App\Domain\Order\Enums\OrderCourierStatus;
 use App\Domain\Order\Enums\OrderDeliveryStatus;
+use App\Domain\Order\Enums\OrderSource;
 use App\Domain\Order\Models\Order;
+use App\Domain\Order\Models\OrderReturn;
 use App\Integrations\Courier\CourierManager;
 use App\Models\User;
 use App\Support\Money\Money;
@@ -86,6 +89,25 @@ class CreateShipmentFromAllocations
             // collects nothing at the door, so the customer never pays twice.
             if ($codAmount?->isPositive() === true && $locked->payment?->gateway !== null) {
                 throw CourierBookingRefused::because('prepaid_no_cod');
+            }
+
+            // An exchange's replacement collects what its customer owes (D35,
+            // amended 2027-01-16): by cash on delivery, the case's figure unless
+            // staff entered another, while it is still owed; paid online, or
+            // already collected by the shop, nothing at the door — the customer
+            // never pays twice.
+            if ($locked->source === OrderSource::Exchange && $locked->exchange_return_id !== null) {
+                /** @var OrderReturn|null $case */
+                $case = OrderReturn::query()->find($locked->exchange_return_id);
+                $paidAlready = $case !== null && $case->exchange_difference_state === 'collected' && $case->exchange_collected_by !== 'courier';
+
+                if ($case?->exchange_payment_method === ExchangePaymentMethod::Online || $paidAlready) {
+                    if ($codAmount?->isPositive() === true) {
+                        throw CourierBookingRefused::because('prepaid_no_cod');
+                    }
+                } elseif ($codAmount === null && $case !== null && $case->exchange_difference_state === 'collection_pending') {
+                    $codAmount = $case->exchange_customer_due;
+                }
             }
 
             /** @var CourierProvider $provider */

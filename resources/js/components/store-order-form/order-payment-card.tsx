@@ -1,6 +1,6 @@
 import { router, useHttp } from '@inertiajs/react';
 import { Clock, Copy, Send } from 'lucide-react';
-import { useEffect, useState } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import { toast } from 'sonner';
 import InputError from '@/components/input-error';
 import MoneyAmount from '@/components/money-amount';
@@ -26,6 +26,8 @@ export type OrderPaymentPanel =
           can_share: boolean;
           has_email: boolean;
           sends_left: number;
+          /** False when no link was sent yet (an exchange's is only sent by hand). */
+          sent?: boolean;
       };
 
 /** Whole minutes as "2 h 05 min" / "12 min" — time, never money. */
@@ -48,9 +50,21 @@ const duration = (milliseconds: number) => {
 export default function OrderPaymentCard({
     payment,
     linkUrl,
+    title,
+    amountLabel,
+    notice,
+    reloadOnly = 'payment',
 }: {
     payment: OrderPaymentPanel;
     linkUrl?: string;
+    /** In place of "Paid online", such as an exchange's payment. */
+    title?: string;
+    /** In place of the order's total, such as what an exchange's customer pays. */
+    amountLabel?: string;
+    /** Shown above the figures, such as a paid exchange that is to be given back. */
+    notice?: ReactNode;
+    /** The page prop holding this payment, to refresh after a link is made or sent. */
+    reloadOnly?: string;
 }) {
     const { t, locale } = useTranslation();
     const [, copy] = useClipboard();
@@ -85,9 +99,14 @@ export default function OrderPaymentCard({
 
             if (send) {
                 toast.success(answer.data.message);
-                router.reload({ only: ['payment'] });
+                router.reload({ only: [reloadOnly] });
 
                 return;
+            }
+
+            // Copying an exchange's link may have opened its payment: show when it closes.
+            if (reloadOnly !== 'payment') {
+                router.reload({ only: [reloadOnly] });
             }
 
             if (await copy(answer.data.url)) {
@@ -102,7 +121,7 @@ export default function OrderPaymentCard({
 
     return (
         <SectionCard
-            title={t('store_orders.paying.online')}
+            title={title ?? t('store_orders.paying.online')}
             actions={
                 <StatusPill
                     tone={
@@ -123,9 +142,10 @@ export default function OrderPaymentCard({
             }
         >
             <div className="space-y-3 text-sm" data-test="order-payment-card">
+                {notice}
                 <div className="flex items-center justify-between gap-3">
                     <span className="text-muted-foreground">
-                        {t('store_orders.create.total_online')}
+                        {amountLabel ?? t('store_orders.create.total_online')}
                     </span>
                     <MoneyAmount amount={payment.amount} />
                 </div>
@@ -190,7 +210,9 @@ export default function OrderPaymentCard({
                                 data-test="send-payment-link"
                             >
                                 <Send aria-hidden="true" />
-                                {t('store_orders.paying.send_again')}
+                                {payment.sent === false
+                                    ? t('store_orders.paying.send')
+                                    : t('store_orders.paying.send_again')}
                             </Button>
                         </div>
                         <p className="text-muted-foreground text-xs">

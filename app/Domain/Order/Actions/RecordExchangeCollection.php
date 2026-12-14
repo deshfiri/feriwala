@@ -8,21 +8,29 @@ use App\Domain\Access\PermissionCatalogue;
 use App\Domain\Audit\Actions\RecordAuditLog;
 use App\Domain\Audit\Data\AuditEntry;
 use App\Domain\Order\Exceptions\ReturnRefused;
+use App\Domain\Order\ExchangePayments;
 use App\Domain\Order\Models\OrderReturn;
 use App\Models\User;
+use App\Support\Concurrency\Exceptions\LockTimeout;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Database\DatabaseManager;
 
 /**
- * Record that the extra amount a dearer replacement cost has been collected
- * (D35).
+ * Record that the shop collected what the customer owed for a dearer
+ * replacement itself, by hand (D35, amended 2027-01-16).
  *
- * The customer's extra payment is a commercial matter between the Partner and
- * their customer — collected on delivery of the replacement, or however the shop
- * arranges it — so this system cannot take it and does not pretend to: it
- * records, with who said so and how, that it was. Nothing here posts to a wallet
- * or the ledger. A cheaper replacement is not collected but refunded, through
- * the refund the settlement opens.
+ * The courier's cash on delivery and Banij's payment link are recorded by
+ * themselves; this is for the money the Partner took however their shop
+ * arranges it, so it records, with who said so and how, that the shop has it.
+ * Banij never received it: when the replacement is delivered the Partner is
+ * charged Banij's part — its extra wholesale cost and any delivery the customer
+ * paid — instead of being credited a share ({@see SettleExchangeShare}), and
+ * the courier is not asked to collect it again. A cheaper replacement is not
+ * collected but refunded, through the refund the settlement opens.
+ *
+ * A payment link still open for it is closed, so the customer cannot pay
+ * twice; while their online payment is with the gateway waiting for its
+ * answer, nothing is recorded.
  *
  * Once: a collection already recorded is returned as it stands.
  */
@@ -33,6 +41,7 @@ class RecordExchangeCollection
     public function __construct(
         protected RecordAuditLog $audit,
         protected DatabaseManager $database,
+        protected ExchangePayments $payments,
     ) {}
 
     /**
@@ -53,23 +62,13 @@ class RecordExchangeCollection
 
         $recorded = false;
 
-        $case = $this->database->transaction(function () use ($return, &$recorded) {
-            /** @var OrderReturn $locked */
-            $locked = OrderReturn::query()->lockForUpdate()->findOrFail($return->id);
-
-            if ($locked->exchange_difference_state === 'collected') {
-                return $locked;
-            }
-
-            if ($locked->exchange_difference_state !== 'collection_pending') {
-                throw ReturnRefused::nothingToCollect();
-            }
-
-            $locked->forceFill(['exchange_difference_state' => 'collected'])->save();
-            $recorded = true;
-
-            return $locked;
-        });
+        try {
+            $case = $this->payments->underSettlementLocks($return, function () use ($return, &$recorded): OrderReturn {
+                return $this->collect($return, $recorded);
+            });
+        } catch (LockTimeout) {
+            throw ReturnRefused::exchangePaymentInFlight();
+        }
 
         $return->setRawAttributes($case->getAttributes(), sync: true);
 
@@ -82,7 +81,8 @@ class RecordExchangeCollection
                 after: [
                     'reference' => $case->reference,
                     'exchange_number' => $case->exchange_number,
-                    'amount' => $case->exchange_additional_due?->toDecimal(),
+                    'amount' => $case->exchange_customer_due?->toDecimal(),
+                    'collected_by' => 'shop',
                 ],
                 note: $how,
                 accountId: $case->business_account_id,
@@ -91,5 +91,34 @@ class RecordExchangeCollection
         }
 
         return $case;
+    }
+
+    /**
+     * @throws ReturnRefused
+     */
+    protected function collect(OrderReturn $return, bool &$recorded): OrderReturn
+    {
+        return $this->database->transaction(function () use ($return, &$recorded) {
+            /** @var OrderReturn $locked */
+            $locked = OrderReturn::query()->lockForUpdate()->findOrFail($return->id);
+
+            if ($locked->exchange_difference_state === 'collected') {
+                return $locked;
+            }
+
+            if ($locked->exchange_difference_state !== 'collection_pending') {
+                throw ReturnRefused::nothingToCollect();
+            }
+
+            if ($this->payments->inFlight($locked)) {
+                throw ReturnRefused::exchangePaymentInFlight();
+            }
+
+            $locked->forceFill(['exchange_difference_state' => 'collected', 'exchange_collected_by' => 'shop'])->save();
+            $this->payments->closeOpen($locked);
+            $recorded = true;
+
+            return $locked;
+        });
     }
 }

@@ -3,6 +3,7 @@ import { useEffect, useId, useRef, useState } from 'react';
 import type { KeyboardEvent } from 'react';
 import MoneyAmount from '@/components/money-amount';
 import StatusPill from '@/components/status-pill';
+import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { useTranslation } from '@/hooks/use-translation';
 import type { Money } from '@/lib/money';
@@ -30,6 +31,7 @@ export type ProductOption = {
 export default function ProductSearchSelect({
     value,
     selectedLabel,
+    selected,
     onSelect,
     onClear,
     searchUrl,
@@ -41,6 +43,11 @@ export default function ProductSearchSelect({
     value: string;
     /** What to call the chosen product. */
     selectedLabel: string | null;
+    /**
+     * The chosen product in full: shown as a product row (photo, name, SKU and
+     * price) with a Change button, the way the search results show it.
+     */
+    selected?: ProductOption | null;
     onSelect: (option: ProductOption) => void;
     onClear: () => void;
     /** Builds the request for a search term; the answer is `{ data: ProductOption[] }`. */
@@ -57,6 +64,9 @@ export default function ProductSearchSelect({
     const { t } = useTranslation();
     const listId = useId();
     const box = useRef<HTMLDivElement>(null);
+    const field = useRef<HTMLInputElement>(null);
+    // Change was pressed: the search box takes the focus once it is shown.
+    const focusSearch = useRef(false);
     const [term, setTerm] = useState('');
     const [open, setOpen] = useState(false);
     const [results, setResults] = useState<ProductOption[]>([]);
@@ -127,6 +137,52 @@ export default function ProductSearchSelect({
         }
     };
 
+    useEffect(() => {
+        if (value === '' && focusSearch.current) {
+            focusSearch.current = false;
+            field.current?.focus();
+        }
+    }, [value]);
+
+    if (value !== '' && selected) {
+        return (
+            <div
+                className="bg-surface-subtle flex items-center gap-3 rounded-lg border p-2.5 text-sm"
+                data-test="product-search-selected"
+            >
+                <ProductThumb
+                    src={selected.image ?? null}
+                    label={selected.label}
+                    className="size-11 rounded-lg"
+                />
+                <span className="min-w-0 flex-1 space-y-1">
+                    <span className="block truncate font-medium">
+                        {selected.label}
+                    </span>
+                    <span className="text-muted-foreground block font-mono text-xs">
+                        {selected.sku}
+                    </span>
+                </span>
+                <span className="shrink-0 text-end font-medium">
+                    <MoneyAmount amount={selected.price} />
+                </span>
+                <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    onClick={() => {
+                        focusSearch.current = true;
+                        onClear();
+                    }}
+                    disabled={disabled}
+                    aria-label={`${t('store_orders.create.change')}: ${selected.label}`}
+                >
+                    {t('store_orders.create.change')}
+                </Button>
+            </div>
+        );
+    }
+
     if (value !== '') {
         return (
             <div className="border-input bg-surface-subtle flex h-9 items-center justify-between gap-2 rounded-md border px-3 text-sm">
@@ -156,6 +212,7 @@ export default function ProductSearchSelect({
                 aria-hidden="true"
             />
             <Input
+                ref={field}
                 role="combobox"
                 aria-expanded={open}
                 aria-controls={listId}

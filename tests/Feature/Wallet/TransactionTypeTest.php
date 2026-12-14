@@ -16,12 +16,14 @@ it('knows the direction of every trading type', function () {
     // each half of a balance conversion and of paying an order from the wallet,
     // each of the four charges a return, exchange or damage case posts (D35), and
     // the platform's share of a Partner-gateway order (D36), the SMS a
-    // website sends its customers (D42), and the delivery charge and COD
-    // shortfall a delivery outcome puts on a Partner (D55).
+    // website sends its customers (D42), the delivery charge and COD
+    // shortfall a delivery outcome puts on a Partner (D55), and what an
+    // exchange's price difference leaves a Partner owing (D35, amended 2027-01-16).
     $directed = collect(LedgerTransactionType::cases())
         ->reject(fn (LedgerTransactionType $type) => $type->isCorrection());
 
-    expect($directed)->toHaveCount(34);
+    expect($directed)->toHaveCount(35)
+        ->and(LedgerTransactionType::ExchangeShareDebit->direction())->toBe(LedgerDirection::Debit);
 
     foreach ($directed as $type) {
         expect($type->direction())->not->toBeNull();

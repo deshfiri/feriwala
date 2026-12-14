@@ -2,6 +2,8 @@
 
 namespace App\Domain\Order\Data;
 
+use App\Domain\Order\Enums\ExchangeDeliveryBearer;
+use App\Domain\Order\Enums\ExchangePaymentMethod;
 use App\Domain\Order\Enums\ReturnCaseType;
 use App\Domain\Order\Enums\ReturnInitiator;
 use App\Domain\Order\Enums\ReturnParty;
@@ -39,6 +41,10 @@ final class ReturnSubmission
         public readonly ?ReturnParty $onBehalfOf = null,
         public readonly ?ReturnParty $responsibleParty = null,
         public readonly array $replacements = [],
+        /** An exchange: how the customer pays what they owe (D35, amended 2027-01-16). */
+        public readonly ?ExchangePaymentMethod $exchangePaymentMethod = null,
+        /** An exchange: who pays the replacement's delivery; null keeps the responsible party. */
+        public readonly ?ExchangeDeliveryBearer $exchangeDeliveryBearer = null,
     ) {}
 
     /**

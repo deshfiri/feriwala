@@ -15,11 +15,13 @@ import PageHeader from '@/components/page-header';
 import ProductSearchSelect, {
     ProductThumb,
 } from '@/components/product-search-select';
+import type { ProductOption } from '@/components/product-search-select';
 import SectionCard from '@/components/section-card';
 import { Button } from '@/components/ui/button';
 import { Spinner } from '@/components/ui/spinner';
 import { useTranslation } from '@/hooks/use-translation';
 import { isZero } from '@/lib/money';
+import type { Money } from '@/lib/money';
 import { xsrfToken } from '@/lib/xsrf';
 import {
     destroy as discardEvidence,
@@ -39,6 +41,9 @@ type Props = {
     replacements: { sku: string; label: string }[];
     /** Where "Replace with" searches the storefront's products. */
     replacement_search: string;
+    /** An exchange's choices: how the customer pays, and who pays the delivery. */
+    exchange_payments?: { value: 'cod' | 'online'; label: string }[];
+    delivery_bearers?: { value: string; label: string }[];
     estimate: EstimatePreview;
     drafts: EvidenceFile[];
     evidence_limits: {
@@ -73,6 +78,8 @@ export default function CreateCase({
     eligibility,
     reasons,
     replacement_search,
+    exchange_payments = [],
+    delivery_bearers = [],
     estimate: initialEstimate,
     drafts,
     evidence_limits,
@@ -84,8 +91,13 @@ export default function CreateCase({
     const [type, setType] = useState<'return' | 'exchange'>('return');
     const [lines, setLines] = useState<Record<string, string>>({});
     const [swaps, setSwaps] = useState<Record<string, string>>({});
-    // The chosen replacement's name, to show in the picker once chosen.
-    const [swapLabels, setSwapLabels] = useState<Record<string, string>>({});
+    // The chosen replacement in full, to show in the picker once chosen.
+    const [swapOptions, setSwapOptions] = useState<
+        Record<string, ProductOption>
+    >({});
+    // An exchange: how the customer pays what they owe, and who pays the delivery.
+    const [payment, setPayment] = useState<'cod' | 'online'>('cod');
+    const [bearer, setBearer] = useState<string>('');
     const [estimate, setEstimate] = useState<EstimatePreview>(initialEstimate);
     const [estimating, setEstimating] = useState(false);
     const [estimateError, setEstimateError] = useState<string | null>(null);
@@ -133,10 +145,19 @@ export default function CreateCase({
                                 string,
                                 string
                             >,
-                            replacements: JSON.parse(swapsKey) as Record<
-                                string,
-                                string
-                            >,
+                            // Only for items coming back.
+                            replacements: Object.fromEntries(
+                                Object.entries(
+                                    JSON.parse(swapsKey) as Record<
+                                        string,
+                                        string
+                                    >,
+                                ).filter(
+                                    ([sku]) => sku in JSON.parse(chosenKey),
+                                ),
+                            ),
+                            delivery_bearer: bearer || null,
+                            exchange_payment: payment,
                         }),
                     },
                 );
@@ -164,7 +185,7 @@ export default function CreateCase({
             controller.abort();
             clearTimeout(timer);
         };
-    }, [type, chosenKey, swapsKey, order.id, can_request, t]);
+    }, [type, chosenKey, swapsKey, bearer, payment, order.id, can_request, t]);
 
     if (!can_request) {
         return (
@@ -204,67 +225,93 @@ export default function CreateCase({
         );
     }
 
-    // The figures as the order page lists them: each charge on its line, the total last.
-    const charges: { label: string; note?: string; value: React.ReactNode }[] =
-        [
-            {
-                label: t('cases.financials.rows.original_delivery'),
-                note: t('cases.financials.original_delivery_note'),
-                value: <MoneyAmount amount={estimate.original_delivery} />,
-            },
-            {
-                label: t('cases.financials.rows.return_charge'),
-                value: <MoneyAmount amount={estimate.return_charge} />,
-            },
-            ...(type === 'exchange'
-                ? [
-                      {
-                          label: t('cases.financials.rows.exchange_delivery'),
-                          value: estimate.exchange_delivery ? (
-                              <MoneyAmount
-                                  amount={estimate.exchange_delivery}
-                              />
-                          ) : (
-                              <span className="text-muted-foreground text-xs">
-                                  {t('cases.create.choose_items_first')}
-                              </span>
-                          ),
-                      },
-                  ]
-                : []),
-            ...(type === 'exchange' &&
-            estimate.exchange &&
-            !isZero(estimate.exchange.additional_due)
-                ? [
-                      {
-                          label: t(
-                              'cases.financials.rows.exchange_additional_due',
-                          ),
-                          note: t('cases.financials.collected_from_customer'),
-                          value: (
-                              <MoneyAmount
-                                  amount={estimate.exchange.additional_due}
-                              />
-                          ),
-                      },
-                  ]
-                : []),
-            ...(type === 'exchange' &&
-            estimate.exchange &&
-            !isZero(estimate.exchange.refund_due)
-                ? [
-                      {
-                          label: t('cases.financials.rows.exchange_refund_due'),
-                          note: t('cases.financials.owed_to_customer'),
-                          value: (
-                              <MoneyAmount
-                                  amount={estimate.exchange.refund_due}
-                              />
-                          ),
-                      },
-                  ]
-                : []),
-        ];
+    // The estimate in two parts, each amount once: the charges on the case, and
+    // what is settled with the customer, each with its own result.
+    const exchange = type === 'exchange' ? estimate.exchange : null;
+    const customerBearsDelivery = estimate.delivery_bearer === 'customer';
+    const deliveryValue = estimate.exchange_delivery ? (
+        <MoneyAmount amount={estimate.exchange_delivery} />
+    ) : (
+        <span className="text-muted-foreground text-xs">
+            {t('cases.create.choose_items_first')}
+        </span>
+    );
+    const charges: MoneyRow[] = [
+        {
+            label: t('cases.financials.rows.return_charge'),
+            note: t('cases.create.return_charge_from', {
+                amount: estimate.original_delivery.formatted,
+            }),
+            value: <MoneyAmount amount={estimate.return_charge} />,
+        },
+        // The replacement's delivery is a charge unless the customer pays it.
+        ...(type === 'exchange' && !customerBearsDelivery
+            ? [
+                  {
+                      label: t('cases.create.replacement_delivery'),
+                      note: t(
+                          `cases.create.delivery_paid_by.${estimate.delivery_bearer ?? 'review'}`,
+                      ),
+                      value: deliveryValue,
+                  },
+              ]
+            : []),
+        // Cash on delivery: Banij's COD fee on what the courier collects.
+        ...(type === 'exchange' && estimate.cod_fee
+            ? [
+                  {
+                      label: t('cases.create.cod_fee', {
+                          percent: estimate.cod_fee_percent ?? '',
+                      }),
+                      note: t('cases.create.cod_fee_note'),
+                      value: <MoneyAmount amount={estimate.cod_fee} />,
+                  },
+              ]
+            : []),
+    ];
+    const withCustomer: MoneyRow[] = exchange
+        ? [
+              ...(!isZero(exchange.additional_due)
+                  ? [
+                        {
+                            label: t('cases.create.price_difference'),
+                            note: t('cases.create.price_difference_more'),
+                            value: (
+                                <MoneyAmount amount={exchange.additional_due} />
+                            ),
+                        },
+                    ]
+                  : []),
+              ...(!isZero(exchange.price_refund)
+                  ? [
+                        {
+                            label: t('cases.create.price_difference_back'),
+                            note: t('cases.create.price_difference_less'),
+                            value: (
+                                <MoneyAmount amount={exchange.price_refund} />
+                            ),
+                        },
+                    ]
+                  : []),
+              ...(customerBearsDelivery
+                  ? [
+                        {
+                            label: t('cases.create.replacement_delivery'),
+                            note: t('cases.create.delivery_paid_by.customer'),
+                            value: deliveryValue,
+                        },
+                    ]
+                  : []),
+          ]
+        : [];
+    const customerPays =
+        exchange && estimate.customer_pays && !isZero(estimate.customer_pays)
+            ? estimate.customer_pays
+            : null;
+    const customerGetsBack =
+        exchange && !customerPays && !isZero(exchange.refund_due)
+            ? exchange.refund_due
+            : null;
 
     return (
         <>
@@ -353,7 +400,7 @@ export default function CreateCase({
                                                 return (
                                                     <li
                                                         key={line.id}
-                                                        className="space-y-3 px-5 py-4"
+                                                        className="space-y-4 px-5 py-4"
                                                     >
                                                         <div className="flex flex-wrap items-center gap-4">
                                                             <ProductThumb
@@ -434,19 +481,25 @@ export default function CreateCase({
                                                             </div>
                                                         </div>
 
-                                                        {type === 'exchange' &&
-                                                            quantity > 0 && (
-                                                                <FormField
-                                                                    label={t(
-                                                                        'cases.create.replacement',
-                                                                    )}
-                                                                    hint={t(
-                                                                        'cases.create.replacement_help',
-                                                                    )}
-                                                                >
-                                                                    {() => (
-                                                                        <>
-                                                                            {/* What the form sends; empty sends the same product again. */}
+                                                        {/* An exchange shows its replacement from the start; it is chosen once an item is coming back. */}
+                                                        {type ===
+                                                            'exchange' && (
+                                                            <FormField
+                                                                className="border-t pt-4"
+                                                                label={t(
+                                                                    'cases.create.replacement',
+                                                                )}
+                                                                hint={t(
+                                                                    quantity > 0
+                                                                        ? 'cases.create.replacement_help'
+                                                                        : 'cases.create.replacement_first',
+                                                                )}
+                                                            >
+                                                                {() => (
+                                                                    <>
+                                                                        {/* What the form sends, for an item coming back; empty sends the same product again. */}
+                                                                        {quantity >
+                                                                            0 && (
                                                                             <input
                                                                                 type="hidden"
                                                                                 name={`replacements[${line.sku}]`}
@@ -458,45 +511,96 @@ export default function CreateCase({
                                                                                     ''
                                                                                 }
                                                                             />
-                                                                            <ProductSearchSelect
-                                                                                inline
-                                                                                value={
-                                                                                    swaps[
-                                                                                        line
-                                                                                            .sku
-                                                                                    ] ??
-                                                                                    ''
-                                                                                }
-                                                                                selectedLabel={
-                                                                                    swapLabels[
-                                                                                        line
-                                                                                            .sku
-                                                                                    ] ??
-                                                                                    null
-                                                                                }
-                                                                                onSelect={(
-                                                                                    option,
-                                                                                ) => {
-                                                                                    setSwaps(
-                                                                                        (
-                                                                                            all,
-                                                                                        ) => ({
-                                                                                            ...all,
-                                                                                            [line.sku]:
-                                                                                                option.sku,
-                                                                                        }),
-                                                                                    );
-                                                                                    setSwapLabels(
-                                                                                        (
-                                                                                            all,
-                                                                                        ) => ({
-                                                                                            ...all,
-                                                                                            [line.sku]:
-                                                                                                option.label,
-                                                                                        }),
-                                                                                    );
-                                                                                }}
-                                                                                onClear={() =>
+                                                                        )}
+                                                                        <ProductSearchSelect
+                                                                            inline
+                                                                            disabled={
+                                                                                quantity ===
+                                                                                0
+                                                                            }
+                                                                            // Until changed, the same product goes again; cleared, it searches.
+                                                                            value={
+                                                                                swaps[
+                                                                                    line
+                                                                                        .sku
+                                                                                ] ??
+                                                                                line.sku
+                                                                            }
+                                                                            selectedLabel={
+                                                                                null
+                                                                            }
+                                                                            selected={
+                                                                                swaps[
+                                                                                    line
+                                                                                        .sku
+                                                                                ] ===
+                                                                                undefined
+                                                                                    ? {
+                                                                                          sku: line.sku,
+                                                                                          label: line.name,
+                                                                                          price: line.unit_price,
+                                                                                          image:
+                                                                                              line.image ??
+                                                                                              null,
+                                                                                      }
+                                                                                    : (swapOptions[
+                                                                                          line
+                                                                                              .sku
+                                                                                      ] ??
+                                                                                      null)
+                                                                            }
+                                                                            onSelect={(
+                                                                                option,
+                                                                            ) => {
+                                                                                setSwaps(
+                                                                                    (
+                                                                                        all,
+                                                                                    ) => ({
+                                                                                        ...all,
+                                                                                        [line.sku]:
+                                                                                            option.sku,
+                                                                                    }),
+                                                                                );
+                                                                                setSwapOptions(
+                                                                                    (
+                                                                                        all,
+                                                                                    ) => ({
+                                                                                        ...all,
+                                                                                        [line.sku]:
+                                                                                            option,
+                                                                                    }),
+                                                                                );
+                                                                            }}
+                                                                            onClear={() =>
+                                                                                setSwaps(
+                                                                                    (
+                                                                                        all,
+                                                                                    ) => ({
+                                                                                        ...all,
+                                                                                        [line.sku]:
+                                                                                            '',
+                                                                                    }),
+                                                                                )
+                                                                            }
+                                                                            searchUrl={(
+                                                                                term,
+                                                                            ) =>
+                                                                                `${replacement_search}?search=${encodeURIComponent(term)}`
+                                                                            }
+                                                                            ariaLabel={`${t('cases.create.replacement')}: ${line.name}`}
+                                                                        />
+                                                                        {/* Changed, but nothing chosen yet: back to sending the same product. */}
+                                                                        {swaps[
+                                                                            line
+                                                                                .sku
+                                                                        ] ===
+                                                                            '' && (
+                                                                            <Button
+                                                                                type="button"
+                                                                                variant="ghost"
+                                                                                size="sm"
+                                                                                className="justify-self-start"
+                                                                                onClick={() =>
                                                                                     setSwaps(
                                                                                         (
                                                                                             all,
@@ -514,17 +618,16 @@ export default function CreateCase({
                                                                                         },
                                                                                     )
                                                                                 }
-                                                                                searchUrl={(
-                                                                                    term,
-                                                                                ) =>
-                                                                                    `${replacement_search}?search=${encodeURIComponent(term)}`
-                                                                                }
-                                                                                ariaLabel={`${t('cases.create.replacement')}: ${line.name}`}
-                                                                            />
-                                                                        </>
-                                                                    )}
-                                                                </FormField>
-                                                            )}
+                                                                            >
+                                                                                {t(
+                                                                                    'cases.create.keep_same_product',
+                                                                                )}
+                                                                            </Button>
+                                                                        )}
+                                                                    </>
+                                                                )}
+                                                            </FormField>
+                                                        )}
                                                     </li>
                                                 );
                                             })}
@@ -538,6 +641,96 @@ export default function CreateCase({
                                         </div>
                                     )}
                                 </SectionCard>
+
+                                {/* An exchange: how the customer pays what they owe, and who pays the replacement's delivery. */}
+                                {type === 'exchange' && (
+                                    <SectionCard
+                                        title={t('cases.create.pay.title')}
+                                        description={t(
+                                            'cases.create.pay.description',
+                                        )}
+                                    >
+                                        <input
+                                            type="hidden"
+                                            name="exchange_payment"
+                                            value={payment}
+                                        />
+                                        <input
+                                            type="hidden"
+                                            name="delivery_bearer"
+                                            value={bearer}
+                                        />
+                                        <div className="space-y-5">
+                                            <ChoiceGroup
+                                                name="exchange_payment_choice"
+                                                label={t(
+                                                    'cases.create.pay.method',
+                                                )}
+                                                value={payment}
+                                                onChange={setPayment}
+                                                choices={exchange_payments.map(
+                                                    (option) => ({
+                                                        value: option.value,
+                                                        label: option.label,
+                                                        hint: t(
+                                                            `cases.create.pay.method_help.${option.value}`,
+                                                        ),
+                                                    }),
+                                                )}
+                                            />
+                                            <FormField
+                                                label={t(
+                                                    'cases.create.pay.bearer',
+                                                )}
+                                                hint={t(
+                                                    'cases.create.pay.bearer_help',
+                                                )}
+                                                error={errors.delivery_bearer}
+                                            >
+                                                {(field) => (
+                                                    <NativeSelect
+                                                        {...field}
+                                                        value={bearer}
+                                                        onChange={(event) =>
+                                                            setBearer(
+                                                                event.target
+                                                                    .value,
+                                                            )
+                                                        }
+                                                        data-test="case-delivery-bearer"
+                                                    >
+                                                        <option value="">
+                                                            {t(
+                                                                'cases.create.pay.bearer_default',
+                                                            )}
+                                                        </option>
+                                                        {delivery_bearers.map(
+                                                            (option) => (
+                                                                <option
+                                                                    key={
+                                                                        option.value
+                                                                    }
+                                                                    value={
+                                                                        option.value
+                                                                    }
+                                                                >
+                                                                    {
+                                                                        option.label
+                                                                    }
+                                                                </option>
+                                                            ),
+                                                        )}
+                                                    </NativeSelect>
+                                                )}
+                                            </FormField>
+                                            <InputError
+                                                message={
+                                                    errors.exchange_payment
+                                                }
+                                            />
+                                        </div>
+                                    </SectionCard>
+                                )}
 
                                 {staff && (
                                     <SectionCard
@@ -728,45 +921,65 @@ export default function CreateCase({
                         <SectionCard
                             title={t('cases.create.estimate')}
                             description={t('cases.create.estimate_help')}
-                            footer={
-                                <div className="flex w-full items-baseline justify-between gap-4 py-1">
-                                    <span className="text-base font-semibold">
-                                        {t('cases.create.estimated_total')}
-                                    </span>
-                                    {estimating ? (
-                                        <Spinner className="size-4" />
-                                    ) : (
-                                        <MoneyAmount
-                                            amount={estimate.estimated_total}
-                                            className="text-base font-semibold"
-                                        />
-                                    )}
-                                </div>
-                            }
                         >
                             <div aria-busy={estimating} className="space-y-4">
-                                <dl className="space-y-3 text-sm">
-                                    {charges.map((charge) => (
-                                        <div
-                                            key={charge.label}
-                                            className="flex items-start justify-between gap-4"
-                                        >
-                                            <dt className="min-w-0">
-                                                <span className="text-muted-foreground block">
-                                                    {charge.label}
-                                                </span>
-                                                {charge.note && (
-                                                    <span className="text-muted-foreground/80 block text-xs">
-                                                        {charge.note}
-                                                    </span>
-                                                )}
-                                            </dt>
-                                            <dd className="text-right tabular-nums">
-                                                {charge.value}
-                                            </dd>
+                                <div className="space-y-3">
+                                    <MoneyRows rows={charges} />
+                                    <div className="flex items-baseline justify-between gap-4 border-t pt-3">
+                                        <span className="font-semibold">
+                                            {t('cases.create.charges_total')}
+                                        </span>
+                                        {estimating ? (
+                                            <Spinner className="size-4" />
+                                        ) : (
+                                            <MoneyAmount
+                                                amount={
+                                                    estimate.estimated_total
+                                                }
+                                                className="font-semibold"
+                                            />
+                                        )}
+                                    </div>
+                                </div>
+                                {withCustomer.length > 0 && (
+                                    <div className="space-y-3 border-t pt-4">
+                                        <p className="text-muted-foreground text-xs font-medium">
+                                            {t('cases.create.with_customer')}
+                                        </p>
+                                        <MoneyRows rows={withCustomer} />
+                                    </div>
+                                )}
+                                {(customerPays ?? customerGetsBack) && (
+                                    <div className="bg-brand-subtle/50 border-brand/20 flex items-start justify-between gap-4 rounded-lg border px-3 py-2.5 text-sm">
+                                        <div className="min-w-0">
+                                            <p className="font-medium">
+                                                {customerPays
+                                                    ? t(
+                                                          'cases.create.pay.customer_pays',
+                                                      )
+                                                    : t(
+                                                          'cases.create.customer_gets_back',
+                                                      )}
+                                            </p>
+                                            <p className="text-muted-foreground text-xs">
+                                                {customerPays
+                                                    ? t(
+                                                          `cases.create.pay.method_help.${payment}`,
+                                                      )
+                                                    : t(
+                                                          'cases.create.gets_back_help',
+                                                      )}
+                                            </p>
                                         </div>
-                                    ))}
-                                </dl>
+                                        <MoneyAmount
+                                            amount={
+                                                (customerPays ??
+                                                    customerGetsBack) as Money
+                                            }
+                                            className="font-semibold"
+                                        />
+                                    </div>
+                                )}
                                 {estimateError && (
                                     <InputError message={estimateError} />
                                 )}
@@ -796,3 +1009,31 @@ export default function CreateCase({
 CreateCase.layout = {
     breadcrumbs: [{ title: 'nav.returns_exchanges', href: casesIndex() }],
 };
+
+type MoneyRow = { label: string; note?: string; value: React.ReactNode };
+
+/** The estimate's money lines: the label and its note on the left, the amount on the right. */
+function MoneyRows({ rows }: { rows: MoneyRow[] }) {
+    return (
+        <dl className="space-y-3 text-sm">
+            {rows.map((row) => (
+                <div
+                    key={row.label}
+                    className="flex items-start justify-between gap-4"
+                >
+                    <dt className="min-w-0">
+                        <span className="text-muted-foreground block">
+                            {row.label}
+                        </span>
+                        {row.note && (
+                            <span className="text-muted-foreground/80 block text-xs">
+                                {row.note}
+                            </span>
+                        )}
+                    </dt>
+                    <dd className="text-right tabular-nums">{row.value}</dd>
+                </div>
+            ))}
+        </dl>
+    );
+}

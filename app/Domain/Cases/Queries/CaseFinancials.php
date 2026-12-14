@@ -7,6 +7,9 @@ use App\Domain\Access\Enums\PermissionModule;
 use App\Domain\Access\PermissionCatalogue;
 use App\Domain\Damage\Models\DamageCharge;
 use App\Domain\Damage\Models\OrderDamage;
+use App\Domain\Order\Actions\SettleExchangeShare;
+use App\Domain\Order\Enums\ExchangeDeliveryBearer;
+use App\Domain\Order\Enums\ReturnChargeKind;
 use App\Domain\Order\Enums\ReturnChargeStatus;
 use App\Domain\Order\Enums\ReturnParty;
 use App\Domain\Order\Models\OrderReturn;
@@ -55,7 +58,18 @@ class CaseFinancials
         ];
 
         if ($case->isExchange()) {
-            $summary[] = $this->row('exchange_delivery', $case->exchange_delivery_charge, 'debit', bearer: $bearer);
+            // The replacement's delivery: charged to whoever pays it, or in what the customer pays.
+            $deliveryParty = $case->exchange_delivery_bearer === null ? $bearer : $case->exchange_delivery_bearer->party();
+            $summary[] = $case->exchange_delivery_bearer === ExchangeDeliveryBearer::Customer
+                ? $this->row('exchange_delivery', $case->exchange_delivery_charge, 'neutral', note: 'cases.financials.paid_by_customer')
+                : $this->row('exchange_delivery', $case->exchange_delivery_charge, 'debit', bearer: $deliveryParty);
+
+            // The price difference settled like a sale, once the replacement is delivered.
+            array_push($summary, ...$this->shareRows($case, $currency));
+
+            if ($case->exchange_customer_due?->isPositive() === true && $case->exchange_payment_method !== null) {
+                $summary[] = $this->row('exchange_customer_pays', $case->exchange_customer_due, 'neutral', note: 'cases.financials.customer_pays.'.$case->exchange_payment_method->value);
+            }
 
             if ($case->exchange_additional_due?->isPositive() === true) {
                 $summary[] = $this->row('exchange_additional_due', $case->exchange_additional_due, 'neutral', note: 'cases.financials.collected_from_customer');
@@ -79,6 +93,74 @@ class CaseFinancials
             $forPartner,
             $staff,
         );
+    }
+
+    /**
+     * The Partner's share of an exchange's price difference (D35, amended
+     * 2027-01-16): what Banij took first, as a sale's settlement shows it, and
+     * the share itself with what really happened to it — held, waiting for
+     * review, held back, credited, charged, or owed.
+     *
+     * @return list<array<string, mixed>>
+     */
+    protected function shareRows(OrderReturn $case, Currency $currency): array
+    {
+        $status = $case->exchange_share_status;
+
+        if ($status === null || $status === SettleExchangeShare::NONE) {
+            return [];
+        }
+
+        $breakdown = $case->exchange_share_breakdown ?? [];
+        $money = fn (string $key): ?Money => is_string($breakdown[$key] ?? null) ? Money::fromDecimal($breakdown[$key], $currency) : null;
+        $rows = [];
+
+        $extra = $money('extra_wholesale');
+
+        if ($extra !== null && ! $extra->isZero()) {
+            $rows[] = $this->row('exchange_extra_wholesale', $extra->isNegative() ? $extra->negated() : $extra, $extra->isNegative() ? 'credit' : 'debit', note: 'cases.financials.share_parts.extra_wholesale');
+        }
+
+        if (($cod = $money('cod_charge'))?->isPositive() === true) {
+            $rows[] = $this->row('exchange_cod_charge', $cod, 'debit', note: (string) __('cases.financials.share_parts.cod_charge', [
+                'percent' => $breakdown['cod_charge_percent'] ?? '1',
+                'collected' => ($money('collected') ?? $cod)->format(),
+            ]));
+        }
+
+        if (($fee = $money('gateway_fee'))?->isPositive() === true) {
+            $rows[] = $this->row('exchange_gateway_fee', $fee, 'debit', note: (string) __('cases.financials.share_parts.gateway_fee', ['percent' => $breakdown['gateway_fee_percent'] ?? '']));
+        }
+
+        if (($shortfall = $money('cod_shortfall'))?->isPositive() === true) {
+            $rows[] = $this->row('exchange_cod_shortfall', $shortfall, 'debit', note: (string) __('cases.financials.share_parts.cod_shortfall', [
+                'due' => ($money('due') ?? $shortfall)->format(),
+                'collected' => ($money('collected') ?? Money::zero($currency))->format(),
+            ]));
+        }
+
+        $share = $case->exchange_partner_share;
+        $charge = $case->charges->first(fn (ReturnCharge $row) => $row->kind === ReturnChargeKind::ExchangeShare && ! $row->isReversal());
+        $shop = ($breakdown['collected_by'] ?? null) === 'shop';
+
+        $note = match ($status) {
+            SettleExchangeShare::HOLDING => $share?->isNegative() === true ? 'cases.financials.share.holding_charge' : 'cases.financials.share.holding',
+            SettleExchangeShare::REVIEW => 'cases.financials.share.review',
+            SettleExchangeShare::BLOCKED => 'cases.financials.share.blocked.'.(in_array($case->exchange_share_reason, ['delivery_reversed', 'return_open', 'damage_open', 'refund_open', 'awaiting_payment'], true) ? $case->exchange_share_reason : 'other'),
+            SettleExchangeShare::FAILED => 'cases.financials.share.failed',
+            SettleExchangeShare::CREDITED => 'cases.financials.share.credited',
+            SettleExchangeShare::OWED => $charge?->status === ReturnChargeStatus::Settled ? 'cases.financials.share.owed_collected' : 'cases.financials.share.owed',
+            default => 'cases.financials.share.charged',
+        };
+
+        $rows[] = $this->row(
+            $shop ? 'exchange_banij_part' : 'exchange_partner_share',
+            $share === null ? null : ($share->isNegative() ? $share->negated() : $share),
+            $share?->isNegative() === true ? 'debit' : 'credit',
+            note: $note,
+        );
+
+        return $rows;
     }
 
     /**

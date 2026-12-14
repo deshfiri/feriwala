@@ -139,6 +139,8 @@ type Preview =
               product_base_price: Money | null;
               delivery_charge: Money;
               cod_charge?: Money;
+              /** The COD fee rate the order is worked out at ("1.00"). */
+              cod_charge_percent?: string;
               partner_profit: Money | null;
               banij_receivable: Money | null;
               unproven: boolean;
@@ -1424,7 +1426,9 @@ function PreviewSummary({
                         </Fact>
                         {profit.cod_charge && (
                             <Fact
-                                label={t('orders.amend.profit.cod_charge')}
+                                label={t('orders.amend.profit.cod_charge', {
+                                    percent: profit.cod_charge_percent ?? '',
+                                })}
                                 inline
                             >
                                 <MoneyAmount amount={profit.cod_charge} />

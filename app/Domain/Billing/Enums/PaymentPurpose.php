@@ -28,6 +28,8 @@ enum PaymentPurpose: string
     case DomainCharge = 'domain_charge';
     case HostingCharge = 'hosting_charge';
     case MaintenanceCharge = 'maintenance_charge';
+    // What a customer pays online for an exchange: a dearer replacement, and the delivery when it is theirs (D35, amended 2027-01-16).
+    case ExchangeDifference = 'exchange_difference';
 
     public function label(): string
     {
@@ -44,6 +46,7 @@ enum PaymentPurpose: string
             self::DomainCharge => 'Domain',
             self::HostingCharge => 'Hosting',
             self::MaintenanceCharge => 'Maintenance',
+            self::ExchangeDifference => 'Exchange payment',
         };
     }
 
@@ -72,7 +75,9 @@ enum PaymentPurpose: string
             self::WholesaleOrder,
             self::WebsiteOrder,
             self::WalletDeposit,
-            self::WalletTopUp => true,
+            self::WalletTopUp,
+            // Settling marks the exchange paid, and its replacement free to go (D35).
+            self::ExchangeDifference => true,
 
             /*
              * Not taken through a gateway. Website setup and its recurring
@@ -104,10 +109,12 @@ enum PaymentPurpose: string
      * so it exists before the money does. An order's invoice — wholesale or
      * website — is a record of a sale, issued once the payment has settled and
      * the order is paid (P4-11) — an order nobody paid for never carries one.
+     * An exchange's payment is no sale at all (D35, amended 2027-01-16): the
+     * original sale stands, so it never carries an invoice of its own.
      */
     public function issuesInvoiceWhenRecorded(): bool
     {
-        return ! $this->paysForOrder();
+        return ! $this->paysForOrder() && $this !== self::ExchangeDifference;
     }
 
     /**
@@ -124,11 +131,36 @@ enum PaymentPurpose: string
      *
      * A website order's money comes from the shop's customer, not from the
      * partner whose shop it is: it belongs to the partner's records of sales,
-     * never to what the partner has paid Banij (§8.2, §17).
+     * never to what the partner has paid Banij (§8.2, §17). So does what a
+     * customer pays for an exchange (D35, amended 2027-01-16).
      */
     public function isPaidByAccount(): bool
     {
-        return $this !== self::WebsiteOrder;
+        return $this !== self::WebsiteOrder && $this !== self::ExchangeDifference;
+    }
+
+    /**
+     * Whether this is a checkout the account itself goes through, and so one
+     * that comes back to the account's own return pages.
+     *
+     * Never an order's payment, which returns to addresses that name its order,
+     * nor what a shop's customer pays for an exchange (D35, amended
+     * 2027-01-16), which returns them to the shop. Neither is ever "the payment
+     * this account was in the middle of".
+     */
+    public function isAccountCheckout(): bool
+    {
+        return ! $this->paysForOrder() && $this !== self::ExchangeDifference;
+    }
+
+    /**
+     * The purposes that are not the account's own checkouts ({@see isAccountCheckout()}).
+     *
+     * @return list<self>
+     */
+    public static function notAccountCheckouts(): array
+    {
+        return array_values(array_filter(self::cases(), fn (self $purpose) => ! $purpose->isAccountCheckout()));
     }
 
     /**

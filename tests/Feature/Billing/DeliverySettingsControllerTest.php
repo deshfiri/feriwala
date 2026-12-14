@@ -1,7 +1,9 @@
 <?php
 
 use App\Domain\Access\Enums\PlatformRole;
+use App\Domain\Audit\Models\AuditLog;
 use App\Domain\Billing\Models\DeliveryChargeRule;
+use App\Domain\Order\CodFeeRate;
 use Database\Seeders\RolesAndPermissionsSeeder;
 
 /*
@@ -70,4 +72,81 @@ it('shows view-only screen state without edit abilities for a viewer without the
         'minimum_charge' => '50.00',
         'delivery_success_fee_percent' => '1.00',
     ])->assertForbidden();
+});
+
+/*
+ * The COD fee (owner's decision of 2026-12-14): the delivery success fee is
+ * Banij's cash-on-delivery fee. One rate, set here, taken from the Partner's
+ * profit on a COD sale and charged to the vendor at delivery.
+ */
+/**
+ * @param  array<string, mixed>  $overrides
+ * @return array<string, mixed>
+ */
+function deliverySettingsPayload(array $overrides = []): array
+{
+    return [
+        'volumetric_divisor' => 5000,
+        'use_greater_of_actual_and_volumetric' => true,
+        'additional_per_kg_charge' => '10.00',
+        'per_box_charge' => '15.00',
+        'fragile_handling_charge' => '20.00',
+        'minimum_charge' => '50.00',
+        'delivery_success_fee_percent' => '1.00',
+        ...$overrides,
+    ];
+}
+
+it('calls the delivery success fee the COD fee, in English and Bangla', function () {
+    expect(__('delivery_settings.admin.delivery_success_fee_percent', [], 'en'))->toBe('COD fee (%)')
+        ->and(__('delivery_settings.admin.delivery_success_fee_percent', [], 'bn'))->toBe('সিওডি ফি (%)')
+        ->and(__('delivery_settings.admin.delivery_success_fee_percent_help', [], 'en'))->toBe('Banij\'s cash-on-delivery fee. Taken from the Partner\'s profit on the cash the courier collects on a COD sale, and charged to the vendor on their gross payable for the line when delivery is confirmed.')
+        ->and(__('delivery_settings.admin.delivery_success_fee_percent_help', [], 'bn'))->toStartWith('বণিজের ক্যাশ-অন-ডেলিভারি ফি।');
+});
+
+it('saves the COD fee from 0 to 100 to the hundredth, audited, and the COD fee rate follows it', function () {
+    $staff = testPlatformStaff(PlatformRole::CourierManager);
+
+    expect(app(CodFeeRate::class)->percent())->toBe('1.00');
+
+    foreach (['100.01', '-1', '1.234', 'abc', ''] as $refused) {
+        $this->actingAs($staff)->patch(route('admin.delivery-settings.update'), deliverySettingsPayload(['delivery_success_fee_percent' => $refused]))
+            ->assertSessionHasErrors('delivery_success_fee_percent');
+    }
+
+    expect(AuditLog::query()->where('action', 'delivery_settings.updated')->count())->toBe(0);
+
+    $this->actingAs($staff)->patch(route('admin.delivery-settings.update'), deliverySettingsPayload(['delivery_success_fee_percent' => '1.5']))
+        ->assertSessionHasNoErrors();
+
+    $entry = AuditLog::query()->where('action', 'delivery_settings.updated')->sole();
+    expect(app(CodFeeRate::class)->percent())->toBe('1.50')
+        ->and($entry->actor_id)->toBe($staff->id)
+        ->and($entry->before['delivery_success_fee_percent'])->toBe('1')
+        ->and($entry->after['delivery_success_fee_percent'])->toBe('1.5');
+
+    $this->actingAs($staff)->get(route('admin.delivery-settings.index'))
+        ->assertInertia(fn ($page) => $page->where('settings.delivery_success_fee_percent', '1.5'));
+
+    // Both ends of the range are a rate.
+    foreach (['0' => '0.00', '100' => '100.00'] as $sent => $rate) {
+        $this->actingAs($staff)->patch(route('admin.delivery-settings.update'), deliverySettingsPayload(['delivery_success_fee_percent' => $sent]))
+            ->assertSessionHasNoErrors();
+        expect(app(CodFeeRate::class)->percent())->toBe($rate);
+    }
+});
+
+it('lets only staff who may manage delivery settings change the COD fee', function () {
+    $courier = testPlatformStaff(PlatformRole::CourierManager);
+    $this->actingAs($courier)->patch(route('admin.delivery-settings.update'), deliverySettingsPayload(['delivery_success_fee_percent' => '2.00']))
+        ->assertSessionHasNoErrors();
+
+    // Pricing payments or finance is not managing delivery settings.
+    foreach ([PlatformRole::PaymentManager, PlatformRole::FinanceManager, PlatformRole::OrderManager] as $role) {
+        $this->actingAs(testPlatformStaff($role))->patch(route('admin.delivery-settings.update'), deliverySettingsPayload(['delivery_success_fee_percent' => '5.00']))
+            ->assertForbidden();
+    }
+
+    expect(app(CodFeeRate::class)->percent())->toBe('2.00')
+        ->and(AuditLog::query()->where('action', 'delivery_settings.updated')->count())->toBe(1);
 });

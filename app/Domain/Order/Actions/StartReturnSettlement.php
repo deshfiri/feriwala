@@ -196,13 +196,20 @@ class StartReturnSettlement
             );
         }
 
-        // An exchange also sends one new delivery, charged once, on its own key.
-        if ($locked->isExchange() && $locked->exchange_delivery_charge !== null) {
+        // An exchange also sends one new delivery, charged once, on its own key,
+        // to whoever was chosen to pay it (D35, amended 2027-01-16): the Partner
+        // or Banij. The customer's is in what the customer pays, so nothing is
+        // charged here; none chosen keeps the case's responsible party.
+        $deliveryBearer = $locked->exchange_delivery_bearer === null
+            ? $bearer
+            : $locked->exchange_delivery_bearer->party();
+
+        if ($locked->isExchange() && $locked->exchange_delivery_charge !== null && $deliveryBearer !== null) {
             $this->charges->handle(
                 case: $locked,
                 kind: ReturnChargeKind::ExchangeDelivery,
                 amount: $locked->exchange_delivery_charge,
-                bearer: $bearer,
+                bearer: $deliveryBearer,
                 reason: 'Exchange delivery: the one new delivery the replacement is sent by.',
                 actor: $actor,
                 revision: $revision,

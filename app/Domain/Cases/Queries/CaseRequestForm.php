@@ -2,9 +2,14 @@
 
 namespace App\Domain\Cases\Queries;
 
+use App\Domain\Order\Enums\ExchangePaymentMethod;
+use App\Domain\Order\Exceptions\WebsiteOrderRefused;
+use App\Domain\Order\Models\Order;
+use App\Domain\Order\WebsiteCheckoutRules;
 use App\Domain\Website\Enums\WebsiteProductStatus;
 use App\Domain\Website\Models\Website;
 use App\Domain\Website\Models\WebsiteProduct;
+use App\Support\Money\Currency;
 
 /**
  * What the return and exchange request form needs, the same for a Partner
@@ -13,6 +18,25 @@ use App\Domain\Website\Models\WebsiteProduct;
  */
 class CaseRequestForm
 {
+    /**
+     * How an exchange's customer may pay what they owe (D35, amended 2027-01-16):
+     * online only while one of Banij's gateways can take the payment, so an
+     * exchange is never asked to wait for a link that cannot be made.
+     *
+     * @return list<ExchangePaymentMethod>
+     */
+    public function paymentMethods(Order $order): array
+    {
+        try {
+            app(WebsiteCheckoutRules::class)->gatewayFor(null, Currency::from($order->currency_code));
+            $online = true;
+        } catch (WebsiteOrderRefused) {
+            $online = false;
+        }
+
+        return $online ? ExchangePaymentMethod::cases() : [ExchangePaymentMethod::Cod];
+    }
+
     /**
      * The products a store sells, for choosing a replacement that is not the same one.
      *

@@ -8,16 +8,18 @@ use App\Domain\Catalog\WholesalePriceResolver;
 use App\Domain\Inventory\Enums\PartnerStockMovementType;
 use App\Domain\Inventory\Models\PartnerStockMovement;
 use App\Domain\Inventory\PartnerStockCostLots;
-use App\Domain\Order\Enums\ReturnStatus;
+use App\Domain\Order\CodFeeRate;
 use App\Domain\Order\Models\Order;
 use App\Domain\Order\Models\OrderDeliveryOutcome;
 use App\Domain\Order\Models\OrderItem;
+use App\Domain\Order\Models\OrderReturn;
 use App\Domain\Order\Models\OrderReturnItem;
 use App\Domain\Order\Models\PartnerStorefrontProfit;
 use App\Domain\Order\Models\PartnerStorefrontProfitLine;
 use App\Domain\Tax\Enums\TaxMode;
 use App\Support\Money\Currency;
 use App\Support\Money\Money;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use InvalidArgumentException;
 
@@ -28,12 +30,14 @@ use InvalidArgumentException;
  *     Partner profit   = final selling price − calculated wholesale price − delivery charge − tax − Banij fees − COD charge
  *     Banij receivable = calculated wholesale price + delivery charge + Banij fees + COD charge
  *
- * The **COD charge** (formula version 2) is 1% of the customer collection — the
- * product selling price plus the delivery charge — on a cash-on-delivery order
- * only, never on one paid online. It is the Partner's cost of the collection,
- * kept by Banij. A profit credited under version 1 is always worked out under
- * version 1 again ({@see versionFor()}), so the charge is never taken back from
- * a profit that was not credited under it.
+ * The **COD charge** (formula version 2) is the COD fee — the rate set in
+ * Admin → Delivery settings, 1% unless changed ({@see CodFeeRate}) — of the
+ * customer collection — the product selling price plus the delivery charge —
+ * on a cash-on-delivery order only, never on one paid online. It is the
+ * Partner's cost of the collection, kept by Banij. A profit credited under
+ * version 1 is always worked out under version 1 again ({@see versionFor()}),
+ * so the charge is never taken back from a profit that was not credited under
+ * it; a profit credited at one rate keeps that rate ({@see codChargePercentFor()}).
  *
  * The **final selling price** is what the customer pays and already includes
  * the delivery charge, so the delivery charge is in it once and taken off the
@@ -61,19 +65,19 @@ use InvalidArgumentException;
  *   - a cost staff set deliberately for the line, when they have.
  *
  * With no order-time value the cost is unproven (`missing_wholesale_snapshot`)
- * and the profit waits for review. Both sides count only the units kept.
+ * and the profit waits for review. Both sides count only the units kept — and
+ * units an exchange swapped for a replacement are kept: the customer still has
+ * a product, so the sale stands (D35, amended 2027-01-16).
  */
 class StorefrontProfitCalculator
 {
     /** The formula a profit not yet credited is worked out under. */
     public const CURRENT_FORMULA = 3;
 
-    /** The cash-on-delivery charge, in percent of the customer collection (from formula 2). */
-    public const COD_CHARGE_PERCENT = '1';
-
     public function __construct(
         protected PartnerStockCostLots $lots,
         protected WholesalePriceResolver $wholesalePrices,
+        protected ?CodFeeRate $codFee = null,
     ) {}
 
     /**
@@ -85,6 +89,20 @@ class StorefrontProfitCalculator
         $profit = PartnerStorefrontProfit::query()->where('order_id', $order->id)->first(['status', 'formula_version']);
 
         return $profit !== null && ! $profit->status->isUnsettled() ? (int) $profit->formula_version : self::CURRENT_FORMULA;
+    }
+
+    /**
+     * The COD fee rate an order's profit is worked out at: the one it was
+     * credited at once credited, the current setting until then.
+     */
+    public function codChargePercentFor(Order $order): string
+    {
+        return $this->codFee()->forProfit(PartnerStorefrontProfit::query()->where('order_id', $order->id)->first(['status', 'cod_charge_percent']));
+    }
+
+    protected function codFee(): CodFeeRate
+    {
+        return $this->codFee ??= app(CodFeeRate::class);
     }
 
     /**
@@ -100,8 +118,11 @@ class StorefrontProfitCalculator
      *   - `cost` — the Partner base cost;
      *   - `collection` — the customer collection the COD charge is taken on:
      *     the goods plus the delivery charge;
-     *   - `cod_charge` — 1% of the collection on a cash-on-delivery order under
-     *     formula 2, rounded to the paisa; zero otherwise;
+     *   - `cod_charge` — `cod_charge_percent` of what was collected of the
+     *     collection on a cash-on-delivery order under formula 2, rounded to
+     *     the paisa; zero otherwise;
+     *   - `cod_charge_percent` — the COD fee rate the order is worked out at
+     *     ({@see codChargePercentFor()}), whether or not it is charged;
      *   - `gateway_fee` — on an order paid online through Banij's gateway whose
      *     Partner covers the payment gateway fee (formula 3, D54): the frozen
      *     rate of the goods + delivery + tax kept, rounded to the paisa; zero
@@ -120,11 +141,12 @@ class StorefrontProfitCalculator
      *                                                                                                                                                                                                actually collected. Banij's cost, delivery and fees are never reduced by it.
      * @param  int|null  $formula  null: the version this order's profit is worked out under
      * @param  Money|null  $codAdjustment  null: the order's own recorded adjustment, if any
-     * @return array{selling: Money, goods: Money, delivery: Money, tax: Money, fees: Money, collection: Money, cod_charge: Money, cod_adjustment: Money, gateway_fee: Money, gateway_fee_percent: string|null, gateway_fee_payer: string|null, customer_gateway_fee: Money, cost: Money|null, profit: Money|null, banij_receivable: Money|null, formula: int, payment_method: string}
+     * @return array{selling: Money, goods: Money, delivery: Money, tax: Money, fees: Money, collection: Money, cod_charge: Money, cod_charge_percent: string, cod_adjustment: Money, gateway_fee: Money, gateway_fee_percent: string|null, gateway_fee_payer: string|null, customer_gateway_fee: Money, cost: Money|null, profit: Money|null, banij_receivable: Money|null, formula: int, payment_method: string}
      */
     public function totals(Order $order, array $lines, ?int $formula = null, ?Money $codAdjustment = null): array
     {
         $formula ??= $this->versionFor($order);
+        $codChargePercent = $this->codChargePercentFor($order);
         $currency = Currency::from($order->currency_code);
         $goods = Money::zero($currency);
         $tax = Money::zero($currency);
@@ -182,14 +204,15 @@ class StorefrontProfitCalculator
         }
 
         // The customer collection: the product selling price plus the delivery
-        // charge. 1% of it on a cash-on-delivery order (formula 2) — never on an
-        // order paid online, and nothing when nothing was kept.
+        // charge. The COD fee of what was collected of it on a cash-on-delivery
+        // order (formula 2) — never on an order paid online, and nothing when
+        // nothing was kept.
         $collection = $goods->plus($delivery);
         $cod = $order->isCashOnDelivery();
         $adjustment = $cod && $kept > 0 ? ($codAdjustment ?? $this->recordedCodAdjustment($order)) : Money::zero($currency);
         $collectedForCharge = $collection->minus($adjustment);
         $codCharge = $formula >= 2 && $cod && $kept > 0 && $collectedForCharge->isPositive()
-            ? $collectedForCharge->percentage(self::COD_CHARGE_PERCENT)
+            ? $this->codFee()->charge($collectedForCharge, $codChargePercent)
             : Money::zero($currency);
 
         // The Partner covers the fee on an online order through Banij's gateway:
@@ -207,6 +230,7 @@ class StorefrontProfitCalculator
             'fees' => $fees,
             'collection' => $collection,
             'cod_charge' => $codCharge,
+            'cod_charge_percent' => $codChargePercent,
             'gateway_fee' => $gatewayFee,
             'gateway_fee_percent' => $cod ? null : $order->payment_fee_percent,
             'gateway_fee_payer' => $cod ? null : $order->payment_fee_payer,
@@ -243,12 +267,7 @@ class StorefrontProfitCalculator
         $returned ??= $this->returnedQuantities($order);
         $lines = [];
 
-        // Credited: each line stays on the unit price it was credited on.
-        $profit = PartnerStorefrontProfit::query()->where('order_id', $order->id)->first(['id', 'status']);
-        $credited = $profit !== null && ! $profit->status->isUnsettled();
-        $creditedPrices = $credited
-            ? PartnerStorefrontProfitLine::query()->where('partner_storefront_profit_id', $profit->id)->whereNotNull('wholesale_unit_price')->get(['order_item_id', 'wholesale_unit_price'])->keyBy('order_item_id')
-            : collect();
+        [$credited, $creditedPrices] = $this->creditedPrices($order);
 
         foreach ($order->items as $item) {
             $back = min($item->quantity, $returned[$item->id] ?? 0);
@@ -271,6 +290,48 @@ class StorefrontProfitCalculator
         }
 
         return $lines;
+    }
+
+    /**
+     * What `$units` of one line cost, on exactly the rules its profit uses — the
+     * credited, current, frozen or backfilled calculated wholesale price for
+     * Banij's central stock, the cost lots the units were taken from for the
+     * Partner's own (the newest first, as for a return) — so an exchange values
+     * the units it takes back as the sale that stands values them (D35, amended
+     * 2027-01-16). Null, with why, when it cannot be proven.
+     *
+     * @return array{0: Money|null, 1: string|null}
+     */
+    public function costOfUnits(Order $order, OrderItem $item, int $units): array
+    {
+        $item->loadMissing(['stockReservation', 'product', 'variant']);
+        $units = max(0, min($units, $item->quantity));
+        [$credited, $creditedPrices] = $this->creditedPrices($order);
+        $creditedUnit = $creditedPrices->get($item->id)?->wholesale_unit_price;
+
+        [, $whole, $wholeUnproven] = $this->cost($order, $item, 0, $item->quantity, $creditedUnit, live: ! $credited);
+        [, $rest, $restUnproven] = $this->cost($order, $item, $units, $item->quantity - $units, $creditedUnit, live: ! $credited);
+
+        if ($whole === null || $rest === null) {
+            return [null, $wholeUnproven ?? $restUnproven ?? 'cost_unproven'];
+        }
+
+        return [$whole->minus($rest), null];
+    }
+
+    /**
+     * Credited: each line stays on the unit price it was credited on.
+     *
+     * @return array{0: bool, 1: Collection<int|string, PartnerStorefrontProfitLine>}
+     */
+    protected function creditedPrices(Order $order): array
+    {
+        $profit = PartnerStorefrontProfit::query()->where('order_id', $order->id)->first(['id', 'status']);
+        $credited = $profit !== null && ! $profit->status->isUnsettled();
+
+        return [$credited, $credited
+            ? PartnerStorefrontProfitLine::query()->where('partner_storefront_profit_id', $profit->id)->whereNotNull('wholesale_unit_price')->get(['order_item_id', 'wholesale_unit_price'])->keyBy('order_item_id')
+            : collect()];
     }
 
     /**
@@ -428,17 +489,17 @@ class StorefrontProfitCalculator
     /**
      * Units received on a return case that was not rejected or cancelled.
      *
+     * Not those an exchange took back: they were swapped, not refunded, so the
+     * original sale stands and its profit with it (D35, amended 2027-01-16) —
+     * unless the replacement was called off, when the customer kept nothing.
+     *
      * @return array<int, int>
      */
     protected function returnedOnCases(Order $order): array
     {
         return OrderReturnItem::query()
             ->whereIn('order_item_id', $order->items->pluck('id'))
-            ->whereHas('orderReturn', fn ($query) => $query->whereNotIn('status', [
-                ReturnStatus::Rejected->value,
-                ReturnStatus::Cancelled->value,
-                ReturnStatus::InspectionRejected->value,
-            ]))
+            ->whereIn('order_return_id', OrderReturn::query()->undoesTheSale()->select('id'))
             ->get(['order_item_id', 'received_quantity'])
             ->groupBy('order_item_id')
             ->map(fn ($rows) => (int) $rows->sum('received_quantity'))

@@ -29,7 +29,7 @@ class PaymentLinkTokens
      */
     public function issue(Order $order, Payment $payment, ?CarbonImmutable $until = null): array
     {
-        if ($order->website_id === null || $order->payment_id !== $payment->id) {
+        if ($order->website_id === null || $order->gatewayPayment()?->id !== $payment->id) {
             throw new LogicException('A payment link is issued for a website order\'s own payment.');
         }
 

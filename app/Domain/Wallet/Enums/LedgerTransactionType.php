@@ -113,6 +113,16 @@ enum LedgerTransactionType: string
     case CodShortfallDebit = 'cod_shortfall_debit';
 
     /**
+     * What an exchange's price difference costs a Partner, settled like a sale
+     * (D35, amended 2027-01-16): a share below zero once Banij took its charges,
+     * or Banij's part of a difference the shop collected itself. A share above
+     * zero is a {@see self::SalesCredit}.
+     *
+     * A debit only, answered by a {@see self::ReturnAdjustment} credit when put right.
+     */
+    case ExchangeShareDebit = 'exchange_share_debit';
+
+    /**
      * The kind of money a credit of this type brings in, where that is not a
      * decision somebody has to make (D-new).
      *
@@ -192,6 +202,7 @@ enum LedgerTransactionType: string
             self::PartnerGatewayReceivableDebit,
             self::DeliveryChargeDebit,
             self::CodShortfallDebit,
+            self::ExchangeShareDebit,
             self::SmsChargeDebit,
             self::RefundDebit => LedgerDirection::Debit,
 
@@ -286,6 +297,7 @@ enum LedgerTransactionType: string
             self::PartnerGatewayReceivableDebit => 'Platform share of a shop order',
             self::DeliveryChargeDebit => 'Delivery charge',
             self::CodShortfallDebit => 'COD shortfall',
+            self::ExchangeShareDebit => 'Exchange price difference',
             self::SmsChargeDebit => 'SMS notifications',
         };
     }
