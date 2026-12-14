@@ -76,6 +76,8 @@ class PartnerStockCostLots
             $intoAvailable && $from === StockBucket::Reserved && $reservationId !== null => $this->release($item, $reservationId, $quantity, $context, $movement),
             $intoAvailable && $context->orderItemId !== null => $this->returnToShelf($item, $context->orderItemId, $quantity, $context, $movement),
             $intoAvailable => $this->adjustIn($item, $quantity, $context, $movement),
+            // A purchase taken back leaves from its own lot, not the oldest one.
+            $type === PartnerStockMovementType::PurchaseReversed && $context->sourceType === 'order_item' && $context->sourceId !== null => $this->takeOutOfPurchase($item, $context->sourceId, $quantity, $context, $movement),
             default => $this->takeOut(
                 $item,
                 $quantity,
@@ -412,6 +414,37 @@ class PartnerStockCostLots
             $this->record($lot, $type, -$take, $cost, 'lot-out:'.$movement->id.':'.$lot->id, $movement, $context);
 
             $needed -= $take;
+        }
+    }
+
+    /**
+     * Take back the units one purchase gave, from that purchase's own lot, so the
+     * lots left behind still hold what the Partner paid for the units they kept.
+     * Anything that lot no longer holds (an older purchase with no lot of its
+     * own) leaves oldest lot first, as any other removal does.
+     */
+    protected function takeOutOfPurchase(PartnerStockItem $item, int $orderItemId, int $quantity, MovementContext $context, PartnerStockMovement $movement): void
+    {
+        $lot = PartnerStockCostLot::query()
+            ->where('partner_stock_item_id', $item->id)
+            ->where('source_order_item_id', $orderItemId)
+            ->where('remaining_quantity', '>', 0)
+            ->lockForUpdate()
+            ->first();
+
+        $needed = $quantity;
+
+        if ($lot instanceof PartnerStockCostLot) {
+            $take = min($needed, $lot->remaining_quantity);
+            $cost = $this->issue($lot, $take);
+
+            $this->record($lot, PartnerStockLotMovement::TYPE_REVERSED, -$take, $cost, 'lot-out:'.$movement->id.':'.$lot->id, $movement, $context);
+
+            $needed -= $take;
+        }
+
+        if ($needed > 0) {
+            $this->takeOut($item, $needed, PartnerStockLotMovement::TYPE_REVERSED, $context, $movement);
         }
     }
 
