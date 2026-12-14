@@ -2,6 +2,10 @@
 
 namespace App\Http\Controllers\Admin;
 
+use App\Domain\Access\Enums\PermissionAction;
+use App\Domain\Access\Enums\PermissionModule;
+use App\Domain\Access\PermissionCatalogue;
+use App\Domain\Account\Exceptions\ResendTooSoon;
 use App\Domain\Cases\Actions\StoreCaseEvidence;
 use App\Domain\Cases\Enums\EvidencePurpose;
 use App\Domain\Damage\Actions\ReportDamage;
@@ -14,20 +18,25 @@ use App\Domain\Order\Actions\DecideOrderReturn;
 use App\Domain\Order\Actions\FinalizeReturnInspection;
 use App\Domain\Order\Actions\ReceiveReturnParcel;
 use App\Domain\Order\Actions\RecordExchangeCollection;
+use App\Domain\Order\Actions\SendExchangePaymentLink;
 use App\Domain\Order\Actions\StartReturnInspection;
 use App\Domain\Order\Actions\StartReturnSettlement;
 use App\Domain\Order\Data\ReturnedLine;
 use App\Domain\Order\Enums\ExchangeDeliveryBearer;
 use App\Domain\Order\Enums\ReturnDisposition;
 use App\Domain\Order\Enums\ReturnParty;
+use App\Domain\Order\Exceptions\ReturnRefused;
+use App\Domain\Order\Exceptions\StoreOrderRefused;
 use App\Domain\Order\Models\OrderReturn;
 use App\Http\Controllers\Concerns\RunsCaseActions;
 use App\Http\Controllers\Controller;
 use App\Support\Money\DecimalAmount;
 use App\Support\Money\Rules\DecimalAmountRule;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
+use Illuminate\Validation\ValidationException;
 
 /**
  * The steps of a return or exchange case, one route each (D35).
@@ -174,6 +183,42 @@ class ReturnCaseActionController extends Controller
             'cases.flash.delivery_bearer_changed',
             'reason',
         );
+    }
+
+    /**
+     * Send, or make, the payment link for what the customer owes on an exchange
+     * they pay for online (D35, amended 2027-01-16).
+     */
+    public function exchangePaymentLink(Request $request, string $return, SendExchangePaymentLink $links): JsonResponse
+    {
+        $actor = $this->actor($request);
+        $record = $this->find($return);
+
+        abort_unless($actor->can(PermissionCatalogue::name(PermissionModule::Exchange, PermissionAction::Review)), 403);
+
+        $validated = $request->validate([
+            'sms' => ['sometimes', 'boolean'],
+            'email' => ['sometimes', 'boolean'],
+        ]);
+
+        try {
+            $link = $links->handle($record, (bool) ($validated['sms'] ?? false), (bool) ($validated['email'] ?? false), $actor);
+        } catch (ReturnRefused|StoreOrderRefused $refused) {
+            throw ValidationException::withMessages(['link' => $refused->getMessage()]);
+        } catch (ResendTooSoon $tooSoon) {
+            throw ValidationException::withMessages(['link' => $tooSoon->secondsRemaining > 0
+                ? __('store_orders.paying.resend_wait', ['seconds' => $tooSoon->secondsRemaining])
+                : $tooSoon->getMessage()]);
+        }
+
+        return new JsonResponse(['data' => [
+            'url' => $link['url'],
+            'expires_at' => $link['expires_at']->toIso8601String(),
+            'sent' => $link['sent'],
+            'message' => $link['sent'] === []
+                ? __('store_orders.paying.link_ready')
+                : __('store_orders.paying.link_sent.'.implode('_', $link['sent'])),
+        ]]);
     }
 
     public function settle(Request $request, string $return): RedirectResponse

@@ -8,10 +8,10 @@ use App\Domain\Billing\Models\Payment;
 use App\Domain\Billing\Models\PaymentLog;
 use App\Domain\Billing\PartnerGatewayResolver;
 use App\Domain\Order\Enums\OrderSource;
-use App\Domain\Order\Enums\OrderStatus;
 use App\Domain\Order\Exceptions\OrderRefused;
 use App\Domain\Order\Models\Order;
 use App\Domain\Order\Models\OrderPlatformReceivable;
+use App\Domain\Order\Models\OrderReturn;
 use App\Integrations\Payment\Data\PaymentIntent;
 use App\Integrations\Payment\Exceptions\GatewayUnavailable;
 use App\Integrations\Payment\GatewayNavigation;
@@ -56,7 +56,7 @@ class InitiateOrderPayment
      */
     public function handle(Order $order, ?Request $request = null): string
     {
-        $paymentId = $order->payment_id ?? throw new LogicException('An order paid through a gateway has a payment.');
+        $paymentId = $order->gatewayPayment()->id ?? throw new LogicException('An order paid through a gateway has a payment.');
 
         // The settlement lock: a session is never opened for a payment that is
         // being confirmed or cancelled at the same moment.
@@ -71,9 +71,9 @@ class InitiateOrderPayment
     protected function initiate(Order $order, ?Request $request): string
     {
         /** @var Payment $payment */
-        $payment = Payment::query()->findOrFail($order->payment_id);
+        $payment = $order->gatewayPayment() ?? throw new LogicException('An order paid through a gateway has a payment.');
 
-        if ($order->status !== OrderStatus::PaymentPending) {
+        if (! $order->awaitsPayment()) {
             throw OrderRefused::notAwaitingPayment();
         }
 
@@ -87,6 +87,17 @@ class InitiateOrderPayment
 
         if ($payment->expires_at === null || ! $payment->expires_at->isFuture()) {
             throw OrderRefused::paymentWindowClosed();
+        }
+
+        // An exchange's customer pays what the case says they owe now, never an
+        // amount it owed before who pays the delivery was changed (D35, amended
+        // 2027-01-16). Such a payment is closed when it changes; this is the guard.
+        if ($order->source === OrderSource::Exchange) {
+            $due = OrderReturn::query()->find($order->exchange_return_id)?->exchange_customer_due;
+
+            if ($due === null || ! $payment->amount->equals($due)) {
+                throw OrderRefused::notAwaitingPayment();
+            }
         }
 
         $gateway = (string) $payment->gateway;
@@ -184,12 +195,13 @@ class InitiateOrderPayment
 
     /**
      * Where the gateway sends the payer back: a wholesale buyer to their signed-in
-     * order page, a website's customer to the address that forwards them to
-     * their storefront.
+     * order page, a website's customer — for their order, or for what they owe on
+     * an exchange (D35, amended 2027-01-16) — to the address that forwards them
+     * to their storefront. A shop's customer never sees a page of Banij's.
      */
     protected function returnRoute(Order $order, string $outcome): string
     {
-        return $order->source === OrderSource::Website
+        return $order->isPaidByItsCustomer()
             ? 'website-orders.payment.'.$outcome
             : 'wholesale.orders.payment.'.$outcome;
     }

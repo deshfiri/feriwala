@@ -7,6 +7,7 @@ use App\Domain\Audit\Actions\RecordAuditLog;
 use App\Domain\Audit\Data\AuditEntry;
 use App\Domain\Order\DispatchGate;
 use App\Domain\Order\Enums\OrderDeliveryStatus;
+use App\Domain\Order\Enums\OrderSource;
 use App\Domain\Order\Enums\OrderStatusChangeSource;
 use App\Domain\Order\Models\Order;
 use App\Domain\Order\Models\OrderDeliveryStatusChange;
@@ -103,6 +104,13 @@ class AdvanceOrderDeliveryStatus
             // The Partner's Storefront profit reads Delivered from the history
             // row just written; brought up to date once this commits.
             $this->storefrontProfit->syncAfterCommit($locked);
+
+            // An exchange's replacement delivered: its cash on delivery is in, and
+            // the Partner's share of the price difference starts its hold; sent
+            // back, the share is held back (D35, amended 2027-01-16).
+            if ($locked->source === OrderSource::Exchange) {
+                app(SettleExchangeShare::class)->deliveryMoved($locked, $to);
+            }
 
             $this->audit->handle(new AuditEntry(
                 action: 'order.delivery_status.advanced',

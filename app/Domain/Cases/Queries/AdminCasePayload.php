@@ -155,6 +155,11 @@ class AdminCasePayload
                 'warehouses' => $this->warehouses(),
             ],
             'financials' => $this->financials->forReturn($case, $viewer),
+            'exchange_payment' => app(ExchangePaymentPanel::class)->for(
+                $case,
+                $viewer->can(PermissionCatalogue::name(PermissionModule::Exchange, PermissionAction::Review)),
+                route('admin.cases.returns.exchange-payment-link', $case->public_id),
+            ),
             'linked' => [
                 'damages' => $damages->map(fn (OrderDamage $damage) => [
                     'reference' => $damage->reference,
@@ -622,6 +627,13 @@ class AdminCasePayload
      */
     protected function collectionAmounts(OrderReturn $case): array
     {
+        // What the shop collects: the difference, and the delivery when the customer pays it.
+        if ($case->exchange_customer_due !== null) {
+            return [[
+                'key' => 'exchange_customer_pays', 'amount' => $case->exchange_customer_due->jsonSerialize(), 'direction' => 'credit',
+            ]];
+        }
+
         return $case->exchange_additional_due === null ? [] : [[
             'key' => 'exchange_additional_due', 'amount' => $case->exchange_additional_due->jsonSerialize(), 'direction' => 'credit',
         ]];

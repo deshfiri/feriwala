@@ -4,11 +4,13 @@ namespace App\Domain\Order\Actions;
 
 use App\Domain\Audit\Actions\RecordAuditLog;
 use App\Domain\Audit\Data\AuditEntry;
+use App\Domain\Billing\Enums\PaymentStatus;
 use App\Domain\Inventory\Enums\StockReservationStatus;
 use App\Domain\Inventory\Exceptions\InventoryRefused;
 use App\Domain\Inventory\StockReservations;
 use App\Domain\Order\Enums\OrderStatus;
 use App\Domain\Order\Enums\OrderStatusChangeSource;
+use App\Domain\Order\ExchangePayments;
 use App\Domain\Order\Models\Order;
 use App\Domain\Order\Models\OrderReturn;
 use App\Models\User;
@@ -33,6 +35,7 @@ class CancelExchangeOrder
     public function __construct(
         protected StockReservations $reservations,
         protected RecordAuditLog $audit,
+        protected ExchangePayments $payments,
     ) {}
 
     /**
@@ -83,6 +86,8 @@ class CancelExchangeOrder
 
         $order->forceFill(['cancelled_at' => now(), 'cancellation_reason' => $reason]);
 
+        $this->settleExchangePayment($order, $case, $reason, $actor);
+
         $order->moveTo(
             OrderStatus::Cancelled,
             new StatusChange(actorId: $actor?->id, reason: $reason, publicNote: 'orders.notes.exchange_cancelled'),
@@ -90,5 +95,37 @@ class CancelExchangeOrder
         );
 
         return true;
+    }
+
+    /**
+     * What the customer paid online for the exchange (D35, amended 2027-01-16):
+     * every payment still open is closed, so nobody pays for a replacement that
+     * will not come. One already paid is left as it is and recorded, and the
+     * case's payment card shows it as to be given back, as Finance does by hand
+     * for any paid order that is cancelled. One with the gateway, waiting for
+     * its answer, cannot be closed: it is recorded, and if it is confirmed it is
+     * recorded as to be given back too ({@see MarkExchangePaid}).
+     */
+    protected function settleExchangePayment(Order $order, OrderReturn $case, string $reason, ?User $actor): void
+    {
+        $this->payments->closeOpen($case);
+
+        $left = $this->payments->of($case)
+            ->whereIn('status', [PaymentStatus::Pending, ...ExchangePayments::SETTLED])
+            ->orderBy('id')
+            ->get();
+
+        foreach ($left as $payment) {
+            $this->audit->handle(new AuditEntry(
+                action: $payment->status === PaymentStatus::Pending ? 'exchange_order.payment_in_flight' : 'exchange_order.paid_refund_needed',
+                actorId: $actor?->id,
+                auditableType: Order::class,
+                auditableId: $order->id,
+                after: ['reference' => $order->reference, 'case' => $case->reference, 'payment' => $payment->reference, 'amount' => $payment->amount->toDecimal()],
+                reason: $reason,
+                accountId: $order->business_account_id,
+                module: 'return',
+            ));
+        }
     }
 }

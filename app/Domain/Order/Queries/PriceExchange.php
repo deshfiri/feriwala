@@ -5,6 +5,7 @@ namespace App\Domain\Order\Queries;
 use App\Domain\Billing\CalculateDeliveryCharge;
 use App\Domain\Billing\Exceptions\DeliveryChargeRefused;
 use App\Domain\Billing\OrderDeliveryCharges;
+use App\Domain\Catalog\Data\ProductLogistics;
 use App\Domain\Catalog\Models\Product;
 use App\Domain\Catalog\Models\ProductVariant;
 use App\Domain\Order\Data\ExchangeLine;
@@ -92,22 +93,7 @@ class PriceExchange
             ? [$net, $zero]
             : [$zero, $net->negated()];
 
-        // One new delivery to the same address: priced by the zone the order was placed
-        // to (D46), refused rather than ৳0 when that zone has no rate. An order placed
-        // before zones keeps the older logistics rules.
-        if ($source->delivery_area !== null) {
-            try {
-                $delivery = $this->zones->forZone($source->delivery_area, $currency);
-            } catch (DeliveryChargeRefused) {
-                throw ReturnRefused::exchangeDeliveryNotConfigured();
-            }
-
-            $workings = ['method' => 'zone', 'zone' => $source->delivery_area->value, 'amount' => $delivery->toDecimal()];
-        } else {
-            $calculation = $this->delivery->handle($logistics, $currency);
-            $delivery = $calculation->finalCharge;
-            $workings = $calculation->toArray();
-        }
+        [$delivery, $workings] = $this->newDelivery($source, $logistics, $currency);
 
         return new ExchangeQuote(
             lines: $lines,
@@ -122,6 +108,58 @@ class PriceExchange
             delivery: $delivery,
             deliveryCalculation: $workings,
         );
+    }
+
+    /**
+     * One new delivery to the same address, never a silent ৳0:
+     *
+     *   1. the zone the order was placed to (D46), refused when that zone has no rate;
+     *   2. for an order placed before zones were kept, the zone of the district its
+     *      address names, at today's rate for that zone;
+     *   3. otherwise the older logistics rules, and where they come to nothing (as
+     *      they do once delivery is priced by zone) what the original delivery cost.
+     *
+     * @param  list<array{logistics: ProductLogistics, quantity: int}>  $logistics
+     * @return array{0: Money, 1: array<string, mixed>}
+     *
+     * @throws ReturnRefused
+     */
+    protected function newDelivery(Order $source, array $logistics, Currency $currency): array
+    {
+        if ($source->delivery_area !== null) {
+            try {
+                $delivery = $this->zones->forZone($source->delivery_area, $currency);
+            } catch (DeliveryChargeRefused) {
+                throw ReturnRefused::exchangeDeliveryNotConfigured();
+            }
+
+            return [$delivery, ['method' => 'zone', 'zone' => $source->delivery_area->value, 'amount' => $delivery->toDecimal()]];
+        }
+
+        $district = is_array($source->shipping_address) && is_string($source->shipping_address['district'] ?? null)
+            ? $source->shipping_address['district']
+            : null;
+        $zone = $this->zones->zoneOfDistrictNamed($district);
+
+        if ($zone !== null) {
+            try {
+                $delivery = $this->zones->forZone($zone, $currency);
+
+                return [$delivery, ['method' => 'district_zone', 'district' => $district, 'zone' => $zone->value, 'amount' => $delivery->toDecimal()]];
+            } catch (DeliveryChargeRefused) {
+                // No rate for that zone: the older rules below.
+            }
+        }
+
+        $calculation = $this->delivery->handle($logistics, $currency);
+
+        if ($calculation->finalCharge->isPositive()) {
+            return [$calculation->finalCharge, $calculation->toArray()];
+        }
+
+        $original = $source->delivery;
+
+        return [$original, ['method' => 'original_delivery', 'amount' => $original->toDecimal()]];
     }
 
     /**

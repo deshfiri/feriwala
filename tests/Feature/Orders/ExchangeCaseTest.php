@@ -1,39 +1,75 @@
 <?php
 
 use App\Domain\Access\Enums\PlatformRole;
+use App\Domain\Account\Enums\AccountRole;
 use App\Domain\Account\VerificationCodes;
 use App\Domain\Audit\Models\AuditLog;
+use App\Domain\Billing\Actions\SettlePayment;
+use App\Domain\Billing\DeliveryChargeSettings;
 use App\Domain\Billing\Enums\DeliveryArea;
 use App\Domain\Billing\Enums\FeeType;
 use App\Domain\Billing\Enums\GatewayOwnership;
+use App\Domain\Billing\Enums\PaymentPurpose;
 use App\Domain\Billing\Enums\PaymentStatus;
 use App\Domain\Billing\Models\DeliveryChargeRule;
 use App\Domain\Billing\Models\FeeRule;
+use App\Domain\Billing\Models\Payment;
+use App\Domain\Billing\Models\PaymentLog;
+use App\Domain\Billing\PaymentLinkTokens;
+use App\Domain\Cases\Queries\CaseEstimate;
+use App\Domain\Cases\Queries\CaseFinancials;
+use App\Domain\Cases\Queries\ExchangePaymentPanel;
+use App\Domain\Courier\Actions\CreateShipmentFromAllocations;
+use App\Domain\Courier\Enums\CourierProviderCode;
+use App\Domain\Courier\Exceptions\CourierBookingRefused;
+use App\Domain\Courier\Models\CourierProvider;
+use App\Domain\Courier\Models\Shipment;
+use App\Domain\Inventory\Actions\ReceivePartnerPurchase;
 use App\Domain\Inventory\Enums\PartnerStockMovementType;
 use App\Domain\Inventory\Enums\StockBucket;
 use App\Domain\Inventory\Models\Warehouse;
 use App\Domain\Inventory\PartnerStock;
 use App\Domain\Inventory\StockReservations;
+use App\Domain\Location\Enums\BdLocationType;
+use App\Domain\Location\Models\AddressDistrict;
+use App\Domain\Location\Models\BdLocation;
+use App\Domain\Order\Actions\AdvanceOrderDeliveryStatus;
+use App\Domain\Order\Actions\CancelExchangeOrder;
 use App\Domain\Order\Actions\ChangeExchangeDeliveryBearer;
 use App\Domain\Order\Actions\ChangeReturnResponsibility;
 use App\Domain\Order\Actions\ConfirmCodOrder;
 use App\Domain\Order\Actions\DecideOrderReturn;
+use App\Domain\Order\Actions\ExpireUnpaidOrders;
 use App\Domain\Order\Actions\FinalizeReturnInspection;
+use App\Domain\Order\Actions\InitiateOrderPayment;
+use App\Domain\Order\Actions\MarkExchangePaid;
 use App\Domain\Order\Actions\MarkPartnerStockSold;
+use App\Domain\Order\Actions\OpenExchangePayment;
 use App\Domain\Order\Actions\PlaceWebsiteOrder;
 use App\Domain\Order\Actions\ReceiveReturnParcel;
+use App\Domain\Order\Actions\RecordDeliveryOutcome;
 use App\Domain\Order\Actions\RecordExchangeCollection;
+use App\Domain\Order\Actions\RecoverOutstandingCharges;
 use App\Domain\Order\Actions\RefundOrderReturn;
+use App\Domain\Order\Actions\ReleaseDueStorefrontProfits;
 use App\Domain\Order\Actions\RequestOrderReturn;
 use App\Domain\Order\Actions\SendCodConfirmationCode;
+use App\Domain\Order\Actions\SendOrderPaymentLink;
+use App\Domain\Order\Actions\SettleExchangeShare;
+use App\Domain\Order\Actions\SettleStorefrontProfit;
 use App\Domain\Order\Actions\StartReturnInspection;
 use App\Domain\Order\Actions\StartReturnSettlement;
+use App\Domain\Order\Data\DeliveryOutcomeSubmission;
 use App\Domain\Order\Data\ReturnedLine;
 use App\Domain\Order\Data\ReturnSubmission;
 use App\Domain\Order\Data\WebsiteOrderSubmission;
 use App\Domain\Order\DispatchGate;
+use App\Domain\Order\Enums\DeliveryOutcome;
 use App\Domain\Order\Enums\ExchangeDeliveryBearer;
 use App\Domain\Order\Enums\ExchangePaymentMethod;
+use App\Domain\Order\Enums\OrderCourierStatus;
+use App\Domain\Order\Enums\OrderDeliveryStatus;
+use App\Domain\Order\Enums\OrderFulfillmentStatus;
 use App\Domain\Order\Enums\OrderSource;
 use App\Domain\Order\Enums\OrderStage;
 use App\Domain\Order\Enums\OrderStatus;
@@ -44,12 +80,17 @@ use App\Domain\Order\Enums\ReturnChargeStatus;
 use App\Domain\Order\Enums\ReturnDisposition;
 use App\Domain\Order\Enums\ReturnInitiator;
 use App\Domain\Order\Enums\ReturnParty;
+use App\Domain\Order\Enums\ReturnProgress;
 use App\Domain\Order\Enums\ReturnReason;
 use App\Domain\Order\Enums\ReturnRefundState;
 use App\Domain\Order\Enums\ReturnStatus;
+use App\Domain\Order\Enums\StorefrontProfitStatus;
+use App\Domain\Order\Exceptions\OrderRefused;
 use App\Domain\Order\Exceptions\ReturnRefused;
+use App\Domain\Order\ExchangePayments;
 use App\Domain\Order\Models\Order;
 use App\Domain\Order\Models\OrderReturn;
+use App\Domain\Order\Models\PartnerStorefrontProfitLine;
 use App\Domain\Order\Models\ReturnCharge;
 use App\Domain\Package\Enums\PackageFeature;
 use App\Domain\Settings\Enums\SettingType;
@@ -58,10 +99,14 @@ use App\Domain\Wallet\Enums\LedgerTransactionType;
 use App\Domain\Wallet\Models\LedgerEntry;
 use App\Domain\Website\CodTerms;
 use App\Domain\Website\Data\WebsiteCustomerDetails;
+use App\Domain\Website\Enums\CredentialScope;
 use App\Domain\Website\Enums\WebsiteProductStatus;
 use App\Domain\Website\Enums\WebsiteSyncStatus;
 use App\Domain\Website\Models\Website;
 use App\Domain\Website\Models\WebsiteProduct;
+use App\Domain\Website\WebsiteAddresses;
+use App\Models\User;
+use App\Notifications\Billing\PaymentReceived;
 use App\Support\Money\Currency;
 use App\Support\Money\Money;
 use App\Support\StatusHistory\StatusChange;
@@ -69,7 +114,11 @@ use Carbon\CarbonImmutable;
 use Database\Seeders\RolesAndPermissionsSeeder;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Database\QueryException;
+use Illuminate\Http\Client\Request as ClientRequest;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\Notification;
 use Illuminate\Support\Str;
 use Inertia\Testing\AssertableInertia as Assert;
 
@@ -753,6 +802,919 @@ describe('paying for an exchange (D35, amended 2027-01-16)', function () {
     });
 });
 
+/** A Banij gateway that can take a payment: SSLCOMMERZ, sandbox. */
+function exGatewayOn(): void
+{
+    $settings = app(SettingsRepository::class);
+    $settings->define('payment.sslcommerz.mode', 'payment', SettingType::String, 'sandbox');
+    $settings->define('payment.sslcommerz.sandbox.store_id', 'payment', SettingType::String, 'store', isEncrypted: true);
+    $settings->define('payment.sslcommerz.sandbox.store_password', 'payment', SettingType::String, 'pass', isEncrypted: true);
+}
+
+/** A dearer exchange the customer pays for online, approved and waiting. */
+function exOnlineCase(): OrderReturn
+{
+    $dearer = exOtherProduct('3000.00');
+    $case = exAsk(exDeliveredOrder(), options: [
+        'replacements' => [test()->selection->product->sku => $dearer->product->sku],
+        'payment' => ExchangePaymentMethod::Online,
+    ]);
+    exAdvance($case, ReturnStatus::InspectionApproved);
+
+    return $case->refresh();
+}
+
+describe('the exchange payment, online (D35, amended 2027-01-16)', function () {
+    it('is read back by the shop the customer returns to, and by no other shop', function () {
+        exGatewayOn();
+        $case = exOnlineCase();
+        [$order, $payment] = app(OpenExchangePayment::class)->handle($case);
+
+        [$credential, $secret] = storefrontCredential($this->website, [CredentialScope::OrdersRead]);
+
+        storefrontCall($credential, $secret, 'payments/'.$payment->public_id)->assertOk()
+            ->assertJsonPath('data.order_id', $order->public_id)
+            ->assertJsonPath('data.payment_status', $payment->status->value);
+
+        $other = Website::factory()->forAccount($this->account)->active()->create(['name' => 'Another shop']);
+        [$otherCredential, $otherSecret] = storefrontCredential($other, [CredentialScope::OrdersRead]);
+
+        storefrontCall($otherCredential, $otherSecret, 'payments/'.$payment->public_id)->assertNotFound();
+    });
+
+    it('opens one payment on the replacement for what the customer owes, and releases it once paid', function () {
+        exGatewayOn();
+        $case = exOnlineCase();
+
+        [$order, $payment] = app(OpenExchangePayment::class)->handle($case);
+        [, $again] = app(OpenExchangePayment::class)->handle($case);
+
+        expect($payment->purpose)->toBe(PaymentPurpose::ExchangeDifference)
+            ->and($payment->amount->toDecimal())->toBe('800.00')
+            ->and($payment->gateway)->toBe('sslcommerz')
+            ->and($again->id)->toBe($payment->id)
+            ->and($order->refresh()->payment_id)->toBeNull()
+            ->and($order->gatewayPayment()?->id)->toBe($payment->id)
+            ->and($order->awaitsPayment())->toBeTrue();
+
+        // Only money that arrived is counted: an unpaid payment collects nothing.
+        app(MarkExchangePaid::class)->handle($payment->refresh());
+        expect($case->refresh()->exchange_difference_state)->toBe('collection_pending');
+
+        exSettle($payment);
+        app(MarkExchangePaid::class)->handle($payment->refresh());
+
+        expect($case->refresh()->exchange_difference_state)->toBe('collected')
+            ->and(app(DispatchGate::class)->awaitsExchangePayment($order->refresh()))->toBeFalse()
+            ->and($order->awaitsPayment())->toBeFalse();
+    });
+
+    it('has no link for an exchange paid by cash on delivery', function () {
+        exGatewayOn();
+        $dearer = exOtherProduct('3000.00');
+        $case = exAsk(exDeliveredOrder(), options: ['replacements' => [test()->selection->product->sku => $dearer->product->sku]]);
+
+        expect(fn () => app(OpenExchangePayment::class)->handle($case))->toThrow(ReturnRefused::class);
+    });
+
+    it('closes an unpaid link, and shows a paid one as to give back, when the exchange does not go ahead', function () {
+        exGatewayOn();
+        $unpaid = exOnlineCase();
+        [, $open] = app(OpenExchangePayment::class)->handle($unpaid);
+
+        app(CancelExchangeOrder::class)->handle($unpaid, 'The customer changed their mind.', $this->manager);
+
+        expect($open->refresh()->status)->toBe(PaymentStatus::Cancelled);
+
+        $paid = exOnlineCase();
+        [, $payment] = app(OpenExchangePayment::class)->handle($paid);
+        $payment->transitionTo(PaymentStatus::Initiated)->save();
+        $payment->transitionTo(PaymentStatus::Paid);
+        $payment->forceFill(['completed_at' => now()])->save();
+
+        app(CancelExchangeOrder::class)->handle($paid->refresh(), 'The goods came back damaged.', $this->manager);
+        // Once: a repeat changes nothing.
+        app(CancelExchangeOrder::class)->handle($paid->refresh(), 'The goods came back damaged.', $this->manager);
+
+        expect($paid->refresh()->exchangeOrder->status)->toBe(OrderStatus::Cancelled)
+            ->and($payment->refresh()->status)->toBe(PaymentStatus::Paid)
+            ->and(app(ExchangePaymentPanel::class)->for($paid, false, '')['give_back'] ?? null)->toBeTrue()
+            ->and(AuditLog::query()->where('action', 'exchange_order.paid_refund_needed')->count())->toBe(1);
+    });
+});
+
+/** The payment's money arrives, as a verified settlement records it. */
+function exSettle(Payment $payment): Payment
+{
+    $payment->refresh();
+
+    if ($payment->status === PaymentStatus::Draft) {
+        $payment->transitionTo(PaymentStatus::Initiated)->save();
+    }
+
+    $payment->transitionTo(PaymentStatus::Paid);
+    $payment->forceFill(['completed_at' => now(), 'settled_amount' => $payment->amount])->save();
+
+    return $payment->refresh();
+}
+
+/** The payment handed to the gateway, which answered "pending": money in flight. */
+function exInFlight(Payment $payment): Payment
+{
+    $payment->refresh()->transitionTo(PaymentStatus::Initiated)->save();
+    $payment->transitionTo(PaymentStatus::Pending)->save();
+
+    return $payment->refresh();
+}
+
+/**
+ * SSLCOMMERZ, faked: a session opens (what it was sent is kept in `init`), and
+ * every validation answers `$status` for the payment's own reference and amount.
+ */
+function exSslCommerz(Payment $payment, string $status = 'VALID'): ArrayObject
+{
+    $sent = new ArrayObject;
+
+    Http::fake(function (ClientRequest $request) use ($sent, $payment, $status) {
+        if (str_contains($request->url(), 'gwprocess')) {
+            $sent['init'] = $request->data();
+
+            return Http::response(['status' => 'SUCCESS', 'GatewayPageURL' => 'https://sandbox.sslcommerz.com/gwprocess/v4/gw.php?Q=pay&SESSIONKEY=s-1', 'sessionkey' => 's-1']);
+        }
+
+        return Http::response([
+            'status' => $status,
+            'tran_id' => $payment->reference,
+            'currency_amount' => $payment->amount->toDecimal(),
+            'currency_type' => 'BDT',
+            'error' => $status === 'FAILED' ? 'Declined by the bank.' : null,
+        ]);
+    });
+
+    return $sent;
+}
+
+/** An online exchange, asked for and not yet decided. */
+function exOnlineRequest(): OrderReturn
+{
+    $dearer = exOtherProduct('3000.00');
+
+    return exAsk(exDeliveredOrder(), options: [
+        'replacements' => [test()->selection->product->sku => $dearer->product->sku],
+        'payment' => ExchangePaymentMethod::Online,
+    ])->refresh();
+}
+
+describe('the exchange payment, kept to what is owed (D35, amended 2027-01-16)', function () {
+    it('closes a link made for what the customer owed before when staff change who pays the delivery, so the next is for what they owe now', function () {
+        exGatewayOn();
+        $case = exOnlineCase();
+        $change = app(ChangeExchangeDeliveryBearer::class);
+        [, $first] = app(OpenExchangePayment::class)->handle($case);
+
+        // Another bearer that leaves the amount as it is keeps the link.
+        $same = $case->exchange_delivery_bearer === ExchangeDeliveryBearer::Banij ? ExchangeDeliveryBearer::Partner : ExchangeDeliveryBearer::Banij;
+        $change->handle($this->manager, $case, $same, 'Agreed with the Partner at review.');
+        expect($first->refresh()->status)->toBe(PaymentStatus::Draft);
+
+        $change->handle($this->manager, $case, ExchangeDeliveryBearer::Customer, 'The customer asked for the bigger size.');
+
+        expect($case->refresh()->exchange_customer_due->toDecimal())->toBe('880.00')
+            ->and($first->refresh()->status)->toBe(PaymentStatus::Cancelled)
+            ->and($first->idempotency_key)->toBeNull();
+
+        [$order, $second] = app(OpenExchangePayment::class)->handle($case);
+
+        expect($second->id)->not->toBe($first->id)
+            ->and($second->amount->toDecimal())->toBe('880.00')
+            ->and($order->gatewayPayment()?->id)->toBe($second->id)
+            ->and(app(ExchangePayments::class)->of($case)->whereIn('status', ['draft', 'initiated'])->count())->toBe(1);
+    });
+
+    it('opens no checkout for an amount the case no longer owes', function () {
+        exGatewayOn();
+        $case = exOnlineCase();
+        [$order, $payment] = app(OpenExchangePayment::class)->handle($case);
+        exSslCommerz($payment);
+
+        // What is owed moved without the payment being closed (here: by hand).
+        $case->forceFill(['exchange_customer_due' => Money::fromDecimal('880.00', Currency::BDT)])->save();
+
+        expect(fn () => app(InitiateOrderPayment::class)->handle($order->refresh()))->toThrow(OrderRefused::class)
+            ->and($payment->refresh()->status)->toBe(PaymentStatus::Draft);
+    });
+
+    it('opens what the customer owes now from a link sent before the amount changed, and nothing while no link is open', function () {
+        exGatewayOn();
+        $this->website->forceFill(['domain' => 'ayesha-fashion.test'])->save();
+        $case = exOnlineCase();
+        [$order, $first] = app(OpenExchangePayment::class)->handle($case);
+        $old = app(PaymentLinkTokens::class)->issue($order->refresh(), $first, $first->expires_at);
+
+        app(ChangeExchangeDeliveryBearer::class)->handle($this->manager, $case, ExchangeDeliveryBearer::Customer, 'The customer asked for the bigger size.');
+
+        // The link's payment is closed and none is open: back to the shop, nothing to pay.
+        $back = $this->get($old['url'])->assertStatus(303);
+        expect($back->headers->get('Location'))->toContain('payment=fail')
+            ->and($first->refresh()->status)->toBe(PaymentStatus::Cancelled);
+
+        [, $second] = app(OpenExchangePayment::class)->handle($case);
+        $sent = exSslCommerz($second);
+
+        $this->get($old['url'])->assertStatus(303)->assertRedirect('https://sandbox.sslcommerz.com/gwprocess/v4/gw.php?Q=pay&SESSIONKEY=s-1');
+
+        expect($sent['init']['total_amount'])->toBe('880.00')
+            ->and($sent['init']['tran_id'])->toBe($second->reference)
+            ->and($second->refresh()->status)->toBe(PaymentStatus::Initiated)
+            ->and($first->refresh()->status)->toBe(PaymentStatus::Cancelled);
+    });
+
+    it('refuses to change who pays the delivery, record the shop\'s collection or open another payment while the customer\'s payment is with the gateway', function () {
+        exGatewayOn();
+        $case = exOnlineCase();
+        [, $payment] = app(OpenExchangePayment::class)->handle($case);
+        exInFlight($payment);
+        $inFlight = __('cases.errors.exchange_payment_in_flight');
+
+        expect(fn () => app(ChangeExchangeDeliveryBearer::class)->handle($this->manager, $case, ExchangeDeliveryBearer::Customer, 'The customer asked for the bigger size.'))
+            ->toThrow(ReturnRefused::class, $inFlight)
+            ->and(fn () => app(OpenExchangePayment::class)->handle($case))->toThrow(ReturnRefused::class, $inFlight)
+            ->and(fn () => app(RecordExchangeCollection::class)->handle($this->finance, $case, 'The customer paid the shop in cash, receipt 4471.'))
+            ->toThrow(ReturnRefused::class, $inFlight);
+
+        $panel = app(ExchangePaymentPanel::class)->for($case->refresh(), true, '');
+
+        expect(app(ExchangePayments::class)->of($case)->count())->toBe(1)
+            ->and($case->exchange_customer_due->toDecimal())->toBe('800.00')
+            ->and($case->exchange_difference_state)->toBe('collection_pending')
+            ->and($panel['awaiting'])->toBeFalse()
+            ->and($panel['can_share'])->toBeFalse()
+            ->and($panel['notice']['kind'])->toBe('in_flight')
+            ->and(trans('cases.errors.exchange_payment_in_flight', [], 'bn'))->not->toBe('cases.errors.exchange_payment_in_flight');
+    });
+
+    it('closes a link whose time ran out before making a new one, and never leaves two open', function () {
+        exGatewayOn();
+        $case = exOnlineCase();
+        [, $first] = app(OpenExchangePayment::class)->handle($case);
+        $first->forceFill(['expires_at' => now()->subMinute()])->save();
+
+        [, $second] = app(OpenExchangePayment::class)->handle($case);
+
+        expect($second->id)->not->toBe($first->id)
+            ->and($first->refresh()->status)->toBe(PaymentStatus::Cancelled)
+            ->and(app(ExchangePayments::class)->of($case)->whereIn('status', ['draft', 'initiated'])->count())->toBe(1);
+    });
+
+    it('marks the case collected only when what arrived covers what is owed, and records a shortfall for Finance once', function () {
+        exGatewayOn();
+        $case = exOnlineCase();
+        [, $payment] = app(OpenExchangePayment::class)->handle($case);
+        $case->forceFill(['exchange_customer_due' => Money::fromDecimal('880.00', Currency::BDT)])->save();
+
+        exSettle($payment);
+        app(MarkExchangePaid::class)->handle($payment);
+        app(MarkExchangePaid::class)->handle($payment);
+        app(MarkExchangePaid::class)->catchUp();
+
+        $audit = AuditLog::query()->where('action', 'order_return.exchange_payment_mismatch')->sole();
+        $panel = app(ExchangePaymentPanel::class)->for($case->refresh(), true, '');
+
+        expect($case->exchange_difference_state)->toBe('collection_pending')
+            ->and(app(DispatchGate::class)->awaitsExchangePayment($case->exchangeOrder))->toBeTrue()
+            ->and($audit->after['short'])->toBe('80.00')
+            ->and($audit->is_sensitive)->toBeTrue()
+            ->and(AuditLog::query()->where('action', 'order_return.exchange_paid_online')->count())->toBe(0)
+            ->and($panel['notice']['kind'])->toBe('short')
+            ->and($panel['notice']['amount']['amount'])->toBe('800.00')
+            ->and($panel['notice']['due']['amount'])->toBe('880.00')
+            ->and($panel['can_share'])->toBeFalse();
+
+        // Money has moved: no second payment, and who pays the delivery stays as it is.
+        $other = $case->exchange_delivery_bearer === ExchangeDeliveryBearer::Banij ? ExchangeDeliveryBearer::Partner : ExchangeDeliveryBearer::Banij;
+
+        expect(fn () => app(OpenExchangePayment::class)->handle($case))->toThrow(ReturnRefused::class, __('cases.errors.exchange_already_paid'))
+            ->and(fn () => app(ChangeExchangeDeliveryBearer::class)->handle($this->manager, $case, $other, 'Changing it after the money came.'))
+            ->toThrow(ReturnRefused::class, __('cases.errors.exchange_delivery_bearer_locked'));
+    });
+
+    it('collects what more than covers it, and records the excess to give back', function () {
+        exGatewayOn();
+        $case = exOnlineCase();
+        [, $payment] = app(OpenExchangePayment::class)->handle($case);
+        $case->forceFill(['exchange_customer_due' => Money::fromDecimal('700.00', Currency::BDT)])->save();
+
+        app(MarkExchangePaid::class)->handle(exSettle($payment));
+
+        $panel = app(ExchangePaymentPanel::class)->for($case->refresh(), true, '');
+
+        expect($case->exchange_difference_state)->toBe('collected')
+            ->and($case->exchange_collected_by)->toBe('gateway')
+            ->and(AuditLog::query()->where('action', 'order_return.exchange_payment_mismatch')->sole()->after['excess'])->toBe('100.00')
+            ->and($panel['status'])->toBe('paid')
+            ->and($panel['give_back'])->toBeTrue()
+            ->and($panel['notice']['kind'])->toBe('give_back_extra')
+            ->and($panel['notice']['amount']['amount'])->toBe('100.00');
+    });
+
+    it('records a payment that arrives after the shop collected it by hand as to give back, never twice collected', function () {
+        exGatewayOn();
+        $case = exOnlineCase();
+        [, $payment] = app(OpenExchangePayment::class)->handle($case);
+        $payment->transitionTo(PaymentStatus::Initiated)->save();
+
+        app(RecordExchangeCollection::class)->handle($this->finance, $case, 'The customer paid the shop in cash, receipt 4471.');
+
+        // The link still open is closed with it.
+        expect($payment->refresh()->status)->toBe(PaymentStatus::Cancelled);
+
+        // A payment confirmed by hand all the same (Admin → Payments) is the customer's to have back.
+        $payment->forceFill(['status' => PaymentStatus::Paid, 'completed_at' => now()])->save();
+        app(MarkExchangePaid::class)->handle($payment->refresh());
+
+        $panel = app(ExchangePaymentPanel::class)->for($case->refresh(), true, '');
+
+        expect($case->exchange_collected_by)->toBe('shop')
+            ->and(AuditLog::query()->where('action', 'exchange_order.paid_refund_needed')->sole()->after['why'])->toBe('already_collected')
+            ->and($panel['give_back'])->toBeTrue()
+            ->and($panel['notice']['kind'])->toBe('give_back_extra')
+            ->and($panel['notice']['amount']['amount'])->toBe('800.00');
+    });
+
+    it('offers no link once the exchange is called off, and makes no payment if one is asked for', function () {
+        exGatewayOn();
+        $case = exOnlineRequest();
+        [, $open] = app(OpenExchangePayment::class)->handle($case);
+
+        app(DecideOrderReturn::class)->reject($this->manager, $case, 'The goods are as described.');
+
+        $panel = app(ExchangePaymentPanel::class)->for($case->refresh(), true, '');
+
+        expect($open->refresh()->status)->toBe(PaymentStatus::Cancelled)
+            ->and($panel['awaiting'])->toBeFalse()
+            ->and($panel['can_share'])->toBeFalse()
+            ->and($panel['expires_at'])->toBeNull()
+            ->and($panel['give_back'])->toBeFalse()
+            ->and(fn () => app(OpenExchangePayment::class)->handle($case))->toThrow(ReturnRefused::class, __('cases.errors.exchange_not_payable_online'))
+            ->and(app(ExchangePayments::class)->of($case)->count())->toBe(1);
+    });
+
+    it('never marks a called-off exchange collected: a payment confirmed after it was refused is recorded as to give back', function () {
+        exGatewayOn();
+        $case = exOnlineRequest();
+        [, $payment] = app(OpenExchangePayment::class)->handle($case);
+        exInFlight($payment);
+
+        app(DecideOrderReturn::class)->reject($this->manager, $case, 'The goods are as described.');
+
+        // With the gateway: it cannot be closed, so it is recorded.
+        expect($payment->refresh()->status)->toBe(PaymentStatus::Pending)
+            ->and(AuditLog::query()->where('action', 'exchange_order.payment_in_flight')->count())->toBe(1);
+
+        $payment->transitionTo(PaymentStatus::Paid);
+        $payment->forceFill(['completed_at' => now()])->save();
+        app(MarkExchangePaid::class)->handle($payment->refresh());
+        app(MarkExchangePaid::class)->handle($payment->refresh());
+
+        $panel = app(ExchangePaymentPanel::class)->for($case->refresh(), true, '');
+
+        expect($case->exchange_difference_state)->toBe('collection_pending')
+            ->and(AuditLog::query()->where('action', 'order_return.exchange_paid_online')->count())->toBe(0)
+            ->and(AuditLog::query()->where('action', 'exchange_order.paid_refund_needed')->sole()->after['why'])->toBe('called_off')
+            ->and($panel['give_back'])->toBeTrue()
+            ->and($panel['notice']['kind'])->toBe('give_back')
+            ->and($panel['can_share'])->toBeFalse();
+    });
+
+    it('sends the customer back to the shop after paying, and tells the gateway who the customer is, not who runs the shop', function () {
+        exGatewayOn();
+        $this->website->forceFill(['domain' => 'ayesha-fashion.test'])->save();
+        $case = exOnlineCase();
+        [$order, $payment] = app(OpenExchangePayment::class)->handle($case);
+        $sent = exSslCommerz($payment);
+
+        app(InitiateOrderPayment::class)->handle($order->refresh());
+
+        expect($sent['init']['success_url'])->toBe(route('website-orders.payment.return', $order->public_id))
+            ->and($sent['init']['fail_url'])->toBe(route('website-orders.payment.failed', $order->public_id))
+            ->and($sent['init']['cancel_url'])->toBe(route('website-orders.payment.cancelled', $order->public_id))
+            ->and($sent['init']['cus_name'])->toBe('Ayesha Rahman')
+            ->and($sent['init']['cus_phone'])->toBe($order->customer['mobile'])
+            ->and($sent['init']['cus_email'])->not->toBe($this->account->owner->email)
+            ->and(Order::forGatewayPayment($payment)?->id)->toBe($order->id)
+            ->and($payment->refresh()->status)->toBe(PaymentStatus::Initiated);
+
+        // The gateway posts the customer back: on to the shop, never to a signed-in page of Banij's.
+        $home = (string) app(WebsiteAddresses::class)->home($this->website->refresh());
+        $back = $this->post(route('website-orders.payment.return', $order->public_id))->assertStatus(303);
+
+        expect($back->headers->get('Location'))->toStartWith($home)
+            ->toContain('order='.$order->public_id)
+            ->toContain('payment=return');
+    });
+
+    it('leaves the payment open to pay again after a declined attempt, as a storefront order\'s is', function () {
+        exGatewayOn();
+        $case = exOnlineCase();
+        [$order, $payment] = app(OpenExchangePayment::class)->handle($case);
+        $payment->transitionTo(PaymentStatus::Initiated)->save();
+        exSslCommerz($payment, 'FAILED');
+
+        app(SettlePayment::class)->handle($payment, 'val-declined');
+
+        expect($payment->refresh()->status)->toBe(PaymentStatus::Initiated)
+            ->and($order->refresh()->awaitsPayment())->toBeTrue()
+            ->and(app(SendOrderPaymentLink::class)->canSend($order))->toBeTrue();
+    });
+
+    it('is the customer\'s money: the shop is not told Banij received a payment of theirs, and it is named on Banij\'s dashboard', function () {
+        exGatewayOn();
+        Notification::fake();
+        $case = exOnlineCase();
+        [, $payment] = app(OpenExchangePayment::class)->handle($case);
+        $payment->transitionTo(PaymentStatus::Initiated)->save();
+        exSslCommerz($payment);
+
+        app(SettlePayment::class)->handle($payment, 'val-'.$payment->id);
+
+        expect($payment->refresh()->status)->toBe(PaymentStatus::Paid)
+            ->and($case->refresh()->exchange_difference_state)->toBe('collected')
+            ->and(PaymentPurpose::ExchangeDifference->isPaidByAccount())->toBeFalse()
+            ->and(PaymentPurpose::ExchangeDifference->isAccountCheckout())->toBeFalse()
+            ->and(__('dashboard.admin.purposes.exchange_difference'))->toBe('Exchange payment')
+            ->and(trans('dashboard.admin.purposes.exchange_difference', [], 'bn'))->toBe('এক্সচেঞ্জের পেমেন্ট');
+
+        Notification::assertNotSentTo($this->account->owner, PaymentReceived::class);
+    });
+
+    it('records a settlement that could not reach its case, and the unpaid-order sweep collects it', function () {
+        exGatewayOn();
+        $case = exOnlineCase();
+        [, $payment] = app(OpenExchangePayment::class)->handle($case);
+        $payment->transitionTo(PaymentStatus::Initiated)->save();
+        exSslCommerz($payment);
+
+        $this->mock(MarkExchangePaid::class, fn ($mock) => $mock->shouldReceive('handle')->andThrow(new RuntimeException('The case row could not be locked.')));
+        app(SettlePayment::class)->handle($payment, 'val-'.$payment->id);
+        $this->app->forgetInstance(MarkExchangePaid::class);
+
+        expect($payment->refresh()->status)->toBe(PaymentStatus::Paid)
+            ->and($case->refresh()->exchange_difference_state)->toBe('collection_pending')
+            ->and(PaymentLog::query()->where('payment_id', $payment->id)->where('outcome', 'exchange_unapplied')->exists())->toBeTrue();
+
+        app(ExpireUnpaidOrders::class)->handle();
+
+        expect($case->refresh()->exchange_difference_state)->toBe('collected')
+            ->and($case->exchange_collected_by)->toBe('gateway')
+            ->and(app(MarkExchangePaid::class)->catchUp())->toBe(0)
+            ->and(AuditLog::query()->where('action', 'order_return.exchange_paid_online')->count())->toBe(1);
+    });
+
+    it('says plainly when no gateway can take the payment, from either link button', function () {
+        // No Banij gateway is switched on.
+        $case = exOnlineCase();
+        $refusal = __('cases.errors.exchange_gateway_unavailable');
+
+        $this->actingAs($this->account->owner)->postJson(route('cases.exchange-payment-link', $case->public_id), [])
+            ->assertStatus(422)
+            ->assertJsonPath('errors.link.0', $refusal);
+
+        $this->actingAs($this->manager)->postJson(route('admin.cases.returns.exchange-payment-link', $case->public_id), [])
+            ->assertStatus(422)
+            ->assertJsonPath('errors.link.0', $refusal);
+
+        expect(app(ExchangePayments::class)->of($case)->count())->toBe(0)
+            ->and(trans('cases.errors.exchange_gateway_unavailable', [], 'bn'))->not->toBe('cases.errors.exchange_gateway_unavailable');
+    });
+
+    it('offers the link on the Partner\'s case page only to someone who may make one', function () {
+        exGatewayOn();
+        $case = exOnlineCase();
+        $manager = User::factory()->staffOf($this->account, AccountRole::Manager)->create();
+
+        $this->actingAs($this->account->owner)->get(route('cases.show', $case->public_id))
+            ->assertInertia(fn (Assert $page) => $page->where('exchange_payment.can_share', true));
+
+        $this->actingAs($manager)->get(route('cases.show', $case->public_id))
+            ->assertInertia(fn (Assert $page) => $page
+                ->where('exchange_payment.awaiting', true)
+                ->where('exchange_payment.can_share', false));
+
+        $this->actingAs($manager)->postJson(route('cases.exchange-payment-link', $case->public_id), [])->assertForbidden();
+    });
+
+    it('keeps a Partner\'s own top-up apart from their customer\'s exchange payment when they come back from the gateway', function () {
+        exGatewayOn();
+        $topUp = Payment::create([
+            'business_account_id' => $this->account->id,
+            'purpose' => PaymentPurpose::WalletTopUp,
+            'status' => PaymentStatus::Initiated,
+            'amount' => Money::fromDecimal('500.00', Currency::BDT),
+            'currency_code' => 'BDT',
+            'gateway' => 'sslcommerz',
+        ]);
+        exSettle($topUp);
+
+        // The customer's link is opened after the top-up, and is still open.
+        app(OpenExchangePayment::class)->handle(exOnlineCase());
+
+        $this->actingAs($this->account->owner)->get(route('checkout.return'))
+            ->assertRedirect(route('wallet.top-up.result', ['payment' => $topUp->public_id, 'outcome' => 'paid']));
+    });
+});
+
+/**
+ * `$units` more of a selection's product, bought by its Partner at `$unitPrice` a
+ * unit: a paid purchase, so its cost lot is exactly that.
+ */
+function exOwnsAt(WebsiteProduct $selection, int $units, string $unitPrice): void
+{
+    $order = Order::factory()->create(['business_account_id' => test()->account->id, 'paid_at' => now()]);
+    $unit = Money::fromDecimal($unitPrice, Currency::BDT);
+
+    $order->items()->create([
+        'line_number' => 1,
+        'product_id' => $selection->product_id,
+        'sku' => $selection->product->sku,
+        'product_name' => $selection->product->name,
+        'quantity' => $units,
+        'currency_code' => 'BDT',
+        'unit_price' => $unit,
+        'line_subtotal' => $unit->multipliedBy($units),
+        'line_total' => $unit->multipliedBy($units),
+    ]);
+
+    app(ReceivePartnerPurchase::class)->handle($order->refresh());
+}
+
+/**
+ * The owner's example (D35, amended 2027-01-16): two panjabis (bought at ৳1,500)
+ * exchanged for a product the Partner bought at ৳1,600 a unit and sells at
+ * ৳3,000 — ৳800 more for the customer, ৳200 more at wholesale — approved.
+ *
+ * @param  array<string, mixed>  $options
+ */
+function exDearerCase(array $options = [], string $wholesale = '1600.00'): OrderReturn
+{
+    $dearer = exOtherProduct('3000.00', units: 0);
+    exOwnsAt($dearer, 10, $wholesale);
+
+    $case = exAsk($options['order'] ?? exDeliveredOrder(), options: [
+        'replacements' => [test()->selection->product->sku => $dearer->product->sku],
+        ...$options,
+    ]);
+    exAdvance($case, ReturnStatus::InspectionApproved);
+
+    return $case->refresh();
+}
+
+/** The replacement booked with a courier to collect `$cod` (null: nothing recorded) and out for delivery. */
+function exShip(OrderReturn $case, ?string $cod = null): Order
+{
+    $replacement = $case->refresh()->exchangeOrder->refresh();
+
+    Shipment::create([
+        'order_id' => $replacement->id,
+        'courier_provider_id' => CourierProvider::query()->where('code', CourierProviderCode::Manual->value)->firstOrFail()->id,
+        'warehouse_id' => test()->warehouse->id,
+        'status' => OrderCourierStatus::Assigned,
+        'tracking_number' => 'EX-'.Str::upper(Str::random(8)),
+        'currency_code' => 'BDT',
+        'delivery_charge' => Money::fromDecimal('80.00', Currency::BDT),
+        'cod_amount' => $cod === null ? null : Money::fromDecimal($cod, Currency::BDT),
+    ]);
+
+    foreach ([OrderDeliveryStatus::CourierAssigned, OrderDeliveryStatus::Shipped, OrderDeliveryStatus::InTransit, OrderDeliveryStatus::OutForDelivery] as $step) {
+        $replacement->refresh()->moveDeliveryTo($step, new StatusChange(reason: 'Handed to the courier by the test.'), OrderStatusChangeSource::Staff);
+    }
+
+    return $replacement->refresh();
+}
+
+/** The courier hands the replacement over, and staff record what was collected (null: what was due). */
+function exHandOver(Order $replacement, ?string $collected = null, ?string $reason = null): void
+{
+    app(RecordDeliveryOutcome::class)->handle(test()->manager, $replacement->refresh(), new DeliveryOutcomeSubmission(
+        outcome: DeliveryOutcome::Delivered,
+        collectedCod: $collected === null ? null : Money::fromDecimal($collected, Currency::BDT),
+        adjustmentReason: $reason,
+    ));
+}
+
+/** The original order's own delivery, as the courier records it: delivered. */
+function exDeliverOriginal(Order $order): void
+{
+    foreach ([OrderDeliveryStatus::CourierAssigned, OrderDeliveryStatus::Shipped, OrderDeliveryStatus::InTransit, OrderDeliveryStatus::OutForDelivery, OrderDeliveryStatus::Delivered] as $step) {
+        $order->refresh()->moveDeliveryTo($step, new StatusChange(reason: 'Delivered by the test.'), OrderStatusChangeSource::Staff);
+    }
+}
+
+/** @return Collection<string, array<string, mixed>> the case's money rows, by key, as staff see them */
+function exMoneyRows(OrderReturn $case): Collection
+{
+    return collect(app(CaseFinancials::class)->forReturn($case->refresh(), test()->finance)['summary'])->keyBy('key');
+}
+
+describe('the original sale, on an exchange (D35, amended 2027-01-16)', function () {
+    it('stands when an exchange takes its units back: the credited profit is not taken back, and a plain return still is', function () {
+        $wallet = websiteTestWallet($this->account, '0.00');
+        $order = exDeliveredOrder();
+        exDeliverOriginal($order);
+
+        $settle = app(SettleStorefrontProfit::class);
+        $profit = $settle->sync($order->refresh());
+        $this->travelTo(now()->addHours(25));
+        app(ReleaseDueStorefrontProfits::class)->handle(CarbonImmutable::now());
+
+        $profit->refresh();
+        $credited = $wallet->refresh()->total->toDecimal();
+
+        expect($profit->status)->toBe(StorefrontProfitStatus::Released)
+            ->and($credited)->toBe($profit->profit_amount->toDecimal());
+
+        // Two of the three swapped for the same panjabi in another size: the sale stands.
+        $exchange = exAsk($order);
+        exAdvance($exchange, ReturnStatus::InspectionApproved);
+        $settle->sync($order->refresh());
+
+        $line = PartnerStorefrontProfitLine::query()->where('order_item_id', $order->items()->sole()->id)->sole();
+
+        expect($profit->refresh()->profit_amount->toDecimal())->toBe($credited)
+            ->and($line->returned_quantity)->toBe(0)
+            ->and($profit->reversals()->count())->toBe(0)
+            ->and($wallet->refresh()->total->toDecimal())->toBe($credited);
+
+        // The third comes back on a plain return: that unit's profit is taken back.
+        $item = $order->items()->sole();
+        [$return] = app(RequestOrderReturn::class)->handle($order->refresh(), new ReturnSubmission(
+            reason: ReturnReason::NotAsDescribed,
+            lines: [['sku' => $item->sku, 'quantity' => 1]],
+            customerNote: 'Not as described.',
+            caseType: ReturnCaseType::Return,
+        ), OrderStatusChangeSource::Account);
+        exAdvance($return, ReturnStatus::InspectionApproved);
+
+        expect($line->refresh()->returned_quantity)->toBe(1)
+            ->and($profit->refresh()->reversals()->count())->toBe(1)
+            ->and($wallet->refresh()->total->lessThan(Money::fromDecimal($credited, Currency::BDT)))->toBeTrue();
+    });
+
+    it('takes back nothing of a customer who swapped a size, and shares nothing: there is no difference', function () {
+        $wallet = websiteTestWallet($this->account, '0.00');
+        $case = exAsk(exDeliveredOrder());
+        exAdvance($case, ReturnStatus::InspectionApproved);
+
+        exHandOver(exShip($case));
+        app(SettleExchangeShare::class)->releaseDue(now()->addDays(2)->toImmutable());
+
+        expect($case->refresh()->exchange_share_status)->toBe(SettleExchangeShare::NONE)
+            ->and($case->exchange_partner_share->toDecimal())->toBe('0.00')
+            ->and(exMoneyRows($case)->has('exchange_partner_share'))->toBeFalse()
+            ->and($wallet->refresh()->total->toDecimal())->toBe('0.00')
+            ->and($case->charges()->where('kind', ReturnChargeKind::ExchangeShare->value)->exists())->toBeFalse();
+    });
+});
+
+describe('the Partner\'s share of an exchange (D35, amended 2027-01-16)', function () {
+    it('is the owner\'s example: ৳800 more, ৳200 more at wholesale, all collected — ৳800 − ৳200 − the ৳8 COD charge, 24 hours on', function () {
+        $wallet = websiteTestWallet($this->account, '0.00');
+        $case = exDearerCase();
+        $replacement = exShip($case, cod: '800.00');
+
+        $this->travelTo(CarbonImmutable::parse('2026-12-20 10:00:00'));
+        exHandOver($replacement);
+
+        $case->refresh();
+        expect($case->exchange_difference_state)->toBe('collected')
+            ->and($case->exchange_collected_by)->toBe('courier')
+            ->and($case->exchange_share_status)->toBe(SettleExchangeShare::HOLDING)
+            ->and($case->exchange_partner_share->toDecimal())->toBe('592.00')
+            ->and($case->exchange_share_breakdown['goods_difference'])->toBe('800.00')
+            ->and($case->exchange_share_breakdown['extra_wholesale'])->toBe('200.00')
+            ->and($case->exchange_share_breakdown['cod_charge'])->toBe('8.00')
+            ->and($case->exchange_share_breakdown['cod_shortfall'])->toBe('0.00')
+            ->and(exMoneyRows($case)['exchange_partner_share']['note'])->toBe(__('cases.financials.share.holding'))
+            ->and(exMoneyRows($case)['exchange_cod_charge']['amount']['amount'])->toBe('8.00')
+            ->and(exMoneyRows($case)['exchange_extra_wholesale']['amount']['amount'])->toBe('200.00');
+
+        $share = app(SettleExchangeShare::class);
+
+        expect($share->releaseDue(CarbonImmutable::parse('2026-12-21 09:59:00')))->toBe(0)
+            ->and($share->releaseDue(CarbonImmutable::parse('2026-12-21 10:00:00')))->toBe(1)
+            // Once: the sweep finds nothing left to post.
+            ->and($share->releaseDue(CarbonImmutable::parse('2026-12-21 11:00:00')))->toBe(0);
+
+        expect($wallet->refresh()->total->toDecimal())->toBe('592.00')
+            ->and($case->refresh()->exchange_share_status)->toBe(SettleExchangeShare::CREDITED)
+            ->and($case->exchange_share_posted_at)->not->toBeNull()
+            ->and(LedgerEntry::query()->where('type', LedgerTransactionType::SalesCredit->value)->count())->toBe(1)
+            ->and(exMoneyRows($case)['exchange_partner_share']['note'])->toBe(__('cases.financials.share.credited'));
+    });
+
+    it('takes a ৳300 shortfall off the Partner when the courier collected only ৳500', function () {
+        $wallet = websiteTestWallet($this->account, '0.00');
+        $replacement = exShip($case = exDearerCase(), cod: '800.00');
+
+        exHandOver($replacement, collected: '500.00', reason: 'The customer paid only part of it at the door.');
+
+        // ৳800 − ৳200 wholesale − 1% of the ৳500 collected − the ৳300 not collected.
+        expect($case->refresh()->exchange_partner_share->toDecimal())->toBe('295.00')
+            ->and($case->exchange_share_breakdown['collected'])->toBe('500.00')
+            ->and($case->exchange_share_breakdown['cod_charge'])->toBe('5.00')
+            ->and($case->exchange_share_breakdown['cod_shortfall'])->toBe('300.00')
+            ->and(exMoneyRows($case)['exchange_cod_shortfall']['amount']['amount'])->toBe('300.00');
+
+        app(SettleExchangeShare::class)->releaseDue(now()->addHours(25)->toImmutable());
+
+        expect($wallet->refresh()->total->toDecimal())->toBe('295.00');
+    });
+
+    it('keeps a delivery the customer paid Banij\'s, and takes the COD charge on all the cash collected', function () {
+        $wallet = websiteTestWallet($this->account, '0.00');
+        $case = exDearerCase(['bearer' => ExchangeDeliveryBearer::Customer]);
+
+        expect($case->exchange_customer_due->toDecimal())->toBe('880.00');
+
+        exHandOver(exShip($case, cod: '880.00'));
+        app(SettleExchangeShare::class)->releaseDue(now()->addHours(25)->toImmutable());
+
+        // ৳800 − ৳200 − 1% of ৳880; the ৳80 delivery is Banij's.
+        expect($case->refresh()->exchange_partner_share->toDecimal())->toBe('591.20')
+            ->and($wallet->refresh()->total->toDecimal())->toBe('591.20');
+    });
+
+    it('settles a partly delivered replacement on what the customer kept', function () {
+        websiteTestWallet($this->account, '0.00');
+        $replacement = exShip($case = exDearerCase(), cod: '800.00');
+        $line = $replacement->items()->sole();
+
+        app(RecordDeliveryOutcome::class)->handle($this->manager, $replacement->refresh(), new DeliveryOutcomeSubmission(
+            outcome: DeliveryOutcome::PartiallyDelivered,
+            returnStatus: ReturnProgress::Pending,
+            keptQuantities: [$line->public_id => 1],
+        ));
+
+        // One unit kept: ৳400 more, ৳100 more at wholesale, 1% of the ৳400 collected for it.
+        expect($replacement->refresh()->delivery_status)->toBe(OrderDeliveryStatus::PartiallyDelivered)
+            ->and($case->refresh()->exchange_share_status)->toBe(SettleExchangeShare::HOLDING)
+            ->and($case->exchange_share_breakdown['partial'])->toBeTrue()
+            ->and($case->exchange_share_breakdown['due'])->toBe('400.00')
+            ->and($case->exchange_partner_share->toDecimal())->toBe('296.00');
+    });
+
+    it('credits an online payment\'s share less the gateway fee the Partner covers', function () {
+        exGatewayOn();
+        $wallet = websiteTestWallet($this->account, '0.00');
+        $case = exDearerCase(['payment' => ExchangePaymentMethod::Online]);
+        [, $payment] = app(OpenExchangePayment::class)->handle($case);
+        $payment->transitionTo(PaymentStatus::Initiated)->save();
+        $payment->transitionTo(PaymentStatus::Paid);
+        $payment->forceFill(['completed_at' => now()])->save();
+        app(MarkExchangePaid::class)->handle($payment->refresh());
+
+        exHandOver(exShip($case));
+        app(SettleExchangeShare::class)->releaseDue(now()->addHours(25)->toImmutable());
+
+        // ৳800 − ৳200 − 3% of the ৳800 paid through Banij's gateway; no COD charge.
+        expect($case->refresh()->exchange_collected_by)->toBe('gateway')
+            ->and($case->exchange_share_breakdown['cod_charge'])->toBe('0.00')
+            ->and($case->exchange_share_breakdown['gateway_fee'])->toBe('24.00')
+            ->and($case->exchange_partner_share->toDecimal())->toBe('576.00')
+            ->and($wallet->refresh()->total->toDecimal())->toBe('576.00');
+    });
+
+    it('charges a share below zero to the Partner\'s wallet, with its reason, once', function () {
+        $wallet = websiteTestWallet($this->account, '500.00');
+        $cheaper = exOtherProduct('2500.00');
+        $case = exAsk(exDeliveredOrder(), options: ['replacements' => [test()->selection->product->sku => $cheaper->product->sku]]);
+        exAdvance($case, ReturnStatus::InspectionApproved);
+
+        exHandOver(exShip($case));
+
+        // ৳200 less for the goods, the same wholesale: the Partner gives back ৳200.
+        expect($case->refresh()->exchange_partner_share->toDecimal())->toBe('-200.00')
+            ->and(exMoneyRows($case)['exchange_partner_share']['note'])->toBe(__('cases.financials.share.holding_charge'));
+
+        $share = app(SettleExchangeShare::class);
+        expect($share->releaseDue(now()->addHours(25)->toImmutable()))->toBe(1)
+            ->and($share->releaseDue(now()->addHours(26)->toImmutable()))->toBe(0);
+
+        $charge = $case->charges()->where('kind', ReturnChargeKind::ExchangeShare->value)->sole();
+        $entry = LedgerEntry::query()->where('type', LedgerTransactionType::ExchangeShareDebit->value)->sole();
+
+        expect($case->refresh()->exchange_share_status)->toBe(SettleExchangeShare::CHARGED)
+            ->and($charge->status)->toBe(ReturnChargeStatus::Posted)
+            ->and($charge->amount->toDecimal())->toBe('200.00')
+            ->and($charge->reason)->toBe(__('cases.exchange_share.charge_reason', ['reference' => $case->reference]))
+            ->and($entry->wallet_transaction_id)->toBe($case->exchange_share_wallet_transaction_id)
+            ->and($wallet->refresh()->total->toDecimal())->toBe('300.00')
+            ->and(exMoneyRows($case)['exchange_partner_share']['note'])->toBe(__('cases.financials.share.charged'));
+    });
+
+    it('records a share below zero as owed when the wallet cannot cover it, and collects it later, not every minute', function () {
+        $wallet = websiteTestWallet($this->account, '0.00');
+        $cheaper = exOtherProduct('2500.00');
+        $case = exAsk(exDeliveredOrder(), options: ['replacements' => [test()->selection->product->sku => $cheaper->product->sku]]);
+        exAdvance($case, ReturnStatus::InspectionApproved);
+        exHandOver(exShip($case));
+
+        $share = app(SettleExchangeShare::class);
+        $share->releaseDue(now()->addHours(25)->toImmutable());
+
+        $charge = $case->charges()->where('kind', ReturnChargeKind::ExchangeShare->value)->sole();
+
+        expect($case->refresh()->exchange_share_status)->toBe(SettleExchangeShare::OWED)
+            ->and($case->exchange_share_posted_at)->not->toBeNull()
+            ->and($charge->status)->toBe(ReturnChargeStatus::Outstanding)
+            ->and(exMoneyRows($case)['exchange_partner_share']['note'])->toBe(__('cases.financials.share.owed'));
+
+        // The sweep leaves it to the owed-charge collector: nothing is tried again here.
+        expect($share->releaseDue(now()->addHours(30)->toImmutable()))->toBe(0)
+            ->and($case->charges()->count())->toBe(1);
+
+        websiteTestWallet($this->account, '500.00');
+        app(RecoverOutstandingCharges::class)->handle($this->account->id);
+
+        expect($charge->refresh()->status)->toBe(ReturnChargeStatus::Settled)
+            ->and($wallet->refresh()->total->toDecimal())->toBe('300.00')
+            ->and(exMoneyRows($case)['exchange_partner_share']['note'])->toBe(__('cases.financials.share.owed_collected'));
+    });
+
+    it('credits nothing for a replacement sent back after it was delivered', function () {
+        $wallet = websiteTestWallet($this->account, '0.00');
+        $replacement = exShip($case = exDearerCase(), cod: '800.00');
+        exHandOver($replacement);
+
+        expect($case->refresh()->exchange_share_status)->toBe(SettleExchangeShare::HOLDING);
+
+        app(AdvanceOrderDeliveryStatus::class)->handle($replacement->refresh(), OrderDeliveryStatus::ReturnRequested, $this->manager, 'The customer sent it back.');
+
+        expect($case->refresh()->exchange_share_status)->toBe(SettleExchangeShare::BLOCKED)
+            ->and($case->exchange_share_reason)->toBe('delivery_reversed')
+            ->and(app(SettleExchangeShare::class)->releaseDue(now()->addDays(3)->toImmutable()))->toBe(0)
+            ->and($case->refresh()->exchange_share_posted_at)->toBeNull()
+            ->and($wallet->refresh()->total->toDecimal())->toBe('0.00')
+            ->and(exMoneyRows($case)['exchange_partner_share']['note'])->toBe(__('cases.financials.share.blocked.delivery_reversed'));
+    });
+
+    it('holds a share whose wholesale cost cannot be proven for review, visibly, and posts nothing', function () {
+        $wallet = websiteTestWallet($this->account, '0.00');
+        $dearer = exOtherProduct('3000.00', units: 0);
+        // Units on the shelf with no purchase behind them: their cost is not known.
+        app(PartnerStock::class)->receive($this->account, $dearer->product_id, null, 10);
+        $case = exAsk(exDeliveredOrder(), options: ['replacements' => [test()->selection->product->sku => $dearer->product->sku]]);
+        exAdvance($case, ReturnStatus::InspectionApproved);
+
+        exHandOver(exShip($case, cod: '800.00'));
+        app(SettleExchangeShare::class)->releaseDue(now()->addDays(2)->toImmutable());
+
+        expect($case->refresh()->exchange_share_status)->toBe(SettleExchangeShare::REVIEW)
+            ->and($case->exchange_share_reason)->not->toBeNull()
+            ->and($case->exchange_partner_share)->toBeNull()
+            ->and($case->exchange_share_posted_at)->toBeNull()
+            ->and(AuditLog::query()->where('action', 'order_return.exchange_share_review')->count())->toBe(1)
+            ->and(exMoneyRows($case)['exchange_partner_share']['amount'])->toBeNull()
+            ->and(exMoneyRows($case)['exchange_partner_share']['note'])->toBe(__('cases.financials.share.review'))
+            ->and($wallet->refresh()->total->toDecimal())->toBe('0.00');
+    });
+
+    it('charges the Partner Banij\'s part when the shop collected the difference itself, and asks the courier for nothing', function () {
+        $wallet = websiteTestWallet($this->account, '500.00');
+        $case = exDearerCase(['bearer' => ExchangeDeliveryBearer::Customer]);
+
+        app(RecordExchangeCollection::class)->handle($this->finance, $case, 'The customer paid the shop in cash, receipt 4471.');
+
+        expect($case->refresh()->exchange_collected_by)->toBe('shop');
+
+        // Booked: the courier is not told to collect it again.
+        $replacement = $case->exchangeOrder->refresh();
+        foreach ([OrderFulfillmentStatus::SourceAllocationPending, OrderFulfillmentStatus::Processing] as $step) {
+            $replacement->forceFill(['fulfillment_status' => $step])->save();
+        }
+
+        $parcel = app(CreateShipmentFromAllocations::class)->handle($replacement, CourierProviderCode::Manual, Money::fromDecimal('80.00', Currency::BDT), [['weight' => '1.000']], $this->manager);
+
+        expect($parcel->cod_amount?->isPositive())->not->toBeTrue()
+            ->and(fn () => app(CreateShipmentFromAllocations::class)->handle($replacement->refresh(), CourierProviderCode::Manual, Money::fromDecimal('80.00', Currency::BDT), [['weight' => '1.000']], $this->manager, codAmount: Money::fromDecimal('880.00', Currency::BDT)))
+            ->toThrow(CourierBookingRefused::class);
+
+        foreach ([OrderDeliveryStatus::Shipped, OrderDeliveryStatus::InTransit, OrderDeliveryStatus::OutForDelivery] as $step) {
+            $replacement->refresh()->moveDeliveryTo($step, new StatusChange(reason: 'On its way, by the test.'), OrderStatusChangeSource::Staff);
+        }
+
+        exHandOver($replacement);
+        app(SettleExchangeShare::class)->releaseDue(now()->addHours(25)->toImmutable());
+
+        // Banij had none of the ৳880: it is owed its ৳200 wholesale and the ৳80 delivery the customer paid.
+        expect($case->refresh()->exchange_partner_share->toDecimal())->toBe('-280.00')
+            ->and($case->exchange_share_breakdown['banij_part'])->toBe('280.00')
+            ->and($case->exchange_share_breakdown['cod_charge'])->toBe('0.00')
+            ->and($case->exchange_share_status)->toBe(SettleExchangeShare::CHARGED)
+            ->and($wallet->refresh()->total->toDecimal())->toBe('220.00')
+            ->and(exMoneyRows($case)['exchange_banij_part']['amount']['amount'])->toBe('280.00');
+    });
+});
+
 describe('a replacement that is not the same product', function () {
     it('is priced by the server: a dearer one leaves an amount to collect, shown before and recorded once', function () {
         $dearer = exOtherProduct('3000.00');
@@ -810,6 +1772,7 @@ describe('a replacement that is not the same product', function () {
         app(RecordExchangeCollection::class)->handle($this->finance, $case, 'Collected on delivery, receipt 4471.');
 
         expect($case->refresh()->exchange_difference_state)->toBe('collected')
+            ->and($case->exchange_collected_by)->toBe('shop')
             ->and(fn () => app(RecordExchangeCollection::class)->handle($this->finance, exAsk(exDeliveredOrder()), 'Collected on delivery.'))
             ->toThrow(ReturnRefused::class);
     });
@@ -998,6 +1961,134 @@ describe('the workflow spec, checked', function () {
             ->assertSessionHasErrors('idempotency_key');
     });
 });
+
+describe('the replacement\'s delivery, for an order placed before zones were kept', function () {
+    beforeEach(function () {
+        $this->older = exDeliveredOrder();
+        exBeforeZones($this->older, 'Barisal');
+    });
+
+    it('is priced at the zone of the district its address names, in an older spelling too', function () {
+        $place = deliveryTestLocation();
+        $district = BdLocation::create([
+            'type' => BdLocationType::District,
+            'parent_id' => $place->parent_id,
+            'source_id' => 'ex-barishal',
+            'source_parent_id' => $place->source_parent_id,
+            'name_en' => 'Barishal',
+            'name_bn' => 'বরিশাল',
+            'is_active' => true,
+        ]);
+        AddressDistrict::create([
+            'district_id' => $district->id,
+            'name_en' => 'Barishal',
+            'name_bn' => 'বরিশাল',
+            'aliases' => ['Barisal'],
+            'zone' => DeliveryArea::InsideDhaka->value,
+            'is_active' => true,
+        ]);
+        websiteTestFee(FeeType::CustomerDeliveryInsideDhaka, 6000);
+
+        $estimate = app(CaseEstimate::class)->for($this->older, ReturnCaseType::Exchange, [test()->selection->product->sku => 1]);
+
+        // ৳60 for that zone, not the ৳80 the older weight rules would give.
+        expect($estimate['exchange_delivery']['amount'])->toBe('60.00')
+            ->and($estimate['estimated_total']['amount'])->toBe(Money::fromDecimal($estimate['return_charge']['amount'], Currency::BDT)->plus(Money::fromDecimal('60.00', Currency::BDT))->toDecimal());
+    });
+
+    it('is what the original delivery cost when no rate applies, never ৳0', function () {
+        // Delivery is priced by zone now: the older weight rules come to nothing.
+        DeliveryChargeRule::query()->update(['is_active' => false]);
+
+        $estimate = app(CaseEstimate::class)->for($this->older, ReturnCaseType::Exchange, [test()->selection->product->sku => 1]);
+
+        expect($this->older->delivery->isPositive())->toBeTrue()
+            ->and($estimate['exchange_delivery']['amount'])->toBe($this->older->delivery->toDecimal());
+    });
+});
+
+describe('the COD fee in an exchange estimate', function () {
+    it('takes the COD fee set in Delivery settings on what the courier collects, and none online', function () {
+        $settings = app(SettingsRepository::class);
+        $settings->define(DeliveryChargeSettings::SUCCESS_FEE_PERCENT, 'delivery', SettingType::Decimal, label: 'COD fee (%)');
+        $settings->set(DeliveryChargeSettings::SUCCESS_FEE_PERCENT, '2.5');
+
+        $dearer = exOtherProduct('3000.00');
+        $order = exDeliveredOrder();
+        $sku = test()->selection->product->sku;
+        $replace = [$sku => $dearer->product->sku];
+
+        // ৳800 more and the ৳80 delivery the customer pays: ৳880 collected, 2.5% of it is ৳22.
+        $cod = app(CaseEstimate::class)->for($order, ReturnCaseType::Exchange, [$sku => 2], $replace, ExchangeDeliveryBearer::Customer, ExchangePaymentMethod::Cod);
+
+        expect($cod['customer_pays']['amount'])->toBe('880.00')
+            ->and($cod['cod_fee']['amount'])->toBe('22.00')
+            ->and($cod['cod_fee_percent'])->toBe('2.50')
+            ->and($cod['estimated_total']['amount'])->toBe(Money::fromDecimal($cod['return_charge']['amount'], Currency::BDT)->plus(Money::fromDecimal('22.00', Currency::BDT))->toDecimal());
+
+        $online = app(CaseEstimate::class)->for($order, ReturnCaseType::Exchange, [$sku => 2], $replace, ExchangeDeliveryBearer::Customer, ExchangePaymentMethod::Online);
+
+        expect($online['cod_fee'])->toBeNull()
+            ->and($online['estimated_total']['amount'])->toBe($online['return_charge']['amount']);
+    });
+});
+
+describe('paying for an exchange online, when Banij can take it', function () {
+    it('offers online only while a gateway can take the payment, and refuses it otherwise', function () {
+        $order = exDeliveredOrder();
+
+        $this->actingAs($this->manager)
+            ->get(route('admin.orders.cases.create', $order->public_id))
+            ->assertInertia(fn (Assert $page) => $page->has('exchange_payments', 1)->where('exchange_payments.0.value', 'cod'));
+
+        $this->actingAs($this->manager)
+            ->post(route('admin.orders.cases.store', $order->public_id), [
+                'type' => 'exchange',
+                'reason' => ReturnReason::NotAsDescribed->value,
+                'lines' => [$order->items()->sole()->sku => 1],
+                'exchange_payment' => 'online',
+                'on_behalf_of' => 'partner',
+                'responsible' => 'partner',
+                'confirmed' => '1',
+            ])
+            ->assertSessionHasErrors('exchange_payment');
+
+        exGatewayOn();
+
+        $this->actingAs($this->manager)
+            ->get(route('admin.orders.cases.create', $order->public_id))
+            ->assertInertia(fn (Assert $page) => $page->has('exchange_payments', 2));
+    });
+});
+
+describe('the estimate of a cheaper replacement', function () {
+    it('shows the price difference as priced, and what the customer gets back once a delivery they pay is taken off', function () {
+        $cheaper = exOtherProduct('2000.00');
+        $sku = test()->selection->product->sku;
+
+        $estimate = app(CaseEstimate::class)->for(exDeliveredOrder(), ReturnCaseType::Exchange, [$sku => 2], [$sku => $cheaper->product->sku], ExchangeDeliveryBearer::Customer);
+
+        // 2 × ৳2,000 against 2 × ৳2,600: ৳1,200 back, less the ৳80 delivery the customer pays.
+        expect($estimate['exchange']['price_refund']['amount'])->toBe('1200.00')
+            ->and($estimate['exchange']['refund_due']['amount'])->toBe('1120.00')
+            ->and($estimate['customer_pays']['amount'])->toBe('0.00')
+            ->and($estimate['estimated_total']['amount'])->toBe($estimate['return_charge']['amount']);
+    });
+});
+
+/** An order as it was saved before zones were kept: no zone, its district named in text. */
+function exBeforeZones(Order $order, string $district): void
+{
+    DB::statement('ALTER TABLE orders DISABLE TRIGGER USER');
+    DB::table('orders')->where('id', $order->id)->update([
+        'delivery_area' => null,
+        'delivery_district_id' => null,
+        'delivery_fee_rule_id' => null,
+        'shipping_address' => json_encode(['line1' => 'Band Road', 'district' => $district, 'country' => 'BD']),
+    ]);
+    DB::statement('ALTER TABLE orders ENABLE TRIGGER USER');
+    $order->refresh();
+}
 
 /** Put an order in a delivery zone, past the snapshot's own lock. */
 function exSpecZone(Order $order, DeliveryArea $zone): void

@@ -18,6 +18,7 @@ use App\Domain\Order\Actions\RecoverOutstandingCharges;
 use App\Domain\Order\Actions\ReleaseCollectableReceivables;
 use App\Domain\Order\Actions\ReleaseDueStorefrontProfits;
 use App\Domain\Order\Actions\RetryCodConfirmationCodes;
+use App\Domain\Order\Actions\SettleExchangeShare;
 use App\Domain\Package\Actions\SweepSubscriptionLifecycle;
 use App\Domain\Referral\Actions\ReleaseDueReferralCommissions;
 use App\Domain\Risk\Actions\ForgetOldRiskData;
@@ -547,6 +548,13 @@ Schedule::call(fn () => app(ReleaseDueStorefrontProfits::class)->handle())
     ->onOneServer()
     ->withoutOverlapping()
     ->description('Credit Partner Storefront profit after its 24-hour hold');
+
+Schedule::call(fn () => app(SettleExchangeShare::class)->releaseDue())
+    ->name('exchange-share-release')
+    ->everyMinute()
+    ->onOneServer()
+    ->withoutOverlapping()
+    ->description("Post the Partner's share of an exchange's price difference after its 24-hour hold");
 
 /*
  * External store orders (D29). Every ten minutes each live connection is

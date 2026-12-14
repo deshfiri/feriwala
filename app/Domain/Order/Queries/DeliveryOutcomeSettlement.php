@@ -2,6 +2,7 @@
 
 namespace App\Domain\Order\Queries;
 
+use App\Domain\Order\Actions\SettleExchangeShare;
 use App\Domain\Order\Data\DeliveryOutcomeSubmission;
 use App\Domain\Order\Enums\ChargeParty;
 use App\Domain\Order\Enums\ChargeResponsibility;
@@ -48,6 +49,10 @@ use InvalidArgumentException;
  *     are put on whoever staff say bears them. There is no default.
  *   - **Paid online**: nothing is collected at the door. The customer already
  *     paid the delivery charge, so there is no shortfall.
+ *   - **An exchange's replacement** (D35, amended 2027-01-16): the cash on
+ *     delivery is what its customer owes on the exchange — what they kept, on a
+ *     partial delivery — and nothing when they paid online or the shop has it.
+ *     What was collected settles the Partner's share ({@see SettleExchangeShare}).
  */
 class DeliveryOutcomeSettlement
 {
@@ -74,7 +79,11 @@ class DeliveryOutcomeSettlement
         $zero = Money::zero($currency);
         $outcome = $submission->outcome;
         $online = $order->payment?->gateway !== null;
-        $originalCod = $online ? $zero : $order->total;
+        // A replacement's cash on delivery is what its customer owes on the exchange, not its
+        // order total: nothing when they paid online or the shop collected it (D35, amended 2027-01-16).
+        $exchangeCod = $order->source === OrderSource::Exchange ? app(SettleExchangeShare::class)->codDue($order) : null;
+        $codTotal = $exchangeCod ?? $order->total;
+        $originalCod = $online ? $zero : $codTotal;
 
         // Booked is not shipped: the courier has not taken the parcel yet.
         if (in_array($order->delivery_status, [OrderDeliveryStatus::NotShipped, OrderDeliveryStatus::CourierAssigned], true)) {
@@ -91,13 +100,13 @@ class DeliveryOutcomeSettlement
         $reason = trim((string) $submission->adjustmentReason) ?: null;
 
         if ($outcome === DeliveryOutcome::Delivered && ! $online) {
-            $collectedCod = $submission->collectedCod ?? $order->total;
+            $collectedCod = $submission->collectedCod ?? $codTotal;
 
-            if ($collectedCod->isNegative() || $collectedCod->greaterThan($order->total)) {
-                throw new InvalidArgumentException(__('delivery_outcome.refused.collected_out_of_range', ['total' => $order->total->toDecimal()]));
+            if ($collectedCod->isNegative() || $collectedCod->greaterThan($codTotal)) {
+                throw new InvalidArgumentException(__('delivery_outcome.refused.collected_out_of_range', ['total' => $codTotal->toDecimal()]));
             }
 
-            $adjustment = $order->total->minus($collectedCod);
+            $adjustment = $codTotal->minus($collectedCod);
 
             if ($adjustment->isPositive() && $reason === null) {
                 throw new InvalidArgumentException(__('delivery_outcome.refused.adjustment_reason_required'));
@@ -130,7 +139,9 @@ class DeliveryOutcomeSettlement
                 ->minus($this->profits->totals($order, $this->profits->lines($order, $returned), null, $zero)['selling']);
         } elseif ($partial) {
             [$kept, $returned] = $this->keptQuantities($order, $submission->keptQuantities);
-            $keptTotal = $this->profits->totals($order, $this->profits->lines($order, $returned), null, $zero)['selling'];
+            $keptTotal = $exchangeCod !== null
+                ? (app(SettleExchangeShare::class)->codDue($order, $returned) ?? $zero)
+                : $this->profits->totals($order, $this->profits->lines($order, $returned), null, $zero)['selling'];
             $collectedCod = $submission->collectedCod ?? $keptTotal;
 
             if ($collectedCod->isNegative() || $collectedCod->greaterThan($keptTotal)) {

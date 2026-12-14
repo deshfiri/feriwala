@@ -1054,8 +1054,9 @@ class AmendOrder
                 'net_selling' => $totals['selling']->jsonSerialize(),
                 'product_base_price' => $totals['cost']?->jsonSerialize(),
                 'delivery_charge' => $totals['delivery']->jsonSerialize(),
-                // 1% of the customer's payment on a cash-on-delivery order (D40).
+                // The COD fee of the customer's payment on a cash-on-delivery order (D40).
                 'cod_charge' => $totals['cod_charge']->jsonSerialize(),
+                'cod_charge_percent' => $totals['cod_charge_percent'],
                 'gateway_fee' => $totals['gateway_fee']->jsonSerialize(),
                 'partner_profit' => $totals['profit']?->jsonSerialize(),
                 'banij_receivable' => $totals['banij_receivable']?->jsonSerialize(),

@@ -76,9 +76,13 @@ class PartnerCasePayload
     /**
      * One case, in full.
      *
+     * `$mayShareLink`: whether this person may copy or send the exchange's
+     * payment link — the same permission the link itself asks for, running the
+     * store the case came through; nobody else is offered it.
+     *
      * @return array<string, mixed>
      */
-    public function detail(OrderReturn $case): array
+    public function detail(OrderReturn $case, bool $mayShareLink = false): array
     {
         $case->loadMissing([
             'order:id,public_id,reference,source', 'exchangeOrder.items', 'exchangeOrder:id,public_id,reference,status',
@@ -117,6 +121,8 @@ class PartnerCasePayload
             'evidence' => $case->evidenceFiles->filter(fn ($file) => ! $file->isDraft())->map(fn ($file) => $this->evidence->for($file))->values()->all(),
             'legacy_evidence' => $this->evidence->legacy($case->evidence),
             'financials' => $financials,
+            // An exchange the customer pays for online: its payment and link (D35, amended 2027-01-16).
+            'exchange_payment' => app(ExchangePaymentPanel::class)->for($case, $mayShareLink, route('cases.exchange-payment-link', $case->public_id)),
             'refund' => [
                 'amount' => $case->refund_amount?->jsonSerialize(),
                 'state_label' => (string) __('cases.partner.refund_states.'.$case->refund_state->value),

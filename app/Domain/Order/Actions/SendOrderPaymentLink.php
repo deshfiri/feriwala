@@ -11,7 +11,6 @@ use App\Domain\Billing\PaymentLinkTokens;
 use App\Domain\Notification\Enums\SmsEvent;
 use App\Domain\Notification\SmsEventSwitch;
 use App\Domain\Notification\Website\SendWebsiteOrderNotification;
-use App\Domain\Order\Enums\OrderStatus;
 use App\Domain\Order\Exceptions\StoreOrderRefused;
 use App\Domain\Order\Models\Order;
 use App\Models\User;
@@ -127,10 +126,10 @@ class SendOrderPaymentLink
     protected function openPayment(Order $order): Payment
     {
         $order->loadMissing('payment');
-        $payment = $order->payment;
+        $payment = $order->gatewayPayment();
 
         if ($order->website_id === null
-            || $order->status !== OrderStatus::PaymentPending
+            || ! $order->awaitsPayment()
             || ! $payment instanceof Payment
             || $payment->gateway === null
             || ! in_array($payment->status, [PaymentStatus::Draft, PaymentStatus::Initiated], true)

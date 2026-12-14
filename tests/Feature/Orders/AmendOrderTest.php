@@ -4,6 +4,7 @@ use App\Domain\Access\Enums\PlatformRole;
 use App\Domain\Account\Enums\AccountType;
 use App\Domain\Account\Models\BusinessAccount;
 use App\Domain\Audit\Models\AuditLog;
+use App\Domain\Billing\DeliveryChargeSettings;
 use App\Domain\Billing\Enums\FeeType;
 use App\Domain\Billing\Enums\PaymentStatus;
 use App\Domain\Billing\Models\RefundRequest;
@@ -504,6 +505,21 @@ describe('the preview', function () {
             ->and($order->refresh()->total->toDecimal())->toBe('5200.00')
             ->and(OrderItem::query()->count())->toBe($items)
             ->and(OrderRevision::query()->count())->toBe(0);
+    });
+
+    it('shows the COD charge at the COD fee rate set in Delivery settings, with the rate', function () {
+        $settings = app(SettingsRepository::class);
+        $settings->define(DeliveryChargeSettings::SUCCESS_FEE_PERCENT, 'delivery', SettingType::Decimal, label: 'COD fee (%)');
+        $settings->set(DeliveryChargeSettings::SUCCESS_FEE_PERCENT, '2');
+        $order = amendOrderPlace(2);
+
+        $preview = app(AmendOrder::class)->preview($this->staff, $order, amendOrderRequest($order, [amendOrderLine($order, 3)]));
+
+        // 2% of the ৳7,800 the customer pays.
+        expect($preview['profit']['cod_charge']['amount'])->toBe('156.00')
+            ->and($preview['profit']['cod_charge_percent'])->toBe('2.00')
+            ->and($preview['profit']['partner_profit']['amount'])->toBe('3144.00')
+            ->and(__('orders.amend.profit.cod_charge', ['percent' => $preview['profit']['cod_charge_percent']]))->toBe('COD charge (2.00% of the customer\'s payment, cash on delivery only)');
     });
 
     it('explains a refusal instead of throwing', function () {

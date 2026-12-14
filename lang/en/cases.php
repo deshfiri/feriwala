@@ -171,7 +171,7 @@ return [
         'reject_inspection' => 'Reject goods',
         'record_inspection' => 'Save inspection result',
         'settle' => 'Settle case',
-        'record_collection' => 'Record collection',
+        'record_collection' => 'Record that the shop collected it',
         'approve_refund' => 'Approve refund',
         'reject_refund' => 'Reject refund',
         'settle_manually' => 'Record manual settlement',
@@ -269,6 +269,31 @@ return [
     ],
 
     'financials' => [
+        // The price difference of an exchange, settled like a sale (D35, amended 2027-01-16).
+        'share' => [
+            'holding' => 'Credited to the Partner\'s wallet 24 hours after the replacement is delivered, if the customer keeps it',
+            'holding_charge' => 'Charged to the Partner\'s wallet 24 hours after the replacement is delivered, if the customer keeps it',
+            'review' => 'Waiting for review: a wholesale price it rests on is not known yet, so nothing is posted',
+            'blocked' => [
+                'delivery_reversed' => 'Held back: the replacement is no longer with the customer',
+                'return_open' => 'Held back: a return of the replacement is open',
+                'damage_open' => 'Held back: a damage on the replacement is open',
+                'refund_open' => 'Held back: a refund of the exchange payment is open',
+                'awaiting_payment' => 'Held back: the customer has not paid online yet',
+                'other' => 'Held back until the replacement is delivered and kept',
+            ],
+            'failed' => 'Could not be posted yet; it is tried again automatically',
+            'credited' => 'Credited to the Partner\'s wallet',
+            'charged' => 'Deducted from the Partner\'s wallet',
+            'owed' => 'Owed: the wallet could not cover it. It is taken when the wallet can',
+            'owed_collected' => 'Owed at first; since taken from the Partner\'s wallet',
+        ],
+        'share_parts' => [
+            'extra_wholesale' => 'What the replacement costs Banij more at wholesale than the goods that came back. Banij\'s, taken first',
+            'cod_charge' => ':percent% of the :collected the courier collected. Banij\'s, taken first',
+            'gateway_fee' => ':percent% of what the customer paid online. Covered by the Partner on this storefront',
+            'cod_shortfall' => ':due was due on delivery; :collected was collected. The rest comes off the Partner\'s share',
+        ],
         'customer_pays' => [
             'cod' => 'By cash on delivery, with the replacement',
             'online' => 'Online, by payment link; the replacement waits for it',
@@ -284,6 +309,12 @@ return [
         'refund_note' => 'Refunded only after the parcel is received and the goods are approved.',
         'max_value_note' => 'What the item was worth when it was sold, at most.',
         'rows' => [
+            'exchange_partner_share' => 'Partner\'s share of the price difference',
+            'exchange_banij_part' => 'Banij\'s part of what the shop collected',
+            'exchange_extra_wholesale' => 'Banij\'s extra wholesale cost',
+            'exchange_cod_charge' => 'COD fee on the exchange',
+            'exchange_gateway_fee' => 'Payment gateway fee on the exchange',
+            'exchange_cod_shortfall' => 'COD shortfall on the exchange',
             'exchange_customer_pays' => 'The customer pays',
             'original_delivery' => 'Original delivery charge',
             'return_charge' => 'Return charge',
@@ -300,6 +331,7 @@ return [
         'ledger' => [
             'return_charge' => ['charge' => 'Return charge', 'reversal' => 'Return charge reversed'],
             'exchange_delivery' => ['charge' => 'Exchange delivery charge', 'reversal' => 'Exchange delivery reversed'],
+            'exchange_share' => ['charge' => 'Exchange price difference', 'reversal' => 'Exchange price difference reversed'],
             'damage_loss' => ['charge' => 'Damage loss', 'reversal' => 'Damage loss reversed'],
             'damage_delivery' => ['charge' => 'Damaged-item delivery', 'reversal' => 'Damaged-item delivery reversed'],
         ],
@@ -348,7 +380,11 @@ return [
     ],
 
     'errors' => [
+        'exchange_not_payable_online' => 'Only an exchange whose customer pays online, and still owes it, has a payment link.',
         'exchange_delivery_bearer_locked' => 'Who pays this delivery can no longer be changed here: it has been charged, or the customer has paid or been refunded. Change the responsibility instead.',
+        'exchange_payment_in_flight' => 'The customer\'s payment is being confirmed by the payment provider. Try again once it is confirmed or has failed.',
+        'exchange_already_paid' => 'A payment for this exchange has already arrived, so no new link can be made. Any difference is settled by Banij Finance.',
+        'exchange_gateway_unavailable' => 'Online payment cannot be taken right now: no payment gateway is switched on for it. Try again once one is.',
         'courier_return_damage_responsibility_required' => 'Some items are damaged. Choose who is responsible for them: the Partner or Banij.',
         'courier_return_closed' => 'This parcel is no longer waiting to be received.',
         'courier_return_over_counted' => 'More units of BPC :sku were counted than went out with the parcel.',
@@ -426,6 +462,29 @@ return [
         'evidence_wrong_purpose' => 'That is not a kind of evidence you can add.',
     ],
 
+    'exchange_share' => [
+        'ledger' => 'Share of the price difference on exchange :reference',
+        'charge_reason' => 'The price difference on exchange :reference left the Partner owing, once Banij took its charges.',
+        'charge_reason_shop' => 'The shop collected the price difference on exchange :reference itself: Banij\'s part of it is owed to Banij.',
+    ],
+
+    'exchange_payment' => [
+
+        'partner' => [
+
+            'give_back' => 'The customer paid online, but the exchange did not go ahead. Banij gives the money back to the customer; you do not need to do anything.',
+
+            'give_back_extra' => 'The customer paid :amount more online than this exchange owes. Banij gives it back to them; you do not need to do anything.',
+
+        ],
+        'give_back' => 'Paid online, but the exchange did not go ahead. Give this back to the customer.',
+        'give_back_extra' => 'The customer paid :amount more online than this exchange owes. Give it back to them.',
+        'short' => 'The customer paid :amount online, less than the :due this exchange now owes. The replacement waits until Banij Finance settles the difference.',
+        'in_flight' => 'The customer\'s payment is being confirmed by the payment provider. If it fails, a new link can be sent.',
+        'title' => 'Exchange payment',
+        'allocation' => 'Exchange payment for :reference',
+    ],
+
     'create' => [
         'pay' => [
             'title' => 'Payment and delivery',
@@ -468,6 +527,8 @@ return [
         'up_to' => 'Up to :count can still come back',
         'replacement' => 'Replace with',
         'replacement_help' => 'Leave it as the same product to send the same unit again.',
+        'replacement_first' => 'Set how many come back first, then choose the replacement.',
+        'keep_same_product' => 'Keep the same product',
         'same_product' => 'The same product',
         'why' => 'Why',
         'reason' => 'Reason',
@@ -488,12 +549,30 @@ return [
         'estimate' => 'Estimated charges',
         'estimate_help' => 'Worked out by Banij from this order. It is an estimate.',
         'estimated_total' => 'Estimated total',
+        'charges_total' => 'Charges total',
+        'cod_fee' => 'COD fee (:percent%)',
+        'cod_fee_note' => 'From the Partner\'s share, on the cash the courier collects.',
+        'with_customer' => 'With the customer',
+        'return_charge_from' => 'From the original delivery charge of :amount, which is never charged again.',
+        'replacement_delivery' => 'Delivery of the replacement',
+        'price_difference' => 'Price difference',
+        'price_difference_more' => 'The replacement costs more.',
+        'price_difference_back' => 'Price difference to give back',
+        'price_difference_less' => 'The replacement costs less.',
+        'customer_gets_back' => 'The customer gets back',
+        'gets_back_help' => 'Refunded after the goods pass inspection.',
+        'delivery_paid_by' => [
+            'customer' => 'Paid by the customer',
+            'partner' => 'Paid by the Partner, from their wallet',
+            'banij' => 'Paid by Banij',
+            'review' => 'Who pays it is decided at review',
+        ],
         'choose_items_first' => 'Choose items first',
         'estimate_failed' => 'We could not work out the estimate. Check the quantities.',
         'refund_after_inspection' => 'A refund is processed only after the parcel is received and the goods are approved after inspection.',
         'estimate_notes' => [
             'return' => 'Half of the original delivery charge, for the parcel coming back. The original delivery is not charged again.',
-            'exchange' => 'Half of the original delivery charge for the parcel coming back, plus one new delivery for the replacement. Who finally bears them is decided after staff review.',
+            'exchange' => 'The return charge is for the parcel coming back. Who finally bears the charges is decided after staff review.',
         ],
     ],
 

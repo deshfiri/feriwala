@@ -113,6 +113,11 @@ class ChangeReturnResponsibility
                     continue;
                 }
 
+                // The Partner's share of an exchange's price difference is theirs, whoever was at fault (D35).
+                if ($charge->kind === ReturnChargeKind::ExchangeShare) {
+                    continue;
+                }
+
                 $answer = 'Attribution changed from '.($previous?->label() ?? 'nobody').' to '.$to->label().': '.$reason;
 
                 $this->reversals->handle($charge, $answer, $actor);

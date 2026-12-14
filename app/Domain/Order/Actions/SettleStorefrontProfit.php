@@ -493,8 +493,10 @@ class SettleStorefrontProfit
 
         $lines = $this->calculator->lines($order);
         $this->writeLines($profit, $lines);
-        // Not yet credited: the current formula. Credited: the one it was credited
-        // under, so a later recalculation never takes back what it was not under.
+        // Not yet credited: the current formula and COD fee. Credited: the ones
+        // it was credited under, so a later recalculation never takes back what
+        // it was not under, and a later change of the fee never rewrites it
+        // ({@see StorefrontProfitCalculator::codChargePercentFor()}).
         $formula = $profit->status->isUnsettled() ? StorefrontProfitCalculator::CURRENT_FORMULA : (int) $profit->formula_version;
         $totals = $this->calculator->totals($order, $lines, $formula);
 
@@ -506,6 +508,11 @@ class SettleStorefrontProfit
             'legacy_credited_amount' => $this->legacyCredited($order, $currency),
             'breakdown' => $this->breakdown($order, $lines, $totals),
         ]);
+
+        // The rate it was worked out at, kept once it is credited.
+        if ($profit->status->isUnsettled()) {
+            $profit->forceFill(['cod_charge_percent' => $totals['cod_charge_percent']]);
+        }
 
         if ($profit->status === StorefrontProfitStatus::Released) {
             $this->takeBackWhatNoLongerStands($profit, $order);
@@ -559,7 +566,7 @@ class SettleStorefrontProfit
      * of it once each, what Banij keeps and the Partner's profit.
      *
      * @param  list<array{item: OrderItem, basis: string, quantity: int, returned: int, selling: Money, cost: Money|null, profit: Money|null, unproven: string|null, unit_cost: Money|null}>  $lines
-     * @param  array{selling: Money, goods: Money, delivery: Money, tax: Money, fees: Money, collection: Money, cod_charge: Money, cod_adjustment: Money, gateway_fee: Money, gateway_fee_percent: string|null, gateway_fee_payer: string|null, customer_gateway_fee: Money, cost: Money|null, profit: Money|null, banij_receivable: Money|null, formula: int, payment_method: string}  $totals
+     * @param  array{selling: Money, goods: Money, delivery: Money, tax: Money, fees: Money, collection: Money, cod_charge: Money, cod_charge_percent: string, cod_adjustment: Money, gateway_fee: Money, gateway_fee_percent: string|null, gateway_fee_payer: string|null, customer_gateway_fee: Money, cost: Money|null, profit: Money|null, banij_receivable: Money|null, formula: int, payment_method: string}  $totals
      * @return array<string, mixed>
      */
     protected function breakdown(Order $order, array $lines, array $totals): array
@@ -576,7 +583,8 @@ class SettleStorefrontProfit
             'cod_charge' => $totals['cod_charge']->toDecimal(),
             // A reduced collection staff recorded with a reason (D55): the Partner's alone.
             'cod_adjustment' => $totals['cod_adjustment']->toDecimal(),
-            'cod_charge_percent' => $totals['formula'] >= 2 && $totals['payment_method'] === 'cod' ? StorefrontProfitCalculator::COD_CHARGE_PERCENT : '0',
+            // The COD fee rate it is worked out at: kept once credited.
+            'cod_charge_percent' => $totals['formula'] >= 2 && $totals['payment_method'] === 'cod' ? $totals['cod_charge_percent'] : '0',
             // The payment gateway fee instead, on an order paid online (D54).
             'gateway_fee' => $totals['gateway_fee']->toDecimal(),
             'gateway_fee_percent' => $totals['gateway_fee_percent'],
@@ -932,6 +940,7 @@ class SettleStorefrontProfit
                 'payment_method' => $profit->breakdown['payment_method'] ?? null,
                 'delivery_charge' => $profit->breakdown['delivery_charge'] ?? null,
                 'cod_charge' => $profit->breakdown['cod_charge'] ?? null,
+                'cod_charge_percent' => $profit->cod_charge_percent,
                 'gateway_fee' => $profit->breakdown['gateway_fee'] ?? null,
                 'formula_version' => $profit->formula_version,
                 'wallet_transaction_id' => $transaction->id,
