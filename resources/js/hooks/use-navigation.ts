@@ -67,6 +67,9 @@ import {
     Wallet as WalletIcon,
     Warehouse,
     Weight,
+    ChartColumn,
+    Film,
+    GraduationCap,
 } from 'lucide-react';
 
 import { useTranslation } from '@/hooks/use-translation';
@@ -122,7 +125,11 @@ import { index as myDamages } from '@/routes/damages';
 import { index as roles } from '@/routes/admin/roles';
 import { index as shipments } from '@/routes/admin/shipments';
 import { index as courierSettings } from '@/routes/admin/courier';
+import { analytics as learningAnalytics } from '@/routes/admin/learning-center';
+import { index as learningCategories } from '@/routes/admin/learning-center/categories';
+import { index as learningVideos } from '@/routes/admin/learning-center/videos';
 import { index as partnerUpdates } from '@/routes/admin/partner-updates';
+import { index as learningCenter } from '@/routes/learning';
 import { index as smsSettings } from '@/routes/admin/sms';
 import { index as platformStaffIndex } from '@/routes/admin/staff';
 import { index as storageSettings } from '@/routes/admin/storage-settings';
@@ -555,6 +562,12 @@ export function useNavigation(): {
                                     },
                                 ]
                               : []),
+                          // Learning videos from Banij, for every member of every account.
+                          {
+                              title: t('nav.learning_center'),
+                              href: learningCenter(),
+                              icon: GraduationCap,
+                          },
                           ...section(
                               t('nav.groups.settings'),
                               Settings,
@@ -1103,6 +1116,34 @@ export function useNavigation(): {
                               title: t('nav.partner_updates'),
                               href: partnerUpdates(),
                               icon: Megaphone,
+                          },
+                      ]
+                    : []),
+
+                // Learning videos for every Partner: videos, categories, analytics.
+                ...(permissions['learning_center.view']
+                    ? [
+                          {
+                              title: t('nav.learning_center'),
+                              href: learningVideos(),
+                              icon: GraduationCap,
+                              items: [
+                                  {
+                                      title: t('nav.learning_videos'),
+                                      href: learningVideos(),
+                                      icon: Film,
+                                  },
+                                  {
+                                      title: t('nav.learning_categories'),
+                                      href: learningCategories(),
+                                      icon: FolderTree,
+                                  },
+                                  {
+                                      title: t('nav.learning_analytics'),
+                                      href: learningAnalytics(),
+                                      icon: ChartColumn,
+                                  },
+                              ],
                           },
                       ]
                     : []),

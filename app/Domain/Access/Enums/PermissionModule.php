@@ -69,6 +69,9 @@ enum PermissionModule: string
     /** Content written once and released to chosen Products (Content Library). */
     case ContentLibrary = 'content_library';
 
+    /** Learning videos Banij publishes for every Partner (Learning Center, decided 2026-12-14). */
+    case LearningCenter = 'learning_center';
+
     /** Which Suppliers actually have which Product (Product supplier assignments). */
     case ProductSupplier = 'product_supplier';
 
@@ -131,6 +134,7 @@ enum PermissionModule: string
             self::DeliverySettings => 'Delivery charge settings',
             self::SourcingGroup => 'Product sourcing groups',
             self::ContentLibrary => 'Content library',
+            self::LearningCenter => 'Learning Center',
             self::ProductSupplier => 'Product vendors',
             self::ReturnCase => 'Returns',
             self::Exchange => 'Exchanges',

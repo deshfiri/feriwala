@@ -180,6 +180,7 @@ class HandleInertiaRequests extends Middleware
 
         // The Content Library under Catalogue.
         [PermissionModule::ContentLibrary, PermissionAction::View],
+        [PermissionModule::LearningCenter, PermissionAction::View],
 
         // Delivery settings under Shipments & Delivery. The link was gated on
         // this key but the key was never shipped, so it stayed hidden for

@@ -571,6 +571,32 @@ return [
         'quarantine' => 'যাচাইয়ের জন্য আলাদা রাখা',
     ],
 
+    'learning_video' => [
+
+        'draft' => 'খসড়া',
+
+        'scheduled' => 'নির্ধারিত',
+
+        'published' => 'প্রকাশিত',
+
+        'unpublished' => 'অপ্রকাশিত',
+
+        'archived' => 'আর্কাইভ করা',
+
+    ],
+
+    'learning_source' => [
+
+        'youtube' => 'ইউটিউব',
+
+        'vimeo' => 'ভিমিও',
+
+        'upload' => 'বণিজে আপলোড (ক্লাউডফ্লেয়ার R2)',
+
+        'url' => 'সরাসরি ভিডিও লিংক',
+
+    ],
+
     'return_initiator' => [
         'partner' => 'পার্টনার',
         'staff' => 'কর্মী',
