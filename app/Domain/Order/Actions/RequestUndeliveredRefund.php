@@ -83,9 +83,12 @@ class RequestUndeliveredRefund
             $refund = RefundRequest::create([
                 'payment_id' => $payment->id,
                 'business_account_id' => $payment->business_account_id,
-                'allocation_type' => $payment->purpose === PaymentPurpose::WholesaleOrder
-                    ? AllocationType::WholesaleGoods
-                    : AllocationType::WebsiteGoods,
+                // "Send my stock to me" paid only its delivery charge (2026-12-15).
+                'allocation_type' => match (true) {
+                    $locked->shipsPartnerStock() => AllocationType::DeliveryCharge,
+                    $payment->purpose === PaymentPurpose::WholesaleOrder => AllocationType::WholesaleGoods,
+                    default => AllocationType::WebsiteGoods,
+                },
                 'amount' => $amount,
                 'currency_code' => $amount->currency->value,
                 'refundability' => Refundability::Always,

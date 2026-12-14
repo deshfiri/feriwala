@@ -52,6 +52,9 @@ export default defineConfig({
         // React Testing Library's matchers and per-test cleanup (P0-56). Each
         // test file still names its own environment.
         setupFiles: ['./resources/js/test/setup.ts'],
+        // Node 25+ has its own `localStorage`, which hides jsdom's and breaks every
+        // test that stores something in the browser. The tests use jsdom's.
+        execArgv: ['--no-experimental-webstorage'],
     },
     lint: {
         ignorePatterns: [

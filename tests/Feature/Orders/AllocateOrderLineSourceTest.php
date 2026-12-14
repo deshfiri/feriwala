@@ -114,6 +114,22 @@ describe('allocating to the central warehouse', function () {
         expect(SupplierPayable::query()->count())->toBe(0);
     });
 
+    it('refuses, rather than failing, when the line\'s product has left the catalogue', function () {
+        $warehouse = allocateTestWarehouse(available: 10);
+        // A line whose product was force deleted keeps only its snapshot.
+        $orphan = OrderItem::create([
+            ...$this->line->only(['order_id', 'sku', 'product_name', 'quantity', 'currency_code', 'unit_price', 'line_subtotal', 'line_total']),
+            'line_number' => 2,
+            'product_id' => null,
+            'created_at' => now(),
+        ]);
+
+        expect(fn () => app(AllocateOrderLineSource::class)->handle($orphan, AllocationSourceType::Warehouse, $warehouse->public_id, $this->staff, 'Chosen by staff after comparing sources.'))
+            ->toThrow(AllocationRefused::class);
+
+        expect(StockItem::query()->where('warehouse_id', $warehouse->id)->sole()->reserved)->toBe(0);
+    });
+
     it('takes the units out of available stock', function () {
         $warehouse = allocateTestWarehouse(available: 10);
 

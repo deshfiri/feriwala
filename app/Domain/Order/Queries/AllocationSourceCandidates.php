@@ -2,6 +2,7 @@
 
 namespace App\Domain\Order\Queries;
 
+use App\Domain\Catalog\Models\Product;
 use App\Domain\Inventory\Models\StockAllocation;
 use App\Domain\Inventory\Models\StockItem;
 use App\Domain\Order\Data\AllocationCandidate;
@@ -56,6 +57,13 @@ class AllocationSourceCandidates
      */
     public function forLine(OrderItem $line, ?OrderItemAllocation $excluding = null): array
     {
+        // A line whose product was force deleted keeps only its snapshot: nothing can serve it.
+        $product = $line->product;
+
+        if ($line->product_id === null || $product === null) {
+            return [];
+        }
+
         $currency = Currency::from($line->currency_code);
         $platformRate = $line->unit_price;
         $remaining = $this->remainingQuantity($line, $excluding);
@@ -66,7 +74,7 @@ class AllocationSourceCandidates
             ->get();
 
         $candidates = [
-            ...$this->warehouseCandidates($line, $remaining, $platformRate, $currency, $active),
+            ...$this->warehouseCandidates($line, $product, $remaining, $platformRate, $currency, $active),
             ...$this->supplierCandidates($line, $remaining, $platformRate, $currency, $active),
         ];
 
@@ -140,8 +148,14 @@ class AllocationSourceCandidates
             return null;
         }
 
+        $product = $item->product;
+
+        if ($product === null) {
+            return null;
+        }
+
         $variant = $item->product_variant_id === null ? null : $item->variant;
-        $cost = $variant === null ? $item->product->base_cost : ($variant->base_cost ?? $item->product->base_cost);
+        $cost = $variant === null ? $product->base_cost : ($variant->base_cost ?? $product->base_cost);
         $atp = (int) $item->available;
         $isEligible = $atp >= $quantity;
 
@@ -165,10 +179,10 @@ class AllocationSourceCandidates
             isRelated: true,
             sourceProductId: $item->product_id,
             sourceProductVariantId: $item->product_variant_id,
-            sourceProductName: $item->product->name,
+            sourceProductName: $product->name,
             sourceProductSku: $item->sku(),
             matchKind: $matchKind,
-            sourceProductBpc: $item->product->sku,
+            sourceProductBpc: $product->sku,
             sourceVariantLabel: $variant?->label(),
         );
     }
@@ -245,6 +259,7 @@ class AllocationSourceCandidates
      */
     protected function warehouseCandidates(
         OrderItem $line,
+        Product $product,
         int $quantity,
         Money $platformRate,
         Currency $currency,
@@ -252,7 +267,7 @@ class AllocationSourceCandidates
     ): array {
         // A variation may price its own cost; otherwise the product's stands.
         $variant = $line->product_variant_id === null ? null : $line->variant;
-        $cost = $variant === null ? $line->product->base_cost : ($variant->base_cost ?? $line->product->base_cost);
+        $cost = $variant === null ? $product->base_cost : ($variant->base_cost ?? $product->base_cost);
 
         $items = StockItem::query()
             ->with('warehouse')
@@ -267,7 +282,7 @@ class AllocationSourceCandidates
             ->pluck('quantity', 'stock_item_id');
 
         $candidates = $items->map(function (StockItem $item) use (
-            $line, $variant, $quantity, $cost, $platformRate, $currency, $active, $setAside
+            $product, $variant, $quantity, $cost, $platformRate, $currency, $active, $setAside
         ) {
             $atp = (int) $item->available + (int) ($setAside[$item->id] ?? 0);
             $isEligible = $atp >= $quantity;
@@ -289,9 +304,9 @@ class AllocationSourceCandidates
                     fn (OrderItemAllocation $allocation) => $allocation->source_type === AllocationSourceType::Warehouse
                         && $allocation->warehouse_id === $item->warehouse_id,
                 ),
-                sourceProductName: $line->product->name,
-                sourceProductSku: $variant === null ? $line->product->sku : $variant->sku,
-                sourceProductBpc: $line->product->sku,
+                sourceProductName: $product->name,
+                sourceProductSku: $variant === null ? $product->sku : $variant->sku,
+                sourceProductBpc: $product->sku,
                 sourceVariantLabel: $variant?->label(),
             );
         })->values()->all();
