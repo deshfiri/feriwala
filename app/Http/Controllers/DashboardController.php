@@ -53,7 +53,6 @@ class DashboardController extends Controller
         $filters = DashboardFilters::forAccount($request, $account);
         $role = $request->user('web')?->accountRole();
         $viewsOrders = $role?->hasPermission(AccountPermission::ViewOrders) ?? false;
-        $managesSupport = $role?->hasPermission(AccountPermission::ManageSupport) ?? false;
 
         return Inertia::render('dashboard', [
             'greeting' => $this->greeting($request->user('web')),
@@ -77,7 +76,6 @@ class DashboardController extends Controller
             'websiteOptions' => $viewsOrders ? $overview->websiteOptions($account) : [],
             'kpis' => Inertia::defer(fn () => $this->safely(fn () => $overview->kpis($filters, $viewsOrders)), 'overview'),
             'charts' => Inertia::defer(fn () => $this->safely(fn () => $overview->charts($filters, $viewsOrders)), 'overview'),
-            'panels' => Inertia::defer(fn () => $overview->panels($filters, $viewsOrders, $managesSupport, fn (callable $widget) => $this->safely($widget)), 'panels'),
             'lists' => Inertia::defer(fn () => $this->safely(fn () => $overview->lists($filters, $viewsOrders)), 'lists'),
             // The Learning Center's newest videos, for every member alike (decided 2026-12-14).
             'learning' => Inertia::defer(fn () => $this->safely(fn () => [

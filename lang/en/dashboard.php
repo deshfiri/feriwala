@@ -248,7 +248,6 @@ return [
         'subtitle' => 'Here is how your business is doing.',
         'overview' => 'Your business at a glance',
         'overview_description' => 'Overall figures for your business unless you choose a shorter period. Narrow to one website with the filter.',
-        'areas' => 'Your business, area by area',
         'activity' => 'What is selling, and what came in',
         'basis' => 'All amounts in BDT. Sales exclude delivery fees and tax. "In this period" figures follow the date filter; the rest are as of now.',
         'metrics' => [
@@ -260,13 +259,6 @@ return [
             'profit_holding' => 'Profit in the 24-hour hold (now)',
             'customers' => 'Registered customers (now)',
             'live_websites' => 'Live websites (now)',
-        ],
-        'panels' => [
-            'sources' => ['title' => 'Where orders came from', 'store' => 'Your storefronts', 'wholesale' => 'Wholesale from Banij', 'other' => 'Other channels'],
-            'wallets' => ['title' => 'Wallet', 'outstanding_deductions' => 'Amounts you still owe', 'balance' => 'Wallet balance', 'platform_credit' => 'Platform credit', 'reserved' => 'Reserved or on hold', 'profit_holding' => 'Profit in the 24-hour hold', 'outstanding_sms' => 'Unpaid SMS charges', 'outstanding_receivables' => 'Amounts you still owe', 'withdrawals_open' => 'Withdrawals in progress', 'profit_released' => 'Profit credited', 'deposits' => 'Deposits and top-ups', 'withdrawals_paid' => 'Withdrawals paid'],
-            'websites' => ['title' => 'Websites', 'total' => 'Your websites', 'live' => 'Live', 'being_built' => 'Being set up', 'suspended' => 'Suspended, disabled or expired', 'connection_problems' => 'Connection degraded or failing', 'failed_updates' => 'Last store update failed', 'domains_expiring' => 'Domains expiring within 30 days'],
-            'customers' => ['title' => 'Customers', 'registered' => 'Registered accounts', 'guests' => 'Guest buyers', 'verified_mobiles' => 'Verified mobile numbers', 'new_registered' => 'New registrations'],
-            'support' => ['title' => 'Support with Banij', 'open' => 'Open', 'in_progress' => 'In progress', 'awaiting_reply' => 'Waiting for your reply', 'resolved' => 'Resolved', 'closed' => 'Closed', 'first_response' => 'Average first reply from Banij'],
         ],
     ],
 

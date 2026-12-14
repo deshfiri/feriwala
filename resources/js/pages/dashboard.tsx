@@ -20,7 +20,6 @@ import type {
     DashboardCharts,
     DashboardFilterState,
     DashboardOption,
-    DashboardPanels,
 } from '@/types/admin-dashboard';
 import type { LearningDashboard } from '@/types/learning';
 
@@ -37,7 +36,6 @@ type Props = {
     /** Deferred: the business overview below the fold. */
     kpis?: PartnerKpis;
     charts?: DashboardCharts;
-    panels?: DashboardPanels;
     lists?: PartnerLists;
     /** Deferred: the Learning Center's newest videos, at the bottom. */
     learning?: LearningDashboard;
@@ -62,7 +60,6 @@ export default function Dashboard({
     websiteOptions,
     kpis,
     charts,
-    panels,
     lists,
     learning,
 }: Props) {
@@ -81,7 +78,6 @@ export default function Dashboard({
                     websiteOptions={websiteOptions}
                     kpis={kpis}
                     charts={charts}
-                    panels={panels}
                     lists={lists}
                 />
 
