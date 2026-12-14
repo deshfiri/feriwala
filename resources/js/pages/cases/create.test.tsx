@@ -115,7 +115,7 @@ const sentBody = (init: RequestInit): string =>
     typeof init.body === 'string' ? init.body : '';
 
 const quantityBox = () =>
-    screen.getByRole('textbox', { name: /cases\.create\.quantity/ });
+    screen.getByRole('spinbutton', { name: /cases\.create\.quantity/ });
 
 describe('asking for a return or an exchange', () => {
     const fetchMock = vi.fn();

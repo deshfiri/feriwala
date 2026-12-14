@@ -1,6 +1,7 @@
 import { Form } from '@inertiajs/react';
 import { useEffect, useState } from 'react';
 import FormField from '@/components/forms/form-field';
+import QuantityStepper from '@/components/forms/quantity-stepper';
 import MoneyField from '@/components/forms/money-field';
 import NativeSelect from '@/components/forms/native-select';
 import InputError from '@/components/input-error';
@@ -492,21 +493,21 @@ function ReturnInspectionFields({
                         }
                     >
                         {(field) => (
-                            <Input
-                                {...field}
-                                type="number"
-                                inputMode="numeric"
+                            <QuantityStepper
+                                id={field.id}
+                                describedBy={field['aria-describedby']}
+                                invalid={field['aria-invalid']}
                                 min={0}
                                 max={item.approved ?? item.requested}
                                 name={`lines[${item.id}][quantity]`}
+                                label={t('cases.fields.inspected_quantity')}
                                 value={counts[item.id]}
-                                onChange={(event) =>
+                                onValueChange={(text) =>
                                     setCounts((all) => ({
                                         ...all,
-                                        [item.id]: event.target.value,
+                                        [item.id]: text,
                                     }))
                                 }
-                                className="w-28"
                             />
                         )}
                     </FormField>
@@ -608,21 +609,21 @@ function DamageInspectionFields({
                                     name={`dispositions[${index}][disposition]`}
                                     value={option.value}
                                 />
-                                <Input
-                                    {...field}
-                                    type="number"
-                                    inputMode="numeric"
+                                <QuantityStepper
+                                    id={field.id}
+                                    describedBy={field['aria-describedby']}
+                                    invalid={field['aria-invalid']}
                                     min={0}
                                     max={total}
                                     name={`dispositions[${index}][quantity]`}
+                                    label={option.label}
                                     value={counts[option.value]}
-                                    onChange={(event) =>
+                                    onValueChange={(text) =>
                                         setCounts((all) => ({
                                             ...all,
-                                            [option.value]: event.target.value,
+                                            [option.value]: text,
                                         }))
                                     }
-                                    className="w-28"
                                 />
                             </div>
                         )}
