@@ -3,6 +3,7 @@
 use App\Support\Media\ImageCompressor;
 use Illuminate\Http\Request;
 use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Route;
 
 /*
@@ -56,6 +57,21 @@ function imageCompressionNoisePhoto(string $mime, int $width = 3000, int $height
     };
 
     return (string) ob_get_clean();
+}
+
+/**
+ * The JPEG with a note saying which way up it goes, as a phone writes it: an
+ * Exif block whose only entry is the orientation.
+ */
+function imageCompressionWithOrientation(string $jpeg, int $orientation): string
+{
+    $tiff = 'MM'.pack('n', 42).pack('N', 8)
+        .pack('n', 1)
+        .pack('n', 0x0112).pack('n', 3).pack('N', 1).pack('n', $orientation).pack('n', 0)
+        .pack('N', 0);
+    $exif = "Exif\0\0".$tiff;
+
+    return substr($jpeg, 0, 2)."\xFF\xE1".pack('n', strlen($exif) + 2).$exif.substr($jpeg, 2);
 }
 
 function imageCompressionUpload(string $bytes, string $name): UploadedFile
@@ -117,6 +133,52 @@ describe('the compressor', function () {
 
     it('gives back nothing, rather than failing, for bytes that only claim to be a photo', function () {
         expect(app(ImageCompressor::class)->compress(str_repeat('x', ImageCompressor::TARGET_BYTES + 10), 'image/jpeg'))->toBeNull();
+    });
+
+    it('turns a sideways phone photo upright, having made it smaller first', function () {
+        // Stored 4:3 on its side, with the note "turn a quarter clockwise".
+        $original = imageCompressionWithOrientation(imageCompressionNoisePhoto('image/jpeg', 4000, 3000), 6);
+
+        $size = getimagesizefromstring((string) app(ImageCompressor::class)->compress($original, 'image/jpeg'));
+
+        expect($size[1])->toBeGreaterThan($size[0])
+            ->and(max($size[0], $size[1]))->toBeLessThanOrEqual(ImageCompressor::MAX_DIMENSION)
+            ->and(round($size[1] / $size[0], 2))->toBe(1.33);
+    });
+
+    it('opens an upload straight from its file', function () {
+        $upload = imageCompressionUpload(imageCompressionNoisePhoto('image/jpeg', 4000, 3000), 'camera.jpg');
+
+        $compressed = (string) app(ImageCompressor::class)->compressFile($upload->getPathname(), 'image/jpeg');
+
+        expect(strlen($compressed))->toBeLessThanOrEqual(ImageCompressor::TARGET_BYTES)
+            ->and(getimagesizefromstring($compressed)['mime'])->toBe('image/jpeg');
+    });
+
+    it('leaves a photo it has no memory for as it is, and says why, rather than failing the upload', function () {
+        // A server whose PHP holds the opened photo itself and will not raise its limit.
+        $compressor = new class extends ImageCompressor
+        {
+            protected function gdUsesPhpMemory(): bool
+            {
+                return true;
+            }
+
+            protected function available(): int
+            {
+                return 64 * 1024 * 1024;
+            }
+        };
+        Log::spy();
+        $upload = imageCompressionUpload(imageCompressionNoisePhoto('image/jpeg', 4000, 3000), 'camera.jpg');
+
+        expect($compressor->compressFile($upload->getPathname(), 'image/jpeg'))->toBeNull()
+            ->and($compressor->memoryNeeded(4000, 3000))->toBeGreaterThan(64 * 1024 * 1024);
+
+        Log::shouldHaveReceived('warning')->once()->withArgs(
+            fn (string $message, array $context) => str_contains($message, 'needs more memory')
+                && $context['width'] === 4000 && $context['height'] === 3000,
+        );
     });
 });
 
