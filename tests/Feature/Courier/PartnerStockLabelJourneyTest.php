@@ -23,6 +23,7 @@ use App\Domain\Order\Actions\PlaceWebsiteOrder;
 use App\Domain\Order\Data\WebsiteOrderSubmission;
 use App\Domain\Order\Enums\OrderSource;
 use App\Domain\Order\Enums\StoreOrderAction;
+use App\Domain\Order\Enums\WholesaleDestination;
 use App\Domain\Order\Models\Order;
 use App\Domain\Package\Enums\PackageFeature;
 use App\Domain\Settings\Enums\SettingType;
@@ -91,7 +92,8 @@ beforeEach(function () {
  */
 function partnerJourneyBuy(int $units): Order
 {
-    $order = Order::factory()->create(['business_account_id' => test()->account->id, 'source' => OrderSource::ErpWholesale]);
+    // Kept at Banij Warehouse: only such a purchase is the Partner's own stock.
+    $order = Order::factory()->create(['business_account_id' => test()->account->id, 'source' => OrderSource::ErpWholesale, 'wholesale_destination' => WholesaleDestination::Warehouse]);
     $unit = Money::fromDecimal('1500.00', Currency::BDT);
 
     $reservation = app(StockReservations::class)->reserve(

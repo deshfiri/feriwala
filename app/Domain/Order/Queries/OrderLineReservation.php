@@ -33,4 +33,20 @@ class OrderLineReservation
 
         return $replacement ?? $own;
     }
+
+    /**
+     * Where the line's stock comes from: the Partner's own (`my_products`) or
+     * Banij's (`banij`), read from the reservation that stands for it, which
+     * holds exactly one of them. Null for a line nothing was set aside for.
+     */
+    public static function source(OrderItem $item): ?string
+    {
+        $reservation = self::current($item);
+
+        if ($reservation === null) {
+            return null;
+        }
+
+        return $reservation->isPartnerSourced() ? 'my_products' : 'banij';
+    }
 }

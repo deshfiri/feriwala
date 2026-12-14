@@ -62,6 +62,8 @@ export type StoreOrderDetail = StoreOrderRow & {
         sku: string;
         name: string;
         variant: string | null;
+        /** Where the line's stock comes from: My Products or Banij's stock. */
+        stock_source?: 'my_products' | 'banij' | null;
         quantity: number;
         unit_price: Money;
         line_total: Money;
@@ -315,6 +317,16 @@ export default function StoreOrderShow({
                                                     ? ` · ${item.variant}`
                                                     : ''}
                                             </p>
+                                            {item.stock_source && (
+                                                <p
+                                                    className="text-muted-foreground text-xs"
+                                                    data-test="line-stock-source"
+                                                >
+                                                    {t(
+                                                        `orders.stock_source.${item.stock_source}`,
+                                                    )}
+                                                </p>
+                                            )}
                                             <p className="text-muted-foreground text-xs tabular-nums">
                                                 {t('store_orders.unit_each', {
                                                     quantity: item.quantity,

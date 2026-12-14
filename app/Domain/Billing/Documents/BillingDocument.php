@@ -160,7 +160,13 @@ class BillingDocument
             ['label' => __('storefront_profit.statement.your_profit'), 'value' => $result?->format(false) ?? '—', 'grand' => true],
         ]));
 
+        $prepaid = $amount('prepaid_cost');
+
         $meta = array_values(array_filter([
+            // The Partner's own units were paid for when bought: shown, never deducted.
+            $prepaid !== null && $prepaid->isPositive()
+                ? ['label' => __('storefront_profit.statement.prepaid_cost'), 'value' => $prepaid->format(false), 'mono' => false]
+                : null,
             $profit['delivered_at'] ?? null
                 ? ['label' => __('storefront_profit.statement.delivered_on'), 'value' => $this->date((string) $profit['delivered_at']), 'mono' => false]
                 : null,

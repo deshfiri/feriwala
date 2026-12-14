@@ -32,6 +32,7 @@ return [
     ],
 
     'order' => [
+        'stored' => 'বণিক ওয়্যারহাউসে রাখা',
         'draft' => 'খসড়া',
         'new' => 'নতুন',
         'pending_confirmation' => 'নিশ্চিতকরণের অপেক্ষায়',
@@ -78,6 +79,7 @@ return [
 
     // The one status everybody sees for an order (D50).
     'order_stage' => [
+        'stored' => 'বণিক ওয়্যারহাউসে রাখা',
         'pending' => 'অপেক্ষমাণ',
         'confirmed' => 'নিশ্চিত',
         'processing' => 'প্রক্রিয়াধীন',

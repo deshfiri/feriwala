@@ -4,6 +4,7 @@ namespace App\Domain\Wholesale\Actions;
 
 use App\Domain\Account\Models\BusinessAccount;
 use App\Domain\Billing\Actions\ResolvePayerAddress;
+use App\Domain\Order\Enums\WholesaleDestination;
 use App\Domain\Wallet\WalletPaymentMethod;
 use App\Domain\Wholesale\Exceptions\CheckoutRefused;
 use App\Domain\Wholesale\Models\Cart;
@@ -22,7 +23,8 @@ use Illuminate\Database\DatabaseManager;
  *
  *   - the cart is still ready: every line available, in stock and at a price
  *     already accepted;
- *   - both addresses are given;
+ *   - where the purchase goes is chosen: kept at Banij Warehouse, or delivered;
+ *   - a billing address is given, and a shipping address when it is delivered;
  *   - the payment method is a gateway that can take this payment now, and
  *     the billing address is complete enough for it (street, city, district,
  *     4-digit postcode);
@@ -59,8 +61,15 @@ class ConfirmCheckout
                 throw CheckoutRefused::cartNotReady();
             }
 
+            // Store at Banij Warehouse or deliver: chosen before anything is confirmed.
+            if ($quote->destination === null) {
+                throw CheckoutRefused::destinationMissing();
+            }
+
             if (! $quote->hasAddresses()) {
-                throw CheckoutRefused::addressesMissing();
+                throw $quote->destination === WholesaleDestination::Warehouse
+                    ? CheckoutRefused::billingAddressMissing()
+                    : CheckoutRefused::addressesMissing();
             }
 
             if (WalletPaymentMethod::is($paymentMethod)) {

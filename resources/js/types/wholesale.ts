@@ -130,6 +130,8 @@ export type CheckoutConfirmation = {
     total: Money;
 };
 
+export type WholesaleDestination = 'warehouse' | 'address';
+
 export type CheckoutSummary = {
     fingerprint: string;
     payment_methods: CheckoutPaymentMethod[];
@@ -152,6 +154,13 @@ export type CheckoutSummary = {
         dialling_codes: DiallingCode[];
     };
     ready_to_confirm: boolean;
+    /** Store at Banij Warehouse or deliver to my address; null until chosen. */
+    destination: WholesaleDestination | null;
+    destinations: {
+        value: WholesaleDestination;
+        label: string;
+        hint: string;
+    }[];
     /** An order from this cart already waiting for payment (P4-9). */
     pending_order: { id: string; reference: string } | null;
     resale_channels: IntendedResaleChannel[];

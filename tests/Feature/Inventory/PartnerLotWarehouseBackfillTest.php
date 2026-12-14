@@ -7,6 +7,7 @@ use App\Domain\Inventory\Data\WarehouseEvidence;
 use App\Domain\Inventory\Models\Warehouse;
 use App\Domain\Order\Enums\AllocationSourceType;
 use App\Domain\Order\Enums\AllocationStatus;
+use App\Domain\Order\Enums\WholesaleDestination;
 use App\Domain\Order\Models\Order;
 use App\Domain\Order\Models\OrderItem;
 use App\Domain\Order\Models\OrderItemAllocation;
@@ -38,7 +39,7 @@ beforeEach(function () {
  */
 function partnerLotBackfillPurchase(array $sources, int $quantity = 4): OrderItem
 {
-    $order = Order::factory()->create(['business_account_id' => test()->account->id, 'paid_at' => now()]);
+    $order = Order::factory()->create(['business_account_id' => test()->account->id, 'wholesale_destination' => WholesaleDestination::Warehouse, 'paid_at' => now()]);
     $unit = Money::fromDecimal('1500.00', Currency::BDT);
 
     /** @var OrderItem $line */

@@ -1,0 +1,76 @@
+<?php
+
+namespace App\Domain\Order\Actions;
+
+use App\Domain\Inventory\Actions\ReceivePartnerPurchase;
+use App\Domain\Inventory\Data\MovementContext;
+use App\Domain\Inventory\Enums\StockBucket;
+use App\Domain\Inventory\Enums\StockMovementType;
+use App\Domain\Inventory\Enums\StockReservationStatus;
+use App\Domain\Inventory\Models\StockItem;
+use App\Domain\Inventory\StockLedger;
+use App\Domain\Order\Enums\OrderSource;
+use App\Domain\Order\Enums\OrderStatus;
+use App\Domain\Order\Enums\OrderStatusChangeSource;
+use App\Domain\Order\Models\Order;
+use App\Support\StatusHistory\StatusChange;
+
+/**
+ * A paid wholesale purchase kept at Banij Warehouse becomes the Partner's own
+ * stock and ends as Stored, instead of being shipped (D34, amended 2026-12-14).
+ *
+ * Called by {@see ConfirmOrderPayment} under its lock on the order, once the
+ * units are credited to the Partner ({@see ReceivePartnerPurchase}).
+ * Banij's own stock records them as sold to the Partner: they leave
+ * `processing` for `sold` under a key, so they are no longer counted as Banij's
+ * while they stay on its shelves as the Partner's. The Partner's stock lots say
+ * which warehouse holds them.
+ *
+ * Idempotent: an order already Stored is left as it is.
+ */
+class StoreWholesalePurchase
+{
+    public function __construct(
+        protected StockLedger $ledger,
+    ) {}
+
+    public function handle(Order $order): void
+    {
+        if ($order->source !== OrderSource::ErpWholesale
+            || $order->wholesale_destination?->storesStock() !== true
+            || $order->status !== OrderStatus::Paid) {
+            return;
+        }
+
+        foreach ($order->items()->with('stockReservation')->get() as $item) {
+            $reservation = $item->stockReservation;
+
+            if ($reservation === null || $reservation->stock_item_id === null || $reservation->status !== StockReservationStatus::Committed) {
+                continue;
+            }
+
+            /** @var StockItem $stock */
+            $stock = StockItem::query()->findOrFail($reservation->stock_item_id);
+
+            $this->ledger->move(
+                $stock,
+                StockBucket::Processing,
+                StockBucket::Sold,
+                $reservation->quantity,
+                StockMovementType::Adjustment,
+                new MovementContext(
+                    reason: $order->reference.': sold to the Partner, kept at Banij Warehouse.',
+                    sourceType: 'stock_reservation',
+                    sourceId: $reservation->id,
+                    idempotencyKey: 'wholesale-stored:'.$reservation->id,
+                ),
+            );
+        }
+
+        $order->moveTo(
+            OrderStatus::Stored,
+            StatusChange::bySystem('Paid and kept at Banij Warehouse as the Partner\'s own stock.', 'orders.notes.stored'),
+            OrderStatusChangeSource::PaymentGateway,
+        );
+    }
+}

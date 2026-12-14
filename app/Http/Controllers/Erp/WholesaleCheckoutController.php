@@ -17,6 +17,7 @@ use App\Domain\Catalog\ProductEligibility;
 use App\Domain\Catalog\ProductMediaStore;
 use App\Domain\Order\Actions\PlaceWholesaleOrder;
 use App\Domain\Order\Enums\IntendedResaleChannel;
+use App\Domain\Order\Enums\WholesaleDestination;
 use App\Domain\Wallet\WalletPaymentMethod;
 use App\Domain\Wholesale\Actions\ApplyCheckoutCoupon;
 use App\Domain\Wholesale\Actions\ConfirmCheckout;
@@ -35,6 +36,7 @@ use Illuminate\Database\Eloquent\Collection as EloquentCollection;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Gate;
+use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
 use Inertia\Inertia;
 use Inertia\Response;
@@ -131,6 +133,13 @@ class WholesaleCheckoutController extends Controller
                     'dialling_codes' => app(InternationalMobile::class)->options(),
                 ],
                 'ready_to_confirm' => $quote->isReadyToConfirm(),
+                // Store at Banij Warehouse or deliver: one place, never a warehouse name.
+                'destination' => $quote->destination?->value,
+                'destinations' => array_map(fn (WholesaleDestination $option) => [
+                    'value' => $option->value,
+                    'label' => $option->label(),
+                    'hint' => __('wholesale.checkout.destination.'.$option->value.'.hint'),
+                ], WholesaleDestination::cases()),
                 // An order from this cart already waiting for payment (P4-9).
                 'pending_order' => $pending === null ? null : [
                     'id' => $pending->public_id,
@@ -162,6 +171,36 @@ class WholesaleCheckoutController extends Controller
         }
 
         Inertia::flash('toast', ['type' => 'success', 'message' => __('wholesale.checkout.coupon_applied', ['code' => $outcome->coupon?->code])]);
+
+        return back();
+    }
+
+    /**
+     * Store at Banij Warehouse, or deliver to my address (D34, amended
+     * 2026-12-14). The summary is priced for the choice, so a confirmation of
+     * the earlier one no longer stands.
+     */
+    public function chooseDestination(Request $request): RedirectResponse
+    {
+        $account = $this->businessAccountFor($request);
+
+        abort_unless($this->eligibility->allowsChannel($account, SalesChannel::Wholesale), 403);
+
+        $validated = $request->validate([
+            'destination' => ['required', Rule::enum(WholesaleDestination::class)],
+        ]);
+
+        $cart = $this->carts->find($this->person($request), $account);
+
+        if ($cart !== null) {
+            Cart::query()->whereKey($cart->id)->update([
+                'destination' => $validated['destination'],
+                'payment_method' => null,
+                'confirmed_at' => null,
+                'confirmed_fingerprint' => null,
+                'confirmed_total' => null,
+            ]);
+        }
 
         return back();
     }

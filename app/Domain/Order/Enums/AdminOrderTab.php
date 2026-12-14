@@ -27,6 +27,9 @@ enum AdminOrderTab: string
     case Returned = 'returned';
     case Cancelled = 'cancelled';
 
+    /** Wholesale purchases kept at Banij Warehouse (D34, amended 2026-12-14). */
+    case Stored = 'stored';
+
     /**
      * The stage this tab shows; null for "All".
      */

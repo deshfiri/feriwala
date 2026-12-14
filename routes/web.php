@@ -587,6 +587,8 @@ Route::middleware(['auth', 'business.activated'])->group(function () {
             ->name('wholesale.checkout.coupon.apply');
         Route::delete('wholesale/checkout/coupon', [WholesaleCheckoutController::class, 'removeCoupon'])
             ->name('wholesale.checkout.coupon.remove');
+        Route::put('wholesale/checkout/destination', [WholesaleCheckoutController::class, 'chooseDestination'])
+            ->name('wholesale.checkout.destination.update');
         Route::put('wholesale/checkout/address', [WholesaleCheckoutController::class, 'useAddress'])
             ->name('wholesale.checkout.address.use');
         Route::put('wholesale/checkout/addresses/{type}', [WholesaleCheckoutController::class, 'updateAddress'])

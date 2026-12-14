@@ -256,6 +256,7 @@ return [
 
     // A delivered storefront order's settlement statement for its Partner.
     'statement' => [
+        'prepaid_cost' => 'Your purchase cost (already paid, not deducted)',
         'title' => 'Settlement statement',
         'order' => 'Order',
         'for' => 'Statement for',

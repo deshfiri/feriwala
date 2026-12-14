@@ -30,6 +30,12 @@ class ReceivePartnerPurchase
             return 0;
         }
 
+        // Only a purchase kept at Banij Warehouse is the Partner's own stock; one
+        // delivered to them is an ordinary purchase (D34, amended 2026-12-14).
+        if ($order->wholesale_destination?->storesStock() !== true) {
+            return 0;
+        }
+
         $account = $order->businessAccount;
         $credited = 0;
 

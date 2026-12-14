@@ -5,7 +5,12 @@ use App\Domain\Billing\Actions\ManageDeliveryCharges;
 use App\Domain\Billing\Enums\DeliveryArea;
 use App\Domain\Billing\Enums\FeeType;
 use App\Domain\Billing\Models\FeeRule;
+use App\Domain\Inventory\Enums\StockBucket;
+use App\Domain\Inventory\Enums\StockMovementType;
+use App\Domain\Inventory\Models\StockItem;
 use App\Domain\Inventory\Models\Warehouse;
+use App\Domain\Inventory\PartnerStock;
+use App\Domain\Inventory\StockLedger;
 use App\Domain\Location\Models\AddressArea;
 use App\Domain\Location\Models\BdLocation;
 use App\Domain\Order\Enums\OrderSource;
@@ -684,11 +689,21 @@ describe('a manual order after it is placed', function () {
         'the delivery charge' => [['delivery' => '0.00'], 'delivery'],
     ]);
 
-    it('never lets a Partner price make the order lose money, even with no lowest price set', function () {
+    it('never lets a Partner price make an order of Banij\'s stock lose money, even with no lowest price set', function () {
         $this->selection->product->forceFill(['minimum_selling_price' => null])->save();
+
+        // Banij's own stock: the Partner's own units are never charged their cost
+        // again, so a low price on them loses Banij nothing (formula 4, 2026-12-14).
+        app(PartnerStock::class)->reverse($this->account, $this->selection->product_id, null, 20);
+        $warehouse = Warehouse::query()->first() ?? Warehouse::create(['code' => 'DHK', 'name' => 'Dhaka', 'is_default' => true]);
+        $central = StockItem::create(['warehouse_id' => $warehouse->id, 'product_id' => $this->selection->product_id]);
+        app(StockLedger::class)->move($central, null, StockBucket::Available, 20, StockMovementType::Adjustment);
+
         $this->actingAs($this->partner)->post(route('store-orders.store'), partnerOrderTestBody())->assertSessionHasNoErrors();
         $order = partnerOrderTestOrders()->sole();
         $line = $order->items()->sole();
+
+        expect($line->stockReservation->isPartnerSourced())->toBeFalse();
 
         $this->actingAs($this->partner)->postJson(route('store-orders.lines.preview', $order->public_id), [
             'lines' => [['id' => $line->public_id, 'quantity' => 2, 'unit_price' => '100.00']],

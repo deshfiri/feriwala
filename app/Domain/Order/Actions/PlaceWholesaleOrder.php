@@ -18,6 +18,7 @@ use App\Domain\Order\Enums\IntendedResaleChannel;
 use App\Domain\Order\Enums\OrderSource;
 use App\Domain\Order\Enums\OrderStatus;
 use App\Domain\Order\Enums\OrderStatusChangeSource;
+use App\Domain\Order\Enums\WholesaleDestination;
 use App\Domain\Order\Enums\WholesalePaymentModel;
 use App\Domain\Order\Exceptions\OrderRefused;
 use App\Domain\Order\Models\Order;
@@ -323,6 +324,8 @@ class PlaceWholesaleOrder
             'business_account_id' => $account->id,
             'account_type' => $account->account_type,
             'wholesale_payment_model' => WholesalePaymentModel::Full,
+            // Store at Banij Warehouse or deliver, as chosen at checkout (2026-12-14).
+            'wholesale_destination' => $quote->destination,
             'placed_by' => $user->id,
             'cart_id' => $cart->id,
             'payment_id' => $payment->id,
@@ -335,7 +338,8 @@ class PlaceWholesaleOrder
                 'mobile' => $user->mobile,
             ],
             'billing_address' => $quote->billingAddress?->toSnapshot(),
-            'shipping_address' => $quote->shippingAddress?->toSnapshot(),
+            // Kept at Banij Warehouse, nothing is sent anywhere.
+            'shipping_address' => $quote->destination === WholesaleDestination::Warehouse ? null : $quote->shippingAddress?->toSnapshot(),
             'currency_code' => $quote->total->currency->value,
             'subtotal' => $quote->cart->subtotal,
             'discount' => $quote->discount,
