@@ -82,6 +82,7 @@ class ReceiptResource extends JsonResource
             'status_tone' => $receipt['status_tone'],
             /** Taken in a provider's sandbox: not proof of real money. */
             'is_sandbox' => $receipt['is_sandbox'],
+            //update is sandbox
         ];
     }
 }
