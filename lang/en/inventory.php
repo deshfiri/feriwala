@@ -364,6 +364,7 @@ return [
     ],
 
     'refused' => [
+        'purchase_in_use' => 'Some units from this purchase are already held, sold or back from a customer, so it can no longer be taken back.',
         'warehouse_inactive' => 'That warehouse is switched off. Switch it on before holding stock in it.',
         'default_must_stay_active' => 'The default warehouse cannot be switched off. Make another warehouse the default first.',
         'default_must_be_active' => 'Only an active warehouse can be the default.',

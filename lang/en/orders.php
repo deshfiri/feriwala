@@ -1317,6 +1317,7 @@ return [
         'reason_required' => 'Give a reason for cancelling.',
         'not_wholesale' => 'This is not a wholesale order.',
         'too_late' => 'Banij has started processing this order, so it can no longer be cancelled here. Contact Banij support.',
+        'stock_in_use' => 'Some units from this order are already held or sold through your website, so it can no longer be cancelled here. Contact Banij support.',
         'not_paid' => 'Only a paid order is refunded when cancelled.',
         'needs_support' => 'This order needs Banij support to cancel it. Contact support and they will refund it.',
         'note_cancelled' => 'Order cancelled by the business before processing.',
