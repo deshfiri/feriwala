@@ -5,7 +5,6 @@ namespace App\Domain\Order\Queries;
 use App\Domain\Order\Enums\ReturnCaseType;
 use App\Domain\Order\Models\OrderReturn;
 use App\Domain\Order\Models\PartnerStorefrontProfit;
-use App\Domain\Order\Models\PartnerStorefrontProfitReversal;
 use App\Support\Money\Currency;
 use App\Support\Money\Money;
 
@@ -42,7 +41,7 @@ class ExchangeProfitReview
             ->orderBy('id')
             ->chunk(100, function ($profits) use (&$rows): void {
                 foreach ($profits as $profit) {
-                    $row = $this->row($profit);
+                    $row = $this->rowFor($profit);
 
                     if ($row !== null) {
                         $rows[] = $row;
@@ -54,9 +53,11 @@ class ExchangeProfitReview
     }
 
     /**
+     * One profit's line of the review, worked out now.
+     *
      * @return array<string, mixed>|null null when nothing was taken back beyond what still stands
      */
-    protected function row(PartnerStorefrontProfit $profit): ?array
+    public function rowFor(PartnerStorefrontProfit $profit): ?array
     {
         $order = $profit->order;
         $currency = Currency::from($profit->currency_code);
@@ -70,7 +71,7 @@ class ExchangeProfitReview
         }
 
         $credited = $profit->creditedTotal();
-        $takenBack = $profit->reversals->reduce(fn (Money $sum, PartnerStorefrontProfitReversal $reversal) => $sum->plus($reversal->amount), $zero);
+        $takenBack = $profit->claimedTotal();
         $kept = $credited->minus($takenBack);
         $giveBack = $standsNow?->minus($kept);
 

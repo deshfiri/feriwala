@@ -1,11 +1,17 @@
-import { Head, Link } from '@inertiajs/react';
+import { Head, Link, useForm } from '@inertiajs/react';
+import type { FormEvent } from 'react';
 import { Coins } from 'lucide-react';
+import ConfirmButton from '@/components/confirm/confirm-button';
 import DataTable from '@/components/data-table/data-table';
+import ReasonTextarea from '@/components/forms/reason-textarea';
+import InputError from '@/components/input-error';
 import MoneyAmount from '@/components/money-amount';
 import Notice from '@/components/notice';
 import PageContainer from '@/components/page-container';
 import PageHeader from '@/components/page-header';
+import SectionCard from '@/components/section-card';
 import EmptyState from '@/components/states/empty-state';
+import { Label } from '@/components/ui/label';
 import { useTranslation } from '@/hooks/use-translation';
 import type { Money } from '@/lib/money';
 import { exchangeReview, index, show } from '@/routes/admin/storefront-profits';
@@ -25,7 +31,15 @@ type Row = {
 
 type Props = {
     rows: Paginator<Row>;
-    summary: { orders: number; unproven: number; give_back: Money | null };
+    summary: {
+        orders: number;
+        unproven: number;
+        give_back: Money | null;
+        /** Orders with an amount to give back: what an approval covers. */
+        payable_orders: number;
+    };
+    can_correct: boolean;
+    give_back_url: string | null;
 };
 
 /**
@@ -33,8 +47,31 @@ type Props = {
  * what was taken back from each Partner beyond what still stands. Read-only —
  * Finance decides what to do with it.
  */
-export default function ExchangeReview({ rows, summary }: Props) {
+export default function ExchangeReview({
+    rows,
+    summary,
+    can_correct,
+    give_back_url,
+}: Props) {
     const { t } = useTranslation();
+    // The approval carries the figures it was given on, so nothing else is paid.
+    const form = useForm({
+        reason: '',
+        expected_total: summary.give_back?.amount ?? '0.00',
+        expected_orders: summary.payable_orders,
+    });
+    const canGiveBack =
+        can_correct &&
+        give_back_url !== null &&
+        summary.give_back !== null &&
+        summary.payable_orders > 0;
+    const submit = (event: FormEvent) => {
+        event.preventDefault();
+
+        if (give_back_url) {
+            form.post(give_back_url, { preserveScroll: true });
+        }
+    };
 
     const columns: Column<Row>[] = [
         {
@@ -156,6 +193,64 @@ export default function ExchangeReview({ rows, summary }: Props) {
                         </dd>
                     </div>
                 </dl>
+
+                {canGiveBack && summary.give_back && (
+                    <SectionCard
+                        title={t(
+                            'storefront_profit.exchange_review.correction.heading',
+                        )}
+                        description={t(
+                            'storefront_profit.exchange_review.correction.body',
+                        )}
+                    >
+                        <form onSubmit={submit} className="space-y-3">
+                            <div className="space-y-1">
+                                <Label htmlFor="exchange-give-back-reason">
+                                    {t(
+                                        'storefront_profit.exchange_review.correction.reason',
+                                    )}
+                                </Label>
+                                <ReasonTextarea
+                                    context="profit_correction"
+                                    id="exchange-give-back-reason"
+                                    value={form.data.reason}
+                                    onChange={(event) =>
+                                        form.setData(
+                                            'reason',
+                                            event.target.value,
+                                        )
+                                    }
+                                />
+                                <InputError message={form.errors.reason} />
+                            </div>
+                            <ConfirmButton
+                                type="submit"
+                                disabled={
+                                    form.processing ||
+                                    form.data.reason.trim().length < 10
+                                }
+                                confirm={{
+                                    title: t(
+                                        'storefront_profit.exchange_review.correction.confirm_title',
+                                        { amount: summary.give_back.formatted },
+                                    ),
+                                    description: t(
+                                        'storefront_profit.exchange_review.correction.confirm_body',
+                                        { count: summary.payable_orders },
+                                    ),
+                                }}
+                            >
+                                {t(
+                                    'storefront_profit.exchange_review.correction.button',
+                                    {
+                                        amount: summary.give_back.formatted,
+                                        count: summary.payable_orders,
+                                    },
+                                )}
+                            </ConfirmButton>
+                        </form>
+                    </SectionCard>
+                )}
 
                 <DataTable
                     columns={columns}

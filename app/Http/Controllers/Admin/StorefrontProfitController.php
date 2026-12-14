@@ -8,6 +8,7 @@ use App\Domain\Access\Exceptions\SensitiveActionRefused;
 use App\Domain\Access\PermissionCatalogue;
 use App\Domain\Inventory\Models\PartnerStockCostLot;
 use App\Domain\Order\Actions\CorrectCodCollection;
+use App\Domain\Order\Actions\CorrectExchangeProfits;
 use App\Domain\Order\Actions\CorrectStorefrontProfitCost;
 use App\Domain\Order\Actions\SettleStorefrontProfit;
 use App\Domain\Order\Enums\StorefrontProfitStatus;
@@ -56,11 +57,18 @@ class StorefrontProfitController extends Controller
      */
     public function exchangeReview(Request $request, ExchangeProfitReview $review): Response
     {
-        Gate::authorize(PermissionCatalogue::name(PermissionModule::Order, PermissionAction::View));
+        // Staff who see orders, and wallet staff who may give it back.
+        abort_unless(Gate::any([
+            PermissionCatalogue::name(PermissionModule::Order, PermissionAction::View),
+            PermissionCatalogue::name(PermissionModule::Wallet, PermissionAction::AdjustWallet),
+        ]), 403);
 
         $rows = collect($review->rows());
         $page = max(1, (int) $request->integer('page', 1));
         $total = $rows->reduce(fn (?Money $sum, array $row) => $row['give_back'] === null ? $sum : ($sum ?? Money::zero(Currency::from($row['give_back']['currency'])))->plus(Money::fromDecimal($row['give_back']['amount'], Currency::from($row['give_back']['currency']))));
+
+        $user = $this->person($request);
+        $canCorrect = $user->can(PermissionCatalogue::name(PermissionModule::Wallet, PermissionAction::AdjustWallet));
 
         return Inertia::render('admin/storefront-profits/exchange-review', [
             'rows' => new LengthAwarePaginator($rows->forPage($page, 25)->values(), $rows->count(), 25, $page, ['path' => $request->url(), 'query' => $request->query()]),
@@ -68,8 +76,50 @@ class StorefrontProfitController extends Controller
                 'orders' => $rows->count(),
                 'unproven' => $rows->whereNull('give_back')->count(),
                 'give_back' => $total?->jsonSerialize(),
+                // What an approval gives back: the orders with an amount, and their total.
+                'payable_orders' => $rows->whereNotNull('give_back')->count(),
             ],
+            'can_correct' => $canCorrect,
+            'give_back_url' => $canCorrect ? route('admin.storefront-profits.exchange-review.give-back') : null,
         ]);
+    }
+
+    /**
+     * Give back what the review shows — only the figures the approver saw,
+     * behind the password, with a reason (decided 2026-12-14).
+     */
+    public function giveBackExchangeProfits(Request $request, CorrectExchangeProfits $correct): RedirectResponse
+    {
+        Gate::authorize(PermissionCatalogue::name(PermissionModule::Wallet, PermissionAction::AdjustWallet));
+
+        $validated = $request->validate([
+            'reason' => ['required', 'string', 'min:'.CorrectExchangeProfits::MINIMUM_REASON, 'max:1000'],
+            'expected_total' => ['required', 'string', 'max:32'],
+            'expected_orders' => ['required', 'integer', 'min:1'],
+        ]);
+
+        $actor = $this->person($request);
+
+        try {
+            $done = $correct->handle(
+                $actor,
+                $validated['reason'],
+                $validated['expected_total'],
+                (int) $validated['expected_orders'],
+                // Behind RequirePassword on the route: reaching here is the confirmation.
+                passwordConfirmed: true,
+                twoFactorEnabled: $actor->hasEnabledTwoFactorAuthentication(),
+            );
+        } catch (InvalidArgumentException|SensitiveActionRefused $refused) {
+            throw ValidationException::withMessages(['reason' => $refused->getMessage()]);
+        }
+
+        Inertia::flash('toast', ['type' => 'success', 'message' => __('storefront_profit.exchange_review.correction.done', [
+            'amount' => $done['given']?->format() ?? '',
+            'count' => $done['orders'],
+        ])]);
+
+        return to_route('admin.storefront-profits.exchange-review');
     }
 
     /**
@@ -169,6 +219,7 @@ class StorefrontProfitController extends Controller
                     'id' => $reversal->public_id,
                     'amount' => $reversal->amount->jsonSerialize(),
                     'status' => $reversal->status,
+                    'status_label' => __('storefront_profit.reversal_status.'.$reversal->status),
                     'cause' => $reversal->cause,
                     'posted_at' => $reversal->posted_at?->toIso8601String(),
                     'created_at' => $reversal->created_at->toIso8601String(),
