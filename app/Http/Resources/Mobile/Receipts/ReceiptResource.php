@@ -83,6 +83,8 @@ class ReceiptResource extends JsonResource
             /** Taken in a provider's sandbox: not proof of real money. */
             'is_sandbox' => $receipt['is_sandbox'],
             //update is sandbox
+            //update the nex code"
+        
         ];
     }
 }
