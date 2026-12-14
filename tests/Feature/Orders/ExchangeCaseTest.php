@@ -39,6 +39,7 @@ use App\Domain\Order\Actions\CancelExchangeOrder;
 use App\Domain\Order\Actions\ChangeExchangeDeliveryBearer;
 use App\Domain\Order\Actions\ChangeReturnResponsibility;
 use App\Domain\Order\Actions\ConfirmCodOrder;
+use App\Domain\Order\Actions\CorrectExchangeProfits;
 use App\Domain\Order\Actions\DecideOrderReturn;
 use App\Domain\Order\Actions\ExpireUnpaidOrders;
 use App\Domain\Order\Actions\FinalizeReturnInspection;
@@ -91,8 +92,10 @@ use App\Domain\Order\Exceptions\ReturnRefused;
 use App\Domain\Order\ExchangePayments;
 use App\Domain\Order\Models\Order;
 use App\Domain\Order\Models\OrderReturn;
+use App\Domain\Order\Models\PartnerStorefrontProfit;
 use App\Domain\Order\Models\PartnerStorefrontProfitLine;
 use App\Domain\Order\Models\PartnerStorefrontProfitReversal;
+use App\Domain\Order\Models\PartnerStorefrontProfitTopUp;
 use App\Domain\Order\Models\ReturnCharge;
 use App\Domain\Order\Queries\ExchangeProfitReview;
 use App\Domain\Package\Enums\PackageFeature;
@@ -1557,6 +1560,113 @@ describe('the review of exchanges settled before the sale stood (decided 2026-12
         $this->actingAs($this->account->owner)
             ->get(route('admin.storefront-profits.exchange-review'))
             ->assertForbidden();
+    });
+});
+
+/**
+ * An order whose credited profit an exchange took back under the old rule.
+ *
+ * @return array{0: Order, 1: PartnerStorefrontProfit, 2: PartnerStorefrontProfitReversal}
+ */
+function exOldRuleTakeBack(string $amount = '100.00', bool $taken = true): array
+{
+    $order = exDeliveredOrder();
+    exDeliverOriginal($order);
+
+    $profit = app(SettleStorefrontProfit::class)->sync($order->refresh());
+    test()->travelTo(now()->addHours(25));
+    app(ReleaseDueStorefrontProfits::class)->handle(CarbonImmutable::now());
+
+    exAdvance(exAsk($order), ReturnStatus::InspectionApproved);
+
+    $reversal = PartnerStorefrontProfitReversal::create([
+        'partner_storefront_profit_id' => $profit->id,
+        'currency_code' => 'BDT',
+        'amount' => Money::fromDecimal($amount, Currency::BDT),
+        'status' => PartnerStorefrontProfitReversal::STATUS_OWED,
+        'cause' => 'return',
+        'idempotency_key' => 'partner-storefront-profit-reversal:'.$order->public_id.':old-rule',
+        'reason' => 'Units of this order came back after its profit was credited.',
+    ]);
+
+    if ($taken) {
+        app(SettleStorefrontProfit::class)->recover($reversal);
+    }
+
+    return [$order, $profit->refresh(), $reversal->refresh()];
+}
+
+describe('giving back what exchanges took, once approved (decided 2026-12-14)', function () {
+    it('credits what was taken from the wallet, records it, and finds nothing left to give', function () {
+        $wallet = websiteTestWallet($this->account, '0.00');
+        [$order, $profit, $reversal] = exOldRuleTakeBack();
+        $before = $wallet->refresh()->total;
+
+        expect($reversal->status)->toBe(PartnerStorefrontProfitReversal::STATUS_POSTED);
+
+        $done = app(CorrectExchangeProfits::class)->handle(testPlatformStaff(PlatformRole::WalletManager), 'Exchanges took the original profit back before 14 Dec.', '100.00', 1, passwordConfirmed: true, twoFactorEnabled: true);
+
+        expect($done['orders'])->toBe(1)
+            ->and($done['given']->toDecimal())->toBe('100.00')
+            ->and($wallet->refresh()->total->toDecimal())->toBe($before->plus(Money::fromDecimal('100.00', Currency::BDT))->toDecimal())
+            ->and($profit->refresh()->topped_up_amount->toDecimal())->toBe('100.00')
+            ->and($profit->status)->toBe(StorefrontProfitStatus::Released)
+            // The taking stays on record; it is answered by the credit.
+            ->and($reversal->refresh()->status)->toBe(PartnerStorefrontProfitReversal::STATUS_POSTED)
+            ->and(AuditLog::query()->where('action', 'storefront_profit.exchange_corrected')->count())->toBe(1)
+            // Nothing left to give: the review is empty, and a second approval is refused.
+            ->and(app(ExchangeProfitReview::class)->rows())->toBe([]);
+
+        expect(fn () => app(CorrectExchangeProfits::class)->handle(testPlatformStaff(PlatformRole::WalletManager), 'Exchanges took the original profit back before 14 Dec.', '100.00', 1, passwordConfirmed: true, twoFactorEnabled: true))
+            ->toThrow(InvalidArgumentException::class);
+    });
+
+    it('lets go of what was only owed, crediting nothing for it', function () {
+        $wallet = websiteTestWallet($this->account, '0.00');
+        [, $profit, $reversal] = exOldRuleTakeBack(taken: false);
+        $before = $wallet->refresh()->total;
+
+        app(CorrectExchangeProfits::class)->handle(testPlatformStaff(PlatformRole::WalletManager), 'Exchanges took the original profit back before 14 Dec.', '100.00', 1, passwordConfirmed: true, twoFactorEnabled: true);
+
+        expect($reversal->refresh()->status)->toBe(PartnerStorefrontProfitReversal::STATUS_WAIVED)
+            ->and($profit->refresh()->topped_up_amount->toDecimal())->toBe('0.00')
+            ->and($wallet->refresh()->total->toDecimal())->toBe($before->toDecimal())
+            ->and($profit->claimedTotal()->toDecimal())->toBe('0.00');
+    });
+
+    it('pays nothing when the figures changed since they were approved', function () {
+        $wallet = websiteTestWallet($this->account, '0.00');
+        exOldRuleTakeBack();
+        $before = $wallet->refresh()->total;
+
+        expect(fn () => app(CorrectExchangeProfits::class)->handle(testPlatformStaff(PlatformRole::WalletManager), 'Exchanges took the original profit back before 14 Dec.', '90.00', 1, passwordConfirmed: true, twoFactorEnabled: true))
+            ->toThrow(InvalidArgumentException::class)
+            ->and($wallet->refresh()->total->toDecimal())->toBe($before->toDecimal());
+    });
+
+    it('is approved behind the password, with a reason, by staff who adjust wallets only', function () {
+        websiteTestWallet($this->account, '0.00');
+        exOldRuleTakeBack();
+        $payload = ['reason' => 'Exchanges took the original profit back before 14 Dec.', 'expected_total' => '100.00', 'expected_orders' => 1];
+
+        // The clock was moved on to release the profit: the password is confirmed on it.
+        $confirmed = ['auth.password_confirmed_at' => now()->getTimestamp()];
+
+        $this->actingAs($this->manager)->withSession($confirmed)
+            ->post(route('admin.storefront-profits.exchange-review.give-back'), $payload)
+            ->assertForbidden();
+
+        $wallets = testPlatformStaff(PlatformRole::WalletManager);
+
+        $this->actingAs($wallets)
+            ->get(route('admin.storefront-profits.exchange-review'))
+            ->assertInertia(fn (Assert $page) => $page->where('can_correct', true)->where('summary.payable_orders', 1));
+
+        $this->actingAs($wallets)->withSession($confirmed)
+            ->post(route('admin.storefront-profits.exchange-review.give-back'), [...$payload, 'reason' => 'short'])
+            ->assertSessionHasErrors('reason');
+
+        expect(PartnerStorefrontProfitTopUp::query()->count())->toBe(0);
     });
 });
 

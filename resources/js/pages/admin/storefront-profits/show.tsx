@@ -60,6 +60,7 @@ type Props = {
             id: string;
             amount: Money;
             status: string;
+            status_label: string;
             cause: string;
             posted_at: string | null;
             created_at: string;
@@ -431,7 +432,7 @@ export default function StorefrontProfitShow({
                                             className="flex justify-between gap-2 py-2"
                                         >
                                             <span>
-                                                {reversal.status} ·{' '}
+                                                {reversal.status_label} ·{' '}
                                                 {when(
                                                     reversal.posted_at ??
                                                         reversal.created_at,

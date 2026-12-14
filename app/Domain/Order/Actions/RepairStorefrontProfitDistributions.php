@@ -409,7 +409,7 @@ class RepairStorefrontProfitDistributions
     protected function evaluate(Order $order, PartnerStorefrontProfit $profit, ?Wallet $wallet, Currency $currency): array
     {
         $zero = Money::zero($currency);
-        $claimed = $profit->reversals()->get()->reduce(fn (Money $sum, PartnerStorefrontProfitReversal $reversal) => $sum->plus($reversal->amount), $zero);
+        $claimed = $profit->claimedTotal();
         $net = $profit->creditedTotal()->plus($profit->legacy_credited_amount)->minus($claimed);
         $available = $wallet === null ? $zero : $this->debitable($wallet);
 

@@ -9,6 +9,7 @@ use App\Domain\Account\Models\BusinessAccount;
 use App\Domain\Order\Enums\CollectionChannel;
 use App\Domain\Order\Enums\StorefrontProfitStatus;
 use App\Domain\Wallet\Models\WalletTransaction;
+use App\Support\Money\Currency;
 use App\Support\Money\Money;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Builder;
@@ -112,6 +113,18 @@ class PartnerStorefrontProfit extends Model
     public function creditedTotal(): Money
     {
         return $this->released_amount->plus($this->topped_up_amount);
+    }
+
+    /**
+     * What has been taken back of this profit: every reversal, posted or still
+     * owed, but not one that was waived before it was taken.
+     */
+    public function claimedTotal(): Money
+    {
+        return $this->reversals()
+            ->where('status', '!=', PartnerStorefrontProfitReversal::STATUS_WAIVED)
+            ->get()
+            ->reduce(fn (Money $sum, PartnerStorefrontProfitReversal $reversal) => $sum->plus($reversal->amount), Money::zero(Currency::from($this->currency_code)));
     }
 
     /** What has reached the Wallet and stayed there. */

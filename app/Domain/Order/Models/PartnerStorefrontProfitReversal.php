@@ -36,6 +36,13 @@ class PartnerStorefrontProfitReversal extends Model
 
     public const STATUS_POSTED = 'posted';
 
+    /**
+     * Owed, then let go before it was taken: an exchange settled before the
+     * original sale stood took back what it should not have (decided
+     * 2026-12-14). Not part of what the order's profit had taken back.
+     */
+    public const STATUS_WAIVED = 'waived';
+
     protected $guarded = [];
 
     /**
