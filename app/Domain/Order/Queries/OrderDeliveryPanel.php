@@ -45,7 +45,7 @@ class OrderDeliveryPanel
         return [
             'can_record' => $withControls
                 && $actor !== null
-                && ! in_array($order->delivery_status, [OrderDeliveryStatus::NotShipped, OrderDeliveryStatus::CourierAssigned], true)
+                && DeliveryOutcomeSettlement::isOpen($order)
                 && Gate::forUser($actor)->allows('transition', $order),
             'delivery_status' => ['value' => $order->delivery_status->value, 'label' => $order->delivery_status->label()],
             'payment_method' => $online ? 'online' : 'cod',
