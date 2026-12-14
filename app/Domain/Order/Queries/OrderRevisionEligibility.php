@@ -48,8 +48,14 @@ final class OrderRevisionEligibility
             return 'delivered';
         }
 
+        // On its way: the courier has it, or staff moved the order to Shipped and
+        // handed it over before the courier reported the pickup. A storefront order
+        // keeps status Shipped after a failure or a refund, so only while its
+        // delivery still reads booked or earlier.
         if (in_array($order->courier_status, [OrderCourierStatus::PickedUp, OrderCourierStatus::InTransit], true)
-            || in_array($order->delivery_status, [OrderDeliveryStatus::Shipped, OrderDeliveryStatus::InTransit, OrderDeliveryStatus::OutForDelivery], true)) {
+            || in_array($order->delivery_status, [OrderDeliveryStatus::Shipped, OrderDeliveryStatus::InTransit, OrderDeliveryStatus::OutForDelivery], true)
+            || (in_array($order->status, [OrderStatus::Shipped, OrderStatus::InTransit], true)
+                && in_array($order->delivery_status, [OrderDeliveryStatus::NotShipped, OrderDeliveryStatus::CourierAssigned], true))) {
             return 'in_transit';
         }
 

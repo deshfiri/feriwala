@@ -108,8 +108,8 @@ class OrderDeliveryOutcomeController extends Controller
         Gate::forUser($actor)->authorize('transition', $record);
 
         // Updated only while shipped (2026-12-14): once delivered there is nothing to update.
-        if (DeliveryOutcomeSettlement::isPastShipping($record)) {
-            throw ValidationException::withMessages(['outcome' => __('delivery_outcome.refused.settled')]);
+        if (($refusal = DeliveryOutcomeSettlement::refusal($record)) !== null) {
+            throw ValidationException::withMessages(['outcome' => $refusal]);
         }
 
         $money = ['nullable', new DecimalAmountRule];
