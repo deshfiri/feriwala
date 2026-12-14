@@ -1,5 +1,6 @@
 import { Form, Head, Link } from '@inertiajs/react';
 import { ArrowLeft } from 'lucide-react';
+import QuantityStepper from '@/components/forms/quantity-stepper';
 import ConfirmButton from '@/components/confirm/confirm-button';
 import FormField from '@/components/forms/form-field';
 import InputError from '@/components/input-error';
@@ -458,16 +459,22 @@ export default function AdminReturn({
                                                         )}
                                                     >
                                                         {(field) => (
-                                                            <Input
-                                                                {...field}
-                                                                type="number"
-                                                                inputMode="numeric"
+                                                            <QuantityStepper
+                                                                id={field.id}
+                                                                describedBy={
+                                                                    field[
+                                                                        'aria-describedby'
+                                                                    ]
+                                                                }
                                                                 name={`lines[${line.id}][quantity]`}
                                                                 min={0}
                                                                 max={
                                                                     line.approved_quantity ??
                                                                     0
                                                                 }
+                                                                label={t(
+                                                                    'returns.admin.arrived',
+                                                                )}
                                                                 defaultValue={
                                                                     line.approved_quantity ??
                                                                     0
