@@ -63,6 +63,7 @@ use App\Domain\Order\Queries\CodConfirmationState;
 use App\Domain\Order\Queries\OrderAddressPlace;
 use App\Domain\Order\Queries\OrderCustomerDetails;
 use App\Domain\Order\Queries\OrderDeliveryPanel;
+use App\Domain\Order\Queries\OrderLineReservation;
 use App\Domain\Order\Queries\OrderRevisionEligibility;
 use App\Domain\Order\Queries\OrderSteps;
 use App\Domain\Order\Queries\SearchAllocationSources;
@@ -538,6 +539,8 @@ class OrderController extends Controller
                         : null,
                     'sku' => $item->sku,
                     'variant' => $item->variant_label,
+                    // A website order's line: from the Partner's own stock or Banij's (2026-12-14).
+                    'stock_source' => $record->source === OrderSource::Website ? OrderLineReservation::source($item) : null,
                     'quantity' => $item->quantity,
                     'unit_price' => $item->unit_price->jsonSerialize(),
                     'discount' => $item->discount->jsonSerialize(),

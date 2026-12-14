@@ -9,6 +9,7 @@ use App\Domain\Billing\CouponValidator;
 use App\Domain\Billing\Enums\FeeType;
 use App\Domain\Billing\FeeRuleResolver;
 use App\Domain\Catalog\Models\Product;
+use App\Domain\Order\Enums\WholesaleDestination;
 use App\Domain\Package\Entitlements;
 use App\Domain\Tax\Data\TaxBreakdown;
 use App\Domain\Tax\Enums\TaxScope;
@@ -77,7 +78,11 @@ class PriceCheckout
             }
         }
 
-        $delivery = $sold === []
+        // Kept at Banij Warehouse, nothing is delivered, so there is no delivery
+        // charge (2026-12-14). Delivered unless the Partner chooses to store it,
+        // as every purchase was before the choice existed.
+        $destination = $cart === null ? null : ($cart->destination ?? WholesaleDestination::Address);
+        $delivery = $sold === [] || $destination === WholesaleDestination::Warehouse
             ? Money::zero($currency)
             : $this->fees->wholesaleDelivery($this->entitlements->activePackage($account)?->package, $currency, $at);
 
@@ -124,6 +129,7 @@ class PriceCheckout
             shippingAddress: $cart === null ? null : UserAddress::query()->currentFor($cart->user_id, AddressType::Shipping)->first(),
             lineCharges: $lineCharges,
             deliveryTax: $deliveryTax,
+            destination: $destination,
         );
     }
 

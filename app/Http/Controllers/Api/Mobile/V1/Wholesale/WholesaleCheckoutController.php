@@ -11,6 +11,7 @@ use App\Domain\Address\Queries\SharedAddressesForOwner;
 use App\Domain\Catalog\ProductEligibility;
 use App\Domain\Order\Actions\PlaceWholesaleOrder;
 use App\Domain\Order\Enums\IntendedResaleChannel;
+use App\Domain\Order\Enums\WholesaleDestination;
 use App\Domain\Wallet\WalletPaymentMethod;
 use App\Domain\Wholesale\Actions\ApplyCheckoutCoupon;
 use App\Domain\Wholesale\Actions\ConfirmCheckout;
@@ -28,8 +29,9 @@ use App\Http\Requests\Mobile\Wholesale\CheckoutSavedAddressRequest;
 use App\Http\Requests\Mobile\Wholesale\ConfirmCheckoutRequest;
 use App\Http\Resources\Mobile\Wholesale\CheckoutResource;
 use App\Integrations\Payment\PaymentGatewayManager;
-use Illuminate\Http\JsonResponse;
+use App\Support\Money\Money;
 use Illuminate\Http\Request;
+use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
 
 /**
@@ -208,6 +210,38 @@ class WholesaleCheckoutController extends MobileController
         return $this->view($request);
     }
 
+    /**
+     * Choose where the purchase goes
+     *
+     * `destination`: `warehouse` keeps it at Banij Warehouse as the account's own
+     * stock (no delivery charge, no shipping address); `address` delivers it.
+     * The summary is priced again for it and any confirmation is dropped. An app
+     * that never sends this gets `address`, as before (2026-12-14).
+     */
+    public function chooseDestination(Request $request): CheckoutResource
+    {
+        $account = $this->businessAccountFor($request);
+        $this->requireWholesale($account);
+
+        $validated = $request->validate([
+            'destination' => ['required', Rule::enum(WholesaleDestination::class)],
+        ]);
+
+        $cart = $this->carts->find($this->person($request), $account);
+
+        if ($cart !== null) {
+            Cart::query()->whereKey($cart->id)->update([
+                'destination' => $validated['destination'],
+                'payment_method' => null,
+                'confirmed_at' => null,
+                'confirmed_fingerprint' => null,
+                'confirmed_total' => null,
+            ]);
+        }
+
+        return $this->view($request);
+    }
+
     protected function view(Request $request): CheckoutResource
     {
         $account = $this->businessAccountFor($request);
@@ -298,7 +332,7 @@ class WholesaleCheckoutController extends MobileController
      * still take the payment.
      *
      * @param  array<int, string>  $methods
-     * @return array{status: string, payment_method: array{name: string, label: string}, confirmed_at: string, total: \App\Support\Money\Money}|null
+     * @return array{status: string, payment_method: array{name: string, label: string}, confirmed_at: string, total: Money}|null
      */
     protected function confirmation(Cart $cart, string $fingerprint, array $methods): ?array
     {

@@ -87,7 +87,7 @@ class ReinstateCancelledOrder
             }
 
             foreach ($locked->items()->with(['stockReservation', 'product', 'variant'])->get() as $item) {
-                $this->setStockAsideAgain($locked, $item);
+                $this->setStockAsideAgain($locked, $item, $back);
             }
 
             if ($payment !== null && $payment->status === PaymentStatus::Cancelled) {
@@ -140,7 +140,7 @@ class ReinstateCancelledOrder
      *
      * @throws StoreOrderRefused
      */
-    protected function setStockAsideAgain(Order $order, OrderItem $item): void
+    protected function setStockAsideAgain(Order $order, OrderItem $item, OrderStatus $back): void
     {
         $current = OrderLineReservation::current($item);
 
@@ -175,5 +175,25 @@ class ReinstateCancelledOrder
             'purpose' => OrderHoldReservation::REINSTATED,
             'sequence' => $sequence,
         ]);
+
+        // Back at a confirmed step or later: held as confirming holds it, not on the
+        // short window a new order waits on, so the hold does not lapse before
+        // dispatch (2026-12-14). The Partner's own units stay held until dispatch
+        // consumes them; Banij's are committed.
+        if (in_array($back, self::CONFIRMED_OR_LATER, true)) {
+            try {
+                $reservation->isPartnerSourced()
+                    ? $this->reservations->holdUntilDispatch($reservation)
+                    : $this->reservations->commit($reservation);
+            } catch (InventoryRefused) {
+                throw new StoreOrderRefused(__('orders.reinstate.stock_gone', ['sku' => $item->sku]));
+            }
+        }
     }
+
+    /** @var list<OrderStatus> the steps an order is confirmed at, or past */
+    private const CONFIRMED_OR_LATER = [
+        OrderStatus::Confirmed, OrderStatus::Processing, OrderStatus::StockReserved, OrderStatus::ReadyForFulfillment,
+        OrderStatus::Picking, OrderStatus::Packing, OrderStatus::ReadyForPickup, OrderStatus::CourierAssigned,
+    ];
 }

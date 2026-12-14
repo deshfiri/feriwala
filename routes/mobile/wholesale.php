@@ -28,6 +28,7 @@ Route::middleware('mobile.activated')->prefix('wholesale')->name('wholesale.')->
         Route::put('addresses/{type}', [WholesaleCheckoutController::class, 'updateAddress'])
             ->whereIn('type', ['billing', 'shipping'])
             ->name('addresses.update');
+        Route::put('destination', [WholesaleCheckoutController::class, 'chooseDestination'])->name('destination.update');
         Route::post('confirmation', [WholesaleCheckoutController::class, 'confirm'])->name('confirmation.store');
         Route::delete('confirmation', [WholesaleCheckoutController::class, 'withdrawConfirmation'])->name('confirmation.destroy');
     });

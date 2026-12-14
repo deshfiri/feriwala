@@ -256,6 +256,7 @@ return [
 
     // A delivered storefront order's settlement statement for its Partner.
     'statement' => [
+        'prepaid_cost' => 'আপনার কেনার খরচ (আগেই পরিশোধিত, কাটা হয়নি)',
         'title' => 'সেটেলমেন্ট স্টেটমেন্ট',
         'order' => 'অর্ডার',
         'for' => 'যার জন্য',

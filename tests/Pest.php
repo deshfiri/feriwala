@@ -55,6 +55,7 @@ use App\Domain\Location\Queries\DeliveryAreas;
 use App\Domain\Order\Actions\PlaceWebsiteOrder;
 use App\Domain\Order\Data\WebsiteOrderSubmission;
 use App\Domain\Order\Enums\OrderSource;
+use App\Domain\Order\Enums\WholesaleDestination;
 use App\Domain\Order\Models\Order;
 use App\Domain\Order\Models\OrderReturn;
 use App\Domain\Package\Enums\PackageFeature;
@@ -587,6 +588,8 @@ function websiteTestPurchase(
     $order = Order::factory()->create([
         'business_account_id' => $account->id,
         'paid_at' => now(),
+        // Kept at Banij Warehouse: only such a purchase is the Partner's own stock.
+        'wholesale_destination' => WholesaleDestination::Warehouse,
         ...$orderAttributes,
     ]);
     $unit = Money::fromDecimal('1500.00', Currency::BDT);

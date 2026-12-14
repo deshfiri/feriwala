@@ -42,6 +42,12 @@ enum OrderStage: string
     case Exchanged = 'exchanged';
 
     /**
+     * A wholesale purchase kept at Banij Warehouse as the Partner's own stock
+     * (D34, amended 2026-12-14): it is complete, and nothing is shipped.
+     */
+    case Stored = 'stored';
+
+    /**
      * The steps, in order.
      *
      * @return list<self>
@@ -58,7 +64,7 @@ enum OrderStage: string
      */
     public static function exceptions(): array
     {
-        return [self::OnHold, self::DeliveryFailed, self::PartiallyDelivered, self::ExchangeRequested, self::Exchanged, self::Returned, self::Cancelled];
+        return [self::OnHold, self::DeliveryFailed, self::PartiallyDelivered, self::ExchangeRequested, self::Exchanged, self::Returned, self::Cancelled, self::Stored];
     }
 
     public function isStep(): bool
@@ -90,6 +96,11 @@ enum OrderStage: string
      */
     public static function of(Order $order, ?ReturnCaseType $caseType = null, ?ReturnStatus $caseStatus = null, bool $replacementDelivered = false): self
     {
+        // Kept at Banij Warehouse: complete, with nothing to ship.
+        if ($order->status === OrderStatus::Stored) {
+            return self::Stored;
+        }
+
         $status = $order->status;
         $fulfilment = $order->fulfillment_status;
         $delivery = $order->delivery_status;
@@ -190,6 +201,8 @@ enum OrderStage: string
             in_array($this, [self::PartiallyDelivered, self::ExchangeRequested, self::Exchanged, self::Returned], true) => self::Delivered,
             // A failed attempt was on its way.
             $this === self::DeliveryFailed => self::Shipped,
+            // Paid and kept at Banij Warehouse: confirmed, and nothing after it.
+            $this === self::Stored => self::Confirmed,
             default => $reached,
         };
         $at = $base?->position();
@@ -212,7 +225,7 @@ enum OrderStage: string
     public function tone(): string
     {
         return match ($this) {
-            self::Delivered, self::Exchanged => 'success',
+            self::Delivered, self::Exchanged, self::Stored => 'success',
             self::OnHold, self::DeliveryFailed, self::PartiallyDelivered, self::ExchangeRequested => 'warning',
             self::Cancelled => 'danger',
             self::Returned, self::Pending => 'neutral',

@@ -73,11 +73,13 @@ class CancelPaidWholesaleOrder
 {
     /**
      * A wholesale order is paid in full before anything happens to it (D34):
-     * paid is its confirmed step, and the only one the business cancels from.
+     * paid is its confirmed step. One kept at Banij Warehouse is Stored, and may
+     * be cancelled too while none of its units are used (2026-12-14) — the take-
+     * back below refuses it otherwise.
      *
      * @var list<OrderStatus>
      */
-    public const CANCELLABLE = [OrderStatus::Paid];
+    public const CANCELLABLE = [OrderStatus::Paid, OrderStatus::Stored];
 
     public function __construct(
         protected DatabaseManager $database,
@@ -291,9 +293,10 @@ class CancelPaidWholesaleOrder
                 /** @var StockItem $stockItem */
                 $stockItem = StockItem::query()->findOrFail($reservation->stock_item_id);
 
+                // A stored purchase's units were recorded as sold to the Partner.
                 $this->ledger->move(
                     $stockItem,
-                    StockBucket::Processing,
+                    $order->status === OrderStatus::Stored ? StockBucket::Sold : StockBucket::Processing,
                     StockBucket::Available,
                     $reservation->quantity,
                     StockMovementType::Adjustment,

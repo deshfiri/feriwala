@@ -6,6 +6,7 @@ import WholesaleCheckoutController from '@/actions/App/Http/Controllers/Erp/Whol
 import AddressDialog from '@/components/address-book/address-dialog';
 import WholesaleOrderController from '@/actions/App/Http/Controllers/Erp/WholesaleOrderController';
 import ConfirmButton from '@/components/confirm/confirm-button';
+import ChoiceGroup from '@/components/forms/choice-group';
 import Textarea from '@/components/forms/textarea';
 import InputError from '@/components/input-error';
 import LineThumb from '@/components/line-thumb';
@@ -25,7 +26,7 @@ import { areas, districts } from '@/routes/locations';
 import { show as cartShow } from '@/routes/wholesale/cart';
 import { show } from '@/routes/wholesale/checkout';
 import { show as orderShow } from '@/routes/wholesale/orders';
-import type { CheckoutSummary } from '@/types/wholesale';
+import type { CheckoutSummary, WholesaleDestination } from '@/types/wholesale';
 import PaymentMethodOption from '@/components/payment-method-option';
 
 type Props = {
@@ -108,6 +109,10 @@ export default function WholesaleCheckout({ checkout }: Props) {
                                 ))}
                             </ul>
                         </SectionCard>
+
+                        {!checkout.pending_order && (
+                            <DestinationPicker checkout={checkout} />
+                        )}
 
                         <AddressPicker checkout={checkout} />
 
@@ -391,7 +396,17 @@ function PlaceOrderPanel({ checkout }: { checkout: CheckoutSummary }) {
                         </Button>
                         {!checkout.ready_to_confirm && (
                             <p className="text-muted-foreground text-center text-xs">
-                                {t('wholesale.checkout.place.needs_address')}
+                                {checkout.destination === null
+                                    ? t(
+                                          'wholesale.checkout.place.needs_destination',
+                                      )
+                                    : checkout.destination === 'warehouse'
+                                      ? t(
+                                            'wholesale.checkout.place.needs_billing',
+                                        )
+                                      : t(
+                                            'wholesale.checkout.place.needs_address',
+                                        )}
                             </p>
                         )}
                     </>
@@ -462,8 +477,63 @@ const areasUrl = (district: string) => areas.url({ query: { district } });
  * address's identifier and nothing else; the delivery charge comes back from the
  * server.
  */
+/**
+ * Store at Banij Warehouse, or deliver to my address (D34, amended 2026-12-14):
+ * the one choice the Partner makes, never a warehouse. Choosing saves it at
+ * once, and the summary comes back priced for it.
+ */
+function DestinationPicker({ checkout }: { checkout: CheckoutSummary }) {
+    const { t } = useTranslation();
+    const [saving, setSaving] = useState(false);
+
+    const choose = (destination: WholesaleDestination) => {
+        if (destination === checkout.destination) {
+            return;
+        }
+
+        router.put(
+            WholesaleCheckoutController.chooseDestination.url(),
+            { destination },
+            {
+                preserveScroll: true,
+                onStart: () => setSaving(true),
+                onFinish: () => setSaving(false),
+            },
+        );
+    };
+
+    return (
+        <SectionCard title={t('wholesale.checkout.destination.title')}>
+            <ChoiceGroup<WholesaleDestination>
+                name="destination"
+                label={t('wholesale.checkout.destination.title')}
+                className="[&_legend]:sr-only"
+                value={checkout.destination ?? ''}
+                onChange={choose}
+                disabled={saving}
+                choices={checkout.destinations.map((option) => ({
+                    value: option.value,
+                    label: option.label,
+                    hint: option.hint,
+                }))}
+            />
+            {saving && (
+                <p
+                    className="text-muted-foreground mt-3 flex items-center gap-2 text-xs"
+                    role="status"
+                >
+                    <Spinner />
+                    {t('wholesale.checkout.destination.saving')}
+                </p>
+            )}
+        </SectionCard>
+    );
+}
+
 function AddressPicker({ checkout }: { checkout: CheckoutSummary }) {
     const { t } = useTranslation();
+    // Kept at Banij Warehouse, the address is only for the invoice and the payment.
+    const billingOnly = checkout.destination === 'warehouse';
     const book = checkout.address_book;
     const [mode, setMode] = useState<'saved' | 'new'>(
         book.length === 0 ? 'new' : 'saved',
@@ -537,8 +607,16 @@ function AddressPicker({ checkout }: { checkout: CheckoutSummary }) {
 
     return (
         <SectionCard
-            title={t('wholesale.checkout.address.choose')}
-            description={t('wholesale.checkout.address.choose_help')}
+            title={
+                billingOnly
+                    ? t('wholesale.checkout.destination.billing_title')
+                    : t('wholesale.checkout.address.choose')
+            }
+            description={
+                billingOnly
+                    ? t('wholesale.checkout.destination.billing_hint')
+                    : t('wholesale.checkout.address.choose_help')
+            }
             actions={
                 <Button asChild variant="ghost" size="sm">
                     <Link href={addressesIndex()}>

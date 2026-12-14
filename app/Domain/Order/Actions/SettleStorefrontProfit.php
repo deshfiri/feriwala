@@ -566,7 +566,7 @@ class SettleStorefrontProfit
      * of it once each, what Banij keeps and the Partner's profit.
      *
      * @param  list<array{item: OrderItem, basis: string, quantity: int, returned: int, selling: Money, cost: Money|null, profit: Money|null, unproven: string|null, unit_cost: Money|null}>  $lines
-     * @param  array{selling: Money, goods: Money, delivery: Money, tax: Money, fees: Money, collection: Money, cod_charge: Money, cod_charge_percent: string, cod_adjustment: Money, gateway_fee: Money, gateway_fee_percent: string|null, gateway_fee_payer: string|null, customer_gateway_fee: Money, cost: Money|null, profit: Money|null, banij_receivable: Money|null, formula: int, payment_method: string}  $totals
+     * @param  array{selling: Money, goods: Money, delivery: Money, tax: Money, fees: Money, collection: Money, cod_charge: Money, cod_charge_percent: string, cod_adjustment: Money, gateway_fee: Money, gateway_fee_percent: string|null, gateway_fee_payer: string|null, customer_gateway_fee: Money, cost: Money|null, prepaid_cost: Money, profit: Money|null, banij_receivable: Money|null, formula: int, payment_method: string}  $totals
      * @return array<string, mixed>
      */
     protected function breakdown(Order $order, array $lines, array $totals): array
@@ -601,6 +601,8 @@ class SettleStorefrontProfit
             'banij_fees' => $totals['fees']->toDecimal(),
             'net_product_selling' => $totals['goods']->toDecimal(),
             'calculated_wholesale_price_total' => $totals['cost']?->toDecimal(),
+            // The Partner's own units: already paid when bought, reported, never charged (formula 4).
+            'prepaid_cost' => $totals['prepaid_cost']->toDecimal(),
             'banij_receivable' => $totals['banij_receivable']?->toDecimal(),
             'partner_profit' => $totals['profit']?->toDecimal(),
             'lines' => array_map(fn (array $line) => [

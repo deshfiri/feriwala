@@ -19,6 +19,8 @@ it('names every system status §18.2 lists', function () {
         'Picking', 'Packing', 'Ready for pickup', 'Courier assigned', 'Shipped', 'In transit',
         'Delivered', 'Completed', 'Delivery failed', 'On hold', 'Cancelled', 'Return requested',
         'Return approved', 'Returning', 'Returned', 'Refund pending', 'Partially refunded', 'Refunded',
+        // A wholesale purchase kept at Banij Warehouse (D34, amended 2026-12-14).
+        'Stored at Banij Warehouse',
     ]);
 });
 
