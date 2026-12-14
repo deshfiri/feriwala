@@ -21,7 +21,9 @@ import { dashboard } from '@/routes';
  *
  * It sits below the full-width top bar, which carries the logo (decided
  * 2026-12-15: "logo will be along with" the top bar), so on a computer it
- * starts under that bar and the logo sits right above it. On a phone the rail
+ * starts under that bar and the logo sits right above it. It is part of the
+ * page, kept in view while the page scrolls, so when the page is pulled past
+ * its top the whole of it — bar, rail and page — moves together. On a phone the rail
  * opens as a sheet over the page, so the logo heads it there.
  *
  * The account menu lives in the top bar rather than down here, so there is
@@ -40,7 +42,8 @@ export function AppSidebar() {
         <Sidebar
             collapsible="icon"
             variant="sidebar"
-            className="top-(--header-height)! h-[calc(100svh-var(--header-height))]! border-r-0!"
+            sticky
+            className="border-r-0!"
         >
             {(isMobile || account) && (
                 <SidebarHeader className="gap-0 p-0">
