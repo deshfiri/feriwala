@@ -11,7 +11,7 @@ import { useTableQuery } from '@/hooks/use-table-query';
 import { useTranslation } from '@/hooks/use-translation';
 import type { Money } from '@/lib/money';
 import type { StatusTone } from '@/lib/status';
-import { index, show } from '@/routes/admin/storefront-profits';
+import { exchangeReview, index, show } from '@/routes/admin/storefront-profits';
 import type { Column, Paginator } from '@/types';
 
 export type StorefrontProfitRow = {
@@ -164,6 +164,13 @@ export default function StorefrontProfits({
                 <PageHeader
                     title={t('storefront_profit.admin_title')}
                     description={t('storefront_profit.admin_description')}
+                    actions={
+                        <Button variant="outline" size="sm" asChild>
+                            <Link href={exchangeReview()}>
+                                {t('storefront_profit.exchange_review.open')}
+                            </Link>
+                        </Button>
+                    }
                 />
 
                 <dl className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6">

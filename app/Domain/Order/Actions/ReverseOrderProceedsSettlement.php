@@ -6,8 +6,8 @@ use App\Domain\Access\Enums\PermissionModule;
 use App\Domain\Audit\Actions\RecordAuditLog;
 use App\Domain\Audit\Data\AuditEntry;
 use App\Domain\Order\Models\OrderProceedsSettlement;
-use App\Domain\Order\Models\OrderReturn;
 use App\Domain\Order\Models\OrderReturnItem;
+use App\Domain\Order\Queries\UnitsBack;
 use App\Domain\Wallet\Data\PostingContext;
 use App\Domain\Wallet\Enums\LedgerDirection;
 use App\Domain\Wallet\Enums\LedgerTransactionType;
@@ -97,10 +97,7 @@ class ReverseOrderProceedsSettlement
 
         // Units an exchange swapped are still sold (D35, amended 2027-01-16).
         $quantity = (int) $locked->orderItem->quantity;
-        $returned = min($quantity, (int) OrderReturnItem::query()
-            ->where('order_item_id', $locked->order_item_id)
-            ->whereIn('order_return_id', OrderReturn::query()->undoesTheSale()->select('id'))
-            ->sum('received_quantity'));
+        $returned = min($quantity, UnitsBack::forItems([$locked->order_item_id])[$locked->order_item_id] ?? 0);
 
         // What all the returned units are worth of the credited profit, less
         // what earlier returns already took back. The last unit takes the rest,

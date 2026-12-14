@@ -160,6 +160,15 @@ class CaseFinancials
             note: $note,
         );
 
+        // The replacement came back after the share was posted (decided 2026-12-14).
+        if (($takenBack = $money('taken_back'))?->isPositive() === true) {
+            $rows[] = $this->row('exchange_share_taken_back', $takenBack, 'debit', note: 'cases.financials.share.taken_back');
+        }
+
+        if (($givenBack = $money('given_back'))?->isPositive() === true) {
+            $rows[] = $this->row('exchange_share_given_back', $givenBack, 'credit', note: 'cases.financials.share.given_back');
+        }
+
         return $rows;
     }
 
