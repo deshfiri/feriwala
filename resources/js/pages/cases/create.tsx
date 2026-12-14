@@ -2,10 +2,13 @@ import { Form, Head, Link } from '@inertiajs/react';
 import { AlertTriangle } from 'lucide-react';
 import { useEffect, useMemo, useState } from 'react';
 import EvidenceDraftUploader from '@/components/cases/evidence-draft-uploader';
+import ChoiceGroup from '@/components/forms/choice-group';
 import FormField from '@/components/forms/form-field';
 import NativeSelect from '@/components/forms/native-select';
+import Textarea from '@/components/forms/textarea';
 import InputError from '@/components/input-error';
 import MoneyAmount from '@/components/money-amount';
+import Notice from '@/components/notice';
 import PageContainer from '@/components/page-container';
 import PageHeader from '@/components/page-header';
 import SectionCard from '@/components/section-card';
@@ -14,7 +17,6 @@ import { Input } from '@/components/ui/input';
 import { Spinner } from '@/components/ui/spinner';
 import { useTranslation } from '@/hooks/use-translation';
 import { isZero } from '@/lib/money';
-import { cn } from '@/lib/utils';
 import { xsrfToken } from '@/lib/xsrf';
 import {
     destroy as discardEvidence,
@@ -49,9 +51,6 @@ type Props = {
     /** Staff only: who the case is opened on behalf of, and who is responsible. */
     staff?: { parties: { value: string; label: string }[] };
 };
-
-const controlClass =
-    'border-input bg-background focus-visible:ring-ring w-full rounded-lg border px-3 py-2 text-sm focus-visible:ring-2 focus-visible:outline-none';
 
 /**
  * Ask for a return or an exchange on one order (D35).
@@ -198,6 +197,68 @@ export default function CreateCase({
         );
     }
 
+    // The figures as the order page lists them: each charge on its line, the total last.
+    const charges: { label: string; note?: string; value: React.ReactNode }[] =
+        [
+            {
+                label: t('cases.financials.rows.original_delivery'),
+                note: t('cases.financials.original_delivery_note'),
+                value: <MoneyAmount amount={estimate.original_delivery} />,
+            },
+            {
+                label: t('cases.financials.rows.return_charge'),
+                value: <MoneyAmount amount={estimate.return_charge} />,
+            },
+            ...(type === 'exchange'
+                ? [
+                      {
+                          label: t('cases.financials.rows.exchange_delivery'),
+                          value: estimate.exchange_delivery ? (
+                              <MoneyAmount
+                                  amount={estimate.exchange_delivery}
+                              />
+                          ) : (
+                              <span className="text-muted-foreground text-xs">
+                                  {t('cases.create.choose_items_first')}
+                              </span>
+                          ),
+                      },
+                  ]
+                : []),
+            ...(type === 'exchange' &&
+            estimate.exchange &&
+            !isZero(estimate.exchange.additional_due)
+                ? [
+                      {
+                          label: t(
+                              'cases.financials.rows.exchange_additional_due',
+                          ),
+                          note: t('cases.financials.collected_from_customer'),
+                          value: (
+                              <MoneyAmount
+                                  amount={estimate.exchange.additional_due}
+                              />
+                          ),
+                      },
+                  ]
+                : []),
+            ...(type === 'exchange' &&
+            estimate.exchange &&
+            !isZero(estimate.exchange.refund_due)
+                ? [
+                      {
+                          label: t('cases.financials.rows.exchange_refund_due'),
+                          note: t('cases.financials.owed_to_customer'),
+                          value: (
+                              <MoneyAmount
+                                  amount={estimate.exchange.refund_due}
+                              />
+                          ),
+                      },
+                  ]
+                : []),
+        ];
+
     return (
         <>
             <Head title={t('cases.create.title')} />
@@ -214,13 +275,13 @@ export default function CreateCase({
                     }}
                 />
 
-                <div className="grid gap-4 lg:grid-cols-[2fr_1fr]">
+                <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_24rem]">
                     <Form
                         {...(urls
                             ? { action: urls.store, method: 'post' as const }
                             : storeRoute.form(order.id))}
                         options={{ preserveScroll: true }}
-                        className="space-y-4"
+                        className="min-w-0 space-y-6"
                     >
                         {({ errors, processing }) => (
                             <>
@@ -231,85 +292,78 @@ export default function CreateCase({
                                 />
                                 <input type="hidden" name="type" value={type} />
 
+                                {/* What is asked for, then which items. */}
                                 <SectionCard title={t('cases.create.what')}>
-                                    <div className="space-y-4">
-                                        <fieldset className="grid gap-2 sm:grid-cols-2">
-                                            <legend className="sr-only">
-                                                {t('cases.create.type')}
-                                            </legend>
-                                            {(
-                                                ['return', 'exchange'] as const
-                                            ).map((option) => (
-                                                <label
-                                                    key={option}
-                                                    className={cn(
-                                                        'flex cursor-pointer gap-3 rounded-lg border p-3 text-sm',
-                                                        type === option
-                                                            ? 'border-primary bg-surface-subtle'
-                                                            : 'border-border',
-                                                    )}
-                                                >
-                                                    <input
-                                                        type="radio"
-                                                        name="type_choice"
-                                                        value={option}
-                                                        checked={
-                                                            type === option
-                                                        }
-                                                        onChange={() =>
-                                                            setType(option)
-                                                        }
-                                                        className="mt-1"
-                                                    />
-                                                    <span>
-                                                        <span className="block font-medium">
-                                                            {t(
-                                                                `cases.kinds.${option}`,
-                                                            )}
-                                                        </span>
-                                                        <span className="text-muted-foreground block text-xs">
-                                                            {t(
-                                                                `cases.create.type_help.${option}`,
-                                                            )}
-                                                        </span>
-                                                    </span>
-                                                </label>
-                                            ))}
-                                        </fieldset>
+                                    <ChoiceGroup
+                                        // The card's title already asks; the group's own stays for screen readers.
+                                        className="[&>legend]:sr-only"
+                                        name="type_choice"
+                                        label={t('cases.create.type')}
+                                        value={type}
+                                        onChange={setType}
+                                        choices={(
+                                            ['return', 'exchange'] as const
+                                        ).map((option) => ({
+                                            value: option,
+                                            label: t(`cases.kinds.${option}`),
+                                            hint: t(
+                                                `cases.create.type_help.${option}`,
+                                            ),
+                                        }))}
+                                    />
+                                </SectionCard>
 
-                                        {!eligibility.eligible ? (
-                                            <p className="text-sm" role="alert">
-                                                {t(
-                                                    `cases.create.refusals.${eligibility.refusal ?? 'order_not_returnable'}`,
-                                                )}
-                                            </p>
-                                        ) : (
-                                            <fieldset className="space-y-3">
-                                                <legend className="text-sm font-medium">
-                                                    {t('cases.create.items')}
-                                                </legend>
-                                                {eligibility.window_closes_at && (
-                                                    <p className="text-muted-foreground text-xs">
-                                                        {t(
-                                                            'cases.create.window',
-                                                            {
-                                                                time: new Date(
-                                                                    eligibility.window_closes_at,
-                                                                ).toLocaleString(
-                                                                    locale,
-                                                                ),
-                                                            },
-                                                        )}
-                                                    </p>
-                                                )}
-                                                {eligibility.lines.map(
-                                                    (line) => (
-                                                        <div
-                                                            key={line.id}
-                                                            className="border-border space-y-2 rounded-lg border p-3"
-                                                        >
+                                <SectionCard
+                                    title={t('cases.create.items')}
+                                    description={
+                                        eligibility.eligible &&
+                                        eligibility.window_closes_at
+                                            ? t('cases.create.window', {
+                                                  time: new Date(
+                                                      eligibility.window_closes_at,
+                                                  ).toLocaleString(locale),
+                                              })
+                                            : undefined
+                                    }
+                                    contentClassName="p-0"
+                                >
+                                    {!eligibility.eligible ? (
+                                        <p
+                                            className="px-5 py-5 text-sm"
+                                            role="alert"
+                                        >
+                                            {t(
+                                                `cases.create.refusals.${eligibility.refusal ?? 'order_not_returnable'}`,
+                                            )}
+                                        </p>
+                                    ) : (
+                                        <ul className="divide-border divide-y">
+                                            {eligibility.lines.map((line) => {
+                                                const quantity = Number(
+                                                    lines[line.sku] ?? 0,
+                                                );
+
+                                                return (
+                                                    <li
+                                                        key={line.id}
+                                                        className="space-y-3 px-5 py-4"
+                                                    >
+                                                        <div className="flex flex-wrap items-start justify-between gap-4">
+                                                            <div className="min-w-0 flex-1">
+                                                                <p className="leading-6 font-medium">
+                                                                    {line.name}
+                                                                </p>
+                                                                <p className="text-muted-foreground font-mono text-xs">
+                                                                    {line.sku}
+                                                                    {line.variant
+                                                                        ? ` · ${line.variant}`
+                                                                        : ''}
+                                                                </p>
+                                                            </div>
                                                             <FormField
-                                                                label={`${line.name}${line.variant ? ` · ${line.variant}` : ''} (${line.sku})`}
+                                                                label={t(
+                                                                    'cases.create.quantity',
+                                                                )}
                                                                 hint={t(
                                                                     'cases.create.up_to',
                                                                     {
@@ -323,6 +377,7 @@ export default function CreateCase({
                                                                         `lines.${line.sku}`
                                                                     ]
                                                                 }
+                                                                className="w-48"
                                                             >
                                                                 {(field) => (
                                                                     <Input
@@ -360,99 +415,97 @@ export default function CreateCase({
                                                                             line.returnable ===
                                                                             0
                                                                         }
-                                                                        className="w-28"
                                                                     />
                                                                 )}
                                                             </FormField>
-
-                                                            {type ===
-                                                                'exchange' &&
-                                                                Number(
-                                                                    lines[
-                                                                        line.sku
-                                                                    ] ?? 0,
-                                                                ) > 0 && (
-                                                                    <FormField
-                                                                        label={t(
-                                                                            'cases.create.replacement',
-                                                                        )}
-                                                                        hint={t(
-                                                                            'cases.create.replacement_help',
-                                                                        )}
-                                                                    >
-                                                                        {(
-                                                                            field,
-                                                                        ) => (
-                                                                            <NativeSelect
-                                                                                {...field}
-                                                                                name={`replacements[${line.sku}]`}
-                                                                                value={
-                                                                                    swaps[
-                                                                                        line
-                                                                                            .sku
-                                                                                    ] ??
-                                                                                    ''
-                                                                                }
-                                                                                onChange={(
-                                                                                    event,
-                                                                                ) =>
-                                                                                    setSwaps(
-                                                                                        (
-                                                                                            all,
-                                                                                        ) => ({
-                                                                                            ...all,
-                                                                                            [line.sku]:
-                                                                                                event
-                                                                                                    .target
-                                                                                                    .value,
-                                                                                        }),
-                                                                                    )
-                                                                                }
-                                                                            >
-                                                                                <option value="">
-                                                                                    {t(
-                                                                                        'cases.create.same_product',
-                                                                                    )}
-                                                                                </option>
-                                                                                {replacements
-                                                                                    .filter(
-                                                                                        (
-                                                                                            option,
-                                                                                        ) =>
-                                                                                            option.sku !==
-                                                                                            line.sku,
-                                                                                    )
-                                                                                    .map(
-                                                                                        (
-                                                                                            option,
-                                                                                        ) => (
-                                                                                            <option
-                                                                                                key={
-                                                                                                    option.sku
-                                                                                                }
-                                                                                                value={
-                                                                                                    option.sku
-                                                                                                }
-                                                                                            >
-                                                                                                {
-                                                                                                    option.label
-                                                                                                }
-                                                                                            </option>
-                                                                                        ),
-                                                                                    )}
-                                                                            </NativeSelect>
-                                                                        )}
-                                                                    </FormField>
-                                                                )}
                                                         </div>
-                                                    ),
-                                                )}
-                                                <InputError
-                                                    message={errors.lines}
-                                                />
-                                            </fieldset>
-                                        )}
-                                    </div>
+
+                                                        {type === 'exchange' &&
+                                                            quantity > 0 && (
+                                                                <FormField
+                                                                    label={t(
+                                                                        'cases.create.replacement',
+                                                                    )}
+                                                                    hint={t(
+                                                                        'cases.create.replacement_help',
+                                                                    )}
+                                                                >
+                                                                    {(
+                                                                        field,
+                                                                    ) => (
+                                                                        <NativeSelect
+                                                                            {...field}
+                                                                            name={`replacements[${line.sku}]`}
+                                                                            value={
+                                                                                swaps[
+                                                                                    line
+                                                                                        .sku
+                                                                                ] ??
+                                                                                ''
+                                                                            }
+                                                                            onChange={(
+                                                                                event,
+                                                                            ) =>
+                                                                                setSwaps(
+                                                                                    (
+                                                                                        all,
+                                                                                    ) => ({
+                                                                                        ...all,
+                                                                                        [line.sku]:
+                                                                                            event
+                                                                                                .target
+                                                                                                .value,
+                                                                                    }),
+                                                                                )
+                                                                            }
+                                                                        >
+                                                                            <option value="">
+                                                                                {t(
+                                                                                    'cases.create.same_product',
+                                                                                )}
+                                                                            </option>
+                                                                            {replacements
+                                                                                .filter(
+                                                                                    (
+                                                                                        option,
+                                                                                    ) =>
+                                                                                        option.sku !==
+                                                                                        line.sku,
+                                                                                )
+                                                                                .map(
+                                                                                    (
+                                                                                        option,
+                                                                                    ) => (
+                                                                                        <option
+                                                                                            key={
+                                                                                                option.sku
+                                                                                            }
+                                                                                            value={
+                                                                                                option.sku
+                                                                                            }
+                                                                                        >
+                                                                                            {
+                                                                                                option.label
+                                                                                            }
+                                                                                        </option>
+                                                                                    ),
+                                                                                )}
+                                                                        </NativeSelect>
+                                                                    )}
+                                                                </FormField>
+                                                            )}
+                                                    </li>
+                                                );
+                                            })}
+                                        </ul>
+                                    )}
+                                    {errors.lines && (
+                                        <div className="px-5 pb-4">
+                                            <InputError
+                                                message={errors.lines}
+                                            />
+                                        </div>
+                                    )}
                                 </SectionCard>
 
                                 {staff && (
@@ -463,72 +516,52 @@ export default function CreateCase({
                                         )}
                                     >
                                         <div className="grid gap-4 sm:grid-cols-2">
-                                            <FormField
-                                                label={t(
-                                                    'cases.create.staff.on_behalf_of',
-                                                )}
-                                                error={errors.on_behalf_of}
-                                            >
-                                                {(field) => (
-                                                    <select
-                                                        {...field}
-                                                        name="on_behalf_of"
-                                                        defaultValue="partner"
-                                                        className={controlClass}
-                                                        data-test="case-on-behalf-of"
-                                                    >
-                                                        {staff.parties.map(
-                                                            (party) => (
-                                                                <option
-                                                                    key={
-                                                                        party.value
-                                                                    }
-                                                                    value={
-                                                                        party.value
-                                                                    }
-                                                                >
-                                                                    {
-                                                                        party.label
-                                                                    }
-                                                                </option>
-                                                            ),
-                                                        )}
-                                                    </select>
-                                                )}
-                                            </FormField>
-                                            <FormField
-                                                label={t(
-                                                    'cases.create.staff.responsible',
-                                                )}
-                                                error={errors.responsible}
-                                            >
-                                                {(field) => (
-                                                    <select
-                                                        {...field}
-                                                        name="responsible"
-                                                        defaultValue="partner"
-                                                        className={controlClass}
-                                                        data-test="case-responsible"
-                                                    >
-                                                        {staff.parties.map(
-                                                            (party) => (
-                                                                <option
-                                                                    key={
-                                                                        party.value
-                                                                    }
-                                                                    value={
-                                                                        party.value
-                                                                    }
-                                                                >
-                                                                    {
-                                                                        party.label
-                                                                    }
-                                                                </option>
-                                                            ),
-                                                        )}
-                                                    </select>
-                                                )}
-                                            </FormField>
+                                            {(
+                                                [
+                                                    [
+                                                        'on_behalf_of',
+                                                        'case-on-behalf-of',
+                                                    ],
+                                                    [
+                                                        'responsible',
+                                                        'case-responsible',
+                                                    ],
+                                                ] as const
+                                            ).map(([name, test]) => (
+                                                <FormField
+                                                    key={name}
+                                                    label={t(
+                                                        `cases.create.staff.${name}`,
+                                                    )}
+                                                    error={errors[name]}
+                                                >
+                                                    {(field) => (
+                                                        <NativeSelect
+                                                            {...field}
+                                                            name={name}
+                                                            defaultValue="partner"
+                                                            data-test={test}
+                                                        >
+                                                            {staff.parties.map(
+                                                                (party) => (
+                                                                    <option
+                                                                        key={
+                                                                            party.value
+                                                                        }
+                                                                        value={
+                                                                            party.value
+                                                                        }
+                                                                    >
+                                                                        {
+                                                                            party.label
+                                                                        }
+                                                                    </option>
+                                                                ),
+                                                            )}
+                                                        </NativeSelect>
+                                                    )}
+                                                </FormField>
+                                            ))}
                                         </div>
                                     </SectionCard>
                                 )}
@@ -570,12 +603,11 @@ export default function CreateCase({
                                             error={errors.description}
                                         >
                                             {(field) => (
-                                                <textarea
+                                                <Textarea
                                                     {...field}
                                                     name="description"
                                                     rows={4}
                                                     maxLength={2000}
-                                                    className={controlClass}
                                                 />
                                             )}
                                         </FormField>
@@ -603,31 +635,16 @@ export default function CreateCase({
                                     </SectionCard>
                                 )}
 
-                                <SectionCard title={t('cases.create.confirm')}>
-                                    <div className="space-y-3 text-sm">
-                                        <p>
-                                            {t(
-                                                `cases.create.confirm_text.${type}`,
-                                            )}
-                                        </p>
-                                        <label className="flex items-start gap-2">
-                                            <input
-                                                type="checkbox"
-                                                name="confirmed"
-                                                value="1"
-                                                required
-                                                className="mt-1"
-                                            />
-                                            <span>
-                                                {t(
-                                                    'cases.create.confirm_label',
-                                                )}
-                                            </span>
-                                        </label>
-                                        <InputError
-                                            message={errors.confirmed}
-                                        />
-                                        <div className="flex flex-wrap gap-2">
+                                {/* What sending it means, the agreement, and the buttons. */}
+                                <SectionCard
+                                    title={t('cases.create.confirm')}
+                                    footer={
+                                        <>
+                                            <Button asChild variant="ghost">
+                                                <Link href={casesIndex()}>
+                                                    {t('common.actions.cancel')}
+                                                </Link>
+                                            </Button>
                                             <Button
                                                 type="submit"
                                                 disabled={
@@ -641,12 +658,32 @@ export default function CreateCase({
                                                     `cases.create.submit.${type}`,
                                                 )}
                                             </Button>
-                                            <Button asChild variant="ghost">
-                                                <Link href={casesIndex()}>
-                                                    {t('common.actions.cancel')}
-                                                </Link>
-                                            </Button>
-                                        </div>
+                                        </>
+                                    }
+                                >
+                                    <div className="space-y-4">
+                                        <Notice tone="info" inset>
+                                            {t(
+                                                `cases.create.confirm_text.${type}`,
+                                            )}
+                                        </Notice>
+                                        <label className="flex cursor-pointer items-start gap-3 text-sm">
+                                            <input
+                                                type="checkbox"
+                                                name="confirmed"
+                                                value="1"
+                                                required
+                                                className="accent-brand mt-0.5 size-4"
+                                            />
+                                            <span>
+                                                {t(
+                                                    'cases.create.confirm_label',
+                                                )}
+                                            </span>
+                                        </label>
+                                        <InputError
+                                            message={errors.confirmed}
+                                        />
                                     </div>
                                 </SectionCard>
                             </>
@@ -655,102 +692,14 @@ export default function CreateCase({
 
                     <aside
                         aria-label={t('cases.create.estimate')}
-                        className="lg:sticky lg:top-4 lg:self-start"
+                        className="lg:sticky lg:top-4"
                     >
                         <SectionCard
                             title={t('cases.create.estimate')}
                             description={t('cases.create.estimate_help')}
-                        >
-                            <div
-                                aria-busy={estimating}
-                                className="space-y-3 text-sm"
-                            >
-                                <Row
-                                    label={t(
-                                        'cases.financials.rows.original_delivery',
-                                    )}
-                                    note={t(
-                                        'cases.financials.original_delivery_note',
-                                    )}
-                                >
-                                    <MoneyAmount
-                                        amount={estimate.original_delivery}
-                                    />
-                                </Row>
-                                <Row
-                                    label={t(
-                                        'cases.financials.rows.return_charge',
-                                    )}
-                                >
-                                    <MoneyAmount
-                                        amount={estimate.return_charge}
-                                    />
-                                </Row>
-                                {type === 'exchange' && (
-                                    <Row
-                                        label={t(
-                                            'cases.financials.rows.exchange_delivery',
-                                        )}
-                                    >
-                                        {estimate.exchange_delivery ? (
-                                            <MoneyAmount
-                                                amount={
-                                                    estimate.exchange_delivery
-                                                }
-                                            />
-                                        ) : (
-                                            <span className="text-muted-foreground text-xs">
-                                                {t(
-                                                    'cases.create.choose_items_first',
-                                                )}
-                                            </span>
-                                        )}
-                                    </Row>
-                                )}
-                                {type === 'exchange' && estimate.exchange && (
-                                    <>
-                                        {!isZero(
-                                            estimate.exchange.additional_due,
-                                        ) && (
-                                            <Row
-                                                label={t(
-                                                    'cases.financials.rows.exchange_additional_due',
-                                                )}
-                                                note={t(
-                                                    'cases.financials.collected_from_customer',
-                                                )}
-                                            >
-                                                <MoneyAmount
-                                                    amount={
-                                                        estimate.exchange
-                                                            .additional_due
-                                                    }
-                                                />
-                                            </Row>
-                                        )}
-                                        {!isZero(
-                                            estimate.exchange.refund_due,
-                                        ) && (
-                                            <Row
-                                                label={t(
-                                                    'cases.financials.rows.exchange_refund_due',
-                                                )}
-                                                note={t(
-                                                    'cases.financials.owed_to_customer',
-                                                )}
-                                            >
-                                                <MoneyAmount
-                                                    amount={
-                                                        estimate.exchange
-                                                            .refund_due
-                                                    }
-                                                />
-                                            </Row>
-                                        )}
-                                    </>
-                                )}
-                                <div className="bg-surface-subtle flex items-center justify-between gap-3 rounded-lg border p-3">
-                                    <span className="font-medium">
+                            footer={
+                                <div className="flex w-full items-baseline justify-between gap-4 py-1">
+                                    <span className="text-base font-semibold">
                                         {t('cases.create.estimated_total')}
                                     </span>
                                     {estimating ? (
@@ -758,22 +707,52 @@ export default function CreateCase({
                                     ) : (
                                         <MoneyAmount
                                             amount={estimate.estimated_total}
+                                            className="text-base font-semibold"
                                         />
                                     )}
                                 </div>
+                            }
+                        >
+                            <div aria-busy={estimating} className="space-y-4">
+                                <dl className="space-y-3 text-sm">
+                                    {charges.map((charge) => (
+                                        <div
+                                            key={charge.label}
+                                            className="flex items-start justify-between gap-4"
+                                        >
+                                            <dt className="min-w-0">
+                                                <span className="text-muted-foreground block">
+                                                    {charge.label}
+                                                </span>
+                                                {charge.note && (
+                                                    <span className="text-muted-foreground/80 block text-xs">
+                                                        {charge.note}
+                                                    </span>
+                                                )}
+                                            </dt>
+                                            <dd className="text-right tabular-nums">
+                                                {charge.value}
+                                            </dd>
+                                        </div>
+                                    ))}
+                                </dl>
                                 {estimateError && (
                                     <InputError message={estimateError} />
                                 )}
-                                <p className="text-muted-foreground text-xs">
-                                    {t(`cases.create.estimate_notes.${type}`)}
-                                </p>
-                                {type === 'return' && (
-                                    <p className="text-muted-foreground text-xs">
+                                <div className="text-muted-foreground space-y-1 border-t pt-3 text-xs">
+                                    <p>
                                         {t(
-                                            'cases.create.refund_after_inspection',
+                                            `cases.create.estimate_notes.${type}`,
                                         )}
                                     </p>
-                                )}
+                                    {type === 'return' && (
+                                        <p>
+                                            {t(
+                                                'cases.create.refund_after_inspection',
+                                            )}
+                                        </p>
+                                    )}
+                                </div>
                             </div>
                         </SectionCard>
                     </aside>
@@ -786,25 +765,3 @@ export default function CreateCase({
 CreateCase.layout = {
     breadcrumbs: [{ title: 'nav.returns_exchanges', href: casesIndex() }],
 };
-
-function Row({
-    label,
-    note,
-    children,
-}: {
-    label: string;
-    note?: string;
-    children: React.ReactNode;
-}) {
-    return (
-        <div className="flex items-start justify-between gap-3">
-            <div className="min-w-0">
-                <div>{label}</div>
-                {note && (
-                    <div className="text-muted-foreground text-xs">{note}</div>
-                )}
-            </div>
-            <div>{children}</div>
-        </div>
-    );
-}

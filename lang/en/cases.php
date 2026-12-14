@@ -435,6 +435,7 @@ return [
             'exchange' => 'Send the item back and get a replacement.',
         ],
         'items' => 'Items and quantities',
+        'quantity' => 'Quantity',
         'window' => 'You can ask until :time.',
         'up_to' => 'Up to :count can still come back',
         'replacement' => 'Replace with',
