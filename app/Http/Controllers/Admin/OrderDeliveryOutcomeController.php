@@ -107,6 +107,11 @@ class OrderDeliveryOutcomeController extends Controller
         $record = Order::query()->where('public_id', $order)->firstOrFail();
         Gate::forUser($actor)->authorize('transition', $record);
 
+        // Updated only while shipped (2026-12-14): once delivered there is nothing to update.
+        if (DeliveryOutcomeSettlement::isPastShipping($record)) {
+            throw ValidationException::withMessages(['outcome' => __('delivery_outcome.refused.settled')]);
+        }
+
         $money = ['nullable', new DecimalAmountRule];
         $validated = $request->validate([
             // Only what staff choose from now (D55, amended 2026-12-14).

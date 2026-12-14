@@ -51,6 +51,16 @@ use InvalidArgumentException;
  */
 class DeliveryOutcomeSettlement
 {
+    /**
+     * Shipped, or out for delivery as one of its updates: the only time a delivery
+     * is updated (2026-12-14). Once delivered there is nothing to update; a failed
+     * delivery comes back through Back from courier.
+     */
+    public const OPEN = [
+        OrderDeliveryStatus::Shipped,
+        OrderDeliveryStatus::OutForDelivery,
+    ];
+
     public function __construct(
         protected StorefrontProfitCalculator $profits,
         protected ReturnChargeRate $rate,
@@ -277,6 +287,24 @@ class DeliveryOutcomeSettlement
         }
 
         return [$kept, $returned];
+    }
+
+    /** Whether the order is shipped and on its way, so staff may update its delivery. */
+    public static function isOpen(Order $order): bool
+    {
+        return in_array($order->delivery_status, self::OPEN, true);
+    }
+
+    /**
+     * Whether staff can no longer update its delivery because it is past shipping:
+     * delivered, failed, returned, refunded or cancelled. Only staff's update is
+     * held to this; a COD correction, a return received and a reversal still
+     * work the settlement out again through {@see plan()}.
+     */
+    public static function isPastShipping(Order $order): bool
+    {
+        return ! self::isOpen($order)
+            && ! in_array($order->delivery_status, [OrderDeliveryStatus::NotShipped, OrderDeliveryStatus::CourierAssigned], true);
     }
 
     /** Whether the order was ever delivered: a later return is a D35 case, not this. */

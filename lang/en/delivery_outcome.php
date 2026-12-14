@@ -90,6 +90,7 @@ return [
         'partial_everything_kept' => 'The customer kept everything. Record it as delivered.',
         'partial_collected_out_of_range' => 'The collected amount must be between 0 and :total, the price of the kept items with delivery.',
         'not_shipped' => 'This order has not been shipped yet. Record its delivery once it is with the courier.',
+        'settled' => 'A delivery is updated only while the order is shipped. This one is past that: anything coming back is recorded in Returns, Exchanges & Damages.',
         'online_no_cod' => 'This order was paid online, so nothing was collected at the door: leave the COD amount empty.',
         'collected_out_of_range' => 'The COD collected must be between ৳0 and the order total of ৳:total.',
         'adjustment_reason_required' => 'Say why less than the order total was collected.',
