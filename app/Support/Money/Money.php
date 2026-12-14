@@ -120,6 +120,22 @@ final class Money implements JsonSerializable, Stringable
     }
 
     /**
+     * Divide by a whole number of units, rounding the result to the currency's
+     * scale — an average price per unit, say. The rounding is stated, as for a
+     * percentage: an average is shown, never added back up into a total.
+     */
+    public function dividedBy(int $divisor, RoundingMode $rounding = RoundingMode::HalfAwayFromZero): self
+    {
+        if ($divisor <= 0) {
+            throw new InvalidArgumentException('Money is divided by a positive whole number.');
+        }
+
+        $quotient = bcdiv($this->amount, (string) $divisor, self::CALCULATION_SCALE);
+
+        return $this->withAmount(bcround($quotient, $this->currency->scale(), $rounding));
+    }
+
+    /**
      * Take a percentage of this amount — the basis of percentage commission,
      * tax, and gateway charge calculations.
      *
