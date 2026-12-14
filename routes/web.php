@@ -2641,6 +2641,8 @@ Route::middleware(['auth', 'noindex', 'two-factor'])
          * confirmed password and two-factor.
          */
         Route::get('storefront-profits', [StorefrontProfitController::class, 'index'])->name('storefront-profits.index');
+        // Read-only: exchanges settled before the original sale stood (decided 2026-12-14).
+        Route::get('storefront-profits/exchange-review', [StorefrontProfitController::class, 'exchangeReview'])->name('storefront-profits.exchange-review');
         Route::get('storefront-profits/{profit}', [StorefrontProfitController::class, 'show'])->name('storefront-profits.show');
         Route::post('storefront-profits/{profit}/retry', [StorefrontProfitController::class, 'retry'])->name('storefront-profits.retry');
         Route::post('storefront-profits/{profit}/hold-release', [StorefrontProfitController::class, 'clearHold'])

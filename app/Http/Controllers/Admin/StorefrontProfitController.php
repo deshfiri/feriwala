@@ -16,6 +16,7 @@ use App\Domain\Order\Models\OrderItem;
 use App\Domain\Order\Models\PartnerStorefrontProfit;
 use App\Domain\Order\Models\PartnerStorefrontProfitLine;
 use App\Domain\Order\Models\PartnerStorefrontProfitReversal;
+use App\Domain\Order\Queries\ExchangeProfitReview;
 use App\Http\Controllers\Controller;
 use App\Models\User;
 use App\Support\Money\Currency;
@@ -27,6 +28,7 @@ use Carbon\CarbonImmutable;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Pagination\LengthAwarePaginator;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Validation\ValidationException;
@@ -46,6 +48,29 @@ class StorefrontProfitController extends Controller
 {
     /** @var list<string> what a person settles by hand, filterable on the list */
     public const QUEUE_REASONS = ['awaiting_collection', 'possible_duplicate', 'delivered_time_unproven', 'cost_unproven', 'negative_profit', 'collection_mismatch'];
+
+    /**
+     * Exchanges whose original sale had its profit taken back before the sale
+     * stood (decided 2026-12-14, Project Owner: report first, then decide).
+     * Read-only: Finance sees what would be given back; nothing is changed here.
+     */
+    public function exchangeReview(Request $request, ExchangeProfitReview $review): Response
+    {
+        Gate::authorize(PermissionCatalogue::name(PermissionModule::Order, PermissionAction::View));
+
+        $rows = collect($review->rows());
+        $page = max(1, (int) $request->integer('page', 1));
+        $total = $rows->reduce(fn (?Money $sum, array $row) => $row['give_back'] === null ? $sum : ($sum ?? Money::zero(Currency::from($row['give_back']['currency'])))->plus(Money::fromDecimal($row['give_back']['amount'], Currency::from($row['give_back']['currency']))));
+
+        return Inertia::render('admin/storefront-profits/exchange-review', [
+            'rows' => new LengthAwarePaginator($rows->forPage($page, 25)->values(), $rows->count(), 25, $page, ['path' => $request->url(), 'query' => $request->query()]),
+            'summary' => [
+                'orders' => $rows->count(),
+                'unproven' => $rows->whereNull('give_back')->count(),
+                'give_back' => $total?->jsonSerialize(),
+            ],
+        ]);
+    }
 
     /**
      * Staff have checked a held profit — the earlier credit is not this one, or
