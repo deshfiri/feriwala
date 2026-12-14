@@ -7,6 +7,7 @@ use App\Domain\Learning\LearningCache;
 use App\Domain\Learning\Models\LearningCategory;
 use App\Domain\Learning\Models\LearningVideo;
 use App\Domain\Learning\Models\LearningVideoProgress;
+use App\Domain\Learning\VideoLinks;
 use App\Models\User;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 use Illuminate\Database\Eloquent\Builder;
@@ -200,6 +201,8 @@ class LearningLibrary
             return array_values(array_filter([$video->thumbnail()]));
         }
 
+        $stream = $video->source === LearningVideoSource::CloudflareStream ? VideoLinks::cloudflareStream($video->url) : null;
+
         return match ($video->source) {
             LearningVideoSource::Youtube => array_map(
                 fn (string $size) => 'https://i.ytimg.com/vi/'.$video->provider_id.'/'.$size.'.jpg',
@@ -208,19 +211,32 @@ class LearningLibrary
             LearningVideoSource::Vimeo => $video->thumbnail_url === null
                 ? []
                 : [(string) preg_replace('/-d_\d+(x\d+)?(?=\?|$)/', '-d_1280x720', $video->thumbnail_url)],
+            LearningVideoSource::CloudflareStream => $stream === null ? [] : [VideoLinks::cloudflareThumbnail($stream['id'], $stream['customer'], 720)],
+            // Bunny Stream and file links have no picture to find; staff upload one.
+            LearningVideoSource::Bunny, LearningVideoSource::R2, LearningVideoSource::Url => [],
         };
     }
 
     /**
-     * How the page embeds it: the provider and its id for the video.
+     * How the page plays it (decided 2026-12-15): in the provider's own player
+     * by its id (and, for Bunny and Cloudflare Stream, its embed link), or in
+     * the browser's from a file link. A private R2 file plays through Banij's
+     * own address, which signs a fresh link each time it is asked.
      *
-     * @return array{source: string, provider_id: string}
+     * @return array{source: string, provider_id: string|null, embed_url: string|null, src: string|null, hls: bool, private: bool}
      */
     public function player(LearningVideo $video): array
     {
+        $embed = $video->source->isEmbed();
+        $private = $video->source === LearningVideoSource::R2 && $video->storage_key !== null;
+
         return [
             'source' => $video->source->value,
             'provider_id' => $video->provider_id,
+            'embed_url' => in_array($video->source, [LearningVideoSource::Bunny, LearningVideoSource::CloudflareStream], true) ? $video->url : null,
+            'src' => $embed ? null : ($private ? route('learning.stream', $video->public_id) : $video->url),
+            'hls' => ! $embed && VideoLinks::isHls($video->url),
+            'private' => $private,
         ];
     }
 

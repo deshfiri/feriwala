@@ -23,7 +23,14 @@ const youtubeVideo: LearningVideoDetail = {
     url: '/learning/v1',
     description: null,
     posters: [],
-    player: { source: 'youtube', provider_id: 'dQw4w9WgXcQ' },
+    player: {
+        source: 'youtube',
+        provider_id: 'dQw4w9WgXcQ',
+        embed_url: null,
+        src: null,
+        hls: false,
+        private: false,
+    },
     previous: null,
     next: null,
     related: [],
@@ -31,8 +38,80 @@ const youtubeVideo: LearningVideoDetail = {
 
 const vimeoVideo: LearningVideoDetail = {
     ...youtubeVideo,
-    player: { source: 'vimeo', provider_id: '76979871' },
+    player: {
+        ...youtubeVideo.player,
+        source: 'vimeo',
+        provider_id: '76979871',
+    },
 };
+
+const bunnyVideo: LearningVideoDetail = {
+    ...youtubeVideo,
+    player: {
+        ...youtubeVideo.player,
+        source: 'bunny',
+        provider_id: '12345/0f1e2d3c-4b5a-6978-8091-a2b3c4d5e6f7',
+        embed_url:
+            'https://iframe.mediadelivery.net/embed/12345/0f1e2d3c-4b5a-6978-8091-a2b3c4d5e6f7',
+    },
+};
+
+const cloudflareVideo: LearningVideoDetail = {
+    ...youtubeVideo,
+    player: {
+        ...youtubeVideo.player,
+        source: 'cloudflare_stream',
+        provider_id: '0123456789abcdef0123456789abcdef',
+        embed_url:
+            'https://iframe.videodelivery.net/0123456789abcdef0123456789abcdef',
+    },
+};
+
+const fileVideo: LearningVideoDetail = {
+    ...youtubeVideo,
+    player: {
+        ...youtubeVideo.player,
+        source: 'url',
+        provider_id: null,
+        src: 'https://cdn.example/lesson.mp4',
+    },
+};
+
+const privateR2Video: LearningVideoDetail = {
+    ...youtubeVideo,
+    player: {
+        ...youtubeVideo.player,
+        source: 'r2',
+        provider_id: null,
+        src: '/learning/v1/stream',
+        private: true,
+    },
+};
+
+const hlsVideo: LearningVideoDetail = {
+    ...youtubeVideo,
+    player: {
+        ...youtubeVideo.player,
+        source: 'url',
+        provider_id: null,
+        src: 'https://cdn.example/lesson/index.m3u8',
+        hls: true,
+    },
+};
+
+/** Press play, then let a provider's script "load". */
+function startWithScript(src: string) {
+    fireEvent.click(screen.getByRole('button', { name: 'learning.show.play' }));
+    const script = document.head.querySelector(`script[src="${src}"]`);
+
+    if (script) {
+        act(() => {
+            script.dispatchEvent(new Event('load'));
+        });
+    }
+
+    return script;
+}
 
 const PLAYING = 1;
 const PAUSED = 2;
@@ -374,5 +453,188 @@ describe('the learning video embed', () => {
             ).toBeVisible(),
         );
         expect(screen.queryByText('learning.show.unavailable')).toBeNull();
+    });
+
+    it('plays Bunny Stream in its own player, followed through Player.js', async () => {
+        const handlers: Record<string, () => unknown> = {};
+        const setCurrentTime = vi.fn();
+        window.playerjs = {
+            Player: class {
+                on(event: string, callback: () => unknown) {
+                    handlers[event] = callback;
+                }
+                getCurrentTime(reply: (seconds: number) => void) {
+                    reply(now);
+                }
+                getDuration(reply: (seconds: number) => void) {
+                    reply(120);
+                }
+                setCurrentTime = setCurrentTime;
+            } as never,
+        };
+        render(
+            <VideoPlayer
+                video={bunnyVideo}
+                progressUrl="/learning/v1/progress"
+            />,
+        );
+
+        startWithScript(
+            'https://assets.mediadelivery.net/playerjs/playerjs-latest.min.js',
+        );
+        const frame = document.querySelector('iframe')!;
+        expect(frame.src).toBe(
+            'https://iframe.mediadelivery.net/embed/12345/0f1e2d3c-4b5a-6978-8091-a2b3c4d5e6f7?autoplay=true&preload=true&responsive=true',
+        );
+        expect(frame).toHaveAttribute('allowfullscreen');
+
+        await waitFor(() => expect(handlers.ready).toBeDefined());
+        act(() => {
+            void handlers.ready();
+        });
+        expect(setCurrentTime).toHaveBeenCalledWith(30);
+
+        act(() => {
+            void handlers.play();
+        });
+        await waitFor(() => expect(fetchMock).toHaveBeenCalled());
+        expect(body(0)).toMatchObject({ event: 'play', position: 30 });
+    });
+
+    it('plays Cloudflare Stream in its own player, starting where the person stopped', async () => {
+        const handlers: Record<string, () => unknown> = {};
+        window.Stream = vi.fn(() => ({
+            get currentTime() {
+                return now;
+            },
+            duration: 120,
+            addEventListener: (event: string, callback: () => unknown) => {
+                handlers[event] = callback;
+            },
+        })) as never;
+        render(
+            <VideoPlayer
+                video={cloudflareVideo}
+                progressUrl="/learning/v1/progress"
+            />,
+        );
+
+        startWithScript(
+            'https://embed.cloudflarestream.com/embed/sdk.latest.js',
+        );
+        expect(document.querySelector('iframe')!.src).toBe(
+            'https://iframe.videodelivery.net/0123456789abcdef0123456789abcdef?autoplay=true&preload=auto&startTime=30s',
+        );
+
+        await waitFor(() => expect(handlers.play).toBeDefined());
+        act(() => {
+            void handlers.play();
+        });
+        await waitFor(() => expect(fetchMock).toHaveBeenCalled());
+        expect(body(0)).toMatchObject({ event: 'play', position: 30 });
+    });
+
+    describe("a file link in the browser's own player", () => {
+        beforeEach(() => {
+            vi.spyOn(HTMLMediaElement.prototype, 'play').mockImplementation(
+                () => Promise.resolve(),
+            );
+            vi.spyOn(HTMLMediaElement.prototype, 'pause').mockImplementation(
+                () => undefined,
+            );
+        });
+
+        afterEach(() => vi.restoreAllMocks());
+
+        it("plays it with fullscreen controls and Banij's speed control, and reports real playback", async () => {
+            render(
+                <VideoPlayer
+                    video={fileVideo}
+                    progressUrl="/learning/v1/progress"
+                />,
+            );
+
+            fireEvent.click(
+                screen.getByRole('button', { name: 'learning.show.play' }),
+            );
+            const element = document.querySelector('video')!;
+            expect(element.src).toBe('https://cdn.example/lesson.mp4');
+            expect(element.controls).toBe(true);
+            Object.defineProperty(element, 'currentTime', {
+                get: () => now,
+                set: (value: number) => (now = value),
+                configurable: true,
+            });
+
+            fireEvent.change(screen.getByLabelText('learning.show.speed'), {
+                target: { value: '1.5' },
+            });
+            expect(element.playbackRate).toBe(1.5);
+
+            fireEvent.play(element);
+            await waitFor(() => expect(fetchMock).toHaveBeenCalled());
+            expect(body(0)).toMatchObject({ event: 'play', position: 30 });
+        });
+
+        it('asks for a fresh signed link when a private R2 one runs out, carrying on where it was', async () => {
+            render(
+                <VideoPlayer
+                    video={privateR2Video}
+                    progressUrl="/learning/v1/progress"
+                />,
+            );
+
+            fireEvent.click(
+                screen.getByRole('button', { name: 'learning.show.play' }),
+            );
+            const element = document.querySelector('video')!;
+            expect(element.getAttribute('src')).toBe('/learning/v1/stream');
+
+            fireEvent.error(element);
+            expect(element.getAttribute('src')).toMatch(
+                /^\/learning\/v1\/stream\?fresh=\d+$/,
+            );
+            expect(screen.queryByText('learning.show.unavailable')).toBeNull();
+
+            // A link that keeps failing is given up on.
+            fireEvent.error(element);
+            fireEvent.error(element);
+            fireEvent.error(element);
+            expect(screen.getByText('learning.show.unavailable')).toBeVisible();
+        });
+
+        it('plays an HLS playlist through the pinned, fingerprinted hls.js where the browser has no HLS', async () => {
+            const loadSource = vi.fn();
+            window.Hls = Object.assign(
+                class {
+                    loadSource = loadSource;
+                    attachMedia = vi.fn();
+                    on = vi.fn();
+                    destroy = vi.fn();
+                },
+                { isSupported: () => true, Events: { ERROR: 'hlsError' } },
+            ) as never;
+            render(
+                <VideoPlayer
+                    video={hlsVideo}
+                    progressUrl="/learning/v1/progress"
+                />,
+            );
+
+            const script = startWithScript(
+                'https://cdn.jsdelivr.net/npm/hls.js@1.7.5/dist/hls.min.js',
+            );
+            expect(script).toHaveAttribute(
+                'integrity',
+                'sha384-OYXwUsBNRex9vwWB4Qxhv5BJQXmysScivKT6Q/AC3xiCOcczxtUcVMrTZ4DbM7M2',
+            );
+            expect(script).toHaveAttribute('crossorigin', 'anonymous');
+
+            await waitFor(() =>
+                expect(loadSource).toHaveBeenCalledWith(
+                    'https://cdn.example/lesson/index.m3u8',
+                ),
+            );
+        });
     });
 });

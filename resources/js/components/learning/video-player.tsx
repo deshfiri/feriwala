@@ -1,5 +1,6 @@
 import { Play } from 'lucide-react';
 import { useCallback, useEffect, useRef, useState } from 'react';
+import NativeSelect from '@/components/forms/native-select';
 import Notice from '@/components/notice';
 import { useTranslation } from '@/hooks/use-translation';
 import { xsrfToken } from '@/lib/xsrf';
@@ -15,6 +16,23 @@ const REPORT_EVERY_MS = 10_000;
 const MAX_RATE = 2.5;
 /** The most stretches one report carries; the rest go with the next. */
 const SEGMENTS_PER_REPORT = 50;
+/** Speeds offered for a file link; the providers' own players offer theirs. */
+const SPEEDS = [0.5, 0.75, 1, 1.25, 1.5, 1.75, 2];
+
+/** The providers' own player scripts, loaded only when one of their videos plays. */
+const BUNNY_PLAYERJS =
+    'https://assets.mediadelivery.net/playerjs/playerjs-latest.min.js';
+const CLOUDFLARE_SDK = 'https://embed.cloudflarestream.com/embed/sdk.latest.js';
+/**
+ * hls.js for an HLS link in a browser without HLS of its own (most desktop
+ * browsers; Safari and phones have it). Pinned, and checked against its
+ * fingerprint, so only this exact file ever runs.
+ */
+const HLS_JS = 'https://cdn.jsdelivr.net/npm/hls.js@1.7.5/dist/hls.min.js';
+const HLS_JS_INTEGRITY =
+    'sha384-OYXwUsBNRex9vwWB4Qxhv5BJQXmysScivKT6Q/AC3xiCOcczxtUcVMrTZ4DbM7M2';
+/** How many times a private R2 video asks for a fresh signed link before giving up. */
+const REFRESHES = 3;
 
 /** What both embeds give the reporter, whichever provider it is. */
 type Controls = {
@@ -30,9 +48,11 @@ type Segment = [number, number];
 const roundTenth = (seconds: number) => Math.round(seconds * 10) / 10;
 
 /**
- * Plays a learning video inside Banij as an embed (decided 2026-12-14: "it
- * will be embed video") — the YouTube or Vimeo player with its own controls,
- * speed and fullscreen included. Nothing loads until the person presses play.
+ * Plays a learning video inside Banij (decided 2026-12-14; sources widened
+ * 2026-12-15). YouTube, Vimeo, Bunny Stream and Cloudflare Stream play in the
+ * provider's own player, with its own speed and fullscreen controls; a
+ * Cloudflare R2 or other MP4/HLS link plays in the browser's player, with
+ * Banij's speed control below it. Nothing loads until the person presses play.
  *
  * It resumes where they stopped, and reports to the server (made strict the
  * same day: "make the video watching tracking strong"):
@@ -60,7 +80,10 @@ export default function VideoPlayer({
     const [started, setStarted] = useState(false);
     const [failed, setFailed] = useState(false);
     const [unavailable, setUnavailable] = useState(false);
+    const [rate, setRate] = useState(1);
     const controls = useRef<Controls | null>(null);
+    const isFile =
+        video.player.source === 'r2' || video.player.source === 'url';
     const resumeAt =
         video.progress && !video.progress.completed
             ? video.progress.position_seconds
@@ -265,22 +288,42 @@ export default function VideoPlayer({
                     <div className="flex size-full items-center justify-center p-6 text-center text-sm text-white">
                         {t('learning.show.unavailable')}
                     </div>
-                ) : video.player.source === 'youtube' ? (
-                    <YoutubeFrame
-                        id={video.player.provider_id}
-                        start={resumeAt}
-                        controls={controls}
-                        {...handlers}
-                    />
                 ) : (
-                    <VimeoFrame
-                        id={video.player.provider_id}
+                    <Embed
+                        video={video}
                         start={resumeAt}
+                        rate={rate}
                         controls={controls}
                         {...handlers}
                     />
                 )}
             </div>
+
+            {started && !unavailable && isFile && (
+                <div className="flex items-center justify-end gap-2 border-t px-4 py-2.5">
+                    <label
+                        htmlFor={`speed-${video.id}`}
+                        className="text-muted-foreground text-sm"
+                    >
+                        {t('learning.show.speed')}
+                    </label>
+                    <NativeSelect
+                        id={`speed-${video.id}`}
+                        size="sm"
+                        value={String(rate)}
+                        onChange={(event) =>
+                            setRate(Number(event.target.value))
+                        }
+                        className="w-24"
+                    >
+                        {SPEEDS.map((speed) => (
+                            <option key={speed} value={speed}>
+                                {speed}×
+                            </option>
+                        ))}
+                    </NativeSelect>
+                </div>
+            )}
 
             {failed && (
                 <div className="border-t p-4">
@@ -291,6 +334,49 @@ export default function VideoPlayer({
             )}
         </div>
     );
+}
+
+/** The player for the video's source. */
+function Embed({
+    video,
+    rate,
+    ...frame
+}: FrameProps & { video: LearningVideoDetail; rate: number }) {
+    const { player } = video;
+
+    switch (player.source) {
+        case 'youtube':
+            return <YoutubeFrame id={player.provider_id ?? ''} {...frame} />;
+        case 'vimeo':
+            return <VimeoFrame id={player.provider_id ?? ''} {...frame} />;
+        case 'bunny':
+            return (
+                <BunnyFrame
+                    src={player.embed_url ?? ''}
+                    title={video.title}
+                    {...frame}
+                />
+            );
+        case 'cloudflare_stream':
+            return (
+                <CloudflareFrame
+                    src={player.embed_url ?? ''}
+                    title={video.title}
+                    {...frame}
+                />
+            );
+        default:
+            return (
+                <FileVideo
+                    src={player.src ?? ''}
+                    hls={player.hls}
+                    refreshable={player.private}
+                    poster={video.posters[0] ?? video.thumbnail}
+                    rate={rate}
+                    {...frame}
+                />
+            );
+    }
 }
 
 /** The stretch just played, joined to the one before when it carries on from it. */
@@ -373,6 +459,7 @@ const scripts = new Map<string, Promise<void>>();
 function loadScript(
     src: string,
     ready?: (resolve: () => void) => void,
+    integrity?: string,
 ): Promise<void> {
     const existing = scripts.get(src);
 
@@ -384,7 +471,16 @@ function loadScript(
         const script = document.createElement('script');
         script.src = src;
         script.async = true;
-        script.onerror = () => reject(new Error(src));
+        script.onerror = () => {
+            // Asked for again next time, rather than failing for good.
+            scripts.delete(src);
+            reject(new Error(src));
+        };
+
+        if (integrity) {
+            script.setAttribute('integrity', integrity);
+            script.setAttribute('crossorigin', 'anonymous');
+        }
 
         if (ready) {
             ready(resolve);
@@ -422,8 +518,58 @@ declare global {
                 options: Record<string, unknown>,
             ) => VimeoPlayer;
         };
+        playerjs?: { Player: new (element: HTMLIFrameElement) => PlayerJs };
+        Stream?: (element: HTMLIFrameElement) => StreamPlayer;
+        Hls?: HlsStatic;
     }
 }
+
+/** The Player.js protocol, which Bunny Stream's player speaks. */
+type PlayerJs = {
+    on: (event: string, callback: () => void) => void;
+    getCurrentTime: (callback: (seconds: number) => void) => void;
+    getDuration: (callback: (seconds: number) => void) => void;
+    setCurrentTime: (seconds: number) => void;
+};
+
+/** Cloudflare Stream's player, through its SDK. */
+type StreamPlayer = {
+    currentTime: number;
+    duration: number;
+    addEventListener: (event: string, callback: () => void) => void;
+};
+
+type HlsInstance = {
+    loadSource: (src: string) => void;
+    attachMedia: (media: HTMLMediaElement) => void;
+    on: (
+        event: string,
+        callback: (event: string, data: { fatal?: boolean }) => void,
+    ) => void;
+    destroy: () => void;
+};
+
+type HlsStatic = {
+    new (config?: Record<string, unknown>): HlsInstance;
+    isSupported: () => boolean;
+    Events: { ERROR: string };
+};
+
+/** What an iframe player answers by callback, or a fallback if it does not answer in time. */
+function answer(
+    ask: (reply: (value: number) => void) => void,
+): Promise<number> {
+    return new Promise((resolve) => {
+        const timer = window.setTimeout(() => resolve(0), 2000);
+        ask((value) => {
+            window.clearTimeout(timer);
+            resolve(Number(value) || 0);
+        });
+    });
+}
+
+const IFRAME_ALLOW =
+    'accelerometer; gyroscope; autoplay; encrypted-media; picture-in-picture; fullscreen';
 
 function YoutubeFrame({
     id,
@@ -563,5 +709,260 @@ function VimeoFrame({
 
     return (
         <div ref={host} className="aspect-video w-full [&_iframe]:size-full" />
+    );
+}
+
+/** Bunny Stream's player, followed through the Player.js protocol it speaks. */
+function BunnyFrame({
+    src,
+    title,
+    start,
+    controls,
+    onPlay,
+    onPause,
+    onEnded,
+    onUnavailable,
+}: FrameProps & { src: string; title: string }) {
+    const frame = useRef<HTMLIFrameElement>(null);
+
+    useEffect(() => {
+        let cancelled = false;
+
+        loadScript(BUNNY_PLAYERJS)
+            .then(() => {
+                if (cancelled || !frame.current || !window.playerjs) {
+                    return;
+                }
+
+                const player = new window.playerjs.Player(frame.current);
+
+                player.on('ready', () => {
+                    if (cancelled) {
+                        return;
+                    }
+
+                    controls.current = {
+                        time: () =>
+                            answer((reply) => player.getCurrentTime(reply)),
+                        duration: () =>
+                            answer((reply) => player.getDuration(reply)),
+                    };
+
+                    if (start > 0) {
+                        player.setCurrentTime(start);
+                    }
+
+                    player.on('play', onPlay);
+                    player.on('pause', onPause);
+                    player.on('ended', onEnded);
+                    player.on('error', onUnavailable);
+                });
+            })
+            .catch(() => onUnavailable());
+
+        return () => {
+            cancelled = true;
+            controls.current = null;
+        };
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [src]);
+
+    return (
+        <iframe
+            ref={frame}
+            src={`${src}?autoplay=true&preload=true&responsive=true`}
+            title={title}
+            allow={IFRAME_ALLOW}
+            allowFullScreen
+            className="size-full border-0"
+        />
+    );
+}
+
+/** Cloudflare Stream's player, followed through its SDK. */
+function CloudflareFrame({
+    src,
+    title,
+    start,
+    controls,
+    onPlay,
+    onPause,
+    onEnded,
+    onUnavailable,
+}: FrameProps & { src: string; title: string }) {
+    const frame = useRef<HTMLIFrameElement>(null);
+    const at = start > 0 ? `&startTime=${Math.floor(start)}s` : '';
+
+    useEffect(() => {
+        let cancelled = false;
+
+        loadScript(CLOUDFLARE_SDK)
+            .then(() => {
+                if (cancelled || !frame.current || !window.Stream) {
+                    return;
+                }
+
+                const player = window.Stream(frame.current);
+                controls.current = {
+                    time: async () => player.currentTime || 0,
+                    duration: async () => player.duration || 0,
+                };
+                player.addEventListener('play', onPlay);
+                player.addEventListener('pause', onPause);
+                player.addEventListener('ended', onEnded);
+                player.addEventListener('error', onUnavailable);
+            })
+            .catch(() => onUnavailable());
+
+        return () => {
+            cancelled = true;
+            controls.current = null;
+        };
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [src]);
+
+    return (
+        <iframe
+            ref={frame}
+            src={`${src}?autoplay=true&preload=auto${at}`}
+            title={title}
+            allow={IFRAME_ALLOW}
+            allowFullScreen
+            className="size-full border-0"
+        />
+    );
+}
+
+/**
+ * A Cloudflare R2 or other file link in the browser's own player, with its
+ * fullscreen; an HLS playlist through hls.js where the browser has no HLS of
+ * its own. A private R2 file's signed link may run out mid-video: then a
+ * fresh one is asked for, and playback carries on from where it was.
+ */
+function FileVideo({
+    src,
+    hls,
+    refreshable,
+    poster,
+    rate,
+    start,
+    controls,
+    onPlay,
+    onPause,
+    onEnded,
+    onUnavailable,
+}: FrameProps & {
+    src: string;
+    hls: boolean;
+    refreshable: boolean;
+    poster: string | null;
+    rate: number;
+}) {
+    const element = useRef<HTMLVideoElement>(null);
+    const resumeTo = useRef(start);
+    const refreshes = useRef(0);
+
+    useEffect(() => {
+        const video = element.current;
+
+        if (!video) {
+            return;
+        }
+
+        let cancelled = false;
+        let stopHls: (() => void) | null = null;
+
+        controls.current = {
+            time: async () => video.currentTime,
+            duration: async () => video.duration,
+        };
+
+        const play = () => void video.play().catch(() => undefined);
+
+        if (hls && !video.canPlayType('application/vnd.apple.mpegurl')) {
+            loadScript(HLS_JS, undefined, HLS_JS_INTEGRITY)
+                .then(() => {
+                    const Hls = window.Hls;
+
+                    if (cancelled) {
+                        return;
+                    }
+
+                    if (!Hls?.isSupported()) {
+                        onUnavailable();
+
+                        return;
+                    }
+
+                    const instance = new Hls();
+                    instance.on(Hls.Events.ERROR, (_event, data) => {
+                        if (data.fatal) {
+                            onUnavailable();
+                        }
+                    });
+                    instance.loadSource(src);
+                    instance.attachMedia(video);
+                    stopHls = () => instance.destroy();
+                    play();
+                })
+                .catch(() => onUnavailable());
+        } else {
+            video.src = src;
+            play();
+        }
+
+        return () => {
+            cancelled = true;
+            stopHls?.();
+            controls.current = null;
+        };
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [src, hls]);
+
+    useEffect(() => {
+        if (element.current) {
+            element.current.defaultPlaybackRate = rate;
+            element.current.playbackRate = rate;
+        }
+    }, [rate]);
+
+    const recover = () => {
+        const video = element.current;
+
+        if (!video || !refreshable || refreshes.current >= REFRESHES) {
+            onUnavailable();
+
+            return;
+        }
+
+        // The signed link ran out: ask Banij for a fresh one, from where it was.
+        refreshes.current += 1;
+        resumeTo.current = video.currentTime || resumeTo.current;
+        video.src = `${src}${src.includes('?') ? '&' : '?'}fresh=${Date.now()}`;
+        void video.play().catch(() => undefined);
+    };
+
+    return (
+        <video
+            ref={element}
+            controls
+            playsInline
+            preload="metadata"
+            poster={poster ?? undefined}
+            controlsList="nodownload"
+            className="size-full bg-black"
+            onLoadedMetadata={(event) => {
+                const media = event.currentTarget;
+                media.playbackRate = rate;
+
+                if (resumeTo.current > 0 && resumeTo.current < media.duration) {
+                    media.currentTime = resumeTo.current;
+                }
+            }}
+            onPlay={onPlay}
+            onPause={onPause}
+            onEnded={onEnded}
+            onError={recover}
+        />
     );
 }

@@ -1,11 +1,15 @@
 import { Form, Head } from '@inertiajs/react';
 import { Wand2 } from 'lucide-react';
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import LearningVideoController from '@/actions/App/Http/Controllers/Admin/LearningVideoController';
 import FormField from '@/components/forms/form-field';
 import NativeSelect from '@/components/forms/native-select';
 import Textarea from '@/components/forms/textarea';
-import { durationOfYoutube } from '@/components/learning/detect-duration';
+import {
+    captureFrame,
+    durationOfMedia,
+    durationOfYoutube,
+} from '@/components/learning/detect-duration';
 import { formatDuration } from '@/components/learning/format';
 import Notice from '@/components/notice';
 import PageContainer from '@/components/page-container';
@@ -42,8 +46,23 @@ type Video = {
     views: number;
 };
 
-/** Learning videos are YouTube or Vimeo embeds (decided 2026-12-14). */
-type Source = 'youtube' | 'vimeo';
+/** Where a learning video plays from (decided 2026-12-15); never an upload. */
+type Source =
+    | 'youtube'
+    | 'vimeo'
+    | 'bunny'
+    | 'cloudflare_stream'
+    | 'r2'
+    | 'url';
+
+const PLACEHOLDERS: Record<Source, string> = {
+    youtube: 'https://www.youtube.com/watch?v=…',
+    vimeo: 'https://vimeo.com/…',
+    bunny: 'https://iframe.mediadelivery.net/embed/…',
+    cloudflare_stream: '0123456789abcdef0123456789abcdef',
+    r2: 'https://…/lesson.mp4',
+    url: 'https://…/lesson.mp4',
+};
 
 type Props = {
     video: Video | null;
@@ -60,6 +79,8 @@ type Metadata = {
     title: string | null;
     thumbnail_url: string | null;
     duration_seconds: number | null;
+    /** For a file link: where the form may read the file itself (signed, for a private R2 one). */
+    read_url?: string | null;
 };
 
 /**
@@ -95,6 +116,9 @@ export default function LearningVideoForm({
     );
     const [notify, setNotify] = useState(video?.notify_partners ?? false);
     const [removeThumbnail, setRemoveThumbnail] = useState(false);
+    // A picture staff chose themselves is never replaced by one read from the link.
+    const [pickedThumbnail, setPickedThumbnail] = useState(false);
+    const thumbnailInput = useRef<HTMLInputElement>(null);
     const [reading, setReading] = useState(false);
     const [readNote, setReadNote] = useState<{
         tone: 'success' | 'warning';
@@ -149,6 +173,27 @@ export default function LearningVideoForm({
                 data.provider_id
             ) {
                 seconds = await durationOfYoutube(data.provider_id);
+            }
+
+            // A file link: its length, and a picture from it to use as the thumbnail.
+            if (data.read_url) {
+                seconds ??= await durationOfMedia(data.read_url);
+
+                if (!pickedThumbnail && !video?.has_custom_thumbnail) {
+                    const frame = await captureFrame(data.read_url);
+
+                    if (frame && thumbnailInput.current) {
+                        const files = new DataTransfer();
+                        files.items.add(
+                            new File([frame], 'thumbnail.jpg', {
+                                type: 'image/jpeg',
+                            }),
+                        );
+                        thumbnailInput.current.files = files.files;
+                        setThumbnail(URL.createObjectURL(frame));
+                        setRemoveThumbnail(false);
+                    }
+                }
             }
 
             if (seconds) {
@@ -252,7 +297,9 @@ export default function LearningVideoForm({
                                     </FormField>
 
                                     <FormField
-                                        label={t('learning.admin.form.url')}
+                                        label={t(
+                                            `learning.admin.form.url.${source}`,
+                                        )}
                                         description={t(
                                             `learning.admin.form.url_help.${source}`,
                                         )}
@@ -263,7 +310,13 @@ export default function LearningVideoForm({
                                             <div className="flex flex-col gap-2 sm:flex-row">
                                                 <Input
                                                     {...field}
-                                                    type="url"
+                                                    // A Cloudflare Stream video may be given by its bare id.
+                                                    type={
+                                                        source ===
+                                                        'cloudflare_stream'
+                                                            ? 'text'
+                                                            : 'url'
+                                                    }
                                                     name="url"
                                                     inputMode="url"
                                                     value={url}
@@ -272,25 +325,32 @@ export default function LearningVideoForm({
                                                             event.target.value,
                                                         )
                                                     }
-                                                    placeholder="https://"
-                                                />
-                                                <Button
-                                                    type="button"
-                                                    variant="outline"
-                                                    onClick={() =>
-                                                        void readLink()
+                                                    placeholder={
+                                                        PLACEHOLDERS[source]
                                                     }
-                                                    disabled={reading || !url}
-                                                >
-                                                    <Wand2 aria-hidden="true" />
-                                                    {reading
-                                                        ? t(
-                                                              'learning.admin.form.fetching',
-                                                          )
-                                                        : t(
-                                                              'learning.admin.form.fetch',
-                                                          )}
-                                                </Button>
+                                                />
+                                                {/* Bunny Stream says nothing about a video without its API key. */}
+                                                {source !== 'bunny' && (
+                                                    <Button
+                                                        type="button"
+                                                        variant="outline"
+                                                        onClick={() =>
+                                                            void readLink()
+                                                        }
+                                                        disabled={
+                                                            reading || !url
+                                                        }
+                                                    >
+                                                        <Wand2 aria-hidden="true" />
+                                                        {reading
+                                                            ? t(
+                                                                  'learning.admin.form.fetching',
+                                                              )
+                                                            : t(
+                                                                  'learning.admin.form.fetch',
+                                                              )}
+                                                    </Button>
+                                                )}
                                             </div>
                                         )}
                                     </FormField>
@@ -315,6 +375,7 @@ export default function LearningVideoForm({
                                                 <Input
                                                     {...field}
                                                     type="file"
+                                                    ref={thumbnailInput}
                                                     name="thumbnail"
                                                     accept="image/jpeg,image/png,image/webp"
                                                     onChange={(event) => {
@@ -323,6 +384,9 @@ export default function LearningVideoForm({
                                                                 .files?.[0];
 
                                                         if (file) {
+                                                            setPickedThumbnail(
+                                                                true,
+                                                            );
                                                             setThumbnail(
                                                                 URL.createObjectURL(
                                                                     file,

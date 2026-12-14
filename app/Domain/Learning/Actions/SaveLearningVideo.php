@@ -10,6 +10,7 @@ use App\Domain\Learning\Enums\LearningVideoStatus;
 use App\Domain\Learning\LearningCache;
 use App\Domain\Learning\Models\LearningVideo;
 use App\Domain\Learning\Policies\LearningCenterPolicy;
+use App\Domain\Learning\PrivateR2Videos;
 use App\Domain\Learning\VideoLinks;
 use App\Domain\Storage\Actions\StoreManagedFile;
 use App\Domain\Storage\Enums\StorageVisibility;
@@ -24,10 +25,13 @@ use Illuminate\Validation\ValidationException;
  *
  * The status staff pick is made true to the clock: "published" with a time
  * still to come is scheduled, "published" with no time is published now, and
- * "scheduled" needs a time to come. The YouTube or Vimeo link is read for its
- * id, and the provider's thumbnail is used unless staff uploaded one to
- * Banij's managed storage (Cloudflare R2 when it is set up). Partners are told
- * once, when the video first goes live with "Notify partners" ticked.
+ * "scheduled" needs a time to come. The link is checked for its source and
+ * kept canonical with the provider's id (decided 2026-12-15: YouTube, Vimeo,
+ * Bunny Stream, Cloudflare Stream, Cloudflare R2 or another MP4/HLS link; no
+ * upload). A link into Banij's own R2 bucket must be one Banij can sign and
+ * must lead to a file. The provider's thumbnail is used unless staff
+ * uploaded one to Banij's managed storage. Partners are told once, when the
+ * video first goes live with "Notify partners" ticked.
  */
 class SaveLearningVideo
 {
@@ -55,19 +59,15 @@ class SaveLearningVideo
             LearningCenterPolicy::authorize(LearningCenterPolicy::canPublish($actor), 'You may not publish learning videos.');
         }
 
-        $providerId = VideoLinks::providerId($input->source, $input->url);
-
-        if ($providerId === null) {
-            throw ValidationException::withMessages(['url' => __('learning.admin.errors.link_not_recognised')]);
-        }
+        $link = $this->link($input);
 
         // Vimeo says what its thumbnail and length are; asked once, outside the transaction.
-        $vimeo = $input->source === LearningVideoSource::Vimeo ? app(FetchVideoMetadata::class)->handle((string) $input->url) : null;
+        $vimeo = $input->source === LearningVideoSource::Vimeo ? app(FetchVideoMetadata::class)->handle($link['url']) : null;
 
         $before = $video === null ? null : $this->snapshot($video);
         $wasLive = $video?->status === LearningVideoStatus::Published;
 
-        $saved = $this->database->transaction(function () use ($actor, $input, $video, $status, $publishedAt, $providerId, $vimeo): LearningVideo {
+        $saved = $this->database->transaction(function () use ($actor, $input, $video, $status, $publishedAt, $link, $vimeo): LearningVideo {
             $video ??= new LearningVideo(['created_by' => $actor->id]);
 
             $video->fill([
@@ -75,8 +75,9 @@ class SaveLearningVideo
                 'title' => trim($input->title),
                 'description' => $input->description === null ? null : trim($input->description),
                 'source' => $input->source,
-                'url' => trim($input->url),
-                'provider_id' => $providerId,
+                'url' => $link['url'],
+                'provider_id' => $link['provider_id'],
+                'storage_key' => $link['storage_key'],
                 'duration_seconds' => $input->durationSeconds,
                 'keywords' => $input->keywords,
                 'priority' => $input->priority,
@@ -102,10 +103,9 @@ class SaveLearningVideo
             }
 
             // The provider's own thumbnail, found from the link; an uploaded one is shown first.
-            $video->thumbnail_url = match ($input->source) {
-                LearningVideoSource::Youtube => VideoLinks::youtubeThumbnail($providerId),
-                LearningVideoSource::Vimeo => $vimeo['thumbnail_url'] ?? $video->thumbnail_url,
-            };
+            $video->thumbnail_url = $input->source === LearningVideoSource::Vimeo
+                ? ($vimeo['thumbnail_url'] ?? $video->thumbnail_url)
+                : $link['thumbnail_url'];
 
             // Vimeo tells the length; fill it when staff left it empty.
             if ($video->duration_seconds === null && $vimeo !== null) {
@@ -143,6 +143,85 @@ class SaveLearningVideo
      *
      * @throws ValidationException
      */
+    /**
+     * The link as it is kept: canonical, with the provider's id, the key of a
+     * private R2 file, and the provider's thumbnail where it needs no request.
+     *
+     * @return array{url: string, provider_id: string|null, storage_key: string|null, thumbnail_url: string|null}
+     *
+     * @throws ValidationException
+     */
+    protected function link(LearningVideoInput $input): array
+    {
+        $url = trim($input->url);
+
+        switch ($input->source) {
+            case LearningVideoSource::Youtube:
+                $id = VideoLinks::youtubeId($url) ?? $this->refuse('youtube');
+
+                return ['url' => $url, 'provider_id' => $id, 'storage_key' => null, 'thumbnail_url' => VideoLinks::youtubeThumbnail($id)];
+
+            case LearningVideoSource::Vimeo:
+                $id = VideoLinks::vimeoId($url) ?? $this->refuse('vimeo');
+
+                return ['url' => $url, 'provider_id' => $id, 'storage_key' => null, 'thumbnail_url' => null];
+
+            case LearningVideoSource::Bunny:
+                $id = VideoLinks::bunnyId($url) ?? $this->refuse('bunny');
+
+                return ['url' => VideoLinks::bunnyEmbedUrl($id), 'provider_id' => $id, 'storage_key' => null, 'thumbnail_url' => null];
+
+            case LearningVideoSource::CloudflareStream:
+                $stream = VideoLinks::cloudflareStream($url) ?? $this->refuse('cloudflare_stream');
+
+                return [
+                    'url' => VideoLinks::cloudflareEmbedUrl($stream['id'], $stream['customer']),
+                    'provider_id' => $stream['id'],
+                    'storage_key' => null,
+                    'thumbnail_url' => VideoLinks::cloudflareThumbnail($stream['id'], $stream['customer']),
+                ];
+
+            case LearningVideoSource::R2:
+                if (! VideoLinks::isFileLink($url)) {
+                    $this->refuse('r2');
+                }
+
+                $private = VideoLinks::privateR2($url);
+
+                if ($private !== null) {
+                    $r2 = app(PrivateR2Videos::class);
+
+                    match (true) {
+                        VideoLinks::isHls($url) => $this->refuse('r2_private_hls'),
+                        ! $r2->canSign($private['bucket']) => $this->refuse('r2_not_connected'),
+                        ! $r2->exists($private['key']) => $this->refuse('r2_missing'),
+                        default => null,
+                    };
+                }
+
+                return ['url' => $url, 'provider_id' => null, 'storage_key' => $private['key'] ?? null, 'thumbnail_url' => null];
+
+            case LearningVideoSource::Url:
+                if (! VideoLinks::isFileLink($url)) {
+                    $this->refuse('url');
+                }
+
+                if (VideoLinks::privateR2($url) !== null) {
+                    $this->refuse('url_is_private_r2');
+                }
+
+                return ['url' => $url, 'provider_id' => null, 'storage_key' => null, 'thumbnail_url' => null];
+        }
+    }
+
+    /**
+     * @throws ValidationException
+     */
+    protected function refuse(string $error): never
+    {
+        throw ValidationException::withMessages(['url' => __('learning.admin.errors.link.'.$error)]);
+    }
+
     protected function settle(LearningVideoStatus $status, ?CarbonImmutable $at, ?LearningVideo $video): array
     {
         $now = CarbonImmutable::now();

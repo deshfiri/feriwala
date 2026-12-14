@@ -14,9 +14,13 @@ use Illuminate\Support\Str;
  *
  *   - learning_categories: dynamic, ordered, can be turned off; seeded with the
  *     owner's thirteen starting categories, in English and Bangla.
- *   - learning_videos: YouTube or Vimeo embeds (decided 2026-12-14: "it will
- *     be embed video", no player of Banij's own); draft, scheduled,
- *     published, unpublished or archived; soft-deleted.
+ *   - learning_videos: played from a link, never a file uploaded to Banij
+ *     (decided 2026-12-15: "there will be no server uploaded video option") —
+ *     YouTube, Vimeo, Bunny Stream or Cloudflare Stream in their own player,
+ *     or a Cloudflare R2 or other MP4/HLS link in the browser's. A link into
+ *     Banij's own R2 bucket stays private and plays through short-lived
+ *     signed links. Draft, scheduled, published, unpublished or archived;
+ *     soft-deleted.
  *   - learning_video_progress: one row per person and video, kept across
  *     devices: where they stopped, how long they watched, which stretches of
  *     the video they played (so each second counts once), and when they
@@ -65,10 +69,14 @@ return new class extends Migration
             $table->foreignId('learning_category_id')->constrained('learning_categories')->restrictOnDelete();
             $table->string('title', 200);
             $table->text('description')->nullable();
-            $table->string('source', 16);
+            $table->string('source', 20);
+            // The link staff gave, made canonical (a Cloudflare Stream id becomes its embed link).
             $table->string('url', 2048);
-            // The provider's own id (YouTube or Vimeo), worked out from the link.
-            $table->string('provider_id', 64);
+            // A player provider's own id for the video, worked out from the link: YouTube's,
+            // Vimeo's, Bunny Stream's "library/video", Cloudflare Stream's. None for a file link.
+            $table->string('provider_id', 100)->nullable();
+            // For a private Cloudflare R2 link: the object's key in Banij's own bucket.
+            $table->string('storage_key', 1024)->nullable();
             // A provider's own thumbnail, and an image staff uploaded in its place.
             $table->string('thumbnail_url', 2048)->nullable();
             $table->foreignId('thumbnail_file_id')->nullable()->constrained('stored_files')->nullOnDelete();
@@ -138,7 +146,13 @@ return new class extends Migration
                     status IN ('draft', 'scheduled', 'published', 'unpublished', 'archived')
                 ),
                 ADD CONSTRAINT learning_videos_source_known CHECK (
-                    source IN ('youtube', 'vimeo')
+                    source IN ('youtube', 'vimeo', 'bunny', 'cloudflare_stream', 'r2', 'url')
+                ),
+                ADD CONSTRAINT learning_videos_player_has_id CHECK (
+                    (source IN ('youtube', 'vimeo', 'bunny', 'cloudflare_stream')) = (provider_id IS NOT NULL)
+                ),
+                ADD CONSTRAINT learning_videos_private_only_r2 CHECK (
+                    storage_key IS NULL OR source = 'r2'
                 ),
                 ADD CONSTRAINT learning_videos_live_has_date CHECK (
                     status NOT IN ('scheduled', 'published') OR published_at IS NOT NULL

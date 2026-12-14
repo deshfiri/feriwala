@@ -18,8 +18,14 @@ export type LearningVideoCard = {
     url: string;
 };
 
-/** Learning videos are YouTube or Vimeo embeds (decided 2026-12-14). */
-export type LearningPlayerSource = 'youtube' | 'vimeo';
+/** Where a learning video plays from (decided 2026-12-15); never an upload. */
+export type LearningPlayerSource =
+    | 'youtube'
+    | 'vimeo'
+    | 'bunny'
+    | 'cloudflare_stream'
+    | 'r2'
+    | 'url';
 
 export type LearningVideoDetail = LearningVideoCard & {
     description: string | null;
@@ -27,8 +33,16 @@ export type LearningVideoDetail = LearningVideoCard & {
     posters: string[];
     player: {
         source: LearningPlayerSource;
-        /** YouTube's or Vimeo's own id. */
-        provider_id: string;
+        /** The provider's own id: YouTube's, Vimeo's, Bunny's "library/video", Cloudflare Stream's. */
+        provider_id: string | null;
+        /** Bunny Stream's or Cloudflare Stream's embed link. */
+        embed_url: string | null;
+        /** A file link's address — for a private R2 file, Banij's, which signs a fresh link. */
+        src: string | null;
+        /** An HLS playlist rather than one file. */
+        hls: boolean;
+        /** A private R2 file: its signed link may run out, and is asked for again. */
+        private: boolean;
     };
     previous: { id: string; title: string } | null;
     next: { id: string; title: string } | null;

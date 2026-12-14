@@ -25,7 +25,8 @@ use Illuminate\Database\Eloquent\SoftDeletes;
  * @property string|null $description
  * @property LearningVideoSource $source
  * @property string $url
- * @property string $provider_id
+ * @property string|null $provider_id
+ * @property string|null $storage_key
  * @property string|null $thumbnail_url
  * @property int|null $thumbnail_file_id
  * @property int|null $duration_seconds
