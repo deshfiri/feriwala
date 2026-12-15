@@ -1182,6 +1182,7 @@ return [
             'in_transit' => 'The parcel has been picked up or is on its way, so it cannot be changed. Use a recall or return, then place a replacement order.',
             'delivered' => 'This order has been delivered. Corrections are made through a refund, a return, an exchange or a damage case — not by editing the sale.',
             'closed' => 'This order is cancelled, expired, returned or refunded. Place a replacement order instead.',
+            'stored' => 'This order is paid and kept at Banij Warehouse as the partner\'s own stock, so it can no longer be edited. It can still be cancelled while none of its units have been used.',
         ],
         'refused' => [
             'revision_changed' => 'Someone else changed this order while you were editing. Reload the page to see the latest version, then make your change again.',
@@ -1192,6 +1193,7 @@ return [
             'in_transit' => 'The parcel has been picked up or is on its way and cannot be changed.',
             'delivered' => 'A delivered order cannot be edited. Use a refund, return, exchange or damage case.',
             'closed' => 'This order is closed and cannot be edited. Place a replacement order instead.',
+            'stored' => 'This order is kept at Banij Warehouse as the partner\'s own stock and cannot be edited.',
             'items_unsupported' => 'Lines and prices can be edited only on a Storefront order.',
             'partner_gateway' => 'This order was paid through the Partner\'s own gateway, so its amounts cannot be changed here (D36).',
             'gateway_fee' => 'The customer paid the payment gateway fee on this order\'s total, so its products and prices cannot be changed here. Cancel it and place a new order instead.',

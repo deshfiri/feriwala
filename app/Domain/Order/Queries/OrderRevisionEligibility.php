@@ -38,7 +38,8 @@ final class OrderRevisionEligibility
     /**
      * The refusal code, or null when the order may be revised.
      *
-     * Codes: `closed` (cancelled, expired, returned or refunded), `delivered`,
+     * Codes: `closed` (cancelled, expired, returned or refunded), `stored` (a
+     * wholesale purchase kept as the Partner's own stock), `delivered`,
      * `in_transit` (picked up or on its way), `courier_booked` (a booking or
      * an assigned courier holds the old details).
      */
@@ -57,6 +58,13 @@ final class OrderRevisionEligibility
             || (in_array($order->status, [OrderStatus::Shipped, OrderStatus::InTransit], true)
                 && in_array($order->delivery_status, [OrderDeliveryStatus::NotShipped, OrderDeliveryStatus::CourierAssigned], true))) {
             return 'in_transit';
+        }
+
+        // Paid and kept at Banij Warehouse as the Partner's own stock: nothing
+        // left to deliver or revise, but not closed either — it may still be
+        // cancelled while none of its units are used.
+        if ($order->status === OrderStatus::Stored) {
+            return 'stored';
         }
 
         if (! in_array($order->status, self::OPEN_BEFORE_DISPATCH, true)) {
