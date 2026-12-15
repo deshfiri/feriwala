@@ -13,14 +13,14 @@ describe('the name of each page under auth', () => {
     });
 
     it('names each sign-in page by whose it is', () => {
-        const titles = (['partner', 'admin', 'vendor'] as const).map(
+        const titles = (['partner', 'admin', 'supplier'] as const).map(
             (portal) => authHeading('auth/login', { portal }).titleKey,
         );
 
         expect(titles).toEqual([
             'auth.login.heading.partner',
             'auth.login.heading.admin',
-            'auth.login.heading.vendor',
+            'auth.login.heading.supplier',
         ]);
     });
 
