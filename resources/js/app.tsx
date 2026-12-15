@@ -64,7 +64,15 @@ void createInertiaApp({
                 {/* The one "Are you sure?" dialog every dangerous action asks through. */}
                 <ConfirmProvider>
                     {app}
-                    <Toaster />
+                    {/* A notification can be closed while a window is open under
+                        it: the window turns clicks off for the rest of the page,
+                        and would take this one as a click beside itself. */}
+                    <div
+                        className="pointer-events-auto"
+                        onPointerDown={(event) => event.stopPropagation()}
+                    >
+                        <Toaster />
+                    </div>
                     {/* Every failed request, explained in one pop-up. */}
                     <ErrorDialogHost />
                 </ConfirmProvider>

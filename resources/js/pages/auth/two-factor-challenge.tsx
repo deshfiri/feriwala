@@ -1,6 +1,6 @@
 import { Form, Head, setLayoutProps } from '@inertiajs/react';
 import { REGEXP_ONLY_DIGITS } from 'input-otp';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import InputError from '@/components/input-error';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -34,6 +34,14 @@ export default function TwoFactorChallenge() {
         title: authConfigContent.title,
         description: authConfigContent.description,
     });
+
+    // Taken down with the page: signing in and out keeps what a page has set, and
+    // the sign-in form would open under this one's name.
+    useEffect(
+        () => () =>
+            setLayoutProps({ title: undefined, description: undefined }),
+        [],
+    );
 
     const toggleRecoveryMode = (clearErrors: () => void): void => {
         setShowRecoveryInput(!showRecoveryInput);
