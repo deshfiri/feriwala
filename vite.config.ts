@@ -1,3 +1,4 @@
+import { fileURLToPath } from 'node:url';
 import inertia from '@inertiajs/vite';
 import { wayfinder } from '@laravel/vite-plugin-wayfinder';
 import babel from '@rolldown/plugin-babel';
@@ -7,7 +8,67 @@ import laravel from 'laravel-vite-plugin';
 import { bunny } from 'laravel-vite-plugin/fonts';
 import { defineConfig, lazyPlugins } from 'vite-plus';
 
-export default defineConfig({
+const appEntry = fileURLToPath(
+    new URL('./resources/js/app.tsx', import.meta.url),
+);
+
+type ModuleGraph = {
+    getModuleInfo: (id: string) => { importedIds: string[] } | null;
+};
+
+/**
+ * Packs what every page needs into two files: the libraries, which rarely
+ * change, and Banij's own frame.
+ *
+ * Left to itself the bundler cut it by who else uses each piece, into some 240
+ * files, most of them under 3 KB. A first visit asked for them six at a time,
+ * so a sign-in page was still waiting for its logo after six seconds.
+ */
+function everyPageNeeds() {
+    let needed: Set<string> | undefined;
+
+    const isNeeded = (id: string, graph: ModuleGraph): boolean => {
+        if (!needed) {
+            needed = new Set([appEntry]);
+
+            // Only what is imported outright: each page is fetched on its own.
+            for (const module of needed) {
+                graph
+                    .getModuleInfo(module)
+                    ?.importedIds.forEach((imported) => needed?.add(imported));
+            }
+        }
+
+        return id !== appEntry && needed.has(id);
+    };
+
+    // The libraries first: a group takes along whatever its files import.
+    return [
+        {
+            name: (id: string, graph: ModuleGraph) =>
+                id.includes('/node_modules/') && isNeeded(id, graph)
+                    ? 'vendor'
+                    : null,
+            priority: 2,
+        },
+        {
+            name: (id: string, graph: ModuleGraph) =>
+                isNeeded(id, graph) ? 'shell' : null,
+            priority: 1,
+        },
+    ];
+}
+
+export default defineConfig(({ isSsrBuild }) => ({
+    build: isSsrBuild
+        ? {}
+        : {
+              rolldownOptions: {
+                  output: {
+                      codeSplitting: { groups: everyPageNeeds() },
+                  },
+              },
+          },
     plugins: lazyPlugins(() => [
         laravel({
             input: ['resources/css/app.css', 'resources/js/app.tsx'],
@@ -107,4 +168,4 @@ export default defineConfig({
             entryPoint: 'resources/css/app.css',
         },
     },
-});
+}));

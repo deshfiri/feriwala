@@ -9,6 +9,8 @@ import AppLayout from '@/layouts/app-layout';
 import AuthLayout from '@/layouts/auth-layout';
 import SettingsLayout from '@/layouts/settings/layout';
 import SupplierLayout from '@/layouts/supplier-layout';
+import { authHeading } from '@/lib/auth-heading';
+import type { AuthPageProps } from '@/lib/auth-heading';
 import { compressFormData } from '@/lib/image-compression';
 import { syncDocumentLocale } from '@/lib/sync-document-locale';
 
@@ -38,12 +40,15 @@ const fullScreenPages = new Set(['welcome']);
 
 void createInertiaApp({
     title: (title) => (title ? `${title} - ${appName}` : appName),
-    layout: (name) => {
+    layout: (name, page) => {
         switch (true) {
             case fullScreenPages.has(name):
                 return null;
             case name.startsWith('auth/'):
-                return AuthLayout;
+                return [
+                    AuthLayout,
+                    authHeading(name, page.props as AuthPageProps),
+                ];
             case name.startsWith('supplier/'):
                 return SupplierLayout;
             case name.startsWith('settings/'):
