@@ -639,8 +639,12 @@ return [
             'supply_mode' => 'Availability',
             'record_decisions' => 'Record decisions',
             'decide_in_batch' => 'This product belongs to a batch. Open the batch to decide it.',
-            'succeeded' => 'Decisions recorded for :count product entries.',
-            'refused' => 'Could not decide :reference: :reason',
+            'decided' => [
+                'done' => '{0} No products decided|{1} 1 product decided|[2,*] :count products decided',
+                'refused' => ':count not decided',
+                'none' => '{1} 1 product not decided|[2,*] :count products not decided',
+            ],
+            'failed' => 'Something went wrong, so nothing was decided for it. Try again.',
         ],
         'offers' => [
             'title' => 'Vendor offers',
@@ -717,8 +721,14 @@ return [
             'confirm_password' => 'Confirm password',
             'bulk_settled' => [
                 'done' => '{0} No payables settled|{1} 1 payable settled|[2,*] :count payables settled',
+                'unchanged' => ':count already settled',
                 'refused' => ':count not settled',
                 'none' => '{1} 1 payable not settled|[2,*] :count payables not settled',
+            ],
+            'refused' => [
+                'not_eligible' => 'It is :status, not eligible yet.',
+                'not_earned' => 'Its delivery or its payment is not recorded yet.',
+                'failed' => 'Something went wrong, so it was not settled. Try again.',
             ],
         ],
 

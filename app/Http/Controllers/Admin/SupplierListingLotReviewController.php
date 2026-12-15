@@ -16,6 +16,7 @@ use App\Domain\Supplier\Models\SupplierProductListingLot;
 use App\Domain\Supplier\Policies\SupplierProductListingLotPolicy;
 use App\Http\Controllers\Controller;
 use App\Models\User;
+use App\Support\Feedback\BulkActionToast;
 use App\Support\Money\DecimalAmount;
 use App\Support\Money\Rules\DecimalAmountRule;
 use Illuminate\Http\RedirectResponse;
@@ -231,16 +232,17 @@ class SupplierListingLotReviewController extends Controller
             throw ValidationException::withMessages(['lot' => $e->getMessage()]);
         }
 
-        // Each entry is decided independently ({@see DecideSupplierListingLot}
-        // docblock) -- a bad entry is reported and skipped, never a reason to
-        // discard decisions that already succeeded beside it. Same shape as
-        // SupplierPayableController::bulkSettle()'s own flash.
-        return back()->with('bulk_result', [
-            'succeeded' => count(array_filter($results, fn (array $result) => $result['ok'])),
-            'refused' => array_values(array_map(
-                fn (array $result) => ['reference' => $result['listing_id'], 'reason' => $result['message']],
-                array_filter($results, fn (array $result) => ! $result['ok']),
-            )),
-        ]);
+        // Each entry is decided on its own ({@see DecideSupplierListingLot}): one
+        // that cannot be is told with its reason, and never undoes the others.
+        $refused = array_values(array_filter($results, fn (array $result) => ! $result['ok']));
+
+        Inertia::flash('toast', BulkActionToast::make(
+            'supplier.admin.listing_lots.decided',
+            count($results) - count($refused),
+            0,
+            array_map(fn (array $result) => ['name' => $result['name'], 'reason' => (string) $result['message']], $refused),
+        ));
+
+        return back();
     }
 }

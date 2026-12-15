@@ -5,6 +5,7 @@ namespace App\Domain\Supplier\Actions;
 use App\Domain\Access\Enums\PermissionModule;
 use App\Domain\Audit\Actions\RecordAuditLog;
 use App\Domain\Audit\Data\AuditEntry;
+use App\Domain\Catalog\Exceptions\CatalogRefused;
 use App\Domain\Supplier\Enums\LotStatus;
 use App\Domain\Supplier\Enums\SupplierStatusChangeSource;
 use App\Domain\Supplier\Models\SupplierProductListingLot;
@@ -34,7 +35,7 @@ class DecideSupplierListingLot
 
     /**
      * @param  list<array{listing_id: string, reason: string, product?: array<string, mixed>, items?: list<array<string, mixed>>}>  $decisions
-     * @return list<array{listing_id: string, ok: bool, message: ?string}>
+     * @return list<array{listing_id: string, name: string|null, ok: bool, message: ?string}>
      */
     public function handle(SupplierProductListingLot $lot, User $reviewer, array $decisions): array
     {
@@ -49,16 +50,20 @@ class DecideSupplierListingLot
             $entry = $entries->get($decision['listing_id']);
 
             if ($entry === null) {
-                $results[] = ['listing_id' => $decision['listing_id'], 'ok' => false, 'message' => 'This product entry does not belong to this batch.'];
+                $results[] = ['listing_id' => $decision['listing_id'], 'name' => null, 'ok' => false, 'message' => 'This product entry does not belong to this batch.'];
 
                 continue;
             }
 
             try {
                 $this->decide->handle($entry, $reviewer, $decision['product'] ?? [], $decision['items'] ?? [], $decision['reason']);
-                $results[] = ['listing_id' => $entry->public_id, 'ok' => true, 'message' => null];
+                $results[] = ['listing_id' => $entry->public_id, 'name' => $entry->product_name, 'ok' => true, 'message' => null];
+            } catch (InvalidArgumentException|CatalogRefused $refused) {
+                $results[] = ['listing_id' => $entry->public_id, 'name' => $entry->product_name, 'ok' => false, 'message' => $refused->getMessage()];
             } catch (Throwable $exception) {
-                $results[] = ['listing_id' => $entry->public_id, 'ok' => false, 'message' => $exception->getMessage()];
+                // A fault, not a refusal: logged, and never shown as it is.
+                report($exception);
+                $results[] = ['listing_id' => $entry->public_id, 'name' => $entry->product_name, 'ok' => false, 'message' => trans_choice('supplier.admin.listing_lots.failed', 1)];
             }
         }
 
