@@ -2,6 +2,7 @@
 
 use App\Domain\Access\Enums\PlatformRole;
 use App\Domain\Account\Enums\AccountType;
+use App\Domain\Audit\Models\AuditLog;
 use App\Domain\Billing\Enums\FeeType;
 use App\Domain\Billing\Enums\PaymentStatus;
 use App\Domain\Inventory\Actions\ReversePartnerPurchase;
@@ -23,6 +24,8 @@ use App\Domain\Order\Actions\SettleStorefrontProfit;
 use App\Domain\Order\Data\WebsiteOrderSubmission;
 use App\Domain\Order\Enums\OrderDeliveryStatus;
 use App\Domain\Order\Enums\OrderSource;
+use App\Domain\Order\Enums\OrderStage;
+use App\Domain\Order\Enums\OrderStatus;
 use App\Domain\Order\Enums\OrderStatusChangeSource;
 use App\Domain\Order\Enums\StorefrontProfitStatus;
 use App\Domain\Order\Enums\WholesaleDestination;
@@ -266,5 +269,62 @@ describe('credited profits charged the cost of the Partner\'s own units', functi
         $this->artisan('storefront-profit:own-stock-back-pay')
             ->expectsOutputToContain('Owed back: ৳0.00 to 0 business(es). Not owed: ৳0.00. Needs a decision: ৳2,800.00.')
             ->assertSuccessful();
+    });
+});
+
+describe('keeping a never-shipped purchase from before the choice as stored', function () {
+    it('ends it as Stored with its units still the Partner\'s, records them as sold to the Partner, and does it once', function () {
+        $order = cleanupReportBuy(3, '1400.00');
+        $central = StockItem::query()->where('product_id', $this->product->id)->sole();
+        $centralBefore = $central->buckets();
+        $partnerBefore = PartnerStockItem::query()->sole()->buckets();
+
+        $this->artisan('partner-stock:keep-as-stored', ['order' => $order->reference])
+            ->expectsOutputToContain('It can be kept as stored')
+            ->assertSuccessful();
+
+        expect($order->refresh()->status)->toBe(OrderStatus::Paid);
+
+        $this->artisan('partner-stock:keep-as-stored', ['order' => $order->reference, '--apply' => true])
+            ->expectsOutputToContain('is now Stored at Banij Warehouse')
+            ->assertSuccessful();
+
+        $central->refresh();
+
+        expect($order->refresh()->status)->toBe(OrderStatus::Stored)
+            ->and(OrderStage::of($order))->toBe(OrderStage::Stored)
+            ->and(PartnerStockItem::query()->sole()->buckets())->toBe($partnerBefore)
+            ->and([$central->processing, $central->sold])->toBe([$centralBefore['processing'] - 3, $centralBefore['sold'] + 3])
+            ->and(AuditLog::query()->where('action', 'orders.legacy_purchase_kept_stored')->count())->toBe(1);
+
+        $this->artisan('partner-stock:keep-as-stored', ['order' => $order->reference, '--apply' => true])
+            ->expectsOutputToContain('was already Stored. Nothing was changed.')
+            ->assertSuccessful();
+
+        expect($central->refresh()->sold)->toBe($centralBefore['sold'] + 3)
+            ->and(AuditLog::query()->where('action', 'orders.legacy_purchase_kept_stored')->count())->toBe(1);
+
+        // The report still lists it, as never shipped, but no longer as one that may ship.
+        Artisan::call('partner-stock:delivered-purchases');
+        expect(Artisan::output())->toContain($order->reference)->not->toContain('may yet ship');
+    });
+
+    it('refuses a purchase that has already gone to a courier, and changes nothing', function () {
+        $order = cleanupReportBuy(3, '1400.00');
+        cleanupReportShip($order, OrderDeliveryStatus::CourierAssigned);
+
+        $this->artisan('partner-stock:keep-as-stored', ['order' => $order->reference, '--apply' => true])
+            ->expectsOutputToContain('It has been booked with a courier or shipped.')
+            ->assertFailed();
+
+        expect($order->refresh()->status)->toBe(OrderStatus::Paid);
+    });
+
+    it('refuses a purchase made with the store-or-deliver choice', function () {
+        $order = cleanupReportBuy(2, '1400.00', WholesaleDestination::Address);
+
+        $this->artisan('partner-stock:keep-as-stored', ['order' => $order->reference])
+            ->expectsOutputToContain('placed with the store-or-deliver choice')
+            ->assertFailed();
     });
 });
