@@ -26,11 +26,13 @@ export default function ImpersonationBanner() {
         /*
          * One row from `sm`. On a phone the words get the width to wrap in and
          * the way back is a full-width button under them, an easy target,
-         * rather than a small one squeezed in beside a wrapped sentence.
+         * rather than a small one squeezed in beside a wrapped sentence. Its
+         * edges line up with the page's own (`PageContainer`): 16px in on a
+         * phone, 24px from `sm`.
          */
         <div
             role="status"
-            className="border-warning/40 bg-warning-subtle text-warning flex flex-col gap-2.5 border-b px-4 py-3 text-sm sm:flex-row sm:items-center sm:gap-3 sm:py-2"
+            className="border-warning/40 bg-warning-subtle text-warning flex flex-col gap-2.5 border-b px-4 py-3 text-sm sm:flex-row sm:items-center sm:gap-3 sm:px-6 sm:py-2.5"
         >
             <div className="flex min-w-0 flex-1 items-start gap-3 sm:items-center">
                 <UserCheck

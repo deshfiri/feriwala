@@ -1,6 +1,5 @@
-import { Link, usePage } from '@inertiajs/react';
-import type { ComponentProps } from 'react';
-import { AccountBadge } from '@/components/account-badge';
+import { Link, type InertiaLinkProps } from '@inertiajs/react';
+import type { ReactNode } from 'react';
 import AppLogo from '@/components/app-logo';
 import AppearanceToggleTab from '@/components/appearance-tabs';
 import LanguageSwitcher from '@/components/language-switcher';
@@ -15,11 +14,13 @@ import {
     SidebarRail,
     useSidebar,
 } from '@/components/ui/sidebar';
-import { useNavigation } from '@/hooks/use-navigation';
-import { dashboard } from '@/routes';
+import type { NavGroup, NavItem } from '@/types';
 
 /**
- * The ERP rail (§33.2).
+ * The rail (§33.2), the same in every panel — Banij's admin and Partner
+ * panels and the vendor portal (2026-12-15). What it lists is handed in by the
+ * panel's own layout: Banij's from `useNavigation`, the vendor's from its own
+ * session; nothing here reads either.
  *
  * It sits below the full-width top bar, which carries the logo (decided
  * 2026-12-15: "logo will be along with" the top bar), so on a computer it
@@ -29,21 +30,32 @@ import { dashboard } from '@/routes';
  *
  * Below `lg` (1024px) it is a menu that slides out over the page instead
  * (mobile redesign, 2026-12-15): the logo heads it, then the account, then the
- * navigation in rows tall enough for a thumb, with the Learning Center and
- * Settings at its foot and, under them, the language and the appearance, which
- * a phone's top bar has no room for. Its width, corner, safe-area padding and
- * close button are shaped in `app.css`; it shuts when a page is chosen.
+ * navigation in rows tall enough for a thumb, with the entries pinned to its
+ * foot (the Partner's Learning Center and Settings) and, under them, the
+ * language and the appearance, which a phone's top bar has no room for. Its
+ * width, corner, safe-area padding and close button are shaped in `app.css`;
+ * it shuts when a page is chosen.
  *
  * The account menu lives in the top bar rather than down here, so there is
  * exactly one place to find it whether the rail is expanded, collapsed to
  * icons, or closed altogether on a phone. The account being worked in is
  * pinned at the top and does not scroll away; only the navigation does, in its
- * own scroll area. In the Partner panel, the Learning Center and Settings are
- * pinned to the foot (decided 2026-12-15).
+ * own scroll area.
  */
-export function AppSidebar() {
-    const { sidebarGroups, sidebarFooter } = useNavigation();
-    const { account } = usePage().props;
+export function AppSidebar({
+    groups,
+    footer = [],
+    home,
+    accountCard,
+}: {
+    groups: NavGroup[];
+    /** Entries pinned to the foot, below a hairline. */
+    footer?: NavItem[];
+    /** Where the menu's logo goes: the panel's dashboard. */
+    home: NonNullable<InertiaLinkProps['href']>;
+    /** Whose account this is (`AccountCard`), at the head. */
+    accountCard?: ReactNode;
+}) {
     const { isMobile } = useSidebar();
 
     return (
@@ -53,16 +65,14 @@ export function AppSidebar() {
             sticky
             className="border-r-0!"
         >
-            {(isMobile || account) && (
+            {(isMobile || accountCard) && (
                 <SidebarHeader className="gap-0 p-0">
-                    {isMobile && <MenuLogoRow href={dashboard()} />}
+                    {isMobile && <MenuLogoRow href={home} />}
 
-                    {account && (
+                    {accountCard && (
                         <div className="border-b px-3 py-2.5 group-data-[collapsible=icon]:px-2">
                             <SidebarMenu>
-                                <SidebarMenuItem>
-                                    <AccountBadge />
-                                </SidebarMenuItem>
+                                <SidebarMenuItem>{accountCard}</SidebarMenuItem>
                             </SidebarMenu>
                         </div>
                     )}
@@ -70,12 +80,13 @@ export function AppSidebar() {
             )}
 
             <SidebarContent className="scrollbar-thin gap-5 py-4">
-                <NavMain groups={sidebarGroups} />
+                <NavMain groups={groups} />
             </SidebarContent>
 
-            {sidebarFooter.length > 0 && (
-                <SidebarFooter className="px-0 py-3">
-                    <NavMain groups={[{ label: '', items: sidebarFooter }]} />
+            {/* Set apart by a hairline, as the menu's preferences are. */}
+            {footer.length > 0 && (
+                <SidebarFooter className="border-t px-0 py-3">
+                    <NavMain groups={[{ label: '', items: footer }]} />
                 </SidebarFooter>
             )}
 
@@ -93,13 +104,12 @@ export function AppSidebar() {
 /**
  * The head of the slide-out menu: the logo, in a row as tall as the top bar the
  * menu slides over and at the same inset from the edge, with room at its end
- * for the menu's close button (placed in `app.css`). Shared with the Supplier
- * portal's menu.
+ * for the menu's close button (placed in `app.css`).
  */
-export function MenuLogoRow({
+function MenuLogoRow({
     href,
 }: {
-    href: ComponentProps<typeof Link>['href'];
+    href: NonNullable<InertiaLinkProps['href']>;
 }) {
     return (
         <div className="flex h-(--header-height) shrink-0 items-center border-b pr-14 pl-4">
@@ -119,9 +129,9 @@ export function MenuLogoRow({
  * one tap on Light, Dark or System, side by side at a thumb's 40px — where a
  * phone keeps them (mobile redesign, 2026-12-15). A hairline sets them apart
  * from the pages above, as the logo's and the account's rows are set apart at
- * the head. Shared with the Supplier portal's menu.
+ * the head.
  */
-export function MenuPreferences() {
+function MenuPreferences() {
     return (
         <SidebarFooter className="flex-row items-center gap-2 border-t p-3">
             <LanguageSwitcher variant="menu" className="min-w-0 flex-1" />

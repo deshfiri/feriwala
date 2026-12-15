@@ -1,0 +1,102 @@
+import type { InertiaLinkProps } from '@inertiajs/react';
+import type { ReactNode } from 'react';
+import { AppContent } from '@/components/app-content';
+import { AppShell } from '@/components/app-shell';
+import { AppSidebar } from '@/components/app-sidebar';
+import { AppSidebarHeader } from '@/components/app-sidebar-header';
+import BrandingHead from '@/components/branding-head';
+import ImpersonationBanner from '@/components/impersonation-banner';
+import NavigationSkeleton from '@/components/navigation-skeleton';
+import { useRealtimeUpdates } from '@/hooks/use-realtime-updates';
+import type { BreadcrumbItem, NavGroup, NavItem } from '@/types';
+
+/**
+ * The one frame every signed-in panel is drawn in — Banij's admin and
+ * Partner panels and the vendor portal alike (2026-12-15: "make the UI same
+ * to same, header to the bottom, everything same").
+ *
+ * The white bar across the whole top, the logo in it, and the rail beside
+ * the page: one frame. The page sits inside it on its own canvas with
+ * rounded top corners. Below `lg` there is no rail — the menu slides out over
+ * the page — so the page runs plain and full width under the bar, with no
+ * outline.
+ *
+ * It draws and nothing more: what goes in it — the pages a panel links to,
+ * its home, whose account it is, its bell and account menu — is handed in by
+ * the panel's own layout, read from that panel's own session. A vendor and a
+ * Partner share this frame and nothing behind it.
+ */
+export function AppFrame({
+    children,
+    breadcrumbs = [],
+    mainId,
+    skipLabel,
+    home,
+    groups,
+    footer = [],
+    searchGroups,
+    accountCard,
+    tools,
+    notifications,
+    accountMenu,
+}: {
+    children: ReactNode;
+    breadcrumbs?: BreadcrumbItem[];
+    /** The page's own landmark, which the skip link jumps to. */
+    mainId: string;
+    skipLabel: string;
+    /** Where the logo goes: the panel's dashboard. */
+    home: NonNullable<InertiaLinkProps['href']>;
+    /** The rail's sections. */
+    groups: NavGroup[];
+    /** Entries pinned to the rail's foot. */
+    footer?: NavItem[];
+    /** What Search pages looks through. */
+    searchGroups: NavGroup[];
+    /** Whose account this is, at the head of the rail. */
+    accountCard?: ReactNode;
+    /** The panel's own shortcuts, at the start of the bar's controls. */
+    tools?: ReactNode;
+    notifications: ReactNode;
+    accountMenu: ReactNode;
+}) {
+    useRealtimeUpdates();
+
+    return (
+        <AppShell variant="sidebar" className="flex-col">
+            <BrandingHead />
+            <a
+                href={`#${mainId}`}
+                className="bg-background focus:ring-ring sr-only rounded-md px-3 py-2 focus:not-sr-only focus:absolute focus:z-50 focus:ring-2"
+            >
+                {skipLabel}
+            </a>
+            <AppSidebarHeader
+                breadcrumbs={breadcrumbs}
+                home={home}
+                searchGroups={searchGroups}
+                tools={tools}
+                notifications={notifications}
+                accountMenu={accountMenu}
+            />
+            <div className="flex flex-1">
+                <AppSidebar
+                    groups={groups}
+                    footer={footer}
+                    home={home}
+                    accountCard={accountCard}
+                />
+                <AppContent
+                    id={mainId}
+                    variant="sidebar"
+                    className="min-h-[calc(100svh-var(--header-height)-var(--safe-top))] min-w-0 overflow-x-clip lg:rounded-t-2xl lg:border-t lg:border-l"
+                >
+                    <ImpersonationBanner />
+                    <NavigationSkeleton mainId={mainId}>
+                        {children}
+                    </NavigationSkeleton>
+                </AppContent>
+            </div>
+        </AppShell>
+    );
+}

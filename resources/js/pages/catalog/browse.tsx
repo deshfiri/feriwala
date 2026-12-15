@@ -11,6 +11,7 @@ import StatusPill from '@/components/status-pill';
 import { Input } from '@/components/ui/input';
 import { useTableQuery } from '@/hooks/use-table-query';
 import { useTranslation } from '@/hooks/use-translation';
+import { cn } from '@/lib/utils';
 import { show as dropshippingShow } from '@/routes/catalog/dropshipping';
 import { show as wholesaleShow } from '@/routes/catalog/wholesale';
 import type {
@@ -37,10 +38,10 @@ type Props = {
 
 // On a phone each sits in a row that scrolls sideways, at a width of its own.
 const priceClass =
-    'border-input bg-background focus-visible:ring-ring h-9 w-40 rounded-md border px-3 text-sm focus-visible:ring-2 focus-visible:outline-none sm:w-36';
+    'border-input bg-background focus-visible:ring-ring h-9 w-full min-w-0 rounded-md border px-3 text-sm focus-visible:ring-2 focus-visible:outline-none sm:w-36';
 
 const selectClass =
-    'border-input bg-background focus-visible:ring-ring h-9 w-44 rounded-md border px-3 text-sm focus-visible:ring-2 focus-visible:outline-none sm:w-56';
+    'border-input bg-background focus-visible:ring-ring h-9 w-full min-w-0 rounded-md border px-3 text-sm focus-visible:ring-2 focus-visible:outline-none sm:w-56';
 
 /**
  * The central catalogue as a business account browses it (§10, §13).
@@ -122,10 +123,10 @@ export default function BrowseCatalogue({
                         />
                     </div>
 
-                    {/* On a phone the filters are one row under the search
-                        that scrolls sideways; from `sm` they sit in the
-                        toolbar's own row again. */}
-                    <div className="-mx-4 flex snap-x scroll-px-4 gap-2 overflow-x-auto px-4 max-lg:scrollbar-none max-sm:*:shrink-0 max-sm:*:snap-start sm:contents">
+                    {/* On a phone the filters are a tidy two-column grid under
+                        the search; from `sm` they sit in the toolbar's own
+                        row again. */}
+                    <div className="grid grid-cols-2 gap-2 sm:contents">
                         <select
                             aria-label={t('catalog.browse.category')}
                             value={filters.category ?? ''}
@@ -179,7 +180,10 @@ export default function BrowseCatalogue({
                                             event.target.value || undefined,
                                         )
                                     }
-                                    className={selectClass}
+                                    className={cn(
+                                        selectClass,
+                                        'max-sm:col-span-2',
+                                    )}
                                 >
                                     <option value="">
                                         {t('catalog.browse.all_stock')}
@@ -283,6 +287,7 @@ export function ProductCard({
     product: BrowseCard;
 }) {
     const { t } = useTranslation();
+    const [imageFailed, setImageFailed] = useState(false);
     const href =
         channel === 'wholesale'
             ? wholesaleShow(product.slug)
@@ -294,12 +299,13 @@ export function ProductCard({
             className="hover:bg-muted/40 focus-visible:ring-ring flex h-full flex-col gap-3 p-3 focus-visible:ring-2 focus-visible:outline-none sm:p-4"
         >
             <div className="bg-muted flex aspect-square items-center justify-center overflow-hidden rounded-lg">
-                {product.image ? (
+                {product.image && !imageFailed ? (
                     <img
                         src={product.image.url}
                         alt={product.image.alt ?? product.name}
                         className="size-full object-cover"
                         loading="lazy"
+                        onError={() => setImageFailed(true)}
                     />
                 ) : (
                     <span className="text-muted-foreground flex flex-col items-center gap-1 text-xs">

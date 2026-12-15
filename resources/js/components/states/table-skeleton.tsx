@@ -35,6 +35,26 @@ export default function TableSkeleton({
         >
             <span className="sr-only">{t('common.table.loading')}</span>
 
+            <div
+                data-slot="table-skeleton-heading"
+                className="bg-surface-subtle hidden h-10 items-center gap-6 px-4 md:flex"
+            >
+                {Array.from({ length: columns }).map((_, column) => (
+                    <div
+                        key={column}
+                        className="bg-muted h-2 flex-1 rounded-full"
+                        style={{
+                            maxWidth:
+                                column === 0
+                                    ? '9rem'
+                                    : column === columns - 1
+                                      ? '5rem'
+                                      : undefined,
+                        }}
+                    />
+                ))}
+            </div>
+
             {Array.from({ length: rows }).map((_, row) => (
                 <div key={row}>
                     <div

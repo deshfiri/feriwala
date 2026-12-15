@@ -113,7 +113,12 @@ export default function AdminWalletTransaction({
                     description={wallet.account ?? wallet.id}
                     actions={
                         <>
-                            <Button variant="ghost" size="sm" asChild>
+                            <Button
+                                variant="ghost"
+                                size="sm"
+                                asChild
+                                className="max-sm:border-input max-sm:bg-background max-sm:border max-sm:shadow-xs"
+                            >
                                 <Link href={show(wallet.id)}>
                                     <ArrowLeft aria-hidden="true" />
                                     {t('wallet.detail.back')}

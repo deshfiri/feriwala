@@ -1,5 +1,5 @@
 import { Store } from 'lucide-react';
-import { SidebarMenuButton, useSidebar } from '@/components/ui/sidebar';
+import { AccountCard } from '@/components/account-badge';
 
 type SupplierAccount = {
     business_name: string;
@@ -7,43 +7,25 @@ type SupplierAccount = {
 };
 
 /**
- * Names the Supplier account being worked in — a label, not a control,
- * exactly like {@see AccountBadge} does for a Client/Partner business
- * account. There is nowhere to switch to: one Supplier login is one
- * Supplier account (D25).
- *
- * In the slide-out menu below `lg` the name always shows, whatever the rail
- * on a wider screen was last collapsed to.
+ * Names the vendor account being worked in and its reference — the same card
+ * a Partner business has at the head of its rail ({@see AccountCard}), with
+ * the shop mark standing in for a logo. A label, not a control: there is
+ * nowhere to switch to, as one vendor login is one vendor account (D25).
  */
 export function SupplierAccountBadge({
     account,
 }: {
     account: SupplierAccount | null;
 }) {
-    const { state, isMobile } = useSidebar();
-
     if (!account) {
         return null;
     }
 
     return (
-        <SidebarMenuButton
-            size="lg"
-            className="cursor-default hover:bg-transparent active:bg-transparent"
-        >
-            <div className="bg-sidebar-primary text-sidebar-primary-foreground flex aspect-square size-8 items-center justify-center rounded-lg">
-                <Store className="size-4" />
-            </div>
-            {state === 'expanded' || isMobile ? (
-                <div className="grid flex-1 text-left text-sm leading-tight">
-                    <span className="truncate font-medium">
-                        {account.business_name}
-                    </span>
-                    <span className="text-muted-foreground truncate text-xs">
-                        {account.reference}
-                    </span>
-                </div>
-            ) : null}
-        </SidebarMenuButton>
+        <AccountCard
+            name={account.business_name}
+            detail={account.reference}
+            mark={<Store aria-hidden="true" className="text-brand size-4" />}
+        />
     );
 }

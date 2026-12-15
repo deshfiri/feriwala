@@ -200,7 +200,9 @@ export default function AdminSuppliersIndex({
             card: 'title',
             header: t('supplier.admin.suppliers.columns.business'),
             cell: (row) => (
-                <div className="min-w-0">
+                // In the table a very long name ends in an ellipsis rather
+                // than pushing the status after it out of view.
+                <div className="min-w-0 md:max-w-64 2xl:max-w-none">
                     <div className="truncate font-medium">
                         {row.business_name}
                     </div>
@@ -420,14 +422,14 @@ export default function AdminSuppliersIndex({
                                     t('supplier.dashboard_admin.mobile'),
                                     yesNo,
                                     t('supplier.dashboard_admin.any_mobile'),
-                                    'w-40',
+                                    'w-48',
                                 )}
                                 {filterSelect(
                                     'email_verified',
                                     t('supplier.dashboard_admin.email'),
                                     yesNo,
                                     t('supplier.dashboard_admin.any_email'),
-                                    'w-40',
+                                    'w-48',
                                 )}
                                 {business_types.length > 0 &&
                                     filterSelect(
@@ -438,40 +440,44 @@ export default function AdminSuppliersIndex({
                                         business_types,
                                         t('supplier.dashboard_admin.any_type'),
                                     )}
-                                <Input
-                                    type="date"
-                                    className="h-8 w-40"
-                                    aria-label={t(
-                                        'supplier.dashboard_admin.registered_from',
-                                    )}
-                                    title={t(
-                                        'supplier.dashboard_admin.registered_from',
-                                    )}
-                                    value={getFilter('created_from') ?? ''}
-                                    onChange={(event) =>
-                                        setFilter(
-                                            'created_from',
-                                            event.target.value || undefined,
-                                        )
-                                    }
-                                />
-                                <Input
-                                    type="date"
-                                    className="h-8 w-40"
-                                    aria-label={t(
-                                        'supplier.dashboard_admin.registered_to',
-                                    )}
-                                    title={t(
-                                        'supplier.dashboard_admin.registered_to',
-                                    )}
-                                    value={getFilter('created_to') ?? ''}
-                                    onChange={(event) =>
-                                        setFilter(
-                                            'created_to',
-                                            event.target.value || undefined,
-                                        )
-                                    }
-                                />
+                                <label className="grid gap-1.5 text-sm md:flex md:items-center md:gap-1">
+                                    <span className="text-muted-foreground">
+                                        {t('cases.filters.from')}
+                                    </span>
+                                    <Input
+                                        type="date"
+                                        className="h-8 w-full md:w-40"
+                                        aria-label={t(
+                                            'supplier.dashboard_admin.registered_from',
+                                        )}
+                                        value={getFilter('created_from') ?? ''}
+                                        onChange={(event) =>
+                                            setFilter(
+                                                'created_from',
+                                                event.target.value || undefined,
+                                            )
+                                        }
+                                    />
+                                </label>
+                                <label className="grid gap-1.5 text-sm md:flex md:items-center md:gap-1">
+                                    <span className="text-muted-foreground">
+                                        {t('cases.filters.to')}
+                                    </span>
+                                    <Input
+                                        type="date"
+                                        className="h-8 w-full md:w-40"
+                                        aria-label={t(
+                                            'supplier.dashboard_admin.registered_to',
+                                        )}
+                                        value={getFilter('created_to') ?? ''}
+                                        onChange={(event) =>
+                                            setFilter(
+                                                'created_to',
+                                                event.target.value || undefined,
+                                            )
+                                        }
+                                    />
+                                </label>
                             </div>
                         }
                         emptyState={

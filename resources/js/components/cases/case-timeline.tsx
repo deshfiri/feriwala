@@ -43,7 +43,7 @@ export default function CaseTimeline({
                         <div className="flex flex-wrap items-baseline gap-x-2">
                             <span className="font-medium">{entry.event}</span>
                             {entry.next && (
-                                <span>
+                                <span className="max-sm:basis-full">
                                     {entry.previous && (
                                         <>
                                             <span className="text-muted-foreground">

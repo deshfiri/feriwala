@@ -52,11 +52,11 @@ export default function SupplierAuthLayout({
                             </span>
 
                             <div className="space-y-2 text-center">
-                                <h1 className="text-xl font-medium">
+                                <h1 className="text-xl font-semibold tracking-tight">
                                     {titleKey ? t(titleKey) : ''}
                                 </h1>
                                 {descriptionKey && (
-                                    <p className="text-muted-foreground text-center text-sm">
+                                    <p className="text-muted-foreground text-center text-sm text-balance">
                                         {t(descriptionKey)}
                                     </p>
                                 )}

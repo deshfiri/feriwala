@@ -33,6 +33,8 @@ return [
         'shipped' => 'Shipped',
         'out_for_delivery' => 'Out for delivery',
         'delivered' => 'Delivered',
+        // A wholesale purchase paid and kept as the Partner's own stock.
+        'stored' => 'Stored',
         'on_hold' => 'On hold',
         'cancelled' => 'Cancelled',
         'delivery_failed' => 'Delivery failed',
@@ -75,6 +77,7 @@ return [
         'shipped' => 'Shipped',
         'in_transit' => 'In transit',
         'delivered' => 'Delivered',
+        'stored' => 'Stored at Banij Warehouse',
         'completed' => 'Completed',
         'delivery_failed' => 'Delivery failed',
         'on_hold' => 'On hold',

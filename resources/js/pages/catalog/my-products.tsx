@@ -373,7 +373,10 @@ function FiguresRow({ figures }: { figures: Figures }) {
 
     return (
         <dl
-            className="grid grid-cols-2 border-t sm:grid-cols-3 lg:flex"
+            // Three across on a phone and a tablet, so no figure is left on a
+            // row of its own; side by side, sharing the width, on a computer.
+            // The last row's foot line lies over the next section's own.
+            className="-mb-px grid grid-cols-3 border-t lg:mb-0 lg:flex"
             data-test="my-product-figures"
         >
             {/* One row of equal columns on a wide screen, however many
@@ -381,7 +384,7 @@ function FiguresRow({ figures }: { figures: Figures }) {
             {shown.map((figure) => (
                 <div
                     key={figure}
-                    className="border-b px-4 py-3 last:border-b-0 sm:border-r sm:px-5 lg:flex-1 lg:border-b-0 lg:last:border-r-0"
+                    className="border-b px-4 py-3 sm:border-r sm:px-5 lg:flex-1 lg:border-b-0 lg:last:border-r-0"
                 >
                     <dt className="text-muted-foreground text-xs">
                         {t(`partner_products.my_products.figures.${figure}`)}
