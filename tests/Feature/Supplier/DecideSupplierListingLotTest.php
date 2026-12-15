@@ -1,6 +1,7 @@
 <?php
 
 use App\Domain\Access\Enums\PlatformRole;
+use App\Domain\Supplier\Actions\DecideSupplierListing;
 use App\Domain\Supplier\Actions\DecideSupplierListingLot;
 use App\Domain\Supplier\Enums\ListingItemStatus;
 use App\Domain\Supplier\Enums\ListingStatus;
@@ -268,4 +269,40 @@ test('the supplier rate never appears in the lot review payload without pricing 
     $response->assertInertia(fn ($page) => $page
         ->where('lot.may_view_pricing', false)
         ->where('lot.entries.0.items.0.supplier_rate', null));
+});
+
+/*
+ * The reviewer was told nothing at all: an entry that could not be decided simply
+ * stayed undecided, with no reason (2026-12-16).
+ */
+test('recording decisions ends with one notification, naming what was not decided and why', function () {
+    $lot = decideSupplierListingLotTestSubmittedLot(Supplier::factory()->create(), [['product_name' => 'Cotton panjabi'], ['product_name' => 'Silk saree']]);
+    [$first, $second] = $lot->items->all();
+    $decide = fn ($entry, array $item, array $product = []) => ['listing_id' => $entry->public_id, 'reason' => 'Checked the samples.', ...$product, 'items' => [['item_id' => $entry->items()->firstOrFail()->public_id, ...$item]]];
+
+    $this->actingAs(testPlatformStaff(PlatformRole::SuperAdmin))
+        ->post(route('admin.supplier-listing-lots.decision.store', $lot->public_id), ['entries' => [
+            $decide($first, ['decision' => 'reject', 'note' => 'Priced too high.']),
+            // Approved without the rate Banij sells it at: refused, with the reason.
+            $decide($second, ['decision' => 'approve'], ['connect_product_id' => websiteTestProduct()->public_id]),
+        ]])
+        ->assertSessionHasNoErrors()
+        ->assertInertiaFlash('toast.type', 'warning')
+        ->assertInertiaFlash('toast.message', '1 product decided, 1 not decided')
+        ->assertInertiaFlash('toast.details', ['Silk saree — A Platform Rate is required to approve a listing item.']);
+
+    expect($first->refresh()->status)->toBe(ListingStatus::Rejected)
+        ->and($second->refresh()->status)->toBe(ListingStatus::UnderReview);
+});
+
+test('a fault while deciding is never shown as it is', function () {
+    $lot = decideSupplierListingLotTestSubmittedLot(Supplier::factory()->create(), [[]]);
+    $this->mock(DecideSupplierListing::class, fn ($mock) => $mock->shouldReceive('handle')->andThrow(new RuntimeException('SQLSTATE[08006] connection to server at "10.0.0.5" failed')));
+
+    $results = app(DecideSupplierListingLot::class)->handle($lot, decideSupplierListingLotTestReviewer(), [
+        ['listing_id' => $lot->items->first()->public_id, 'reason' => 'Looks right.', 'items' => []],
+    ]);
+
+    expect($results[0]['ok'])->toBeFalse()
+        ->and($results[0]['message'])->toBe('Something went wrong, so nothing was decided for it. Try again.');
 });

@@ -147,11 +147,12 @@ class SupplierPayableController extends Controller
         $results = $bulk->handle($payables, $user->id);
 
         $refused = array_values(array_filter($results, fn (array $result) => ! $result['ok']));
+        $already = count(array_filter($results, fn (array $result) => $result['already']));
 
         Inertia::flash('toast', BulkActionToast::make(
             'supplier.admin.payables.bulk_settled',
-            count($results) - count($refused),
-            0,
+            count($results) - count($refused) - $already,
+            $already,
             array_map(fn (array $result) => ['name' => $result['reference'], 'reason' => (string) $result['message']], $refused),
         ));
 
