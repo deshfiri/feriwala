@@ -43,9 +43,9 @@ class AccountSpendSummary
      * @return array{
      *     total: Money,
      *     months: int,
-     *     series: array<int, array{key: string, label: string, tone: int, points: array<int, array{label: string, value: int, formatted: string}>}>,
+     *     series: list<array{key: string, label: string, tone: int, points: list<array{label: string, value: int, formatted: string}>}>,
      *     ticks: array<int, array{value: int, label: string}>,
-     *     breakdown: array<int, array{key: string, label: string, value: int, formatted: string}>,
+     *     breakdown: list<array{key: string, label: string, value: int, formatted: string}>,
      * }
      */
     public function forAccount(BusinessAccount $account): array
@@ -89,7 +89,7 @@ class AccountSpendSummary
      * axis reads in Bangla when the rest of the page does (D6).
      *
      * @param  Collection<int, Payment>  $payments
-     * @return array<int, array{label: string, amount: Money}>
+     * @return list<array{label: string, amount: Money}>
      */
     protected function monthlyTotals(Collection $payments, Carbon $start): array
     {
@@ -118,8 +118,8 @@ class AccountSpendSummary
     }
 
     /**
-     * @param  array<int, array{label: string, amount: Money}>  $monthly
-     * @return array<int, array{label: string, value: int, formatted: string}>
+     * @param  list<array{label: string, amount: Money}>  $monthly
+     * @return list<array{label: string, value: int, formatted: string}>
      */
     protected function points(array $monthly): array
     {
@@ -224,7 +224,7 @@ class AccountSpendSummary
      * Spend split by what it was for, largest first.
      *
      * @param  Collection<int, Payment>  $payments
-     * @return array<int, array{key: string, label: string, value: int, formatted: string}>
+     * @return list<array{key: string, label: string, value: int, formatted: string}>
      */
     protected function breakdown(Collection $payments): array
     {

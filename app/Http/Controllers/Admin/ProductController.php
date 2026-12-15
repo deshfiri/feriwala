@@ -570,7 +570,7 @@ class ProductController extends Controller
         $blocks = app(ContentBlocks::class);
 
         return [
-            'items' => $product->libraryContent()
+            'items' => array_values($product->libraryContent()
                 ->with('creator:id,name')
                 ->withCount('products')
                 ->get()
@@ -582,8 +582,7 @@ class ProductController extends Controller
                     'products_count' => (int) $item->getAttribute('products_count'),
                     'blocks' => $blocks->present($item->blocks),
                 ])
-                ->values()
-                ->all(),
+                ->all()),
             'can' => [
                 'publish' => ContentLibraryPolicy::canPublish($actor),
                 'edit' => ContentLibraryPolicy::canEdit($actor),

@@ -10,6 +10,7 @@ use App\Models\User;
 use App\Notifications\Account\PasswordChanged;
 use Illuminate\Http\Response;
 use Laravel\Sanctum\PersonalAccessToken;
+use Laravel\Sanctum\TransientToken;
 
 /**
  * Changing the password while signed in.
@@ -32,11 +33,16 @@ class PasswordController extends MobileController
 
         $user->update(['password' => $request->validated('password')]);
 
+        /** @var PersonalAccessToken|TransientToken|null $current */
         $current = $user->currentAccessToken();
 
-        $user->tokens()
-            ->when($current instanceof PersonalAccessToken, fn ($tokens) => $tokens->whereKeyNot($current->getKey()))
-            ->delete();
+        $others = $user->tokens();
+
+        if ($current instanceof PersonalAccessToken) {
+            $others->whereKeyNot($current->getKey());
+        }
+
+        $others->delete();
 
         $endSessions->all($user, AuthenticatedSession::ENDED_PASSWORD_CHANGED);
 

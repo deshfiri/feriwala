@@ -63,7 +63,7 @@ class FakeDataSeeder extends Seeder
             ->onboarding(AccountStatus::Active)
             ->create();
 
-        $account->owner->forceFill([
+        $account->owner()->firstOrFail()->forceFill([
             'email' => $email,
             'password' => Hash::make('password'),
         ])->save();

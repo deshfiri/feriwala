@@ -172,7 +172,7 @@ class RecordLearningProgress
             $last = count($joined) - 1;
 
             if ($last >= 0 && $from <= $joined[$last][1] + self::JOIN_GAP) {
-                $joined[$last][1] = max($joined[$last][1], (int) $to);
+                $joined[$last] = [$joined[$last][0], max($joined[$last][1], (int) $to)];
 
                 continue;
             }

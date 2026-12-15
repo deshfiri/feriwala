@@ -64,17 +64,16 @@ class SupplierKycOverview
                     'mime_type' => $document->mime_type,
                 ])->all(),
             ],
-            'history' => $history->map(fn ($item) => [
+            'history' => array_values($history->map(fn ($item) => [
                 'id' => $item->public_id,
                 'submitted_at' => $item->submitted_at?->toIso8601String(),
                 'status' => $item->status->value,
                 'status_label' => $item->status->label(),
                 'reviewed_at' => $item->reviewed_at?->toIso8601String(),
                 'decision_note' => $item->decision_note,
-            ])->all(),
-            'requirements' => $requirements
+            ])->all()),
+            'requirements' => array_values($requirements
                 ->sortBy(fn (SupplierKycRequirement $requirement) => [$requirement->batch_sort_order, $requirement->sort_order, $requirement->id])
-                ->values()
                 ->map(fn (SupplierKycRequirement $requirement) => [
                     'batch' => $requirement->batch_key === null ? null : [
                         'key' => $requirement->batch_key,
@@ -92,7 +91,7 @@ class SupplierKycOverview
                     'max_size_kb' => $requirement->max_size_kb,
                     'uploaded' => $documents->has($requirement->key),
                     'value_preview' => $fields->get($requirement->key)?->masked(),
-                ])->all(),
+                ])->all()),
         ];
     }
 }

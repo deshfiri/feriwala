@@ -58,7 +58,7 @@ readonly class TaxCharge
     }
 
     /**
-     * @return array<string, mixed>
+     * @return array{code: string, label: string, rate_basis_points: int, mode: string, net: array{amount: string, currency: string, formatted: string}, tax: array{amount: string, currency: string, formatted: string}, gross: array{amount: string, currency: string, formatted: string}}
      */
     public function toArray(): array
     {
