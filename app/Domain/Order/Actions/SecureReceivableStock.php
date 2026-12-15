@@ -109,12 +109,10 @@ class SecureReceivableStock
      */
     protected function mustBeTheLine(Order $order, OrderItem $item, StockReservation $reservation): void
     {
-        $own = $order->reference.'-L'.$item->line_number;
+        $isReplacement = str_starts_with($reservation->reference, $order->reference.'-L'.$item->line_number.'-H')
+            && $reservation->quantity === $item->quantity;
 
-        $isOriginal = $reservation->reference === $own;
-        $isReplacement = str_starts_with($reservation->reference, $own.'-H');
-
-        if ((! $isOriginal && ! $isReplacement) || $reservation->quantity !== $item->quantity) {
+        if (! $isReplacement && ! $item->tookReservation($reservation, $order)) {
             throw ReceivableStockUnavailable::forLine($item->line_number, sprintf('reservation %s does not match the line.', $reservation->reference));
         }
     }
