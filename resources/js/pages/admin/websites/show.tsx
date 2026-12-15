@@ -17,6 +17,7 @@ import { Label } from '@/components/ui/label';
 import { Spinner } from '@/components/ui/spinner';
 import { useConfirm } from '@/hooks/use-confirm';
 import { useTranslation } from '@/hooks/use-translation';
+import { useWideScreen } from '@/hooks/use-wide-screen';
 import WebsiteController from '@/actions/App/Http/Controllers/Admin/WebsiteController';
 import {
     websiteChargeTone,
@@ -92,6 +93,7 @@ export default function AdminWebsiteShow({
     image_limits: imageLimits,
 }: Props) {
     const { t, locale } = useTranslation();
+    const wide = useWideScreen();
     // A closed website is finished with: the server refuses edits to it, so the
     // screen does not offer them.
     const editable = can.administer && website.status !== 'closed';
@@ -153,13 +155,23 @@ export default function AdminWebsiteShow({
                 <PageHeader
                     title={website.name}
                     description={website.host}
+                    back={
+                        wide
+                            ? undefined
+                            : {
+                                  href: index(),
+                                  label: t('website.admin_title'),
+                              }
+                    }
                     actions={
-                        <Button variant="ghost" size="sm" asChild>
-                            <Link href={index()}>
-                                <ArrowLeft aria-hidden="true" />
-                                {t('website.admin_title')}
-                            </Link>
-                        </Button>
+                        wide ? (
+                            <Button variant="ghost" size="sm" asChild>
+                                <Link href={index()}>
+                                    <ArrowLeft aria-hidden="true" />
+                                    {t('website.admin_title')}
+                                </Link>
+                            </Button>
+                        ) : undefined
                     }
                 />
 

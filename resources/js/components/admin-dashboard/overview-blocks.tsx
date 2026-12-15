@@ -202,6 +202,11 @@ export function SimpleList({
     const primaryClass = (row: { mono?: boolean }) =>
         row.mono ? 'font-mono text-sm font-medium' : 'font-medium';
 
+    // One line each on a computer; on a phone, where half the row is the
+    // figure, a long title wraps rather than losing its end.
+    const lineClass =
+        'block truncate max-sm:whitespace-normal max-sm:break-words';
+
     return (
         <ol className="divide-border divide-y text-sm">
             {rows.map((row, index) => (
@@ -222,19 +227,21 @@ export function SimpleList({
                             {row.href ? (
                                 <Link
                                     href={row.href}
-                                    className={`${primaryClass(row)} block truncate underline-offset-4 hover:underline`}
+                                    className={`${primaryClass(row)} ${lineClass} underline-offset-4 hover:underline`}
                                 >
                                     {row.primary}
                                 </Link>
                             ) : (
                                 <span
-                                    className={`${primaryClass(row)} block truncate`}
+                                    className={`${primaryClass(row)} ${lineClass}`}
                                 >
                                     {row.primary}
                                 </span>
                             )}
                             {row.secondary && (
-                                <div className="text-muted-foreground truncate text-xs">
+                                <div
+                                    className={`text-muted-foreground text-xs ${lineClass}`}
+                                >
                                     {row.secondary}
                                 </div>
                             )}

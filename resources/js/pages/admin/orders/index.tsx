@@ -378,7 +378,11 @@ export default function AdminOrders({
             data-test="order-quick-view-open"
         >
             <Eye className="size-4" aria-hidden="true" />
-            {t('orders.admin.quick_view.view')}
+            {/* Beside the rail the eye alone, so the total beside it stays
+                in view; its name is the button's label either way. */}
+            <span className="md:max-2xl:sr-only">
+                {t('orders.admin.quick_view.view')}
+            </span>
         </Button>
     );
 
@@ -417,7 +421,7 @@ export default function AdminOrders({
             header: t('orders.admin.columns.account'),
             priority: 'tertiary',
             cell: (row) => (
-                <div className="max-w-[12rem] min-w-0">
+                <div className="max-w-32 min-w-0 2xl:max-w-[12rem]">
                     <div className="truncate text-sm">{row.account}</div>
                     <div className="text-muted-foreground truncate text-xs">
                         {t(`orders.admin.sources.${row.source}`)}
@@ -595,7 +599,7 @@ export default function AdminOrders({
             ref={tabsRef}
             role="tablist"
             aria-label={t('orders.admin.tabs.label')}
-            className="-mx-4 flex snap-x scroll-px-4 gap-1 overflow-x-auto border-b px-4 max-lg:scrollbar-none sm:mx-0 sm:scroll-px-0 sm:px-0"
+            className="max-sm:edge-fade-x -mx-4 flex snap-x scroll-px-4 gap-1 overflow-x-auto border-b px-4 max-lg:scrollbar-none sm:mx-0 sm:scroll-px-0 sm:px-0"
         >
             {tabs.map((tab, index) => {
                 const selected = filters.tab === tab.value;

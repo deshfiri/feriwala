@@ -166,34 +166,44 @@ export default function AdminSupplierWithdrawalsIndex({
                                     )
                                 }
                             />
-                            <Input
-                                type="date"
-                                className="h-8 w-40"
-                                aria-label={t(
-                                    'supplier.admin.suppliers.submitted_from',
-                                )}
-                                value={getFilter('date_from') ?? ''}
-                                onChange={(event) =>
-                                    setFilter(
-                                        'date_from',
-                                        event.target.value || undefined,
-                                    )
-                                }
-                            />
-                            <Input
-                                type="date"
-                                className="h-8 w-40"
-                                aria-label={t(
-                                    'supplier.admin.suppliers.submitted_to',
-                                )}
-                                value={getFilter('date_to') ?? ''}
-                                onChange={(event) =>
-                                    setFilter(
-                                        'date_to',
-                                        event.target.value || undefined,
-                                    )
-                                }
-                            />
+                            <label className="grid gap-1.5 text-sm md:flex md:items-center md:gap-1">
+                                <span className="text-muted-foreground">
+                                    {t('cases.filters.from')}
+                                </span>
+                                <Input
+                                    type="date"
+                                    className="h-8 w-full md:w-40"
+                                    aria-label={t(
+                                        'supplier.admin.suppliers.submitted_from',
+                                    )}
+                                    value={getFilter('date_from') ?? ''}
+                                    onChange={(event) =>
+                                        setFilter(
+                                            'date_from',
+                                            event.target.value || undefined,
+                                        )
+                                    }
+                                />
+                            </label>
+                            <label className="grid gap-1.5 text-sm md:flex md:items-center md:gap-1">
+                                <span className="text-muted-foreground">
+                                    {t('cases.filters.to')}
+                                </span>
+                                <Input
+                                    type="date"
+                                    className="h-8 w-full md:w-40"
+                                    aria-label={t(
+                                        'supplier.admin.suppliers.submitted_to',
+                                    )}
+                                    value={getFilter('date_to') ?? ''}
+                                    onChange={(event) =>
+                                        setFilter(
+                                            'date_to',
+                                            event.target.value || undefined,
+                                        )
+                                    }
+                                />
+                            </label>
                         </div>
                     }
                     emptyState={

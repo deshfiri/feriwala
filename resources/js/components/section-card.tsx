@@ -26,11 +26,19 @@ import { cn } from '@/lib/utils';
  * title into a narrow column (mobile redesign, 2026-12-15). The content's edge
  * is a custom property, so a caller's `p-0` (a table running to the card's
  * edges) still wins at every width.
+ *
+ * `badge` is a short word on where the section stands ("Default", "Off"),
+ * beside its title as a page's own pill sits beside its name. With
+ * `actionsInline` the actions keep the title's row on a phone too, and a long
+ * title takes a second line instead — for a card whose one button always
+ * fits ({@see EditCard}).
  */
 export default function SectionCard({
     title,
     description,
+    badge,
     actions,
+    actionsInline = false,
     leading,
     footer,
     tone = 'default',
@@ -41,8 +49,12 @@ export default function SectionCard({
 }: {
     title?: string;
     description?: string;
+    /** Where the section stands, in a word or two, right after its title. */
+    badge?: ReactNode;
     /** Controls belonging to this section, shown beside its title. */
     actions?: ReactNode;
+    /** On a phone, keep the actions on the title's row, the title wrapping. */
+    actionsInline?: boolean;
     /** Shown before the title: a logo or an icon. */
     leading?: ReactNode;
     footer?: ReactNode;
@@ -52,7 +64,9 @@ export default function SectionCard({
     className?: string;
     children: ReactNode;
 }) {
-    const hasHeader = Boolean(title || description || actions || leading);
+    const hasHeader = Boolean(
+        title || description || badge || actions || leading,
+    );
 
     return (
         <Card
@@ -65,7 +79,8 @@ export default function SectionCard({
             {hasHeader && (
                 <CardHeader
                     className={cn(
-                        'flex flex-row flex-wrap items-start justify-between gap-x-4 gap-y-3 border-b px-4 py-3 sm:px-5 sm:py-4',
+                        'flex flex-row flex-wrap justify-between gap-x-4 gap-y-3 border-b px-4 py-3 sm:px-5 sm:py-4',
+                        description ? 'items-start' : 'items-center',
                         tone === 'destructive' &&
                             'border-b-danger/25 bg-danger-subtle/60',
                     )}
@@ -78,18 +93,35 @@ export default function SectionCard({
                     {/*
                      * On a phone the title asks for its natural width, so
                      * actions that do not fit beside it wrap onto their own
-                     * line; from `sm` it gives way to them, as it always has.
+                     * line (unless they are to stay on its row); from `sm` it
+                     * gives way to them, as it always has.
                      */}
-                    <div className="min-w-0 flex-1 space-y-1 max-sm:basis-auto">
-                        {title && (
-                            <Heading
+                    <div
+                        className={cn(
+                            'min-w-0 flex-1 space-y-1',
+                            !actionsInline && 'max-sm:basis-auto',
+                        )}
+                    >
+                        {(title || badge) && (
+                            <div
                                 className={cn(
-                                    'text-base leading-6 font-semibold tracking-tight',
-                                    tone === 'destructive' && 'text-danger',
+                                    badge &&
+                                        'flex flex-wrap items-center gap-x-2.5 gap-y-1.5',
                                 )}
                             >
-                                {title}
-                            </Heading>
+                                {title && (
+                                    <Heading
+                                        className={cn(
+                                            'text-base leading-6 font-semibold tracking-tight',
+                                            tone === 'destructive' &&
+                                                'text-danger',
+                                        )}
+                                    >
+                                        {title}
+                                    </Heading>
+                                )}
+                                {badge}
+                            </div>
                         )}
                         {description && (
                             <CardDescription className="text-pretty">

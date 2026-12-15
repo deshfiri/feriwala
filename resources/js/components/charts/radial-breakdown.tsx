@@ -25,7 +25,8 @@ import type { ChartSlice } from '@/types';
  * On a phone the list runs the full width under the rings rather than beside
  * them, so a label is cut short only when it really is too long for the
  * screen; so does it in a panel too narrow to hold both side by side (under
- * 16rem), where the list beside the rings had no room left for a single word.
+ * 19rem), where the list beside the rings cut "Delivered" and "Delivery
+ * failed" to the same few letters.
  */
 export default function RadialBreakdown({
     slices,
@@ -60,7 +61,7 @@ export default function RadialBreakdown({
 
     return (
         <div className="@container">
-            <div className="flex flex-col items-center gap-4 sm:@min-[16rem]:flex-row sm:@min-[16rem]:gap-6">
+            <div className="flex flex-col items-center gap-4 sm:@min-[19rem]:flex-row sm:@min-[19rem]:gap-6">
                 {/*
                  * Hidden from assistive technology on purpose: the list beside it
                  * carries the same information as text, and announcing the rings too

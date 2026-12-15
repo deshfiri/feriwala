@@ -1,6 +1,6 @@
 import { router } from '@inertiajs/react';
-import { CornerDownLeft, Search } from 'lucide-react';
-import { useEffect, useMemo, useState } from 'react';
+import { CornerDownLeft, Search, SearchX } from 'lucide-react';
+import { useEffect, useId, useMemo, useRef, useState } from 'react';
 import { Button } from '@/components/ui/button';
 import {
     Dialog,
@@ -9,14 +9,15 @@ import {
     DialogDescription,
     DialogTitle,
 } from '@/components/ui/dialog';
-import { useNavigation } from '@/hooks/use-navigation';
 import { useTranslation } from '@/hooks/use-translation';
+import { titleCase } from '@/lib/title-case';
 import { cn } from '@/lib/utils';
-import type { NavItem } from '@/types';
+import type { NavGroup, NavItem } from '@/types';
 
-type SearchResult = {
-    item: NavItem;
-    group: string;
+/** The matches in one section of the navigation, each with its place in the whole list. */
+type SearchSection = {
+    label: string;
+    items: { item: NavItem; index: number }[];
 };
 
 /**
@@ -35,43 +36,59 @@ const isAppleDevice =
  * Deliberately a navigator, not a content search. There is no search index
  * behind the ERP yet, and a box that accepts an order number and silently
  * returns nothing is worse than no box — it teaches people the feature is
- * broken. This searches what it can actually deliver: the destinations in
- * `useNavigation`, which is the same list the sidebar renders.
+ * broken. This searches what it can actually deliver: the destinations the
+ * panel hands it (`groups`), which are the same pages its rail links to —
+ * Banij's own from `useNavigation`, the vendor's from its own portal.
+ *
+ * The matches sit under the headings of the sections they belong to, written
+ * as the rail writes them, so a page is found where it is kept (polish,
+ * 2026-12-15). The arrow keys still walk one list, top to bottom.
  */
-export default function GlobalSearch() {
+export default function GlobalSearch({ groups }: { groups: NavGroup[] }) {
     const { t } = useTranslation();
-    const { searchGroups } = useNavigation();
+    const id = useId();
+    const listRef = useRef<HTMLDivElement>(null);
+    // Set by the arrow keys, so the row they reach is scrolled into view; a
+    // row the pointer reaches is already in view.
+    const movedByKey = useRef(false);
 
     const [isOpen, setIsOpen] = useState(false);
     const [query, setQuery] = useState('');
     const [highlighted, setHighlighted] = useState(0);
 
-    const results = useMemo<SearchResult[]>(() => {
-        const destinations = searchGroups.flatMap((group) =>
-            group.items.flatMap((item) => [
-                { item, group: group.label },
+    const { sections, results } = useMemo(() => {
+        const needle = query.trim().toLowerCase();
+        const found: SearchSection[] = [];
+        const flat: NavItem[] = [];
+
+        groups.forEach((group) => {
+            const sectionMatches =
+                needle === '' || group.label.toLowerCase().includes(needle);
+            const matches = group.items
                 // Children are destinations in their own right; someone
                 // searching "document types" should not have to know it sits
                 // under a parent entry.
-                ...(item.items ?? []).map((child) => ({
-                    item: child,
-                    group: group.label,
-                })),
-            ]),
-        );
+                .flatMap((item) => [item, ...(item.items ?? [])])
+                .filter(
+                    (item) =>
+                        sectionMatches ||
+                        item.title.toLowerCase().includes(needle),
+                );
 
-        const needle = query.trim().toLowerCase();
+            // A section with nothing in it shows no heading either.
+            if (matches.length > 0) {
+                found.push({
+                    label: group.label,
+                    items: matches.map((item) => ({
+                        item,
+                        index: flat.push(item) - 1,
+                    })),
+                });
+            }
+        });
 
-        if (needle === '') {
-            return destinations;
-        }
-
-        return destinations.filter(
-            ({ item, group }) =>
-                item.title.toLowerCase().includes(needle) ||
-                group.toLowerCase().includes(needle),
-        );
-    }, [searchGroups, query]);
+        return { sections: found, results: flat };
+    }, [groups, query]);
 
     // ⌘K / Ctrl+K from anywhere, the shortcut people already expect.
     useEffect(() => {
@@ -91,10 +108,25 @@ export default function GlobalSearch() {
     }, []);
 
     // A stale highlight after the list shrinks would send Enter somewhere the
-    // user cannot see.
+    // user cannot see; the new list starts at its top.
     useEffect(() => {
         setHighlighted(0);
+
+        if (listRef.current) {
+            listRef.current.scrollTop = 0;
+        }
     }, [query]);
+
+    useEffect(() => {
+        if (!movedByKey.current) {
+            return;
+        }
+
+        movedByKey.current = false;
+        listRef.current
+            ?.querySelector(`[data-index="${highlighted}"]`)
+            ?.scrollIntoView({ block: 'nearest' });
+    }, [highlighted]);
 
     const visit = (item: NavItem) => {
         setIsOpen(false);
@@ -109,11 +141,13 @@ export default function GlobalSearch() {
 
         if (event.key === 'ArrowDown') {
             event.preventDefault();
+            movedByKey.current = true;
             setHighlighted((index) => (index + 1) % results.length);
         }
 
         if (event.key === 'ArrowUp') {
             event.preventDefault();
+            movedByKey.current = true;
             setHighlighted(
                 (index) => (index - 1 + results.length) % results.length,
             );
@@ -121,9 +155,11 @@ export default function GlobalSearch() {
 
         if (event.key === 'Enter') {
             event.preventDefault();
-            visit(results[highlighted].item);
+            visit(results[highlighted]);
         }
     };
+
+    const optionId = (index: number) => `${id}-option-${index}`;
 
     return (
         <>
@@ -133,15 +169,15 @@ export default function GlobalSearch() {
              * and a faint shadow, as it was before the top bar's redesign
              * (brought back 2026-12-15: "add a border like previous"). On a
              * tablet it is as tall as the bar's other controls and wide enough
-             * for its whole placeholder; from `lg`, the computer's 36px. The
-             * shortcut's key shows from `lg`, where there is a keyboard.
+             * for its whole placeholder; from `lg`, 38px. The shortcut's key
+             * shows from `lg`, where there is a keyboard.
              */}
             <button
                 type="button"
                 onClick={() => setIsOpen(true)}
                 aria-label={t('nav.search.open')}
                 className={cn(
-                    'text-foreground/80 hover:bg-muted hover:text-foreground max-sm:active:bg-muted flex size-10 items-center justify-center gap-2 rounded-full transition-colors',
+                    'text-foreground/80 hover:bg-muted hover:text-foreground max-sm:active:bg-muted flex size-10 items-center justify-center gap-2 rounded-full transition-[color,background-color,border-color,box-shadow]',
                     'sm:text-muted-foreground sm:bg-card sm:hover:border-input sm:hover:bg-card sm:w-56 sm:justify-start sm:rounded-lg sm:border sm:px-3 sm:shadow-xs',
                     'focus-visible:ring-ring/50 focus-visible:ring-2 focus-visible:outline-hidden',
                     'md:w-64 lg:h-9.5 lg:pr-1.5 xl:w-80 2xl:w-96',
@@ -156,7 +192,7 @@ export default function GlobalSearch() {
                 </span>
                 <kbd
                     aria-hidden="true"
-                    className="bg-surface-subtle text-muted-foreground text-2xs hidden rounded border px-1.5 font-sans font-medium lg:inline"
+                    className="bg-muted text-muted-foreground text-2xs hidden h-5 shrink-0 items-center rounded-md border px-1.5 font-sans leading-none font-medium lg:inline-flex"
                 >
                     {isAppleDevice ? '⌘K' : 'Ctrl K'}
                 </kbd>
@@ -187,10 +223,24 @@ export default function GlobalSearch() {
                             aria-hidden="true"
                             className="text-muted-foreground size-4 shrink-0"
                         />
-                        {/* 16px on a phone, so focusing it does not zoom the page. */}
+                        {/*
+                         * 16px on a phone, so focusing it does not zoom the
+                         * page. The field keeps the focus while the arrow
+                         * keys move through the list, so it names the row
+                         * they reach.
+                         */}
                         <input
                             autoFocus
                             type="text"
+                            role="combobox"
+                            aria-expanded="true"
+                            aria-autocomplete="list"
+                            aria-controls={`${id}-list`}
+                            aria-activedescendant={
+                                results.length > 0
+                                    ? optionId(highlighted)
+                                    : undefined
+                            }
                             value={query}
                             onChange={(event) => setQuery(event.target.value)}
                             placeholder={t('nav.search.placeholder')}
@@ -215,74 +265,82 @@ export default function GlobalSearch() {
                         </DialogClose>
                     </div>
 
-                    <div className="max-h-80 scrollbar-thin overflow-y-auto p-2">
+                    {/*
+                     * As tall as the room allows: on a phone, the sheet's
+                     * height less its field; from `sm`, up to 26rem.
+                     */}
+                    <div
+                        ref={listRef}
+                        className="max-h-[calc(85dvh-3.25rem-var(--safe-top))] scrollbar-thin overflow-y-auto overscroll-contain px-2 pb-2 sm:max-h-[min(26rem,60dvh)]"
+                    >
                         {results.length === 0 ? (
-                            <p className="text-muted-foreground px-3 py-8 text-center text-sm">
-                                {t('nav.search.no_results', { query })}
-                            </p>
+                            <div className="flex flex-col items-center gap-3 px-6 py-10 text-center">
+                                <span
+                                    aria-hidden="true"
+                                    className="bg-surface-subtle text-muted-foreground flex size-10 items-center justify-center rounded-xl border"
+                                >
+                                    <SearchX className="size-4" />
+                                </span>
+                                <p className="text-muted-foreground text-sm text-balance">
+                                    {t('nav.search.no_results', { query })}
+                                </p>
+                            </div>
                         ) : (
-                            <ul
+                            <div
+                                id={`${id}-list`}
                                 role="listbox"
                                 aria-label={t('nav.search.title')}
-                                className="space-y-0.5"
                             >
-                                {results.map(({ item, group }, index) => {
-                                    const isHighlighted = index === highlighted;
+                                {sections.map((section, sectionIndex) => {
+                                    const headingId = `${id}-section-${sectionIndex}`;
 
                                     return (
-                                        <li key={`${group}-${item.title}`}>
-                                            <button
-                                                type="button"
-                                                role="option"
-                                                aria-selected={isHighlighted}
-                                                onClick={() => visit(item)}
-                                                onMouseEnter={() =>
-                                                    setHighlighted(index)
-                                                }
-                                                className={cn(
-                                                    'flex w-full items-center gap-3 rounded-lg px-2.5 py-2 text-left text-sm transition-colors',
-                                                    isHighlighted
-                                                        ? 'bg-brand-subtle text-brand'
-                                                        : 'text-foreground',
-                                                )}
+                                        <div
+                                            key={`${sectionIndex}-${section.label}`}
+                                            role="group"
+                                            aria-labelledby={headingId}
+                                            className="space-y-0.5"
+                                        >
+                                            {/*
+                                             * The section's name, as the
+                                             * rail heads it. It names the
+                                             * group for a screen reader, so
+                                             * it is not read again as a row.
+                                             */}
+                                            <div
+                                                id={headingId}
+                                                aria-hidden="true"
+                                                className="text-muted-foreground truncate px-2.5 pt-3 pb-1 text-xs font-semibold"
                                             >
-                                                {item.icon && (
-                                                    <span
-                                                        aria-hidden="true"
-                                                        className={cn(
-                                                            'bg-card flex size-7 shrink-0 items-center justify-center rounded-md border',
-                                                            isHighlighted
-                                                                ? 'border-brand-border text-brand'
-                                                                : 'text-muted-foreground',
-                                                        )}
-                                                    >
-                                                        <item.icon className="size-3.5" />
-                                                    </span>
-                                                )}
-                                                <span className="flex-1 truncate font-medium">
-                                                    {item.title}
-                                                </span>
-                                                <span
-                                                    className={cn(
-                                                        'truncate text-xs',
-                                                        isHighlighted
-                                                            ? 'text-brand/80'
-                                                            : 'text-muted-foreground',
-                                                    )}
-                                                >
-                                                    {group}
-                                                </span>
-                                                {isHighlighted && (
-                                                    <CornerDownLeft
-                                                        aria-hidden="true"
-                                                        className="size-3.5 shrink-0"
+                                                {titleCase(section.label)}
+                                            </div>
+
+                                            {section.items.map(
+                                                ({ item, index }) => (
+                                                    <SearchOption
+                                                        key={`${index}-${item.title}`}
+                                                        id={optionId(index)}
+                                                        index={index}
+                                                        item={item}
+                                                        highlighted={
+                                                            index ===
+                                                            highlighted
+                                                        }
+                                                        onPick={() =>
+                                                            visit(item)
+                                                        }
+                                                        onReach={() =>
+                                                            setHighlighted(
+                                                                index,
+                                                            )
+                                                        }
                                                     />
-                                                )}
-                                            </button>
-                                        </li>
+                                                ),
+                                            )}
+                                        </div>
                                     );
                                 })}
-                            </ul>
+                            </div>
                         )}
                     </div>
 
@@ -293,5 +351,69 @@ export default function GlobalSearch() {
                 </DialogContent>
             </Dialog>
         </>
+    );
+}
+
+/**
+ * One page in the results, as the rail writes it: its icon on a small tile,
+ * its name in title case. The row the arrow keys or the pointer are on is
+ * lit in the brand's soft tint, with Enter's mark at its end.
+ */
+function SearchOption({
+    id,
+    index,
+    item,
+    highlighted,
+    onPick,
+    onReach,
+}: {
+    id: string;
+    index: number;
+    item: NavItem;
+    highlighted: boolean;
+    onPick: () => void;
+    onReach: () => void;
+}) {
+    return (
+        <button
+            id={id}
+            type="button"
+            role="option"
+            aria-selected={highlighted}
+            data-index={index}
+            onClick={onPick}
+            onMouseEnter={onReach}
+            onFocus={onReach}
+            className={cn(
+                // A row the arrow keys reach keeps a little room around it;
+                // the first row of a section brings its heading into view.
+                'text-foreground flex h-10 w-full scroll-my-2 items-center gap-3 rounded-lg px-2.5 text-left text-sm outline-hidden transition-colors first-of-type:scroll-mt-8 max-sm:h-11',
+                'focus-visible:ring-ring/50 focus-visible:ring-2',
+                highlighted && 'bg-brand-subtle',
+            )}
+        >
+            {item.icon && (
+                <span
+                    aria-hidden="true"
+                    className={cn(
+                        'bg-card flex size-7 shrink-0 items-center justify-center rounded-md border transition-colors',
+                        highlighted
+                            ? 'border-brand-border text-brand'
+                            : 'text-muted-foreground',
+                    )}
+                >
+                    <item.icon className="size-3.5" />
+                </span>
+            )}
+            <span className="min-w-0 flex-1 truncate font-medium">
+                {titleCase(item.title)}
+            </span>
+            {highlighted && (
+                <CornerDownLeft
+                    aria-hidden="true"
+                    className="text-brand size-3.5 shrink-0"
+                />
+            )}
+        </button>
     );
 }

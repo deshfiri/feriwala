@@ -166,6 +166,25 @@ export default function StoreOrderList({
         </div>
     );
 
+    // The Partner's "View" drawer, with the customer's history inside it;
+    // staff have their own order screens.
+    const view = (row: StoreOrderRow) =>
+        !forStaff && (
+            <Button
+                type="button"
+                size="sm"
+                variant="outline"
+                className="whitespace-nowrap"
+                onClick={() => setViewing(row.id)}
+                aria-label={t('orders.partner_view.open', {
+                    reference: row.reference,
+                })}
+            >
+                <Eye className="size-4" aria-hidden="true" />
+                {t('orders.partner_view.view')}
+            </Button>
+        );
+
     const history = (row: StoreOrderRow) => (
         <CustomerHistoryButton
             url={
@@ -272,22 +291,7 @@ export default function StoreOrderList({
                 <div className="flex justify-end gap-1">
                     {/* A Partner reads customer history inside the View drawer; staff have no drawer here. */}
                     {forStaff && history(row)}
-                    {/* The Partner's "View" drawer; staff have their own order screens. */}
-                    {!forStaff && (
-                        <Button
-                            type="button"
-                            size="sm"
-                            variant="outline"
-                            className="whitespace-nowrap"
-                            onClick={() => setViewing(row.id)}
-                            aria-label={t('orders.partner_view.open', {
-                                reference: row.reference,
-                            })}
-                        >
-                            <Eye className="size-4" aria-hidden="true" />
-                            {t('orders.partner_view.view')}
-                        </Button>
-                    )}
+                    {view(row)}
                 </div>
             ),
         },
@@ -377,12 +381,12 @@ export default function StoreOrderList({
                                 className="shrink-0"
                             />
                         </div>
-                        {/* The status, and the customer's history at the
-                            card's end. */}
+                        {/* The status, and at the card's end View — or,
+                            for staff, the customer's history. */}
                         <div className="flex items-center justify-between gap-3">
                             <div className="min-w-0">{badges(row)}</div>
-                            <span className="-my-1 -mr-2.5 shrink-0">
-                                {history(row)}
+                            <span className="shrink-0">
+                                {forStaff ? history(row) : view(row)}
                             </span>
                         </div>
                     </div>

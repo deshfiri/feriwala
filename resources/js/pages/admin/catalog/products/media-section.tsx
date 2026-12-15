@@ -125,7 +125,7 @@ export default function MediaSection({
                                         'ring-success/40 ring-2',
                                 )}
                             >
-                                <div className="bg-muted relative aspect-square">
+                                <div className="bg-muted relative aspect-4/3 sm:aspect-square">
                                     {item.type === 'image' ? (
                                         <img
                                             src={item.url}

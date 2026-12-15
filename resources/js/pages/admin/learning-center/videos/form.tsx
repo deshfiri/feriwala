@@ -1,5 +1,5 @@
 import { Form, Head } from '@inertiajs/react';
-import { Wand2 } from 'lucide-react';
+import { ImageIcon, Wand2 } from 'lucide-react';
 import { useRef, useState } from 'react';
 import LearningVideoController from '@/actions/App/Http/Controllers/Admin/LearningVideoController';
 import FormField from '@/components/forms/form-field';
@@ -401,7 +401,14 @@ export default function LearningVideoForm({
                                                 />
                                             )}
                                         </FormField>
-                                        <div className="bg-muted aspect-video overflow-hidden rounded-lg">
+                                        <div className="bg-muted flex aspect-video items-center justify-center overflow-hidden rounded-lg">
+                                            {(!thumbnail ||
+                                                removeThumbnail) && (
+                                                <ImageIcon
+                                                    className="text-muted-foreground size-8 xl:hidden"
+                                                    aria-hidden="true"
+                                                />
+                                            )}
                                             {thumbnail && !removeThumbnail && (
                                                 <img
                                                     src={thumbnail}

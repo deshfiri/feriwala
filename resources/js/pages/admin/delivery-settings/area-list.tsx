@@ -229,7 +229,7 @@ export default function AreaList({
             {/* One row on a phone, scrolling sideways rather than wrapping into a ragged pile. */}
             <div
                 ref={zonesRef}
-                className="flex snap-x scroll-px-4 gap-2 overflow-x-auto border-b px-4 pt-4 pb-4 max-lg:scrollbar-none sm:flex-wrap sm:overflow-visible sm:px-5 sm:pt-5"
+                className="max-sm:edge-fade-x flex snap-x scroll-px-4 gap-2 overflow-x-auto border-b px-4 pt-4 pb-4 max-lg:scrollbar-none sm:flex-wrap sm:overflow-visible sm:px-5 sm:pt-5"
                 role="group"
                 aria-label={t('delivery_zones.zone')}
             >

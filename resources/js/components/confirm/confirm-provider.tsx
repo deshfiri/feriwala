@@ -94,7 +94,7 @@ export function ConfirmProvider({ children }: { children: ReactNode }) {
                             )}
                         </div>
                     </DialogHeader>
-                    <DialogFooter className="gap-2 sm:gap-2">
+                    <DialogFooter className="gap-2 sm:gap-2 sm:*:min-w-24">
                         <Button
                             type="button"
                             variant="outline"

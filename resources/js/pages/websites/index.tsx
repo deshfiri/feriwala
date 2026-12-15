@@ -326,10 +326,13 @@ function AllocationCard({
 
             <WebsiteDaysLeft left={card.time_left} />
 
-            <footer className="mt-auto flex flex-wrap gap-2">
+            <footer className="mt-auto flex flex-wrap gap-2 max-sm:grid max-sm:grid-cols-2">
                 {card.website ? (
                     <>
-                        <Button asChild className="w-full sm:w-auto">
+                        <Button
+                            asChild
+                            className="w-full max-sm:col-span-2 sm:w-auto"
+                        >
                             <Link href={show(card.website.id)}>
                                 <Settings2 aria-hidden="true" />
                                 {t('website.allocation.open')}
@@ -341,7 +344,7 @@ function AllocationCard({
                                     key={place}
                                     asChild
                                     variant="outline"
-                                    className="flex-1 sm:flex-none"
+                                    className="flex-1 max-sm:gap-1.5 max-sm:px-2 sm:flex-none"
                                 >
                                     <Link href={href}>
                                         <Icon aria-hidden="true" />

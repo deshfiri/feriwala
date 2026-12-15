@@ -53,7 +53,13 @@ export default function FormField({
 
     return (
         <div className={cn('grid content-start gap-2', className)}>
-            <Label htmlFor={id} className="flex items-center gap-1">
+            <Label
+                htmlFor={id}
+                className={cn(
+                    'flex items-center gap-1',
+                    error && 'text-danger',
+                )}
+            >
                 {label}
                 {required && (
                     <>

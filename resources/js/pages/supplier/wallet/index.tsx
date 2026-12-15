@@ -4,6 +4,7 @@ import MoneyAmount from '@/components/money-amount';
 import PageContainer from '@/components/page-container';
 import PageHeader from '@/components/page-header';
 import SectionCard from '@/components/section-card';
+import StatCard, { StatCardGrid } from '@/components/stat-card';
 import EmptyState from '@/components/states/empty-state';
 import { Button } from '@/components/ui/button';
 import { useTranslation } from '@/hooks/use-translation';
@@ -71,37 +72,42 @@ export default function SupplierWalletIndex({
                     />
                 ) : (
                     <>
-                        {/* Three across on a tablet too, rather than two
-                            and one left on its own. */}
-                        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 md:grid-cols-3">
-                            <SectionCard title={t('supplier.wallet.total')}>
-                                <MoneyAmount
-                                    amount={wallet.total}
-                                    size="large"
-                                />
-                            </SectionCard>
-                            <SectionCard
-                                title={t('supplier.wallet.usable')}
-                                description={t('supplier.wallet.usable_help')}
-                            >
-                                <MoneyAmount
-                                    amount={wallet.available}
-                                    size="large"
-                                />
-                            </SectionCard>
-                            <SectionCard
-                                title={t('supplier.wallet.available')}
-                                description={t(
-                                    'supplier.wallet.available_help',
-                                )}
-                            >
-                                <MoneyAmount
-                                    amount={wallet.available_for_withdrawal}
-                                    size="large"
-                                    direction="credit"
-                                />
-                            </SectionCard>
-                        </div>
+                        {/* The three figures in the same tiles a Partner's
+                            wallet opens with (2026-12-15: "make the UI same
+                            to same"): side by side, their figures on one
+                            line, each explained under its figure. */}
+                        <StatCardGrid className="lg:grid-cols-3">
+                            <StatCard
+                                label={t('supplier.wallet.total')}
+                                value={
+                                    <MoneyAmount
+                                        amount={wallet.total}
+                                        size="large"
+                                    />
+                                }
+                            />
+                            <StatCard
+                                label={t('supplier.wallet.usable')}
+                                hint={t('supplier.wallet.usable_help')}
+                                value={
+                                    <MoneyAmount
+                                        amount={wallet.available}
+                                        size="large"
+                                    />
+                                }
+                            />
+                            <StatCard
+                                label={t('supplier.wallet.available')}
+                                hint={t('supplier.wallet.available_help')}
+                                value={
+                                    <MoneyAmount
+                                        amount={wallet.available_for_withdrawal}
+                                        size="large"
+                                        direction="credit"
+                                    />
+                                }
+                            />
+                        </StatCardGrid>
 
                         <SectionCard
                             title={t('supplier.wallet.details_title')}
@@ -110,7 +116,7 @@ export default function SupplierWalletIndex({
                             )}
                             headingLevel="h2"
                         >
-                            <dl className="grid grid-cols-1 gap-x-8 gap-y-3 sm:grid-cols-2 lg:grid-cols-4">
+                            <dl className="grid grid-cols-1 gap-x-8 gap-y-3 sm:grid-cols-2 xl:grid-cols-4">
                                 {[
                                     {
                                         key: 'platform_credit',

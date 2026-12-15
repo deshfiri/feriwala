@@ -137,8 +137,8 @@ export default function SettingsLayout({ children }: PropsWithChildren) {
                     'focus-visible:ring-ring flex items-center gap-2.5 rounded-lg text-sm transition-colors focus-visible:ring-2 focus-visible:outline-none',
                     'shrink-0 snap-start px-3 py-2 whitespace-nowrap xl:whitespace-normal',
                     current
-                        ? 'bg-nav-active text-nav-active-foreground font-medium'
-                        : 'text-muted-foreground hover:bg-accent hover:text-foreground',
+                        ? 'bg-nav-active text-nav-active-foreground font-semibold'
+                        : 'text-muted-foreground hover:bg-muted hover:text-foreground',
                 )}
             >
                 {item.icon && (
@@ -170,7 +170,7 @@ export default function SettingsLayout({ children }: PropsWithChildren) {
                 <aside className="w-full xl:sticky xl:top-6 xl:w-60 xl:shrink-0">
                     <nav
                         ref={navRef}
-                        className="xl:bg-card xl:text-card-foreground -mx-4 flex snap-x scroll-px-4 gap-1 overflow-x-auto border-b px-4 pb-3 max-xl:scrollbar-none sm:-mx-6 sm:scroll-px-6 sm:px-6 xl:mx-0 xl:grid xl:scroll-px-0 xl:gap-4 xl:overflow-visible xl:rounded-xl xl:border xl:p-3 xl:shadow-sm"
+                        className="xl:bg-card xl:text-card-foreground max-xl:edge-fade-x -mx-4 flex snap-x scroll-px-4 gap-1 overflow-x-auto border-b px-4 pb-3 max-xl:scrollbar-none sm:-mx-6 sm:scroll-px-6 sm:px-6 xl:mx-0 xl:grid xl:scroll-px-0 xl:gap-4 xl:overflow-visible xl:rounded-xl xl:border xl:p-3 xl:shadow-sm"
                         aria-label={t('common.settings.nav.label')}
                     >
                         {groups.map(({ group, items }) => (
@@ -178,7 +178,7 @@ export default function SettingsLayout({ children }: PropsWithChildren) {
                                 key={group}
                                 className="contents xl:grid xl:gap-0.5"
                             >
-                                <p className="text-muted-foreground hidden px-3 pb-1 text-[11px] font-semibold tracking-wider uppercase xl:block">
+                                <p className="text-muted-foreground hidden px-3 pb-1 text-xs font-semibold xl:block">
                                     {t(`common.settings.nav.groups.${group}`)}
                                 </p>
                                 {items.map((item, index) =>

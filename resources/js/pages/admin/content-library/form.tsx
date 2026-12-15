@@ -1,4 +1,4 @@
-import { Head, router } from '@inertiajs/react';
+import { Head, Link, router } from '@inertiajs/react';
 import { Eye, PenLine, Plus, Send, X } from 'lucide-react';
 import { useMemo, useState } from 'react';
 import ContentLibraryController from '@/actions/App/Http/Controllers/Admin/ContentLibraryController';
@@ -13,6 +13,7 @@ import SectionCard from '@/components/section-card';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { useTranslation } from '@/hooks/use-translation';
+import { useWideScreen } from '@/hooks/use-wide-screen';
 import { index } from '@/routes/admin/content-library';
 import type { ProductLinkSummary } from '@/types';
 import type {
@@ -152,6 +153,7 @@ function toPreview(blocks: EditorBlock[]): PresentedBlock[] {
  */
 export default function ContentLibraryForm({ item, limits, can }: Props) {
     const { t } = useTranslation();
+    const wide = useWideScreen();
     const editing = item !== null;
 
     const [title, setTitle] = useState(item?.title ?? '');
@@ -222,10 +224,23 @@ export default function ContentLibraryForm({ item, limits, can }: Props) {
                             : t('content_library.release_title')
                     }
                     description={t('content_library.form_description')}
-                    back={{
-                        href: index(),
-                        label: t('content_library.back'),
-                    }}
+                    back={
+                        wide
+                            ? undefined
+                            : {
+                                  href: index(),
+                                  label: t('content_library.back'),
+                              }
+                    }
+                    actions={
+                        wide ? (
+                            <Button variant="ghost" size="sm" asChild>
+                                <Link href={index()}>
+                                    {t('content_library.back')}
+                                </Link>
+                            </Button>
+                        ) : undefined
+                    }
                 />
 
                 <SectionCard title={t('content_library.sections.content')}>

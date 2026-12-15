@@ -85,7 +85,7 @@ export default function RoleCreate({ permissionGroups }: Props) {
                                 </div>
 
                                 <fieldset className="grid gap-4">
-                                    <legend className="text-xs font-medium">
+                                    <legend className="text-xs font-medium max-sm:mb-2">
                                         {t('access.roles.permissions_heading')}
                                     </legend>
                                     {permissionGroups.map((group) => (

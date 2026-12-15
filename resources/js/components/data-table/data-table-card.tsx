@@ -279,7 +279,7 @@ export default function DataTableCard<T>({
                         {aside.length > 0 && (
                             <div
                                 data-card-part="aside"
-                                className="flex shrink-0 flex-col items-end gap-1 text-right text-sm tabular-nums"
+                                className="flex shrink-0 flex-col items-end gap-1 text-right text-sm font-semibold tabular-nums"
                             >
                                 {aside.map((column) => (
                                     <div

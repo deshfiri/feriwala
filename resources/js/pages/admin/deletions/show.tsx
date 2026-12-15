@@ -98,7 +98,12 @@ export default function AdminDeletionsShow({
                     </dl>
                 </SectionCard>
 
-                <Button variant="ghost" size="sm" asChild className="w-fit">
+                <Button
+                    variant="ghost"
+                    size="sm"
+                    asChild
+                    className="w-fit max-sm:-ml-3"
+                >
                     <Link href={index()}>{t('deletion.admin.back')}</Link>
                 </Button>
             </PageContainer>
