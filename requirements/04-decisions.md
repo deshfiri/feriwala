@@ -3071,3 +3071,18 @@ The sidebar has one line for each list. "All orders" is gone. Without a section,
 - **Partner stock for staff** (step 6 of the plan, approved 2026-12-14). Under Inventory, staff with `inventory.view` see every Partner's stored units by Banij warehouse: free units, units held for orders, and units in no known warehouse. A Partner never reaches this screen, and nothing on it reaches the Partner.
     - **Moving units between warehouses** needs `inventory.edit` and a reason. Only free units move, oldest first. A switched-off warehouse can send units but not receive them. The move never changes the Partner's figures or their My Products history, and never changes what their stock cost: each moved batch keeps its cost and purchase date, and a stored purchase whose units were moved can still be cancelled while none of them are used. Every move is kept for good with who made it and why.
     - **The stock check** compares, for each Partner product, the Partner's available units with what the warehouse batches hold, and the Partner's held units with the active holds, and flags units in no known warehouse. It only reports; nothing is corrected automatically.
+
+**Amended 2026-12-16: a wholesale parcel is booked like a storefront one, and a held order may be cancelled** (Project Owner's list of 2026-12-16, tasks 1 and 9). This amends D50 and D68.
+
+- **Booking a wholesale order.** A paid wholesale order delivered to the business is booked with the default courier on its way to Processing, exactly as a storefront order is, from its page and in bulk. Until now every courier refused it, so it could not move on from Confirmed.
+    - The parcel goes to the contact named on the delivery address; the person who placed the order stands in where it names nobody. The courier collects nothing: the order is paid.
+    - It is declared at its real weight, from each product's own.
+    - An order nobody has paid for is never booked, even when staff moved it to Confirmed. Nor is a purchase kept at Banij Warehouse.
+    - Until a courier is booked, staff may still record a parcel sent another way. The business sees the courier and tracking number on its order.
+- **Cancelling an order on hold.** Staff end any hold by letting the order go on or by cancelling it, until it leaves the warehouse. Cancel used to show and always refuse.
+    - A paid wholesale order is refunded to the business's wallet at once, as when the business cancels it. Where part of it was refunded before, the rest goes back. It is refused while a refund on it waits for a decision.
+    - A paid storefront order goes to Refund pending, for staff to decide, as any cancelled one does.
+    - It is refused while a courier holds the parcel: cancel the parcel first.
+    - One exception stays: an order held because its customer paid the Partner's own gateway (D36) waits for the Partner's refund.
+- **Stock goes back once.** What an order still holds is released, and Banij's own units a confirmed order had moved into processing return to sale. A storefront order cancelled after it was confirmed used to leave those units in processing for good. Taking a cancellation back sets them aside again.
+- **`php artisan orders:held`** lists every order stuck on hold and what cancelling it would do, reading only (Actions → orders-held). `--apply` cancels only the orders named, each in its own transaction (Actions → orders-held-apply).
