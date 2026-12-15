@@ -23,10 +23,16 @@ import MoneyAmount from '@/components/money-amount';
 import PageContainer from '@/components/page-container';
 import PageHeader from '@/components/page-header';
 import Notice from '@/components/notice';
+import OrderChangesCard, {
+    type OrderChangeEntry,
+} from '@/components/orders/order-changes-card';
 import PartnerCancelOrder from '@/components/orders/partner-cancel-order';
 import PartnerEditOrderDialog, {
     type PartnerOrderEditorData,
 } from '@/components/orders/partner-edit-order-dialog';
+import WaitingChange, {
+    type WaitingChangeData,
+} from '@/components/orders/waiting-change';
 import SectionCard from '@/components/section-card';
 import StatusPill from '@/components/status-pill';
 import {
@@ -75,6 +81,8 @@ export default function WholesaleOrder({
     timeline,
     editor,
     courier = null,
+    change = null,
+    changes = [],
 }: Props & {
     can?: WholesaleOrderAbilities;
     /** Correcting where it goes and the note until packing starts. */
@@ -83,6 +91,10 @@ export default function WholesaleOrder({
     timeline?: StoreOrderTimelineData;
     /** Its courier and tracking number, once a parcel is booked; null until then. */
     courier?: PartnerCourierData | null;
+    /** A change asked for and not paid for yet (D70). */
+    change?: WaitingChangeData | null;
+    /** Every change made since it was placed, newest first. */
+    changes?: OrderChangeEntry[];
 }) {
     const { t, locale } = useTranslation();
     const title = t('orders.order_title', { reference: order.reference });
@@ -298,6 +310,8 @@ export default function WholesaleOrder({
                             </SectionCard>
                         )}
 
+                        <OrderChangesCard changes={changes} />
+
                         <Timeline order={order} />
                     </div>
 
@@ -309,6 +323,7 @@ export default function WholesaleOrder({
                                 methods={payment_methods}
                             />
                         )}
+                        {change && <WaitingChange change={change} />}
                         <Summary order={order} />
                         {courier && <PartnerCourierCard courier={courier} />}
                         <PaymentCard order={order} />
@@ -553,6 +568,11 @@ function Summary({ order }: Props) {
                 <Row label={t('orders.summary.delivery')}>
                     <MoneyAmount amount={totals.delivery} />
                 </Row>
+                {totals.extra_charge && (
+                    <Row label={totals.extra_charge.label}>
+                        <MoneyAmount amount={totals.extra_charge.amount} />
+                    </Row>
+                )}
                 {isPositive(totals.tax) && (
                     <Row label={t('orders.summary.tax')}>
                         <MoneyAmount amount={totals.tax} />

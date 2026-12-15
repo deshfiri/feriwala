@@ -27,6 +27,8 @@ type Props = {
         paid_at: string | null;
     };
     balances: WalletBalances;
+    /** A wholesale change that was waiting for this money (D70). */
+    change?: { reference: string; url: string } | null;
 };
 
 /** How often, and for how long, a payment still being confirmed is asked about again. */
@@ -50,7 +52,11 @@ const tones: Record<ResultState, NoticeTone> = {
  * plainly instead of spinning forever. The wallet is credited by the payment
  * provider's own confirmation whether or not this page is open.
  */
-export default function WalletTopUpResult({ payment, balances }: Props) {
+export default function WalletTopUpResult({
+    payment,
+    balances,
+    change = null,
+}: Props) {
     const { t } = useTranslation();
     const checking = payment.state === 'checking';
     const [slow, setSlow] = useState(false);
@@ -169,7 +175,19 @@ export default function WalletTopUpResult({ payment, balances }: Props) {
 
                 {/* On a phone the buttons share the width. */}
                 <div className="flex flex-wrap gap-2 max-sm:*:flex-1">
-                    <Button asChild>
+                    {state === 'paid' && change && (
+                        <Button asChild>
+                            <Link href={change.url}>
+                                {t('wallet.top_up.back_to_change')}
+                            </Link>
+                        </Button>
+                    )}
+                    <Button
+                        asChild
+                        variant={
+                            state === 'paid' && change ? 'outline' : 'default'
+                        }
+                    >
                         <Link href={show()}>
                             {t('wallet.top_up.result.to_wallet')}
                         </Link>

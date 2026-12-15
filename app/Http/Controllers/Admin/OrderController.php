@@ -71,6 +71,7 @@ use App\Domain\Order\Queries\OrderSteps;
 use App\Domain\Order\Queries\StorefrontProductOptions;
 use App\Domain\Order\Queries\StorefrontProfitSummary;
 use App\Domain\Order\Queries\StoreOrderTimeline;
+use App\Domain\Order\Queries\WholesaleChangePanel;
 use App\Domain\Order\StuckOrderThresholds;
 use App\Domain\Risk\Queries\CustomerSuccessRates;
 use App\Domain\Supplier\Actions\AdvanceSupplierFulfilmentCommitment;
@@ -301,6 +302,7 @@ class OrderController extends Controller
                     'delivery_area' => $record->delivery_area?->label(),
                     'tax' => $record->tax->isPositive() ? $record->tax->jsonSerialize() : null,
                     'cod_fee' => $record->cod_fee->isPositive() ? $record->cod_fee->jsonSerialize() : null,
+                    'extra_charge' => $record->extra_charge?->isPositive() === true ? ['amount' => $record->extra_charge->jsonSerialize(), 'label' => $record->extra_charge_label] : null,
                     'total' => $record->total->jsonSerialize(),
                 ],
                 'lines' => $record->items->map(function (OrderItem $item) use ($mediaStore, $allocation): array {
@@ -525,6 +527,7 @@ class OrderController extends Controller
                     'tax' => $record->tax->isPositive() ? $record->tax->jsonSerialize() : null,
                     'tax_included' => $record->tax_included->jsonSerialize(),
                     'cod_fee' => $record->cod_fee->isPositive() ? $record->cod_fee->jsonSerialize() : null,
+                    'extra_charge' => $record->extra_charge?->isPositive() === true ? ['amount' => $record->extra_charge->jsonSerialize(), 'label' => $record->extra_charge_label] : null,
                     'total' => $record->total->jsonSerialize(),
                 ],
                 'lines' => $record->items->map(fn (OrderItem $item) => [
@@ -717,7 +720,7 @@ class OrderController extends Controller
             array_flip(array_values(array_intersect($fields, array_keys($values)))),
         );
 
-        $record->load('revisions.appliedBy:id,name');
+        $record->load(['revisions.appliedBy:id,name', 'revisions.lines', 'revisions.adjustments']);
 
         return [
             'number' => $record->revision_number,
@@ -757,6 +760,10 @@ class OrderController extends Controller
                 'total_difference' => $revision->total_difference->jsonSerialize(),
                 'changes' => $this->revisionChanges($revision, $record->currency_code),
                 'is_current' => $revision->revision_number === $record->revision_number,
+                // Who it was made by, each product it touched, and where its money went (D70).
+                'made_by' => $revision->made_by,
+                'lines' => WholesaleChangePanel::lines($revision),
+                'money' => WholesaleChangePanel::money($revision),
             ])->all(),
         ];
     }
@@ -803,6 +810,7 @@ class OrderController extends Controller
                 'variant' => $item->variant_label,
                 'quantity' => $item->quantity,
                 'unit_price' => $item->unit_price->toDecimal(),
+                'price' => $item->unit_price->jsonSerialize(),
                 'line_total' => $item->line_total->jsonSerialize(),
                 'image' => $images[(string) $item->public_id] ?? null,
             ])->values()->all(),
@@ -918,7 +926,7 @@ class OrderController extends Controller
             return null;
         }
 
-        if (in_array($column, ['subtotal', 'discount', 'delivery', 'delivery_tax', 'tax', 'tax_included', 'cod_fee', 'total'], true)) {
+        if (in_array($column, ['subtotal', 'discount', 'delivery', 'delivery_tax', 'tax', 'tax_included', 'cod_fee', 'extra_charge', 'total'], true)) {
             return Money::fromDecimal((string) $value, Currency::from($currency))->format();
         }
 

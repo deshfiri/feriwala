@@ -1107,6 +1107,7 @@ return [
 
     // Correcting an order through an applied revision (D38).
     'revision' => [
+        'made_by' => ['staff' => 'by Banij', 'partner' => 'by the business'],
         'edit_field' => 'Edit :field',
         'save' => 'Save',
         'cancel' => 'Cancel',

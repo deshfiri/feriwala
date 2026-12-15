@@ -17,6 +17,13 @@ import type { DiallingCode } from '@/components/forms/phone-field';
 import InputError from '@/components/input-error';
 import MoneyAmount from '@/components/money-amount';
 import MoneyInput from '@/components/money-input';
+import {
+    ChangePaymentChoices,
+    SettlementSummary,
+    type ChangePaymentMethod,
+    type ChangePaymentOptions,
+    type ChangeSettlement,
+} from '@/components/orders/change-settlement';
 import OrderAddressFields, {
     OrderPhoneField,
 } from '@/components/orders/order-address-fields';
@@ -39,7 +46,7 @@ import { Label } from '@/components/ui/label';
 import { Spinner } from '@/components/ui/spinner';
 import { useConfirm } from '@/hooks/use-confirm';
 import { useTranslation } from '@/hooks/use-translation';
-import type { Money } from '@/lib/money';
+import { isPositive, type Money } from '@/lib/money';
 import { cn } from '@/lib/utils';
 
 type Fields = Record<string, string | null>;
@@ -47,7 +54,7 @@ type Fields = Record<string, string | null>;
 type Totals = Record<
     'subtotal' | 'discount' | 'delivery' | 'tax' | 'total',
     Money
->;
+> & { extra_charge?: Money };
 
 /** A request the editor sends: a Wayfinder route, or a URL posted to. */
 export type EditorRequest = UrlMethodPair;
@@ -81,11 +88,16 @@ export type OrderEditorAmend = {
         /** Exact decimal string, as the server holds it. */
         unit_price: string;
         line_total: Money;
+        price?: Money | null;
         image?: string | null;
     }[];
     discount: string;
     delivery: string;
+    /** A wholesale order's one additional charge; null where there is none to set (D70). */
+    extra_charge?: { amount: string; label: string | null } | null;
     totals: Totals;
+    /** How a business may pay for a change its wallet cannot cover (D70). */
+    payment_options?: ChangePaymentOptions | null;
     payment?: {
         status: string;
         method: 'cod' | 'online' | 'partner_gateway';
@@ -116,6 +128,8 @@ type Line = {
     priceTouched: boolean;
     removed: boolean;
     lineTotal: Money | null;
+    /** The price as the server wrote it, where nobody here may change it. */
+    price: Money | null;
 };
 
 type Preview =
@@ -130,7 +144,9 @@ type Preview =
               | 'total_before'
               | 'difference',
               Money
-          >;
+          > & { extra_charge?: Money };
+          /** What a paid wholesale order's change takes or gives back (D70). */
+          settlement?: ChangeSettlement;
           payment_consequence?: string;
           payment_consequence_label?: string;
           stock?: { sku: string; before: number; after: number }[];
@@ -175,6 +191,7 @@ const initialLines = (amend: OrderEditorAmend | null): Line[] =>
         priceTouched: false,
         removed: false,
         lineTotal: line.line_total,
+        price: line.price ?? null,
     }));
 
 // A field saved empty and one never saved are the same: neither is a change.
@@ -283,6 +300,9 @@ export default function OrderEditorDialog({
     const [lines, setLines] = useState<Line[]>(() => initialLines(amend));
     const [discount, setDiscount] = useState(amend?.discount ?? '0.00');
     const [delivery, setDelivery] = useState(amend?.delivery ?? '0.00');
+    const extraStart = amend?.extra_charge ?? null;
+    const [extra, setExtra] = useState(extraStart?.amount ?? '0.00');
+    const [extraLabel, setExtraLabel] = useState(extraStart?.label ?? '');
     // Bumped on every reset, so the quantity steppers start again from the order.
     const [round, setRound] = useState(0);
     const [preview, setPreview] = useState<Preview | null>(null);
@@ -315,6 +335,8 @@ export default function OrderEditorDialog({
         setLines(initialLines(amend));
         setDiscount(amend?.discount ?? '0.00');
         setDelivery(amend?.delivery ?? '0.00');
+        setExtra(extraStart?.amount ?? '0.00');
+        setExtraLabel(extraStart?.label ?? '');
         setRound((value) => value + 1);
         setPreview(null);
         setTab('customer');
@@ -346,7 +368,12 @@ export default function OrderEditorDialog({
         );
     }, [lines, amend]);
 
+    const extraChanged =
+        extraStart !== null &&
+        (extra !== extraStart.amount ||
+            extraLabel.trim() !== (extraStart.label ?? ''));
     const pricesChanged =
+        extraChanged ||
         (amend !== null &&
             (discount !== amend.discount || delivery !== amend.delivery)) ||
         lines.some((line) =>
@@ -368,8 +395,9 @@ export default function OrderEditorDialog({
                 .length > 0,
         items: linesChanged,
         pricing:
-            amend !== null &&
-            (discount !== amend.discount || delivery !== amend.delivery),
+            extraChanged ||
+            (amend !== null &&
+                (discount !== amend.discount || delivery !== amend.delivery)),
     };
 
     const payload = useMemo(() => {
@@ -435,6 +463,11 @@ export default function OrderEditorDialog({
             data.delivery = delivery.trim() || '0';
         }
 
+        if (extraChanged) {
+            data.extra_charge = extra.trim() || '0';
+            data.extra_charge_label = extraLabel.trim() || null;
+        }
+
         return data;
     }, [
         customer,
@@ -445,6 +478,9 @@ export default function OrderEditorDialog({
         linesChanged,
         discount,
         delivery,
+        extra,
+        extraLabel,
+        extraChanged,
         details,
         amend,
         form.data.idempotency_key,
@@ -521,29 +557,41 @@ export default function OrderEditorDialog({
         reset();
     };
 
-    const save = (event: FormEvent) => {
-        event.preventDefault();
+    // What the change takes or gives back, on a paid wholesale order (D70).
+    const settlement = preview?.ok ? (preview.settlement ?? null) : null;
+    const short = settlement !== null && settlement.shortfall !== null;
 
-        if (submitting.current || form.processing || !dirty) {
-            return;
-        }
-
+    const send = (
+        url: EditorRequest,
+        more: Record<string, string | null> = {},
+    ) => {
         submitting.current = true;
         form.transform((data) => ({
             ...payload,
+            // The total that was shown: saving stops if it no longer comes to that.
+            ...(settlement !== null && preview?.ok
+                ? { expected_total: preview.totals.total.amount }
+                : {}),
+            ...more,
             reason: data.reason.trim(),
             internal_note: staff ? data.internal_note.trim() || null : null,
             password: staff ? data.password || null : null,
             idempotency_key: data.idempotency_key,
         }));
-        form.submit(urls.save, {
+        form.submit(url, {
             preserveScroll: true,
             onSuccess: () => {
                 setOpen(false);
                 reset();
             },
             onError: (failed: Record<string, string>) => {
-                if (failed.password || failed.discount || failed.delivery) {
+                if (
+                    failed.password ||
+                    failed.discount ||
+                    failed.delivery ||
+                    failed.extra_charge ||
+                    failed.extra_charge_label
+                ) {
                     setTab('pricing');
                 } else if (failed.lines) {
                     setTab('items');
@@ -553,6 +601,63 @@ export default function OrderEditorDialog({
                 submitting.current = false;
             },
         });
+    };
+
+    const save = async (event: FormEvent) => {
+        event.preventDefault();
+
+        if (submitting.current || form.processing || !dirty || short) {
+            return;
+        }
+
+        // Money moves the moment this is saved, so it is said in so many words.
+        const more = settlement?.additional ?? null;
+        const less = settlement?.refund ?? null;
+
+        if (more !== null || less !== null) {
+            submitting.current = true;
+            const yes = await confirm(
+                more !== null
+                    ? {
+                          title: t('orders.changes.confirm_more_title', {
+                              amount: more.formatted,
+                          }),
+                          description: t('orders.changes.confirm_more_body', {
+                              amount: more.formatted,
+                              available:
+                                  settlement?.wallet_available?.formatted ?? '',
+                          }),
+                          confirmLabel: t('orders.changes.confirm_button'),
+                          destructive: false,
+                      }
+                    : {
+                          title: t('orders.changes.confirm_less_title', {
+                              amount: less?.formatted ?? '',
+                          }),
+                          description: t('orders.changes.confirm_less_body', {
+                              amount: less?.formatted ?? '',
+                          }),
+                          confirmLabel: t('orders.changes.confirm_button'),
+                          destructive: false,
+                      },
+            );
+            submitting.current = false;
+
+            if (!yes) {
+                return;
+            }
+        }
+
+        send(urls.save);
+    };
+
+    // A business whose wallet is short pays another way; nothing changes until then.
+    const payFor = (method: ChangePaymentMethod, gateway: string | null) => {
+        const options = amend?.payment_options;
+
+        if (options && !submitting.current && !form.processing) {
+            send({ url: options.store, method: 'post' }, { method, gateway });
+        }
     };
 
     const updateLine = (key: string, next: Partial<Line>) =>
@@ -589,11 +694,13 @@ export default function OrderEditorDialog({
                     name: option.label,
                     variant: null,
                     image: option.image ?? null,
-                    quantity: 1,
+                    // The least it is sold in, on a wholesale order.
+                    quantity: option.minimum ?? 1,
                     unitPrice: option.price.amount,
                     priceTouched: false,
                     removed: false,
                     lineTotal: null,
+                    price: option.price,
                 },
             ];
         });
@@ -656,11 +763,20 @@ export default function OrderEditorDialog({
                       label: t('orders.amend.tabs.products'),
                       hasError: Boolean(errors.lines),
                   },
+              ] as const)
+            : []),
+        // Nothing to set there for a business whose prices are Banij's.
+        ...(amend !== null && (staff || canPrices || canDelivery)
+            ? ([
                   {
                       key: 'pricing',
                       label: t('orders.amend.tabs.pricing'),
                       hasError: Boolean(
-                          errors.discount || errors.delivery || errors.password,
+                          errors.discount ||
+                          errors.delivery ||
+                          errors.extra_charge ||
+                          errors.extra_charge_label ||
+                          errors.password,
                       ),
                   },
               ] as const)
@@ -721,7 +837,7 @@ export default function OrderEditorDialog({
                         fixed footer leaves of the sheet.
                     */}
                     <form
-                        onSubmit={save}
+                        onSubmit={(event) => void save(event)}
                         className="flex min-h-0 flex-1 flex-col max-sm:overflow-y-auto max-sm:overscroll-contain"
                     >
                         <div className="px-4 sm:px-6">
@@ -958,6 +1074,53 @@ export default function OrderEditorDialog({
                                                 }
                                                 error={errors.delivery}
                                             />
+                                            {extraStart !== null && (
+                                                <>
+                                                    <MoneyInput
+                                                        id="amend-extra"
+                                                        name="extra_charge"
+                                                        label={t(
+                                                            'orders.amend.fields.extra_charge',
+                                                        )}
+                                                        value={extra}
+                                                        onChange={setExtra}
+                                                        disabled={
+                                                            !canPrices ||
+                                                            form.processing
+                                                        }
+                                                        error={
+                                                            errors.extra_charge
+                                                        }
+                                                    />
+                                                    <div className="grid content-start gap-2">
+                                                        <Label htmlFor="amend-extra-label">
+                                                            {t(
+                                                                'orders.amend.fields.extra_charge_label',
+                                                            )}
+                                                        </Label>
+                                                        <Input
+                                                            id="amend-extra-label"
+                                                            value={extraLabel}
+                                                            maxLength={80}
+                                                            disabled={
+                                                                !canPrices ||
+                                                                form.processing
+                                                            }
+                                                            onChange={(event) =>
+                                                                setExtraLabel(
+                                                                    event.target
+                                                                        .value,
+                                                                )
+                                                            }
+                                                        />
+                                                        <InputError
+                                                            message={
+                                                                errors.extra_charge_label
+                                                            }
+                                                        />
+                                                    </div>
+                                                </>
+                                            )}
                                         </div>
                                         <TotalsList
                                             totals={
@@ -1174,6 +1337,23 @@ export default function OrderEditorDialog({
                                     </div>
                                 )}
                             </div>
+                            {!staff &&
+                                short &&
+                                settlement &&
+                                amend?.payment_options && (
+                                    <ChangePaymentChoices
+                                        key={settlement.shortfall?.amount}
+                                        settlement={settlement}
+                                        options={amend.payment_options}
+                                        processing={form.processing}
+                                        disabled={
+                                            reasonShort || requiredMissing
+                                        }
+                                        errors={errors}
+                                        onChoose={payFor}
+                                    />
+                                )}
+                            <InputError message={errors.wallet} />
                             <div className="flex flex-col-reverse gap-2 sm:flex-row sm:items-center sm:justify-end">
                                 {requiredMissing ? (
                                     <p
@@ -1207,6 +1387,7 @@ export default function OrderEditorDialog({
                                         !dirty ||
                                         reasonShort ||
                                         requiredMissing ||
+                                        short ||
                                         (preview !== null && !preview.ok)
                                     }
                                 >
@@ -1309,15 +1490,30 @@ function EditorLine({
                         onCommit={onQuantity}
                     />
                 </div>
-                <MoneyInput
-                    id={`price-${line.key}`}
-                    name={`price-${line.key}`}
-                    label={t('orders.amend.fields.unit_price')}
-                    value={line.unitPrice}
-                    onChange={onPrice}
-                    disabled={!canPrices || line.removed || disabled}
-                    className="w-32"
-                />
+                {canPrices ? (
+                    <MoneyInput
+                        id={`price-${line.key}`}
+                        name={`price-${line.key}`}
+                        label={t('orders.amend.fields.unit_price')}
+                        value={line.unitPrice}
+                        onChange={onPrice}
+                        disabled={line.removed || disabled}
+                        className="w-32"
+                    />
+                ) : (
+                    <div className="grid gap-1">
+                        <span className="text-muted-foreground text-xs">
+                            {t('orders.amend.fields.unit_price')}
+                        </span>
+                        <span className="py-2 text-sm tabular-nums">
+                            {line.price ? (
+                                <MoneyAmount amount={line.price} />
+                            ) : (
+                                line.unitPrice
+                            )}
+                        </span>
+                    </div>
+                )}
                 {canItems && (
                     <Button
                         type="button"
@@ -1379,7 +1575,7 @@ function PreviewSummary({
                 <Fact label={t('orders.amend.fields.difference')} inline>
                     <MoneyAmount amount={preview.totals.difference} />
                 </Fact>
-                {preview.payment_consequence_label && (
+                {!preview.settlement && preview.payment_consequence_label && (
                     <Fact label={t('orders.amend.payment.consequence')} inline>
                         {preview.payment_consequence_label}
                     </Fact>
@@ -1397,6 +1593,9 @@ function PreviewSummary({
                         </li>
                     ))}
                 </ul>
+            )}
+            {preview.settlement && (
+                <SettlementSummary settlement={preview.settlement} />
             )}
             {profit && (
                 <div className="space-y-1.5 border-t pt-3">
@@ -1500,6 +1699,11 @@ function TotalsList({ totals }: { totals: Totals }) {
                         <MoneyAmount amount={totals[key]} />
                     </Fact>
                 ),
+            )}
+            {totals.extra_charge && isPositive(totals.extra_charge) && (
+                <Fact label={t('orders.amend.fields.extra_charge')} inline>
+                    <MoneyAmount amount={totals.extra_charge} />
+                </Fact>
             )}
             <Fact label={t('orders.amend.fields.total')} inline>
                 <span className="font-semibold">
