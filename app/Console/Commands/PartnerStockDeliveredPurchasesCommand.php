@@ -6,6 +6,7 @@ use App\Domain\Inventory\Actions\ReversePartnerPurchase;
 use App\Domain\Inventory\Queries\PartnerPurchaseOutcome;
 use App\Domain\Order\Enums\OrderFulfillmentStatus;
 use App\Domain\Order\Enums\OrderSource;
+use App\Domain\Order\Enums\OrderStatus;
 use App\Domain\Order\Models\Order;
 use Illuminate\Console\Command;
 
@@ -64,7 +65,8 @@ class PartnerStockDeliveredPurchasesCommand extends Command
                         $totals[$outcome]['unused'] += $line['unused'];
                         $totals[$outcome]['used'] += $used;
 
-                        if ($outcome === PartnerPurchaseOutcome::NOT_SHIPPED && ! in_array($order->fulfillment_status, self::STOPPED, true)) {
+                        // Kept as stored on the owner's decision: nothing will ship.
+                        if ($outcome === PartnerPurchaseOutcome::NOT_SHIPPED && $order->status !== OrderStatus::Stored && ! in_array($order->fulfillment_status, self::STOPPED, true)) {
                             $stillShipping[$order->reference] = true;
                         }
 
