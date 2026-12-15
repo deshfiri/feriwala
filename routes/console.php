@@ -24,6 +24,7 @@ use App\Domain\Package\Actions\SweepSubscriptionLifecycle;
 use App\Domain\Referral\Actions\ReleaseDueReferralCommissions;
 use App\Domain\Risk\Actions\ForgetOldRiskData;
 use App\Domain\Storage\DirectUploads;
+use App\Domain\Storage\R2StorageSettings;
 use App\Domain\StoreUpdate\Actions\AdvanceStoreRollout;
 use App\Domain\Supplier\Actions\ExpireOverdueFulfilmentCommitments;
 use App\Domain\Supplier\Actions\NotifyExpiringSupplierDocuments;
@@ -611,11 +612,19 @@ Schedule::call(fn () => app(ForgetOldRiskData::class)->handle())
 
 // Files sent to R2 for a form that was never sent (D71).
 Schedule::call(fn () => app(DirectUploads::class)->sweep())
-    ->dailyAt('04:05')
+    ->hourlyAt(20)
     ->name('uploads:sweep')
     ->onOneServer()
     ->withoutOverlapping()
     ->description('Delete files sent to Cloudflare R2 that no form ever claimed (D71)');
+
+// While browsers cannot send files straight to R2, see whether they can by now:
+// the bucket's rule was added, or R2 could not be reached the last time (D71).
+Schedule::command('storage:direct-uploads')
+    ->hourlyAt(40)
+    ->when(fn () => app(R2StorageSettings::class)->isAvailable() && ! app(DirectUploads::class)->isReady())
+    ->onOneServer()
+    ->withoutOverlapping();
 
 // Error reports are kept 90 days: long enough to answer anyone quoting a reference.
 Schedule::command('model:prune', ['--model' => [ErrorReport::class]])

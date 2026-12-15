@@ -21,6 +21,8 @@ class DirectUpload extends UploadedFile
         string $claimedType,
         /** Where it waits in the bucket. */
         public readonly string $key,
+        /** Which version of it was read: only that one is ever kept. */
+        public readonly string $version,
     ) {
         parent::__construct($temporaryPath, $name, $claimedType, UPLOAD_ERR_OK, true);
     }

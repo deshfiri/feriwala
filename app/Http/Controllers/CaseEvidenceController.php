@@ -106,18 +106,11 @@ class CaseEvidenceController extends Controller
         // Erased with its account: the record is history, there is nothing to open.
         abort_if($file === null, 404);
 
-        $download = $request->boolean('download');
-
-        // On R2 it is opened from R2, through a link signed for this one look (D71).
-        $link = $this->storage->signedLink($file->disk, $file->path, $file->mime_type, $record->display_name, $download);
-
-        if ($link !== null) {
-            return redirect()->away($link, 302, ['Cache-Control' => 'no-store, private', 'Referrer-Policy' => 'no-referrer']);
-        }
-
         $contents = $this->storage->diskForFile($file)->get($file->path);
 
         abort_if($contents === null, 404);
+
+        $download = $request->boolean('download');
 
         return response($contents, 200, [
             'Content-Type' => $file->mime_type,

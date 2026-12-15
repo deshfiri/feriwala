@@ -5,9 +5,14 @@ namespace App\Http\Middleware;
 use App\Domain\Storage\Data\DirectUpload;
 use App\Domain\Storage\DirectUploads;
 use App\Domain\Storage\Exceptions\DirectUploadRefused;
+use App\Domain\Storage\Exceptions\FileStorageNotReady;
+use App\Domain\Storage\ManagedStorage;
+use App\Http\Controllers\DirectUploadController;
+use App\Models\User;
+use App\Support\Security\SignInPortal;
 use Closure;
 use Illuminate\Http\Request;
-use Illuminate\Support\Str;
+use Illuminate\Routing\Route;
 use Illuminate\Validation\ValidationException;
 use Symfony\Component\HttpFoundation\Response;
 
@@ -15,45 +20,64 @@ use Symfony\Component\HttpFoundation\Response;
  * Puts the files a form sent to Cloudflare R2 back where the form has them, so
  * the controller behind it finds ordinary uploads (D71).
  *
- * On a route it reads as `direct-uploads:25`: this form takes files that came
- * straight to R2, each of at most 25 MB. The number also decides who may be
- * given an address to send a file to ({@see DirectUploadController}), so a route
- * without it never has a file sent around the server. **KYC documents and proof
- * of a contact are left out on purpose**: Banij encrypts those itself before
- * they are kept, so they must come to it first.
+ * On a route it reads `direct-uploads:25,5,attachments`: at most 25 MB in one
+ * file, at most 5 files, in the field `attachments`, or in the fields named after
+ * it. Only those fields are looked at. The same words decide who may be given an
+ * address to send a file to ({@see DirectUploadController}), so a route without
+ * them never has a file sent around the server. **KYC documents and proof of a
+ * contact are left out on purpose**: Banij encrypts those itself before they are
+ * kept, so they must come to it first.
  */
 class ReceiveDirectUploads
 {
-    /** Which session a receipt was given to. Lasts past a new session id, and ends with the sign-in. */
-    private const SESSION = 'uploads.session';
+    /** The route middleware's name, with its words after a colon. */
+    public const ALIAS = 'direct-uploads';
 
     public function __construct(
         protected DirectUploads $uploads,
         protected CompressUploadedImages $compress,
+        protected ManagedStorage $storage,
     ) {}
 
     /**
      * @param  Closure(Request): (Response)  $next
+     *
+     * @throws FileStorageNotReady
      */
-    public function handle(Request $request, Closure $next, string $megabytes = '10'): Response
+    public function handle(Request $request, Closure $next, string $megabytes = '10', string $most = '1', string ...$fields): Response
     {
-        $received = [];
-        $input = $request->request->all();
-        $files = $this->take($input, self::sessionOf($request), (int) $megabytes * 1024 * 1024, '', $received);
+        $route = $request->route();
 
-        if ($received === []) {
+        // Somebody else's panel: nothing is fetched for them. The controller
+        // refuses them, as it always did.
+        if (! $route instanceof Route || ! self::isTheirs($request, $route)) {
             return $next($request);
         }
 
-        $request->request->replace($input);
-        $request->files->replace(array_replace_recursive($request->files->all(), $files));
+        $receipts = [];
 
-        // The request keeps its own converted copy of the files once anything
-        // has asked for one; forget it so what came from R2 is what is read.
-        // @phpstan-ignore assign.propertyType (null is how the request knows to convert again)
-        (fn () => $this->convertedFiles = null)->call($request);
+        foreach ($fields as $field) {
+            $found = $this->receiptsIn($request->request->all()[$field] ?? null);
+
+            if ($found !== []) {
+                $receipts[$field] = $found;
+            }
+        }
+
+        // Said before anything is saved, so what is said is true: nothing was.
+        if ($receipts !== [] || $request->files->count() > 0) {
+            $this->storage->ensureCanKeep();
+        }
+
+        if ($receipts === []) {
+            return $next($request);
+        }
+
+        $received = [];
 
         try {
+            $this->putBack($request, $receipts, (int) $megabytes * 1024 * 1024, (int) $most, $received);
+
             // A photo that arrived over 2 MB is made smaller here, as a posted
             // one is on its way in (D66).
             $response = $this->compress->handle($request, $next);
@@ -72,67 +96,116 @@ class ReceiveDirectUploads
         }
     }
 
-    /** The name a receipt carries of the session it was given to. */
-    public static function sessionOf(Request $request): string
+    /** Whether a form is in a panel this person is signed in to. */
+    public static function isTheirs(Request $request, Route $form): bool
     {
-        $session = $request->session();
+        $name = (string) $form->getName();
 
-        if (! is_string($session->get(self::SESSION))) {
-            $session->put(self::SESSION, Str::random(40));
+        if (str_starts_with($name, 'supplier.')) {
+            return $request->user('supplier') !== null;
         }
 
-        return (string) $session->get(self::SESSION);
+        $user = $request->user('web');
+
+        return $user instanceof User && (! str_starts_with($name, 'admin.') || SignInPortal::for($user) === SignInPortal::Admin);
     }
 
     /**
-     * Takes the receipts out of the form's fields, and hands back the files they
-     * stand for under the same names.
+     * The name a receipt carries of the session it was given to: one that every
+     * request of a page already shares, so files sent at the same moment do not
+     * each make up their own. It changes with the sign-in.
+     */
+    public static function sessionOf(Request $request): string
+    {
+        return hash('sha256', 'direct-uploads|'.$request->session()->token());
+    }
+
+    /**
+     * The receipts of one field, by their place in it: a field with one file, or
+     * a plain list of them. Anything else a form could hold is none of this.
      *
-     * @param  array<array-key, mixed>  $input
-     * @param  list<DirectUpload>  $received
-     * @return array<array-key, mixed>
+     * @return array<int|string, string> empty when the field has none
+     */
+    protected function receiptsIn(mixed $value): array
+    {
+        $values = is_array($value) ? (array_is_list($value) ? $value : []) : ['' => $value];
+
+        return array_filter($values, fn (mixed $one): bool => is_string($one) && str_starts_with($one, DirectUploads::PREFIX));
+    }
+
+    /**
+     * @param  array<string, array<int|string, string>>  $receipts
+     * @param  list<DirectUpload>  $received  filled as the files arrive, so each is tidied away whatever happens
      *
      * @throws ValidationException
      */
-    protected function take(array &$input, string $session, int $mostBytes, string $under, array &$received): array
+    protected function putBack(Request $request, array $receipts, int $mostBytes, int $most, array &$received): void
     {
-        $files = [];
+        $this->refuseTooMuch($receipts, $mostBytes, $most);
 
-        foreach ($input as $name => $value) {
-            $field = $under === '' ? (string) $name : "{$under}.{$name}";
+        $input = $request->request->all();
 
-            if (is_array($value)) {
-                $found = $this->take($value, $session, $mostBytes, $field, $received);
+        foreach ($receipts as $field => $found) {
+            $files = [];
 
-                if ($found !== []) {
-                    $files[$name] = $found;
-                    $input[$name] = $value;
-
-                    if ($value === []) {
-                        unset($input[$name]);
-                    }
-                }
-            } elseif (is_string($value) && str_starts_with($value, DirectUploads::PREFIX)) {
-                unset($input[$name]);
-
+            foreach ($found as $place => $receipt) {
                 try {
-                    // No form is given more than this many addresses at once.
-                    if (count($received) >= (int) config('uploads.direct.max_files')) {
-                        throw new DirectUploadRefused;
-                    }
-
-                    $files[$name] = $received[] = $this->uploads->receive($value, $session, $mostBytes);
+                    $files[$place] = $received[] = $this->uploads->receive($receipt, self::sessionOf($request), $mostBytes);
                 } catch (DirectUploadRefused $refused) {
-                    foreach ($received as $file) {
-                        @unlink($file->getPathname());
-                    }
-
-                    // `uploads` tells the browser to send its files afresh next time.
-                    throw ValidationException::withMessages([$field => $refused->getMessage(), 'uploads' => $refused->getMessage()]);
+                    throw $this->refusal($field, $place, $refused);
                 }
             }
+
+            unset($input[$field]);
+            $request->files->set($field, array_key_exists('', $files) ? $files[''] : $files);
         }
 
-        return $files;
+        $request->request->replace($input);
+
+        // The request keeps its own converted copy of the files once anything
+        // has asked for one; forget it so what came from R2 is what is read.
+        // @phpstan-ignore assign.propertyType (null is how the request knows to convert again)
+        (fn () => $this->convertedFiles = null)->call($request);
+    }
+
+    /**
+     * More than the form takes, or one file named twice: said from the receipts
+     * alone, before any file is fetched.
+     *
+     * @param  array<string, array<int|string, string>>  $receipts
+     *
+     * @throws ValidationException
+     */
+    protected function refuseTooMuch(array $receipts, int $mostBytes, int $most): void
+    {
+        $together = (int) config('uploads.direct.most_megabytes_together') * 1024 * 1024;
+        $seen = [];
+
+        foreach ($receipts as $field => $found) {
+            foreach ($found as $place => $receipt) {
+                $file = $this->uploads->describe($receipt);
+
+                if ($file === null
+                    || isset($seen[$file['key']])
+                    || count($seen) >= $most
+                    || $file['size'] > $mostBytes
+                    || array_sum($seen) + $file['size'] > $together) {
+                    throw $this->refusal($field, $place, new DirectUploadRefused);
+                }
+
+                $seen[$file['key']] = $file['size'];
+            }
+        }
+    }
+
+    protected function refusal(string $field, int|string $place, DirectUploadRefused $refused): ValidationException
+    {
+        return ValidationException::withMessages([
+            // On the file and on its field: a form shows one or the other.
+            $place === '' ? $field : "{$field}.{$place}" => $refused->getMessage(),
+            $field => $refused->getMessage(),
+            // Tells the browser to send its files afresh next time.
+            'uploads' => $refused->getMessage(),
+        ]);
     }
 }

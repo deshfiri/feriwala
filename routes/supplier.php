@@ -180,7 +180,7 @@ Route::prefix('vendor')
                 Route::post('listings/{listing}/submission', [ListingController::class, 'submit'])->name('listings.submission.store');
                 Route::post('listings/{listing}/archive', [ListingController::class, 'archive'])->name('listings.archive');
 
-                Route::post('listings/{listing}/media', [ListingMediaController::class, 'store'])->middleware('direct-uploads:5')->name('listings.media.store');
+                Route::post('listings/{listing}/media', [ListingMediaController::class, 'store'])->middleware('direct-uploads:5,1,file')->name('listings.media.store');
                 Route::patch('listings/{listing}/media/{media}', [ListingMediaController::class, 'update'])->name('listings.media.update');
                 Route::post('listings/{listing}/media/reorder', [ListingMediaController::class, 'reorder'])->name('listings.media.reorder');
                 Route::delete('listings/{listing}/media/{media}', [ListingMediaController::class, 'destroy'])->name('listings.media.destroy');

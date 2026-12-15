@@ -3105,19 +3105,24 @@ The sidebar has one line for each list. "All orders" is gone. Without a section,
 
 **Instructed by the Project Owner:** "never upload anything, image, videos or anything, to the server; everything will be directly uploaded to the Cloudflare R2 … hard fix it."
 
-Files were kept on R2 already (D66), but each one travelled through the server to get there, and a private one was opened through it.
+Files were kept on R2 already (D66), but each one travelled through the server to get there.
 
 **Sending a file.**
 
 - The browser asks Banij for an address, and Banij signs one in the bucket for each file. The browser sends the file there, with the form's progress bar as before, and the form carries a sealed receipt in the file's place.
-- Banij then reads the file back from R2 and judges it by its own bytes: its type, its size and every rule of the form, exactly as for a posted file. A photo over 2 MB is still made smaller (D66). Only then is it moved, inside R2, to a place of its own.
-- A receipt works for the sign-in it was given to, for twelve hours, and once. A form that is refused and corrected does not send its files again. A file no form ever names is deleted after a day.
-- It is one hook for every form, and one mark on each route that takes files (`direct-uploads:25`, the most megabytes in one file): support tickets, case and delivery evidence, product, brand, category and website pictures, branding, profile photos, business logos, the content library, learning thumbnails and vendors' listings.
+- Banij then reads the file back from R2 and judges it by its own bytes: its type, its size and every rule of the form, exactly as for a posted file. A photo over 2 MB is still made smaller (D66). Only then is the very version that was judged given a place of its own, inside R2.
+- A receipt works for the sign-in it was given to, for six hours and five tries. A form that is refused and corrected does not send its files again. A file no form ever names is deleted after seven hours.
+- It is one hook for every form, and one mark on each route that takes files. `direct-uploads:25,5,attachments` means at most 25 MB in one file, at most five files, in the field `attachments`. Support tickets, case and delivery evidence, product, brand, category and website pictures, branding, profile photos, business logos, the content library, learning thumbnails and vendors' listings all carry it.
+
+**The bucket has a public address**, which serves any file whose name is known. So:
+
+- only the kinds of file the forms take may wait there (`config/uploads.php`), never a page or a script; an address takes one file of the type and length it was signed for; and a waiting file is only ever served as a download;
+- **a private file is still opened through Banij**, which checks the person may see it. A link straight to R2 would show the file's name, and with it the file could be opened by anybody, for good. A ticket's attachment, case evidence and a vendor's pictures are therefore read through Banij, and never kept there.
 
 **What still comes to Banij first:** identity documents (KYC) and the proof of a contact, because Banij encrypts them itself before they are kept on R2; and whatever the mobile app sends. None of it is kept on the server.
 
-**Nothing is kept on the server.** On the live site a file is kept on R2 or not at all (`uploads.r2_only`). While R2 is switched off an upload is refused, with the reason, instead of being left on the server's disk unseen.
+**Nothing is kept on the server.** On the live site a file is kept on R2 or not at all (`uploads.r2_only`). While R2 is switched off an upload is refused before anything is saved, with the reason, instead of being left on the server's disk unseen.
 
-**The bucket has to allow it.** R2 takes a file from a web page only when the bucket's CORS policy names that site. Banij looks for the rule after every deploy and whenever Storage settings are saved, and adds it, beside the rules the bucket has, where its R2 key may. Where it may not, **Settings → Storage** shows the rule to paste into Cloudflare. Until the bucket allows it, or when a network blocks it, files reach R2 through the server as before.
+**The bucket has to allow it.** R2 takes a file from a web page only when the bucket's CORS policy names that site. `storage:direct-uploads` finds out by sending a small picture of its own the whole way, and by trying what R2 must refuse (another type, another length, a file changed after it was read). It runs after every deploy, whenever Storage settings are saved, and every hour until it succeeds. It adds the rule beside the rules the bucket has, where Banij's R2 key may. Where it may not, **Settings → Storage** shows the rule to paste into Cloudflare. Until the bucket allows it, or when a network blocks it, files reach R2 through the server as before, and are not kept there.
 
-**Opening a private file.** A ticket's attachment, case evidence and a vendor's listing picture open from R2 through a link signed for that one look, once Banij has checked the person may see it. Staff reviewing a vendor's batch now see its pictures: they were given an address only the vendor could open.
+**Also put right:** staff reviewing a vendor's batch now see its pictures. They were given an address only the vendor could open.

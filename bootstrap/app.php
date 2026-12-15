@@ -160,9 +160,10 @@ return Application::configure(basePath: dirname(__DIR__))
             // For the admin pages that carry no permission of their own.
             'platform-staff' => EnsurePlatformStaff::class,
 
-            // `direct-uploads:25`: a form whose files the browser may send
-            // straight to Cloudflare R2, each of at most 25 MB (D71).
-            'direct-uploads' => ReceiveDirectUploads::class,
+            // `direct-uploads:25,5,attachments`: a form whose files the browser
+            // may send straight to Cloudflare R2, at most 25 MB each and 5 of
+            // them, in the field `attachments` (D71).
+            ReceiveDirectUploads::ALIAS => ReceiveDirectUploads::class,
 
             /*
              * The Supplier domain's own funnel gate (D25): only an approved,
@@ -237,11 +238,12 @@ return Application::configure(basePath: dirname(__DIR__))
                 : 'Unable to verify passkey. Please try again.',
         ));
 
-        // There is nowhere to keep the file (D71): whoever sent it is told, on the
-        // page they sent it from, and it is still logged, because staff must act.
+        // There is nowhere to keep the file (D71): an app is told as data. A page
+        // is told by the error pop-up, as any refusal is, which leaves the form
+        // as it was filled in.
         $exceptions->render(fn (FileStorageNotReady $exception, Request $request) => $request->is('api/*') || ($request->expectsJson() && ! $request->inertia())
             ? response()->json(['message' => $exception->getMessage()], Response::HTTP_SERVICE_UNAVAILABLE)
-            : back()->with('error', $exception->getMessage()));
+            : null);
 
         // A refusal the person is told about (expired package, KYC, …) is not a fault.
         $exceptions->dontReport(RestrictedAccess::class);

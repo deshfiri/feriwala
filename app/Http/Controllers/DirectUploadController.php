@@ -3,13 +3,13 @@
 namespace App\Http\Controllers;
 
 use App\Domain\Storage\DirectUploads;
+use App\Domain\Supplier\Models\Supplier;
 use App\Http\Middleware\ReceiveDirectUploads;
-use App\Models\User;
-use App\Support\Security\SignInPortal;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Routing\Route;
 use Illuminate\Routing\Router;
+use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
 use Symfony\Component\HttpKernel\Exception\HttpExceptionInterface;
 
@@ -19,9 +19,10 @@ use Symfony\Component\HttpKernel\Exception\HttpExceptionInterface;
  *
  * The browser says which form it is sending. Only a form whose route takes such
  * files (`direct-uploads`), in a panel the person is signed in to, is given
- * addresses, and only for files within that route's size. Anything else is
+ * addresses: as many as it takes files, each for one file of the type and length
+ * the browser said, and only the kinds of file the forms take. Anything else is
  * answered `direct: false`, and the browser sends the form as it always did: the
- * form's own route still decides who may send it.
+ * form's own route still decides who may send it, and judges the file.
  */
 class DirectUploadController extends Controller
 {
@@ -30,21 +31,26 @@ class DirectUploadController extends Controller
         $validated = $request->validate([
             'for' => ['required', 'string', 'max:2048'],
             'method' => ['required', Rule::in(['POST', 'PUT', 'PATCH'])],
-            'files' => ['required', 'array', 'list', 'min:1', 'max:'.(int) config('uploads.direct.max_files')],
+            'files' => ['required', 'array', 'list', 'min:1', 'max:50'],
             'files.*.name' => ['required', 'string', 'max:500'],
-            'files.*.type' => ['nullable', 'string', 'max:100', 'regex:#^[\w.+-]+/[\w.+-]+$#'],
+            'files.*.type' => ['nullable', 'string', 'max:100'],
             'files.*.size' => ['required', 'integer', 'min:1'],
         ]);
 
         $form = $this->formAt($router, $validated['for'], $validated['method']);
-        $limit = $form === null || ! $this->isTheirs($request, $form) ? 0 : $this->mostBytes($form);
-        $largest = 0;
+        [$mostBytes, $most] = $form !== null && $this->mayUse($request, $form) ? $this->takes($form) : [0, 0];
+
+        $fits = count($validated['files']) <= $most;
+        $together = 0;
 
         foreach ($validated['files'] as $file) {
-            $largest = max($largest, (int) $file['size']);
+            $together += (int) $file['size'];
+            $fits = $fits && (int) $file['size'] <= $mostBytes && DirectUploads::takes((string) ($file['type'] ?? ''));
         }
 
-        if ($largest > $limit || ! $uploads->isReady()) {
+        $fits = $fits && $together <= (int) config('uploads.direct.most_megabytes_together') * 1024 * 1024;
+
+        if (! $fits || ! $uploads->isReady()) {
             return response()->json(['direct' => false]);
         }
 
@@ -53,45 +59,50 @@ class DirectUploadController extends Controller
         return response()->json([
             'direct' => true,
             'uploads' => array_map(
-                fn (array $file) => $uploads->accept((string) $file['name'], (string) ($file['type'] ?? 'application/octet-stream'), (int) $file['size'], $session),
+                fn (array $file) => $uploads->accept((string) $file['name'], strtolower((string) $file['type']), (int) $file['size'], $session),
                 $validated['files'],
             ),
         ]);
     }
 
-    /** The route a form goes to, if there is one at that address. */
+    /**
+     * The route a form goes to, if there is one at that address. A form that
+     * cannot use PATCH says in the address what it means (`?_method=PATCH`).
+     */
     protected function formAt(Router $router, string $url, string $method): ?Route
     {
+        $parts = (array) parse_url($url);
+
         try {
-            return $router->getRoutes()->match(Request::create('/'.ltrim((string) parse_url($url, PHP_URL_PATH), '/'), $method));
+            return $router->getRoutes()->match(Request::create(
+                '/'.ltrim((string) ($parts['path'] ?? ''), '/').(isset($parts['query']) ? '?'.$parts['query'] : ''),
+                $method,
+            ));
         } catch (HttpExceptionInterface) {
             return null;
         }
     }
 
-    /** Whether the form is in a panel this person is signed in to. */
-    protected function isTheirs(Request $request, Route $form): bool
+    /** In a panel they are signed in to; a vendor, only while they may trade. */
+    protected function mayUse(Request $request, Route $form): bool
     {
-        $name = (string) $form->getName();
+        $vendor = $request->user('supplier');
 
-        if (str_starts_with($name, 'supplier.')) {
-            return $request->user('supplier') !== null;
-        }
-
-        $user = $request->user('web');
-
-        return $user instanceof User && (! str_starts_with($name, 'admin.') || SignInPortal::for($user) === SignInPortal::Admin);
+        return ReceiveDirectUploads::isTheirs($request, $form)
+            && (! str_starts_with((string) $form->getName(), 'supplier.') || ($vendor instanceof Supplier && $vendor->isOperational()));
     }
 
-    /** The most bytes the form takes in one file; none when its files come another way. */
-    protected function mostBytes(Route $form): int
+    /** @return array{0: int, 1: int} the most bytes in one file, and the most files; none when its files come another way */
+    protected function takes(Route $form): array
     {
         foreach ($form->gatherMiddleware() as $middleware) {
-            if (is_string($middleware) && str_starts_with($middleware, 'direct-uploads:')) {
-                return (int) substr($middleware, strlen('direct-uploads:')) * 1024 * 1024;
+            if (is_string($middleware) && str_starts_with($middleware, ReceiveDirectUploads::ALIAS.':')) {
+                [$megabytes, $most] = [...explode(',', Str::after($middleware, ':')), '1'];
+
+                return [(int) $megabytes * 1024 * 1024, (int) $most];
             }
         }
 
-        return 0;
+        return [0, 0];
     }
 }

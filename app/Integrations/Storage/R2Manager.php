@@ -4,6 +4,8 @@ namespace App\Integrations\Storage;
 
 use App\Domain\Storage\Data\R2ConnectionTestResult;
 use Aws\S3\Exception\S3Exception;
+use Aws\S3\S3Client;
+use DateTimeInterface;
 use Illuminate\Contracts\Filesystem\Filesystem;
 use Illuminate\Filesystem\AwsS3V3Adapter;
 use Illuminate\Support\Facades\Storage;
@@ -27,6 +29,9 @@ use Throwable;
  */
 class R2Manager
 {
+    /** How a file waiting to be checked is served: saved, never shown. */
+    private const AS_DOWNLOAD = 'attachment';
+
     /**
      * @param  array{account_id: ?string, access_key_id: ?string, secret_access_key: ?string, bucket: ?string, endpoint: ?string, region: string, public_domain: ?string, default_visibility: string}  $credentials
      * @return array<string, mixed>
@@ -83,6 +88,102 @@ class R2Manager
     }
 
     /**
+     * The R2 client itself, for what the filesystem has no word for. It sends and
+     * checks no checksum R2 has not been asked for: part of a file has none.
+     *
+     * @param  array{account_id: ?string, access_key_id: ?string, secret_access_key: ?string, bucket: ?string, endpoint: ?string, region: string, public_domain: ?string, default_visibility: string}  $credentials
+     * @param  array<string, mixed>  $options
+     */
+    protected function client(array $credentials, array $options = []): S3Client
+    {
+        /** @var AwsS3V3Adapter $disk */
+        $disk = Storage::build([
+            ...$this->diskConfig($credentials),
+            'request_checksum_calculation' => 'when_required',
+            'response_checksum_validation' => 'when_required',
+            ...$options,
+        ]);
+
+        return $disk->getClient();
+    }
+
+    /**
+     * An address that takes one file for a while: of this type, of this length
+     * when one is given, and kept as a download, so that nothing waiting in the
+     * bucket ever opens as a page ({@see UploadSignature}).
+     *
+     * @param  array{account_id: ?string, access_key_id: ?string, secret_access_key: ?string, bucket: ?string, endpoint: ?string, region: string, public_domain: ?string, default_visibility: string}  $credentials
+     * @return array{url: string, headers: array<string, string>} with the headers the file has to be sent with
+     */
+    public function uploadAddress(array $credentials, string $key, string $type, ?int $bytes, DateTimeInterface $until): array
+    {
+        $client = $this->client($credentials, [
+            'signature_provider' => static fn (string $version, string $service, string $region) => new UploadSignature($service, $region),
+        ]);
+
+        $command = $client->getCommand('PutObject', array_filter([
+            'Bucket' => $credentials['bucket'],
+            'Key' => $key,
+            'ContentType' => $type,
+            'ContentLength' => $bytes,
+            'ContentDisposition' => self::AS_DOWNLOAD,
+        ], fn ($value) => $value !== null));
+
+        return [
+            'url' => (string) $client->createPresignedRequest($command, $until)->getUri(),
+            'headers' => ['Content-Type' => $type, 'Content-Disposition' => self::AS_DOWNLOAD],
+        ];
+    }
+
+    /**
+     * Reads one object into a file here, and never more than a byte past the
+     * length it should have, however large somebody made it. Says which version
+     * of the object was read.
+     *
+     * @param  array{account_id: ?string, access_key_id: ?string, secret_access_key: ?string, bucket: ?string, endpoint: ?string, region: string, public_domain: ?string, default_visibility: string}  $credentials
+     */
+    public function readInto(array $credentials, string $key, string $path, int $bytes): string
+    {
+        return (string) $this->client($credentials)->getObject([
+            'Bucket' => (string) $credentials['bucket'],
+            'Key' => $key,
+            'Range' => "bytes=0-{$bytes}",
+            'SaveAs' => $path,
+        ])->get('ETag');
+    }
+
+    /**
+     * Copies an object inside the bucket, only if it is still the version that
+     * was read. Asked of R2 itself: the filesystem's own copy first reads the
+     * object's access list, which R2 does not have.
+     *
+     * @param  array{account_id: ?string, access_key_id: ?string, secret_access_key: ?string, bucket: ?string, endpoint: ?string, region: string, public_domain: ?string, default_visibility: string}  $credentials
+     * @return bool false when it has changed since
+     */
+    public function copyVersion(array $credentials, string $from, string $version, string $to, string $type): bool
+    {
+        try {
+            $this->client($credentials)->copyObject([
+                'Bucket' => (string) $credentials['bucket'],
+                'Key' => $to,
+                'CopySource' => $credentials['bucket'].'/'.S3Client::encodeKey($from),
+                'CopySourceIfMatch' => $version,
+                // The type its bytes are, and no longer a download.
+                'MetadataDirective' => 'REPLACE',
+                'ContentType' => $type,
+            ]);
+
+            return true;
+        } catch (S3Exception $exception) {
+            if ($exception->getStatusCode() === 412) {
+                return false;
+            }
+
+            throw $exception;
+        }
+    }
+
+    /**
      * The CORS rule that lets a site's pages send files to the bucket, and read
      * them back (a frame of a learning video is taken in the browser).
      *
@@ -93,32 +194,27 @@ class R2Manager
         return [
             'AllowedOrigins' => [$origin],
             'AllowedMethods' => ['GET', 'HEAD', 'PUT'],
-            'AllowedHeaders' => ['content-type'],
+            'AllowedHeaders' => ['content-type', 'content-disposition'],
             'MaxAgeSeconds' => 3600,
         ];
     }
 
     /**
      * Adds {@see uploadRule()} to the bucket's policy, beside whatever rules it
-     * has. False when the key may not read or change the policy (an R2 key for
-     * objects only may not): nothing is changed then, because a policy that
-     * cannot be read would be overwritten unseen.
+     * has. False when there was nothing to add, or the key may not read or change
+     * the policy (an R2 key for objects only may not): nothing is changed then,
+     * because a policy that cannot be read would be overwritten unseen.
      *
      * @param  array{account_id: ?string, access_key_id: ?string, secret_access_key: ?string, bucket: ?string, endpoint: ?string, region: string, public_domain: ?string, default_visibility: string}  $credentials
      */
     public function allowUploadsFrom(array $credentials, string $origin): bool
     {
-        $disk = $this->disk($credentials);
-
-        if (! $disk instanceof AwsS3V3Adapter) {
-            return false;
-        }
-
-        $client = $disk->getClient();
+        $client = $this->client($credentials);
         $bucket = ['Bucket' => (string) $credentials['bucket']];
+        $ours = self::uploadRule($origin);
 
         try {
-            $rules = (array) $client->getBucketCors($bucket)->get('CORSRules');
+            $rules = array_values(array_filter((array) $client->getBucketCors($bucket)->get('CORSRules'), is_array(...)));
         } catch (S3Exception $exception) {
             if ($exception->getAwsErrorCode() !== 'NoSuchCORSConfiguration') {
                 return false;
@@ -129,8 +225,19 @@ class R2Manager
             return false;
         }
 
+        foreach ($rules as $rule) {
+            $has = fn (string $part): array => array_map(strtolower(...), array_filter((array) ($rule[$part] ?? []), is_string(...)));
+
+            // Already there: a second copy would change nothing.
+            if (array_diff(array_map(strtolower(...), $ours['AllowedOrigins']), $has('AllowedOrigins')) === []
+                && array_diff(array_map(strtolower(...), $ours['AllowedMethods']), $has('AllowedMethods')) === []
+                && array_diff($ours['AllowedHeaders'], $has('AllowedHeaders')) === []) {
+                return false;
+            }
+        }
+
         try {
-            $client->putBucketCors([...$bucket, 'CORSConfiguration' => ['CORSRules' => [...array_values(array_filter($rules, is_array(...))), self::uploadRule($origin)]]]);
+            $client->putBucketCors([...$bucket, 'CORSConfiguration' => ['CORSRules' => [...$rules, $ours]]]);
 
             return true;
         } catch (Throwable) {
