@@ -11,6 +11,7 @@ use App\Domain\Billing\PartnerGatewayResolver;
 use App\Domain\Billing\Queries\ResolveNotifiedPayment;
 use App\Domain\Order\Enums\OrderSource;
 use App\Domain\Order\Models\Order;
+use App\Domain\Order\Models\WholesaleChangeRequest;
 use App\Domain\Order\WebsiteOrderLanding;
 use App\Domain\Website\WebsiteAddresses;
 use App\Http\Controllers\Controller;
@@ -85,6 +86,22 @@ class GatewayReturnController extends Controller
     public function orderFailed(Request $request, string $order): RedirectResponse
     {
         return $this->receive($request, 'fail', route('wholesale.orders.payment.failed', $order), $order);
+    }
+
+    /** For the payment of a change to a paid wholesale order (D70). */
+    public function changeReturn(Request $request, string $order, string $change): RedirectResponse
+    {
+        return $this->receive($request, 'return', route('wholesale.orders.changes.payment.return', [$order, $change]), change: $change);
+    }
+
+    public function changeCancelled(Request $request, string $order, string $change): RedirectResponse
+    {
+        return $this->receive($request, 'cancel', route('wholesale.orders.changes.payment.cancelled', [$order, $change]), change: $change);
+    }
+
+    public function changeFailed(Request $request, string $order, string $change): RedirectResponse
+    {
+        return $this->receive($request, 'fail', route('wholesale.orders.changes.payment.failed', [$order, $change]), change: $change);
     }
 
     public function websiteOrderReturn(Request $request, string $order): RedirectResponse
@@ -221,11 +238,13 @@ class GatewayReturnController extends Controller
         return [$payment, $result];
     }
 
-    protected function receive(Request $request, string $event, string $landing, ?string $order = null): RedirectResponse
+    protected function receive(Request $request, string $event, string $landing, ?string $order = null, ?string $change = null): RedirectResponse
     {
-        [$payment, $result] = $order === null
-            ? $this->namedByAnyGateway($request)
-            : $this->namedForOrder($request, $order);
+        [$payment, $result] = match (true) {
+            $change !== null => $this->namedForChange($request, $change),
+            $order !== null => $this->namedForOrder($request, $order),
+            default => $this->namedByAnyGateway($request),
+        };
 
         $gateway = $payment !== null && is_string($payment->gateway) && $payment->gateway !== ''
             ? $payment->gateway
@@ -288,12 +307,28 @@ class GatewayReturnController extends Controller
      */
     protected function namedForOrder(Request $request, string $order): array
     {
-        $payment = Order::query()
+        return $this->namedExactly($request, Order::query()
             ->where('public_id', $order)
             ->where('source', OrderSource::ErpWholesale)
             ->first()
-            ?->payment;
+            ?->payment);
+    }
 
+    /**
+     * The payment of one change to a paid wholesale order (D70), the same way.
+     *
+     * @return array{0: Payment|null, 1: GatewayResult|null}
+     */
+    protected function namedForChange(Request $request, string $change): array
+    {
+        return $this->namedExactly($request, WholesaleChangeRequest::query()->where('public_id', $change)->first()?->payment);
+    }
+
+    /**
+     * @return array{0: Payment|null, 1: GatewayResult|null}
+     */
+    protected function namedExactly(Request $request, ?Payment $payment): array
+    {
         if ($payment === null || ! is_string($payment->gateway) || $payment->gateway === '') {
             return [null, null];
         }

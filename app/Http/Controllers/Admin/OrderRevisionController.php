@@ -4,11 +4,14 @@ namespace App\Http\Controllers\Admin;
 
 use App\Domain\Location\Queries\AddressDirectory;
 use App\Domain\Order\Actions\AmendOrder;
+use App\Domain\Order\Actions\AmendWholesaleOrder;
 use App\Domain\Order\Actions\ReviseOrderDetails;
 use App\Domain\Order\Data\OrderDetailsRevision;
+use App\Domain\Order\Enums\OrderSource;
 use App\Domain\Order\Exceptions\OrderRevisionRefused;
 use App\Domain\Order\Models\Order;
 use App\Domain\Order\Queries\StorefrontProductOptions;
+use App\Domain\Order\Queries\WholesaleProductOptions;
 use App\Domain\Website\Models\Website;
 use App\Http\Controllers\Concerns\ReadsOrderAmendment;
 use App\Http\Controllers\Controller;
@@ -110,13 +113,13 @@ class OrderRevisionController extends Controller
     /**
      * The Order Details editor's save: every tab in one applied revision.
      */
-    public function amend(Request $request, string $order, AmendOrder $amend): RedirectResponse
+    public function amend(Request $request, string $order, AmendOrder $amend, AmendWholesaleOrder $wholesale): RedirectResponse
     {
         [$actor, $record] = $this->authorizeEditor($request, $order);
         $amendment = $this->orderAmendment($request, $actor, requireReason: true);
 
         try {
-            $revision = $amend->handle($actor, $record, $amendment);
+            $revision = ($record->source === OrderSource::ErpWholesale ? $wholesale : $amend)->handle($actor, $record, $amendment);
         } catch (OrderRevisionRefused $refused) {
             throw ValidationException::withMessages([$refused->field => $refused->getMessage()]);
         }
@@ -130,20 +133,26 @@ class OrderRevisionController extends Controller
      * What saving would do — totals, money, stock and profit — worked out on
      * the server by doing it and rolling it back. Nothing is kept.
      */
-    public function preview(Request $request, string $order, AmendOrder $amend): JsonResponse
+    public function preview(Request $request, string $order, AmendOrder $amend, AmendWholesaleOrder $wholesale): JsonResponse
     {
         [$actor, $record] = $this->authorizeEditor($request, $order);
 
-        return response()->json($amend->preview($actor, $record, $this->orderAmendment($request, $actor, requireReason: false)));
+        return response()->json(($record->source === OrderSource::ErpWholesale ? $wholesale : $amend)
+            ->preview($actor, $record, $this->orderAmendment($request, $actor, requireReason: false)));
     }
 
     /**
      * The products the Edit order picker may add: what the order's storefront
-     * sells now, at its price now, with its photo and stock.
+     * sells now, at its price now, with its photo and stock — for a wholesale
+     * order, what its business may buy now at its wholesale price (D70).
      */
-    public function products(Request $request, string $order, StorefrontProductOptions $options): JsonResponse
+    public function products(Request $request, string $order, StorefrontProductOptions $options, WholesaleProductOptions $wholesale): JsonResponse
     {
         [, $record] = $this->authorizeEditor($request, $order);
+
+        if ($record->source === OrderSource::ErpWholesale) {
+            return response()->json(['data' => $wholesale->search($record->businessAccount, (string) $request->query('search', ''))]);
+        }
 
         $website = $record->website_id === null ? null : Website::query()->with('businessAccount')->find($record->website_id);
 

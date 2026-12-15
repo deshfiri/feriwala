@@ -15,6 +15,12 @@ use App\Support\Status\HasTranslatedLabel;
  *     difference, which dispatch waits for.
  *   - **RefundDue** — paid already and now less: a refund request for the
  *     difference, refunded only once it is processed.
+ *
+ * A paid wholesale order settles its difference in the same save (D70):
+ *
+ *   - **WalletCharged** — now more: the difference was taken from the business's wallet.
+ *   - **WalletRefunded** — now less: the difference went back to the business's wallet.
+ *   - **PaidOnline** — now more: the business paid the difference, or part of it, online.
  */
 enum RevisionPaymentConsequence: string
 {
@@ -25,6 +31,9 @@ enum RevisionPaymentConsequence: string
     case CodAmountUpdated = 'cod_amount_updated';
     case BalanceDue = 'balance_due';
     case RefundDue = 'refund_due';
+    case WalletCharged = 'wallet_charged';
+    case WalletRefunded = 'wallet_refunded';
+    case PaidOnline = 'paid_online';
 
     protected static function statusLabelGroup(): string
     {

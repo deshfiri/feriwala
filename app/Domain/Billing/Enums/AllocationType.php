@@ -33,6 +33,8 @@ enum AllocationType: string
 
     /** Delivering an order — ERP wholesale (§14, P4-7) or website (P5-23). */
     case DeliveryCharge = 'delivery_charge';
+    // A charge staff put on a wholesale order beside its goods and delivery (D70).
+    case AdditionalCharge = 'additional_charge';
 
     case Discount = 'discount';
     case Tax = 'tax';
@@ -52,6 +54,7 @@ enum AllocationType: string
             self::WholesaleGoods => 'Wholesale goods',
             self::WebsiteGoods => 'Website goods',
             self::DeliveryCharge => 'Delivery charge',
+            self::AdditionalCharge => 'Additional charge',
             self::Discount => 'Discount',
             self::Tax => 'VAT',
             self::GatewayCharge => 'Payment charge',

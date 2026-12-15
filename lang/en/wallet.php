@@ -138,6 +138,8 @@ return [
         'no_wallet' => 'Your wallet is not open yet.',
         'paid' => 'Paid from your wallet.',
         'description' => 'Wholesale order :order',
+        'change_description' => 'Change :number to wholesale order :order',
+        'change_hold_description' => 'Set aside for a change to wholesale order :order',
         'refund_description' => 'Refund for wholesale order :order',
     ],
 

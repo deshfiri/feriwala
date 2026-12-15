@@ -62,6 +62,11 @@ trait ReadsOrderAmendment
             'lines.*.unit_price' => $amount,
             'discount' => $amount,
             'delivery' => $amount,
+            // A wholesale order's one additional charge, and what it is for (D70).
+            'extra_charge' => $amount,
+            'extra_charge_label' => ['nullable', 'string', 'max:80'],
+            // The total the preview showed: never used as a price, only to notice it moved.
+            'expected_total' => $amount,
             'reason' => $requireReason
                 ? ['required', 'string', 'min:'.ReviseOrderDetails::MINIMUM_REASON, 'max:1000']
                 : ['nullable', 'string', 'max:1000'],
@@ -106,6 +111,9 @@ trait ReadsOrderAmendment
             delivery: $validated['delivery'] ?? null,
             passwordConfirmed: $passwordConfirmed,
             twoFactorEnabled: $actor->hasEnabledTwoFactorAuthentication(),
+            extraCharge: $validated['extra_charge'] ?? null,
+            extraChargeLabel: $validated['extra_charge_label'] ?? null,
+            expectedTotal: $validated['expected_total'] ?? null,
         );
     }
 

@@ -20,6 +20,7 @@ use App\Domain\Order\Actions\AdvanceOrderDeliveryStatus;
 use App\Domain\Order\Actions\AdvanceOrderFulfilmentStatus;
 use App\Domain\Order\Actions\AdvanceOrderStep;
 use App\Domain\Order\Actions\AllocateOrderLineSource;
+use App\Domain\Order\Actions\AmendWholesaleOrder;
 use App\Domain\Order\Actions\CancelPaidWholesaleOrder;
 use App\Domain\Order\Actions\CancelUnpaidOrderByStaff;
 use App\Domain\Order\Actions\CorrectCodCollection;
@@ -783,7 +784,11 @@ class OrderController extends Controller
     protected function amendPanel(Order $record): array
     {
         $payment = $record->payment;
-        $editableLines = $record->source === OrderSource::Website && $record->website_id !== null;
+        $wholesale = $record->source === OrderSource::ErpWholesale;
+        // A paid wholesale order's, until it is sent (D70); a storefront order's as before.
+        $editableLines = $wholesale
+            ? app(AmendWholesaleOrder::class)->moneyBlocker($record) === null
+            : $record->source === OrderSource::Website && $record->website_id !== null;
 
         $items = $record->items()->get();
         $images = app(StorefrontProductOptions::class)->lineImages($items);
@@ -803,6 +808,8 @@ class OrderController extends Controller
             ])->values()->all(),
             'discount' => $record->discount->toDecimal(),
             'delivery' => $record->delivery->toDecimal(),
+            // One additional charge, on a wholesale order only (D70).
+            'extra_charge' => $wholesale ? ['amount' => $record->extra_charge?->toDecimal() ?? '0.00', 'label' => $record->extra_charge_label] : null,
             'totals' => [
                 'subtotal' => $record->subtotal->jsonSerialize(),
                 'discount' => $record->discount->jsonSerialize(),

@@ -274,7 +274,7 @@ class RecentNotifications
         }
 
         $forPartner = str_starts_with($event, 'courier.partner.')
-            || in_array($event, ['orders.storefront_profit_pending', 'orders.storefront_profit_released', 'orders.storefront_profit_reversed'], true);
+            || in_array($event, ['orders.storefront_profit_pending', 'orders.storefront_profit_released', 'orders.storefront_profit_reversed', 'orders.wholesale_changed', 'orders.wholesale_changed_more', 'orders.wholesale_changed_less', 'orders.wholesale_change_returned'], true);
 
         if (! $forPartner) {
             return null;

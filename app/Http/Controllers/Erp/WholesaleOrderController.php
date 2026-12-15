@@ -4,14 +4,19 @@ namespace App\Http\Controllers\Erp;
 
 use App\Concerns\ResolvesBusinessAccount;
 use App\Domain\Account\Enums\AccountPermission;
+use App\Domain\Billing\Actions\CollectPayerAddress;
 use App\Domain\Billing\Enums\PaymentStatus;
 use App\Domain\Catalog\Enums\SalesChannel;
 use App\Domain\Catalog\ProductEligibility;
 use App\Domain\Courier\Queries\StoreOrderCourierPanel;
+use App\Domain\Order\Actions\AmendWholesaleOrder;
 use App\Domain\Order\Actions\CancelPaidWholesaleOrder;
 use App\Domain\Order\Actions\CancelUnpaidOrder;
 use App\Domain\Order\Actions\ChangeOrderPaymentMethod;
+use App\Domain\Order\Actions\CloseWholesaleChange;
+use App\Domain\Order\Actions\FinishWholesaleChange;
 use App\Domain\Order\Actions\InitiateOrderPayment;
+use App\Domain\Order\Actions\OpenWholesaleChange;
 use App\Domain\Order\Actions\PayOrderFromWallet;
 use App\Domain\Order\Actions\PlacePartnerStockDelivery;
 use App\Domain\Order\Actions\PlaceWholesaleOrder;
@@ -19,14 +24,20 @@ use App\Domain\Order\Actions\ReviseOrderDetails;
 use App\Domain\Order\Enums\IntendedResaleChannel;
 use App\Domain\Order\Enums\OrderStatus;
 use App\Domain\Order\Enums\UnpaidOrderCancellation;
+use App\Domain\Order\Enums\WholesaleChangeMethod;
 use App\Domain\Order\Exceptions\OrderRefused;
+use App\Domain\Order\Exceptions\OrderRevisionRefused;
 use App\Domain\Order\Models\Order;
+use App\Domain\Order\Models\WholesaleChangeRequest;
 use App\Domain\Order\Queries\PartnerOrderEditor;
 use App\Domain\Order\Queries\StoreOrderTimeline;
+use App\Domain\Order\Queries\WholesaleChangePanel;
 use App\Domain\Order\Queries\WholesaleOrderTracking;
+use App\Domain\Order\Queries\WholesaleProductOptions;
 use App\Domain\Wallet\WalletPaymentMethod;
 use App\Domain\Wholesale\Actions\ConfirmCheckout;
 use App\Domain\Wholesale\Exceptions\CheckoutRefused;
+use App\Http\Controllers\Concerns\ReadsOrderAmendment;
 use App\Http\Controllers\Concerns\RevisesOrderDetailsForAccount;
 use App\Http\Controllers\Controller;
 use App\Integrations\Payment\Exceptions\GatewayUnavailable;
@@ -34,6 +45,8 @@ use App\Integrations\Payment\GatewayNavigation;
 use App\Integrations\Payment\PaymentGatewayManager;
 use App\Models\User;
 use App\Support\Concurrency\Exceptions\LockTimeout;
+use App\Support\Money\DecimalAmount;
+use App\Support\Money\Rules\DecimalAmountRule;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -60,6 +73,7 @@ use Symfony\Component\HttpFoundation\Response as SymfonyResponse;
  */
 class WholesaleOrderController extends Controller
 {
+    use ReadsOrderAmendment;
     use ResolvesBusinessAccount;
     use RevisesOrderDetailsForAccount;
 
@@ -94,7 +108,7 @@ class WholesaleOrderController extends Controller
         ]);
     }
 
-    public function show(Request $request, string $order, StoreOrderTimeline $timeline, PartnerOrderEditor $editor, StoreOrderCourierPanel $courier): Response
+    public function show(Request $request, string $order, StoreOrderTimeline $timeline, PartnerOrderEditor $editor, StoreOrderCourierPanel $courier, WholesaleChangePanel $changes): Response
     {
         $record = $this->orderFor($request, $order);
 
@@ -106,6 +120,10 @@ class WholesaleOrderController extends Controller
             'courier' => $courier->forPartner($record),
             // Correcting where it goes and the note until packing starts, as on a storefront order.
             'editor' => $editor->for($record, $this->mayRevise($request, $record), route('wholesale.orders.details', $record->public_id)),
+            // A change waiting for money, worked out again as it stands now (D70).
+            'change' => $this->mayRevise($request, $record) ? $changes->for($record, $this->person($request)) : null,
+            // Every change made to it so far, in the buyer's own words: never a staff note.
+            'changes' => $changes->history($record),
             // What the buyer can switch to while the order still waits for payment.
             'payment_methods' => $this->canPay($record) ? $this->methodsFor($record) : [],
             'can' => [
@@ -462,6 +480,142 @@ class WholesaleOrderController extends Controller
         abort_unless($this->mayRevise($request, $record), 403);
 
         return $this->reviseDetailsForAccount($request, $record, $revise);
+    }
+
+    /** What changing the products would come to, worked out by doing it and rolling it back. */
+    public function previewLines(Request $request, string $order, AmendWholesaleOrder $amend): JsonResponse
+    {
+        [$actor, $record] = $this->mayChange($request, $order);
+
+        return new JsonResponse(['data' => $amend->previewForAccount($actor, $record, $this->orderAmendment($request, $actor, requireReason: false, byAccount: true))]);
+    }
+
+    /**
+     * Change the products and quantities of a paid order until Banij starts on
+     * it (D70), as one recorded revision with a reason. What it adds is taken
+     * from the wallet, and what it takes off goes back there.
+     */
+    public function amendLines(Request $request, string $order, AmendWholesaleOrder $amend): RedirectResponse
+    {
+        [$actor, $record] = $this->mayChange($request, $order);
+
+        try {
+            $revision = $amend->handleForAccount($actor, $record, $this->orderAmendment($request, $actor, requireReason: true, byAccount: true));
+        } catch (OrderRevisionRefused $refused) {
+            throw ValidationException::withMessages([$refused->field => $refused->getMessage()]);
+        }
+
+        Inertia::flash('toast', ['type' => 'success', 'message' => __('orders.revision.applied', ['number' => $revision->revision_number])]);
+
+        return back();
+    }
+
+    /**
+     * Keep a change the wallet cannot cover yet (D70): saved while the business
+     * adds money, or sent to the gateway for all of it or for what is missing.
+     */
+    public function storeChange(Request $request, string $order, OpenWholesaleChange $open, CollectPayerAddress $payerAddress): SymfonyResponse
+    {
+        [$actor, $record] = $this->mayChange($request, $order);
+        $method = WholesaleChangeMethod::from($request->validate([
+            'method' => ['required', Rule::enum(WholesaleChangeMethod::class)],
+            'gateway' => ['nullable', 'string', 'max:32'],
+        ])['method']);
+
+        // Every payment is made with a complete billing address, asked for once and kept.
+        if ($method->usesGateway()) {
+            $payerAddress->requireFrom($record->businessAccount, $request);
+        }
+
+        try {
+            $opened = $open->handle(
+                $actor,
+                $record,
+                $this->orderAmendment($request, $actor, requireReason: true, byAccount: true),
+                $method,
+                $request->string('gateway')->toString() ?: null,
+            );
+        } catch (OrderRevisionRefused $refused) {
+            throw ValidationException::withMessages([$refused->field => $refused->getMessage()]);
+        }
+
+        if ($opened['redirect_url'] !== null) {
+            return GatewayNavigation::to($opened['redirect_url'], (string) $opened['change']->payment?->gateway);
+        }
+
+        Inertia::flash('toast', ['type' => 'success', 'message' => __('orders.changes.saved')]);
+
+        return to_route('wallet.top-up.create');
+    }
+
+    /** Finish a saved change from the wallet, at the total the person was shown. */
+    public function finishChange(Request $request, string $order, string $change, FinishWholesaleChange $finish): RedirectResponse
+    {
+        [$actor, $record] = $this->mayChange($request, $order);
+        $agreed = $request->validate(['expected_total' => ['required', new DecimalAmountRule]])['expected_total'];
+
+        try {
+            $revision = $finish->fromWallet($actor, $this->changeOf($record, $change), DecimalAmount::parse($agreed, $record->total->currency));
+        } catch (OrderRevisionRefused $refused) {
+            throw ValidationException::withMessages(['change' => $refused->getMessage()]);
+        }
+
+        Inertia::flash('toast', ['type' => 'success', 'message' => __('orders.revision.applied', ['number' => $revision->revision_number])]);
+
+        return back();
+    }
+
+    /** Back to the gateway for a change still waiting for its payment. */
+    public function payChange(Request $request, string $order, string $change, OpenWholesaleChange $open): SymfonyResponse
+    {
+        [, $record] = $this->mayChange($request, $order);
+        $waiting = $this->changeOf($record, $change);
+
+        try {
+            return GatewayNavigation::to($open->resume($waiting), (string) $waiting->payment?->gateway);
+        } catch (OrderRevisionRefused $refused) {
+            throw ValidationException::withMessages(['change' => $refused->getMessage()]);
+        }
+    }
+
+    public function cancelChange(Request $request, string $order, string $change, CloseWholesaleChange $close): RedirectResponse
+    {
+        [, $record] = $this->mayChange($request, $order);
+
+        try {
+            $close->cancel($this->changeOf($record, $change));
+        } catch (OrderRevisionRefused $refused) {
+            throw ValidationException::withMessages(['change' => $refused->getMessage()]);
+        }
+
+        Inertia::flash('toast', ['type' => 'success', 'message' => __('orders.changes.cancelled')]);
+
+        return back();
+    }
+
+    protected function changeOf(Order $order, string $change): WholesaleChangeRequest
+    {
+        return WholesaleChangeRequest::query()->where('order_id', $order->id)->where('public_id', $change)->firstOrFail();
+    }
+
+    /** The products Edit order may add: what the business may buy now, at its wholesale price. */
+    public function products(Request $request, string $order, WholesaleProductOptions $options): JsonResponse
+    {
+        [, $record] = $this->mayChange($request, $order);
+
+        return new JsonResponse(['data' => $options->search($record->businessAccount, (string) $request->query('search', ''))]);
+    }
+
+    /**
+     * @return array{0: User, 1: Order}
+     */
+    protected function mayChange(Request $request, string $order): array
+    {
+        $record = $this->orderFor($request, $order);
+
+        abort_unless($this->mayRevise($request, $record), 403);
+
+        return [$this->person($request), $record];
     }
 
     /** Whoever may cancel the account's wholesale orders may correct their details. */
