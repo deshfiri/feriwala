@@ -115,12 +115,12 @@ export default function PartnerCard({ partner }: { partner: SupportPartner }) {
                         {partner.links.account ? (
                             <Link
                                 href={partner.links.account}
-                                className="truncate font-semibold underline-offset-4 hover:underline"
+                                className="truncate font-semibold underline-offset-4 hover:underline max-sm:wrap-break-word max-sm:whitespace-normal"
                             >
                                 {partner.name}
                             </Link>
                         ) : (
-                            <span className="truncate font-semibold">
+                            <span className="truncate font-semibold max-sm:wrap-break-word max-sm:whitespace-normal">
                                 {partner.name}
                             </span>
                         )}
@@ -212,7 +212,13 @@ export default function PartnerCard({ partner }: { partner: SupportPartner }) {
                                     key={action.key}
                                     variant="outline"
                                     size="sm"
-                                    className="justify-start"
+                                    // On a phone, half a card is too narrow for
+                                    // an icon and a label side by side: the
+                                    // icon goes above its label, as on a
+                                    // phone's own quick actions. (`h-auto!`:
+                                    // app.css holds a button's height outside
+                                    // the layers.)
+                                    className="justify-start max-sm:h-auto! max-sm:flex-col max-sm:justify-center max-sm:gap-1 max-sm:py-2.5"
                                     asChild
                                 >
                                     {action.external ? (
@@ -300,7 +306,7 @@ export function PartnerTickets({ partner }: { partner: SupportPartner }) {
             contentClassName="p-0"
         >
             {partner.recent_tickets.length === 0 ? (
-                <p className="text-muted-foreground px-5 py-4 text-sm">
+                <p className="text-muted-foreground px-4 py-4 text-sm sm:px-5">
                     {t('support.partner_panel.no_other_tickets')}
                 </p>
             ) : (
@@ -309,7 +315,7 @@ export function PartnerTickets({ partner }: { partner: SupportPartner }) {
                         <li key={ticket.id}>
                             <Link
                                 href={show(ticket.id)}
-                                className="hover:bg-accent/50 flex items-start gap-3 px-5 py-3 transition-colors"
+                                className="hover:bg-accent/50 flex items-start gap-3 px-4 py-3 transition-colors sm:px-5"
                             >
                                 <div className="grid min-w-0 flex-1 gap-0.5">
                                     <span className="truncate text-sm font-medium">

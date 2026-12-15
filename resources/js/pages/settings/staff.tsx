@@ -72,7 +72,7 @@ export default function Staff({
 
             <h1 className="sr-only">{t('common.settings.staff.title')}</h1>
 
-            <div className="space-y-6">
+            <div className="space-y-4 sm:space-y-6">
                 <Heading
                     variant="small"
                     title={t('common.settings.staff.title')}
@@ -102,7 +102,7 @@ export default function Staff({
                                 </p>
                             </div>
 
-                            <div className="flex items-center gap-2">
+                            <div className="flex flex-wrap items-center gap-2">
                                 <span className="text-sm">
                                     {member.roleLabel}
                                 </span>
@@ -289,7 +289,11 @@ export default function Staff({
                                         <InputError message={errors.role} />
                                     </div>
 
-                                    <Button type="submit" disabled={processing}>
+                                    <Button
+                                        type="submit"
+                                        disabled={processing}
+                                        className="w-full sm:w-auto"
+                                    >
                                         <UserPlus className="size-4" />
                                         {t(
                                             'common.settings.staff.send_invitation',

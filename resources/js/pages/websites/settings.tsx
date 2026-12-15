@@ -173,7 +173,7 @@ export default function WebsiteSettings({
 
                 {section === 'design' && (
                     <>
-                        <div className="grid items-start gap-5 xl:grid-cols-2">
+                        <div className="grid grid-cols-1 items-start gap-5 xl:grid-cols-2">
                             {imageCard('logo')}
                             {imageCard('favicon')}
                         </div>
@@ -231,6 +231,7 @@ export default function WebsiteSettings({
                                         <Button
                                             type="submit"
                                             disabled={processing}
+                                            className="w-full sm:w-auto"
                                         >
                                             {processing && <Spinner />}
                                             {t('website.settings.save')}
@@ -339,6 +340,7 @@ export default function WebsiteSettings({
                                         <Button
                                             type="submit"
                                             disabled={processing}
+                                            className="w-full sm:w-auto"
                                         >
                                             {processing && <Spinner />}
                                             {t('website.settings.save')}
@@ -421,6 +423,7 @@ export default function WebsiteSettings({
                                         <Button
                                             type="submit"
                                             disabled={processing}
+                                            className="w-full sm:w-auto"
                                         >
                                             {processing && <Spinner />}
                                             {t('website.settings.save')}
@@ -479,6 +482,7 @@ export default function WebsiteSettings({
                                         <Button
                                             type="submit"
                                             disabled={processing}
+                                            className="w-full sm:w-auto"
                                         >
                                             {processing && <Spinner />}
                                             {t('website.settings.save')}
@@ -587,6 +591,7 @@ export default function WebsiteSettings({
                                         <Button
                                             type="submit"
                                             disabled={processing}
+                                            className="w-full sm:w-auto"
                                         >
                                             {processing && <Spinner />}
                                             {t('website.settings.save')}
@@ -660,7 +665,11 @@ export default function WebsiteSettings({
                                         ))}
                                     </div>
 
-                                    <Button type="submit" disabled={processing}>
+                                    <Button
+                                        type="submit"
+                                        disabled={processing}
+                                        className="w-full sm:w-auto"
+                                    >
                                         {processing && <Spinner />}
                                         {t('website.settings.save')}
                                     </Button>
@@ -744,6 +753,7 @@ export default function WebsiteSettings({
                                                 type="submit"
                                                 size="sm"
                                                 disabled={processing}
+                                                className="w-full sm:w-auto"
                                             >
                                                 {processing && <Spinner />}
                                                 {t('website.settings.save')}
@@ -862,6 +872,7 @@ export default function WebsiteSettings({
                                                 type="submit"
                                                 size="sm"
                                                 disabled={processing}
+                                                className="w-full sm:w-auto"
                                             >
                                                 {processing && <Spinner />}
                                                 {t('website.settings.save')}
@@ -933,6 +944,7 @@ export default function WebsiteSettings({
                                             type="submit"
                                             size="sm"
                                             disabled={processing}
+                                            className="w-full sm:w-auto"
                                         >
                                             {processing && <Spinner />}
                                             {t('website.settings.save')}
@@ -1026,7 +1038,7 @@ function DesignFields({
     const [secondary, setSecondary] = useState(website.secondary_color);
 
     return (
-        <div className="grid items-start gap-6 xl:grid-cols-2">
+        <div className="grid grid-cols-1 items-start gap-6 xl:grid-cols-2">
             <div className="space-y-4">
                 <fieldset>
                     <legend className="mb-2 text-sm font-medium">

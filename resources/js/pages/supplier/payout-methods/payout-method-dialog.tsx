@@ -1,6 +1,7 @@
 import { Form } from '@inertiajs/react';
 import { useState } from 'react';
 import PayoutMethodController from '@/actions/App/Http/Controllers/Supplier/PayoutMethodController';
+import NativeSelect from '@/components/forms/native-select';
 import InputError from '@/components/input-error';
 import { Button } from '@/components/ui/button';
 import {
@@ -24,9 +25,6 @@ import {
     children as locationChildren,
     divisions as locationDivisions,
 } from '@/routes/supplier/locations';
-
-const controlClass =
-    'border-input bg-background focus-visible:ring-ring w-full rounded-lg border px-3 py-2 text-sm focus-visible:ring-2 focus-visible:outline-none';
 
 type TypeOption = { value: string; label: string; fields: string[] };
 
@@ -95,11 +93,10 @@ export default function PayoutMethodDialog({
                                 <Label htmlFor="payout-type">
                                     {t('supplier.payout_methods.type')}
                                 </Label>
-                                <select
+                                <NativeSelect
                                     id="payout-type"
                                     name="type"
                                     required
-                                    className={controlClass}
                                     value={selectedType}
                                     onChange={(event) =>
                                         setSelectedType(event.target.value)
@@ -113,7 +110,7 @@ export default function PayoutMethodDialog({
                                             {type.label}
                                         </option>
                                     ))}
-                                </select>
+                                </NativeSelect>
                                 <InputError message={errors.type} />
                             </div>
 
@@ -158,11 +155,10 @@ export default function PayoutMethodDialog({
                                         )}
                                     </Label>
                                     {field === 'account_type' ? (
-                                        <select
+                                        <NativeSelect
                                             id={`payout-${field}`}
                                             name={`details[${field}]`}
                                             required
-                                            className={controlClass}
                                             defaultValue=""
                                         >
                                             <option value="" disabled>
@@ -178,7 +174,7 @@ export default function PayoutMethodDialog({
                                                     'supplier.payout_methods.account_types.current',
                                                 )}
                                             </option>
-                                        </select>
+                                        </NativeSelect>
                                     ) : (
                                         <Input
                                             id={`payout-${field}`}

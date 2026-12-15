@@ -107,7 +107,7 @@ export default function ExchangeRates({ rates, gateways, sample, can }: Props) {
                             <li
                                 key={gateway.name}
                                 data-test={`rate-gateway-${gateway.name}`}
-                                className="flex flex-wrap items-center gap-x-4 gap-y-1 px-6 py-4"
+                                className="flex flex-wrap items-center gap-x-4 gap-y-1 px-4 py-4 sm:px-6"
                             >
                                 <div className="min-w-0 flex-1">
                                     <p className="font-medium">
@@ -271,7 +271,11 @@ function RatesForm({ rates, sample }: Pick<Props, 'rates' | 'sample'>) {
 
             <InputError message={errors.rates} />
 
-            <Button type="submit" disabled={processing}>
+            <Button
+                type="submit"
+                disabled={processing}
+                className="w-full sm:w-auto"
+            >
                 {processing && <Spinner />}
                 {t('gateways.rates.save')}
             </Button>

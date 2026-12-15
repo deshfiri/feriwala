@@ -62,8 +62,8 @@ export default function WholesaleCheckout({ checkout }: Props) {
                     description={t('wholesale.checkout.description')}
                 />
 
-                <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_24rem]">
-                    <div className="min-w-0 space-y-6">
+                <div className="grid grid-cols-1 items-start gap-4 sm:gap-6 lg:grid-cols-[minmax(0,1fr)_24rem]">
+                    <div className="min-w-0 space-y-4 sm:space-y-6">
                         <SectionCard
                             title={t('wholesale.checkout.items')}
                             contentClassName="p-0"
@@ -72,7 +72,7 @@ export default function WholesaleCheckout({ checkout }: Props) {
                                 {checkout.lines.map((line) => (
                                     <li
                                         key={line.id}
-                                        className="flex items-center gap-4 px-5 py-4"
+                                        className="flex items-center gap-3 px-4 py-4 sm:gap-4 sm:px-5"
                                     >
                                         <LineThumb
                                             name={line.name}
@@ -81,7 +81,7 @@ export default function WholesaleCheckout({ checkout }: Props) {
                                             className="size-16"
                                         />
                                         <div className="min-w-0 flex-1">
-                                            <p className="leading-snug font-medium">
+                                            <p className="leading-snug font-medium break-words">
                                                 {line.name}
                                             </p>
                                             <p className="text-muted-foreground font-mono text-xs">
@@ -187,7 +187,7 @@ export default function WholesaleCheckout({ checkout }: Props) {
                         )}
                     </div>
 
-                    <div className="space-y-4 lg:sticky lg:top-20 lg:self-start">
+                    <div className="min-w-0 space-y-4 lg:sticky lg:top-20 lg:self-start">
                         <SectionCard title={t('wholesale.checkout.summary')}>
                             <dl className="space-y-3 text-sm">
                                 <SummaryRow
@@ -219,7 +219,7 @@ export default function WholesaleCheckout({ checkout }: Props) {
                                         />
                                     </SummaryRow>
                                 )}
-                                <div className="bg-muted/60 -mx-5 flex items-baseline justify-between gap-3 border-t px-5 py-4">
+                                <div className="bg-muted/60 -mx-4 flex items-baseline justify-between gap-3 border-t px-4 py-4 sm:-mx-5 sm:px-5">
                                     <dt className="font-medium">
                                         {t('wholesale.checkout.total')}
                                     </dt>
@@ -628,7 +628,7 @@ function AddressPicker({ checkout }: { checkout: CheckoutSummary }) {
             <div
                 role="radiogroup"
                 aria-label={t('wholesale.checkout.address.choose')}
-                className="mb-5 grid gap-3 sm:grid-cols-2"
+                className="mb-5 grid grid-cols-1 gap-3 sm:grid-cols-2"
             >
                 {choices.map((choice) => {
                     const selected = mode === choice.key;
@@ -694,7 +694,7 @@ function AddressPicker({ checkout }: { checkout: CheckoutSummary }) {
                                         )}
                                     </Notice>
                                 )}
-                                <fieldset className="grid gap-3 sm:grid-cols-2">
+                                <fieldset className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                                     <legend className="sr-only">
                                         {t('wholesale.checkout.address.choose')}
                                     </legend>

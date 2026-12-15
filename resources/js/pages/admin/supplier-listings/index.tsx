@@ -123,6 +123,11 @@ export default function AdminSupplierListingsIndex({
                     rowKey={(row) => row.id}
                     caption={t('supplier.admin.listings.title')}
                     onlyReload={RELOAD_PROPS}
+                    activeFilters={
+                        ['status', 'submitted_from'].filter(
+                            (key) => getFilter(key) !== undefined,
+                        ).length
+                    }
                     filters={
                         <div className="flex flex-wrap items-center gap-2">
                             <Select

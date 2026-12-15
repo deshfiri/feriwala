@@ -207,7 +207,9 @@ export default function AdminAccountWithdrawalShow({
                     withdrawal.status === 'approved' ||
                     withdrawal.status === 'processing') && (
                     <SectionCard title={t('withdrawal.admin.title')}>
-                        <div className="flex flex-wrap gap-2">
+                        {/* One under another and the full width on a
+                            phone; a row from sm, as before. */}
+                        <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap">
                             {can.decide &&
                                 (withdrawal.status === 'requested' ||
                                     withdrawal.status === 'under_review') && (
@@ -221,6 +223,7 @@ export default function AdminAccountWithdrawalShow({
                                             <ConfirmButton
                                                 type="submit"
                                                 disabled={processing}
+                                                className="w-full sm:w-auto"
                                                 confirm={{
                                                     description:
                                                         confirmDescription,
@@ -258,6 +261,7 @@ export default function AdminAccountWithdrawalShow({
                                         <ConfirmButton
                                             type="submit"
                                             disabled={processing}
+                                            className="w-full sm:w-auto"
                                             confirm={{
                                                 description: confirmDescription,
                                                 confirmLabel: t(
@@ -309,7 +313,9 @@ export default function AdminAccountWithdrawalShow({
                                 key={position}
                                 className="py-2 first:pt-0 last:pb-0"
                             >
-                                <div className="flex flex-wrap justify-between gap-2">
+                                {/* The time under the change on a phone,
+                                    so every entry reads the same way. */}
+                                <div className="flex flex-col gap-0.5 sm:flex-row sm:flex-wrap sm:justify-between sm:gap-2">
                                     <span>
                                         {change.new_status} ·{' '}
                                         {change.changed_by ?? '—'}
@@ -371,7 +377,7 @@ function MarkPaidForm({
         <Form
             {...AccountWithdrawalController.markPaid.form(withdrawalId)}
             options={{ preserveScroll: true }}
-            className="flex flex-wrap items-end gap-2"
+            className="flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-end"
         >
             {({ processing, errors }) => (
                 <>
@@ -384,7 +390,7 @@ function MarkPaidForm({
                             name="external_reference"
                             required
                             maxLength={120}
-                            className="h-9 w-56"
+                            className="h-9 w-full sm:w-56"
                         />
                         <InputError message={errors.external_reference} />
                     </div>

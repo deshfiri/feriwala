@@ -56,7 +56,7 @@ export default function Subscription({
 
             <h1 className="sr-only">{t('package.subscription.title')}</h1>
 
-            <div className="space-y-6">
+            <div className="space-y-4 sm:space-y-6">
                 <Heading
                     variant="small"
                     title={t('package.subscription.title')}

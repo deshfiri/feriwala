@@ -186,6 +186,7 @@ export default function ErpAddressesIndex({
                     caption={t('address.client.title')}
                     searchPlaceholder={t('address.client.search')}
                     onlyReload={['addresses', 'filters']}
+                    activeFilters={filters.type ? 1 : 0}
                     filters={
                         <NativeSelect
                             size="sm"

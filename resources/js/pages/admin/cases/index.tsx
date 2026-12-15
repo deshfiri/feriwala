@@ -1,9 +1,11 @@
 import { Head, Link } from '@inertiajs/react';
 import { PackageSearch, Undo2 } from 'lucide-react';
+import { useRef } from 'react';
 import DataTable from '@/components/data-table/data-table';
 import NativeSelect from '@/components/forms/native-select';
 import PageContainer from '@/components/page-container';
 import PageHeader from '@/components/page-header';
+import { useKeepInView } from '@/components/section-tabs';
 import EmptyState from '@/components/states/empty-state';
 import StatusPill from '@/components/status-pill';
 import { Button } from '@/components/ui/button';
@@ -95,6 +97,18 @@ export default function AdminCases({
         filters.from ||
         filters.to,
     );
+    // What the phone's Filter button counts: every filter in force but the search.
+    const activeFilters = [
+        filters.status,
+        filters.partner,
+        filters.store,
+        filters.responsibility,
+        filters.from,
+        filters.to,
+    ].filter(Boolean).length;
+    const tabsRef = useRef<HTMLDivElement>(null);
+
+    useKeepInView(tabsRef, `[data-tab-key="${activeType ?? 'all'}"]`);
 
     const visibleTabs = TABS.filter(
         (tab) => tab.key === 'all' || options.kinds.includes(tab.key),
@@ -214,9 +228,10 @@ export default function AdminCases({
 
     const tabs = (
         <div
+            ref={tabsRef}
             role="tablist"
             aria-label={t('cases.tabs.label')}
-            className="-mx-4 flex gap-1 overflow-x-auto border-b px-4 sm:mx-0 sm:px-0"
+            className="-mx-4 flex snap-x scroll-px-4 gap-1 overflow-x-auto border-b px-4 max-lg:scrollbar-none sm:mx-0 sm:scroll-px-0 sm:px-0"
         >
             {visibleTabs.map((tab) => {
                 const selected = (activeType ?? 'all') === tab.key;
@@ -228,9 +243,10 @@ export default function AdminCases({
                         type="button"
                         role="tab"
                         aria-selected={selected}
+                        data-tab-key={tab.key}
                         onClick={() => setFilter('type', tab.type)}
                         className={cn(
-                            'focus-visible:ring-ring -mb-px flex items-center gap-2 border-b-2 px-3 py-2 text-sm whitespace-nowrap focus-visible:ring-2 focus-visible:outline-none',
+                            'focus-visible:ring-ring -mb-px flex shrink-0 snap-start items-center gap-2 border-b-2 px-3 py-2 text-sm whitespace-nowrap focus-visible:ring-2 focus-visible:outline-none',
                             selected
                                 ? 'border-primary text-foreground font-medium'
                                 : 'text-muted-foreground hover:text-foreground border-transparent',
@@ -382,7 +398,8 @@ export default function AdminCases({
                 <option value="banij">{t('cases.parties.banij')}</option>
             </NativeSelect>
 
-            <label className="flex items-center gap-1.5 text-xs">
+            {/* In the phone's filter sheet the label sits above its field. */}
+            <label className="grid gap-1.5 text-xs md:flex md:items-center">
                 <span className="text-muted-foreground">
                     {t('cases.filters.from')}
                 </span>
@@ -392,10 +409,10 @@ export default function AdminCases({
                     onChange={(event) =>
                         setFilter('from', event.target.value || undefined)
                     }
-                    className="h-8 w-36"
+                    className="h-8 w-full md:w-36"
                 />
             </label>
-            <label className="flex items-center gap-1.5 text-xs">
+            <label className="grid gap-1.5 text-xs md:flex md:items-center">
                 <span className="text-muted-foreground">
                     {t('cases.filters.to')}
                 </span>
@@ -405,7 +422,7 @@ export default function AdminCases({
                     onChange={(event) =>
                         setFilter('to', event.target.value || undefined)
                     }
-                    className="h-8 w-36"
+                    className="h-8 w-full md:w-36"
                 />
             </label>
         </div>
@@ -436,9 +453,11 @@ export default function AdminCases({
                         'waiting_to_receive',
                     ]}
                     filters={filterBar}
+                    activeFilters={activeFilters}
                     renderCard={(row) => (
                         <div className="space-y-2">
-                            <div className="flex items-start justify-between gap-3">
+                            {/* The status on a line of its own, as every card has it: beside the reference it left too little room for it. */}
+                            <div className="min-w-0 space-y-1.5">
                                 <div className="min-w-0">
                                     <Link
                                         href={link(row)}

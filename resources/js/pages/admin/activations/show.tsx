@@ -112,10 +112,10 @@ export default function AdminActivationsShow({
                     }
                 />
 
-                <div className="grid gap-6 lg:grid-cols-3">
-                    <div className="space-y-6 lg:col-span-2">
+                <div className="grid grid-cols-1 gap-4 sm:gap-6 lg:grid-cols-3">
+                    <div className="space-y-4 sm:space-y-6 lg:col-span-2">
                         <SectionCard title={t('activation.detail.account')}>
-                            <dl className="grid gap-x-6 gap-y-2 text-sm sm:grid-cols-2">
+                            <dl className="grid grid-cols-1 gap-x-6 gap-y-2 text-sm sm:grid-cols-2">
                                 {[
                                     ['Business', account.name],
                                     ['Owner', account.owner],
@@ -285,7 +285,7 @@ export default function AdminActivationsShow({
                                                 <ConfirmButton
                                                     type="submit"
                                                     variant="outline"
-                                                    className="gap-2"
+                                                    className="w-full gap-2 sm:w-auto"
                                                     disabled={processing}
                                                     aria-busy={
                                                         processing || undefined

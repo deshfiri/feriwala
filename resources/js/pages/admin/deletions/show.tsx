@@ -56,12 +56,14 @@ export default function AdminDeletionsShow({
                 </Notice>
 
                 <SectionCard title={t('deletion.admin.request')}>
-                    <dl className="grid gap-x-6 gap-y-2 text-sm sm:grid-cols-2">
+                    <dl className="grid grid-cols-1 gap-x-6 gap-y-2 text-sm sm:grid-cols-2">
                         <div>
                             <dt className="text-muted-foreground text-xs">
                                 {t('deletion.admin.columns.requester')}
                             </dt>
-                            <dd className="font-medium">{request.email}</dd>
+                            <dd className="font-medium break-words">
+                                {request.email}
+                            </dd>
                         </div>
                         <div>
                             <dt className="text-muted-foreground text-xs">
@@ -81,14 +83,16 @@ export default function AdminDeletionsShow({
                             <dt className="text-muted-foreground text-xs">
                                 {t('deletion.your_reason')}
                             </dt>
-                            <dd>{request.reason}</dd>
+                            <dd className="break-words">{request.reason}</dd>
                         </div>
                         {request.decision_note && (
                             <div className="sm:col-span-2">
                                 <dt className="text-muted-foreground text-xs">
                                     {t('deletion.admin.note')}
                                 </dt>
-                                <dd>{request.decision_note}</dd>
+                                <dd className="break-words">
+                                    {request.decision_note}
+                                </dd>
                             </div>
                         )}
                     </dl>

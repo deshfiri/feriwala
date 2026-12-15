@@ -1,6 +1,7 @@
 import { Head } from '@inertiajs/react';
 import { Globe } from 'lucide-react';
 import DataTable from '@/components/data-table/data-table';
+import NativeSelect from '@/components/forms/native-select';
 import PageContainer from '@/components/page-container';
 import PageHeader from '@/components/page-header';
 import EmptyState from '@/components/states/empty-state';
@@ -29,9 +30,6 @@ type Props = {
     products: Paginator<ProductAvailability>;
     filters: { search: string | null; state: string | null };
 };
-
-const selectClass =
-    'border-input bg-background focus-visible:ring-ring h-9 rounded-lg border px-3 text-sm focus-visible:ring-2 focus-visible:outline-none';
 
 /**
  * What every website is told about stock (§19.1, contract §5.2, P3-27).
@@ -131,8 +129,9 @@ export default function AdminAvailability({ products, filters }: Props) {
                     caption={t('inventory.availability.caption')}
                     searchPlaceholder={t('inventory.availability.search')}
                     onlyReload={['products', 'filters']}
+                    activeFilters={filters.state ? 1 : 0}
                     filters={
-                        <select
+                        <NativeSelect size="sm"
                             aria-label={t(
                                 'inventory.availability.filter_state',
                             )}
@@ -143,7 +142,6 @@ export default function AdminAvailability({ products, filters }: Props) {
                                     event.target.value || undefined,
                                 )
                             }
-                            className={selectClass}
                         >
                             <option value="">
                                 {t('inventory.availability.all_states')}
@@ -154,7 +152,7 @@ export default function AdminAvailability({ products, filters }: Props) {
                             <option value="out_of_stock">
                                 {t('inventory.states.out_of_stock')}
                             </option>
-                        </select>
+                        </NativeSelect>
                     }
                     renderCard={(row) => (
                         <div className="space-y-2">

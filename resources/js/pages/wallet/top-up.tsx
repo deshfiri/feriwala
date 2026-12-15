@@ -178,7 +178,11 @@ export default function WalletTopUp({
                                     errors={errors}
                                 />
 
-                                <Button type="submit" disabled={processing}>
+                                <Button
+                                    type="submit"
+                                    disabled={processing}
+                                    className="w-full sm:w-auto"
+                                >
                                     {processing && <Spinner />}
                                     {t('wallet.top_up.submit')}
                                 </Button>
@@ -188,7 +192,8 @@ export default function WalletTopUp({
                 </SectionCard>
 
                 <SectionCard title={t('wallet.statement.title')}>
-                    <dl className="grid gap-3 sm:grid-cols-2">
+                    {/* Four figures, two to a row at every width. */}
+                    <dl className="grid grid-cols-2 gap-3">
                         <div className="space-y-1">
                             <dt className="text-muted-foreground text-xs font-medium">
                                 {t('wallet.balances.total')}

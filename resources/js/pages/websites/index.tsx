@@ -278,7 +278,7 @@ function AllocationCard({
     return (
         <article
             data-test={`allocation-${card.id}`}
-            className="bg-card text-card-foreground flex flex-col gap-4 rounded-xl border p-5 shadow-sm"
+            className="bg-card text-card-foreground flex flex-col gap-4 rounded-xl border p-4 shadow-sm sm:p-5"
         >
             <header className="flex flex-wrap items-start justify-between gap-3">
                 <div className="min-w-0 space-y-1">

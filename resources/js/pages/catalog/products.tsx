@@ -123,6 +123,10 @@ export default function PartnerProducts({
                         />
                     </div>
 
+                    {/* On a phone the filters are one row under the search
+                        that scrolls sideways; from `sm` they are cells of
+                        the grid again. */}
+                    <div className="-mx-4 flex snap-x scroll-px-4 gap-2 overflow-x-auto px-4 max-lg:scrollbar-none max-sm:*:shrink-0 max-sm:*:snap-start sm:contents">
                     <select
                         aria-label={t('catalog.browse.category')}
                         value={filters.category ?? ''}
@@ -132,7 +136,7 @@ export default function PartnerProducts({
                                 event.target.value || undefined,
                             )
                         }
-                        className={fieldClass}
+                        className={cn(fieldClass, 'max-sm:w-44')}
                     >
                         <option value="">
                             {t('catalog.browse.all_categories')}
@@ -150,7 +154,7 @@ export default function PartnerProducts({
                         onChange={(event) =>
                             setFilter('brand', event.target.value || undefined)
                         }
-                        className={fieldClass}
+                        className={cn(fieldClass, 'max-sm:w-44')}
                     >
                         <option value="">
                             {t('catalog.browse.all_brands')}
@@ -173,7 +177,7 @@ export default function PartnerProducts({
                                         event.target.value || undefined,
                                     )
                                 }
-                                className={fieldClass}
+                                className={cn(fieldClass, 'max-sm:w-44')}
                             >
                                 <option value="">
                                     {t('catalog.browse.all_stock')}
@@ -186,7 +190,7 @@ export default function PartnerProducts({
                                 </option>
                             </select>
 
-                            <div className="grid grid-cols-2 gap-2">
+                            <div className="grid grid-cols-2 gap-2 max-sm:w-80">
                                 <input
                                     type="text"
                                     inputMode="decimal"
@@ -226,6 +230,7 @@ export default function PartnerProducts({
                             </div>
                         </>
                     )}
+                    </div>
                 </div>
 
                 {products.data.length === 0 ? (
@@ -647,7 +652,9 @@ export function ProductTile({
                     )}
                 </dl>
 
-                <div className="text-muted-foreground flex min-w-0 items-center gap-2 overflow-hidden text-[11px] whitespace-nowrap">
+                {/* Below a desktop's width the tier price takes a line of
+                    its own rather than running off the tile. */}
+                <div className="text-muted-foreground flex min-w-0 items-center gap-2 overflow-hidden text-[11px] whitespace-nowrap max-xl:flex-wrap max-xl:gap-y-1">
                     {wholesale && (
                         <span>
                             {t('partner_products.details.min_order')}:{' '}

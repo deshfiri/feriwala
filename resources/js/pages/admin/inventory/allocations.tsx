@@ -2,6 +2,7 @@ import { Head, Link } from '@inertiajs/react';
 import { PackageCheck, Unlock } from 'lucide-react';
 import { useState } from 'react';
 import DataTable from '@/components/data-table/data-table';
+import NativeSelect from '@/components/forms/native-select';
 import PageContainer from '@/components/page-container';
 import PageHeader from '@/components/page-header';
 import EmptyState from '@/components/states/empty-state';
@@ -21,9 +22,6 @@ type Props = {
     filters: { search: string | null; held: 'held' | 'all' };
     can: { release: boolean };
 };
-
-const selectClass =
-    'border-input bg-background focus-visible:ring-ring h-9 rounded-lg border px-3 text-sm focus-visible:ring-2 focus-visible:outline-none';
 
 /**
  * Central stock set aside for business accounts, across every stock item
@@ -189,8 +187,9 @@ export default function AdminStockAllocations({
                               )
                             : undefined
                     }
+                    activeFilters={filters.held === 'all' ? 1 : 0}
                     filters={
-                        <select
+                        <NativeSelect size="sm"
                             aria-label={t('inventory.allocations.filter_held')}
                             value={filters.held}
                             onChange={(event) =>
@@ -201,7 +200,6 @@ export default function AdminStockAllocations({
                                         : undefined,
                                 )
                             }
-                            className={selectClass}
                         >
                             <option value="held">
                                 {t('inventory.allocations.held')}
@@ -209,7 +207,7 @@ export default function AdminStockAllocations({
                             <option value="all">
                                 {t('inventory.allocations.all')}
                             </option>
-                        </select>
+                        </NativeSelect>
                     }
                     renderCard={(row) => (
                         <div className="space-y-2">

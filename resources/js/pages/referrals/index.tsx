@@ -172,11 +172,16 @@ export default function Referrals({
                     )}
                 </SectionCard>
 
+                {/*
+                 * Two to a row on a phone, the first figure across the whole
+                 * row so the other four pair up rather than leave a hole at
+                 * the end (as `StatCardGrid` does); five across from sm.
+                 */}
                 <dl className="grid grid-cols-2 gap-3 sm:grid-cols-5">
                     {stats.map((stat) => (
                         <div
                             key={stat.label}
-                            className="border-border bg-card rounded-xl border p-3"
+                            className="border-border bg-card rounded-xl border p-3 max-sm:first:col-span-2"
                         >
                             <dt className="text-muted-foreground text-xs">
                                 {stat.label}

@@ -110,7 +110,7 @@ export default function BillingTax({
                 contentClassName="p-0"
             >
                 {rates.length === 0 ? (
-                    <p className="text-muted-foreground px-5 py-4 text-sm">
+                    <p className="text-muted-foreground px-4 py-4 text-sm sm:px-5">
                         {t('billing.tax.rates_empty')}
                     </p>
                 ) : (
@@ -118,7 +118,7 @@ export default function BillingTax({
                         {rates.map((rate) => (
                             <li
                                 key={rate.id}
-                                className="flex flex-wrap items-center justify-between gap-3 px-5 py-3"
+                                className="flex flex-wrap items-center justify-between gap-3 px-4 py-3 sm:px-5"
                             >
                                 <div className="min-w-0">
                                     <p className="font-medium">
@@ -177,7 +177,7 @@ export default function BillingTax({
                         options={{ preserveScroll: true }}
                         onSuccess={() => setAddingRate(false)}
                         resetOnSuccess
-                        className="border-border space-y-4 border-t p-5"
+                        className="border-border space-y-4 border-t p-4 sm:p-5"
                     >
                         {({ errors, processing }) => (
                             <>
@@ -266,7 +266,11 @@ export default function BillingTax({
                                     </div>
                                 </div>
 
-                                <Button type="submit" disabled={processing}>
+                                <Button
+                                    type="submit"
+                                    disabled={processing}
+                                    className="w-full sm:w-auto"
+                                >
                                     {t('billing.tax.submit_rate')}
                                 </Button>
                             </>
@@ -292,7 +296,7 @@ export default function BillingTax({
                 contentClassName="p-0"
             >
                 {rules.length === 0 ? (
-                    <p className="text-muted-foreground px-5 py-4 text-sm">
+                    <p className="text-muted-foreground px-4 py-4 text-sm sm:px-5">
                         {t('billing.tax.rules_empty')}
                     </p>
                 ) : (
@@ -300,7 +304,7 @@ export default function BillingTax({
                         {rules.map((rule) => (
                             <li
                                 key={rule.id}
-                                className="flex flex-wrap items-center justify-between gap-3 px-5 py-3"
+                                className="flex flex-wrap items-center justify-between gap-3 px-4 py-3 sm:px-5"
                             >
                                 <div className="min-w-0">
                                     <p className="font-medium">
@@ -381,7 +385,7 @@ export default function BillingTax({
                         options={{ preserveScroll: true }}
                         onSuccess={() => setAddingRule(false)}
                         resetOnSuccess
-                        className="border-border space-y-4 border-t p-5"
+                        className="border-border space-y-4 border-t p-4 sm:p-5"
                     >
                         {({ errors, processing }) => (
                             <>
@@ -541,6 +545,7 @@ export default function BillingTax({
                                 <Button
                                     type="submit"
                                     disabled={processing || rates.length === 0}
+                                    className="w-full sm:w-auto"
                                 >
                                     {t('billing.tax.submit_rule')}
                                 </Button>

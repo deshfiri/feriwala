@@ -237,9 +237,10 @@ export function BillingDocument({
                     </section>
                 </div>
 
-                {/* What it was for. */}
+                {/* What it was for. Fits a 360px phone whole; narrower
+                    than that it scrolls inside its own box. */}
                 <div className="-mx-4 overflow-x-auto sm:mx-0">
-                    <table className="w-full min-w-[22rem]">
+                    <table className="w-full min-w-[20rem]">
                         <thead>
                             <tr className="bg-brand-subtle text-brand border-brand-border border-b">
                                 <th
@@ -341,7 +342,7 @@ export function BillingDocument({
                     <section>
                         <Heading>{t('package.document.tax_breakdown')}</Heading>
                         <div className="-mx-4 mt-1 overflow-x-auto sm:mx-0">
-                            <table className="w-full min-w-[22rem] text-xs">
+                            <table className="w-full min-w-[20rem] text-xs">
                                 <thead>
                                     <tr className="text-muted-foreground border-b">
                                         <th className="text-2xs px-3 py-1.5 text-left font-normal tracking-wide uppercase">
@@ -466,10 +467,17 @@ export function DocumentActions({
     compact?: boolean;
 }) {
     const { t } = useTranslation();
-    const iconOnly = compact ? 'size-8 shrink-0' : undefined;
+    // Worded, on a phone the two share a row of their own (the back link
+    // above them takes the line it sits on).
+    const iconOnly = compact ? 'size-8 shrink-0' : 'max-sm:flex-1';
 
     return (
-        <div className="flex shrink-0 items-center gap-2">
+        <div
+            className={cn(
+                'flex shrink-0 items-center gap-2',
+                !compact && 'max-sm:w-full',
+            )}
+        >
             <Button
                 asChild
                 variant="outline"

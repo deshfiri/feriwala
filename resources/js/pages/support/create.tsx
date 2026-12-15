@@ -303,7 +303,7 @@ export default function SupportCreate({
                                 <Button
                                     type="submit"
                                     disabled={processing}
-                                    className="w-fit"
+                                    className="w-full sm:w-fit"
                                 >
                                     {processing && <Spinner />}
                                     {t('support.submit_ticket')}

@@ -172,7 +172,11 @@ export default function CustomerHistoryActions({
                     {error}
                 </p>
             )}
-            <div className="flex flex-wrap gap-2">
+            {/*
+                On a phone the buttons fill their rows: two to a row when
+                their words fit, one when they do not, never a ragged pile.
+            */}
+            <div className="flex flex-wrap gap-2 max-sm:*:grow max-sm:*:basis-[calc(50%-0.25rem)]">
                 {(['release', 'reject', 'hold'] as const).map(decisionButton)}
                 {urls.list && (
                     <>

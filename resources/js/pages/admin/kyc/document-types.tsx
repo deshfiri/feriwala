@@ -203,7 +203,7 @@ export default function KycDocumentTypes({
                         }
                     />
                 ) : (
-                    <div className="space-y-6">
+                    <div className="space-y-4 sm:space-y-6">
                         {liveBatches.map((batch, index) => (
                             <BatchSection
                                 key={batch.id}
@@ -295,7 +295,7 @@ export default function KycDocumentTypes({
                                         key={batch.id}
                                         className="flex items-center justify-between gap-3 p-4"
                                     >
-                                        <p className="font-medium">
+                                        <p className="min-w-0 font-medium break-words">
                                             {batch.name}
                                             <span className="text-muted-foreground font-normal">
                                                 {' · '}
@@ -404,7 +404,7 @@ function BatchSection({
                             <Button
                                 variant="ghost"
                                 size="icon"
-                                className="size-6"
+                                className="size-6 max-sm:size-9"
                                 disabled={!onMoveBatchUp}
                                 onClick={onMoveBatchUp}
                                 aria-label={t('kyc.batches.actions.move_up')}
@@ -414,7 +414,7 @@ function BatchSection({
                             <Button
                                 variant="ghost"
                                 size="icon"
-                                className="size-6"
+                                className="size-6 max-sm:size-9"
                                 disabled={!onMoveBatchDown}
                                 onClick={onMoveBatchDown}
                                 aria-label={t('kyc.batches.actions.move_down')}
@@ -425,7 +425,7 @@ function BatchSection({
                     ) : null}
 
                     <div className="min-w-0 space-y-1">
-                        <h2 className="font-semibold">
+                        <h2 className="font-semibold break-words">
                             {batch.name}
                             <span className="text-muted-foreground font-normal">
                                 {' · '}
@@ -451,7 +451,9 @@ function BatchSection({
                     </div>
                 </div>
 
-                <div className="flex flex-wrap items-center gap-1.5">
+                {/* On a phone one row that scrolls sideways to the card's
+                    edges, rather than a ragged pile of pills and buttons. */}
+                <div className="flex flex-wrap items-center gap-1.5 max-sm:-mx-4 max-sm:-my-1 max-sm:scrollbar-none max-sm:flex-nowrap max-sm:overflow-x-auto max-sm:px-4 max-sm:py-1 max-sm:*:shrink-0">
                     <StatusPill
                         tone={batch.is_active ? 'success' : 'warning'}
                         label={
@@ -652,7 +654,7 @@ function TypeRow({
                         <Button
                             variant="ghost"
                             size="icon"
-                            className="size-6"
+                            className="size-6 max-sm:size-9"
                             disabled={!onMoveUp}
                             onClick={onMoveUp}
                             aria-label={t('kyc.document_types.actions.move_up')}
@@ -662,7 +664,7 @@ function TypeRow({
                         <Button
                             variant="ghost"
                             size="icon"
-                            className="size-6"
+                            className="size-6 max-sm:size-9"
                             disabled={!onMoveDown}
                             onClick={onMoveDown}
                             aria-label={t(
@@ -675,7 +677,7 @@ function TypeRow({
                 ) : null}
 
                 <div className="min-w-0 space-y-1">
-                    <p className="font-medium">
+                    <p className="font-medium break-words">
                         {type.name}
                         <span className="text-muted-foreground font-normal">
                             {' · '}
@@ -711,7 +713,7 @@ function TypeRow({
                 </div>
             </div>
 
-            <div className="flex flex-wrap items-center gap-1.5">
+            <div className="flex flex-wrap items-center gap-1.5 max-sm:-mx-4 max-sm:-my-1 max-sm:scrollbar-none max-sm:flex-nowrap max-sm:overflow-x-auto max-sm:px-4 max-sm:py-1 max-sm:*:shrink-0">
                 <StatusPill
                     tone={type.is_required ? 'warning' : 'neutral'}
                     label={

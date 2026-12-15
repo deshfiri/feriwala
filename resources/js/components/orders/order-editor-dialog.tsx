@@ -714,9 +714,15 @@ export default function OrderEditorDialog({
                         </DialogDescription>
                     </DialogHeader>
 
+                    {/*
+                        On a phone the whole form scrolls under the title — the
+                        fields, the preview, the reason, then the buttons at its
+                        end — rather than the fields squeezing into what a tall
+                        fixed footer leaves of the sheet.
+                    */}
                     <form
                         onSubmit={save}
-                        className="flex min-h-0 flex-1 flex-col"
+                        className="flex min-h-0 flex-1 flex-col max-sm:overflow-y-auto max-sm:overscroll-contain"
                     >
                         <div className="px-4 sm:px-6">
                             <SectionTabs
@@ -726,7 +732,7 @@ export default function OrderEditorDialog({
                             />
                         </div>
 
-                        <div className="grid min-h-0 flex-1 overflow-y-auto lg:grid-cols-[minmax(0,1fr)_19rem] lg:overflow-hidden">
+                        <div className="grid min-h-0 flex-1 overflow-y-auto max-sm:flex-none max-sm:overflow-visible lg:grid-cols-[minmax(0,1fr)_19rem] lg:overflow-hidden">
                             <div className="min-w-0 space-y-6 p-4 sm:p-6 lg:overflow-y-auto">
                                 <SectionTabPanel tab="customer" active={tab}>
                                     <div className="grid gap-4 sm:grid-cols-2">

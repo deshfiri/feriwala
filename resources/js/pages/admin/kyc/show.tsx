@@ -115,7 +115,30 @@ export default function AdminKycShow({
                                 </Button>
                             )}
 
-                            <Button variant="outline" size="sm" asChild>
+                            {/* On a phone the way back is a square arrow,
+                                so the account link keeps the row's room. */}
+                            <Button
+                                variant="outline"
+                                size="icon"
+                                className="size-8 sm:hidden"
+                                asChild
+                            >
+                                <Link
+                                    href={index()}
+                                    aria-label={t('kyc.detail.back_to_queue')}
+                                >
+                                    <ArrowLeft
+                                        className="size-4"
+                                        aria-hidden="true"
+                                    />
+                                </Link>
+                            </Button>
+                            <Button
+                                variant="outline"
+                                size="sm"
+                                className="max-sm:hidden"
+                                asChild
+                            >
                                 <Link href={index()}>
                                     <ArrowLeft
                                         className="size-4"
@@ -128,10 +151,10 @@ export default function AdminKycShow({
                     }
                 />
 
-                <div className="grid gap-6 lg:grid-cols-3">
-                    <div className="space-y-6 lg:col-span-2">
+                <div className="grid grid-cols-1 gap-4 sm:gap-6 lg:grid-cols-3">
+                    <div className="space-y-4 sm:space-y-6 lg:col-span-2">
                         <SectionCard title={t('kyc.detail.applicant')}>
-                            <dl className="grid gap-x-6 gap-y-2 text-sm sm:grid-cols-2">
+                            <dl className="grid grid-cols-1 gap-x-6 gap-y-2 text-sm sm:grid-cols-2">
                                 {[
                                     ['Name', applicant.name],
                                     ['Email', applicant.email],
@@ -217,8 +240,11 @@ export default function AdminKycShow({
                                                     </p>
                                                 </div>
 
+                                                {/* On a phone the buttons go
+                                                    on a line of their own under
+                                                    the file's name. */}
                                                 {document.can_open ? (
-                                                    <div className="flex items-center gap-1">
+                                                    <div className="flex items-center gap-1 max-sm:basis-full max-sm:pl-4.5">
                                                         <Button
                                                             variant="ghost"
                                                             size="sm"
@@ -265,7 +291,7 @@ export default function AdminKycShow({
                                                         </Button>
                                                     </div>
                                                 ) : (
-                                                    <span className="text-muted-foreground flex items-center gap-1.5 text-xs">
+                                                    <span className="text-muted-foreground flex items-center gap-1.5 text-xs max-sm:basis-full max-sm:pl-7">
                                                         <Lock
                                                             className="size-3.5"
                                                             aria-hidden="true"
@@ -289,7 +315,7 @@ export default function AdminKycShow({
                                         {t('kyc.detail.no_fields')}
                                     </p>
                                 ) : (
-                                    <dl className="grid gap-x-6 gap-y-2 text-sm sm:grid-cols-2">
+                                    <dl className="grid grid-cols-1 gap-x-6 gap-y-2 text-sm sm:grid-cols-2">
                                         {fields.map((field, position) => (
                                             <div
                                                 key={`${field.type}-${position}`}

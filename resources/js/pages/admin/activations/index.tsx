@@ -50,7 +50,8 @@ export default function AdminActivationsIndex({
             sortable: true,
             cell: (row) => (
                 <div className="min-w-0">
-                    <div className="truncate font-medium">{row.name}</div>
+                    {/* Whole on a phone card, which it heads; one line in the table. */}
+                    <div className="font-medium md:truncate">{row.name}</div>
                     {/* The business is the subject; the owner is how a reviewer
                         recognises it. Both, because the two are now different
                         things and a queue showing only one is ambiguous. */}

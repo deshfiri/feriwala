@@ -4,6 +4,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import DeliveryZoneController from '@/actions/App/Http/Controllers/Admin/DeliveryZoneController';
 import NativeSelect from '@/components/forms/native-select';
 import SectionCard from '@/components/section-card';
+import { useKeepInView } from '@/components/section-tabs';
 import StatusPill from '@/components/status-pill';
 import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
@@ -72,6 +73,9 @@ export default function AreaList({
     const [moving, setMoving] = useState(false);
     const [editing, setEditing] = useState<AreaRow | 'new' | null>(null);
     const asked = useRef(0);
+    const zonesRef = useRef<HTMLDivElement>(null);
+
+    useKeepInView(zonesRef, `[data-zone-key="${filter.zone || 'all'}"]`);
 
     const named = (names: Names) => (locale === 'bn' ? names.bn : names.en);
 
@@ -155,6 +159,30 @@ export default function AreaList({
                 : { zone, areas: picked },
         );
 
+    /*
+     * Below md each area is a row of its own rather than a table to scroll:
+     * its name across the top, its district and zone under it, the tick on
+     * the left and the edit button on the right.
+     */
+    const phone = canEdit
+        ? {
+              row: 'max-md:grid max-md:grid-cols-[auto_minmax(0,1fr)_auto_auto] max-md:items-center max-md:gap-x-3 max-md:gap-y-1 max-md:px-4 max-md:py-2.5',
+              tick: 'max-md:row-span-2 max-md:self-start max-md:p-0 max-md:pt-0.5',
+              area: 'max-md:col-span-2 max-md:col-start-2 max-md:row-start-1 max-md:p-0',
+              district:
+                  'max-md:col-start-2 max-md:row-start-2 max-md:p-0 max-md:text-xs max-md:text-muted-foreground',
+              zone: 'max-md:col-start-3 max-md:row-start-2 max-md:p-0',
+              edit: 'max-md:col-start-4 max-md:row-span-2 max-md:row-start-1 max-md:p-0',
+          }
+        : {
+              row: 'max-md:grid max-md:grid-cols-[minmax(0,1fr)_auto] max-md:items-center max-md:gap-x-3 max-md:gap-y-1 max-md:px-4 max-md:py-2.5',
+              tick: '',
+              area: 'max-md:col-span-2 max-md:p-0',
+              district:
+                  'max-md:p-0 max-md:text-xs max-md:text-muted-foreground',
+              zone: 'max-md:p-0',
+              edit: '',
+          };
     const rows = page?.data ?? [];
     const onPage =
         rows.length > 0 && rows.every((row) => picked.includes(row.id));
@@ -198,8 +226,10 @@ export default function AreaList({
             }
             contentClassName="p-0"
         >
+            {/* One row on a phone, scrolling sideways rather than wrapping into a ragged pile. */}
             <div
-                className="flex flex-wrap gap-2 border-b px-5 pt-5 pb-4"
+                ref={zonesRef}
+                className="flex snap-x scroll-px-4 gap-2 overflow-x-auto border-b px-4 pt-4 pb-4 max-lg:scrollbar-none sm:flex-wrap sm:overflow-visible sm:px-5 sm:pt-5"
                 role="group"
                 aria-label={t('delivery_zones.zone')}
             >
@@ -222,6 +252,8 @@ export default function AreaList({
                             }
                             aria-pressed={filter.zone === code}
                             data-test={`zone-${code || 'all'}`}
+                            data-zone-key={code || 'all'}
+                            className="shrink-0 snap-start"
                             onClick={() => narrow({ zone: code })}
                         >
                             {code !== '' && (
@@ -244,7 +276,7 @@ export default function AreaList({
                 })}
             </div>
 
-            <div className="grid gap-3 p-5 sm:grid-cols-2 lg:grid-cols-[minmax(0,1.6fr)_repeat(3,minmax(0,1fr))]">
+            <div className="grid grid-cols-1 gap-3 p-4 sm:grid-cols-2 sm:p-5 lg:grid-cols-[minmax(0,1.6fr)_repeat(3,minmax(0,1fr))]">
                 <div className="relative">
                     <Search
                         className="text-muted-foreground pointer-events-none absolute start-3 top-1/2 size-4 -translate-y-1/2"
@@ -332,11 +364,11 @@ export default function AreaList({
             )}
 
             <div className="overflow-x-auto">
-                <table className="w-full text-sm">
-                    <thead className="text-muted-foreground border-y text-xs">
-                        <tr>
+                <table className="w-full text-sm max-md:block">
+                    <thead className="text-muted-foreground border-y text-xs max-md:block">
+                        <tr className="max-md:flex max-md:items-center max-md:gap-3 max-md:px-4">
                             {canEdit && (
-                                <th className="w-10 py-2.5 ps-5 text-start">
+                                <th className="w-10 py-2.5 ps-5 text-start max-md:w-auto max-md:ps-0">
                                     <Checkbox
                                         checked={onPage}
                                         onCheckedChange={() => {
@@ -353,17 +385,17 @@ export default function AreaList({
                                     />
                                 </th>
                             )}
-                            <th className="px-5 py-2.5 text-start font-medium">
+                            <th className="px-5 py-2.5 text-start font-medium max-md:px-0">
                                 {t('address.fields.area')}
                             </th>
-                            <th className="px-5 py-2.5 text-start font-medium">
+                            <th className="px-5 py-2.5 text-start font-medium max-md:hidden">
                                 {t('address.fields.district')}
                             </th>
-                            <th className="px-5 py-2.5 text-start font-medium">
+                            <th className="px-5 py-2.5 text-start font-medium max-md:hidden">
                                 {t('delivery_zones.zone')}
                             </th>
                             {canEdit && (
-                                <th className="w-12 px-5 py-2.5">
+                                <th className="w-12 px-5 py-2.5 max-md:hidden">
                                     <span className="sr-only">
                                         {t('common.actions.edit')}
                                     </span>
@@ -371,11 +403,16 @@ export default function AreaList({
                             )}
                         </tr>
                     </thead>
-                    <tbody className="divide-border divide-y">
+                    <tbody className="divide-border divide-y max-md:block">
                         {rows.map((row) => (
-                            <tr key={row.id}>
+                            <tr key={row.id} className={phone.row}>
                                 {canEdit && (
-                                    <td className="py-2.5 ps-5 align-top">
+                                    <td
+                                        className={cn(
+                                            'py-2.5 ps-5 align-top',
+                                            phone.tick,
+                                        )}
+                                    >
                                         <Checkbox
                                             checked={picked.includes(row.id)}
                                             onCheckedChange={(checked) => {
@@ -393,7 +430,12 @@ export default function AreaList({
                                         />
                                     </td>
                                 )}
-                                <td className="px-5 py-2.5 align-top">
+                                <td
+                                    className={cn(
+                                        'px-5 py-2.5 align-top',
+                                        phone.area,
+                                    )}
+                                >
                                     <span className="flex flex-wrap items-center gap-2 font-medium">
                                         {named(row.name)}
                                         {!row.is_active && (
@@ -422,14 +464,29 @@ export default function AreaList({
                                         </span>
                                     ))}
                                 </td>
-                                <td className="px-5 py-2.5 align-top">
+                                <td
+                                    className={cn(
+                                        'px-5 py-2.5 align-top',
+                                        phone.district,
+                                    )}
+                                >
                                     {named(row.district.name)}
                                 </td>
-                                <td className="px-5 py-2.5 align-top">
+                                <td
+                                    className={cn(
+                                        'px-5 py-2.5 align-top',
+                                        phone.zone,
+                                    )}
+                                >
                                     <ZonePill zone={row.zone} />
                                 </td>
                                 {canEdit && (
-                                    <td className="px-5 py-1.5 text-end align-top">
+                                    <td
+                                        className={cn(
+                                            'px-5 py-1.5 text-end align-top',
+                                            phone.edit,
+                                        )}
+                                    >
                                         <Button
                                             type="button"
                                             size="icon"
@@ -446,19 +503,19 @@ export default function AreaList({
                     </tbody>
                 </table>
                 {page !== null && rows.length === 0 && (
-                    <p className="text-muted-foreground p-5 text-sm">
+                    <p className="text-muted-foreground p-4 text-sm sm:p-5">
                         {t('address.select.nothing')}
                     </p>
                 )}
                 {failed && (
-                    <p className="text-danger p-5 text-sm" role="alert">
+                    <p className="text-danger p-4 text-sm sm:p-5" role="alert">
                         {t('delivery_zones.areas.failed')}
                     </p>
                 )}
             </div>
 
             {page !== null && page.pages > 1 && (
-                <div className="flex items-center justify-between gap-3 border-t px-5 py-3 text-sm">
+                <div className="flex items-center justify-between gap-3 border-t px-4 py-3 text-sm sm:px-5">
                     <span className="text-muted-foreground">
                         {t('delivery_zones.areas.page', {
                             page: String(page.page),

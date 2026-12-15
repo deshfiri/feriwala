@@ -2,6 +2,8 @@ import { Link, usePage } from '@inertiajs/react';
 import type { ComponentProps } from 'react';
 import { AccountBadge } from '@/components/account-badge';
 import AppLogo from '@/components/app-logo';
+import AppearanceToggleTab from '@/components/appearance-tabs';
+import LanguageSwitcher from '@/components/language-switcher';
 import { NavMain } from '@/components/nav-main';
 import {
     Sidebar,
@@ -28,8 +30,9 @@ import { dashboard } from '@/routes';
  * Below `lg` (1024px) it is a menu that slides out over the page instead
  * (mobile redesign, 2026-12-15): the logo heads it, then the account, then the
  * navigation in rows tall enough for a thumb, with the Learning Center and
- * Settings at its foot. Its width, corner, safe-area padding and close button
- * are shaped in `app.css`; it shuts when a page is chosen.
+ * Settings at its foot and, under them, the language and the appearance, which
+ * a phone's top bar has no room for. Its width, corner, safe-area padding and
+ * close button are shaped in `app.css`; it shuts when a page is chosen.
  *
  * The account menu lives in the top bar rather than down here, so there is
  * exactly one place to find it whether the rail is expanded, collapsed to
@@ -76,6 +79,8 @@ export function AppSidebar() {
                 </SidebarFooter>
             )}
 
+            {isMobile && <MenuPreferences />}
+
             {/*
              * Drag or click the edge to collapse, for people who never find
              * the header trigger. Only the rail has an edge to drag.
@@ -106,5 +111,21 @@ export function MenuLogoRow({
                 <AppLogo />
             </Link>
         </div>
+    );
+}
+
+/**
+ * The foot of the slide-out menu: the language in use, and the appearance as
+ * one tap on Light, Dark or System, side by side at a thumb's 40px — where a
+ * phone keeps them (mobile redesign, 2026-12-15). A hairline sets them apart
+ * from the pages above, as the logo's and the account's rows are set apart at
+ * the head. Shared with the Supplier portal's menu.
+ */
+export function MenuPreferences() {
+    return (
+        <SidebarFooter className="flex-row items-center gap-2 border-t p-3">
+            <LanguageSwitcher variant="menu" className="min-w-0 flex-1" />
+            <AppearanceToggleTab iconOnly className="shrink-0 [&>button]:p-2" />
+        </SidebarFooter>
     );
 }

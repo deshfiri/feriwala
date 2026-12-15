@@ -128,6 +128,7 @@ export default function RequestWebsite({
                                 <Button
                                     type="submit"
                                     disabled={processing || !mayRequest}
+                                    className="w-full sm:w-auto"
                                 >
                                     {processing && <Spinner />}
                                     {t('website.create.submit')}

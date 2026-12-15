@@ -85,7 +85,8 @@ export default function SupplierDashboard({
                             </p>
                         </div>
 
-                        <div className="flex flex-wrap gap-2">
+                        {/* The next step is the full width of a phone. */}
+                        <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap">
                             {status === 'verification_pending' && (
                                 <Button asChild>
                                     <Link href={mobile()}>
@@ -185,7 +186,7 @@ export default function SupplierDashboard({
                             </Link>
                         </StatCardGrid>
 
-                        <div className="grid gap-4 md:gap-6 lg:grid-cols-2">
+                        <div className="grid grid-cols-1 gap-4 md:gap-6 lg:grid-cols-2">
                             <Link
                                 href={payables()}
                                 className="focus-visible:ring-ring rounded-xl focus-visible:ring-2 focus-visible:outline-none"
@@ -196,7 +197,11 @@ export default function SupplierDashboard({
                                     )}
                                     className="hover:bg-accent/30 transition-colors"
                                 >
-                                    <dl className="grid grid-cols-3 gap-4">
+                                    {/* On a phone each figure is a line,
+                                        label at the start and amount at the
+                                        end, so a large amount never runs into
+                                        its neighbour. */}
+                                    <dl className="grid grid-cols-1 gap-3 sm:grid-cols-3 sm:gap-4">
                                         {(
                                             [
                                                 'pending',
@@ -204,13 +209,16 @@ export default function SupplierDashboard({
                                                 'settled',
                                             ] as const
                                         ).map((key) => (
-                                            <div key={key}>
+                                            <div
+                                                key={key}
+                                                className="flex items-baseline justify-between gap-3 sm:block"
+                                            >
                                                 <dt className="text-muted-foreground text-xs">
                                                     {t(
                                                         `supplier.dashboard.snapshot.payables_${key}`,
                                                     )}
                                                 </dt>
-                                                <dd className="tabular mt-1 font-semibold">
+                                                <dd className="tabular font-semibold sm:mt-1">
                                                     <MoneyAmount
                                                         amount={
                                                             snapshot.payables[
@@ -249,7 +257,7 @@ export default function SupplierDashboard({
                                         }
 
                                         return (
-                                            <dl className="grid grid-cols-3 gap-4">
+                                            <dl className="grid grid-cols-1 gap-3 sm:grid-cols-3 sm:gap-4">
                                                 {(
                                                     [
                                                         'available',
@@ -257,13 +265,16 @@ export default function SupplierDashboard({
                                                         'recovery',
                                                     ] as const
                                                 ).map((key) => (
-                                                    <div key={key}>
+                                                    <div
+                                                        key={key}
+                                                        className="flex items-baseline justify-between gap-3 sm:block"
+                                                    >
                                                         <dt className="text-muted-foreground text-xs">
                                                             {t(
                                                                 `supplier.dashboard.snapshot.wallet_${key}`,
                                                             )}
                                                         </dt>
-                                                        <dd className="tabular mt-1 font-semibold">
+                                                        <dd className="tabular font-semibold sm:mt-1">
                                                             <MoneyAmount
                                                                 amount={
                                                                     walletBalances[

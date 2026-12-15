@@ -54,7 +54,7 @@ export default function BusinessLogoCard({
                 business: businessName,
             })}
         >
-            <div className="flex flex-wrap items-center gap-5">
+            <div className="flex flex-wrap items-center gap-4 sm:gap-5">
                 <div className="bg-surface-subtle flex size-20 shrink-0 items-center justify-center overflow-hidden rounded-xl border">
                     {logoUrl ? (
                         <img
@@ -70,7 +70,7 @@ export default function BusinessLogoCard({
                     )}
                 </div>
 
-                <div className="grid gap-2">
+                <div className="grid gap-2 max-sm:min-w-0 max-sm:flex-1 max-sm:basis-40">
                     <div className="flex flex-wrap gap-2">
                         <input
                             ref={input}

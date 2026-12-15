@@ -1,6 +1,6 @@
 import { Head, Link, router } from '@inertiajs/react';
 import { Download, Eye, PackageOpen, Plus, ShoppingBag } from 'lucide-react';
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import CustomerHistoryButton from '@/components/customer-history/customer-history-button';
 import DataTable from '@/components/data-table/data-table';
 import NativeSelect from '@/components/forms/native-select';
@@ -8,6 +8,7 @@ import MoneyAmount from '@/components/money-amount';
 import PartnerOrderQuickView from '@/components/orders/partner-order-quick-view';
 import PageContainer from '@/components/page-container';
 import PageHeader from '@/components/page-header';
+import { useKeepInView } from '@/components/section-tabs';
 import EmptyState from '@/components/states/empty-state';
 import PaymentCell from '@/components/orders/payment-cell';
 import SuccessRateCell from '@/components/orders/success-rate-cell';
@@ -127,6 +128,9 @@ export default function OrdersIndex({
         ? t(`orders.unified.list_sections.${filters.section}`)
         : t('orders.unified.title');
 
+    const sectionRow = useRef<HTMLDivElement>(null);
+    useKeepInView(sectionRow, `[data-section="${filters.section ?? 'all'}"]`);
+
     const when = (value: string) => new Date(value).toLocaleString(locale);
     const filtered = [
         filters.search,
@@ -137,6 +141,15 @@ export default function OrdersIndex({
         filters.from,
         filters.to,
     ].some((value) => value !== null);
+    // The filters tucked into the phone's filter sheet that are in force.
+    const activeFilters = [
+        filters.source,
+        filters.store,
+        filters.status,
+        filters.payment,
+        filters.from,
+        filters.to,
+    ].filter((value) => value !== null && value !== '').length;
 
     const exportQuery = Object.fromEntries(
         Object.entries(filters).filter(
@@ -346,7 +359,7 @@ export default function OrdersIndex({
                 <PageHeader
                     title={title}
                     actions={
-                        <div className="flex flex-wrap gap-2">
+                        <>
                             {!wholesale && (
                                 <Button asChild size="sm">
                                     <Link
@@ -376,7 +389,29 @@ export default function OrdersIndex({
                                         </Link>
                                     </Button>
                                 )}
-                            <Button variant="outline" size="sm" asChild>
+                            {/* A phone has room for the two ways of adding an
+                                order and the export as an icon beside them. */}
+                            <Button
+                                variant="outline"
+                                size="icon"
+                                asChild
+                                className="sm:hidden"
+                            >
+                                <a
+                                    href={
+                                        ordersExport({ query: exportQuery }).url
+                                    }
+                                    aria-label={t('orders.unified.export')}
+                                >
+                                    <Download aria-hidden="true" />
+                                </a>
+                            </Button>
+                            <Button
+                                variant="outline"
+                                size="sm"
+                                asChild
+                                className="max-sm:hidden"
+                            >
                                 <a
                                     href={
                                         ordersExport({ query: exportQuery }).url
@@ -386,14 +421,17 @@ export default function OrdersIndex({
                                     {t('orders.unified.export')}
                                 </a>
                             </Button>
-                        </div>
+                        </>
                     }
                 />
 
+                {/* One row that scrolls sideways on a phone rather than
+                    breaking into two, the open list kept in view. */}
                 <div
+                    ref={sectionRow}
                     role="tablist"
                     aria-label={t('orders.unified.list_sections.label')}
-                    className="bg-muted inline-flex w-fit flex-wrap gap-1 rounded-lg p-1"
+                    className="bg-muted inline-flex w-fit max-w-full snap-x gap-1 overflow-x-auto rounded-lg p-1 max-lg:scrollbar-none"
                 >
                     {SECTIONS.map((section) => {
                         const key = section ?? 'all';
@@ -406,9 +444,10 @@ export default function OrdersIndex({
                                 role="tab"
                                 aria-selected={selected}
                                 data-test={`order-section-${key}`}
+                                data-section={key}
                                 onClick={() => openSection(section)}
                                 className={cn(
-                                    'focus-visible:ring-ring flex items-center gap-2 rounded-md px-3 py-1.5 text-sm whitespace-nowrap focus-visible:ring-2 focus-visible:outline-none',
+                                    'focus-visible:ring-ring flex shrink-0 snap-start items-center gap-2 rounded-md px-3 py-1.5 text-sm whitespace-nowrap focus-visible:ring-2 focus-visible:outline-none',
                                     selected
                                         ? 'bg-background text-foreground font-medium shadow-sm'
                                         : 'text-muted-foreground hover:text-foreground',
@@ -434,6 +473,7 @@ export default function OrdersIndex({
                             : t('orders.unified.search')
                     }
                     onlyReload={['orders', 'filters', 'section_counts']}
+                    activeFilters={activeFilters}
                     filters={
                         <div className="flex flex-wrap items-center gap-2">
                             {sectionSources.length > 1 &&
@@ -464,13 +504,13 @@ export default function OrdersIndex({
                                     t('orders.unified.all_payments'),
                                     options.payments,
                                 )}
-                            <label className="flex items-center gap-1 text-sm">
+                            <label className="grid gap-1.5 text-sm md:flex md:items-center md:gap-1">
                                 <span className="text-muted-foreground">
                                     {t('orders.unified.from')}
                                 </span>
                                 <Input
                                     type="date"
-                                    className="h-9 w-40"
+                                    className="h-8 w-full md:w-40"
                                     value={filters.from ?? ''}
                                     onChange={(event) =>
                                         setFilter(
@@ -480,13 +520,13 @@ export default function OrdersIndex({
                                     }
                                 />
                             </label>
-                            <label className="flex items-center gap-1 text-sm">
+                            <label className="grid gap-1.5 text-sm md:flex md:items-center md:gap-1">
                                 <span className="text-muted-foreground">
                                     {t('orders.unified.to')}
                                 </span>
                                 <Input
                                     type="date"
-                                    className="h-9 w-40"
+                                    className="h-8 w-full md:w-40"
                                     value={filters.to ?? ''}
                                     onChange={(event) =>
                                         setFilter(
@@ -500,11 +540,11 @@ export default function OrdersIndex({
                     }
                     renderCard={(row) => (
                         <div className="space-y-2">
-                            <div className="flex items-start justify-between gap-2">
-                                <div className="min-w-0">
+                            <div className="flex items-start justify-between gap-3">
+                                <div className="min-w-0 space-y-0.5">
                                     <Link
                                         href={row.href}
-                                        className="truncate text-sm font-medium underline-offset-4 hover:underline"
+                                        className="block truncate text-sm font-medium underline-offset-4 hover:underline"
                                     >
                                         {row.number}
                                     </Link>
@@ -521,9 +561,10 @@ export default function OrdersIndex({
                                 <MoneyAmount
                                     amount={row.total}
                                     direction="neutral"
+                                    className="shrink-0"
                                 />
                             </div>
-                            <div className="flex flex-wrap items-center gap-2">
+                            <div className="flex flex-wrap items-center gap-1.5">
                                 <StatusPill
                                     tone={row.status_tone}
                                     label={row.status_label}
@@ -534,10 +575,16 @@ export default function OrdersIndex({
                                         label={row.payment_label}
                                     />
                                 )}
+                            </div>
+                            {/* The date, and the customer's history at the
+                                card's end, on a line of their own. */}
+                            <div className="flex min-h-8 items-center justify-between gap-3">
                                 <span className="text-muted-foreground text-xs">
                                     {when(row.placed_at)}
                                 </span>
-                                {history(row)}
+                                <span className="-my-1 -mr-2.5 shrink-0">
+                                    {history(row)}
+                                </span>
                             </div>
                         </div>
                     )}

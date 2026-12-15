@@ -1,6 +1,6 @@
 import { Link } from '@inertiajs/react';
 import AppLogo from '@/components/app-logo';
-import { MenuLogoRow } from '@/components/app-sidebar';
+import { MenuLogoRow, MenuPreferences } from '@/components/app-sidebar';
 import { NavMain } from '@/components/nav-main';
 import { SupplierAccountBadge } from '@/components/supplier/supplier-account-badge';
 import {
@@ -33,7 +33,8 @@ type SupplierAccount = {
  *
  * Below `lg` it is the same slide-out menu as Banij's own (mobile redesign,
  * 2026-12-15): the logo row, then the account, then the navigation in rows a
- * thumb can hit.
+ * thumb can hit, and at its foot the language and the appearance, which the
+ * portal's top bar keeps to a computer.
  */
 export function SupplierSidebar({
     groups,
@@ -87,6 +88,8 @@ export function SupplierSidebar({
             >
                 <NavMain groups={groups} />
             </SidebarContent>
+
+            {isMobile && <MenuPreferences />}
 
             {/* Only the rail has an edge to drag. */}
             {!isMobile && <SidebarRail />}

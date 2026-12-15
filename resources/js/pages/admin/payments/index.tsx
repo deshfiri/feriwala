@@ -185,6 +185,9 @@ export default function AdminPaymentsIndex({
                     caption={t('payments.caption')}
                     searchPlaceholder={t('payments.search_placeholder')}
                     onlyReload={['payments', 'filters']}
+                    activeFilters={
+                        [filters.status, filters.gateway].filter(Boolean).length
+                    }
                     filters={
                         <>
                             <select

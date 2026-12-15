@@ -7,19 +7,37 @@ import {
 import { cn } from '@/lib/utils';
 
 /**
- * The look every control in the top bar shares (redesigned 2026-12-15): the
- * same 36px height and rounded corners, no border or shadow of its own, a soft
- * fill on hover and while its menu is open.
+ * The look every control in the top bar shares: no border or shadow of its
+ * own, a soft fill on hover and while its menu is open.
  *
- * 36px on a phone too, not the 40px a lone touch target gets: the Partner's
- * bar holds the logo and seven controls, and at 360px wide that only fits in
- * one row at 36. They sit edge to edge, so the whole row is tappable.
+ * Below `lg` it is an app bar's control (mobile redesign, 2026-12-15): a round
+ * 40px touch target, its icon at 20px in the bar's one ink, so the few
+ * controls a phone's bar keeps read as one set. A touch screen has no hover,
+ * so there the fill shows while a finger is on the control and while its menu
+ * is open — read from `aria-expanded`, because a menu trigger that also
+ * carries a hint takes the hint's `data-state`. From `lg`, the computer's bar
+ * as it was redesigned the same day: 36px, rounded corners, a quieter ink.
  */
-export const headerControl =
-    'text-muted-foreground hover:bg-muted hover:text-foreground data-[state=open]:bg-muted data-[state=open]:text-foreground h-9 rounded-lg transition-colors';
+export const headerControl = cn(
+    'text-foreground/80 hover:bg-muted hover:text-foreground data-[state=open]:bg-muted data-[state=open]:text-foreground h-10 rounded-full transition-colors',
+    'max-lg:active:bg-muted max-lg:aria-expanded:bg-muted max-lg:aria-expanded:text-foreground',
+    'lg:text-muted-foreground lg:h-9 lg:rounded-lg',
+);
 
 /** A square control holding only an icon. */
-export const headerIconControl = cn(headerControl, 'size-9 px-0');
+export const headerIconControl = cn(headerControl, 'size-10 px-0 lg:size-9');
+
+/** The icon inside a bar control: 20px below `lg`, 16px from it. */
+export const headerIcon = 'size-5 lg:size-4';
+
+/**
+ * A count on a bar control (cart lines, unread notifications): brand-filled,
+ * over the icon's top-right corner, and ringed in the bar's own colour so it
+ * stands clear of the icon it overlaps. From `lg`, at the control's corner,
+ * as on the computer's bar.
+ */
+export const headerBadge =
+    'bg-brand text-brand-foreground ring-sidebar absolute top-1 right-1 flex h-4 min-w-4 items-center justify-center rounded-full px-1 text-[10px] leading-none font-semibold tabular-nums ring-2 lg:ring-background lg:-top-0.5 lg:-right-0.5';
 
 /**
  * The top bar (§33.2; redesigned 2026-12-15 to the owner's reference: "this
@@ -35,10 +53,11 @@ export const headerIconControl = cn(headerControl, 'size-9 px-0');
  *
  * The frame belongs to the rail, so it is drawn from `lg` only, where the rail
  * is; below it the menu slides out over the page and the page runs plain and
- * full width under the bar (mobile redesign, 2026-12-15). The bar keeps its
- * 56px for its controls and grows by the device's safe area above them, so on
- * a phone that runs Banij from its home screen the bar's colour runs up under
- * the status bar and the controls stay clear of it.
+ * full width under the bar, which a hairline along its foot keeps apart from
+ * the page (mobile redesign, 2026-12-15). The bar keeps its 56px for its
+ * controls and grows by the device's safe area above them, so on a phone that
+ * runs Banij from its home screen the bar's colour runs up under the status
+ * bar and the controls stay clear of it.
  */
 export function HeaderBar({
     className,
@@ -55,6 +74,12 @@ export function HeaderBar({
         <header
             className={cn(
                 'bg-sidebar text-foreground sticky top-0 z-40 flex h-[calc(var(--header-height)+var(--safe-top))] w-full shrink-0 items-center gap-2 pt-(--safe-top)',
+                /*
+                 * The hairline is drawn inside the bar rather than as a
+                 * border, so its 56px stay whole and the controls centre on
+                 * a whole pixel, crisp on a phone's screen.
+                 */
+                'max-lg:shadow-[inset_0_-1px_0_var(--border)]',
                 className,
             )}
         >
@@ -89,12 +114,15 @@ export function HeaderBar({
     );
 }
 
-/** A thin upright rule between the bar's groups of controls. */
+/**
+ * A thin upright rule between the bar's groups of controls, on a computer's
+ * bar only: below `lg` the few controls left read as one set without it.
+ */
 export function HeaderDivider() {
     return (
         <span
             aria-hidden="true"
-            className="bg-border mx-1 hidden h-6 w-px shrink-0 md:block"
+            className="bg-border mx-1 hidden h-6 w-px shrink-0 lg:block"
         />
     );
 }

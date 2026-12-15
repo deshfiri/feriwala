@@ -2,6 +2,7 @@ import { Head, useForm } from '@inertiajs/react';
 import { Plus, Trash2 } from 'lucide-react';
 import type { FormEvent } from 'react';
 import FormField from '@/components/forms/form-field';
+import NativeSelect from '@/components/forms/native-select';
 import SubmitButton from '@/components/forms/submit-button';
 import TextArea from '@/components/forms/text-area';
 import PageContainer from '@/components/page-container';
@@ -154,7 +155,7 @@ export default function SupplierListingForm({
             />
 
             <PageContainer width="narrow">
-                <form onSubmit={submit} className="space-y-6">
+                <form onSubmit={submit} className="space-y-4 sm:space-y-6">
                     <PageHeader
                         title={
                             listing
@@ -165,7 +166,7 @@ export default function SupplierListingForm({
                     />
 
                     <SectionCard title={t('supplier.listings.product_name')}>
-                        <div className="grid gap-4 sm:grid-cols-2">
+                        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
                             <FormField
                                 label={t('supplier.listings.product_name')}
                                 error={form.errors.product_name}
@@ -211,7 +212,7 @@ export default function SupplierListingForm({
                                 error={form.errors.category_id}
                             >
                                 {(field) => (
-                                    <select
+                                    <NativeSelect
                                         {...field}
                                         value={form.data.category_id}
                                         onChange={(e) =>
@@ -220,7 +221,6 @@ export default function SupplierListingForm({
                                                 e.target.value,
                                             )
                                         }
-                                        className="border-input bg-background h-9 w-full rounded-md border px-3 text-sm"
                                     >
                                         <option value="">
                                             {t('supplier.listings.none')}
@@ -233,7 +233,7 @@ export default function SupplierListingForm({
                                                 {option.label}
                                             </option>
                                         ))}
-                                    </select>
+                                    </NativeSelect>
                                 )}
                             </FormField>
 
@@ -262,7 +262,7 @@ export default function SupplierListingForm({
                                 error={form.errors.brand_id}
                             >
                                 {(field) => (
-                                    <select
+                                    <NativeSelect
                                         {...field}
                                         value={form.data.brand_id}
                                         onChange={(e) =>
@@ -271,7 +271,6 @@ export default function SupplierListingForm({
                                                 e.target.value,
                                             )
                                         }
-                                        className="border-input bg-background h-9 w-full rounded-md border px-3 text-sm"
                                     >
                                         <option value="">
                                             {t('supplier.listings.none')}
@@ -284,7 +283,7 @@ export default function SupplierListingForm({
                                                 {option.label}
                                             </option>
                                         ))}
-                                    </select>
+                                    </NativeSelect>
                                 )}
                             </FormField>
 
@@ -358,7 +357,7 @@ export default function SupplierListingForm({
                                 )
                             }
                         >
-                            <div className="grid gap-4 sm:grid-cols-2">
+                            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
                                 <FormField
                                     label={t('supplier.listings.variant_label')}
                                     error={errorFor(
@@ -542,7 +541,8 @@ export default function SupplierListingForm({
                         </SectionCard>
                     ))}
 
-                    <div className="flex flex-wrap gap-3">
+                    {/* One under the other, the full width, on a phone. */}
+                    <div className="flex flex-col gap-3 sm:flex-row sm:flex-wrap">
                         <Button
                             type="button"
                             variant="outline"

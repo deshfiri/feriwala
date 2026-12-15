@@ -128,7 +128,7 @@ export default function SupplierKyc({
                 )}
 
                 {!round.is_editable ? (
-                    <section className="bg-card border-border space-y-3 rounded-xl border p-5 text-center shadow-sm">
+                    <section className="bg-card border-border space-y-3 rounded-xl border p-4 text-center shadow-sm sm:p-5">
                         <CheckCircle2
                             className="text-success mx-auto size-6"
                             aria-hidden="true"
@@ -162,7 +162,7 @@ export default function SupplierKyc({
 
                         <Form
                             {...submit.form()}
-                            className="bg-card border-border flex flex-wrap items-center gap-4 rounded-xl border p-5 shadow-sm"
+                            className="bg-card border-border flex flex-wrap items-center gap-4 rounded-xl border p-4 shadow-sm sm:p-5"
                         >
                             {({ processing, errors }) => (
                                 <>

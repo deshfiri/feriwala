@@ -135,7 +135,7 @@ export default function BusinessAccountCard({
     return (
         <SectionCard title={t('common.settings.profile.business.title')}>
             <dl
-                className="grid gap-x-6 gap-y-3 text-sm sm:grid-cols-2"
+                className="grid grid-cols-1 gap-x-6 gap-y-3 text-sm sm:grid-cols-2"
                 data-test="business-account-details"
             >
                 {rows.map((row) => (

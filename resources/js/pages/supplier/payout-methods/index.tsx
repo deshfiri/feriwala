@@ -66,7 +66,7 @@ export default function SupplierPayoutMethodsIndex({
                         )}
                     />
                 ) : (
-                    <ul className="grid gap-4 sm:grid-cols-2">
+                    <ul className="grid grid-cols-1 gap-4 sm:grid-cols-2">
                         {active.map((method) => (
                             <li
                                 key={method.id}

@@ -1,9 +1,10 @@
 import { Head, Link, router, usePage } from '@inertiajs/react';
 import { ClipboardList, Eye, SlidersHorizontal, TimerOff } from 'lucide-react';
-import { Fragment, useState } from 'react';
+import { Fragment, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
 import AlertError from '@/components/alert-error';
 import DataTable from '@/components/data-table/data-table';
+import { useCardMode } from '@/components/data-table/use-card-mode';
 import NativeSelect from '@/components/forms/native-select';
 import MoneyAmount from '@/components/money-amount';
 import PageContainer from '@/components/page-container';
@@ -11,6 +12,7 @@ import PageHeader from '@/components/page-header';
 import EmptyState from '@/components/states/empty-state';
 import PaymentCell from '@/components/orders/payment-cell';
 import SuccessRateCell from '@/components/orders/success-rate-cell';
+import { useKeepInView } from '@/components/section-tabs';
 import StatusPill from '@/components/status-pill';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -216,6 +218,26 @@ export default function AdminOrders({
         filters.stuck ||
         advancedOn > 0,
     );
+    // What the phone's Filter button counts: every filter in force but the search.
+    const activeFilters =
+        [
+            filters.status,
+            filters.source,
+            filters.website,
+            filters.partner,
+            filters.stuck,
+        ].filter(Boolean).length + advancedOn;
+    // On a phone the filters are a sheet, and "More filters" opens inside it,
+    // under its button, rather than behind the sheet on the page.
+    const cards = useCardMode();
+    const sectionRef = useRef<HTMLDivElement>(null);
+    const tabsRef = useRef<HTMLDivElement>(null);
+
+    useKeepInView(
+        sectionRef,
+        `[data-section-key="${filters.section ?? 'all'}"]`,
+    );
+    useKeepInView(tabsRef, `[data-tab-key="${filters.tab}"]`);
     const storefrontOrders =
         filters.source === 'website' || filters.section === 'store';
     // A section narrows the sources it offers: a store order is always a storefront's.
@@ -529,11 +551,14 @@ export default function AdminOrders({
         );
     };
 
+    // One row on a phone, scrolling sideways inside its own rounded ground
+    // rather than breaking onto a second line.
     const sectionStrip = (
         <div
+            ref={sectionRef}
             role="tablist"
             aria-label={t('orders.admin.list_sections.label')}
-            className="bg-muted inline-flex w-fit flex-wrap gap-1 rounded-lg p-1"
+            className="bg-muted inline-flex w-fit max-w-full snap-x scroll-px-1 gap-1 overflow-x-auto rounded-lg p-1 max-lg:scrollbar-none"
         >
             {SECTIONS.map((section) => {
                 const key = section ?? 'all';
@@ -546,9 +571,10 @@ export default function AdminOrders({
                         role="tab"
                         aria-selected={selected}
                         data-test={`order-section-${key}`}
+                        data-section-key={key}
                         onClick={() => openSection(section)}
                         className={cn(
-                            'focus-visible:ring-ring flex items-center gap-2 rounded-md px-3 py-1.5 text-sm whitespace-nowrap focus-visible:ring-2 focus-visible:outline-none',
+                            'focus-visible:ring-ring flex shrink-0 snap-start items-center gap-2 rounded-md px-3 py-1.5 text-sm whitespace-nowrap focus-visible:ring-2 focus-visible:outline-none',
                             selected
                                 ? 'bg-background text-foreground font-medium shadow-sm'
                                 : 'text-muted-foreground hover:text-foreground',
@@ -566,9 +592,10 @@ export default function AdminOrders({
 
     const tabStrip = (
         <div
+            ref={tabsRef}
             role="tablist"
             aria-label={t('orders.admin.tabs.label')}
-            className="-mx-4 flex gap-1 overflow-x-auto border-b px-4 sm:mx-0 sm:px-0"
+            className="-mx-4 flex snap-x scroll-px-4 gap-1 overflow-x-auto border-b px-4 max-lg:scrollbar-none sm:mx-0 sm:scroll-px-0 sm:px-0"
         >
             {tabs.map((tab, index) => {
                 const selected = filters.tab === tab.value;
@@ -592,6 +619,7 @@ export default function AdminOrders({
                             role="tab"
                             aria-selected={selected}
                             data-test={`order-tab-${tab.value}`}
+                            data-tab-key={tab.value}
                             onClick={() =>
                                 // A tab is a stage: leaving it leaves the detailed status too.
                                 setFilters({
@@ -603,7 +631,7 @@ export default function AdminOrders({
                                 })
                             }
                             className={cn(
-                                'focus-visible:ring-ring -mb-px flex items-center gap-2 border-b-2 px-3 py-2 text-sm whitespace-nowrap focus-visible:ring-2 focus-visible:outline-none',
+                                'focus-visible:ring-ring -mb-px flex shrink-0 snap-start items-center gap-2 border-b-2 px-3 py-2 text-sm whitespace-nowrap focus-visible:ring-2 focus-visible:outline-none',
                                 selected
                                     ? 'border-primary text-foreground font-medium'
                                     : 'text-muted-foreground hover:text-foreground border-transparent',
@@ -648,7 +676,11 @@ export default function AdminOrders({
     const advancedPanel = showAdvanced && (
         <div
             id="order-advanced-filters"
-            className="bg-muted/40 grid gap-3 rounded-lg border p-3 sm:grid-cols-2 lg:grid-cols-4"
+            className={cn(
+                'bg-muted/40 grid gap-3 rounded-lg border p-3 sm:grid-cols-2 lg:grid-cols-4',
+                // On the page (a tablet or a computer) only: a phone shows it in the filter sheet.
+                cards !== true && 'max-md:hidden',
+            )}
         >
             <Field label={t('orders.admin.filters.payment')}>
                 {select(
@@ -783,7 +815,7 @@ export default function AdminOrders({
 
                 {tabStrip}
 
-                {advancedPanel}
+                {cards !== true && advancedPanel}
 
                 {result && (
                     <BulkResultPanel
@@ -901,6 +933,8 @@ export default function AdminOrders({
                                 variant={
                                     filters.stuck ? 'secondary' : 'outline'
                                 }
+                                // Keeps its height in the phone's filter sheet when it scrolls.
+                                className="shrink-0"
                                 aria-pressed={filters.stuck}
                                 data-test="orders-stuck-filter"
                                 onClick={() =>
@@ -920,6 +954,7 @@ export default function AdminOrders({
                                 type="button"
                                 size="sm"
                                 variant={showAdvanced ? 'secondary' : 'outline'}
+                                className="shrink-0"
                                 aria-expanded={showAdvanced}
                                 aria-controls="order-advanced-filters"
                                 onClick={() => setShowAdvanced((open) => !open)}
@@ -937,8 +972,10 @@ export default function AdminOrders({
                                     </span>
                                 )}
                             </Button>
+                            {cards === true && advancedPanel}
                         </>
                     }
+                    activeFilters={activeFilters}
                     renderCard={(row) => (
                         <div className="space-y-2">
                             <div className="flex items-start justify-between gap-3">

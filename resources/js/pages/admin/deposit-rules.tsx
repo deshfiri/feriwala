@@ -475,7 +475,9 @@ export default function AdminDepositRules({
                                         <InputError message={errors.reason} />
                                     </div>
 
-                                    <div className="flex gap-2">
+                                    {/* On a phone the two share the
+                                        width, the way a form ends there. */}
+                                    <div className="flex gap-2 max-sm:*:flex-1">
                                         <Button
                                             type="button"
                                             variant="ghost"
@@ -528,7 +530,9 @@ export default function AdminDepositRules({
                                         )}
                                     </div>
 
-                                    <div className="text-muted-foreground text-end text-xs">
+                                    {/* Under the change on a phone,
+                                        where the two do not fit a line. */}
+                                    <div className="text-muted-foreground text-end text-xs max-sm:w-full max-sm:text-start">
                                         <div>{date(entry.at)}</div>
                                         <div>
                                             {t('wallet.rules.effective', {

@@ -185,14 +185,18 @@ function TwoFactorVerificationStep({
                                 disabled={processing}
                                 pattern={REGEXP_ONLY_DIGITS}
                                 autoFocus
+                                // On a phone the boxes share the sheet's
+                                // width, each a thumb's size.
+                                containerClassName="max-sm:w-full"
                             >
-                                <InputOTPGroup>
+                                <InputOTPGroup className="max-sm:w-full">
                                     {Array.from(
                                         { length: OTP_MAX_LENGTH },
                                         (_, index) => (
                                             <InputOTPSlot
                                                 key={index}
                                                 index={index}
+                                                className="max-sm:h-12 max-sm:flex-1 max-sm:text-lg"
                                             />
                                         ),
                                     )}

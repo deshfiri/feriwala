@@ -119,8 +119,8 @@ export default function SupportShow({
                     }
                 />
 
-                <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_20rem] xl:grid-cols-[minmax(0,1fr)_22rem]">
-                    <div className="grid min-w-0 content-start gap-6">
+                <div className="grid grid-cols-1 gap-4 sm:gap-6 lg:grid-cols-[minmax(0,1fr)_20rem] xl:grid-cols-[minmax(0,1fr)_22rem]">
+                    <div className="grid min-w-0 content-start gap-4 sm:gap-6">
                         {ticket.resolution_summary && ticket.resolved_at && (
                             <Notice
                                 tone="success"
@@ -178,7 +178,7 @@ export default function SupportShow({
                         )}
                     </div>
 
-                    <aside className="grid min-w-0 content-start gap-6">
+                    <aside className="grid min-w-0 content-start gap-4 sm:gap-6">
                         <SectionCard title={t('support.your_agent')}>
                             {ticket.assignee ? (
                                 <div className="flex items-center gap-3">
@@ -294,11 +294,12 @@ function RateResolution({ ticketId }: { ticketId: string }) {
                             <legend className="sr-only">
                                 {t('support.rate_title')}
                             </legend>
-                            <div className="flex gap-1">
+                            {/* A thumb-sized target round each star on a phone. */}
+                            <div className="flex gap-1 max-sm:-m-2 max-sm:gap-0">
                                 {[1, 2, 3, 4, 5].map((value) => (
                                     <label
                                         key={value}
-                                        className="cursor-pointer"
+                                        className="cursor-pointer max-sm:p-2"
                                         title={t('support.stars', {
                                             count: value,
                                         })}
@@ -339,7 +340,7 @@ function RateResolution({ ticketId }: { ticketId: string }) {
                         <Button
                             type="submit"
                             disabled={processing || rating === 0}
-                            className="w-fit"
+                            className="w-full sm:w-fit"
                         >
                             {processing && <Spinner />}
                             {t('support.rate_submit')}

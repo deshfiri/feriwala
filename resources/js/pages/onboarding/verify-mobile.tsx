@@ -131,14 +131,18 @@ export default function VerifyMobile({
                                         aria-invalid={
                                             errors.code ? true : undefined
                                         }
+                                        // On a phone the boxes share the
+                                        // card's width, each a thumb's size.
+                                        containerClassName="max-sm:w-full"
                                     >
-                                        <InputOTPGroup>
+                                        <InputOTPGroup className="max-sm:w-full">
                                             {Array.from(
                                                 { length: code_length },
                                                 (_, index) => (
                                                     <InputOTPSlot
                                                         key={index}
                                                         index={index}
+                                                        className="max-sm:h-12 max-sm:flex-1 max-sm:text-lg"
                                                     />
                                                 ),
                                             )}

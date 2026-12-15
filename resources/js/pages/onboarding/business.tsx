@@ -344,7 +344,9 @@ export default function OnboardingBusiness({
                         </div>
                     </SectionCard>
 
-                    <div className="flex flex-wrap items-center justify-between gap-2">
+                    {/* On a phone the two stack the width of the form, the
+                        step forward on top. */}
+                    <div className="flex flex-col-reverse gap-2 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between">
                         <Button variant="outline" asChild>
                             <Link
                                 href={OnboardingApplicationController.details.url()}

@@ -25,6 +25,7 @@ import { Spinner } from '@/components/ui/spinner';
 import { useTranslation } from '@/hooks/use-translation';
 import type { Money } from '@/lib/money';
 import type { StatusTone } from '@/lib/status';
+import { cn } from '@/lib/utils';
 import { xsrfToken } from '@/lib/xsrf';
 import AllocationPanel from '@/pages/admin/orders/allocation-panel';
 import type { AllocationLine } from '@/pages/admin/orders/allocation-panel';
@@ -226,9 +227,10 @@ export default function OrderQuickView({ orderId, onClose }: Props) {
                 className="w-full gap-0 sm:max-w-2xl"
                 data-test="order-quick-view"
             >
-                <SheetHeader className="border-b">
+                {/* On a phone the title keeps clear of the close button and a long reference wraps. */}
+                <SheetHeader className="border-b max-sm:pe-14">
                     <SheetTitle className="flex flex-wrap items-center gap-2">
-                        <span className="font-mono">
+                        <span className="min-w-0 font-mono wrap-anywhere">
                             {data
                                 ? t('orders.admin.quick_view.title', {
                                       reference: data.order.reference,
@@ -294,14 +296,21 @@ export default function OrderQuickView({ orderId, onClose }: Props) {
 function Section({
     title,
     actions,
+    className,
     children,
 }: {
     title: string;
     actions?: ReactNode;
+    className?: string;
     children: ReactNode;
 }) {
     return (
-        <section className="bg-card space-y-3 rounded-xl border p-4 shadow-xs">
+        <section
+            className={cn(
+                'bg-card space-y-3 rounded-xl border p-4 shadow-xs',
+                className,
+            )}
+        >
             <div className="flex min-h-8 items-center justify-between gap-2">
                 <h3 className="text-sm font-semibold">{title}</h3>
                 {actions}
@@ -350,11 +359,12 @@ function PrintLabel({ orderId }: { orderId: string }) {
     };
 
     return (
-        <div className="flex flex-col gap-1">
+        <div className="flex flex-col gap-1 max-sm:order-last max-sm:col-span-2">
             <div className="flex items-center gap-1">
                 <Button
                     size="sm"
                     variant="outline"
+                    className="max-sm:flex-1"
                     onClick={() => void click()}
                     disabled={preparing}
                     data-test="quick-view-print-label"
@@ -463,8 +473,13 @@ function Body({ data }: { data: OrderQuickViewData }) {
                 )}
             </dl>
 
+            {/*
+                On a phone: the invoice and the full order side by side, the
+                label with its size under them across the drawer — two even
+                rows rather than three ragged ones.
+            */}
             <div
-                className="flex flex-wrap items-center gap-2"
+                className="flex flex-wrap items-center gap-2 max-sm:grid max-sm:grid-cols-2"
                 data-test="quick-view-actions"
             >
                 <Button asChild size="sm" variant="outline">
@@ -487,7 +502,12 @@ function Body({ data }: { data: OrderQuickViewData }) {
                 {data.can.print_labels !== false && (
                     <PrintLabel orderId={order.id} />
                 )}
-                <Button asChild size="sm" variant="ghost" className="ms-auto">
+                <Button
+                    asChild
+                    size="sm"
+                    variant="ghost"
+                    className="ms-auto max-sm:ms-0"
+                >
                     <Link href={data.urls.show}>
                         <ExternalLink className="size-4" aria-hidden="true" />
                         {t('orders.admin.quick_view.open_page')}
@@ -519,7 +539,12 @@ function Body({ data }: { data: OrderQuickViewData }) {
             )}
 
             {steps && (
-                <Section title={t('orders.admin.quick_view.status')}>
+                // The steps are a card of their own: on a phone they are not
+                // boxed in a second one, which would leave them too narrow.
+                <Section
+                    title={t('orders.admin.quick_view.status')}
+                    className="max-sm:rounded-none max-sm:border-0 max-sm:bg-transparent max-sm:p-0 max-sm:shadow-none"
+                >
                     {/* No orderId and no label button: both print from the actions at the top. */}
                     <StoreOrderStepsPanel
                         steps={steps}

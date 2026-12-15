@@ -47,7 +47,7 @@ export default function RolesIndex({ roles, can }: Props) {
                     title={t('access.roles.title')}
                     description={t('access.roles.intro')}
                     actions={
-                        <div className="flex flex-wrap items-center gap-2">
+                        <>
                             <Button variant="outline" asChild>
                                 <Link href={permissionsIndex()}>
                                     {t('access.roles.manage_permissions')}
@@ -64,18 +64,18 @@ export default function RolesIndex({ roles, can }: Props) {
                                     </Link>
                                 </Button>
                             )}
-                        </div>
+                        </>
                     }
                 />
 
-                <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+                <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
                     {roles.map((role) => (
                         <Link
                             key={role.key}
                             href={roleShow(role.key)}
                             className="border-border hover:bg-accent/50 focus-visible:ring-ring flex flex-col gap-3 rounded-xl border p-4 transition-colors focus-visible:ring-2 focus-visible:outline-none"
                         >
-                            <div className="flex items-start justify-between gap-2">
+                            <div className="flex items-start justify-between gap-2 max-sm:flex-wrap">
                                 <span className="text-sm font-medium">
                                     {role.label}
                                 </span>

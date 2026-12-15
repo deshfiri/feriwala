@@ -61,6 +61,7 @@ export default function WebsitePricing({
         {
             key: 'scope',
             header: t('website.pricing.columns.scope'),
+            card: 'title',
             cell: (row) => (
                 <div className="min-w-0 space-y-1">
                     <div className="truncate text-sm">
@@ -104,6 +105,7 @@ export default function WebsitePricing({
         {
             key: 'pricing',
             header: t('website.pricing.columns.pricing'),
+            card: 'badge',
             cell: (row) => (
                 <div className="space-y-1">
                     <StatusPill
@@ -148,6 +150,7 @@ export default function WebsitePricing({
         {
             key: 'actions',
             header: t('website.pricing.columns.actions'),
+            card: 'actions',
             cell: (row) =>
                 row.effective_to ? null : (
                     <Form
@@ -319,7 +322,11 @@ export default function WebsitePricing({
                                     </div>
                                 </fieldset>
 
-                                <Button type="submit" disabled={processing}>
+                                <Button
+                                    type="submit"
+                                    disabled={processing}
+                                    className="w-full sm:w-auto"
+                                >
                                     {processing && <Spinner />}
                                     {t('website.pricing.open_rule')}
                                 </Button>
@@ -335,27 +342,9 @@ export default function WebsitePricing({
                     caption={t('website.pricing.title')}
                     searchable={false}
                     onlyReload={['rules']}
-                    renderCard={(row) => (
-                        <div className="space-y-2">
-                            <div className="text-sm font-medium">
-                                {row.product
-                                    ? row.product.name
-                                    : t('website.pricing.every_product')}
-                            </div>
-                            <StatusPill
-                                tone={
-                                    row.allows_user_pricing
-                                        ? 'success'
-                                        : 'warning'
-                                }
-                                label={
-                                    row.allows_user_pricing
-                                        ? t('website.pricing.partner_prices')
-                                        : t('website.pricing.fixed')
-                                }
-                            />
-                        </div>
-                    )}
+                    // On a phone each rule is the list's own card, built from
+                    // the columns above: its bounds, its window and the way
+                    // to close it, as the table shows them.
                     emptyState={
                         <EmptyState
                             icon={Scale}

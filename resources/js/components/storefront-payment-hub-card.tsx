@@ -129,7 +129,12 @@ export default function StorefrontPaymentHubCard({
 
                         <InputError message={errors.payment_hub} />
 
-                        <Button type="submit" size="sm" disabled={processing}>
+                        <Button
+                            type="submit"
+                            size="sm"
+                            disabled={processing}
+                            className="w-full sm:w-auto"
+                        >
                             {processing && <Spinner />}
                             {t('payment_hub.save')}
                         </Button>

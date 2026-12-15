@@ -1,4 +1,4 @@
-import { Head, Link, router } from '@inertiajs/react';
+import { Head, router } from '@inertiajs/react';
 import { Eye, PenLine, Plus, Send, X } from 'lucide-react';
 import { useMemo, useState } from 'react';
 import ContentLibraryController from '@/actions/App/Http/Controllers/Admin/ContentLibraryController';
@@ -222,13 +222,10 @@ export default function ContentLibraryForm({ item, limits, can }: Props) {
                             : t('content_library.release_title')
                     }
                     description={t('content_library.form_description')}
-                    actions={
-                        <Button variant="ghost" size="sm" asChild>
-                            <Link href={index()}>
-                                {t('content_library.back')}
-                            </Link>
-                        </Button>
-                    }
+                    back={{
+                        href: index(),
+                        label: t('content_library.back'),
+                    }}
                 />
 
                 <SectionCard title={t('content_library.sections.content')}>
@@ -365,7 +362,7 @@ export default function ContentLibraryForm({ item, limits, can }: Props) {
                     )}
                 </SectionCard>
 
-                <div className="flex flex-wrap items-center justify-end gap-3">
+                <div className="flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-center sm:justify-end">
                     <p className="text-muted-foreground text-xs">
                         {t('content_library.publish_note', {
                             count: products.length,
@@ -373,6 +370,7 @@ export default function ContentLibraryForm({ item, limits, can }: Props) {
                     </p>
                     <Button
                         type="button"
+                        className="w-full sm:w-auto"
                         disabled={!canSave || !ready || processing}
                         onClick={submit}
                     >

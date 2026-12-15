@@ -27,7 +27,7 @@ export default function ZoneMoveBar({
     const [zone, setZone] = useState('');
 
     return (
-        <div className="bg-surface-subtle flex flex-wrap items-center gap-2 border-y px-5 py-2.5 text-sm">
+        <div className="bg-surface-subtle flex flex-wrap items-center gap-2 border-y px-4 py-2.5 text-sm sm:px-5">
             <span className="font-medium">{label}</span>
             {children}
             <div className="ms-auto flex flex-wrap items-center gap-2">
