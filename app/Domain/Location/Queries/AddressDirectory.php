@@ -106,6 +106,61 @@ class AddressDirectory
             ->first();
     }
 
+    /**
+     * The active district and area an address names in words, for one saved
+     * before areas were chosen from the list. Only a whole name counts, or one
+     * of a place's other names ("Mirpur 11" is listed as "Mirpur - 11" too):
+     * a near match would open the editor on somewhere the parcel is not going.
+     * The area is null when only the district is known.
+     *
+     * @param  list<string>  $districts  the names to try, the likeliest first
+     * @param  list<string>  $areas
+     * @return array{0: AddressDistrict, 1: AddressArea|null}|null
+     */
+    public function named(array $districts, array $areas): ?array
+    {
+        $district = $this->firstNamed($districts, AddressDistrict::query()
+            ->where('is_active', true)
+            ->whereHas('district', fn ($district) => $district->where('is_active', true))
+            ->with('district')
+            ->get());
+
+        if ($district === null) {
+            return null;
+        }
+
+        return [$district, $areas === [] ? null : $this->firstNamed($areas, $this->activeAreas($district))];
+    }
+
+    /**
+     * @template TPlace of AddressDistrict|AddressArea
+     *
+     * @param  list<string>  $names
+     * @param  Collection<int, TPlace>  $places
+     * @return TPlace|null
+     */
+    protected function firstNamed(array $names, Collection $places): AddressDistrict|AddressArea|null
+    {
+        // Letters and digits only, so "Mirpur-10" and "mirpur 10" are one name.
+        $plain = fn (?string $name): string => (string) preg_replace('/[^\p{L}\p{M}\p{N}]+/u', '', mb_strtolower((string) $name));
+
+        foreach ($names as $name) {
+            $wanted = $plain($name);
+
+            $found = $wanted === '' ? null : $places->first(fn (AddressDistrict|AddressArea $place): bool => in_array(
+                $wanted,
+                array_map($plain, [$place->name_en, $place->name_bn, ...$place->aliases]),
+                true,
+            ));
+
+            if ($found !== null) {
+                return $found;
+            }
+        }
+
+        return null;
+    }
+
     /** The zone an area is in: its own, else its district's. */
     public function zoneOf(AddressArea $area): DeliveryArea
     {

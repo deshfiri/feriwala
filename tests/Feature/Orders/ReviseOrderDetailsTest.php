@@ -300,4 +300,84 @@ describe('the address in the shop\'s format', function () {
                 ->where('revision.places.shipping_address.district.source_id', $this->geo['dhaka']->source_id)
                 ->where('revision.dialling_codes.0.value', 'BD'));
     });
+
+    /*
+     * A wholesale order's addresses name the place in words ("Mirpur 10,
+     * Dhaka") and carry no area id, so the editor opened with District and
+     * Area empty.
+     */
+    it('opens on the district and area a wholesale order only names', function (array $names, ?string $area) {
+        AddressArea::query()->create(['area_key' => 'area:26:mirpur-10', 'district_id' => $this->geo['dhaka']->id, 'name_en' => 'Mirpur 10', 'name_bn' => 'মিরপুর ১০', 'aliases' => ['Mirpur - 10 No'], 'zone' => 'inside_dhaka']);
+
+        $address = ['contact_name' => 'Amir Osman', 'contact_mobile' => '01712345678', 'line_1' => 'Road 1', ...$names];
+        $order = Order::factory()->create(['shipping_address' => $address, 'billing_address' => $address]);
+
+        $this->actingAs(reviseDetailsSuperAdmin())
+            ->get(route('admin.orders.show', $order->public_id))
+            ->assertOk()
+            ->assertInertia(function (Assert $page) use ($area) {
+                foreach (['shipping_address', 'billing_address'] as $section) {
+                    $page->where("revision.places.{$section}.district.source_id", $this->geo['dhaka']->source_id);
+                    $area === null
+                        ? $page->where("revision.places.{$section}.area", null)
+                        : $page->where("revision.places.{$section}.area.id", $area);
+                }
+            });
+    })->with([
+        'the area and the district' => [['area' => 'Mirpur 10', 'city' => 'Dhaka', 'district' => 'Dhaka'], 'area:26:mirpur-10'],
+        'the area as the city' => [['area' => null, 'city' => 'Savar', 'district' => 'Dhaka'], 'area:26:savar'],
+        'typed another way' => [['area' => ' mirpur-10 ', 'city' => 'DHAKA', 'district' => null], 'area:26:mirpur-10'],
+        'another of its names' => [['area' => 'Mirpur 10 No.', 'city' => 'Dhaka', 'district' => 'Dhaka'], 'area:26:mirpur-10'],
+        'in Bangla' => [['area' => 'মিরপুর ১০', 'city' => 'ঢাকা', 'district' => 'ঢাকা'], 'area:26:mirpur-10'],
+        // Near is not the same place: only the district is filled in.
+        'an area not on the list' => [['area' => 'Mirpur', 'city' => 'Dhaka', 'district' => 'Dhaka'], null],
+    ]);
+
+    it('leaves the place empty when the names are not on the list, or are switched off', function () {
+        AddressArea::query()->create(['area_key' => 'area:26:old-town', 'district_id' => $this->geo['dhaka']->id, 'name_en' => 'Old Town', 'zone' => 'inside_dhaka', 'is_active' => false]);
+
+        $order = Order::factory()->create([
+            'shipping_address' => ['contact_name' => 'Amir', 'contact_mobile' => '01712345678', 'line_1' => 'Road 1', 'city' => 'Springfield', 'district' => ' '],
+            'billing_address' => ['contact_name' => 'Amir', 'contact_mobile' => '01712345678', 'line_1' => 'Road 1', 'area' => 'Old Town', 'district' => 'Dhaka'],
+        ]);
+
+        $this->actingAs(reviseDetailsSuperAdmin())
+            ->get(route('admin.orders.show', $order->public_id))
+            ->assertInertia(fn (Assert $page) => $page
+                ->where('revision.places.shipping_address', null)
+                ->where('revision.places.billing_address.district.source_id', $this->geo['dhaka']->source_id)
+                ->where('revision.places.billing_address.area', null));
+    });
+
+    it('never changes a place that was only looked up, until somebody picks one', function () {
+        $order = Order::factory()->create(['shipping_address' => ['contact_name' => 'Amir', 'contact_mobile' => '01712345678', 'line_1' => 'Road 1', 'city' => 'Savar', 'district' => 'Dhaka']]);
+
+        $this->actingAs(reviseDetailsSuperAdmin())
+            ->post(route('admin.orders.revisions.details', $order->public_id), reviseDetailsPayload($order, [
+                'customer' => $order->customer,
+                'shipping_address' => ['line_1' => 'Road 2'],
+            ]))
+            ->assertSessionHasNoErrors();
+
+        expect($order->refresh()->shipping_address)
+            ->toMatchArray(['line_1' => 'Road 2', 'city' => 'Savar', 'district' => 'Dhaka'])
+            ->not->toHaveKey('area_id');
+    });
+});
+
+it('saves a wholesale customer\'s corrected name where the order keeps it', function () {
+    $order = Order::factory()->create();
+
+    expect($order->customer)->toHaveKey('contact_name')->not->toHaveKey('name');
+
+    $this->actingAs(reviseDetailsSuperAdmin())
+        ->post(route('admin.orders.revisions.details', $order->public_id), reviseDetailsPayload($order, [
+            'customer' => ['contact_name' => 'Amir Osman'],
+            'shipping_address' => $order->shipping_address,
+        ]))
+        ->assertSessionHasNoErrors();
+
+    expect($order->refresh()->customer)
+        ->toHaveKey('contact_name', 'Amir Osman')
+        ->not->toHaveKey('name');
 });
