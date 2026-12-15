@@ -44,7 +44,7 @@ describe('signing in', function () {
             'two_factor_confirmed_at' => null,
         ])->save();
 
-        $this->post(route('login.store'), [
+        $this->post(route('admin.login.store'), [
             'email' => $staff->email,
             'password' => 'password',
         ])->assertRedirect(route('admin.dashboard', absolute: false));
@@ -211,7 +211,7 @@ describe('the eight cases that must stay covered', function () {
 
         $this->actingAs($staff)
             ->get(route('admin.kyc.index'))
-            ->assertRedirect(route('login'));
+            ->assertRedirect(route('admin.login'));
 
         $this->assertGuest();
     });

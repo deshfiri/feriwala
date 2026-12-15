@@ -15,10 +15,10 @@ class PasskeyLoginResponse implements PasskeyLoginResponseContract
 
     public function toResponse($request): Response
     {
-        $redirect = $this->home->urlFor($request->user('web'));
+        $redirect = redirect()->to($this->home->afterSignIn($request));
 
         return $request->wantsJson()
-            ? new JsonResponse(['redirect' => redirect()->intended($redirect)->getTargetUrl()], 200)
-            : redirect()->intended($redirect);
+            ? new JsonResponse(['redirect' => $redirect->getTargetUrl()], 200)
+            : $redirect;
     }
 }

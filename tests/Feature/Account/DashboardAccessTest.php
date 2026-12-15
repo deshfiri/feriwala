@@ -59,6 +59,53 @@ describe('a partner', function () {
         expect(session()->has('impersonation.admin_id'))->toBeFalse();
     });
 
+    it('leaves the owner\'s sign-in settings closed to the administrator', function () {
+        // The administrator confirmed a password a moment ago, but their own.
+        // Taking it for the owner's would let them add a passkey of theirs to
+        // the owner's account and come back with it whenever they liked.
+        $account = testBusinessAccount();
+
+        $this->actingAs($this->superAdmin)
+            ->withSession(['auth.password_confirmed_at' => time()])
+            ->get(DashboardAccessController::partnerLink($account, $this->superAdmin))
+            ->assertRedirect(route('dashboard'));
+
+        $this->get(route('security.edit'))->assertRedirect(route('password.confirm'));
+        $this->getJson(route('passkey.registration-options'))->assertStatus(423);
+        $this->post(route('two-factor.enable'))->assertRedirect(route('password.confirm'));
+    });
+
+    it('does not let the administrator move the owner\'s email address from there', function () {
+        $account = testBusinessAccount();
+        $email = $account->owner->email;
+
+        $this->actingAs($this->superAdmin)->get(DashboardAccessController::partnerLink($account, $this->superAdmin));
+
+        $this->patch(route('profile.update'), ['name' => 'Rahim Uddin', 'email' => 'mine@example.com'])->assertSessionHasErrors('email');
+        expect($account->owner->refresh()->email)->toBe($email);
+
+        // The rest of the profile is still theirs to help with.
+        $this->patch(route('profile.update'), ['name' => 'Rahim Uddin', 'email' => $email])->assertSessionHasNoErrors();
+        expect($account->owner->refresh()->name)->toBe('Rahim Uddin');
+    });
+
+    it('gives the administrator no confirmed password on the way back', function () {
+        // Nor the other way round: whatever was confirmed during the visit does
+        // not open the administrator's own sensitive actions.
+        $account = testBusinessAccount();
+
+        $this->actingAs($account->owner)
+            ->withSession([
+                'impersonation.admin_id' => $this->superAdmin->id,
+                'impersonation.account' => $account->public_id,
+                'auth.password_confirmed_at' => time(),
+            ])
+            ->post(route('impersonation.stop'));
+
+        $this->assertAuthenticatedAs($this->superAdmin);
+        expect(session()->has('auth.password_confirmed_at'))->toBeFalse();
+    });
+
     it('cannot be ended by someone who is not in a visit', function () {
         $account = testBusinessAccount();
 

@@ -55,6 +55,12 @@ class ProfileController extends Controller
         $request->user('web')->fill($request->validated());
 
         if ($request->user('web')->isDirty('email')) {
+            // Staff on a visit correct it from the admin panel, with a reason on
+            // record. Here it would quietly move the owner's reset links too.
+            if ($request->session()->has('impersonation.admin_id')) {
+                throw ValidationException::withMessages(['email' => __('common.settings.profile.email_during_visit')]);
+            }
+
             $request->user('web')->email_verified_at = null;
         }
 

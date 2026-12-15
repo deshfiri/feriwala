@@ -18,7 +18,7 @@ beforeEach(function () {
 });
 
 it('redirects a guest to the login page', function () {
-    $this->get(route('admin.permissions.index'))->assertRedirect(route('login'));
+    $this->get(route('admin.permissions.index'))->assertRedirect(route('admin.login'));
 });
 
 it('is closed to staff without access.view', function () {

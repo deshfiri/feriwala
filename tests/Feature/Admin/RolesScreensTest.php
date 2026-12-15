@@ -15,8 +15,8 @@ beforeEach(function () {
 });
 
 it('redirects a guest to the login page', function () {
-    $this->get(route('admin.roles.index'))->assertRedirect(route('login'));
-    $this->get(route('admin.roles.show', 'sms_manager'))->assertRedirect(route('login'));
+    $this->get(route('admin.roles.index'))->assertRedirect(route('admin.login'));
+    $this->get(route('admin.roles.show', 'sms_manager'))->assertRedirect(route('admin.login'));
 });
 
 it('is closed to staff without access.view', function () {

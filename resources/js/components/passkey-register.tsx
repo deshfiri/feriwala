@@ -5,12 +5,16 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { useTranslation } from '@/hooks/use-translation';
+import { passkeyErrorMessage } from '@/lib/passkey-error';
+
+export type PasskeyRegistrationRoutes = { options: string; submit: string };
 
 type Props = {
     onSuccess: () => void;
+    routes?: PasskeyRegistrationRoutes;
 };
 
-export default function PasskeyRegistration({ onSuccess }: Props) {
+export default function PasskeyRegistration({ onSuccess, routes }: Props) {
     const { t } = useTranslation();
     const [name, setName] = useState(() => {
         const ua = navigator.userAgent;
@@ -35,13 +39,16 @@ export default function PasskeyRegistration({ onSuccess }: Props) {
     });
 
     const [showForm, setShowForm] = useState(false);
-    const { register, isLoading, error, isSupported } = usePasskeyRegister({
-        onSuccess: () => {
-            setName('');
-            setShowForm(false);
-            onSuccess();
-        },
-    });
+    const { register, isLoading, errorInstance, isSupported } =
+        usePasskeyRegister({
+            routes,
+            onSuccess: () => {
+                setName('');
+                setShowForm(false);
+                onSuccess();
+            },
+        });
+    const error = passkeyErrorMessage(errorInstance, t);
 
     const handleSubmit = async (e: React.FormEvent) => {
         e.preventDefault();

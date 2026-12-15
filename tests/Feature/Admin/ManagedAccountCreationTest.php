@@ -476,7 +476,7 @@ describe('a Supplier account', function () {
     it('keeps a Supplier session off the create screen', function () {
         supplierTestSignIn(Supplier::factory()->create());
 
-        $this->get(route('admin.suppliers.create'))->assertRedirect(route('login'));
+        $this->get(route('admin.suppliers.create'))->assertRedirect(route('admin.login'));
     });
 
     it('shows the create screen to Supplier managers', function () {
