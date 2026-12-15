@@ -18,6 +18,7 @@ use Illuminate\Database\QueryException;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
+use Inertia\Support\SessionKey;
 use Inertia\Testing\AssertableInertia as Assert;
 
 require_once __DIR__.'/../Courier/ShipmentLabelFixtures.php';
@@ -113,6 +114,50 @@ describe('bulk status update', function () {
             ->and($packing->refresh()->status)->toBe(OrderStatus::Packing)
             ->and($new->statusHistory()->latest('id')->first()->reason)->toBe('Called each customer.')
             ->and(AuditLog::query()->where('action', 'order.bulk_step')->value('after'))->toMatchArray(['step' => 'confirm', 'changed' => 1]);
+    });
+
+    it('says it in one notification: where they went, and each order left behind with the reason', function () {
+        $new = adminOrderBulkShopOrder(OrderStatus::New);
+        $already = adminOrderBulkShopOrder(OrderStatus::Confirmed);
+        $packing = adminOrderBulkShopOrder(OrderStatus::Packing);
+
+        $confirm = fn (array $orders) => $this->actingAs($this->manager)
+            ->post(route('admin.orders.bulk.steps'), ['orders' => array_map(fn (Order $order) => $order->public_id, $orders), 'step' => 'confirm']);
+
+        $confirm([$new, $already, $packing])
+            ->assertInertiaFlash('toast.type', 'warning')
+            ->assertInertiaFlash('toast.message', '1 order moved to Confirmed, 1 already there, 1 not moved');
+
+        $told = session(SessionKey::FLASH_DATA);
+
+        expect($told['toast']['details'])->toBe([$packing->reference.' — '.$told['bulk_result']['refused'][0]['reason']]);
+
+        // Nothing refused: only what happened, and no list.
+        $confirm([adminOrderBulkShopOrder(OrderStatus::New), adminOrderBulkShopOrder(OrderStatus::New)])
+            ->assertInertiaFlash('toast.type', 'success')
+            ->assertInertiaFlash('toast.message', '2 orders moved to Confirmed')
+            ->assertInertiaFlash('toast.details', []);
+
+        // Nothing to do is not a success, and nothing moved is an error.
+        $confirm([$already])
+            ->assertInertiaFlash('toast.type', 'info')
+            ->assertInertiaFlash('toast.message', 'No orders moved, 1 already there');
+        $confirm([$packing])
+            ->assertInertiaFlash('toast.type', 'error')
+            ->assertInertiaFlash('toast.message', '1 order not moved');
+    });
+
+    it('names the stage every order went to, or the next step when they differ', function () {
+        $new = adminOrderBulkShopOrder(OrderStatus::New);
+        $confirmed = adminOrderBulkShopOrder(OrderStatus::New);
+
+        $this->actingAs($this->manager)
+            ->post(route('admin.orders.bulk.steps'), ['steps' => [$new->public_id => 'confirm']])
+            ->assertInertiaFlash('toast.message', '1 order moved to Confirmed');
+
+        $this->actingAs($this->manager)
+            ->post(route('admin.orders.bulk.steps'), ['steps' => [$confirmed->public_id => 'confirm', $new->public_id => 'mark_packed']])
+            ->assertInertiaFlash('toast.message', '1 order moved to the next step, 1 not moved');
     });
 
     it('moves nothing twice when the same request is sent again', function () {

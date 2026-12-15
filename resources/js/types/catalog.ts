@@ -188,18 +188,6 @@ export type ProductBulkOptions = {
     assign: boolean;
 };
 
-/** What one bulk request did, product by product. */
-export type ProductBulkResult = {
-    changed: number;
-    unchanged: number;
-    refused: {
-        id: string;
-        name: string | null;
-        sku: string | null;
-        reason: string;
-    }[];
-};
-
 export type ProductDetail = {
     id: string;
     name: string;

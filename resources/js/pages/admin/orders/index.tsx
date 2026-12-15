@@ -2,7 +2,6 @@ import { Head, Link, router, usePage } from '@inertiajs/react';
 import { ClipboardList, Eye, SlidersHorizontal, TimerOff } from 'lucide-react';
 import { Fragment, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
-import AlertError from '@/components/alert-error';
 import DataTable from '@/components/data-table/data-table';
 import { useCardMode } from '@/components/data-table/use-card-mode';
 import NativeSelect from '@/components/forms/native-select';
@@ -22,7 +21,6 @@ import type { Money } from '@/lib/money';
 import type { StatusTone } from '@/lib/status';
 import { cn } from '@/lib/utils';
 import OrderBulkActions from '@/pages/admin/orders/order-bulk-actions';
-import type { BulkResult } from '@/pages/admin/orders/order-bulk-actions';
 import type { BulkDeliveryOptions } from '@/pages/admin/orders/bulk-delivery-outcome-dialog';
 import OrderQuickView from '@/pages/admin/orders/order-quick-view';
 import {
@@ -199,7 +197,6 @@ export default function AdminOrders({
     const [selected, setSelected] = useState<Set<string | number>>(
         () => new Set(),
     );
-    const [result, setResult] = useState<BulkResult | null>(null);
     // A new page of orders is a new selection: nothing stays ticked unseen.
     const [selectedOn, setSelectedOn] = useState(orders);
 
@@ -817,13 +814,6 @@ export default function AdminOrders({
 
                 {cards !== true && advancedPanel}
 
-                {result && (
-                    <BulkResultPanel
-                        result={result}
-                        onDismiss={() => setResult(null)}
-                    />
-                )}
-
                 <DataTable
                     columns={columns}
                     paginator={orders}
@@ -859,22 +849,7 @@ export default function AdminOrders({
                                     total: row.total,
                                 }))}
                             onClear={() => setSelected(new Set())}
-                            onDone={(done) => {
-                                // A label job that printed everything needs no report.
-                                setResult(
-                                    done.kind === 'labels' &&
-                                        done.refused.length === 0
-                                        ? null
-                                        : done,
-                                );
-
-                                if (
-                                    done.kind === 'steps' ||
-                                    done.kind === 'delivery'
-                                ) {
-                                    setSelected(new Set());
-                                }
-                            }}
+                            onDone={() => setSelected(new Set())}
                         />
                     )}
                     filters={
@@ -1081,59 +1056,3 @@ AdminOrders.layout = {
         },
     ],
 };
-
-/**
- * What the last bulk action did: how many moved, and each order it could not
- * move with the reason — so nothing is refused silently.
- */
-function BulkResultPanel({
-    result,
-    onDismiss,
-}: {
-    result: BulkResult;
-    onDismiss: () => void;
-}) {
-    const { t } = useTranslation();
-
-    return (
-        <div className="space-y-2" data-test="bulk-result">
-            {result.refused.length > 0 && (
-                <AlertError
-                    title={t(
-                        result.kind === 'labels'
-                            ? 'orders.admin.bulk.labels_refused_title'
-                            : result.kind === 'booking'
-                              ? 'orders.admin.bulk.book_refused_title'
-                              : 'orders.admin.bulk.result_title',
-                    )}
-                    errors={result.refused.map((refusal) =>
-                        refusal.reference
-                            ? `${refusal.reference} — ${refusal.reason}`
-                            : refusal.reason,
-                    )}
-                />
-            )}
-            {result.kind === 'booking' && (
-                <p className="text-sm" role="status">
-                    {t('orders.admin.bulk.book_counts', {
-                        booked: String(result.changed),
-                        unchanged: String(result.unchanged),
-                        failed: String(result.refused.length),
-                    })}
-                </p>
-            )}
-            {(result.kind === 'steps' || result.kind === 'delivery') && (
-                <p className="text-sm" role="status">
-                    {t('orders.scan.counts', {
-                        moved: String(result.changed),
-                        unchanged: String(result.unchanged),
-                        failed: String(result.refused.length),
-                    })}
-                </p>
-            )}
-            <Button variant="ghost" size="sm" onClick={onDismiss}>
-                {t('orders.admin.bulk.dismiss')}
-            </Button>
-        </div>
-    );
-}

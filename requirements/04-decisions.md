@@ -2772,6 +2772,8 @@ one party bears the charges for every selected order: Partner, Banij, customer o
 split, a reduced COD, a partial delivery or a delivery charge the customer paid is still recorded
 on the order itself.
 
+**Amended 2026-12-16: the result is one notification** (Project Owner: "its not looking good when we are changing bulk product order status show this as a notification"). A bulk change to orders, products or vendor payables ends with one pop-up that says only what happened, such as "11 orders moved to Packed"; a count of nothing is left out. What was refused is listed under it, one line for each reason with the first few orders named. Nothing about it stays on the page.
+
 ## D61 — Admin sidebar organisation (2026-12-11)
 
 The admin sidebar is grouped by who the work is for:
