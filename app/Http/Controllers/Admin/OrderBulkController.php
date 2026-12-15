@@ -84,9 +84,9 @@ class OrderBulkController extends Controller
         // Named by its stage, as the button was; mixed steps have no one name.
         $stages = array_values(array_unique(array_map(fn (OrderStepAction $step) => $step->stage()->label(), $steps)));
 
-        return $this->told('orders.admin.bulk.moved', $result, [
-            'step' => count($stages) === 1 ? $stages[0] : __('orders.admin.bulk.the_next_step'),
-        ]);
+        return count($stages) === 1
+            ? $this->told('orders.admin.bulk.moved', $result, ['step' => $stages[0]])
+            : $this->told('orders.admin.bulk.moved_on', $result);
     }
 
     /**
@@ -132,7 +132,15 @@ class OrderBulkController extends Controller
             array_filter((array) ($validated['amounts'] ?? []), fn ($amount) => is_string($amount) && $amount !== ''),
         );
 
-        return $this->told('delivery_outcome.bulk.recorded', $result, ['outcome' => $outcome->label()]);
+        // Told as the status the orders got (D55): who kept nothing is a failed
+        // delivery, and who kept everything but paid less a delivered one.
+        $recorded = match (true) {
+            $outcome !== DeliveryOutcome::PartiallyDelivered => $outcome,
+            ($validated['partial_kind'] ?? null) === 'all' => DeliveryOutcome::Delivered,
+            default => DeliveryOutcome::FailedDelivery,
+        };
+
+        return $this->told('delivery_outcome.bulk.recorded', $result, ['outcome' => $recorded->label()]);
     }
 
     /**

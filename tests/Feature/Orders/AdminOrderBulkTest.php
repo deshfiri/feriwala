@@ -157,7 +157,7 @@ describe('bulk status update', function () {
 
         $this->actingAs($this->manager)
             ->post(route('admin.orders.bulk.steps'), ['steps' => [$confirmed->public_id => 'confirm', $new->public_id => 'mark_packed']])
-            ->assertInertiaFlash('toast.message', '1 order moved to the next step, 1 not moved');
+            ->assertInertiaFlash('toast.message', '1 order moved to its next step, 1 not moved');
     });
 
     it('moves nothing twice when the same request is sent again', function () {

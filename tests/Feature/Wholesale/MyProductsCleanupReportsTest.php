@@ -298,7 +298,7 @@ describe('keeping a never-shipped purchase from before the choice as stored', fu
             ->and(AuditLog::query()->where('action', 'orders.legacy_purchase_kept_stored')->count())->toBe(1);
 
         $this->artisan('partner-stock:keep-as-stored', ['order' => $order->reference, '--apply' => true])
-            ->expectsOutputToContain('was already Stored. Nothing was changed.')
+            ->expectsOutputToContain('was already Warehoused. Nothing was changed.')
             ->assertSuccessful();
 
         expect($central->refresh()->sold)->toBe($centralBefore['sold'] + 3)

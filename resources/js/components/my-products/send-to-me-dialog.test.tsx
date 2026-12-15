@@ -229,6 +229,31 @@ describe('Send to me', () => {
         expect(post.mock.calls[0][1]).toMatchObject({ payment_method: 'eps' });
     });
 
+    it('offers no way out of the window while the order is being placed', async () => {
+        answers.push(quote('80.00', wallet('20.00', false), null));
+        open();
+        await settle();
+
+        expect(
+            screen.getByText('wholesale.checkout.address.manage'),
+        ).toBeInTheDocument();
+        expect(byTest('send-top-up')).toBeInTheDocument();
+
+        // Another page opened now would drop the answer, not the order: the
+        // Partner would be told nothing, and might pay for it twice.
+        post.mockImplementation(
+            (_url: string, _data: unknown, options: { onStart: () => void }) =>
+                options.onStart(),
+        );
+        fireEvent.click(byTest('send-to-me-pay'));
+
+        expect(
+            screen.queryByText('wholesale.checkout.address.manage'),
+        ).toBeNull();
+        expect(byTest('send-top-up')).not.toBeInTheDocument();
+        expect(byTest('send-to-me-pay')).toBeDisabled();
+    });
+
     it('moves to a way that can pay when the wallet cannot, and offers a top-up', async () => {
         answers.push(quote('80.00', wallet('20.00', false), null));
         open();

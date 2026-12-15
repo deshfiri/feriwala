@@ -1149,7 +1149,9 @@ describe('a partial delivery for many orders at once (D55, amended 2026-12-14)',
                 'responsibility' => 'partner',
             ])
             ->assertSessionHasNoErrors()
-            ->assertInertiaFlash('bulk_result.changed', 1);
+            ->assertInertiaFlash('bulk_result.changed', 1)
+            // Said as the status it got, which is not "Partially delivered".
+            ->assertInertiaFlash('toast.message', '1 order updated to '.DeliveryOutcome::FailedDelivery->label());
 
         $outcome = OrderDeliveryOutcome::query()->where('order_id', $order->id)->sole();
 
@@ -1170,7 +1172,8 @@ describe('a partial delivery for many orders at once (D55, amended 2026-12-14)',
                 'responsibility' => 'banij',
                 'amounts' => [$order->public_id => '50.00'],
             ])
-            ->assertSessionHasNoErrors();
+            ->assertSessionHasNoErrors()
+            ->assertInertiaFlash('toast.message', '1 order updated to '.DeliveryOutcome::FailedDelivery->label());
 
         $outcome = OrderDeliveryOutcome::query()->where('order_id', $order->id)->sole();
 
@@ -1192,7 +1195,8 @@ describe('a partial delivery for many orders at once (D55, amended 2026-12-14)',
                 'remarks' => 'Customer had a dent and paid less.',
             ])
             ->assertSessionHasNoErrors()
-            ->assertInertiaFlash('bulk_result.changed', 1);
+            ->assertInertiaFlash('bulk_result.changed', 1)
+            ->assertInertiaFlash('toast.message', '1 order updated to '.DeliveryOutcome::Delivered->label());
 
         $outcome = OrderDeliveryOutcome::query()->where('order_id', $order->id)->sole();
 
