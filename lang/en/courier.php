@@ -10,7 +10,9 @@ return [
             'uncertain' => 'Booking outcome unknown',
         ],
         'refused' => [
-            'not_store_order' => 'Only Storefront Orders can be booked with a courier.',
+            'not_bookable_kind' => 'Only storefront and wholesale orders can be booked with a courier here.',
+            'stored_purchase' => 'This purchase is kept at Banij Warehouse as the business\'s own stock, so there is nothing to send.',
+            'wholesale_unpaid' => 'This wholesale order has not been paid for yet. Book the courier once its payment arrives.',
             'unsupported_currency' => 'Courier bookings are in Taka only.',
             'missing_recipient' => 'This order has no recipient name to send to the courier.',
             'bad_phone' => 'This order has no valid Bangladesh mobile number to send to the courier.',

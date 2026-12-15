@@ -193,11 +193,11 @@ class ShipmentLabelSnapshot
      */
     protected function recipient(Order $order): array
     {
-        $customer = $order->customer;
         $address = $order->shipping_address ?? [];
 
-        $name = $this->first([$customer['name'] ?? null, $customer['contact_name'] ?? null, $address['contact_name'] ?? null]);
-        $mobile = $this->first([$customer['mobile'] ?? null, $address['contact_mobile'] ?? null, $customer['phone'] ?? null]);
+        // The same person the courier was given.
+        $name = ParcelRecipient::name($order);
+        $mobile = ParcelRecipient::mobile($order);
         $line1 = $this->first([$address['line1'] ?? null, $address['line_1'] ?? null, $address['detailed_address'] ?? null]);
 
         if ($name === null || $mobile === null || $line1 === null) {
