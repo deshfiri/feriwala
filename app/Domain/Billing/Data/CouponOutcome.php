@@ -47,7 +47,7 @@ readonly class CouponOutcome
     }
 
     /**
-     * @return array<string, mixed>
+     * @return array{accepted: bool, code: string|null, name: string|null, discount: array{amount: string, currency: string, formatted: string}|null, reason: string|null}
      */
     public function toArray(): array
     {

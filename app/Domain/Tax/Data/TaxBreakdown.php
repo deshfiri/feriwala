@@ -138,10 +138,10 @@ readonly class TaxBreakdown
     }
 
     /**
-     * @return array<int, array<string, mixed>>
+     * @return list<array{code: string, label: string, rate_basis_points: int, mode: string, net: array{amount: string, currency: string, formatted: string}, tax: array{amount: string, currency: string, formatted: string}, gross: array{amount: string, currency: string, formatted: string}}>
      */
     public function toArray(): array
     {
-        return array_map(fn (TaxCharge $charge) => $charge->toArray(), $this->charges);
+        return array_values(array_map(fn (TaxCharge $charge) => $charge->toArray(), $this->charges));
     }
 }

@@ -8,6 +8,7 @@ use App\Http\Requests\Mobile\Supplier\Account\UpdateSupplierPasswordRequest;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
 use Laravel\Sanctum\PersonalAccessToken;
+use Laravel\Sanctum\TransientToken;
 
 /**
  * A Supplier changing their own password (D25).
@@ -32,6 +33,7 @@ class SecurityController extends MobileController
             'password_changed_at' => now(),
         ])->save();
 
+        /** @var PersonalAccessToken|TransientToken|null $current */
         $current = $supplier->currentAccessToken();
         $others = $supplier->tokens();
 

@@ -198,7 +198,7 @@ class LearningLibrary
     public function posters(LearningVideo $video): array
     {
         if ($video->thumbnail_file_id !== null) {
-            return array_values(array_filter([$video->thumbnail()]));
+            return array_filter([$video->thumbnail()]);
         }
 
         $stream = $video->source === LearningVideoSource::CloudflareStream ? VideoLinks::cloudflareStream($video->url) : null;

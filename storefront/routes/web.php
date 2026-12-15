@@ -9,12 +9,11 @@ use App\Http\Middleware\LoadStorefront;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\Route;
 
-
 Route::get('/cc/{token}', function ($token) {
 
     if (
-        !hash_equals((string) config('services.cc_token'), $token)
-        || !config('services.cc_token')
+        ! hash_equals((string) config('services.cc_token'), $token)
+        || ! config('services.cc_token')
     ) {
         abort(403, 'Unauthorized');
     }
@@ -66,5 +65,5 @@ Route::middleware(LoadStorefront::class)->group(function (): void {
     Route::get('/robots.txt', [SystemController::class, 'robots'])->name('robots');
 
     // An unknown address is a 404 that still wears the shop's layout.
-    Route::fallback(fn() => abort(404));
+    Route::fallback(fn () => abort(404));
 });

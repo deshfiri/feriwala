@@ -2,13 +2,14 @@
 
 namespace App\Http\Requests\Mobile\Wallet;
 
+use App\Domain\Wallet\Queries\WalletStatement;
 use Illuminate\Foundation\Http\FormRequest;
 
 class WalletStatementRequest extends FormRequest
 {
     /**
      * Unknown values are ignored rather than refused, exactly as the web
-     * statement treats them ({@see \App\Domain\Wallet\Queries\WalletStatement::acceptedFilters()}).
+     * statement treats them ({@see WalletStatement::acceptedFilters()}).
      *
      * @return array<string, array<int, string>>
      */

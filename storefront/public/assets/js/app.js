@@ -281,7 +281,7 @@
                 }
 
                 setPending(true);
-                freshFigures(
+                void freshFigures(
                     cartState,
                     cart.getAttribute('data-quantity-url'),
                     { _token: csrf(form), sku: sku, quantity: String(value) },
@@ -699,12 +699,12 @@
                 }
 
                 if (chosen && level < selects.length - 1) {
-                    load(chosen, selects[level + 1]);
+                    void load(chosen, selects[level + 1]);
                 }
             });
         });
 
-        load('', selects[0]).then(function () {
+        void load('', selects[0]).then(function () {
             if (selects[0].options.length > 1) {
                 areas.hidden = false;
             }
@@ -772,7 +772,7 @@
             ready = false;
             lock(true);
             setBusy(true);
-            freshFigures(
+            void freshFigures(
                 quoteState,
                 quoteForm.getAttribute('data-quote-url'),
                 { _token: csrf(quoteForm), area_id: areaField.value },

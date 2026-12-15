@@ -21,7 +21,7 @@ final class ServiceHandle
     /**
      * The first of `$candidates` (each with an `id`) whose handle this is.
      *
-     * @template T of object
+     * @template T of object{id: int|string}
      *
      * @param  iterable<T>  $candidates
      * @return T|null

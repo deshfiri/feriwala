@@ -222,6 +222,11 @@ class SaveLearningVideo
         throw ValidationException::withMessages(['url' => __('learning.admin.errors.link.'.$error)]);
     }
 
+    /**
+     * The status a save really leads to, and its date: a future date schedules it.
+     *
+     * @return array{LearningVideoStatus, CarbonImmutable|null}
+     */
     protected function settle(LearningVideoStatus $status, ?CarbonImmutable $at, ?LearningVideo $video): array
     {
         $now = CarbonImmutable::now();

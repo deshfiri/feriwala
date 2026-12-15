@@ -33,6 +33,7 @@ use App\Support\Money\Money;
 use Illuminate\Contracts\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Builder as EloquentBuilder;
 use Illuminate\Http\Resources\Json\AnonymousResourceCollection;
+use Illuminate\Pagination\LengthAwarePaginator;
 use Illuminate\Support\Collection;
 
 /**
@@ -229,7 +230,7 @@ class CatalogController extends MobileController
      * Filter, order and page a query of eligible products.
      *
      * @param  EloquentBuilder<Product>  $query
-     * @return array{0: \Illuminate\Pagination\LengthAwarePaginator<int, Product>, 1: array<string, string|null>}
+     * @return array{0: LengthAwarePaginator<int, Product>, 1: array<string, string|null>}
      */
     protected function page(CatalogBrowseRequest $request, BusinessAccount $account, EloquentBuilder $query, bool $wholesaleFilters): array
     {
@@ -290,7 +291,7 @@ class CatalogController extends MobileController
     protected function options(): array
     {
         return [
-            'categories' => Category::query()
+            'categories' => array_values(Category::query()
                 ->with('parent')
                 ->where('is_active', true)
                 ->orderBy('sort_order')
@@ -300,15 +301,13 @@ class CatalogController extends MobileController
                     'value' => $option->public_id,
                     'label' => $option->parent === null ? $option->name : $option->parent->name.' › '.$option->name,
                 ])
-                ->values()
-                ->all(),
-            'brands' => Brand::query()
+                ->all()),
+            'brands' => array_values(Brand::query()
                 ->where('is_active', true)
                 ->orderBy('name')
                 ->get(['public_id', 'name'])
                 ->map(fn (Brand $option) => ['value' => $option->public_id, 'label' => $option->name])
-                ->values()
-                ->all(),
+                ->all()),
         ];
     }
 
@@ -395,15 +394,14 @@ class CatalogController extends MobileController
             'purchased' => $this->purchased->has($account, $product),
             'can_publish' => $canPublish,
             'websites' => $partnerSelling && $canPublish ? $this->websitesFor($account, $product) : [],
-            'media' => $product->media
+            'media' => array_values($product->media
                 ->map(fn (ProductMedia $item) => [
                     'type' => $item->type,
                     'url' => $this->media->url($item->path, $item->disk),
                     'alt' => $item->alt_text,
                 ])
-                ->values()
-                ->all(),
-            'content' => $product->contents
+                ->all()),
+            'content' => array_values($product->contents
                 ->map(fn (ProductContent $content) => [
                     'id' => $content->public_id,
                     'title' => $content->title,
@@ -415,18 +413,16 @@ class CatalogController extends MobileController
                         'is_image' => str_starts_with($content->attachment->mime_type, 'image/'),
                     ],
                 ])
-                ->values()
-                ->all(),
-            'library_content' => $product->libraryContent
+                ->all()),
+            'library_content' => array_values($product->libraryContent
                 ->map(fn (ContentLibraryItem $item) => [
                     'id' => $item->public_id,
                     'title' => $item->title,
                     'published_at' => $item->published_at->toIso8601String(),
                     'blocks' => app(ContentBlocks::class)->present($item->blocks),
                 ])
-                ->values()
-                ->all(),
-            'related' => $related->all(),
+                ->all()),
+            'related' => array_values($related->all()),
         ]);
     }
 
@@ -489,14 +485,13 @@ class CatalogController extends MobileController
             ->pluck('website_id')
             ->all();
 
-        return $websites
+        return array_values($websites
             ->map(fn (Website $website) => [
                 'id' => $website->public_id,
                 'name' => $website->name,
                 'selected' => in_array($website->id, $selected, true),
             ])
-            ->values()
-            ->all();
+            ->all());
     }
 
     /**
@@ -529,13 +524,12 @@ class CatalogController extends MobileController
      */
     protected function quantityPricing(Product $product, ?ProductVariant $variant): array
     {
-        return $this->prices->tiersFor($product, $variant)
+        return array_values($this->prices->tiersFor($product, $variant)
             ->map(fn (ProductPriceTier $tier) => [
                 'min_quantity' => $tier->min_quantity,
                 'unit_price' => $this->prices->unitPrice($product, $variant, $tier->min_quantity),
             ])
-            ->values()
-            ->all();
+            ->all());
     }
 
     /**

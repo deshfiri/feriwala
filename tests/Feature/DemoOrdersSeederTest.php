@@ -31,6 +31,7 @@ it('puts demo orders in every tab, with history, couriers\' records and risk', f
     $this->seed(DemoOrdersSeeder::class);
 
     $orders = demoOrdersSeederShopOrders();
+    $wholesale = Order::query()->where('source', OrderSource::ErpWholesale->value)->get();
 
     foreach (AdminOrderTab::cases() as $tab) {
         // The demo walks the steps and the everyday exceptions; the rest need a courier or a case.
@@ -38,7 +39,10 @@ it('puts demo orders in every tab, with history, couriers\' records and risk', f
             continue;
         }
 
-        expect($orders->filter(fn (Order $order) => $tab === AdminOrderTab::All || $order->refresh()->stage === $tab->stage())->isNotEmpty())
+        // Only a wholesale purchase is ever kept at Banij Warehouse.
+        $shown = $tab === AdminOrderTab::Stored ? $wholesale : $orders;
+
+        expect($shown->filter(fn (Order $order) => $tab === AdminOrderTab::All || $order->refresh()->stage === $tab->stage())->isNotEmpty())
             ->toBeTrue($tab->value);
     }
 

@@ -9,6 +9,7 @@ use App\Domain\Inventory\Queries\PartnerStockWarehouseEvidence;
 use App\Models\User;
 use Illuminate\Database\DatabaseManager;
 use Illuminate\Support\Collection;
+use stdClass;
 
 /**
  * Proves, lot by lot, which Banij warehouse holds Partner stock bought before
@@ -100,9 +101,9 @@ class AssignPartnerLotWarehouses
     }
 
     /**
-     * @param  object{provenance: string, source_order_item_id: int|null, partner_stock_item_id: int}  $lot
+     * @param  stdClass  $lot  a lot row: provenance, source_order_item_id and partner_stock_item_id
      */
-    protected function evidenceFor(object $lot): WarehouseEvidence
+    protected function evidenceFor(stdClass $lot): WarehouseEvidence
     {
         return match ($lot->provenance) {
             'purchase' => $lot->source_order_item_id === null
