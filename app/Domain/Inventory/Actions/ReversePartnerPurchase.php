@@ -8,6 +8,7 @@ use App\Domain\Inventory\Models\PartnerStockCostLot;
 use App\Domain\Inventory\Models\PartnerStockItem;
 use App\Domain\Inventory\Models\PartnerStockMovement;
 use App\Domain\Inventory\PartnerStock;
+use App\Domain\Inventory\PartnerStockCostLots;
 use App\Domain\Order\Enums\OrderSource;
 use App\Domain\Order\Models\Order;
 use App\Domain\Order\Models\OrderItem;
@@ -33,6 +34,7 @@ class ReversePartnerPurchase
     public function __construct(
         protected DatabaseManager $database,
         protected PartnerStock $stock,
+        protected PartnerStockCostLots $lots,
     ) {}
 
     /**
@@ -59,17 +61,15 @@ class ReversePartnerPurchase
             $row = PartnerStockItem::query()
                 ->when($lock, fn ($query) => $query->lockForUpdate())
                 ->find($credit->partner_stock_item_id);
-            $lot = PartnerStockCostLot::query()
-                ->when($lock, fn ($query) => $query->lockForUpdate())
-                ->where('source_order_item_id', $item->id)
-                ->first();
+            $hasLot = PartnerStockCostLot::query()->where('source_order_item_id', $item->id)->exists();
 
             // Unused: still on the shelf, and still in this purchase's own lot
-            // when it has one, since a sale takes the oldest lot first.
+            // when it has one -- or in a lot staff moved its units into, in
+            // another warehouse -- since a sale takes the oldest lot first.
             $unused = min($credit->quantity, $row instanceof PartnerStockItem ? $row->available : 0);
 
-            if ($lot instanceof PartnerStockCostLot) {
-                $unused = min($unused, $lot->remaining_quantity);
+            if ($hasLot && $row instanceof PartnerStockItem) {
+                $unused = min($unused, (int) $this->lots->purchaseLots($row, $item->id, $lock)->sum('remaining_quantity'));
             }
 
             $lines[] = [

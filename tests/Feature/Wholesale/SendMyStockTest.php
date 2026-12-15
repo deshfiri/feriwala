@@ -20,6 +20,7 @@ use App\Domain\Order\Actions\AdvanceOrderDeliveryStatus;
 use App\Domain\Order\Actions\AllocateOrderLineSource;
 use App\Domain\Order\Actions\CancelPaidWholesaleOrder;
 use App\Domain\Order\Actions\ReceiveCourierReturn;
+use App\Domain\Order\Actions\RequestUndeliveredRefund;
 use App\Domain\Order\Enums\AllocationSourceType;
 use App\Domain\Order\Enums\OrderCourierStatus;
 use App\Domain\Order\Enums\OrderDeliveryStatus;
@@ -326,6 +327,18 @@ describe('sending it', function () {
         app(ReceiveCourierReturn::class)->handle(testPlatformStaff(PlatformRole::OrderManager), $return, [$return->items()->sole()->public_id => ['restock' => 3, 'damaged' => 0]]);
 
         expect(sendMyStockBuckets())->toBe(['available' => 10, 'reserved' => 0, 'processing' => 0, 'sold' => 0]);
+    });
+
+    it('refunds an undelivered parcel as its delivery charge, the only thing paid', function () {
+        $order = sendMyStockFulfil(sendMyStockPlaced(3), OrderFulfillmentStatus::ReadyForDispatch);
+        $order->moveDeliveryTo(OrderDeliveryStatus::CourierAssigned, new StatusChange(reason: 'Booked by the test.'), OrderStatusChangeSource::Staff);
+        sendMyStockDeliver($order, OrderDeliveryStatus::Shipped);
+        app(AdvanceOrderDeliveryStatus::class)->handle($order->refresh(), OrderDeliveryStatus::FailedDelivery, null, 'Nobody was at the address.');
+
+        $refund = app(RequestUndeliveredRefund::class)->handle(testPlatformStaff(PlatformRole::OrderManager), $order->refresh(), 'Never delivered.');
+
+        expect($refund->refundRequest->allocation_type)->toBe(AllocationType::DeliveryCharge)
+            ->and($refund->refundRequest->amount->toDecimal())->toBe('80.00');
     });
 
     it('refuses the handover when the units are no longer held', function () {

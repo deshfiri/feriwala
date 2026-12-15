@@ -40,6 +40,9 @@ class OrderHoldReservation extends Model
     /** Stock set aside again for an order whose cancellation was taken back. */
     public const REINSTATED = 'reinstated';
 
+    /** Stock set aside again for a paid order held because its first hold could not be committed. */
+    public const PAYMENT_HELD = 'payment_held';
+
     protected $guarded = [];
 
     protected function casts(): array

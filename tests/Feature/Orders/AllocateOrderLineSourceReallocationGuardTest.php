@@ -3,7 +3,9 @@
 use App\Domain\Order\Actions\AdvanceOrderFulfilmentStatus;
 use App\Domain\Order\Actions\AllocateOrderLineSource;
 use App\Domain\Order\Enums\AllocationSourceType;
+use App\Domain\Order\Enums\OrderDeliveryStatus;
 use App\Domain\Order\Enums\OrderFulfillmentStatus;
+use App\Domain\Order\Enums\OrderStatusChangeSource;
 use App\Domain\Order\Exceptions\AllocationRefused;
 use App\Domain\Order\Models\Order;
 use App\Domain\Order\Models\OrderItem;
@@ -16,6 +18,7 @@ use App\Domain\Supplier\Models\SupplierOffer;
 use App\Models\User;
 use App\Support\Money\Currency;
 use App\Support\Money\Money;
+use App\Support\StatusHistory\StatusChange;
 
 /*
  * AllocateOrderLineSource::canReallocate() -- completed in this batch from
@@ -127,4 +130,16 @@ test('an explicit override reallocates past picking and is recorded on the new a
         ->and($active->override_by)->toBe($this->staff->id)
         ->and($active->override_at)->not->toBeNull()
         ->and($active->override_reason)->toBe('Overriding: Supplier A can no longer fulfil in time.');
+});
+
+test('reallocation is refused, not a crash, once the order is partly delivered', function () {
+    // Every delivery status is answered (found 2026-12-15: a partly delivered order had no answer).
+    foreach ([OrderDeliveryStatus::CourierAssigned, OrderDeliveryStatus::Shipped, OrderDeliveryStatus::OutForDelivery, OrderDeliveryStatus::PartiallyDelivered] as $step) {
+        $this->order->refresh()->moveDeliveryTo($step, new StatusChange(reason: 'Moved by the test.'), OrderStatusChangeSource::Staff);
+    }
+
+    expect(fn () => app(AllocateOrderLineSource::class)->handle(
+        $this->line->refresh(), AllocationSourceType::SupplierOffer, $this->offerB->public_id, $this->staff, 'Too late.',
+        replacingAllocationId: $this->initialAllocation->public_id,
+    ))->toThrow(AllocationRefused::class, 'picked or dispatched');
 });

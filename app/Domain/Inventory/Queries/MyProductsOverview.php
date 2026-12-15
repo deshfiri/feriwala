@@ -356,12 +356,18 @@ class MyProductsOverview
                 continue;
             }
 
-            $costs[$id]['all_cost'] = $costs[$id]['all_cost']->plus($net);
-            $costs[$id]['all_units'] += $lot->purchased_quantity;
+            // A lot moved to another warehouse is a slice of a purchase already
+            // counted here, not a purchase of its own.
+            if ($lot->provenance !== PartnerStockCostLot::PROVENANCE_TRANSFER) {
+                $costs[$id]['all_cost'] = $costs[$id]['all_cost']->plus($net);
+                $costs[$id]['all_units'] += $lot->purchased_quantity;
+            }
 
             if ($lot->remaining_quantity > 0) {
-                // The remaining units' share of the lot, exactly as a sale takes it.
-                $remaining = $this->lots->share($net, $lot->purchased_quantity, $lot->issued_quantity, $lot->purchased_quantity);
+                // The remaining units' share of the lot, exactly as a sale takes
+                // them: the next units in line from where the lot has issued to,
+                // which a hold given back leaves where it was.
+                $remaining = $this->lots->share($net, $lot->purchased_quantity, $lot->issued_quantity, $lot->issued_quantity + $lot->remaining_quantity);
                 $costs[$id]['owned_cost'] = $costs[$id]['owned_cost']->plus($remaining);
                 $costs[$id]['owned_units'] += $lot->remaining_quantity;
             }
