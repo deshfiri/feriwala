@@ -1,5 +1,6 @@
 import { Link } from '@inertiajs/react';
 import AppLogoIcon from '@/components/app-logo-icon';
+import AuthPageControls from '@/components/auth-page-controls';
 import { cn } from '@/lib/utils';
 import { home } from '@/routes';
 import type { AuthLayoutProps } from '@/types';
@@ -35,6 +36,7 @@ export default function AuthSimpleLayout({
                         </div>
                     </div>
                     {children}
+                    <AuthPageControls />
                 </div>
             </div>
         </div>
