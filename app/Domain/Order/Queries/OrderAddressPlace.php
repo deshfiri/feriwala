@@ -27,9 +27,10 @@ class OrderAddressPlace
      * looked up by those names. Null when nothing says where it is.
      *
      * @param  array<string, mixed>|null  $address
+     * @param  bool  $byName  false where the place is used as it opens, not only shown: a new order is priced from it, so somebody has to pick it
      * @return array{district: array{id: int, source_id: string, name_en: string, name_bn: string}|null, upazila: array{id: int, source_id: string, name_en: string, name_bn: string}|null, area: array{id: string, name: array{en: string, bn: string}}|null}|null
      */
-    public function of(?array $address): ?array
+    public function of(?array $address, bool $byName = true): ?array
     {
         $key = $address[ReviseOrderDetails::AREA] ?? null;
         $place = is_string($key) && $key !== '' ? app(DeliveryAreas::class)->find($key) : null;
@@ -61,7 +62,7 @@ class OrderAddressPlace
             return $district === null ? null : ['district' => $option($district), 'upazila' => $option($upazila), 'area' => null];
         }
 
-        $named = $address === null ? null : $this->directory->named(
+        $named = $address === null || ! $byName ? null : $this->directory->named(
             $this->words($address, ['district', 'city']),
             $this->words($address, ['area', 'city', 'upazila', 'union']),
         );
