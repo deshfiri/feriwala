@@ -2,6 +2,7 @@
 
 namespace App\Domain\Order\Queries;
 
+use App\Domain\Order\Actions\AmendWholesaleOrder;
 use App\Domain\Order\Actions\ReviseOrderDetails;
 use App\Domain\Order\Enums\OrderSource;
 use App\Domain\Order\Models\Order;
@@ -21,6 +22,7 @@ class PartnerOrderEditor
         protected OrderRevisionEligibility $eligibility,
         protected OrderAddressPlace $places,
         protected StorefrontProductOptions $options,
+        protected AmendWholesaleOrder $wholesale,
     ) {}
 
     /**
@@ -68,6 +70,10 @@ class PartnerOrderEditor
      */
     protected function amend(Order $order): ?array
     {
+        if ($order->source === OrderSource::ErpWholesale) {
+            return $this->wholesale($order);
+        }
+
         if (! in_array($order->source, [OrderSource::Website, OrderSource::Exchange], true) || ! $order->isCashOnDelivery() || $order->website_id === null) {
             return null;
         }
@@ -104,6 +110,53 @@ class PartnerOrderEditor
                 'preview' => route('store-orders.lines.preview', $order->public_id),
                 'save' => route('store-orders.lines', $order->public_id),
                 'products' => route('store-orders.products', ['storefront' => $order->website?->public_id]),
+            ],
+        ];
+    }
+
+    /**
+     * A paid wholesale order's products and quantities, until Banij starts on it
+     * (D70). Its prices and charges are Banij's: shown, never edited here.
+     *
+     * @return array<string, mixed>|null
+     */
+    protected function wholesale(Order $order): ?array
+    {
+        if (! AmendWholesaleOrder::accountMayChange($order) || $this->wholesale->moneyBlocker($order) !== null) {
+            return null;
+        }
+
+        $order->loadMissing('items');
+        $images = $this->options->lineImages($order->items);
+
+        return [
+            'reference' => $order->reference,
+            'lines_editable' => true,
+            'lines' => array_values($order->items->map(fn (OrderItem $item) => [
+                'id' => $item->public_id,
+                'sku' => $item->sku,
+                'name' => $item->product_name,
+                'variant' => $item->variant_label,
+                'quantity' => $item->quantity,
+                'unit_price' => $item->unit_price->toDecimal(),
+                'line_total' => $item->line_total->jsonSerialize(),
+                'image' => $images[(string) $item->public_id] ?? null,
+            ])->all()),
+            'discount' => $order->discount->toDecimal(),
+            'delivery' => $order->delivery->toDecimal(),
+            'extra_charge' => null,
+            'totals' => [
+                'subtotal' => $order->subtotal->jsonSerialize(),
+                'discount' => $order->discount->jsonSerialize(),
+                'delivery' => $order->delivery->jsonSerialize(),
+                'tax' => $order->tax->jsonSerialize(),
+                'total' => $order->total->jsonSerialize(),
+            ],
+            'can' => ['revise_items' => true, 'revise_prices' => false, 'edit_delivery' => false],
+            'urls' => [
+                'preview' => route('wholesale.orders.lines.preview', $order->public_id),
+                'save' => route('wholesale.orders.lines', $order->public_id),
+                'products' => route('wholesale.orders.products', $order->public_id),
             ],
         ];
     }

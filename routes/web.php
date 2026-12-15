@@ -320,6 +320,12 @@ Route::withoutMiddleware('web')
             ->name('wholesale.orders.payment.cancelled.receive');
         Route::post('wholesale/orders/{order}/payment/failed', [GatewayReturnController::class, 'orderFailed'])
             ->name('wholesale.orders.payment.failed.receive');
+        Route::post('wholesale/orders/{order}/changes/{change}/payment/return', [GatewayReturnController::class, 'changeReturn'])
+            ->name('wholesale.orders.changes.payment.return.receive');
+        Route::post('wholesale/orders/{order}/changes/{change}/payment/cancelled', [GatewayReturnController::class, 'changeCancelled'])
+            ->name('wholesale.orders.changes.payment.cancelled.receive');
+        Route::post('wholesale/orders/{order}/changes/{change}/payment/failed', [GatewayReturnController::class, 'changeFailed'])
+            ->name('wholesale.orders.changes.payment.failed.receive');
 
         /*
          * A website's customer coming back from the gateway (§17, D12, P5-23).

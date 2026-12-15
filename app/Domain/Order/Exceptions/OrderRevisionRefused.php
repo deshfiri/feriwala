@@ -36,6 +36,19 @@ class OrderRevisionRefused extends RuntimeException
         ]), 'lines');
     }
 
+    /**
+     * A change to a paid wholesale order adds more than the business's wallet
+     * can pay (D70): the amount, what is there, and what is missing.
+     */
+    public static function walletShort(Money $due, Money $available): self
+    {
+        return new self('wallet_short', __('orders.revision.refused.wallet_short', [
+            'due' => $due->format(),
+            'available' => $available->format(),
+            'short' => $due->minus($available)->format(),
+        ]), 'wallet');
+    }
+
     /** Someone else revised the order since this one was prepared. */
     public static function changed(): self
     {

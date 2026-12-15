@@ -24,7 +24,8 @@ use App\Domain\Supplier\SupplierStockLedger;
 use App\Models\User;
 
 /**
- * Everything a cancelled order still holds goes back, once.
+ * Everything a cancelled order still holds goes back, once — or what one line
+ * holds, when a change to the order replaces it (D70).
  *
  * Runs inside the caller's transaction, with the order locked, before the order
  * leaves the warehouse. For each line:
@@ -56,16 +57,20 @@ class GiveBackOrderStock
 
     public function handle(Order $order, ?User $actor, string $reason): void
     {
-        $why = $order->reference.': '.$reason;
-
         foreach ($order->items()->with(['stockReservation', 'activeAllocations'])->get() as $item) {
-            foreach ($item->activeAllocations as $allocation) {
-                $this->standDown($allocation, $order, $actor, $reason);
-            }
+            $this->line($order, $item, $actor, $reason);
+        }
+    }
 
-            foreach ($this->reservationsOf($item) as $reservation) {
-                $this->giveBack($reservation, $order, $why);
-            }
+    /** One line's, for a change to the order that replaces or removes it (D70). */
+    public function line(Order $order, OrderItem $item, ?User $actor, string $reason): void
+    {
+        foreach ($item->activeAllocations as $allocation) {
+            $this->standDown($allocation, $order, $actor, $reason);
+        }
+
+        foreach ($this->reservationsOf($item) as $reservation) {
+            $this->giveBack($reservation, $order, $order->reference.': '.$reason);
         }
     }
 
@@ -116,11 +121,11 @@ class GiveBackOrderStock
         $commitment = $allocation->fulfilmentCommitment;
 
         if ($commitment !== null && ! $commitment->status->isTerminal()) {
-            $this->commitments->cancel($commitment, $actor, 'The order was cancelled: '.$reason);
+            $this->commitments->cancel($commitment, $actor, 'The order changed: '.$reason);
         }
 
         if ($allocation->payable !== null) {
-            $this->payables->cancelOne($allocation->payable, 'The order was cancelled: '.$reason, $actor?->id);
+            $this->payables->cancelOne($allocation->payable, 'The order changed: '.$reason, $actor?->id);
         }
 
         $allocation->forceFill([
@@ -187,6 +192,6 @@ class GiveBackOrderStock
 
     protected static function key(StockReservation $reservation): string
     {
-        return 'order-cancelled:returned:'.$reservation->id;
+        return 'order-stock-returned:'.$reservation->id;
     }
 }

@@ -121,6 +121,29 @@ return [
             'description' => 'A BPC has no stock available in a warehouse.',
         ],
 
+        'orders.wholesale_changed' => [
+            'title' => 'Your wholesale order was changed',
+            'description' => 'Open the order to see what changed.',
+        ],
+
+        'orders.wholesale_changed_more' => [
+            'title' => 'Your wholesale order was changed',
+            'description' => 'The difference was paid. Open the order to see what changed.',
+            'description_amount' => 'Your order was changed and :amount more was paid for it. Open the order to see what changed.',
+        ],
+
+        'orders.wholesale_changed_less' => [
+            'title' => 'Your wholesale order was changed',
+            'description' => 'The difference is back in your wallet. Open the order to see what changed.',
+            'description_amount' => 'Your order was changed and :amount is back in your wallet. Open the order to see what changed.',
+        ],
+
+        'orders.wholesale_change_returned' => [
+            'title' => 'A change to your order could not be made',
+            'description' => 'Your payment arrived, but the change could no longer be made. The money is in your wallet and your order is as it was.',
+            'description_amount' => 'Your payment of :amount arrived, but the change could no longer be made. The money is in your wallet and your order is as it was.',
+        ],
+
         'orders.website_order_paid' => [
             'title' => 'A website order has been paid',
             'description' => 'A customer paid for an order on your website. Open the order to see where it stands.',

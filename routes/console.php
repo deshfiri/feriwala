@@ -13,8 +13,10 @@ use App\Domain\Inventory\Actions\ReleaseExpiredReservations;
 use App\Domain\Kyc\Actions\SweepKycDeadlines;
 use App\Domain\Learning\Actions\PublishDueLearningVideos;
 use App\Domain\Notification\Website\CollectSmsCharges;
+use App\Domain\Order\Actions\CloseWholesaleChange;
 use App\Domain\Order\Actions\ExpireUnconfirmedCodOrders;
 use App\Domain\Order\Actions\ExpireUnpaidOrders;
+use App\Domain\Order\Actions\FinishWholesaleChange;
 use App\Domain\Order\Actions\RecoverOutstandingCharges;
 use App\Domain\Order\Actions\ReleaseCollectableReceivables;
 use App\Domain\Order\Actions\ReleaseDueStorefrontProfits;
@@ -301,6 +303,24 @@ Schedule::call(fn () => app(ExpireUnpaidOrders::class)->handle())
     ->onOneServer()
     ->withoutOverlapping()
     ->description('Confirm or cancel wholesale orders waiting for payment (§14, §19.1)');
+
+/*
+ * Changes to paid wholesale orders that wait for money (D70).
+ *
+ * First the ones whose payment arrived and whose settlement stopped before them:
+ * made now, or the money given back. Then the ones nobody paid for in time: let
+ * go, and what the wallet had set aside spendable again. The order itself was
+ * never touched, so there is nothing to undo on it.
+ */
+Schedule::call(function () {
+    app(FinishWholesaleChange::class)->catchUp();
+    app(CloseWholesaleChange::class)->expire();
+})
+    ->name('wholesale-change-sweep')
+    ->everyMinute()
+    ->onOneServer()
+    ->withoutOverlapping()
+    ->description('Finish paid wholesale order changes and let go of those nobody paid for (D70)');
 
 /*
  * Cash-on-delivery orders nobody confirmed (contract §6.1.2, P6-10).

@@ -127,6 +127,8 @@ return [
         'no_wallet' => 'আপনার ওয়ালেট এখনও চালু হয়নি।',
         'paid' => 'ওয়ালেট থেকে পরিশোধ হয়েছে।',
         'description' => 'পাইকারি অর্ডার :order',
+        'change_description' => 'পাইকারি অর্ডার :order-এর পরিবর্তন :number',
+        'change_hold_description' => 'পাইকারি অর্ডার :order-এর পরিবর্তনের জন্য আলাদা রাখা',
         'refund_description' => 'পাইকারি অর্ডার :order-এর ফেরত',
     ],
 

@@ -13,6 +13,7 @@ use App\Domain\Order\Actions\ConfirmOrderPayment;
 use App\Domain\Order\Actions\PayOrderFromWallet;
 use App\Domain\Order\Enums\OrderSource;
 use App\Domain\Order\Enums\WholesaleDestination;
+use App\Domain\Order\Enums\WholesalePaymentModel;
 use App\Domain\Order\Models\Order;
 use App\Domain\Wallet\WalletPaymentMethod;
 use App\Support\Money\Currency;
@@ -73,6 +74,7 @@ function wholesaleOpsOrder(BusinessAccount $account, StockItem $stock, int $quan
         'business_account_id' => $account->id,
         'source' => OrderSource::ErpWholesale,
         'wholesale_destination' => WholesaleDestination::Address,
+        'wholesale_payment_model' => WholesalePaymentModel::Full,
         'customer' => ['business_name' => $account->name, 'contact_name' => 'Rahim Uddin', 'email' => 'rahim@example.test', 'mobile' => '+8801712345678'],
         'shipping_address' => [
             'contact_name' => 'Karim Receiver', 'contact_mobile' => '+8801911111111',

@@ -4,15 +4,9 @@ namespace App\Domain\Order\Actions;
 
 use App\Domain\Audit\Actions\RecordAuditLog;
 use App\Domain\Audit\Data\AuditEntry;
-use App\Domain\Billing\Actions\ProcessRefund;
-use App\Domain\Billing\Actions\RefundPaymentToWallet;
-use App\Domain\Billing\Enums\AllocationType;
-use App\Domain\Billing\Enums\PaymentStatus;
-use App\Domain\Billing\Enums\Refundability;
 use App\Domain\Billing\Enums\RefundStatus;
 use App\Domain\Billing\Models\Payment;
 use App\Domain\Billing\Models\RefundRequest;
-use App\Domain\Billing\Queries\RefundableAmount;
 use App\Domain\Inventory\Actions\ReversePartnerPurchase;
 use App\Domain\Inventory\Enums\StockReservationStatus;
 use App\Domain\Inventory\Exceptions\InventoryRefused;
@@ -22,18 +16,15 @@ use App\Domain\Order\Enums\OrderStage;
 use App\Domain\Order\Enums\OrderStatus;
 use App\Domain\Order\Enums\OrderStatusChangeSource;
 use App\Domain\Order\Exceptions\OrderRefused;
+use App\Domain\Order\Exceptions\OrderRevisionRefused;
 use App\Domain\Order\Models\Order;
 use App\Domain\Order\Models\OrderItem;
+use App\Domain\Order\Models\WholesaleChangeRequest;
 use App\Domain\Order\Queries\OrderRevisionEligibility;
+use App\Domain\Order\Queries\WholesaleOrderPayments;
 use App\Domain\Supplier\Actions\CancelSupplierPayable;
-use App\Domain\Wallet\Actions\OpenWallet;
-use App\Domain\Wallet\Data\PostingContext;
-use App\Domain\Wallet\Enums\BalanceType;
-use App\Domain\Wallet\Enums\LedgerTransactionType;
 use App\Domain\Wallet\Models\Wallet;
 use App\Domain\Wallet\WalletPaymentMethod;
-use App\Domain\Wallet\WalletService;
-use App\Integrations\Payment\Data\RefundResult;
 use App\Models\User;
 use App\Support\Money\Money;
 use App\Support\StatusHistory\StatusChange;
@@ -87,14 +78,12 @@ class CancelPaidWholesaleOrder
     public function __construct(
         protected DatabaseManager $database,
         protected GiveBackOrderStock $stock,
-        protected RefundableAmount $refundable,
-        protected RefundPaymentToWallet $walletRefunds,
-        protected WalletService $wallets,
-        protected ProcessRefund $refunds,
+        protected WholesaleOrderPayments $payments,
+        protected RefundWholesaleOrder $refund,
         protected RecordAuditLog $audit,
         protected ReversePartnerPurchase $partnerPurchases,
         protected CancelSupplierPayable $vendorPayables,
-        protected OpenWallet $openWallet,
+        protected CloseWholesaleChange $changes,
     ) {}
 
     /**
@@ -105,7 +94,7 @@ class CancelPaidWholesaleOrder
         return $order->source === OrderSource::ErpWholesale
             && in_array($order->status, self::CANCELLABLE, true)
             && self::notStarted($order)
-            && $order->payment?->status === PaymentStatus::Paid;
+            && $order->payment?->status->isSettled() === true;
     }
 
     /**
@@ -148,8 +137,8 @@ class CancelPaidWholesaleOrder
     {
         try {
             $this->assertStepAllows($order, byStaff: true);
-            $payment = $this->settledPayment($order->payment, byStaff: true);
-            $this->amountToRefund($payment, byStaff: true);
+            $this->settledPayment($order->payment);
+            $this->amountToRefund($order, byStaff: true);
             $this->assertStockIsHere($order, byStaff: true);
         } catch (OrderRefused $refused) {
             return $refused->getMessage();
@@ -223,12 +212,16 @@ class CancelPaidWholesaleOrder
             }
 
             $this->assertStepAllows($locked, $byStaff);
+            $this->letWaitingChangeGo($locked);
 
             /** @var Payment|null $found */
             $found = $locked->payment()->lockForUpdate()->first();
-            $payment = $this->settledPayment($found, $byStaff);
-            $amount = $this->amountToRefund($payment, $byStaff);
-            $wallet = $this->walletOf($locked, $byStaff);
+            $payment = $this->settledPayment($found);
+            $amount = $this->amountToRefund($locked, $byStaff);
+
+            if (! $byStaff && Wallet::query()->where('business_account_id', $locked->business_account_id)->doesntExist()) {
+                throw new OrderRefused(__('orders.wholesale_cancel.needs_support'), 'order');
+            }
 
             $this->assertStockIsHere($locked, $byStaff);
 
@@ -262,38 +255,16 @@ class CancelPaidWholesaleOrder
                 $source,
             );
 
-            $request = RefundRequest::create([
-                'payment_id' => $payment->id,
-                'business_account_id' => $payment->business_account_id,
-                // "Send my stock to me" paid only its delivery charge.
-                'allocation_type' => $locked->shipsPartnerStock() ? AllocationType::DeliveryCharge : AllocationType::WholesaleGoods,
-                'currency_code' => $amount->currency->value,
-                'amount' => $amount,
-                // Not the general refund rule for wholesale goods: an order
-                // cancelled before it is sent, which always refunds (D34).
-                'refundability' => Refundability::Always,
-                'status' => RefundStatus::Requested,
-                'reason' => $reason,
-                'requested_by' => $actor?->id,
-            ]);
-
-            $request->transitionTo(RefundStatus::Approved);
-            $request->forceFill([
-                'decided_by' => $actor?->id,
-                'decided_at' => $now,
-                'decision_note' => $byStaff
+            $refunds = $this->refund->handle(
+                $locked,
+                $amount,
+                $reason,
+                $byStaff
                     ? 'Cancelled by Banij before it left the warehouse; refunded to the business\'s wallet.'
                     : 'Cancelled by the business before processing; refunded to its wallet.',
-                'gateway' => WalletPaymentMethod::NAME,
-                'idempotency_key' => 'wholesale-cancel:'.$locked->public_id,
-                'submitted_at' => $now,
-            ])->save();
-
-            $result = WalletPaymentMethod::is($payment->gateway)
-                ? $this->walletRefunds->handle($payment, $request)
-                : $this->creditWithdrawable($wallet, $payment, $request, $locked);
-
-            $this->refunds->apply($payment, $request, $result);
+                'wholesale-cancel:'.$locked->public_id,
+                $actor,
+            );
 
             $locked->refresh()->moveTo(
                 OrderStatus::Refunded,
@@ -308,7 +279,7 @@ class CancelPaidWholesaleOrder
                 auditableId: $locked->id,
                 after: [
                     'reference' => $locked->reference,
-                    'refund' => $request->public_id,
+                    'refunds' => array_map(fn (RefundRequest $refund) => $refund->public_id, $refunds),
                     'amount' => $amount->toDecimal(),
                     'paid_with' => WalletPaymentMethod::is($payment->gateway) ? 'wallet' : 'online',
                 ],
@@ -346,10 +317,10 @@ class CancelPaidWholesaleOrder
     /**
      * @throws OrderRefused
      */
-    protected function settledPayment(?Payment $payment, bool $byStaff): Payment
+    protected function settledPayment(?Payment $payment): Payment
     {
         if ($payment === null || $payment->isPartnerOwned()
-            || ! ($byStaff ? $payment->status->isSettled() : $payment->status === PaymentStatus::Paid)) {
+            || ! $payment->status->isSettled()) {
             throw new OrderRefused(__('orders.wholesale_cancel.not_paid'), 'order');
         }
 
@@ -357,52 +328,30 @@ class CancelPaidWholesaleOrder
     }
 
     /**
-     * What goes back: the whole payment, or for staff what earlier refunds left
-     * of it. Never while another refund of it waits for a decision.
+     * What goes back: everything the order still holds, across its first payment
+     * and every later change's (D70). For the business that must be the whole of
+     * what it comes to; staff may cancel one some of whose money already went
+     * back. Never while a refund of it waits for a decision.
      *
      * @throws OrderRefused
      */
-    protected function amountToRefund(Payment $payment, bool $byStaff): Money
+    protected function amountToRefund(Order $order, bool $byStaff): Money
     {
-        $left = $this->refundable->handle($payment);
-
-        if (! $byStaff) {
-            if (! $left->equals($payment->amount) || ! $left->isPositive()) {
-                throw new OrderRefused(__('orders.wholesale_cancel.needs_support'), 'order');
-            }
-
-            return $left;
-        }
-
+        $money = $this->payments->money($order);
         $waiting = RefundRequest::query()
-            ->where('payment_id', $payment->id)
+            ->whereIn('payment_id', $this->payments->settled($order)->pluck('id'))
             ->whereIn('status', [RefundStatus::Requested->value, RefundStatus::Approved->value])
             ->exists();
 
-        if ($waiting || ! $left->isPositive()) {
-            throw new OrderRefused(__('orders.wholesale_cancel.refund_open'), 'order');
+        if ($waiting || ! $money->held()->isPositive()) {
+            throw new OrderRefused(__($byStaff ? 'orders.wholesale_cancel.refund_open' : 'orders.wholesale_cancel.needs_support'), 'order');
         }
 
-        return $left;
-    }
-
-    /**
-     * @throws OrderRefused
-     */
-    protected function walletOf(Order $order, bool $byStaff): Wallet
-    {
-        $wallet = Wallet::query()->where('business_account_id', $order->business_account_id)->lockForUpdate()->first();
-
-        if ($wallet !== null) {
-            return $wallet;
-        }
-
-        if (! $byStaff) {
+        if (! $byStaff && ! $money->held()->equals($order->total)) {
             throw new OrderRefused(__('orders.wholesale_cancel.needs_support'), 'order');
         }
 
-        // An account from before every account had one.
-        return $this->openWallet->handle($order->businessAccount, $order->total->currency);
+        return $money->held();
     }
 
     /**
@@ -428,29 +377,21 @@ class CancelPaidWholesaleOrder
     }
 
     /**
-     * Money paid online comes back as withdrawable money in the wallet: a new
-     * credit on the ledger, under a key, so a repeat posts once.
+     * A change waiting to be paid for goes with the order, what its wallet set
+     * aside given back — unless the gateway is confirming its payment, whose
+     * answer comes first (D70).
+     *
+     * @throws OrderRefused
      */
-    protected function creditWithdrawable(Wallet $wallet, Payment $payment, RefundRequest $request, Order $order): RefundResult
+    protected function letWaitingChangeGo(Order $order): void
     {
-        $credit = $this->wallets->credit(
-            $wallet,
-            LedgerTransactionType::OrderRefundCredit,
-            $request->amount,
-            new PostingContext(
-                source: 'refund',
-                description: __('wallet.pay.refund_description', ['order' => $order->reference]),
-                idempotencyKey: 'order-refund:'.$request->public_id.':'.BalanceType::Withdrawable->value,
-                paymentId: $payment->id,
-            ),
-            BalanceType::Withdrawable,
-        );
-
-        return RefundResult::succeeded(
-            gatewayRefundReference: (string) $credit->reference,
-            amount: $request->amount,
-            raw: ['wallet' => $wallet->public_id ?? null, 'paid_with' => $payment->gateway],
-        );
+        try {
+            foreach (WholesaleChangeRequest::query()->open()->where('order_id', $order->id)->lockForUpdate()->get() as $change) {
+                $this->changes->replace($change, 'The order was cancelled.');
+            }
+        } catch (OrderRevisionRefused $refused) {
+            throw new OrderRefused($refused->getMessage(), 'order');
+        }
     }
 
     protected function say(string $key): string
