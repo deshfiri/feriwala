@@ -91,7 +91,7 @@ export default function RoleCreate({ permissionGroups }: Props) {
                                     {permissionGroups.map((group) => (
                                         <div
                                             key={group.module}
-                                            className="grid gap-1.5"
+                                            className="grid gap-1.5 max-sm:gap-0"
                                         >
                                             <div className="text-xs font-semibold">
                                                 {group.module}
@@ -100,7 +100,7 @@ export default function RoleCreate({ permissionGroups }: Props) {
                                                 (permission) => (
                                                     <label
                                                         key={permission.name}
-                                                        className="flex items-center gap-2 text-sm"
+                                                        className="flex items-center gap-2 text-sm max-sm:min-h-9"
                                                     >
                                                         <input
                                                             type="checkbox"
@@ -141,7 +141,7 @@ export default function RoleCreate({ permissionGroups }: Props) {
                                 <Button
                                     type="submit"
                                     disabled={processing}
-                                    className="w-fit"
+                                    className="w-full sm:w-fit"
                                 >
                                     {processing && <Spinner />}
                                     {t('access.roles.submit')}

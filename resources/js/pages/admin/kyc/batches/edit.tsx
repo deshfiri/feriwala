@@ -339,112 +339,123 @@ export default function KycBatchBuilder({
                     }
                 />
 
-                <div className="flex flex-wrap gap-2">
-                    <Button variant="outline" size="sm" asChild>
-                        <Link href={preview(batch.id)}>
-                            <Eye className="size-4" aria-hidden="true" />
-                            {t('kyc.builder.preview')}
-                        </Link>
-                    </Button>
-                    <Button
-                        variant="outline"
-                        size="sm"
-                        disabled={busy !== null || !can.create}
-                        onClick={() =>
-                            request('clone', (callbacks) =>
-                                router.post(clone.url(batch.id), {}, callbacks),
-                            )
-                        }
-                    >
-                        <Copy className="size-4" aria-hidden="true" />
-                        {t('kyc.builder.clone')}
-                    </Button>
-                    <Button
-                        variant="outline"
-                        size="sm"
-                        disabled={
-                            busy !== null ||
-                            !can.activate ||
-                            dirty ||
-                            !isPublishable ||
-                            (batch.published_version > 0 &&
-                                !batch.has_unpublished_changes)
-                        }
-                        onClick={() =>
-                            request('publish', (callbacks) =>
-                                router.post(
-                                    publish.url(batch.id),
-                                    {},
-                                    callbacks,
-                                ),
-                            )
-                        }
-                    >
-                        {busy === 'publish' ? (
-                            <Spinner className="size-4" />
-                        ) : (
-                            <Upload className="size-4" aria-hidden="true" />
-                        )}
-                        {t('kyc.builder.publish')}
-                    </Button>
-                    <Button
-                        variant="outline"
-                        size="sm"
-                        disabled={
-                            busy !== null ||
-                            !can.activate ||
-                            dirty ||
-                            (!batch.is_active && !isPublishable)
-                        }
-                        onClick={async () => {
-                            if (
-                                batch.is_active &&
-                                !(await confirm({
-                                    confirmLabel: t('kyc.builder.deactivate'),
-                                }))
-                            ) {
-                                return;
-                            }
-
-                            request('active', (callbacks) =>
-                                router.patch(
-                                    active.url(batch.id),
-                                    { is_active: !batch.is_active },
-                                    callbacks,
-                                ),
-                            );
-                        }}
-                    >
-                        <Power className="size-4" aria-hidden="true" />
-                        {t(
-                            batch.is_active
-                                ? 'kyc.builder.deactivate'
-                                : 'kyc.builder.activate',
-                        )}
-                    </Button>
-                    {batch.is_active && (
+                {/* On a phone the batch's actions are one row that scrolls
+                    sideways to the screen's edges, rather than a ragged pile;
+                    the wrapper keeps the page's spacing round it. */}
+                <div>
+                    <div className="flex flex-wrap gap-2 max-sm:-mx-4 max-sm:-my-1 max-sm:scrollbar-none max-sm:flex-nowrap max-sm:overflow-x-auto max-sm:px-4 max-sm:py-1 max-sm:*:shrink-0">
+                        <Button variant="outline" size="sm" asChild>
+                            <Link href={preview(batch.id)}>
+                                <Eye className="size-4" aria-hidden="true" />
+                                {t('kyc.builder.preview')}
+                            </Link>
+                        </Button>
                         <Button
                             variant="outline"
                             size="sm"
-                            disabled={busy !== null || !can.activate}
+                            disabled={busy !== null || !can.create}
                             onClick={() =>
-                                request('default', (callbacks) =>
-                                    router.patch(
-                                        defaultMethod.url(batch.id),
-                                        { is_default: !batch.is_default },
+                                request('clone', (callbacks) =>
+                                    router.post(
+                                        clone.url(batch.id),
+                                        {},
                                         callbacks,
                                     ),
                                 )
                             }
                         >
-                            <Star className="size-4" aria-hidden="true" />
+                            <Copy className="size-4" aria-hidden="true" />
+                            {t('kyc.builder.clone')}
+                        </Button>
+                        <Button
+                            variant="outline"
+                            size="sm"
+                            disabled={
+                                busy !== null ||
+                                !can.activate ||
+                                dirty ||
+                                !isPublishable ||
+                                (batch.published_version > 0 &&
+                                    !batch.has_unpublished_changes)
+                            }
+                            onClick={() =>
+                                request('publish', (callbacks) =>
+                                    router.post(
+                                        publish.url(batch.id),
+                                        {},
+                                        callbacks,
+                                    ),
+                                )
+                            }
+                        >
+                            {busy === 'publish' ? (
+                                <Spinner className="size-4" />
+                            ) : (
+                                <Upload className="size-4" aria-hidden="true" />
+                            )}
+                            {t('kyc.builder.publish')}
+                        </Button>
+                        <Button
+                            variant="outline"
+                            size="sm"
+                            disabled={
+                                busy !== null ||
+                                !can.activate ||
+                                dirty ||
+                                (!batch.is_active && !isPublishable)
+                            }
+                            onClick={async () => {
+                                if (
+                                    batch.is_active &&
+                                    !(await confirm({
+                                        confirmLabel: t(
+                                            'kyc.builder.deactivate',
+                                        ),
+                                    }))
+                                ) {
+                                    return;
+                                }
+
+                                request('active', (callbacks) =>
+                                    router.patch(
+                                        active.url(batch.id),
+                                        { is_active: !batch.is_active },
+                                        callbacks,
+                                    ),
+                                );
+                            }}
+                        >
+                            <Power className="size-4" aria-hidden="true" />
                             {t(
-                                batch.is_default
-                                    ? 'kyc.builder.remove_default'
-                                    : 'kyc.builder.make_default',
+                                batch.is_active
+                                    ? 'kyc.builder.deactivate'
+                                    : 'kyc.builder.activate',
                             )}
                         </Button>
-                    )}
+                        {batch.is_active && (
+                            <Button
+                                variant="outline"
+                                size="sm"
+                                disabled={busy !== null || !can.activate}
+                                onClick={() =>
+                                    request('default', (callbacks) =>
+                                        router.patch(
+                                            defaultMethod.url(batch.id),
+                                            { is_default: !batch.is_default },
+                                            callbacks,
+                                        ),
+                                    )
+                                }
+                            >
+                                <Star className="size-4" aria-hidden="true" />
+                                {t(
+                                    batch.is_default
+                                        ? 'kyc.builder.remove_default'
+                                        : 'kyc.builder.make_default',
+                                )}
+                            </Button>
+                        )}
+                    </div>
                 </div>
 
                 {dirty && (
@@ -483,7 +494,7 @@ export default function KycBatchBuilder({
                 >
                     <fieldset disabled={!can.update} className="contents">
                         <form
-                            className="grid gap-4 sm:grid-cols-2"
+                            className="grid grid-cols-1 gap-4 sm:grid-cols-2"
                             onSubmit={(event) => {
                                 event.preventDefault();
                                 request('details', (callbacks) =>
@@ -702,7 +713,11 @@ export default function KycBatchBuilder({
                             }
 
                             <div className="sm:col-span-2">
-                                <Button type="submit" disabled={busy !== null}>
+                                <Button
+                                    type="submit"
+                                    disabled={busy !== null}
+                                    className="w-full sm:w-auto"
+                                >
                                     {busy === 'details' && <Spinner />}
                                     {t('kyc.builder.save_details')}
                                 </Button>
@@ -734,7 +749,7 @@ export default function KycBatchBuilder({
                         disabled={!can.update}
                         className="m-0 min-w-0 border-0 p-0"
                     >
-                        <div className="space-y-6">
+                        <div className="space-y-4 sm:space-y-6">
                             {groups.length === 0 && (
                                 <p className="text-muted-foreground text-sm">
                                     {t('kyc.builder.empty_groups')}
@@ -775,6 +790,7 @@ export default function KycBatchBuilder({
                                 <Button
                                     type="button"
                                     disabled={busy !== null || !dirty}
+                                    className="w-full sm:w-auto"
                                     onClick={() =>
                                         request('structure', (callbacks) =>
                                             router.put(
@@ -996,7 +1012,10 @@ function GroupEditor({
     const label = group.name || t('kyc.builder.group');
 
     return (
-        <section aria-label={label} className="space-y-4 rounded-xl border p-4">
+        <section
+            aria-label={label}
+            className="space-y-4 rounded-xl border p-3 sm:p-4"
+        >
             <div className="flex items-start justify-between gap-3">
                 <h3 className="text-sm font-semibold">
                     {t('kyc.builder.group')} {position + 1}
@@ -1010,7 +1029,7 @@ function GroupEditor({
                 />
             </div>
 
-            <div className="grid gap-3 sm:grid-cols-2">
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                 <Field label={t('kyc.builder.group_name')}>
                     {(id) => (
                         <Input
@@ -1269,7 +1288,7 @@ function RequirementEditor({
                 />
             </div>
 
-            <div className="grid gap-3 sm:grid-cols-2">
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                 <Field label={t('kyc.builder.requirement_name')}>
                     {(id) => (
                         <Input
@@ -1455,7 +1474,7 @@ function SlotEditor({
                 />
             </div>
 
-            <div className="grid gap-3 sm:grid-cols-2">
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                 <Field label={t('kyc.builder.slot_label')}>
                     {(id) => (
                         <Input

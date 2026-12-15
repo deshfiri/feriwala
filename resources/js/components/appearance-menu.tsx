@@ -9,7 +9,11 @@ import {
     DropdownMenuSeparator,
     DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
-import { HeaderHint, headerIconControl } from '@/components/header/header-bar';
+import {
+    HeaderHint,
+    headerIcon,
+    headerIconControl,
+} from '@/components/header/header-bar';
 import { useAppearance, type Appearance } from '@/hooks/use-appearance';
 import { useTranslation } from '@/hooks/use-translation';
 import { cn } from '@/lib/utils';
@@ -25,6 +29,9 @@ import { cn } from '@/lib/utils';
  * The trigger shows the theme actually on screen. Both marks are rendered and
  * the `dark` class picks one, so the icon is right before hydration and flips
  * with the device when the choice is System.
+ *
+ * In the computer's bar only: below `lg` the choice sits at the foot of the
+ * slide-out menu (mobile redesign, 2026-12-15).
  */
 export default function AppearanceMenu({ className }: { className?: string }) {
     const { appearance, updateAppearance } = useAppearance();
@@ -52,17 +59,22 @@ export default function AppearanceMenu({ className }: { className?: string }) {
                     >
                         <Sun
                             aria-hidden="true"
-                            className="size-4 dark:hidden"
+                            className={cn(headerIcon, 'dark:hidden')}
                         />
                         <Moon
                             aria-hidden="true"
-                            className="hidden size-4 dark:block"
+                            className={cn(headerIcon, 'hidden dark:block')}
                         />
                     </Button>
                 </DropdownMenuTrigger>
             </HeaderHint>
 
-            <DropdownMenuContent align="end" sideOffset={8} className="w-48">
+            <DropdownMenuContent
+                align="end"
+                sideOffset={8}
+                collisionPadding={8}
+                className="w-48"
+            >
                 <DropdownMenuLabel className="text-muted-foreground text-xs font-medium">
                     {t('common.appearance.label')}
                 </DropdownMenuLabel>

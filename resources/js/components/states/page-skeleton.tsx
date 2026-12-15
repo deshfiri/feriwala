@@ -62,9 +62,12 @@ function StatRowSkeleton({ count }: { count: number }) {
     return (
         <StatCardGrid>
             {Array.from({ length: count }).map((_, index) => (
-                <Panel key={index} className="space-y-3 p-5">
-                    <Block className="h-3 w-24" delay={index * 60} />
-                    <Block className="h-8 w-20" delay={index * 60 + 40} />
+                <Panel key={index} className="min-w-0 space-y-3 p-4 sm:p-5">
+                    <Block className="h-3 w-24 max-w-full" delay={index * 60} />
+                    <Block
+                        className="h-7 w-20 max-w-full sm:h-8"
+                        delay={index * 60 + 40}
+                    />
                 </Panel>
             ))}
         </StatCardGrid>
@@ -74,14 +77,14 @@ function StatRowSkeleton({ count }: { count: number }) {
 function SectionSkeleton({ index }: { index: number }) {
     return (
         <Panel>
-            <div className="space-y-1.5 border-b px-5 py-4">
+            <div className="space-y-1.5 border-b px-4 py-3 sm:px-5 sm:py-4">
                 <Block className="h-5 w-40" delay={index * 80} />
                 <Block
                     className="h-4 w-72 max-w-full"
                     delay={index * 80 + 40}
                 />
             </div>
-            <div className="grid gap-4 px-5 py-5 sm:grid-cols-2">
+            <div className="grid gap-4 px-4 py-4 sm:grid-cols-2 sm:px-5 sm:py-5">
                 {Array.from({ length: 4 }).map((_, field) => (
                     <div key={field} className="space-y-2">
                         <Block className="h-3 w-24" delay={field * 50} />
@@ -127,7 +130,7 @@ export default function PageSkeleton({ spec }: { spec: PageSpec }) {
                                 delay={120}
                             />
                             <Block
-                                className="ml-auto h-8 w-24 rounded-lg"
+                                className="ml-auto h-8 w-24 rounded-lg max-sm:hidden"
                                 delay={180}
                             />
                         </div>
@@ -143,10 +146,13 @@ export default function PageSkeleton({ spec }: { spec: PageSpec }) {
                 )}
 
                 {spec.shape === 'dashboard' && (
-                    <div className="grid gap-4 lg:grid-cols-2">
+                    <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
                         {Array.from({ length: Math.max(spec.sections, 2) }).map(
                             (_, index) => (
-                                <Panel key={index} className="space-y-4 p-5">
+                                <Panel
+                                    key={index}
+                                    className="space-y-4 p-4 sm:p-5"
+                                >
                                     <Block
                                         className="h-5 w-40"
                                         delay={index * 80}

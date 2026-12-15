@@ -108,6 +108,7 @@ export default function GatewayKeysForm({
                                 type="submit"
                                 size="sm"
                                 disabled={processing}
+                                className="w-full sm:w-auto"
                             >
                                 {t('gateways.credentials.submit')}
                             </Button>
@@ -133,6 +134,7 @@ export default function GatewayKeysForm({
                                 size="sm"
                                 variant="outline"
                                 disabled={processing}
+                                className="w-full sm:w-auto"
                             >
                                 {t('gateways.connection.test')}
                             </Button>

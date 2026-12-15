@@ -157,8 +157,11 @@ export default function WebsiteOrder({
                 </div>
 
                 {/* Two columns, as on Banij staff's order page: the order on the left, who and what next on the right. */}
-                <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_22rem] lg:items-start">
-                    <div className="min-w-0 space-y-6">
+                {/* Below `lg` the two run as one column of cards, the
+                    order's full history moved to the end: the customer and
+                    the order's facts come before a long log. */}
+                <div className="grid grid-cols-1 gap-4 sm:gap-6 lg:grid-cols-[minmax(0,1fr)_22rem] lg:items-start">
+                    <div className="min-w-0 max-lg:contents lg:space-y-6">
                         {/* The same Progress steps Banij staff see: each stage, when, and who moved it. */}
                         <SectionCard
                             title={t('store_orders.timeline')}
@@ -181,7 +184,7 @@ export default function WebsiteOrder({
                                 {order.lines.map((line) => (
                                     <li
                                         key={line.id}
-                                        className="flex flex-wrap items-start justify-between gap-3 px-5 py-3"
+                                        className="flex flex-wrap items-start justify-between gap-3 px-4 py-3 max-sm:flex-nowrap sm:px-5"
                                     >
                                         <div className="min-w-0 space-y-0.5">
                                             <p className="font-medium">
@@ -216,12 +219,15 @@ export default function WebsiteOrder({
                                                 </p>
                                             )}
                                         </div>
-                                        <MoneyAmount amount={line.total} />
+                                        <MoneyAmount
+                                            amount={line.total}
+                                            className="shrink-0"
+                                        />
                                     </li>
                                 ))}
                             </ul>
 
-                            <dl className="border-border space-y-1 border-t px-5 py-3 text-sm">
+                            <dl className="border-border space-y-1 border-t px-4 py-3 text-sm sm:px-5">
                                 {(
                                     [
                                         ['subtotal', order.totals.subtotal],
@@ -391,6 +397,7 @@ export default function WebsiteOrder({
                             <SectionCard
                                 title={t('orders.timeline.title')}
                                 description={t('orders.timeline.description')}
+                                className="max-lg:order-last"
                             >
                                 <OrderTimeline entries={history} />
                             </SectionCard>
@@ -406,7 +413,7 @@ export default function WebsiteOrder({
                         />
                     </div>
 
-                    <aside className="min-w-0 space-y-6">
+                    <aside className="min-w-0 max-lg:contents lg:space-y-6">
                         <OrderCustomerCard
                             customer={customer_card}
                             actions={

@@ -108,6 +108,11 @@ export default function AdminSupplierWalletsIndex({
                     rowKey={(row) => row.id}
                     caption={t('supplier.admin.wallets.title')}
                     onlyReload={RELOAD_PROPS}
+                    activeFilters={
+                        ['supplier'].filter(
+                            (key) => getFilter(key) !== undefined,
+                        ).length
+                    }
                     filters={
                         <Input
                             className="h-8 w-40"

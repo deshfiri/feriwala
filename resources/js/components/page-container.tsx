@@ -7,7 +7,11 @@ import { cn } from '@/lib/utils';
  * Pages used to hand-roll `space-y-6 p-4`, which meant the gutter was whatever
  * the last person typed — and a screen that disagrees with its neighbour by four
  * pixels is the kind of thing nobody reports and everybody feels. One place sets
- * it now: 16px on a phone, 24px from `sm` up.
+ * it now: 16px on a phone, 24px from `sm` up — round the edges and between
+ * sections alike, so a phone screen reads in one even rhythm (mobile redesign,
+ * 2026-12-15). The foot of the page also clears a phone's home indicator
+ * (`--safe-bottom`, zero on a computer), so the last button on a long form is
+ * never under it when the page is scrolled to its end.
  *
  * `width` is about reading distance, not taste. A table wants the whole viewport
  * up to a generous cap — past it, a row is too long for the eye to track back;
@@ -26,9 +30,10 @@ export default function PageContainer({
 }) {
     return (
         <div
+            data-slot="page-container"
             className={cn(
-                'mx-auto w-full flex-1 px-4 py-5 sm:px-6 sm:py-6',
-                'space-y-5 sm:space-y-6',
+                'mx-auto w-full flex-1 px-4 pt-4 pb-[calc(1rem+var(--safe-bottom))] sm:px-6 sm:pt-6 sm:pb-[calc(1.5rem+var(--safe-bottom))]',
+                'space-y-4 sm:space-y-6',
                 width === 'narrow' ? 'max-w-4xl' : 'max-w-[96rem]',
                 className,
             )}

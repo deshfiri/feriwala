@@ -100,6 +100,7 @@ export default function BillingAddress({
                             <Button
                                 disabled={processing}
                                 data-test="save-billing-address"
+                                className="w-full sm:w-auto"
                             >
                                 {t('common.settings.billing_address.save')}
                             </Button>

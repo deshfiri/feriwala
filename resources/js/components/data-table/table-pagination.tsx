@@ -65,10 +65,12 @@ export default function TablePagination<T>({
         <div
             className={cn(
                 'border-border flex flex-wrap items-center gap-3 border-t px-4 py-3',
+                // A phone: the page controls on one row, the count under them.
+                'max-sm:flex-col-reverse max-sm:items-stretch max-sm:gap-2',
                 className,
             )}
         >
-            <p className="text-muted-foreground text-xs tabular-nums">
+            <p className="text-muted-foreground text-xs tabular-nums max-sm:text-center">
                 {t('common.table.showing', {
                     from: from ?? 0,
                     to: to ?? 0,
@@ -78,25 +80,31 @@ export default function TablePagination<T>({
 
             {last > 1 && (
                 <nav
-                    className="ml-auto flex items-center gap-1"
+                    className="ml-auto flex items-center gap-1 max-sm:ml-0 max-sm:justify-between max-sm:gap-3"
                     aria-label="Pagination"
                 >
                     <Button
                         variant="outline"
                         size="icon"
-                        className="size-7"
+                        // Thumb-sized on a phone, where the page numbers
+                        // give way to these two and "Page 2 of 12".
+                        className="size-10 sm:size-7"
                         disabled={current === 1}
                         onClick={() => onPageChange(current - 1)}
                         aria-label="Previous page"
                     >
-                        <ChevronLeft className="size-3.5" />
+                        <ChevronLeft className="size-4 sm:size-3.5" />
                     </Button>
+
+                    <p className="text-sm font-medium tabular-nums sm:hidden">
+                        {t('orders.page', { current, last })}
+                    </p>
 
                     {pageWindow(current, last).map((page, index) =>
                         page === 'gap' ? (
                             <span
                                 key={`gap-${index}`}
-                                className="text-muted-foreground px-1 text-xs"
+                                className="text-muted-foreground hidden px-1 text-xs sm:inline"
                                 aria-hidden="true"
                             >
                                 …
@@ -108,7 +116,7 @@ export default function TablePagination<T>({
                                     page === current ? 'default' : 'outline'
                                 }
                                 size="icon"
-                                className="size-7 text-xs tabular-nums"
+                                className="hidden size-7 text-xs tabular-nums sm:inline-flex"
                                 aria-current={
                                     page === current ? 'page' : undefined
                                 }
@@ -122,12 +130,12 @@ export default function TablePagination<T>({
                     <Button
                         variant="outline"
                         size="icon"
-                        className="size-7"
+                        className="size-10 sm:size-7"
                         disabled={current === last}
                         onClick={() => onPageChange(current + 1)}
                         aria-label="Next page"
                     >
-                        <ChevronRight className="size-3.5" />
+                        <ChevronRight className="size-4 sm:size-3.5" />
                     </Button>
                 </nav>
             )}

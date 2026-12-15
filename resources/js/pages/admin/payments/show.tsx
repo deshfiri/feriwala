@@ -341,13 +341,16 @@ export default function AdminPaymentShow({ payment, logs, manual }: Props) {
                     contentClassName="p-0"
                 >
                     {logs.length === 0 ? (
-                        <p className="text-muted-foreground px-5 py-4 text-sm">
+                        <p className="text-muted-foreground px-4 py-4 text-sm sm:px-5">
                             {t('payments.log.empty')}
                         </p>
                     ) : (
                         <ul className="divide-border divide-y text-sm">
                             {logs.map((entry) => (
-                                <li key={entry.id} className="px-5 py-3">
+                                <li
+                                    key={entry.id}
+                                    className="px-4 py-3 sm:px-5"
+                                >
                                     <div className="flex flex-wrap items-start justify-between gap-3">
                                         <div className="min-w-0">
                                             <p className="font-medium">

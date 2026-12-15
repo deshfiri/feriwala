@@ -689,14 +689,20 @@ function ReasonForm({
                             variant={variant}
                             disabled={processing}
                             aria-busy={processing || undefined}
-                            className="gap-2"
+                            className="gap-2 max-sm:w-full"
                             confirm={{ confirmLabel: label }}
                         >
                             {processing && <Spinner className="size-3.5" />}
                             {label}
                         </ConfirmButton>
                     ) : (
-                        <SubmitButton processing={processing} variant={variant}>
+                        <SubmitButton
+                            processing={processing}
+                            variant={variant}
+                            // On a phone the form's own button spans it, as
+                            // "Set password" below does.
+                            className="max-sm:w-full"
+                        >
                             {label}
                         </SubmitButton>
                     )}

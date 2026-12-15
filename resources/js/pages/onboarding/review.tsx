@@ -253,7 +253,7 @@ export default function OnboardingReview({
                                 !ready || !form.data.confirm || form.processing
                             }
                             aria-busy={form.processing || undefined}
-                            className="gap-2"
+                            className="w-full gap-2 sm:w-auto"
                             confirm={{
                                 title: t('onboarding.review.submit'),
                                 description: t('onboarding.review.description'),

@@ -290,7 +290,8 @@ export default function WebsiteWorkspace({
                                 />
                             )}
                         </div>
-                        <div className="ms-auto flex flex-wrap items-center gap-2">
+                        {/* On a phone the two share a row of their own. */}
+                        <div className="ms-auto flex flex-wrap items-center gap-2 max-sm:w-full max-sm:*:flex-1">
                             <Button asChild variant="outline" size="sm">
                                 <Link href={show.url(website.id)}>
                                     <Settings aria-hidden="true" />

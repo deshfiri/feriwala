@@ -167,8 +167,8 @@ export default function AdminDashboard({
             <Head title={t('dashboard.admin.title')} />
 
             <PageContainer>
-                <section className="bg-card border-border rounded-xl border p-6 shadow-sm">
-                    <h1 className="text-2xl font-semibold tracking-tight text-balance">
+                <section className="bg-card border-border rounded-xl border p-4 shadow-sm sm:p-6">
+                    <h1 className="text-xl font-semibold tracking-tight text-balance sm:text-2xl">
                         {t(`dashboard.greeting.${greeting.period}`, {
                             name: greeting.name,
                         })}
@@ -187,7 +187,7 @@ export default function AdminDashboard({
                         <EmptyState description={t('dashboard.admin.empty')} />
                     ) : (
                         <>
-                            <StatCardGrid>
+                            <StatCardGrid className="md:grid-cols-3 lg:grid-cols-3 xl:grid-cols-4">
                                 {cards.map((card) => (
                                     <Link
                                         key={card.key}
@@ -205,7 +205,7 @@ export default function AdminDashboard({
                                 ))}
                             </StatCardGrid>
 
-                            <div className="grid gap-4 md:gap-6 lg:grid-cols-3">
+                            <div className="grid grid-cols-1 gap-4 md:gap-6 lg:grid-cols-3">
                                 {trend && !charts?.trend && (
                                     <Panel
                                         className="lg:col-span-2"
@@ -263,7 +263,7 @@ export default function AdminDashboard({
                     <Deferred
                         data="charts"
                         fallback={
-                            <div className="grid gap-4 md:gap-6 lg:grid-cols-3">
+                            <div className="grid grid-cols-1 gap-4 md:gap-6 lg:grid-cols-3">
                                 <div className="lg:col-span-2">
                                     <ChartSkeleton height={300} />
                                 </div>
@@ -289,7 +289,7 @@ export default function AdminDashboard({
                 <Deferred
                     data="lists"
                     fallback={
-                        <div className="grid gap-4 md:grid-cols-2 md:gap-6">
+                        <div className="grid grid-cols-1 gap-4 md:grid-cols-2 md:gap-6">
                             <ChartSkeleton height={220} />
                             <ChartSkeleton height={220} />
                         </div>
@@ -415,7 +415,7 @@ function Kpis({ kpis }: { kpis?: DashboardKpis }) {
                     title={t('dashboard.admin.revenue.title')}
                     description={t('dashboard.admin.revenue.description')}
                 >
-                    <StatCardGrid className="lg:grid-cols-5">
+                    <StatCardGrid className="lg:grid-cols-3 xl:grid-cols-5">
                         {kpis.revenue.pieces.map((piece) => (
                             <MetricCard
                                 key={piece.key}
@@ -545,7 +545,9 @@ function Lists({ lists }: { lists?: DashboardLists }) {
 
     return (
         <DashboardSection title={t('dashboard.admin.activity')}>
-            <div className="grid gap-4 md:grid-cols-2 md:gap-6">{panels}</div>
+            <div className="grid grid-cols-1 gap-4 md:grid-cols-2 md:gap-6">
+                {panels}
+            </div>
         </DashboardSection>
     );
 }

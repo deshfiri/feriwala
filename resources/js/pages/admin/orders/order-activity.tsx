@@ -87,8 +87,9 @@ export default function OrderActivity({
                 <ol className="border-border space-y-4 border-s ps-4">
                     {entries.map((entry) => (
                         <li key={entry.key}>
-                            <p className="flex flex-wrap items-center gap-2 text-sm font-medium">
-                                <span className="bg-muted text-muted-foreground rounded-full px-2 py-0.5 text-xs font-medium">
+                            {/* A phone runs the words on after the chip, so a long change never leaves it alone on a line. */}
+                            <p className="flex flex-wrap items-center gap-2 text-sm font-medium max-sm:block">
+                                <span className="bg-muted text-muted-foreground rounded-full px-2 py-0.5 text-xs font-medium max-sm:me-1.5 max-sm:inline-block">
                                     {entry.track === 'order'
                                         ? t('orders.admin.activity.order')
                                         : t(AXIS_LABEL_KEY[entry.track])}

@@ -114,7 +114,7 @@ export default function EditCard({
                 </CloseContext>
             ) : (
                 items.length > 0 && (
-                    <dl className="grid gap-x-6 gap-y-3 text-sm sm:grid-cols-2">
+                    <dl className="grid grid-cols-1 gap-x-6 gap-y-3 text-sm sm:grid-cols-2">
                         {items.map((item, index) => (
                             <div
                                 key={item.label ?? index}
@@ -128,7 +128,7 @@ export default function EditCard({
                                         {item.label}
                                     </dt>
                                 )}
-                                <dd className="font-medium break-words">
+                                <dd className="font-medium wrap-anywhere">
                                     {read(item.value)}
                                 </dd>
                             </div>
@@ -137,7 +137,9 @@ export default function EditCard({
                 )
             )}
             {after && (
-                <div className={cn((open || items.length > 0) && 'mt-5')}>
+                <div
+                    className={cn((open || items.length > 0) && 'mt-4 sm:mt-5')}
+                >
                     {after}
                 </div>
             )}

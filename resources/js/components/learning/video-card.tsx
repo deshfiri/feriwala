@@ -122,10 +122,13 @@ export default function VideoCard({
     );
 }
 
-/** The grid every list of videos is laid out in. */
+/**
+ * The grid every list of videos is laid out in: one to a row on a phone, two
+ * on a tablet, three and then four on wider screens.
+ */
 export function VideoGrid({ children }: { children: React.ReactNode }) {
     return (
-        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
             {children}
         </div>
     );

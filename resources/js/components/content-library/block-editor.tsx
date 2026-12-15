@@ -163,7 +163,7 @@ export default function BlockEditor({
             <div
                 role="toolbar"
                 aria-label={t('content_library.editor.toolbar')}
-                className="bg-muted/40 sticky top-0 z-10 flex flex-wrap items-center gap-2 rounded-lg border p-2"
+                className="bg-muted/40 flex items-center gap-2 overflow-x-auto rounded-lg border p-2 max-sm:scrollbar-none sm:flex-wrap sm:overflow-visible lg:sticky lg:top-0 lg:z-10 [&>*]:shrink-0"
             >
                 <span className="text-muted-foreground px-1 text-xs font-medium">
                     {t('content_library.editor.add')}

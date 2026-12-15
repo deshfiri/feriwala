@@ -71,7 +71,9 @@ export default function SupplierWalletIndex({
                     />
                 ) : (
                     <>
-                        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+                        {/* Three across on a tablet too, rather than two
+                            and one left on its own. */}
+                        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 md:grid-cols-3">
                             <SectionCard title={t('supplier.wallet.total')}>
                                 <MoneyAmount
                                     amount={wallet.total}
@@ -108,7 +110,7 @@ export default function SupplierWalletIndex({
                             )}
                             headingLevel="h2"
                         >
-                            <dl className="grid gap-x-8 gap-y-3 sm:grid-cols-2 lg:grid-cols-4">
+                            <dl className="grid grid-cols-1 gap-x-8 gap-y-3 sm:grid-cols-2 lg:grid-cols-4">
                                 {[
                                     {
                                         key: 'platform_credit',
@@ -165,8 +167,11 @@ export default function SupplierWalletIndex({
                         <SectionCard
                             title={t('supplier.wallet.payable_totals')}
                         >
-                            <dl className="grid gap-4 text-sm sm:grid-cols-3">
-                                <div>
+                            {/* On a phone each total is a line, its label
+                                at the start and its amount at the end, so a
+                                large amount never runs into its neighbour. */}
+                            <dl className="grid grid-cols-1 gap-3 text-sm sm:grid-cols-3 sm:gap-4">
+                                <div className="flex items-baseline justify-between gap-3 sm:block">
                                     <dt className="text-muted-foreground text-xs">
                                         {t('supplier.wallet.pending_total')}
                                     </dt>
@@ -176,7 +181,7 @@ export default function SupplierWalletIndex({
                                         />
                                     </dd>
                                 </div>
-                                <div>
+                                <div className="flex items-baseline justify-between gap-3 sm:block">
                                     <dt className="text-muted-foreground text-xs">
                                         {t('supplier.wallet.eligible_total')}
                                     </dt>
@@ -186,7 +191,7 @@ export default function SupplierWalletIndex({
                                         />
                                     </dd>
                                 </div>
-                                <div>
+                                <div className="flex items-baseline justify-between gap-3 sm:block">
                                     <dt className="text-muted-foreground text-xs">
                                         {t('supplier.wallet.settled_total')}
                                     </dt>
@@ -218,19 +223,23 @@ export default function SupplierWalletIndex({
                             ) : (
                                 <ul className="divide-border divide-y text-sm">
                                     {recentEntries.map((entry) => (
+                                        // On a phone the amount and the date
+                                        // stay at the end of the line, one
+                                        // over the other, and the description
+                                        // wraps rather than being cut short.
                                         <li
                                             key={entry.id}
-                                            className="flex flex-wrap items-center justify-between gap-2 py-2 first:pt-0 last:pb-0"
+                                            className="flex items-start justify-between gap-3 py-2 first:pt-0 last:pb-0 sm:flex-wrap sm:items-center sm:gap-2"
                                         >
-                                            <div className="min-w-0">
+                                            <div className="min-w-0 max-sm:flex-1">
                                                 <div className="truncate font-medium">
                                                     {entry.type_label}
                                                 </div>
-                                                <div className="text-muted-foreground truncate text-xs">
+                                                <div className="text-muted-foreground text-xs break-words sm:truncate">
                                                     {entry.description}
                                                 </div>
                                             </div>
-                                            <div className="flex items-center gap-2">
+                                            <div className="flex shrink-0 flex-col items-end gap-0.5 sm:flex-row sm:items-center sm:gap-2">
                                                 <MoneyAmount
                                                     amount={entry.amount}
                                                     direction={

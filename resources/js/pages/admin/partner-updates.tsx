@@ -268,7 +268,7 @@ export default function PartnerUpdates({
                     </Notice>
                 )}
 
-                <div className="grid gap-6 xl:grid-cols-[minmax(0,1fr)_24rem] xl:items-start">
+                <div className="grid grid-cols-1 gap-4 sm:gap-6 xl:grid-cols-[minmax(0,1fr)_24rem] xl:items-start">
                     {can.send && (
                         <SectionCard
                             title={t('announcements.compose')}
@@ -578,6 +578,7 @@ export default function PartnerUpdates({
                                             form.data.channels.length === 0 ||
                                             reach === 0
                                         }
+                                        className="w-full sm:w-auto"
                                     >
                                         <Send aria-hidden="true" />
                                         {t('announcements.send')}
@@ -593,7 +594,7 @@ export default function PartnerUpdates({
                         contentClassName="p-0"
                     >
                         {announcements.length === 0 ? (
-                            <div className="p-5">
+                            <div className="p-4 sm:p-5">
                                 <EmptyState
                                     icon={Megaphone}
                                     title={t('announcements.history_empty')}
@@ -604,7 +605,7 @@ export default function PartnerUpdates({
                                 {announcements.map((item) => (
                                     <li
                                         key={item.id}
-                                        className="space-y-2 px-5 py-4"
+                                        className="space-y-2 px-4 py-4 sm:px-5"
                                     >
                                         <div className="flex items-start justify-between gap-3">
                                             <p className="min-w-0 font-medium break-words">

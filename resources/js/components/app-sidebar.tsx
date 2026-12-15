@@ -1,6 +1,9 @@
 import { Link, usePage } from '@inertiajs/react';
+import type { ComponentProps } from 'react';
 import { AccountBadge } from '@/components/account-badge';
 import AppLogo from '@/components/app-logo';
+import AppearanceToggleTab from '@/components/appearance-tabs';
+import LanguageSwitcher from '@/components/language-switcher';
 import { NavMain } from '@/components/nav-main';
 import {
     Sidebar,
@@ -8,7 +11,6 @@ import {
     SidebarFooter,
     SidebarHeader,
     SidebarMenu,
-    SidebarMenuButton,
     SidebarMenuItem,
     SidebarRail,
     useSidebar,
@@ -23,8 +25,14 @@ import { dashboard } from '@/routes';
  * 2026-12-15: "logo will be along with" the top bar), so on a computer it
  * starts under that bar and the logo sits right above it. It is part of the
  * page, kept in view while the page scrolls, so when the page is pulled past
- * its top the whole of it — bar, rail and page — moves together. On a phone the rail
- * opens as a sheet over the page, so the logo heads it there.
+ * its top the whole of it — bar, rail and page — moves together.
+ *
+ * Below `lg` (1024px) it is a menu that slides out over the page instead
+ * (mobile redesign, 2026-12-15): the logo heads it, then the account, then the
+ * navigation in rows tall enough for a thumb, with the Learning Center and
+ * Settings at its foot and, under them, the language and the appearance, which
+ * a phone's top bar has no room for. Its width, corner, safe-area padding and
+ * close button are shaped in `app.css`; it shuts when a page is chosen.
  *
  * The account menu lives in the top bar rather than down here, so there is
  * exactly one place to find it whether the rail is expanded, collapsed to
@@ -47,23 +55,7 @@ export function AppSidebar() {
         >
             {(isMobile || account) && (
                 <SidebarHeader className="gap-0 p-0">
-                    {isMobile && (
-                        <div className="flex h-(--header-height) shrink-0 items-center border-b px-3">
-                            <SidebarMenu>
-                                <SidebarMenuItem>
-                                    <SidebarMenuButton
-                                        size="lg"
-                                        asChild
-                                        className="h-10 hover:bg-transparent active:bg-transparent"
-                                    >
-                                        <Link href={dashboard()} prefetch>
-                                            <AppLogo />
-                                        </Link>
-                                    </SidebarMenuButton>
-                                </SidebarMenuItem>
-                            </SidebarMenu>
-                        </div>
-                    )}
+                    {isMobile && <MenuLogoRow href={dashboard()} />}
 
                     {account && (
                         <div className="border-b px-3 py-2.5 group-data-[collapsible=icon]:px-2">
@@ -87,8 +79,53 @@ export function AppSidebar() {
                 </SidebarFooter>
             )}
 
-            {/* Drag or click the edge to collapse, for people who never find the header trigger. */}
-            <SidebarRail />
+            {isMobile && <MenuPreferences />}
+
+            {/*
+             * Drag or click the edge to collapse, for people who never find
+             * the header trigger. Only the rail has an edge to drag.
+             */}
+            {!isMobile && <SidebarRail />}
         </Sidebar>
+    );
+}
+
+/**
+ * The head of the slide-out menu: the logo, in a row as tall as the top bar the
+ * menu slides over and at the same inset from the edge, with room at its end
+ * for the menu's close button (placed in `app.css`). Shared with the Supplier
+ * portal's menu.
+ */
+export function MenuLogoRow({
+    href,
+}: {
+    href: ComponentProps<typeof Link>['href'];
+}) {
+    return (
+        <div className="flex h-(--header-height) shrink-0 items-center border-b pr-14 pl-4">
+            <Link
+                href={href}
+                prefetch
+                className="focus-visible:ring-ring/50 flex h-10 min-w-0 items-center rounded-lg focus-visible:ring-2 focus-visible:outline-hidden"
+            >
+                <AppLogo />
+            </Link>
+        </div>
+    );
+}
+
+/**
+ * The foot of the slide-out menu: the language in use, and the appearance as
+ * one tap on Light, Dark or System, side by side at a thumb's 40px — where a
+ * phone keeps them (mobile redesign, 2026-12-15). A hairline sets them apart
+ * from the pages above, as the logo's and the account's rows are set apart at
+ * the head. Shared with the Supplier portal's menu.
+ */
+export function MenuPreferences() {
+    return (
+        <SidebarFooter className="flex-row items-center gap-2 border-t p-3">
+            <LanguageSwitcher variant="menu" className="min-w-0 flex-1" />
+            <AppearanceToggleTab iconOnly className="shrink-0 [&>button]:p-2" />
+        </SidebarFooter>
     );
 }

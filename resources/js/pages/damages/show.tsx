@@ -23,6 +23,7 @@ import {
 } from '@/components/ui/dialog';
 import { Spinner } from '@/components/ui/spinner';
 import { useTranslation } from '@/hooks/use-translation';
+import { cn } from '@/lib/utils';
 import type { Money } from '@/lib/money';
 import { index } from '@/routes/damages';
 import { store as deliveryRoute } from '@/routes/damages/delivery';
@@ -150,8 +151,8 @@ export default function MyDamage({
                     </p>
                 )}
 
-                <div className="grid gap-4 lg:grid-cols-[2fr_1fr]">
-                    <div className="space-y-4">
+                <div className="grid grid-cols-1 gap-4 lg:grid-cols-[2fr_1fr]">
+                    <div className="min-w-0 space-y-4">
                         <SectionCard title={t('damages.summary')}>
                             <div className="flex items-start gap-3">
                                 {damage.image ? (
@@ -167,8 +168,11 @@ export default function MyDamage({
                                 ) : (
                                     <LineThumb name={damage.product.name} />
                                 )}
-                                <dl className="grid min-w-0 flex-1 gap-x-6 gap-y-2 text-sm sm:grid-cols-2">
+                                {/* Two to a row on a phone too, the order's
+                                    number across both. */}
+                                <dl className="grid min-w-0 flex-1 grid-cols-2 gap-x-4 gap-y-2 text-sm sm:gap-x-6">
                                     <Fact
+                                        className="max-sm:col-span-2"
                                         label={t('damages.order')}
                                         value={
                                             <Link
@@ -257,7 +261,7 @@ export default function MyDamage({
                                 <SectionCard
                                     title={t('damages.delivery_title')}
                                 >
-                                    <dl className="grid gap-x-6 gap-y-2 text-sm sm:grid-cols-2">
+                                    <dl className="grid grid-cols-1 gap-x-6 gap-y-2 text-sm sm:grid-cols-2">
                                         <Fact
                                             label={t('damages.delivery')}
                                             value={t(
@@ -325,7 +329,7 @@ export default function MyDamage({
                         </SectionCard>
                     </div>
 
-                    <div className="space-y-4">
+                    <div className="min-w-0 space-y-4">
                         <SectionCard title={t('damages.deduction')}>
                             <FinancialsPanel
                                 financials={financials}
@@ -362,9 +366,17 @@ MyDamage.layout = {
     breadcrumbs: [{ title: 'nav.my_damages', href: index() }],
 };
 
-function Fact({ label, value }: { label: string; value: React.ReactNode }) {
+function Fact({
+    label,
+    value,
+    className,
+}: {
+    label: string;
+    value: React.ReactNode;
+    className?: string;
+}) {
     return (
-        <div className="min-w-0">
+        <div className={cn('min-w-0', className)}>
             <dt className="text-muted-foreground text-xs">{label}</dt>
             <dd className="break-words">{value}</dd>
         </div>

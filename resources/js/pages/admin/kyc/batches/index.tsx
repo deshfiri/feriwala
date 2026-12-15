@@ -177,7 +177,10 @@ export default function KycBatchTemplates({
                                     </p>
                                 </div>
 
-                                <div className="flex flex-wrap gap-2">
+                                {/* On a phone one row that scrolls sideways
+                                    to the card's edges, rather than a ragged
+                                    second line of buttons. */}
+                                <div className="flex flex-wrap gap-2 max-sm:-mx-4 max-sm:-my-1 max-sm:w-[calc(100%+2rem)] max-sm:scrollbar-none max-sm:flex-nowrap max-sm:overflow-x-auto max-sm:px-4 max-sm:py-1 max-sm:*:shrink-0">
                                     <Button variant="outline" size="sm" asChild>
                                         <Link href={edit(batch.id)}>
                                             <Pencil
@@ -302,7 +305,7 @@ export default function KycBatchTemplates({
                                     )}
                                 </div>
 
-                                <div className="bg-surface-subtle w-full rounded-lg border p-4">
+                                <div className="bg-surface-subtle w-full rounded-lg border p-3 sm:p-4">
                                     <p className="text-muted-foreground mb-3 text-xs font-medium tracking-wide uppercase">
                                         {t('kyc.builder.outline_title')}
                                     </p>

@@ -9,7 +9,9 @@ export default function Heading({
 }) {
     return (
         <header
-            className={variant === 'small' ? 'space-y-1' : 'mb-8 space-y-1'}
+            className={
+                variant === 'small' ? 'space-y-1' : 'mb-6 space-y-1 sm:mb-8'
+            }
         >
             <h2
                 className={

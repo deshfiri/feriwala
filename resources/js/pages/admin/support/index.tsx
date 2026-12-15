@@ -220,7 +220,7 @@ export default function AdminSupportIndex({
                     description={t('support.admin_description')}
                     actions={
                         (can.signature || can.settings) && (
-                            <div className="flex flex-wrap gap-2">
+                            <>
                                 {can.signature && (
                                     <Button variant="outline" asChild>
                                         <Link href={signature()}>
@@ -237,7 +237,7 @@ export default function AdminSupportIndex({
                                         </Link>
                                     </Button>
                                 )}
-                            </div>
+                            </>
                         )
                     }
                 />
@@ -263,6 +263,16 @@ export default function AdminSupportIndex({
                     caption={t('nav.support_tickets')}
                     searchPlaceholder={t('support.admin_search')}
                     onlyReload={['tickets', 'filters', 'counts']}
+                    activeFilters={
+                        [
+                            filters.status,
+                            filters.priority,
+                            filters.category,
+                            filters.department,
+                            filters.assignee,
+                            filters.unread,
+                        ].filter(Boolean).length
+                    }
                     filters={
                         <div className="flex flex-wrap gap-2">
                             {select(
@@ -357,11 +367,14 @@ export default function AdminSupportIndex({
                         </div>
                     }
                     renderCard={(row) => (
-                        <div className="space-y-1.5">
+                        // The whole card opens the ticket, as a list's cards
+                        // do: the link's own layer covers the card, edge to
+                        // edge (the list pads each card by 16px and 12px).
+                        <div className="has-[a:hover]:bg-surface-hover has-[a:active]:bg-surface-hover relative -mx-4 -my-3 space-y-1.5 px-4 py-3 transition-colors">
                             <div className="flex items-start justify-between gap-3">
                                 <Link
                                     href={show(row.id)}
-                                    className="inline-flex min-w-0 items-center gap-2 font-medium"
+                                    className="inline-flex min-w-0 items-center gap-2 text-sm font-medium after:absolute after:inset-0"
                                 >
                                     {row.unread && (
                                         <span

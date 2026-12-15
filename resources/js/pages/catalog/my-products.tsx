@@ -198,8 +198,10 @@ function ProductCard({
 
     return (
         <Card className="gap-0 p-0" data-test="my-product">
-            <div className="flex flex-col gap-4 p-5 sm:flex-row sm:items-start">
-                <div className="bg-muted flex size-20 shrink-0 items-center justify-center overflow-hidden rounded-lg">
+            {/* On a phone the photo sits beside the name and the buttons
+                share a row under both; from `sm`, one row as before. */}
+            <div className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-3 gap-y-4 p-4 sm:flex sm:flex-row sm:items-start sm:gap-4 sm:p-5">
+                <div className="bg-muted flex size-16 shrink-0 items-center justify-center overflow-hidden rounded-lg sm:size-20">
                     {product.image ? (
                         <img
                             src={product.image.url}
@@ -232,14 +234,17 @@ function ProductCard({
                     </p>
                 </div>
 
-                <div className="flex shrink-0 flex-wrap gap-2">
+                <div className="flex shrink-0 flex-wrap gap-2 max-sm:col-span-2 max-sm:*:flex-auto">
                     {product.totals.available > 0 && (
                         <Button
                             variant="outline"
                             onClick={() => setSending(true)}
                             data-test="send-to-me"
                         >
-                            <Truck aria-hidden="true" />
+                            <Truck
+                                aria-hidden="true"
+                                className="max-sm:hidden"
+                            />
                             {t('partner_products.my_products.send.open')}
                         </Button>
                     )}
@@ -249,7 +254,10 @@ function ProductCard({
                             onClick={() => setBuying(true)}
                             data-test="buy-more"
                         >
-                            <PackagePlus aria-hidden="true" />
+                            <PackagePlus
+                                aria-hidden="true"
+                                className="max-sm:hidden"
+                            />
                             {t('partner_products.my_products.buy_more')}
                         </Button>
                     )}
@@ -258,7 +266,7 @@ function ProductCard({
                         onClick={() => setViewing(true)}
                         data-test="history"
                     >
-                        <History aria-hidden="true" />
+                        <History aria-hidden="true" className="max-sm:hidden" />
                         {t('partner_products.my_products.history')}
                     </Button>
                 </div>
@@ -267,7 +275,7 @@ function ProductCard({
             <FiguresRow figures={product.totals} />
 
             {variations.length > 0 && (
-                <div className="border-t px-5 py-4">
+                <div className="border-t px-4 py-4 sm:px-5">
                     <p className="mb-2 text-sm font-medium">
                         {t('partner_products.my_products.variations')}
                     </p>
@@ -297,7 +305,7 @@ function ProductCard({
                 </div>
             )}
 
-            <div className="border-t px-5 py-4">
+            <div className="border-t px-4 py-4 sm:px-5">
                 <p className="mb-2 text-sm font-medium">
                     {t('partner_products.my_products.sell')}
                 </p>
@@ -310,7 +318,7 @@ function ProductCard({
                         {t('partner_products.my_products.no_websites')}
                     </p>
                 ) : (
-                    <div className="space-y-2">
+                    <ul className="space-y-2">
                         {product.storefronts.map((shop) => (
                             <StorefrontRow
                                 key={shop.id}
@@ -318,7 +326,7 @@ function ProductCard({
                                 slug={product.slug}
                             />
                         ))}
-                    </div>
+                    </ul>
                 )}
             </div>
 
@@ -361,7 +369,7 @@ function FiguresRow({ figures }: { figures: Figures }) {
             {shown.map((figure) => (
                 <div
                     key={figure}
-                    className="border-b px-5 py-3 last:border-b-0 sm:border-r lg:border-b-0"
+                    className="border-b px-4 py-3 last:border-b-0 sm:border-r sm:px-5 lg:border-b-0"
                 >
                     <dt className="text-muted-foreground text-xs">
                         {t(`partner_products.my_products.figures.${figure}`)}

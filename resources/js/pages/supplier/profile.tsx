@@ -1,6 +1,7 @@
 import EditCard, { EditForm } from '@/components/edit-card';
 import { Head } from '@inertiajs/react';
 import FormField from '@/components/forms/form-field';
+import NativeSelect from '@/components/forms/native-select';
 import SubmitButton from '@/components/forms/submit-button';
 import TextArea from '@/components/forms/text-area';
 import PageContainer from '@/components/page-container';
@@ -41,7 +42,7 @@ export default function SupplierProfile({
                     title={profile.business_name}
                     description={profile.reference}
                 >
-                    <dl className="grid gap-x-6 gap-y-3 text-sm sm:grid-cols-2">
+                    <dl className="grid grid-cols-1 gap-x-6 gap-y-3 text-sm sm:grid-cols-2">
                         {[
                             [t('supplier.fields.email'), profile.email],
                             [t('supplier.fields.mobile'), profile.mobile],
@@ -133,15 +134,14 @@ export default function SupplierProfile({
                                     required
                                 >
                                     {(field) => (
-                                        <select
+                                        <NativeSelect
                                             {...field}
                                             name="locale"
                                             defaultValue={profile.locale}
-                                            className="border-input bg-background h-9 w-full rounded-md border px-3 text-sm"
                                         >
                                             <option value="en">English</option>
                                             <option value="bn">বাংলা</option>
-                                        </select>
+                                        </NativeSelect>
                                     )}
                                 </FormField>
                                 <SubmitButton processing={processing}>

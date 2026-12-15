@@ -60,7 +60,13 @@ export default function PayoutMethodsPanel({
                     {t('payout.index.description')}
                 </p>
                 {can.create && (
-                    <Button size="sm" onClick={() => setCreating(true)}>
+                    <Button
+                        size="sm"
+                        onClick={() => setCreating(true)}
+                        // The row's one action: the width of a phone, as a
+                        // page's own header action is there.
+                        className="w-full sm:w-auto"
+                    >
                         {t('payout.index.add')}
                     </Button>
                 )}

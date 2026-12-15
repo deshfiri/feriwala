@@ -195,7 +195,9 @@ export default function AdminWalletTransaction({
                                             )}
                                     </div>
 
-                                    <div className="text-end">
+                                    {/* Its own line on a phone, at the
+                                        end, as a ledger reads. */}
+                                    <div className="text-end max-sm:w-full">
                                         <MoneyAmount
                                             amount={
                                                 isPositive(entry.credit)

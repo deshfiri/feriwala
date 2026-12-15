@@ -53,8 +53,11 @@ export default function SupplierWalletTransactions({
             header: t('supplier.transactions.description_column'),
             cell: (row) => (
                 <div className="min-w-0">
-                    <div className="truncate font-medium">{row.type_label}</div>
-                    <div className="text-muted-foreground truncate text-xs">
+                    {/* A phone's card has room for the whole line. */}
+                    <div className="font-medium md:truncate">
+                        {row.type_label}
+                    </div>
+                    <div className="text-muted-foreground text-xs md:truncate">
                         {row.reference} — {row.description}
                     </div>
                 </div>
@@ -126,6 +129,7 @@ export default function SupplierWalletTransactions({
                     rowKey={(row) => row.id}
                     caption={t('supplier.transactions.title')}
                     onlyReload={RELOAD_PROPS}
+                    activeFilters={getFilter('type') !== undefined ? 1 : 0}
                     filters={
                         <Select
                             value={getFilter('type') ?? ALL}

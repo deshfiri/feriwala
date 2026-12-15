@@ -77,10 +77,22 @@ export default function WalletStatementTable({
             },
         );
 
+    /*
+     * A movement goes one way, so on a phone card the out and in columns
+     * share the place beside the heading and only the one with a figure shows
+     * there; the dash the table needs in the other column is noise on a card.
+     */
+    const noFigure = (
+        <span className="text-muted-foreground in-data-[card-part=aside]:hidden">
+            —
+        </span>
+    );
+
     const columns: Column<WalletMovement>[] = [
         {
             key: 'created_at',
             header: t('wallet.columns.date'),
+            card: 'field',
             cell: (row) => (
                 <div className="min-w-0">
                     <div>{when(row.at)}</div>
@@ -93,6 +105,7 @@ export default function WalletStatementTable({
         {
             key: 'description',
             header: t('wallet.columns.description'),
+            card: 'title',
             cell: (row) => (
                 <div className="min-w-0">
                     <div className="truncate">{row.description}</div>
@@ -106,14 +119,18 @@ export default function WalletStatementTable({
             key: 'debit',
             header: t('wallet.columns.debit'),
             align: 'end',
+            card: 'aside',
             cell: (row) =>
                 row.debit === null || isZero(row.debit) ? (
-                    <span className="text-muted-foreground">—</span>
+                    noFigure
                 ) : (
                     <MoneyAmount
                         amount={row.debit}
                         direction="debit"
                         showSign
+                        // The sign and the ৳ may otherwise part company in
+                        // a narrow column (a tablet's table).
+                        className="whitespace-nowrap"
                     />
                 ),
         },
@@ -121,14 +138,16 @@ export default function WalletStatementTable({
             key: 'credit',
             header: t('wallet.columns.credit'),
             align: 'end',
+            card: 'aside',
             cell: (row) =>
                 row.credit === null || isZero(row.credit) ? (
-                    <span className="text-muted-foreground">—</span>
+                    noFigure
                 ) : (
                     <MoneyAmount
                         amount={row.credit}
                         direction="credit"
                         showSign
+                        className="whitespace-nowrap"
                     />
                 ),
         },
@@ -174,6 +193,15 @@ export default function WalletStatementTable({
             caption={caption ?? t('wallet.statement.caption')}
             searchPlaceholder={t('wallet.statement.search_placeholder')}
             onlyReload={['transactions', 'filters']}
+            activeFilters={
+                [
+                    filters.type,
+                    filters.status,
+                    filters.direction,
+                    filters.from,
+                    filters.to,
+                ].filter(Boolean).length
+            }
             actions={
                 exportUrl === undefined ? undefined : (
                     <Button variant="secondary" size="sm" asChild>
@@ -240,21 +268,40 @@ export default function WalletStatementTable({
                         ))}
                     </select>
 
-                    <input
-                        type="date"
-                        aria-label={t('wallet.statement.from')}
-                        className={dateClass}
-                        value={filters.from}
-                        onChange={(event) => filter('from', event.target.value)}
-                    />
+                    {/*
+                     * Stacked in the phone's filter sheet the two dates need
+                     * their names said; in the toolbar row from md they sit
+                     * as they always have, named by their aria-label.
+                     */}
+                    <label className="grid gap-1.5 text-sm md:flex md:items-center md:gap-1">
+                        <span className="text-muted-foreground md:hidden">
+                            {t('wallet.statement.from')}
+                        </span>
+                        <input
+                            type="date"
+                            aria-label={t('wallet.statement.from')}
+                            className={dateClass}
+                            value={filters.from}
+                            onChange={(event) =>
+                                filter('from', event.target.value)
+                            }
+                        />
+                    </label>
 
-                    <input
-                        type="date"
-                        aria-label={t('wallet.statement.to')}
-                        className={dateClass}
-                        value={filters.to}
-                        onChange={(event) => filter('to', event.target.value)}
-                    />
+                    <label className="grid gap-1.5 text-sm md:flex md:items-center md:gap-1">
+                        <span className="text-muted-foreground md:hidden">
+                            {t('wallet.statement.to')}
+                        </span>
+                        <input
+                            type="date"
+                            aria-label={t('wallet.statement.to')}
+                            className={dateClass}
+                            value={filters.to}
+                            onChange={(event) =>
+                                filter('to', event.target.value)
+                            }
+                        />
+                    </label>
                 </>
             }
             emptyState={

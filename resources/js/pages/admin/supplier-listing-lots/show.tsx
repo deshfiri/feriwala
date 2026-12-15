@@ -1,15 +1,14 @@
-import { Head, Link, useForm } from '@inertiajs/react';
-import { ArrowLeft } from 'lucide-react';
+import { Head, useForm } from '@inertiajs/react';
 import type { FormEvent } from 'react';
 import FormField from '@/components/forms/form-field';
 import SubmitButton from '@/components/forms/submit-button';
 import ProductConnectField from '@/components/product-links/product-connect-field';
 import MoneyAmount from '@/components/money-amount';
 import PageContainer from '@/components/page-container';
+import NativeSelect from '@/components/forms/native-select';
 import PageHeader from '@/components/page-header';
 import SectionCard from '@/components/section-card';
 import StatusPill from '@/components/status-pill';
-import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { useConfirm } from '@/hooks/use-confirm';
 import { useTranslation } from '@/hooks/use-translation';
@@ -236,22 +235,15 @@ export default function AdminSupplierListingLotShow({
                 <PageHeader
                     title={lot.title ?? lot.reference}
                     description={`${lot.reference} · ${supplier.business_name}`}
+                    back={{
+                        href: index(),
+                        label: t('supplier.admin.suppliers.back'),
+                    }}
                     actions={
-                        <>
-                            <StatusPill
-                                tone={lot.status_tone}
-                                label={lot.status_label}
-                            />
-                            <Button variant="outline" size="sm" asChild>
-                                <Link href={index()}>
-                                    <ArrowLeft
-                                        className="size-4"
-                                        aria-hidden="true"
-                                    />
-                                    {t('supplier.admin.suppliers.back')}
-                                </Link>
-                            </Button>
-                        </>
+                        <StatusPill
+                            tone={lot.status_tone}
+                            label={lot.status_label}
+                        />
                     }
                 />
 
@@ -488,7 +480,7 @@ export default function AdminSupplierListingLotShow({
                                                             )}
                                                         >
                                                             {(field) => (
-                                                                <select
+                                                                <NativeSelect
                                                                     {...field}
                                                                     value={
                                                                         entryDecision.category_id
@@ -506,7 +498,6 @@ export default function AdminSupplierListingLotShow({
                                                                             },
                                                                         )
                                                                     }
-                                                                    className="border-input bg-background h-9 w-full rounded-md border px-3 text-sm"
                                                                 >
                                                                     <option value="">
                                                                         —
@@ -529,7 +520,7 @@ export default function AdminSupplierListingLotShow({
                                                                             </option>
                                                                         ),
                                                                     )}
-                                                                </select>
+                                                                </NativeSelect>
                                                             )}
                                                         </FormField>
                                                     )}
@@ -612,7 +603,7 @@ function ItemDecisionFields({
                 error={errorFor('decision')}
             >
                 {(field) => (
-                    <select
+                    <NativeSelect
                         {...field}
                         value={decision.decision}
                         onChange={(e) =>
@@ -621,7 +612,6 @@ function ItemDecisionFields({
                                     .value as ItemDecision['decision'],
                             })
                         }
-                        className="border-input bg-background h-9 w-full rounded-md border px-3 text-sm"
                     >
                         <option value="skip">
                             {t('supplier.admin.listings.skip')}
@@ -635,7 +625,7 @@ function ItemDecisionFields({
                         <option value="correction">
                             {t('supplier.admin.listings.correction')}
                         </option>
-                    </select>
+                    </NativeSelect>
                 )}
             </FormField>
 
@@ -683,13 +673,12 @@ function ItemDecisionFields({
                         error={errorFor('variant_id')}
                     >
                         {(field) => (
-                            <select
+                            <NativeSelect
                                 {...field}
                                 value={decision.variant_id}
                                 onChange={(e) =>
                                     onChange({ variant_id: e.target.value })
                                 }
-                                className="border-input bg-background h-9 w-full rounded-md border px-3 text-sm"
                             >
                                 <option value="">—</option>
                                 {item.suggested_variants.map((variant) => (
@@ -697,7 +686,7 @@ function ItemDecisionFields({
                                         {variant.label}
                                     </option>
                                 ))}
-                            </select>
+                            </NativeSelect>
                         )}
                     </FormField>
                     {item.supply_mode === 'ready_stock' && (

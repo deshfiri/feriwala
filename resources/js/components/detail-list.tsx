@@ -8,6 +8,10 @@ import { cn } from '@/lib/utils';
  * marking it up as two unrelated lines loses that for anyone reading the page
  * structurally. Screens had each grown a private `Detail` helper or a `field()`
  * function to produce this, with the label a different size on every one.
+ *
+ * One pair to a row on a phone. A value with no spaces in it — an ID, an
+ * e-mail address, a link — breaks where it has to instead of pushing the page
+ * wider than the screen.
  */
 export default function DetailList({
     children,
@@ -22,7 +26,7 @@ export default function DetailList({
     return (
         <dl
             className={cn(
-                'grid gap-x-6 gap-y-4',
+                'grid grid-cols-1 gap-x-6 gap-y-4',
                 columns === 2 && 'sm:grid-cols-2',
                 columns === 3 && 'sm:grid-cols-2 lg:grid-cols-3',
                 className,
@@ -61,7 +65,7 @@ export function DetailItem({
             <dt className="text-muted-foreground text-xs font-medium">
                 {label}
             </dt>
-            <dd className="text-foreground text-sm font-medium break-words">
+            <dd className="text-foreground text-sm font-medium wrap-anywhere">
                 {children}
             </dd>
         </div>

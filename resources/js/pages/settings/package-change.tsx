@@ -101,7 +101,7 @@ export default function PackageChange({
                 </Notice>
             )}
 
-            <div className="space-y-6">
+            <div className="space-y-4 sm:space-y-6">
                 <Heading
                     variant="small"
                     title={t('package.change.title')}
@@ -146,7 +146,7 @@ export default function PackageChange({
                                     />
                                 </header>
 
-                                <dl className="grid gap-3 text-sm sm:grid-cols-3">
+                                <dl className="grid grid-cols-2 gap-3 text-sm sm:grid-cols-3">
                                     <div>
                                         <dt className="text-muted-foreground text-xs">
                                             {t('package.change.line', {
@@ -266,6 +266,7 @@ export default function PackageChange({
                                                 <Button
                                                     type="submit"
                                                     size="sm"
+                                                    className="w-full sm:w-auto"
                                                     disabled={
                                                         payerAddress !== null ||
                                                         (processing &&

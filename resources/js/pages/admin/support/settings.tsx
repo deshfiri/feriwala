@@ -125,7 +125,8 @@ export default function SupportSettings({
                     description={t('support.notifications.help')}
                 >
                     <ul className="divide-y rounded-lg border">
-                        <li className="flex items-start gap-4 p-4">
+                        {/* On a phone the words keep the row's width and the status goes under them. */}
+                        <li className="flex items-start gap-3 p-4 max-sm:grid max-sm:grid-cols-[auto_minmax(0,1fr)] max-sm:gap-y-2 sm:gap-4">
                             <span className="bg-brand/10 text-brand mt-0.5 rounded-md p-2">
                                 <Mail className="size-4" aria-hidden />
                             </span>
@@ -140,9 +141,10 @@ export default function SupportSettings({
                             <StatusPill
                                 tone="success"
                                 label={t('support.notifications.always_on')}
+                                className="max-sm:col-start-2"
                             />
                         </li>
-                        <li className="flex items-start gap-4 p-4">
+                        <li className="flex items-start gap-3 p-4 sm:gap-4">
                             <span className="bg-brand/10 text-brand mt-0.5 rounded-md p-2">
                                 <MessageSquareText
                                     className="size-4"
@@ -188,7 +190,7 @@ export default function SupportSettings({
                     title={t('support.signatures.title')}
                     description={t('support.signatures.help')}
                 >
-                    <div className="grid gap-6">
+                    <div className="grid gap-4 sm:gap-6">
                         <Form
                             {...SupportSettingsController.updateCompanySignature.form()}
                             options={{ preserveScroll: true }}
@@ -323,7 +325,7 @@ export default function SupportSettings({
                     title={t('support.settings.departments')}
                     description={t('support.settings.departments_help')}
                 >
-                    <div className="grid gap-6">
+                    <div className="grid gap-4 sm:gap-6">
                         {departments.map((department) => (
                             <Form
                                 key={department.id}
@@ -611,7 +613,7 @@ function AutomaticAssignment({
             description={t('support.assignment.settings_help')}
         >
             <div className="grid gap-4">
-                <div className="flex items-start gap-4 rounded-lg border p-4">
+                <div className="flex items-start gap-3 rounded-lg border p-4 sm:gap-4">
                     <span className="bg-brand/10 text-brand mt-0.5 rounded-md p-2">
                         <Shuffle className="size-4" aria-hidden />
                     </span>
@@ -648,9 +650,16 @@ function AutomaticAssignment({
                         {answering.map((agent) => (
                             <li
                                 key={agent.value}
-                                className="flex items-center gap-3 px-4 py-3"
+                                // On a phone the name keeps the row's width:
+                                // the status sits under it, the switch at the
+                                // end.
+                                className="flex items-center gap-3 px-4 py-3 max-sm:grid max-sm:grid-cols-[auto_minmax(0,1fr)_auto] max-sm:gap-y-1.5"
                             >
-                                <PersonAvatar name={agent.label} staff />
+                                <PersonAvatar
+                                    name={agent.label}
+                                    staff
+                                    className="max-sm:row-span-2"
+                                />
                                 <div className="grid min-w-0 flex-1">
                                     <span className="truncate text-sm font-medium">
                                         {agent.label}
@@ -673,8 +682,10 @@ function AutomaticAssignment({
                                             ? t('support.assignment.away')
                                             : t('support.assignment.taking')
                                     }
+                                    className="max-sm:col-start-2 max-sm:row-start-2"
                                 />
                                 <ToggleSwitch
+                                    className="max-sm:col-start-3 max-sm:row-span-2 max-sm:row-start-1"
                                     checked={!agent.away}
                                     disabled={!automatic}
                                     onCheckedChange={(checked) =>

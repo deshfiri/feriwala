@@ -203,8 +203,8 @@ export default function AdminSupportShow({
                     }
                 />
 
-                <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_22rem] xl:grid-cols-[minmax(0,1fr)_24rem]">
-                    <div className="grid min-w-0 content-start gap-6">
+                <div className="grid grid-cols-1 gap-4 sm:gap-6 lg:grid-cols-[minmax(0,1fr)_22rem] xl:grid-cols-[minmax(0,1fr)_24rem]">
+                    <div className="grid min-w-0 content-start gap-4 sm:gap-6">
                         {ticket.resolution_summary && ticket.resolved_at && (
                             <Notice
                                 tone="success"
@@ -237,10 +237,11 @@ export default function AdminSupportShow({
                                         'border-warning/40 bg-warning-subtle/30',
                                 )}
                             >
+                                {/* On a phone the two tabs share the card's width. */}
                                 <div
                                     role="tablist"
                                     aria-label={t('support.reply')}
-                                    className="bg-muted mb-4 inline-flex rounded-lg p-1"
+                                    className="bg-muted mb-4 inline-flex rounded-lg p-1 max-sm:flex max-sm:w-full"
                                 >
                                     <ComposerTab
                                         active={!internal}
@@ -311,7 +312,7 @@ export default function AdminSupportShow({
                                                                     .value,
                                                             )
                                                         }
-                                                        className="w-52"
+                                                        className="w-52 max-sm:flex-1"
                                                     >
                                                         <option value="">
                                                             {t(
@@ -345,7 +346,7 @@ export default function AdminSupportShow({
                         <Deliveries deliveries={deliveries} when={when} />
                     </div>
 
-                    <aside className="grid min-w-0 content-start gap-6">
+                    <aside className="grid min-w-0 content-start gap-4 sm:gap-6">
                         <PartnerCard partner={partner} />
 
                         {(can.edit || can.transfer) && (
@@ -496,7 +497,7 @@ function ComposerTab({
             aria-selected={active}
             onClick={onSelect}
             className={cn(
-                'inline-flex items-center gap-2 rounded-md px-3 py-1.5 text-sm font-medium transition-colors [&_svg]:size-4',
+                'inline-flex items-center gap-2 rounded-md px-3 py-1.5 text-sm font-medium transition-colors max-sm:min-w-0 max-sm:flex-auto max-sm:justify-center max-sm:gap-1.5 max-sm:px-2 max-sm:py-2 [&_svg]:size-4',
                 active
                     ? 'bg-background text-foreground shadow-sm'
                     : 'text-muted-foreground hover:text-foreground',
@@ -733,7 +734,7 @@ function AssignmentForm({
                         type="submit"
                         variant="outline"
                         disabled={processing}
-                        className="w-fit"
+                        className="w-full sm:w-fit"
                     >
                         {processing ? <Spinner /> : <ArrowRightLeft />}
                         {supervisor
@@ -759,7 +760,7 @@ function Deliveries({
     return (
         <SectionCard contentClassName="p-0">
             <details className="group">
-                <summary className="flex cursor-pointer list-none items-center justify-between gap-3 px-5 py-4">
+                <summary className="flex cursor-pointer list-none items-center justify-between gap-3 px-4 py-4 sm:px-5">
                     <span className="grid gap-0.5">
                         <span className="font-semibold">
                             {t('support.deliveries.title')}
@@ -777,7 +778,7 @@ function Deliveries({
                     </span>
                 </summary>
                 {deliveries.length === 0 ? (
-                    <p className="text-muted-foreground border-t px-5 py-4 text-sm">
+                    <p className="text-muted-foreground border-t px-4 py-4 text-sm sm:px-5">
                         {t('support.deliveries.empty')}
                     </p>
                 ) : (
@@ -785,7 +786,7 @@ function Deliveries({
                         {deliveries.map((delivery) => (
                             <li
                                 key={delivery.id}
-                                className="flex items-start gap-3 px-5 py-3"
+                                className="flex items-start gap-3 px-4 py-3 sm:px-5"
                             >
                                 <span
                                     className="text-muted-foreground mt-0.5"

@@ -77,10 +77,13 @@ export default function GroupCard({
             )}
         >
             {/* The whole row folds the group; the heading's button is what a
-                keyboard or screen reader uses. */}
+                keyboard or screen reader uses. On a phone the pills take a
+                line of their own under the title, so the title keeps the
+                width; the chevron stays at the end of the first line. From
+                `sm`, all on one row. */}
             <div
                 onClick={onToggle}
-                className="hover:bg-accent/40 flex cursor-pointer items-start gap-3 rounded-xl p-5 transition-colors"
+                className="hover:bg-accent/40 flex cursor-pointer items-start gap-3 rounded-xl p-4 transition-colors max-sm:flex-wrap max-sm:gap-y-2 sm:p-5"
             >
                 <span
                     aria-hidden="true"
@@ -116,29 +119,31 @@ export default function GroupCard({
                         </p>
                     )}
                 </div>
-                <div className="flex shrink-0 flex-wrap items-center justify-end gap-1.5">
-                    <StatusPill
-                        tone={group.required ? 'info' : 'neutral'}
-                        label={t(
-                            group.required
-                                ? 'kyc.batch_form.required'
-                                : 'kyc.batch_form.optional',
-                        )}
-                    />
-                    <StatusPill
-                        tone={
-                            done
-                                ? 'success'
-                                : group.status === 'in_progress'
-                                  ? 'info'
-                                  : 'neutral'
-                        }
-                        label={t(`kyc.batch_form.status_${group.status}`)}
-                    />
+                <div className="flex shrink-0 items-center gap-1.5 max-sm:contents">
+                    <div className="flex flex-wrap items-center justify-end gap-1.5 max-sm:order-last max-sm:basis-full max-sm:justify-start max-sm:pl-10">
+                        <StatusPill
+                            tone={group.required ? 'info' : 'neutral'}
+                            label={t(
+                                group.required
+                                    ? 'kyc.batch_form.required'
+                                    : 'kyc.batch_form.optional',
+                            )}
+                        />
+                        <StatusPill
+                            tone={
+                                done
+                                    ? 'success'
+                                    : group.status === 'in_progress'
+                                      ? 'info'
+                                      : 'neutral'
+                            }
+                            label={t(`kyc.batch_form.status_${group.status}`)}
+                        />
+                    </div>
                     <ChevronDown
                         aria-hidden="true"
                         className={cn(
-                            'text-muted-foreground ml-1 size-5 transition-transform duration-200',
+                            'text-muted-foreground ml-1 size-5 shrink-0 transition-transform duration-200 max-sm:mt-0.5',
                             open && 'rotate-180',
                         )}
                     />
@@ -146,7 +151,7 @@ export default function GroupCard({
             </div>
 
             {open && (
-                <div id={bodyId} className="space-y-4 border-t p-5">
+                <div id={bodyId} className="space-y-4 border-t p-4 sm:p-5">
                     {group.rule === 'any' && (
                         <ChooseOne
                             group={group}
@@ -605,7 +610,7 @@ function OptionPanel({
                 </p>
             )}
 
-            <div className="grid gap-4 sm:grid-cols-2">
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
                 {option.slots.map((slot) => (
                     <div
                         key={slot.key}

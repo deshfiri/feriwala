@@ -109,7 +109,7 @@ export default function WebsiteIntegration({
                     description={t('website.pages.integration')}
                 />
 
-                <div className="bg-card flex flex-wrap items-center gap-x-3 gap-y-2 rounded-xl border p-5">
+                <div className="bg-card flex flex-wrap items-center gap-x-3 gap-y-2 rounded-xl border p-4 sm:p-5">
                     <StatusPill
                         tone={websiteHealthTone(website.connection.health)}
                         label={website.connection.health_label}

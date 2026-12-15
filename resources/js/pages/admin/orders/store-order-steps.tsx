@@ -206,6 +206,7 @@ export default function StoreOrderStepsPanel({
                                 type="button"
                                 onClick={() => void move()}
                                 disabled={disabled}
+                                className="w-full sm:w-auto"
                                 data-test="next-action"
                             >
                                 {busy && <Spinner />}

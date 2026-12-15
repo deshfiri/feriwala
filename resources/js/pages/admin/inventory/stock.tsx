@@ -2,6 +2,7 @@ import { Head, Link } from '@inertiajs/react';
 import { Boxes, Plus, Warehouse as WarehouseIcon } from 'lucide-react';
 import { useState } from 'react';
 import DataTable from '@/components/data-table/data-table';
+import NativeSelect from '@/components/forms/native-select';
 import PageContainer from '@/components/page-container';
 import PageHeader from '@/components/page-header';
 import EmptyState from '@/components/states/empty-state';
@@ -29,9 +30,6 @@ type Props = {
     units?: StockUnit[];
     can: { track: boolean };
 };
-
-const selectClass =
-    'border-input bg-background focus-visible:ring-ring h-9 rounded-lg border px-3 text-sm focus-visible:ring-2 focus-visible:outline-none';
 
 /**
  * Central stock, per warehouse and SKU (§19).
@@ -170,9 +168,14 @@ export default function AdminStock({
                     caption={t('inventory.stock.caption')}
                     searchPlaceholder={t('inventory.stock.search')}
                     onlyReload={['items', 'filters']}
+                    activeFilters={
+                        [filters.warehouse, filters.state].filter(Boolean)
+                            .length
+                    }
                     filters={
                         <>
-                            <select
+                            <NativeSelect
+                                size="sm"
                                 aria-label={t(
                                     'inventory.stock.filter_warehouse',
                                 )}
@@ -183,7 +186,6 @@ export default function AdminStock({
                                         event.target.value || undefined,
                                     )
                                 }
-                                className={selectClass}
                             >
                                 <option value="">
                                     {t('inventory.stock.all_warehouses')}
@@ -196,9 +198,10 @@ export default function AdminStock({
                                         {warehouse.name} ({warehouse.code})
                                     </option>
                                 ))}
-                            </select>
+                            </NativeSelect>
 
-                            <select
+                            <NativeSelect
+                                size="sm"
                                 aria-label={t('inventory.stock.filter_state')}
                                 value={filters.state ?? ''}
                                 onChange={(event) =>
@@ -207,7 +210,6 @@ export default function AdminStock({
                                         event.target.value || undefined,
                                     )
                                 }
-                                className={selectClass}
                             >
                                 <option value="">
                                     {t('inventory.stock.all_states')}
@@ -221,7 +223,7 @@ export default function AdminStock({
                                 <option value="out_of_stock">
                                     {t('inventory.states.out_of_stock')}
                                 </option>
-                            </select>
+                            </NativeSelect>
                         </>
                     }
                     renderCard={(row) => (
@@ -238,7 +240,7 @@ export default function AdminStock({
                                 </div>
                                 {statePill(row)}
                             </div>
-                            <dl className="grid grid-cols-3 gap-2 text-xs">
+                            <dl className="grid grid-cols-4 gap-x-2 gap-y-2 text-xs">
                                 {STOCK_BUCKETS.map((bucket) => (
                                     <div key={bucket}>
                                         <dt className="text-muted-foreground">

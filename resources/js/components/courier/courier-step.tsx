@@ -23,7 +23,7 @@ export default function CourierStep({
     children?: ReactNode;
 }) {
     return (
-        <li className="flex gap-4 px-5 py-5">
+        <li className="flex gap-3 p-4 sm:gap-4 sm:p-5">
             <span
                 aria-hidden="true"
                 className={cn(

@@ -94,8 +94,8 @@ export default function ExternalOrder({ order, timeline }: Props) {
                     })}
                 </Notice>
 
-                <div className="grid gap-6 lg:grid-cols-3">
-                    <div className="space-y-6 lg:col-span-2">
+                <div className="grid grid-cols-1 gap-4 sm:gap-6 lg:grid-cols-3">
+                    <div className="min-w-0 space-y-4 sm:space-y-6 lg:col-span-2">
                         <SectionCard
                             title={t('orders.external.sections.overview')}
                         >
@@ -176,12 +176,14 @@ export default function ExternalOrder({ order, timeline }: Props) {
                                                     'orders.external.sections.products',
                                                 )}
                                             </th>
-                                            <th className="py-2 pr-3 text-right font-medium">
+                                            {/* On a phone the quantity and price
+                                                are a line under the product. */}
+                                            <th className="py-2 pr-3 text-right font-medium max-sm:hidden">
                                                 {t(
                                                     'orders.external.fields.quantity',
                                                 )}
                                             </th>
-                                            <th className="py-2 pr-3 text-right font-medium">
+                                            <th className="py-2 pr-3 text-right font-medium max-sm:hidden">
                                                 {t(
                                                     'orders.external.fields.unit_price',
                                                 )}
@@ -200,25 +202,39 @@ export default function ExternalOrder({ order, timeline }: Props) {
                                                     <div className="font-medium">
                                                         {line.name}
                                                     </div>
-                                                    <div className="text-muted-foreground text-xs">
+                                                    <div className="text-muted-foreground text-xs break-words">
                                                         {line.sku &&
                                                             `${t('orders.external.fields.sku')}: ${line.sku}`}
                                                         {line.variant &&
                                                             ` · ${line.variant}`}
                                                     </div>
+                                                    <div className="text-muted-foreground text-xs tabular-nums sm:hidden">
+                                                        {t(
+                                                            'orders.lines.quantity_each',
+                                                            {
+                                                                quantity:
+                                                                    line.quantity.toLocaleString(
+                                                                        locale,
+                                                                    ),
+                                                                amount: line
+                                                                    .unit_price
+                                                                    .formatted,
+                                                            },
+                                                        )}
+                                                    </div>
                                                 </td>
-                                                <td className="tabular py-2 pr-3 text-right">
+                                                <td className="tabular py-2 pr-3 text-right max-sm:hidden">
                                                     {line.quantity.toLocaleString(
                                                         locale,
                                                     )}
                                                 </td>
-                                                <td className="py-2 pr-3 text-right">
+                                                <td className="py-2 pr-3 text-right max-sm:hidden">
                                                     <MoneyAmount
                                                         amount={line.unit_price}
                                                         direction="neutral"
                                                     />
                                                 </td>
-                                                <td className="py-2 text-right">
+                                                <td className="py-2 text-right max-sm:align-top">
                                                     <MoneyAmount
                                                         amount={line.total}
                                                         direction="neutral"
@@ -239,7 +255,7 @@ export default function ExternalOrder({ order, timeline }: Props) {
                         </SectionCard>
                     </div>
 
-                    <div className="space-y-6">
+                    <div className="min-w-0 space-y-4 sm:space-y-6">
                         <SectionCard
                             title={t('orders.external.sections.customer')}
                             actions={

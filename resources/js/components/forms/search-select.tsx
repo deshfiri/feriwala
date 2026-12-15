@@ -184,7 +184,7 @@ export default function SearchSelect({
                                 }}
                                 onMouseEnter={() => setActive(index)}
                                 className={cn(
-                                    'flex cursor-pointer items-center justify-between gap-3 px-3 py-2 text-sm',
+                                    'flex cursor-pointer items-center justify-between gap-3 px-3 py-2 text-sm pointer-coarse:py-2.5',
                                     index === active && 'bg-accent',
                                     option.id === value && 'font-medium',
                                 )}

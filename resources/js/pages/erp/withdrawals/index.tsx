@@ -174,6 +174,9 @@ export default function AccountWithdrawalsIndex({
                         rowKey={(row) => row.id}
                         caption={t('withdrawal.erp.title')}
                         onlyReload={RELOAD_PROPS}
+                        activeFilters={
+                            getFilter('status') === undefined ? 0 : 1
+                        }
                         filters={
                             <Select
                                 value={getFilter('status') ?? ALL}

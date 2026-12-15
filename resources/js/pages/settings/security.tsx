@@ -46,7 +46,7 @@ export default function Security(props: Props) {
             <h1 className="sr-only">{t('common.settings.nav.security')}</h1>
 
             {mustEnrol && (
-                <Alert variant="destructive" className="mb-6">
+                <Alert variant="destructive" className="mb-4 sm:mb-6">
                     <ShieldAlert className="h-4 w-4" />
                     <AlertTitle>
                         {t('security.two_factor.required_title')}
@@ -143,6 +143,7 @@ export default function Security(props: Props) {
                                 <Button
                                     disabled={processing}
                                     data-test="update-password-button"
+                                    className="w-full sm:w-auto"
                                 >
                                     {t('security.password.save')}
                                 </Button>

@@ -27,7 +27,7 @@ export default function SupplierListingLotCreate() {
             <Head title={t('supplier.listing_lots.create_title')} />
 
             <PageContainer width="narrow">
-                <form onSubmit={submit} className="space-y-6">
+                <form onSubmit={submit} className="space-y-4 sm:space-y-6">
                     <PageHeader
                         title={t('supplier.listing_lots.create_title')}
                         description={t(

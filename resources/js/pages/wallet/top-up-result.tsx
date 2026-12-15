@@ -167,7 +167,8 @@ export default function WalletTopUpResult({ payment, balances }: Props) {
                     </dl>
                 </SectionCard>
 
-                <div className="flex flex-wrap gap-2">
+                {/* On a phone the buttons share the width. */}
+                <div className="flex flex-wrap gap-2 max-sm:*:flex-1">
                     <Button asChild>
                         <Link href={show()}>
                             {t('wallet.top_up.result.to_wallet')}

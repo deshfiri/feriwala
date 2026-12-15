@@ -3,6 +3,7 @@ import Notice from '@/components/notice';
 import { Button } from '@/components/ui/button';
 import { Spinner } from '@/components/ui/spinner';
 import { useTranslation } from '@/hooks/use-translation';
+import { cn } from '@/lib/utils';
 import { Section } from './parts';
 import type { CustomerHistory } from './types';
 
@@ -27,6 +28,22 @@ export default function CourierHistory({
     const { summary } = couriers;
     const percent = (value: number | null) =>
         value === null ? null : `${value}%`;
+    // Each figure's own label, which a phone shows above it in place of the heading row.
+    const labels = [
+        t('fraud.history.total'),
+        t('fraud.history.delivered'),
+        t('fraud.history.returned'),
+        t('fraud.history.success'),
+    ];
+    /*
+     * Below `sm` a drawer is too narrow for five columns: each courier is a
+     * block, its name across the top and its four figures under it, each
+     * with its label.
+     */
+    const figureCell =
+        'max-sm:p-0 max-sm:text-left max-sm:before:block max-sm:before:text-xs max-sm:before:font-normal max-sm:before:text-muted-foreground max-sm:before:content-[attr(data-label)]';
+    const phoneRow =
+        'max-sm:grid max-sm:grid-cols-[repeat(4,auto)] max-sm:justify-between max-sm:gap-x-3 max-sm:gap-y-1 max-sm:py-2';
 
     const empty = !couriers.available
         ? 'fraud.history.no_courier'
@@ -74,8 +91,8 @@ export default function CourierHistory({
                 )
             ) : (
                 <div className="overflow-x-auto">
-                    <table className="w-full text-sm">
-                        <thead className="text-muted-foreground text-left text-xs">
+                    <table className="w-full text-sm max-sm:block">
+                        <thead className="text-muted-foreground text-left text-xs max-sm:hidden">
                             <tr className="border-b">
                                 <th className="py-1.5 pr-2 font-normal">
                                     {t('fraud.history.courier')}
@@ -94,10 +111,10 @@ export default function CourierHistory({
                                 </th>
                             </tr>
                         </thead>
-                        <tbody className="divide-y">
+                        <tbody className="divide-y max-sm:block">
                             {couriers.records.map((record) => (
-                                <tr key={record.courier}>
-                                    <td className="py-1.5 pr-2">
+                                <tr key={record.courier} className={phoneRow}>
+                                    <td className="py-1.5 pr-2 max-sm:col-span-4 max-sm:p-0">
                                         <div className="font-medium">
                                             {record.label}
                                         </div>
@@ -130,7 +147,11 @@ export default function CourierHistory({
                                     ].map((value, index) => (
                                         <td
                                             key={index}
-                                            className="px-2 py-1.5 text-right align-top tabular-nums last:pr-0"
+                                            data-label={labels[index]}
+                                            className={cn(
+                                                'px-2 py-1.5 text-right align-top tabular-nums last:pr-0',
+                                                figureCell,
+                                            )}
                                         >
                                             {value ?? '—'}
                                         </td>
@@ -138,8 +159,8 @@ export default function CourierHistory({
                                 </tr>
                             ))}
                             {couriers.records.length > 1 && summary && (
-                                <tr className="font-semibold">
-                                    <td className="py-1.5 pr-2">
+                                <tr className={cn('font-semibold', phoneRow)}>
+                                    <td className="py-1.5 pr-2 max-sm:col-span-4 max-sm:p-0">
                                         {t('fraud.history.total')}
                                     </td>
                                     {[
@@ -150,7 +171,11 @@ export default function CourierHistory({
                                     ].map((value, index) => (
                                         <td
                                             key={index}
-                                            className="px-2 py-1.5 text-right tabular-nums last:pr-0"
+                                            data-label={labels[index]}
+                                            className={cn(
+                                                'px-2 py-1.5 text-right tabular-nums last:pr-0',
+                                                figureCell,
+                                            )}
                                         >
                                             {value ?? '—'}
                                         </td>

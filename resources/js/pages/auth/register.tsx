@@ -107,7 +107,7 @@ export default function Register({
                             agree to on the right; one column on a phone.
                             `items-start`, or an error in one section stretches
                             the fields of the other. */}
-                        <div className="grid items-start gap-x-10 gap-y-5 md:grid-cols-2">
+                        <div className="grid grid-cols-1 items-start gap-x-10 gap-y-5 md:grid-cols-2">
                             <div className="grid gap-5">
                                 <div className="grid gap-2">
                                     <Label htmlFor="name">

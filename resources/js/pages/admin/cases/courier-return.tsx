@@ -11,8 +11,13 @@ import NativeSelect from '@/components/forms/native-select';
 import { Label } from '@/components/ui/label';
 import { useTranslation } from '@/hooks/use-translation';
 import type { StatusTone } from '@/lib/status';
+import { cn } from '@/lib/utils';
 import { index as casesIndex } from '@/routes/admin/cases';
 import { receipt } from '@/routes/admin/cases/courier-returns';
+
+/** A phone's line block: the cell's own column label above what it holds. */
+const PHONE_LABELLED =
+    'max-sm:p-0 max-sm:text-left max-sm:before:mb-1 max-sm:before:block max-sm:before:text-xs max-sm:before:font-medium max-sm:before:text-muted-foreground max-sm:before:content-[attr(data-label)]';
 
 type Line = {
     id: string;
@@ -200,9 +205,15 @@ export default function CourierReturnPage({
 
                 <SectionCard title={t('cases.courier_return.lines.title')}>
                     <form onSubmit={submit} className="space-y-4">
+                        {/*
+                            Below sm each line is a block of its own: the
+                            product across the top, where it goes and how many
+                            were sent, then the two counts side by side, each
+                            under its column's own label.
+                        */}
                         <div className="overflow-x-auto">
-                            <table className="w-full text-sm">
-                                <thead className="text-muted-foreground text-left text-xs">
+                            <table className="w-full text-sm max-sm:block">
+                                <thead className="text-muted-foreground text-left text-xs max-sm:hidden">
                                     <tr>
                                         <th className="py-2 pr-3 font-medium">
                                             {t(
@@ -231,10 +242,13 @@ export default function CourierReturnPage({
                                         </th>
                                     </tr>
                                 </thead>
-                                <tbody className="divide-border divide-y">
+                                <tbody className="divide-border divide-y max-sm:block">
                                     {r.lines.map((line, index) => (
-                                        <tr key={line.id}>
-                                            <td className="py-2 pr-3">
+                                        <tr
+                                            key={line.id}
+                                            className="max-sm:grid max-sm:grid-cols-2 max-sm:gap-x-3 max-sm:gap-y-3 max-sm:py-3"
+                                        >
+                                            <td className="py-2 pr-3 max-sm:col-span-2 max-sm:p-0">
                                                 <div className="font-medium">
                                                     {line.product}
                                                 </div>
@@ -249,15 +263,39 @@ export default function CourierReturnPage({
                                                     </span>
                                                 </div>
                                             </td>
-                                            <td className="py-2 pr-3">
+                                            <td
+                                                data-label={t(
+                                                    'cases.courier_return.lines.source',
+                                                )}
+                                                className={cn(
+                                                    'py-2 pr-3',
+                                                    PHONE_LABELLED,
+                                                )}
+                                            >
                                                 {t(
                                                     `cases.courier_return.sources.${line.source}`,
                                                 )}
                                             </td>
-                                            <td className="py-2 pr-3 text-right tabular-nums">
+                                            <td
+                                                data-label={t(
+                                                    'cases.courier_return.lines.sent',
+                                                )}
+                                                className={cn(
+                                                    'py-2 pr-3 text-right tabular-nums',
+                                                    PHONE_LABELLED,
+                                                )}
+                                            >
                                                 {line.quantity_sent}
                                             </td>
-                                            <td className="py-2 pr-3 text-right">
+                                            <td
+                                                data-label={t(
+                                                    'cases.courier_return.lines.restock',
+                                                )}
+                                                className={cn(
+                                                    'py-2 pr-3 text-right',
+                                                    PHONE_LABELLED,
+                                                )}
+                                            >
                                                 {can.receive ? (
                                                     <Input
                                                         type="number"
@@ -267,7 +305,7 @@ export default function CourierReturnPage({
                                                         aria-label={t(
                                                             'cases.courier_return.lines.restock',
                                                         )}
-                                                        className="ml-auto w-20 text-right"
+                                                        className="ml-auto w-20 text-right max-sm:w-full max-sm:text-left"
                                                         value={
                                                             form.data.lines[
                                                                 index
@@ -287,7 +325,15 @@ export default function CourierReturnPage({
                                                     </span>
                                                 )}
                                             </td>
-                                            <td className="py-2 text-right">
+                                            <td
+                                                data-label={t(
+                                                    'cases.courier_return.lines.damaged',
+                                                )}
+                                                className={cn(
+                                                    'py-2 text-right',
+                                                    PHONE_LABELLED,
+                                                )}
+                                            >
                                                 {can.receive ? (
                                                     <Input
                                                         type="number"
@@ -297,7 +343,7 @@ export default function CourierReturnPage({
                                                         aria-label={t(
                                                             'cases.courier_return.lines.damaged',
                                                         )}
-                                                        className="ml-auto w-20 text-right"
+                                                        className="ml-auto w-20 text-right max-sm:w-full max-sm:text-left"
                                                         value={
                                                             form.data.lines[
                                                                 index
@@ -501,6 +547,7 @@ export default function CourierReturnPage({
                                     <Button
                                         type="submit"
                                         disabled={form.processing}
+                                        className="w-full sm:w-auto"
                                     >
                                         {t(
                                             'cases.courier_return.receive.submit',

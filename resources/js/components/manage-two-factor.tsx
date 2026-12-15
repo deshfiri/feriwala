@@ -48,7 +48,7 @@ export default function ManageTwoFactor(props: Props) {
     }
 
     return (
-        <div className="space-y-6">
+        <div className="space-y-4 sm:space-y-6">
             <Heading
                 variant="small"
                 title={t('security.two_factor.title')}
@@ -86,9 +86,12 @@ export default function ManageTwoFactor(props: Props) {
                         {t('security.two_factor.disabled_hint')}
                     </p>
 
-                    <div>
+                    <div className="w-full sm:w-auto">
                         {hasSetupData ? (
-                            <Button onClick={() => setShowSetupModal(true)}>
+                            <Button
+                                onClick={() => setShowSetupModal(true)}
+                                className="w-full sm:w-auto"
+                            >
                                 <ShieldCheck />
                                 {t('security.two_factor.continue_setup')}
                             </Button>
@@ -98,7 +101,11 @@ export default function ManageTwoFactor(props: Props) {
                                 onSuccess={() => setShowSetupModal(true)}
                             >
                                 {({ processing }) => (
-                                    <Button type="submit" disabled={processing}>
+                                    <Button
+                                        type="submit"
+                                        disabled={processing}
+                                        className="w-full sm:w-auto"
+                                    >
                                         {t('security.two_factor.enable')}
                                     </Button>
                                 )}

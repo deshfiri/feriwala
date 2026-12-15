@@ -1,6 +1,11 @@
 import { Link, router, usePage } from '@inertiajs/react';
 import { Bell, BellOff, Check, CheckCheck } from 'lucide-react';
-import { HeaderHint, headerIconControl } from '@/components/header/header-bar';
+import {
+    HeaderHint,
+    headerBadge,
+    headerIcon,
+    headerIconControl,
+} from '@/components/header/header-bar';
 import { Button } from '@/components/ui/button';
 import {
     DropdownMenu,
@@ -53,12 +58,9 @@ export default function NotificationMenu() {
                                 : t('nav.notifications.none')
                         }
                     >
-                        <Bell aria-hidden="true" className="size-4" />
+                        <Bell aria-hidden="true" className={headerIcon} />
                         {hasUnread && (
-                            <span
-                                aria-hidden="true"
-                                className="bg-brand text-brand-foreground ring-background absolute -top-0.5 -right-0.5 flex h-4 min-w-4 items-center justify-center rounded-full px-1 text-[10px] leading-none font-semibold tabular-nums ring-2"
-                            >
+                            <span aria-hidden="true" className={headerBadge}>
                                 {unreadCount > BADGE_CAP
                                     ? `${BADGE_CAP}+`
                                     : unreadCount}
@@ -68,12 +70,18 @@ export default function NotificationMenu() {
                 </DropdownMenuTrigger>
             </HeaderHint>
 
+            {/*
+             * On a phone the panel spans the screen less 8px a side, and is
+             * never taller than the room below the bar: the list scrolls
+             * inside it, its heading stays put.
+             */}
             <DropdownMenuContent
                 align="end"
                 sideOffset={8}
-                className="w-80 overflow-hidden rounded-xl p-0"
+                collisionPadding={8}
+                className="flex max-h-(--radix-dropdown-menu-content-available-height) w-[calc(100vw-1rem)] flex-col overflow-hidden rounded-xl p-0 sm:w-80"
             >
-                <div className="border-border flex items-center justify-between gap-2 border-b px-4 py-3">
+                <div className="border-border flex shrink-0 items-center justify-between gap-2 border-b px-4 py-3">
                     <div className="flex min-w-0 items-center gap-2">
                         <p className="text-sm font-semibold">
                             {t('nav.notifications.title')}
@@ -124,7 +132,7 @@ export default function NotificationMenu() {
                         </p>
                     </div>
                 ) : (
-                    <ul className="max-h-96 scrollbar-thin overflow-y-auto">
+                    <ul className="max-h-96 min-h-0 scrollbar-thin overflow-y-auto overscroll-contain">
                         {notifications.map((notification) => (
                             <li
                                 key={notification.id}

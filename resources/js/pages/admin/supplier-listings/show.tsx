@@ -1,5 +1,4 @@
-import { Head, Link, useForm } from '@inertiajs/react';
-import { ArrowLeft } from 'lucide-react';
+import { Head, useForm } from '@inertiajs/react';
 import type { FormEvent } from 'react';
 import FormField from '@/components/forms/form-field';
 import SubmitButton from '@/components/forms/submit-button';
@@ -7,10 +6,10 @@ import ProductConnectField from '@/components/product-links/product-connect-fiel
 import TextArea from '@/components/forms/text-area';
 import MoneyAmount from '@/components/money-amount';
 import PageContainer from '@/components/page-container';
+import NativeSelect from '@/components/forms/native-select';
 import PageHeader from '@/components/page-header';
 import SectionCard from '@/components/section-card';
 import StatusPill from '@/components/status-pill';
-import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { useConfirm } from '@/hooks/use-confirm';
 import { useTranslation } from '@/hooks/use-translation';
@@ -203,22 +202,15 @@ export default function AdminSupplierListingShow({
                 <PageHeader
                     title={listing.product_name}
                     description={`${listing.reference} · ${supplier.business_name}`}
+                    back={{
+                        href: index(),
+                        label: t('supplier.admin.suppliers.back'),
+                    }}
                     actions={
-                        <>
-                            <StatusPill
-                                tone={listing.status_tone}
-                                label={listing.status_label}
-                            />
-                            <Button variant="outline" size="sm" asChild>
-                                <Link href={index()}>
-                                    <ArrowLeft
-                                        className="size-4"
-                                        aria-hidden="true"
-                                    />
-                                    {t('supplier.admin.suppliers.back')}
-                                </Link>
-                            </Button>
-                        </>
+                        <StatusPill
+                            tone={listing.status_tone}
+                            label={listing.status_label}
+                        />
                     }
                 />
 
@@ -520,7 +512,7 @@ export default function AdminSupplierListingShow({
                                                     )}
                                                 >
                                                     {(field) => (
-                                                        <select
+                                                        <NativeSelect
                                                             {...field}
                                                             value={
                                                                 form.data
@@ -533,7 +525,6 @@ export default function AdminSupplierListingShow({
                                                                         .value,
                                                                 )
                                                             }
-                                                            className="border-input bg-background h-9 w-full rounded-md border px-3 text-sm"
                                                         >
                                                             <option value="">
                                                                 —
@@ -554,7 +545,7 @@ export default function AdminSupplierListingShow({
                                                                     </option>
                                                                 ),
                                                             )}
-                                                        </select>
+                                                        </NativeSelect>
                                                     )}
                                                 </FormField>
                                             </div>
@@ -588,7 +579,7 @@ export default function AdminSupplierListingShow({
                                                 )}
                                             >
                                                 {(field) => (
-                                                    <select
+                                                    <NativeSelect
                                                         {...field}
                                                         value={
                                                             decisionItem.decision
@@ -600,7 +591,6 @@ export default function AdminSupplierListingShow({
                                                                     .value as ItemDecision['decision'],
                                                             })
                                                         }
-                                                        className="border-input bg-background h-9 w-full rounded-md border px-3 text-sm"
                                                     >
                                                         <option value="skip">
                                                             {t(
@@ -622,7 +612,7 @@ export default function AdminSupplierListingShow({
                                                                 'supplier.admin.listings.correction',
                                                             )}
                                                         </option>
-                                                    </select>
+                                                    </NativeSelect>
                                                 )}
                                             </FormField>
 

@@ -196,7 +196,7 @@ export default function StorefrontProfitShow({
                     title={profit.order.reference}
                     description={`${profit.partner.name}${profit.partner.number ? ` · ${profit.partner.number}` : ''}`}
                     actions={
-                        <div className="flex flex-wrap gap-2">
+                        <>
                             <Button asChild variant="outline" size="sm">
                                 <Link href={index()}>
                                     <ArrowLeft aria-hidden="true" />
@@ -208,11 +208,11 @@ export default function StorefrontProfitShow({
                                     {t('storefront_profit.fields.order')}
                                 </Link>
                             </Button>
-                        </div>
+                        </>
                     }
                 />
 
-                <div className="grid gap-4 lg:grid-cols-[2fr_1fr]">
+                <div className="grid grid-cols-1 gap-4 lg:grid-cols-[2fr_1fr]">
                     <div className="space-y-4">
                         <SectionCard title={t('storefront_profit.title')}>
                             <div className="mb-3 flex flex-wrap items-center gap-2">
@@ -368,6 +368,7 @@ export default function StorefrontProfitShow({
                                             type="submit"
                                             size="sm"
                                             disabled={holdForm.processing}
+                                            className="w-full sm:w-auto"
                                             confirm={{
                                                 title: t(
                                                     'storefront_profit.hold.confirm_title',
@@ -405,6 +406,7 @@ export default function StorefrontProfitShow({
                                         type="submit"
                                         size="sm"
                                         disabled={retryForm.processing}
+                                        className="w-full sm:w-auto"
                                         confirm={{
                                             title: t(
                                                 'storefront_profit.confirm.retry_title',
@@ -660,6 +662,7 @@ function CorrectionForm({
                 type="submit"
                 size="sm"
                 disabled={form.processing || !preview || preview.error !== null}
+                className="w-full sm:w-auto"
                 confirm={{
                     title: t('storefront_profit.confirm.correct_title'),
                     description: t('storefront_profit.confirm.correct_body'),

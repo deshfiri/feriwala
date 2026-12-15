@@ -430,7 +430,7 @@ export default function WebsiteCouponForm({
 
             <InputError message={(errors as Record<string, string>).website} />
 
-            <div className="flex flex-row-reverse justify-end gap-2">
+            <div className="flex flex-row-reverse justify-end gap-2 max-sm:*:flex-1">
                 <Button type="button" variant="outline" onClick={onDone}>
                     {t('website.coupons.cancel')}
                 </Button>

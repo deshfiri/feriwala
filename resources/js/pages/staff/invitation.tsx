@@ -40,7 +40,7 @@ export default function StaffInvitationPage({
 
     if (!invitation) {
         return (
-            <div className="mx-auto max-w-md p-6">
+            <div className="mx-auto max-w-md p-4 sm:p-6">
                 <Head title={t('common.staff_invitation.title')} />
                 <Heading
                     title={t('common.staff_invitation.cannot_use')}
@@ -54,7 +54,7 @@ export default function StaffInvitationPage({
     const alreadyPlaced = viewer?.hasAccount ?? false;
 
     return (
-        <div className="mx-auto max-w-md space-y-6 p-6">
+        <div className="mx-auto max-w-md space-y-4 p-4 sm:space-y-6 sm:p-6">
             <Head title={t('common.staff_invitation.title')} />
 
             <Heading
@@ -74,7 +74,7 @@ export default function StaffInvitationPage({
             />
 
             {wrongPerson ? (
-                <p className="text-muted-foreground text-sm">
+                <p className="text-muted-foreground text-sm break-words">
                     {t('common.staff_invitation.wrong_person', {
                         email: invitation.email,
                     })}
@@ -100,6 +100,7 @@ export default function StaffInvitationPage({
                             disabled={
                                 processing || wrongPerson || alreadyPlaced
                             }
+                            className="w-full sm:w-auto"
                         >
                             {t('common.staff_invitation.accept')}
                         </Button>

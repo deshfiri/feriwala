@@ -1,6 +1,6 @@
-import { usePage } from '@inertiajs/react';
-import type { ReactNode } from 'react';
-import { SidebarProvider } from '@/components/ui/sidebar';
+import { router, usePage } from '@inertiajs/react';
+import { useEffect, type ReactNode } from 'react';
+import { SidebarProvider, useSidebar } from '@/components/ui/sidebar';
 import type { AppVariant } from '@/types';
 
 type Props = {
@@ -34,7 +34,36 @@ export function AppShell({ children, variant = 'sidebar', className }: Props) {
                 } as React.CSSProperties
             }
         >
+            <MenuAutoClose />
             {children}
         </SidebarProvider>
     );
+}
+
+/**
+ * Below `lg` the navigation is a menu sliding out over the page. Whatever
+ * takes the person to another page — a row in the menu, Search pages, a
+ * notification, the browser's back gesture — the menu is shut when the page
+ * arrives, so the page asked for is what they see. A row in the menu also
+ * shuts it the moment it is tapped (`NavMain`); this catches every other way.
+ *
+ * It is shut too when the screen grows past `lg` and the rail takes over (a
+ * tablet turned sideways), so turning it back does not bring the menu out
+ * again unasked.
+ */
+function MenuAutoClose() {
+    const { isMobile, setOpenMobile } = useSidebar();
+
+    useEffect(
+        () => router.on('navigate', () => setOpenMobile(false)),
+        [setOpenMobile],
+    );
+
+    useEffect(() => {
+        if (!isMobile) {
+            setOpenMobile(false);
+        }
+    }, [isMobile, setOpenMobile]);
+
+    return null;
 }

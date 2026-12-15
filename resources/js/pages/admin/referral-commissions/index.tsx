@@ -165,6 +165,20 @@ export default function ReferralCommissions({
                     caption={t('referral.commissions.title')}
                     searchPlaceholder={t('referral.commissions.search')}
                     onlyReload={['commissions', 'filters']}
+                    activeFilters={
+                        [
+                            filters.status,
+                            filters.trigger,
+                            filters.level,
+                            filters.from,
+                            filters.to,
+                        ].filter(
+                            (value) =>
+                                value !== null &&
+                                value !== undefined &&
+                                value !== '',
+                        ).length
+                    }
                     filters={
                         <div className="flex flex-wrap gap-2">
                             <select
@@ -232,27 +246,45 @@ export default function ReferralCommissions({
                                 }
                                 className={`${controlClass} w-24`}
                             />
-                            <input
-                                type="date"
-                                aria-label={t('referral.commissions.from')}
-                                defaultValue={filters.from ?? ''}
-                                onChange={(e) =>
-                                    setFilter(
-                                        'from',
-                                        e.target.value || undefined,
-                                    )
-                                }
-                                className={`${controlClass} w-36`}
-                            />
-                            <input
-                                type="date"
-                                aria-label={t('referral.commissions.to')}
-                                defaultValue={filters.to ?? ''}
-                                onChange={(e) =>
-                                    setFilter('to', e.target.value || undefined)
-                                }
-                                className={`${controlClass} w-36`}
-                            />
+                            {/*
+                             * Stacked in the phone's filter sheet the two
+                             * dates need their names said; inline from md
+                             * they sit as before, named by their aria-label.
+                             */}
+                            <label className="grid gap-1.5 text-sm md:flex md:items-center md:gap-1">
+                                <span className="text-muted-foreground md:hidden">
+                                    {t('referral.commissions.from')}
+                                </span>
+                                <input
+                                    type="date"
+                                    aria-label={t('referral.commissions.from')}
+                                    defaultValue={filters.from ?? ''}
+                                    onChange={(e) =>
+                                        setFilter(
+                                            'from',
+                                            e.target.value || undefined,
+                                        )
+                                    }
+                                    className={`${controlClass} w-36`}
+                                />
+                            </label>
+                            <label className="grid gap-1.5 text-sm md:flex md:items-center md:gap-1">
+                                <span className="text-muted-foreground md:hidden">
+                                    {t('referral.commissions.to')}
+                                </span>
+                                <input
+                                    type="date"
+                                    aria-label={t('referral.commissions.to')}
+                                    defaultValue={filters.to ?? ''}
+                                    onChange={(e) =>
+                                        setFilter(
+                                            'to',
+                                            e.target.value || undefined,
+                                        )
+                                    }
+                                    className={`${controlClass} w-36`}
+                                />
+                            </label>
                         </div>
                     }
                     renderCard={(row) => (
@@ -278,12 +310,15 @@ export default function ReferralCommissions({
                                     {when(row.created_at)}
                                 </span>
                             </div>
-                            <Link
-                                href={event(row.event)}
-                                className="text-sm underline-offset-4 hover:underline"
-                            >
-                                {t('referral.commissions.open_event')}
-                            </Link>
+                            {/* At the card's foot, as a list's own
+                                cards put a row's action. */}
+                            <div className="flex justify-end">
+                                <Button variant="ghost" size="sm" asChild>
+                                    <Link href={event(row.event)}>
+                                        {t('referral.commissions.open_event')}
+                                    </Link>
+                                </Button>
+                            </div>
                         </div>
                     )}
                     emptyState={

@@ -202,7 +202,10 @@ export default function ReferralChains({
                                     {chain.upline.map((ancestor) => (
                                         <li
                                             key={ancestor.id}
-                                            className="flex flex-wrap items-center justify-between gap-2 py-2"
+                                            // On a phone the level is a
+                                            // label beside the account, its
+                                            // status under the name.
+                                            className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-4 gap-y-0.5 py-2 sm:flex sm:flex-wrap sm:items-center sm:justify-between sm:gap-2"
                                         >
                                             <span className="text-muted-foreground">
                                                 {t('referral.mine.level', {
@@ -212,7 +215,7 @@ export default function ReferralChains({
                                                 })}
                                             </span>
                                             {accountLink(ancestor)}
-                                            <span className="text-muted-foreground text-xs">
+                                            <span className="text-muted-foreground col-start-2 text-xs">
                                                 {ancestor.status_label}
                                             </span>
                                         </li>
@@ -302,6 +305,7 @@ export default function ReferralChains({
                                                     type="submit"
                                                     size="sm"
                                                     disabled={processing}
+                                                    className="w-full sm:w-auto"
                                                 >
                                                     {processing && <Spinner />}
                                                     {t(

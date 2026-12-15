@@ -134,7 +134,7 @@ export default function ListingLotMediaManager({
                 {...media.store.form(listingId)}
                 options={{ preserveScroll: true }}
                 resetOnSuccess
-                className="grid gap-3 rounded-lg border border-dashed p-4 sm:grid-cols-3"
+                className="grid grid-cols-1 gap-3 rounded-lg border border-dashed p-4 sm:grid-cols-3"
             >
                 {({ errors, processing, progress }) => (
                     <>
@@ -174,11 +174,14 @@ export default function ListingLotMediaManager({
                             value={items.length === 0 ? 'primary' : 'gallery'}
                         />
 
-                        <div className="flex items-center gap-3 sm:col-span-3">
+                        {/* The button spans a phone's width; the upload's
+                            progress bar then takes a line of its own. */}
+                        <div className="flex flex-wrap items-center gap-3 sm:col-span-3">
                             <Button
                                 type="submit"
                                 disabled={processing}
                                 size="sm"
+                                className="w-full sm:w-auto"
                             >
                                 <ImagePlus
                                     className="size-4"

@@ -1,5 +1,4 @@
-import { Form, Head, Link } from '@inertiajs/react';
-import { ArrowLeft } from 'lucide-react';
+import { Form, Head } from '@inertiajs/react';
 import ConfirmButton from '@/components/confirm/confirm-button';
 import FormField from '@/components/forms/form-field';
 import SubmitButton from '@/components/forms/submit-button';
@@ -9,7 +8,6 @@ import PageContainer from '@/components/page-container';
 import PageHeader from '@/components/page-header';
 import SectionCard from '@/components/section-card';
 import StatusPill from '@/components/status-pill';
-import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Spinner } from '@/components/ui/spinner';
 import { useTranslation } from '@/hooks/use-translation';
@@ -54,6 +52,10 @@ export default function AdminSupplierOfferShow({ offer }: { offer: Offer }) {
                 <PageHeader
                     title={offer.product_name}
                     description={`${offer.reference} · ${offer.supplier}`}
+                    back={{
+                        href: index(),
+                        label: t('supplier.admin.suppliers.back'),
+                    }}
                     actions={
                         <>
                             <StatusPill
@@ -68,15 +70,6 @@ export default function AdminSupplierOfferShow({ offer }: { offer: Offer }) {
                                         : t('supplier.offers.state_suspended')
                                 }
                             />
-                            <Button variant="outline" size="sm" asChild>
-                                <Link href={index()}>
-                                    <ArrowLeft
-                                        className="size-4"
-                                        aria-hidden="true"
-                                    />
-                                    {t('supplier.admin.suppliers.back')}
-                                </Link>
-                            </Button>
                         </>
                     }
                 />

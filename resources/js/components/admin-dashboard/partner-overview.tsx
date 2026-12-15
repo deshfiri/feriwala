@@ -91,7 +91,7 @@ export default function PartnerOverview({
     return (
         <>
             <section
-                className="grid gap-4"
+                className="grid min-w-0 grid-cols-1 gap-4"
                 aria-label={t('dashboard.partner.overview')}
             >
                 <DashboardFilterBar
@@ -108,7 +108,7 @@ export default function PartnerOverview({
                 <Deferred
                     data="charts"
                     fallback={
-                        <div className="grid gap-4 md:gap-6 lg:grid-cols-3">
+                        <div className="grid grid-cols-1 gap-4 md:gap-6 lg:grid-cols-3">
                             <div className="lg:col-span-2">
                                 <ChartSkeleton height={300} />
                             </div>
@@ -123,7 +123,7 @@ export default function PartnerOverview({
             <Deferred
                 data="lists"
                 fallback={
-                    <div className="grid gap-4 md:grid-cols-2 md:gap-6">
+                    <div className="grid grid-cols-1 gap-4 md:grid-cols-2 md:gap-6">
                         <ChartSkeleton height={220} />
                         <ChartSkeleton height={220} />
                     </div>
@@ -133,7 +133,7 @@ export default function PartnerOverview({
                 !lists.error &&
                 (lists.best_sellers || lists.recent_orders) ? (
                     <DashboardSection title={t('dashboard.partner.activity')}>
-                        <div className="grid gap-4 md:grid-cols-2 md:gap-6">
+                        <div className="grid grid-cols-1 gap-4 md:grid-cols-2 md:gap-6">
                             {lists.best_sellers && (
                                 <Panel
                                     title={t(

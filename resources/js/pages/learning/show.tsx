@@ -72,8 +72,8 @@ export default function LearningVideo({ video, progress_url }: Props) {
                     }
                 />
 
-                <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_20rem] xl:grid-cols-[minmax(0,1fr)_22rem]">
-                    <div className="grid min-w-0 content-start gap-6">
+                <div className="grid grid-cols-1 gap-4 sm:gap-6 lg:grid-cols-[minmax(0,1fr)_20rem] xl:grid-cols-[minmax(0,1fr)_22rem]">
+                    <div className="grid min-w-0 content-start gap-4 sm:gap-6">
                         <SectionCard contentClassName="p-0">
                             <VideoPlayer
                                 video={video}
@@ -91,7 +91,7 @@ export default function LearningVideo({ video, progress_url }: Props) {
                         )}
                     </div>
 
-                    <aside className="grid min-w-0 content-start gap-6">
+                    <aside className="grid min-w-0 content-start gap-4 sm:gap-6">
                         <SectionCard title={t('learning.show.your_progress')}>
                             <ProgressSummary
                                 progress={progress}
@@ -205,7 +205,7 @@ function ProgressSummary({
 
     return (
         <div className="space-y-3">
-            <p className="text-2xl font-semibold tracking-tight tabular-nums">
+            <p className="text-xl font-semibold tracking-tight tabular-nums sm:text-2xl">
                 {t('learning.show.progress', { percent: String(percent) })}
             </p>
             <div

@@ -110,6 +110,8 @@ export default function PermissionsIndex({ permissions, modules, can }: Props) {
         {
             key: 'type',
             header: t('access.permissions.columns.type'),
+            // A pill: on a phone card it sits under the name, as a status does.
+            card: 'badge',
             cell: (row) => (
                 <StatusPill
                     tone={row.is_system ? 'info' : 'neutral'}
@@ -188,6 +190,11 @@ export default function PermissionsIndex({ permissions, modules, can }: Props) {
                         'access.permissions.search_placeholder',
                     )}
                     onlyReload={RELOAD_PROPS}
+                    activeFilters={
+                        ['module', 'type'].filter(
+                            (key) => getFilter(key) !== undefined,
+                        ).length
+                    }
                     filters={
                         <div className="flex flex-wrap items-center gap-2">
                             <Select

@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import NativeSelect from '@/components/forms/native-select';
 import CountryPicker from '@/components/forms/country-picker';
 import FormField from '@/components/forms/form-field';
 import PhoneField from '@/components/forms/phone-field';
@@ -17,9 +18,6 @@ export type SupplierFormOptions = {
 };
 
 type Errors = Partial<Record<string, string>>;
-
-const selectClass =
-    'border-input bg-background h-9 w-full rounded-md border px-2 text-sm';
 
 /**
  * A Supplier's personal and business details, for staff creating an account,
@@ -127,7 +125,7 @@ export default function SupplierProfileFields({
                     required={required}
                 >
                     {(field) => (
-                        <select
+                        <NativeSelect
                             {...field}
                             name="business_type"
                             value={businessType}
@@ -139,7 +137,6 @@ export default function SupplierProfileFields({
                                 });
                             }}
                             required={required}
-                            className={selectClass}
                         >
                             <option value="">—</option>
                             {options.business_types.map((option) => (
@@ -147,7 +144,7 @@ export default function SupplierProfileFields({
                                     {option.label}
                                 </option>
                             ))}
-                        </select>
+                        </NativeSelect>
                     )}
                 </FormField>
                 <FormField

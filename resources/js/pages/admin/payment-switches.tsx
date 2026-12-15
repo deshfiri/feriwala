@@ -359,10 +359,17 @@ export default function PaymentSwitches({
                             <li
                                 key={gateway.name}
                                 data-test={`gateway-row-${gateway.name}`}
-                                className="px-6 py-4"
+                                className="px-4 py-4 sm:px-6"
                             >
-                                <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
-                                    <div className="min-w-0 flex-1 space-y-1">
+                                {/*
+                                 * Below md the gateway and why it is (not)
+                                 * switchable take the whole width, its takings
+                                 * go under them, and its keys and switch share
+                                 * the last line; one flex row, as before, from
+                                 * md.
+                                 */}
+                                <div className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-4 gap-y-3 md:flex md:flex-wrap md:gap-y-2">
+                                    <div className="col-span-2 min-w-0 flex-1 space-y-1">
                                         <div className="flex flex-wrap items-center gap-2">
                                             <GatewayName
                                                 name={gateway.name}
@@ -395,7 +402,7 @@ export default function PaymentSwitches({
                                     </div>
 
                                     <div
-                                        className="min-w-36 text-left sm:text-right"
+                                        className="col-span-2 min-w-36 text-left md:text-right"
                                         data-test={`gateway-received-${gateway.name}`}
                                     >
                                         <p className="text-muted-foreground text-xs">
@@ -434,6 +441,7 @@ export default function PaymentSwitches({
                                                 )
                                             }
                                             data-test={`gateway-keys-${gateway.name}`}
+                                            className="justify-self-start"
                                         >
                                             <KeyRound
                                                 aria-hidden="true"
@@ -455,6 +463,7 @@ export default function PaymentSwitches({
                                         })}
                                         disabled={!isSwitchable(gateway)}
                                         busy={pending === gateway.name}
+                                        className="col-start-2"
                                     />
                                 </div>
 

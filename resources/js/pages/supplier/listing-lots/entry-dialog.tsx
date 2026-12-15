@@ -2,6 +2,7 @@ import { useForm } from '@inertiajs/react';
 import { Plus, Trash2 } from 'lucide-react';
 import type { FormEvent } from 'react';
 import FormField from '@/components/forms/form-field';
+import NativeSelect from '@/components/forms/native-select';
 import SubmitButton from '@/components/forms/submit-button';
 import TextArea from '@/components/forms/text-area';
 import {
@@ -50,9 +51,6 @@ const emptyItem = (): ItemInput => ({
     return_conditions: '',
     attribute_value_ids: [],
 });
-
-const selectClass =
-    'border-input bg-background focus-visible:ring-ring h-9 w-full rounded-md border px-3 text-sm focus-visible:ring-2 focus-visible:outline-none';
 
 /**
  * Adds or edits one product entry inside a Supplier's listing batch.
@@ -201,7 +199,7 @@ export default function ListingLotEntryDialog({
                 </DialogHeader>
 
                 <form onSubmit={submit} className="space-y-6">
-                    <div className="grid gap-4 sm:grid-cols-2">
+                    <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
                         <FormField
                             label={t('supplier.listings.product_name')}
                             error={form.errors.product_name}
@@ -247,7 +245,7 @@ export default function ListingLotEntryDialog({
                             error={form.errors.category_id}
                         >
                             {(field) => (
-                                <select
+                                <NativeSelect
                                     {...field}
                                     value={form.data.category_id}
                                     onChange={(e) =>
@@ -256,7 +254,6 @@ export default function ListingLotEntryDialog({
                                             e.target.value,
                                         )
                                     }
-                                    className={selectClass}
                                 >
                                     <option value="">
                                         {t('supplier.listings.none')}
@@ -269,7 +266,7 @@ export default function ListingLotEntryDialog({
                                             {option.label}
                                         </option>
                                     ))}
-                                </select>
+                                </NativeSelect>
                             )}
                         </FormField>
 
@@ -296,13 +293,12 @@ export default function ListingLotEntryDialog({
                             error={form.errors.brand_id}
                         >
                             {(field) => (
-                                <select
+                                <NativeSelect
                                     {...field}
                                     value={form.data.brand_id}
                                     onChange={(e) =>
                                         form.setData('brand_id', e.target.value)
                                     }
-                                    className={selectClass}
                                 >
                                     <option value="">
                                         {t('supplier.listings.none')}
@@ -315,7 +311,7 @@ export default function ListingLotEntryDialog({
                                             {option.label}
                                         </option>
                                     ))}
-                                </select>
+                                </NativeSelect>
                             )}
                         </FormField>
 
@@ -394,7 +390,7 @@ export default function ListingLotEntryDialog({
                                     )}
                                 </div>
 
-                                <div className="grid gap-4 sm:grid-cols-2">
+                                <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
                                     <FormField
                                         label={t(
                                             'supplier.listings.variant_label',
@@ -476,7 +472,7 @@ export default function ListingLotEntryDialog({
                                         )}
                                     >
                                         {(field) => (
-                                            <select
+                                            <NativeSelect
                                                 {...field}
                                                 value={item.supply_mode}
                                                 onChange={(e) =>
@@ -487,7 +483,6 @@ export default function ListingLotEntryDialog({
                                                             .value as ItemInput['supply_mode'],
                                                     )
                                                 }
-                                                className={selectClass}
                                             >
                                                 <option value="ready_stock">
                                                     {t(
@@ -504,7 +499,7 @@ export default function ListingLotEntryDialog({
                                                         'supplier.listing_lots.supply_mode.pre_order',
                                                     )}
                                                 </option>
-                                            </select>
+                                            </NativeSelect>
                                         )}
                                     </FormField>
 
@@ -699,7 +694,7 @@ export default function ListingLotEntryDialog({
                                 </div>
 
                                 {options.attributes.length > 0 && (
-                                    <div className="grid gap-3 sm:grid-cols-2">
+                                    <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                                         {options.attributes.map((attribute) => {
                                             const groupIds =
                                                 attribute.values.map(
@@ -781,6 +776,7 @@ export default function ListingLotEntryDialog({
                         <Button
                             type="button"
                             variant="outline"
+                            className="w-full sm:w-auto"
                             onClick={() =>
                                 form.setData('items', [
                                     ...form.data.items,

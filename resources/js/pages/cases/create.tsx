@@ -329,13 +329,13 @@ export default function CreateCase({
                     }}
                 />
 
-                <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_24rem]">
+                <div className="grid grid-cols-1 items-start gap-4 sm:gap-6 lg:grid-cols-[minmax(0,1fr)_24rem]">
                     <Form
                         {...(urls
                             ? { action: urls.store, method: 'post' as const }
                             : storeRoute.form(order.id))}
                         options={{ preserveScroll: true }}
-                        className="min-w-0 space-y-6"
+                        className="min-w-0 space-y-4 sm:space-y-6"
                     >
                         {({ errors, processing }) => (
                             <>
@@ -383,7 +383,7 @@ export default function CreateCase({
                                 >
                                     {!eligibility.eligible ? (
                                         <p
-                                            className="px-5 py-5 text-sm"
+                                            className="p-4 text-sm sm:p-5"
                                             role="alert"
                                         >
                                             {t(
@@ -400,9 +400,11 @@ export default function CreateCase({
                                                 return (
                                                     <li
                                                         key={line.id}
-                                                        className="space-y-4 px-5 py-4"
+                                                        className="space-y-4 px-4 py-4 sm:px-5"
                                                     >
-                                                        <div className="flex flex-wrap items-center gap-4">
+                                                        {/* On a phone the quantity goes under the
+                                                            product, leaving its name the width. */}
+                                                        <div className="grid grid-cols-[3.5rem_minmax(0,1fr)] items-center gap-x-4 gap-y-3 sm:flex sm:flex-wrap sm:gap-4">
                                                             <ProductThumb
                                                                 src={
                                                                     line.image ??
@@ -414,7 +416,7 @@ export default function CreateCase({
                                                                 className="size-14 shrink-0 rounded-lg"
                                                             />
                                                             <div className="min-w-0 flex-1">
-                                                                <p className="leading-6 font-medium">
+                                                                <p className="leading-6 font-medium break-words">
                                                                     {line.name}
                                                                 </p>
                                                                 <p className="text-muted-foreground font-mono text-xs">
@@ -434,7 +436,7 @@ export default function CreateCase({
                                                                     )}
                                                                 </p>
                                                             </div>
-                                                            <div className="space-y-1">
+                                                            <div className="space-y-1 max-sm:col-start-2">
                                                                 <QuantityStepper
                                                                     name={`lines[${line.sku}]`}
                                                                     label={`${t('cases.create.quantity')}: ${line.name}`}
@@ -634,7 +636,7 @@ export default function CreateCase({
                                         </ul>
                                     )}
                                     {errors.lines && (
-                                        <div className="px-5 pb-4">
+                                        <div className="px-4 pb-4 sm:px-5">
                                             <InputError
                                                 message={errors.lines}
                                             />
@@ -739,7 +741,7 @@ export default function CreateCase({
                                             'cases.create.staff.description',
                                         )}
                                     >
-                                        <div className="grid gap-4 sm:grid-cols-2">
+                                        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
                                             {(
                                                 [
                                                     [
@@ -864,13 +866,21 @@ export default function CreateCase({
                                     title={t('cases.create.confirm')}
                                     footer={
                                         <>
-                                            <Button asChild variant="ghost">
+                                            {/* On a phone, the full width:
+                                                sending first, cancelling
+                                                under it. */}
+                                            <Button
+                                                asChild
+                                                variant="ghost"
+                                                className="max-sm:w-full"
+                                            >
                                                 <Link href={casesIndex()}>
                                                     {t('common.actions.cancel')}
                                                 </Link>
                                             </Button>
                                             <Button
                                                 type="submit"
+                                                className="max-sm:order-first max-sm:w-full"
                                                 disabled={
                                                     processing ||
                                                     !hasLines ||
@@ -916,7 +926,7 @@ export default function CreateCase({
 
                     <aside
                         aria-label={t('cases.create.estimate')}
-                        className="lg:sticky lg:top-4"
+                        className="min-w-0 lg:sticky lg:top-4"
                     >
                         <SectionCard
                             title={t('cases.create.estimate')}

@@ -3,6 +3,7 @@ import { CalendarClock, Lock, Unlock } from 'lucide-react';
 import { useState } from 'react';
 import ReservationController from '@/actions/App/Http/Controllers/Admin/ReservationController';
 import DataTable from '@/components/data-table/data-table';
+import NativeSelect from '@/components/forms/native-select';
 import InputError from '@/components/input-error';
 import PageContainer from '@/components/page-container';
 import PageHeader from '@/components/page-header';
@@ -69,9 +70,6 @@ type Props = {
 
 const controlClass =
     'border-input bg-background focus-visible:ring-ring w-full rounded-lg border px-3 py-2 text-sm focus-visible:ring-2 focus-visible:outline-none';
-
-const selectClass =
-    'border-input bg-background focus-visible:ring-ring h-9 rounded-lg border px-3 text-sm focus-visible:ring-2 focus-visible:outline-none';
 
 /**
  * Stock reservations: what is held, for which reference, until when (contract
@@ -353,13 +351,12 @@ export default function AdminReservations({
                                                 'inventory.reservations.enforcement_label',
                                             )}
                                         </Label>
-                                        <select
+                                        <NativeSelect
                                             id="stock-enforced"
                                             name="enforced"
                                             defaultValue={
                                                 stock_enforced ? '1' : '0'
                                             }
-                                            className={selectClass}
                                         >
                                             <option value="1">
                                                 {t(
@@ -371,7 +368,7 @@ export default function AdminReservations({
                                                     'inventory.reservations.enforcement_off',
                                                 )}
                                             </option>
-                                        </select>
+                                        </NativeSelect>
                                         <InputError message={errors.enforced} />
                                     </div>
 
@@ -423,9 +420,13 @@ export default function AdminReservations({
                     caption={t('inventory.reservations.caption')}
                     searchPlaceholder={t('inventory.reservations.search')}
                     onlyReload={['reservations', 'filters']}
+                    activeFilters={
+                        [filters.status, filters.kind].filter(Boolean).length
+                    }
                     filters={
                         <>
-                            <select
+                            <NativeSelect
+                                size="sm"
                                 aria-label={t(
                                     'inventory.reservations.filter_status',
                                 )}
@@ -436,7 +437,6 @@ export default function AdminReservations({
                                         event.target.value || undefined,
                                     )
                                 }
-                                className={selectClass}
                             >
                                 <option value="">
                                     {t('inventory.reservations.all_statuses')}
@@ -453,9 +453,10 @@ export default function AdminReservations({
                                         )}
                                     </option>
                                 ))}
-                            </select>
+                            </NativeSelect>
 
-                            <select
+                            <NativeSelect
+                                size="sm"
                                 aria-label={t(
                                     'inventory.reservations.filter_kind',
                                 )}
@@ -466,7 +467,6 @@ export default function AdminReservations({
                                         event.target.value || undefined,
                                     )
                                 }
-                                className={selectClass}
                             >
                                 <option value="">
                                     {t('inventory.reservations.all_kinds')}
@@ -478,7 +478,7 @@ export default function AdminReservations({
                                         )}
                                     </option>
                                 ))}
-                            </select>
+                            </NativeSelect>
                         </>
                     }
                     renderCard={(row) => (

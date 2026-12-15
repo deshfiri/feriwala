@@ -13,6 +13,11 @@ import { cn } from '@/lib/utils';
  *
  * The label stays visible next to the spinner so the button keeps its width and
  * the layout does not jump mid-submit.
+ *
+ * On a phone it spans the width where it ends a stacked form, or stands alone
+ * in a right-aligned row; beside a field or among other buttons it keeps its
+ * size. That is set in `app.css` against `data-submit`, because only the
+ * surrounding layout can tell which of those it is.
  */
 export default function SubmitButton({
     children,
@@ -31,6 +36,7 @@ export default function SubmitButton({
             type="submit"
             disabled={processing || props.disabled}
             aria-busy={processing || undefined}
+            data-submit=""
             className={cn('gap-2', className)}
             {...props}
         >

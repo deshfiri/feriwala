@@ -78,7 +78,7 @@ export default function WebsiteProductPicker({
             <form
                 onSubmit={search}
                 role="search"
-                className="flex flex-wrap items-center gap-2"
+                className="flex flex-wrap items-center gap-2 max-sm:flex-nowrap"
             >
                 <Input
                     type="search"
@@ -89,7 +89,12 @@ export default function WebsiteProductPicker({
                     maxLength={100}
                     className="max-w-sm"
                 />
-                <Button type="submit" size="sm" variant="outline">
+                <Button
+                    type="submit"
+                    size="sm"
+                    variant="outline"
+                    className="max-sm:h-10"
+                >
                     {t('website.products.picker_button')}
                 </Button>
             </form>

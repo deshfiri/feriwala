@@ -89,6 +89,9 @@ export default function WholesaleOrder({
     ]
         .filter(Boolean)
         .join(' ');
+    // With the order's own changes beside it, the way back is its arrow on
+    // a phone, so all of them fit the one row.
+    const crowded = Boolean(editor?.can_edit) || Boolean(can.cancel_refunds);
 
     return (
         <>
@@ -103,8 +106,28 @@ export default function WholesaleOrder({
                             : placed
                     }
                     actions={
-                        <div className="flex flex-wrap items-center gap-2">
-                            <Button asChild variant="outline" size="sm">
+                        <>
+                            {crowded && (
+                                <Button
+                                    asChild
+                                    variant="outline"
+                                    size="icon"
+                                    className="sm:hidden"
+                                >
+                                    <Link
+                                        href={index()}
+                                        aria-label={t('orders.back')}
+                                    >
+                                        <ArrowLeft aria-hidden="true" />
+                                    </Link>
+                                </Button>
+                            )}
+                            <Button
+                                asChild
+                                variant="outline"
+                                size="sm"
+                                className={cn(crowded && 'max-sm:hidden')}
+                            >
                                 <Link href={index()}>
                                     <ArrowLeft aria-hidden="true" />
                                     {t('orders.back')}
@@ -128,7 +151,7 @@ export default function WholesaleOrder({
                                     reasons="wholesale"
                                 />
                             )}
-                        </div>
+                        </>
                     }
                 />
 
@@ -143,8 +166,8 @@ export default function WholesaleOrder({
 
                 <OrderState order={order} />
 
-                <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_24rem]">
-                    <div className="min-w-0 space-y-6">
+                <div className="grid grid-cols-1 items-start gap-4 sm:gap-6 lg:grid-cols-[minmax(0,1fr)_24rem]">
+                    <div className="min-w-0 space-y-4 sm:space-y-6">
                         <SectionCard
                             title={t('store_orders.timeline')}
                             actions={
@@ -170,7 +193,7 @@ export default function WholesaleOrder({
                                 {order.lines.map((line) => (
                                     <li
                                         key={line.id}
-                                        className="flex items-center gap-4 px-5 py-4"
+                                        className="flex items-center gap-3 px-4 py-4 sm:gap-4 sm:px-5"
                                     >
                                         <LineThumb
                                             name={line.name}
@@ -237,7 +260,7 @@ export default function WholesaleOrder({
                             </ul>
                         </SectionCard>
 
-                        <div className="grid gap-6 md:grid-cols-2">
+                        <div className="grid grid-cols-1 gap-4 sm:gap-6 md:grid-cols-2">
                             <AddressCard
                                 title={t('orders.sections.billing')}
                                 icon={Receipt}
@@ -271,7 +294,7 @@ export default function WholesaleOrder({
                         <Timeline order={order} />
                     </div>
 
-                    <div className="space-y-6 lg:sticky lg:top-20 lg:self-start">
+                    <div className="min-w-0 space-y-4 sm:space-y-6 lg:sticky lg:top-20 lg:self-start">
                         {(can.pay || (can.cancel && !can.cancel_refunds)) && (
                             <OrderActions
                                 order={order}
@@ -527,7 +550,7 @@ function Summary({ order }: Props) {
                         <MoneyAmount amount={totals.tax} />
                     </Row>
                 )}
-                <div className="bg-muted/60 -mx-5 -mb-1 flex items-baseline justify-between gap-3 border-t px-5 py-4">
+                <div className="bg-muted/60 -mx-4 -mb-1 flex items-baseline justify-between gap-3 border-t px-4 py-4 sm:-mx-5 sm:px-5">
                     <dt className="font-medium">{t('orders.summary.total')}</dt>
                     <dd>
                         <MoneyAmount amount={totals.total} size="large" />

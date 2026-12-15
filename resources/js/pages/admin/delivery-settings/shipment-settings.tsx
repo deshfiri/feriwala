@@ -76,7 +76,7 @@ export default function ShipmentSettings({
 
     return (
         <>
-            <div className="space-y-6">
+            <div className="space-y-4 sm:space-y-6">
                 <EditCard
                     canEdit={can.manage_settings}
                     summary={[
@@ -374,7 +374,7 @@ export default function ShipmentSettings({
                     contentClassName="p-0"
                 >
                     {rules.length === 0 ? (
-                        <p className="text-muted-foreground p-5 text-sm">
+                        <p className="text-muted-foreground p-4 text-sm sm:p-5">
                             {t('delivery_settings.admin.no_rules')}
                         </p>
                     ) : (
@@ -382,7 +382,7 @@ export default function ShipmentSettings({
                             {rules.map((rule) => (
                                 <li
                                     key={rule.id}
-                                    className="flex flex-wrap items-center justify-between gap-3 px-5 py-3"
+                                    className="flex flex-wrap items-center justify-between gap-3 px-4 py-3 sm:px-5"
                                 >
                                     <div className="min-w-0 space-y-0.5">
                                         <p className="text-sm font-medium tabular-nums">

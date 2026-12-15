@@ -1,11 +1,21 @@
 import { useSyncExternalStore } from 'react';
 
-const MOBILE_BREAKPOINT = 768;
+/**
+ * Below this width the navigation is a slide-out menu over the page; from it
+ * up, the fixed rail beside the page (mobile redesign, 2026-12-15). It is
+ * Tailwind's `lg` (64rem, 1024px), so a tablet in portrait gets the whole
+ * width for its page and every shell class that sizes something to the rail
+ * says `lg:`.
+ *
+ * Written in rem and with the range syntax, so it is the exact complement of
+ * Tailwind's own `lg:` query (`width >= 64rem`): no fractional width at which
+ * neither the menu nor the rail applies, and the same switch for someone who
+ * has raised the browser's default text size.
+ */
+const MOBILE_QUERY = '(width < 64rem)';
 
 const mql =
-    typeof window === 'undefined'
-        ? undefined
-        : window.matchMedia(`(max-width: ${MOBILE_BREAKPOINT - 1}px)`);
+    typeof window === 'undefined' ? undefined : window.matchMedia(MOBILE_QUERY);
 
 function mediaQueryListener(callback: (event: MediaQueryListEvent) => void) {
     if (!mql) {
