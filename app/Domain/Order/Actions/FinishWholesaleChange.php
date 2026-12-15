@@ -40,6 +40,9 @@ class FinishWholesaleChange
     /** Refusals that are about this moment, not the change: tried again by the sweep. */
     private const PASSING = ['busy'];
 
+    /** Closed without its money: whatever still arrives for it goes to the wallet. */
+    private const LET_GO = [WholesaleChangeStatus::Cancelled, WholesaleChangeStatus::Expired];
+
     public function __construct(
         protected AmendWholesaleOrder $amend,
         protected CloseWholesaleChange $close,
@@ -55,7 +58,7 @@ class FinishWholesaleChange
      */
     public function fromWallet(User $actor, WholesaleChangeRequest $change, Money $agreed): OrderRevision
     {
-        return $this->database->transaction(function () use ($actor, $change, $agreed): OrderRevision {
+        return $this->amend->exclusively($change->order, function (Order $order) use ($actor, $change, $agreed): OrderRevision {
             $locked = WholesaleChangeRequest::query()->lockForUpdate()->findOrFail($change->id);
 
             if ($locked->status === WholesaleChangeStatus::Applied && $locked->revision !== null) {
@@ -66,33 +69,49 @@ class FinishWholesaleChange
                 throw OrderRevisionRefused::because('change_not_open');
             }
 
-            $revision = $this->amend->handleForAccount($actor, $locked->order, $locked->amendment(), agreed: $agreed);
+            $revision = $this->amend->makeWaitingChange($actor, $order, $locked->amendment(), $agreed);
             $this->applied($locked, $revision);
 
             return $revision;
         });
     }
 
-    /** The gateway confirmed the payment a change was waiting for. */
+    /**
+     * The gateway confirmed the payment a change was waiting for — or staff did,
+     * for money that arrived after the change was let go: that one is never made
+     * any more, and its money goes to the wallet.
+     */
     public function paid(Payment $payment): void
     {
-        $change = WholesaleChangeRequest::query()->where('payment_id', $payment->id)->first();
+        $change = WholesaleChangeRequest::query()->with('order')->where('payment_id', $payment->id)->first();
 
         if ($change === null || ! $payment->status->isSettled()) {
             return;
         }
 
+        if (in_array($change->status, self::LET_GO, true)) {
+            $this->giveBack($change, $payment, (string) ($change->closed_reason ?? 'It was let go.'));
+
+            return;
+        }
+
         try {
-            $this->database->transaction(function () use ($change, $payment): void {
+            $this->amend->exclusively($change->order, function (Order $order) use ($change, $payment): void {
                 $locked = WholesaleChangeRequest::query()->lockForUpdate()->findOrFail($change->id);
 
                 if ($locked->status !== WholesaleChangeStatus::AwaitingPayment) {
                     return;
                 }
 
-                // What was set aside is spent by the change itself, in this same transaction.
-                $this->close->releaseClaim($locked);
-                $revision = $this->amend->handleForAccount($locked->requestedBy, $locked->order, $locked->amendment(), paidOnline: $payment, agreed: $locked->total_after);
+                $revision = $this->amend->makeWaitingChange(
+                    $locked->requestedBy,
+                    $order,
+                    $locked->amendment(),
+                    $locked->total_after,
+                    $payment,
+                    // What was set aside is spent by the change itself, in this same transaction.
+                    fn () => $this->close->releaseClaim($locked),
+                );
                 $this->applied($locked, $revision);
             });
         } catch (OrderRevisionRefused $refused) {
@@ -114,7 +133,7 @@ class FinishWholesaleChange
         $finished = 0;
 
         WholesaleChangeRequest::query()
-            ->where('status', WholesaleChangeStatus::AwaitingPayment->value)
+            ->whereIn('status', array_map(fn (WholesaleChangeStatus $status) => $status->value, [WholesaleChangeStatus::AwaitingPayment, ...self::LET_GO]))
             ->whereHas('payment', fn ($query) => $query->whereIn('status', [PaymentStatus::Paid->value, PaymentStatus::PartiallyRefunded->value]))
             ->with('payment')
             ->orderBy('id')
@@ -144,18 +163,15 @@ class FinishWholesaleChange
 
     protected function giveBack(WholesaleChangeRequest $change, Payment $payment, string $why): void
     {
-        $this->database->transaction(function () use ($change, $payment, $why): void {
+        $this->amend->exclusively($change->order, function (Order $order) use ($change, $payment, $why): void {
             $locked = WholesaleChangeRequest::query()->lockForUpdate()->findOrFail($change->id);
+            $letGo = in_array($locked->status, self::LET_GO, true);
 
-            if ($locked->status !== WholesaleChangeStatus::AwaitingPayment) {
+            if ($locked->status !== WholesaleChangeStatus::AwaitingPayment && ! $letGo) {
                 return;
             }
 
-            /** @var Order $order */
-            $order = Order::query()->lockForUpdate()->findOrFail($locked->order_id);
-
-            $this->close->releaseClaim($locked);
-            $this->refund->payment(
+            $returned = $this->refund->payment(
                 $order,
                 $payment,
                 'The change it paid for could no longer be made: '.$why,
@@ -163,14 +179,29 @@ class FinishWholesaleChange
                 'wholesale-change-returned:'.$locked->public_id,
             );
 
+            // Already closed: only its money was missing, and it goes back once.
+            if ($letGo) {
+                if ($returned !== null) {
+                    $this->tell($order, $payment);
+                }
+
+                return;
+            }
+
+            $this->close->releaseClaim($locked);
             $locked->transitionTo(WholesaleChangeStatus::Refunded);
             $locked->forceFill(['closed_at' => CarbonImmutable::now(), 'closed_reason' => $why])->save();
 
-            $owner = $order->businessAccount->owner;
-
-            if ($owner instanceof User) {
-                $this->database->connection()->afterCommit(fn () => rescue(fn () => $owner->notify(new WholesaleChangeNotApplied($order, $payment->amount))));
-            }
+            $this->tell($order, $payment);
         });
+    }
+
+    protected function tell(Order $order, Payment $payment): void
+    {
+        $owner = $order->businessAccount->owner;
+
+        if ($owner instanceof User) {
+            $this->database->connection()->afterCommit(fn () => rescue(fn () => $owner->notify(new WholesaleChangeNotApplied($order, $payment->amount))));
+        }
     }
 }

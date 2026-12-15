@@ -370,6 +370,23 @@ describe('what units cost', function () {
         wholesaleChangeAddsUp();
     });
 
+    it('does not let a business split a line to keep a bulk price on what is left', function () {
+        ProductPriceTier::query()->create(['product_id' => $this->stock->product_id, 'min_quantity' => 10, 'unit_price' => Money::fromDecimal('500.00'), 'currency_code' => 'BDT']);
+        $this->stock->product->forceFill(['wholesale_price' => Money::fromDecimal('600.00'), 'min_order_quantity' => 5])->save();
+
+        // The same ten units on two lines change nothing yet.
+        wholesaleChangeByPartner([[wholesaleChangeLine(), 1], [$this->stock->product, 9]]);
+        $one = $this->order->refresh()->items()->where('quantity', 1)->sole();
+
+        expect(fn () => wholesaleChangeByPartner([[$one, 1]]))->toThrow(fn (OrderRevisionRefused $refused) => expect($refused->refusal)->toBe('wholesale_below_minimum'));
+
+        $this->stock->product->refresh()->forceFill(['min_order_quantity' => 1])->save();
+
+        expect(fn () => wholesaleChangeByPartner([[$one, 1]]))->toThrow(fn (OrderRevisionRefused $refused) => expect($refused->refusal)->toBe('wholesale_below_tier'))
+            ->and(wholesaleChangeState()['total'])->toBe('5100.00');
+        wholesaleChangeAddsUp();
+    });
+
     it('keeps the product\'s least and most', function () {
         $this->stock->product->forceFill(['min_order_quantity' => 5, 'max_order_quantity' => 20])->save();
         wholesaleChangeWallet('50000.00');

@@ -49,6 +49,7 @@ use App\Support\Concurrency\DistributedLock;
 use App\Support\Concurrency\Exceptions\LockTimeout;
 use App\Support\Money\Money;
 use Carbon\CarbonImmutable;
+use Closure;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Database\DatabaseManager;
 use Illuminate\Database\UniqueConstraintViolationException;
@@ -123,14 +124,56 @@ class AmendWholesaleOrder
      * The business changing its own order, from its own panel. The caller has
      * found the order through the person's own account.
      *
-     * @param  Payment|null  $paidOnline  the online payment that funds it, when one does; its money is already the order's
-     * @param  Money|null  $agreed  the total the business agreed to, when the change waited for money
+     * @throws OrderRevisionRefused
+     */
+    public function handleForAccount(User $actor, Order $order, OrderAmendment $request): OrderRevision
+    {
+        return $this->save($actor, $order, $request, byAccount: true);
+    }
+
+    /**
+     * The business's change that waited for money, made now. Only inside
+     * {@see exclusively()}, where the caller has locked the change itself.
+     *
+     * @param  Money  $agreed  the total the business agreed to
+     * @param  Payment|null  $paidOnline  the online payment that funds it, when one does
+     * @param  Closure|null  $beforeMoney  run once everything but the money is done
      *
      * @throws OrderRevisionRefused
      */
-    public function handleForAccount(User $actor, Order $order, OrderAmendment $request, ?Payment $paidOnline = null, ?Money $agreed = null): OrderRevision
+    public function makeWaitingChange(User $actor, Order $order, OrderAmendment $request, Money $agreed, ?Payment $paidOnline = null, ?Closure $beforeMoney = null): OrderRevision
     {
-        return $this->save($actor, $order, $request, byAccount: true, paidOnline: $paidOnline, agreed: $agreed);
+        return $this->apply($actor, $order, $request, preview: false, byAccount: true, paidOnline: $paidOnline, agreed: $agreed, beforeMoney: $beforeMoney)[0];
+    }
+
+    /**
+     * Run `$work` as the only thing changing this order, in one transaction with
+     * the order locked. Everything else is locked after it, in one order — a
+     * waiting change, the payments, the stock, and the wallet last — so two ways
+     * of changing orders never wait on each other.
+     *
+     * @template T
+     *
+     * @param  Closure(Order): T  $work
+     * @return T
+     *
+     * @throws OrderRevisionRefused when somebody else is changing it
+     * @throws UniqueConstraintViolationException when the work repeats what was already saved
+     */
+    public function exclusively(Order $order, Closure $work): mixed
+    {
+        try {
+            return $this->lock->run(
+                key: 'order-revision:'.$order->id,
+                callback: fn () => $this->database->transaction(
+                    fn () => $work(Order::query()->whereKey($order->id)->lockForUpdate()->firstOrFail()),
+                ),
+                ttlSeconds: 60,
+                waitSeconds: 10,
+            );
+        } catch (LockTimeout) {
+            throw OrderRevisionRefused::busy();
+        }
     }
 
     /**
@@ -205,23 +248,14 @@ class AmendWholesaleOrder
      * @throws OrderRevisionRefused
      * @throws AuthorizationException
      */
-    protected function save(User $actor, Order $order, OrderAmendment $request, bool $byAccount, ?Payment $paidOnline = null, ?Money $agreed = null): OrderRevision
+    protected function save(User $actor, Order $order, OrderAmendment $request, bool $byAccount, ?Money $agreed = null): OrderRevision
     {
         if (mb_strlen(trim($request->details->reason)) < ReviseOrderDetails::MINIMUM_REASON) {
             throw OrderRevisionRefused::because('reason_required', 'reason');
         }
 
         try {
-            return $this->lock->run(
-                key: 'order-revision:'.$order->id,
-                callback: fn () => $this->database->transaction(
-                    fn () => $this->apply($actor, $order, $request, preview: false, byAccount: $byAccount, paidOnline: $paidOnline, agreed: $agreed)[0],
-                ),
-                ttlSeconds: 60,
-                waitSeconds: 10,
-            );
-        } catch (LockTimeout) {
-            throw OrderRevisionRefused::busy();
+            return $this->exclusively($order, fn () => $this->apply($actor, $order, $request, preview: false, byAccount: $byAccount, agreed: $agreed)[0]);
         } catch (UniqueConstraintViolationException) {
             // The same request, racing itself: the one that won is the answer.
             return OrderRevision::query()->where('idempotency_key', $this->key($order, $request))->firstOr(
@@ -254,7 +288,7 @@ class AmendWholesaleOrder
     /**
      * @return array{0: OrderRevision, 1: WholesaleOrderMoney, 2: WholesaleChangeQuote|null} the revision, how the order's money stood before it, and what it was priced at
      */
-    protected function apply(User $actor, Order $order, OrderAmendment $request, bool $preview, bool $byAccount, ?Payment $paidOnline = null, ?Money $agreed = null): array
+    protected function apply(User $actor, Order $order, OrderAmendment $request, bool $preview, bool $byAccount, ?Payment $paidOnline = null, ?Money $agreed = null, ?Closure $beforeMoney = null): array
     {
         /** @var Order $locked */
         $locked = Order::query()->whereKey($order->id)->lockForUpdate()->firstOrFail();
@@ -263,7 +297,7 @@ class AmendWholesaleOrder
             throw OrderRevisionRefused::because('items_unsupported', 'lines');
         }
 
-        $standing = $this->money->standing($locked);
+        $standing = $this->money->standing($locked, $paidOnline);
 
         if (! $preview) {
             $existing = OrderRevision::query()->where('idempotency_key', $this->key($locked, $request))->first();
@@ -334,6 +368,7 @@ class AmendWholesaleOrder
         }
 
         if ($quote !== null && ! $preview) {
+            $beforeMoney?->__invoke();
             $this->settle($locked, $revision, $quote, $standing, $actor, $byAccount, $paidOnline);
         }
 

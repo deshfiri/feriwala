@@ -791,7 +791,11 @@ class SettleStorefrontProfit
         }
 
         if ($profit->profit_amount->isNegative()) {
-            if (! $adjusted) {
+            // Charged below its wholesale price already (D71): that stands, and no
+            // other charge is raised for the same loss.
+            $charged = PartnerPayable::query()->where('order_id', $order->id)->where('status', '<>', PartnerPayableStatus::Reversed->value)->exists();
+
+            if (! $adjusted || $charged) {
                 return $this->decideWholesaleShortfall($profit, $order);
             }
 

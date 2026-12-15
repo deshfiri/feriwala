@@ -31,6 +31,7 @@ use App\Support\Concurrency\Exceptions\LockTimeout;
 use App\Support\Money\Money;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\DatabaseManager;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Support\Str;
 
@@ -116,11 +117,22 @@ class OpenWholesaleChange
 
     protected function open(User $actor, Order $order, OrderAmendment $request, WholesaleChangeMethod $method, ?string $gateway): WholesaleChangeRequest
     {
+        // The same request sent twice is one change. The same key with something
+        // else asked, or after the first was let go, is a change of its own.
         $key = 'wholesale-change:'.$order->public_id.':'.$method->value.':'.$request->details->idempotencyKey;
-        $existing = WholesaleChangeRequest::query()->where('idempotency_key', $key)->first();
+        $earlier = WholesaleChangeRequest::query()
+            ->where('order_id', $order->id)
+            ->where(fn (Builder $query) => $query->where('idempotency_key', $key)->orWhereLike('idempotency_key', addcslashes($key, '%_\\').':%', caseSensitive: true))
+            ->orderBy('id')
+            ->get();
+        $same = $earlier->last();
 
-        if ($existing !== null) {
-            return $existing;
+        if ($same !== null && in_array($same->status->value, WholesaleChangeStatus::open(), true) && $same->asksFor($request)) {
+            return $same;
+        }
+
+        if ($earlier->isNotEmpty()) {
+            $key .= ':'.($earlier->count() + 1);
         }
 
         // Refused here for the same reasons saving it would be.
@@ -138,6 +150,13 @@ class OpenWholesaleChange
         $online = $method->usesGateway() ? $funding->due->minus($fromWallet) : Money::zero($funding->due->currency);
 
         return $this->database->transaction(function () use ($actor, $order, $request, $method, $gateway, $funding, $fromWallet, $online, $key): WholesaleChangeRequest {
+            // The order first, as everything that changes it does.
+            $locked = Order::query()->whereKey($order->id)->lockForUpdate()->firstOrFail();
+
+            if ($locked->revision_number !== $request->details->baseRevision) {
+                throw OrderRevisionRefused::changed();
+            }
+
             foreach (WholesaleChangeRequest::query()->open()->where('order_id', $order->id)->lockForUpdate()->get() as $earlier) {
                 $this->close->replace($earlier);
             }

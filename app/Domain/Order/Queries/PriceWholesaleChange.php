@@ -182,7 +182,11 @@ class PriceWholesaleChange
             }
 
             $seen[$line['id']] = true;
-            array_push($entries, ...$this->keptLine($order, $item, $line['quantity'], $price, $wanted[mb_strtoupper($item->sku)], $byAccount));
+            array_push($entries, ...$this->keptLine($order, $item, $line['quantity'], $price, $wanted[mb_strtoupper($item->sku)]));
+        }
+
+        if ($byAccount) {
+            $this->assertMayTakeAway($items, $seen, $wanted);
         }
 
         foreach ($items as $publicId => $item) {
@@ -201,7 +205,7 @@ class PriceWholesaleChange
      *
      * @throws OrderRevisionRefused
      */
-    protected function keptLine(Order $order, OrderItem $item, int $quantity, ?Money $price, int $total, bool $byAccount): array
+    protected function keptLine(Order $order, OrderItem $item, int $quantity, ?Money $price, int $total): array
     {
         $samePrice = $price === null || $price->equals($item->unit_price);
 
@@ -232,10 +236,6 @@ class PriceWholesaleChange
         }
 
         if ($quantity < $item->quantity) {
-            if ($byAccount) {
-                $this->assertMayReduce($item, $product, $total);
-            }
-
             return [$entry($this->line($product, $item->variant, $quantity, $item->unit_price, $this->shareOf($item, $quantity)), RevisionLineChange::QuantityChanged)];
         }
 
@@ -466,23 +466,58 @@ class PriceWholesaleChange
      * hundred could be bought at the price for a hundred and ninety given back.
      * Removing the product altogether is always open.
      *
+     * Asked of every line it keeps, changed or not, and of the product's total
+     * across its lines: splitting a line and then removing the other part takes
+     * just as much away.
+     *
+     * @param  Collection<string, OrderItem>  $items  as the order stands
+     * @param  array<array-key, true>  $kept  the lines it keeps
+     * @param  array<array-key, int>  $wanted  what each product comes to
+     *
      * @throws OrderRevisionRefused
      */
-    protected function assertMayReduce(OrderItem $item, Product $product, int $total): void
+    protected function assertMayTakeAway(Collection $items, array $kept, array $wanted): void
     {
+        foreach ($items->groupBy(fn (OrderItem $item) => mb_strtoupper($item->sku)) as $sku => $lines) {
+            $before = (int) $lines->sum('quantity');
+            $after = $wanted[$sku] ?? 0;
+
+            if ($after === 0 || $after >= $before) {
+                continue;
+            }
+
+            foreach ($lines as $item) {
+                if (isset($kept[$item->public_id])) {
+                    $this->assertMayReduce($item, $before, $after);
+                }
+            }
+        }
+    }
+
+    /**
+     * @throws OrderRevisionRefused
+     */
+    protected function assertMayReduce(OrderItem $item, int $before, int $total): void
+    {
+        $product = $item->product;
+
+        if ($product === null || ($item->product_variant_id !== null && $item->variant === null)) {
+            throw OrderRevisionRefused::because('line_product_deleted', 'lines');
+        }
+
         if ($total < $product->min_order_quantity) {
             throw $this->refused('wholesale_below_minimum', ['sku' => $item->sku, 'minimum' => $product->min_order_quantity]);
         }
 
-        $then = $this->prices->unitPrice($product, $item->variant, max($item->quantity, $total));
+        $then = $this->prices->unitPrice($product, $item->variant, $before);
         $now = $this->prices->unitPrice($product, $item->variant, $total);
 
         if ($now->greaterThan($then) && $now->greaterThan($item->unit_price)) {
             $least = $this->prices->tiersFor($product, $item->variant)
-                ->filter(fn ($tier) => $tier->min_quantity > $total && $tier->min_quantity <= $item->quantity)
+                ->filter(fn ($tier) => $tier->min_quantity > $total && $tier->min_quantity <= $before)
                 ->min('min_quantity');
 
-            throw $this->refused('wholesale_below_tier', ['sku' => $item->sku, 'minimum' => (int) ($least ?? $item->quantity)]);
+            throw $this->refused('wholesale_below_tier', ['sku' => $item->sku, 'minimum' => (int) ($least ?? $before)]);
         }
     }
 
