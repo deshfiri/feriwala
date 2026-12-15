@@ -78,13 +78,14 @@ describe('the support reply box', () => {
     it('sends on Ctrl + Enter', () => {
         setup();
         const form = document.querySelector('form') as HTMLFormElement;
-        form.requestSubmit = vi.fn();
+        const requestSubmit = vi.fn();
+        form.requestSubmit = requestSubmit;
 
         fireEvent.keyDown(screen.getByPlaceholderText('Write a reply'), {
             key: 'Enter',
             ctrlKey: true,
         });
 
-        expect(form.requestSubmit).toHaveBeenCalled();
+        expect(requestSubmit).toHaveBeenCalled();
     });
 });
