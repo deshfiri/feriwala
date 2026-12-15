@@ -26,6 +26,7 @@ import { go as manageWebsiteGo } from '@/routes/websites';
 import { index as ordersIndex } from '@/routes/websites/orders';
 import WebsiteOrderReturns from '@/components/website-order-returns';
 import type {
+    WebsiteOrderAddress,
     WebsiteOrderDetail,
     WebsiteOrderReturn,
     WebsiteOrderReturnable,
@@ -83,6 +84,20 @@ export default function WebsiteOrder({
     const [confirming, setConfirming] = useState(false);
 
     const when = (value: string) => new Date(value).toLocaleString(locale);
+
+    const address = (value: WebsiteOrderAddress) =>
+        value === null
+            ? '—'
+            : [
+                  value.line1,
+                  value.line2,
+                  value.city,
+                  value.district,
+                  value.postcode,
+                  value.country,
+              ]
+                  .filter(Boolean)
+                  .join(', ');
 
     return (
         <>

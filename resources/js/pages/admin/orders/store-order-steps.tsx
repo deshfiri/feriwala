@@ -1,5 +1,5 @@
 import { Link, router, useForm } from '@inertiajs/react';
-import { FileText, Lock, PackageOpen } from 'lucide-react';
+import { FileText, Lock, PackageOpen, Truck } from 'lucide-react';
 import { useState } from 'react';
 import CourierLogo from '@/components/courier/courier-logo';
 import InputError from '@/components/input-error';

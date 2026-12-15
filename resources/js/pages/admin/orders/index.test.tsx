@@ -1,6 +1,12 @@
 // @vitest-environment jsdom
 
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import {
+    act,
+    fireEvent,
+    render,
+    screen,
+    waitFor,
+} from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 const page = {
@@ -543,11 +549,13 @@ describe('the admin order list', () => {
         expect(close).toHaveBeenCalled();
         expect(
             JSON.parse(
-                (
-                    fetchMock.mock.calls.find(([url]) =>
-                        String(url).includes('/bulk/labels'),
-                    ) as unknown as [string, { body: string }]
-                )[1].body,
+                String(
+                    (
+                        fetchMock.mock.calls.find(([url]) =>
+                            String(url).includes('/bulk/labels'),
+                        ) as unknown as [string, RequestInit]
+                    )[1].body,
+                ),
             ).orders,
         ).toEqual([ORDER_ID]);
     });
