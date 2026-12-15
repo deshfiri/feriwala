@@ -27,9 +27,9 @@ use App\Domain\Wholesale\Actions\UseSavedAddressForCheckout;
 use App\Domain\Wholesale\Data\CartLineQuote;
 use App\Domain\Wholesale\Exceptions\CheckoutRefused;
 use App\Domain\Wholesale\Models\Cart;
+use App\Domain\Wholesale\Queries\PaymentMethodChoices;
 use App\Domain\Wholesale\Queries\PriceCheckout;
 use App\Http\Controllers\Controller;
-use App\Integrations\Payment\PaymentGatewayManager;
 use App\Models\User;
 use App\Support\Localization\InternationalMobile;
 use Illuminate\Database\Eloquent\Collection as EloquentCollection;
@@ -60,7 +60,7 @@ class WholesaleCheckoutController extends Controller
         protected OpenCart $carts,
         protected PriceCheckout $checkout,
         protected ProductEligibility $eligibility,
-        protected PaymentGatewayManager $gateways,
+        protected PaymentMethodChoices $paymentChoices,
     ) {}
 
     public function show(Request $request, PlaceWholesaleOrder $orders, SharedAddressesForOwner $addresses, UseSavedAddressForCheckout $useAddress): Response|RedirectResponse
@@ -80,15 +80,14 @@ class WholesaleCheckoutController extends Controller
             return redirect()->route('wholesale.cart.show');
         }
 
-        $methods = $this->gateways->availableFor($quote->total->currency);
         $fingerprint = $quote->fingerprint();
         $pending = $orders->awaitingPaymentFor($cart);
 
         // The wallet is always on offer — greyed out, with its balance, when it
         // cannot cover this order — and counts as a standing choice only while it can.
         // Every order is paid in full, so the wallet is charged the whole total (D34).
-        $wallet = WalletPaymentMethod::offer($account, $quote->total);
-        $standing = $wallet['sufficient'] ? [...$methods, WalletPaymentMethod::NAME] : $methods;
+        $choices = $this->paymentChoices->for($account, $quote->total);
+        $standing = array_column(array_filter($choices, fn (array $choice) => $choice['sufficient']), 'name');
         $book = $this->addressBook($account->id, $quote->billingAddress, $addresses, $useAddress);
 
         // Each line's photo, read in one query for the whole cart.
@@ -98,16 +97,7 @@ class WholesaleCheckoutController extends Controller
         return Inertia::render('wholesale/checkout', [
             'checkout' => [
                 'fingerprint' => $fingerprint,
-                'payment_methods' => [
-                    ...array_map(fn (string $name) => [
-                        'name' => $name,
-                        'label' => $this->gatewayLabel($name),
-                        'fx' => $this->gateways->conversionNotice($name, $quote->total->currency, $quote->total),
-                        'balance' => null,
-                        'sufficient' => true,
-                    ], $methods),
-                    $wallet,
-                ],
+                'payment_methods' => $choices,
                 'confirmation' => $this->confirmation($cart, $fingerprint, $standing),
                 'lines' => array_map(fn (CartLineQuote $line) => $this->line($line), $quote->cart->lines),
                 'subtotal' => $quote->cart->subtotal->jsonSerialize(),
@@ -271,15 +261,7 @@ class WholesaleCheckoutController extends Controller
                 $selected = $address->public_id;
             }
 
-            $rows[] = [
-                'id' => $address->public_id,
-                'is_default' => $address->is_default,
-                'contact_name' => $address->contact_name,
-                'contact_mobile' => $address->contact_mobile,
-                'line' => $address->detailed_address,
-                'place' => implode(', ', array_filter([$fields['area'], $fields['city'], $fields['district'], $address->postcode])),
-                'has_postcode' => $address->postcode !== null && $address->postcode !== '',
-            ];
+            $rows[] = $use->cardFor($address);
         }
 
         return ['rows' => $rows, 'selected' => $selected];

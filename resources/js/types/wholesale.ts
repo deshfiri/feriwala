@@ -1,7 +1,8 @@
 import type { DiallingCode } from '@/components/forms/phone-field';
 import type { Money } from '@/lib/money';
 import type { IntendedResaleChannel } from '@/types/orders';
-import type { GatewayFx } from '@/components/gateway-fx-note';
+import type { AddressCard } from '@/components/address-book/address-choice';
+import type { PaymentMethodChoice } from '@/components/payment-method-option';
 
 /**
  * The ERP wholesale cart, exactly as the server prices it (§14).
@@ -98,26 +99,9 @@ export type CheckoutAddress = {
 export type CheckoutAddressType = 'billing' | 'shipping';
 
 /** One of the Partner's saved addresses, as the checkout offers it. */
-export type CheckoutAddressBookEntry = {
-    id: string;
-    is_default: boolean;
-    contact_name: string;
-    contact_mobile: string;
-    line: string;
-    place: string;
-    has_postcode: boolean;
-};
+export type CheckoutAddressBookEntry = AddressCard;
 
-export type CheckoutPaymentMethod = {
-    name: string;
-    label: string;
-    /** Set when the gateway is charged in another currency at the administrator's rate. */
-    fx?: GatewayFx | null;
-    /** The wallet's spendable balance; gateways carry none. */
-    balance?: Money | null;
-    /** False for a wallet that cannot cover the payment. */
-    sufficient?: boolean;
-};
+export type CheckoutPaymentMethod = PaymentMethodChoice;
 
 /**
  * A confirmation on the cart. `stale` means the checkout priced now is no longer

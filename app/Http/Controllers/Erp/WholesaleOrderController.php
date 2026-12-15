@@ -26,11 +26,11 @@ use App\Domain\Order\Queries\WholesaleOrderTracking;
 use App\Domain\Wallet\WalletPaymentMethod;
 use App\Domain\Wholesale\Actions\ConfirmCheckout;
 use App\Domain\Wholesale\Exceptions\CheckoutRefused;
+use App\Domain\Wholesale\Queries\PaymentMethodChoices;
 use App\Http\Controllers\Concerns\RevisesOrderDetailsForAccount;
 use App\Http\Controllers\Controller;
 use App\Integrations\Payment\Exceptions\GatewayUnavailable;
 use App\Integrations\Payment\GatewayNavigation;
-use App\Integrations\Payment\PaymentGatewayManager;
 use App\Models\User;
 use App\Support\Concurrency\Exceptions\LockTimeout;
 use Illuminate\Http\JsonResponse;
@@ -65,7 +65,7 @@ class WholesaleOrderController extends Controller
     public function __construct(
         protected WholesaleOrderTracking $tracking,
         protected ProductEligibility $eligibility,
-        protected PaymentGatewayManager $gateways,
+        protected PaymentMethodChoices $paymentChoices,
     ) {}
 
     /**
@@ -170,8 +170,8 @@ class WholesaleOrderController extends Controller
     /**
      * "Send my stock to me" (My Products release C2): what sending these units of
      * the Partner's own stock to one of their saved addresses would cost — the
-     * delivery charge and its tax, as the order would be charged — and whether
-     * the wallet covers it. Nothing is held or paid here.
+     * delivery charge and its tax, as the order would be charged — with each way
+     * to pay it, and what the wallet would have left. Nothing is held or paid here.
      */
     public function sendQuote(Request $request, PlacePartnerStockDelivery $place): JsonResponse
     {
@@ -184,11 +184,17 @@ class WholesaleOrderController extends Controller
             throw ValidationException::withMessages([$refused->field => $refused->getMessage()]);
         }
 
+        $total = $quote['total'];
+
         return new JsonResponse(['data' => [
             'delivery' => $quote['delivery']->jsonSerialize(),
             'tax' => $quote['tax']->jsonSerialize(),
-            'total' => $quote['total']->jsonSerialize(),
-            'wallet' => WalletPaymentMethod::offer($account, $quote['total']),
+            'total' => $total->jsonSerialize(),
+            'payment_methods' => $this->paymentChoices->for($account, $total),
+            // Null when the wallet does not cover it.
+            'wallet_after' => WalletPaymentMethod::canCover($account, $total)
+                ? WalletPaymentMethod::spendable($account, $total)?->minus($total)->jsonSerialize()
+                : null,
         ]]);
     }
 
@@ -422,19 +428,7 @@ class WholesaleOrderController extends Controller
             return [];
         }
 
-        $gateways = array_map(function (string $name) use ($amount): array {
-            $label = config("payment.gateways.{$name}.label");
-
-            return [
-                'name' => $name,
-                'label' => is_string($label) && $label !== '' ? $label : $name,
-                'fx' => $this->gateways->conversionNotice($name, $amount->currency, $amount),
-                'balance' => null,
-                'sufficient' => true,
-            ];
-        }, $this->gateways->availableFor($amount->currency));
-
-        return [...$gateways, WalletPaymentMethod::offer($order->businessAccount, $amount)];
+        return $this->paymentChoices->for($order->businessAccount, $amount);
     }
 
     protected function canPay(Order $order): bool
