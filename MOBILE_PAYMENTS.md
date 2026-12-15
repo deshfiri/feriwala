@@ -27,13 +27,13 @@ decimal strings in Taka, for example `"500.00"`.
 
 ## 1. Activation (registration and package fee)
 
-| Method | Path | Purpose |
-| --- | --- | --- |
-| GET | `/checkout` | Breakdown, total and gateways. Add `?coupon=CODE` to preview a discount. |
-| POST | `/checkout/coupon` | Check a coupon: `{ "code": "..." }` |
-| POST | `/checkout` | Pay: `{ "gateway": "...", "coupon": "optional" }` returns `{ redirect_url, payment_id }` |
-| GET | `/checkout/payment` | Status of the latest payment. Poll while `is_open` is true. |
-| POST | `/checkout/payment/verify` | Ask the gateway now instead of waiting. |
+| Method | Path                       | Purpose                                                                                  |
+| ------ | -------------------------- | ---------------------------------------------------------------------------------------- |
+| GET    | `/checkout`                | Breakdown, total and gateways. Add `?coupon=CODE` to preview a discount.                 |
+| POST   | `/checkout/coupon`         | Check a coupon: `{ "code": "..." }`                                                      |
+| POST   | `/checkout`                | Pay: `{ "gateway": "...", "coupon": "optional" }` returns `{ redirect_url, payment_id }` |
+| GET    | `/checkout/payment`        | Status of the latest payment. Poll while `is_open` is true.                              |
+| POST   | `/checkout/payment/verify` | Ask the gateway now instead of waiting.                                                  |
 
 - `409 no_package_selected`: choose a package first.
 - `422` on `gateway`: the gateway is unavailable.
@@ -42,20 +42,20 @@ decimal strings in Taka, for example `"500.00"`.
 
 ## 2. Wallet top-up (account must be activated)
 
-| Method | Path | Purpose |
-| --- | --- | --- |
-| GET | `/wallet/top-up` | Minimum amount, suggested amount and gateways |
-| POST | `/wallet/top-up` | `{ "amount": "500.00", "gateway": "..." }` returns `{ redirect_url, payment, plan }` |
-| GET | `/wallet` | Balance. The top-up appears once the gateway confirms it. |
+| Method | Path             | Purpose                                                                              |
+| ------ | ---------------- | ------------------------------------------------------------------------------------ |
+| GET    | `/wallet/top-up` | Minimum amount, suggested amount and gateways                                        |
+| POST   | `/wallet/top-up` | `{ "amount": "500.00", "gateway": "..." }` returns `{ redirect_url, payment, plan }` |
+| GET    | `/wallet`        | Balance. The top-up appears once the gateway confirms it.                            |
 
 ## 3. Wholesale order payment
 
-| Method | Path | Purpose |
-| --- | --- | --- |
-| POST | `/wholesale/orders/{order}/payment` | Pay the order. Optional body: `{ "payment_method": "..." }`. |
-| POST | `/wholesale/orders/{order}/payment/return` | The gateway sent the person back after paying. |
-| POST | `/wholesale/orders/{order}/payment/failed` | The gateway reported a failure. |
-| POST | `/wholesale/orders/{order}/payment/cancelled` | The person cancelled at the gateway. |
+| Method | Path                                          | Purpose                                                      |
+| ------ | --------------------------------------------- | ------------------------------------------------------------ |
+| POST   | `/wholesale/orders/{order}/payment`           | Pay the order. Optional body: `{ "payment_method": "..." }`. |
+| POST   | `/wholesale/orders/{order}/payment/return`    | The gateway sent the person back after paying.               |
+| POST   | `/wholesale/orders/{order}/payment/failed`    | The gateway reported a failure.                              |
+| POST   | `/wholesale/orders/{order}/payment/cancelled` | The person cancelled at the gateway.                         |
 
 - **Paying:** the response is the order plus `redirect_url`. If the order was paid from the
   wallet, there is no URL and the order is already paid.
@@ -67,11 +67,11 @@ decimal strings in Taka, for example `"500.00"`.
 
 ## 4. Website charges and renewals (paid from the wallet, no gateway)
 
-| Method | Path |
-| --- | --- |
-| POST | `/websites/{website}/charges/{charge}/payment` |
-| POST | `/websites/{website}/domains/{domain}/renewal` |
-| POST | `/websites/{website}/hostings/{hosting}/renewal` |
+| Method | Path                                             |
+| ------ | ------------------------------------------------ |
+| POST   | `/websites/{website}/charges/{charge}/payment`   |
+| POST   | `/websites/{website}/domains/{domain}/renewal`   |
+| POST   | `/websites/{website}/hostings/{hosting}/renewal` |
 
 - `403`: this person may not spend the account's money.
 - `422`: the wallet cannot cover the charge.
@@ -81,7 +81,7 @@ decimal strings in Taka, for example `"500.00"`.
 1. Call the payment endpoint and keep `redirect_url`.
 2. Open `redirect_url` in an in-app browser.
 3. When the browser closes, or reaches the return address, check the outcome:
-   - for activation or a top-up, call `GET /checkout/payment` (or `/verify`);
-   - for a wholesale order, call `POST .../payment/return` with the gateway's parameters.
+    - for activation or a top-up, call `GET /checkout/payment` (or `/verify`);
+    - for a wholesale order, call `POST .../payment/return` with the gateway's parameters.
 4. While the status is still open or `checking`, poll for a short while. The gateway's own
    notification may arrive a few seconds later.
