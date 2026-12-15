@@ -28,10 +28,8 @@ export default function SupplierAuthLayout({
     return (
         <>
             <BrandingHead />
-            <div className="bg-background flex min-h-svh flex-col items-center gap-6 p-6 md:justify-center md:p-10">
-                <AuthPageControls />
-
-                <div className="my-auto w-full max-w-sm md:my-0">
+            <div className="bg-background flex min-h-svh flex-col items-center justify-center gap-6 p-6 md:p-10">
+                <div className="w-full max-w-sm">
                     <div className="flex flex-col gap-8">
                         <div className="flex flex-col items-center gap-3">
                             <span className="bg-brand-subtle text-brand inline-flex items-center gap-2 rounded-md px-3 py-1 text-sm font-medium">
@@ -59,6 +57,8 @@ export default function SupplierAuthLayout({
                                 {t('supplier.auth.login_submit')}
                             </Link>
                         </p>
+
+                        <AuthPageControls />
                     </div>
                 </div>
             </div>
