@@ -30,6 +30,7 @@ class SetSupplierPasswordByStaff
     {
         $this->database->transaction(function () use ($actor, $supplier, $password, $mustChange, $reason) {
             $attributes = ['must_change_password' => $mustChange];
+            $passkeys = 0;
 
             if ($password !== null) {
                 $attributes['password'] = $password;
@@ -39,7 +40,10 @@ class SetSupplierPasswordByStaff
             $supplier->forceFill($attributes)->save();
 
             if ($password !== null) {
+                // Every other way in goes with it: the account may be changing
+                // hands, and a passkey would let the old ones back in.
                 $supplier->tokens()->delete();
+                $passkeys = $supplier->passkeys()->delete();
                 DB::table('supplier_password_reset_tokens')->where('email', $supplier->email)->delete();
             }
 
@@ -48,7 +52,11 @@ class SetSupplierPasswordByStaff
                 actorId: $actor->id,
                 auditableType: Supplier::class,
                 auditableId: $supplier->id,
-                after: ['must_change_password' => $mustChange, 'password' => $password !== null ? 'set_by_staff' : 'unchanged'],
+                after: [
+                    'must_change_password' => $mustChange,
+                    'password' => $password !== null ? 'set_by_staff' : 'unchanged',
+                    'passkeys_removed' => $passkeys,
+                ],
                 reason: $reason,
                 module: 'supplier',
                 isSensitive: true,

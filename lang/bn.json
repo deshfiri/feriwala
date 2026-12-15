@@ -1,0 +1,11 @@
+{
+    "Passkey not recognized. It may have been removed from your account.": "এই পাসকী এখানে ব্যবহার করা যাবে না। এর বদলে আপনার পাসওয়ার্ড ব্যবহার করুন।",
+    "Unable to verify passkey. Please try again.": "পাসকীটি যাচাই করা যায়নি। আবার চেষ্টা করুন।",
+    "Unable to register passkey. Please try again.": "পাসকীটি যোগ করা যায়নি। আবার চেষ্টা করুন।",
+    "Unable to register this passkey.": "এই পাসকীটি যোগ করা যায়নি।",
+    "Invalid credential format.": "পাসকীটি পড়া যায়নি। আবার চেষ্টা করুন।",
+    "Passkey registration session expired. Please try again.": "অনেক সময় লেগে গেছে। পাসকীটি আবার যোগ করুন।",
+    "Passkey verification session expired. Please try again.": "অনেক সময় লেগে গেছে। পাসকীটি দিয়ে আবার চেষ্টা করুন।",
+    "Password confirmation required.": "পেজটি রিফ্রেশ করে আপনার পাসওয়ার্ড নিশ্চিত করুন।",
+    "The provided password was incorrect.": "পাসওয়ার্ডটি সঠিক নয়।"
+}

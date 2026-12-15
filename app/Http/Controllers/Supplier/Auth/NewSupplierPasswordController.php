@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Supplier\Auth;
 
 use App\Domain\Supplier\Models\Supplier;
 use App\Http\Controllers\Controller;
+use App\Support\Security\PasswordPolicy;
 use Illuminate\Auth\Events\PasswordReset;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -22,7 +23,9 @@ class NewSupplierPasswordController extends Controller
 {
     public function create(Request $request): Response
     {
-        return Inertia::render('supplier/auth/reset-password', [
+        return Inertia::render('auth/reset-password', [
+            'portal' => 'supplier',
+            'passwordRules' => PasswordPolicy::hint(),
             'email' => $request->string('email'),
             'token' => $request->route('token'),
         ]);
@@ -33,7 +36,7 @@ class NewSupplierPasswordController extends Controller
         $request->validate([
             'token' => ['required'],
             'email' => ['required', 'email'],
-            'password' => ['required', 'confirmed', Rules\Password::default()],
+            'password' => ['required', 'string', Rules\Password::default(), 'confirmed'],
         ]);
 
         $status = Password::broker('suppliers')->reset(
@@ -54,10 +57,10 @@ class NewSupplierPasswordController extends Controller
             },
         );
 
+        // Never the broker's own reason: "no user with that email address"
+        // would tell anybody with a made-up link who is a Vendor (§31.3).
         if ($status !== Password::PASSWORD_RESET) {
-            throw ValidationException::withMessages([
-                'email' => [__($status)],
-            ]);
+            throw ValidationException::withMessages(['email' => __(Password::INVALID_TOKEN)]);
         }
 
         return redirect()->route('supplier.login')->with('status', __($status));

@@ -17,10 +17,16 @@ use App\Http\Controllers\Webhook\ExternalStoreWebhookController;
 use App\Http\Controllers\Webhook\GatewayReturnController;
 use App\Http\Controllers\Webhook\PaymentWebhookController;
 use App\Http\Controllers\Webhook\SteadfastWebhookController;
+use App\Support\Security\SignInPortal;
+use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Route;
+use Laravel\Fortify\Http\Controllers\AuthenticatedSessionController;
+use Laravel\Fortify\Http\Controllers\PasswordResetLinkController;
+use Laravel\Passkeys\Http\Controllers\PasskeyLoginController;
 
-// The login screen is the landing page — no separate public marketing page.
-Route::get('/', fn () => redirect()->route('login'))->name('home');
+// The login screen is the landing page — no separate public marketing page. Staff
+// get their own, in a browser they have signed in on ({@see SignInPortal}).
+Route::get('/', fn (Request $request) => redirect()->route(SignInPortal::remembered($request)->loginRoute()))->name('home');
 
 // A text message's short link (support tickets): only redirects; the page behind it checks who is signed in.
 Route::get('t/{code}', [ShortLinkController::class, 'show'])
@@ -181,6 +187,27 @@ Route::middleware(['auth', 'business.activated'])->group(function () {
  */
 Route::post('impersonation/stop', [DashboardAccessController::class, 'stop'])
     ->name('impersonation.stop');
+
+/*
+ * Where Banij's own staff sign in (decided 2026-12-15): the same screen and the
+ * same Fortify steps as the Partner's `/login`, admitting only staff
+ * ({@see SignInPortal}). The reset request posts to the
+ * one `password.email`, which answers every address alike.
+ */
+Route::middleware(['guest:web', 'noindex'])
+    ->prefix('admin')
+    ->name('admin.')
+    ->group(function () {
+        Route::get('login', [AuthenticatedSessionController::class, 'create'])->name('login');
+        Route::post('login', [AuthenticatedSessionController::class, 'store'])->name('login.store');
+
+        Route::get('forgot-password', [PasswordResetLinkController::class, 'create'])->name('password.request');
+
+        Route::middleware('throttle:passkeys')->group(function () {
+            Route::get('passkeys/login/options', [PasskeyLoginController::class, 'index'])->name('passkey.login-options');
+            Route::post('passkeys/login', [PasskeyLoginController::class, 'store'])->name('passkey.login');
+        });
+    });
 
 Route::middleware(['auth', 'noindex', 'two-factor'])
     ->prefix('admin')

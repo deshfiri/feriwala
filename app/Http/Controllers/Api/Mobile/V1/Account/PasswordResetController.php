@@ -89,8 +89,9 @@ class PasswordResetController extends MobileController
             },
         );
 
+        // Never the broker's own reason, which would tell who has an account (§31.3).
         if ($status !== Password::PASSWORD_RESET) {
-            throw ValidationException::withMessages(['email' => trans($status)]);
+            throw ValidationException::withMessages(['email' => trans(Password::INVALID_TOKEN)]);
         }
 
         return new JsonResponse(['message' => trans($status)]);

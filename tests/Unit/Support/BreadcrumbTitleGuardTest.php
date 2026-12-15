@@ -11,10 +11,8 @@
  * it with `t()` at render time. This guard catches a page that reverts to a
  * literal capitalized English string instead of a key.
  *
- * `auth/**` and `supplier/auth/**` are outside its scope: those pages are
- * reached before sign-in and use their own, already-appropriate
- * `titleKey`/`descriptionKey` convention (Supplier) or a plain `AuthLayout`
- * headline (platform auth) rather than a breadcrumb trail.
+ * `auth/**` is outside its scope: those pages are reached before sign-in and
+ * have the plain `AuthLayout` headline rather than a breadcrumb trail.
  */
 
 /**
@@ -48,7 +46,7 @@ function breadcrumbGuardPageFiles(): array
 
         $relative = str_replace('\\', '/', substr($file->getPathname(), strlen($directory) + 1));
 
-        if (str_starts_with($relative, 'auth/') || str_starts_with($relative, 'supplier/auth/')) {
+        if (str_starts_with($relative, 'auth/')) {
             continue;
         }
 

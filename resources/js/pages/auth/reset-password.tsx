@@ -6,15 +6,22 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Spinner } from '@/components/ui/spinner';
 import { useTranslation } from '@/hooks/use-translation';
-import { update } from '@/routes/password';
+import { signInPortals } from '@/lib/sign-in-portal';
+import type { SignInPortal } from '@/lib/sign-in-portal';
 
 type Props = {
     token: string;
     email: string;
     passwordRules: string;
+    portal?: SignInPortal;
 };
 
-export default function ResetPassword({ token, email, passwordRules }: Props) {
+export default function ResetPassword({
+    token,
+    email,
+    passwordRules,
+    portal = 'partner',
+}: Props) {
     const { t } = useTranslation();
 
     setLayoutProps({
@@ -27,7 +34,7 @@ export default function ResetPassword({ token, email, passwordRules }: Props) {
             <Head title={t('auth.reset.title')} />
 
             <Form
-                {...update.form()}
+                {...signInPortals[portal].resetPassword()}
                 transform={(data) => ({ ...data, token, email })}
                 resetOnSuccess={['password', 'password_confirmation']}
             >

@@ -2,6 +2,7 @@
 
 namespace App\Notifications\Account;
 
+use App\Support\Security\SignInPortal;
 use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Notifications\Messages\MailMessage;
@@ -51,7 +52,7 @@ class NewDeviceSignIn extends Notification implements ShouldQueue
             ->line(__('Time: :time', ['time' => $this->signedInAt]))
             ->line(__('If this was you, no action is needed.'))
             ->line(__('If it was not, change your password now and sign out the other devices.'))
-            ->action(__('Review your security settings'), route('security.edit'));
+            ->action(__('Review your security settings'), route(SignInPortal::forNotifiable($notifiable)->securityRoute()));
     }
 
     /**
