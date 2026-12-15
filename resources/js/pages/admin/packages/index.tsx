@@ -258,64 +258,66 @@ function PackageCard({
                 )}
 
                 <div className="flex items-center gap-1.5 max-sm:-mx-1 max-sm:grid max-sm:basis-full max-sm:auto-cols-fr max-sm:grid-flow-col sm:contents">
-                {row.can.update && onEdit && (
-                    <Button variant="ghost" size="sm" onClick={onEdit}>
-                        <Pencil className="size-4" />
-                        {t('package.actions.edit')}
-                    </Button>
-                )}
+                    {row.can.update && onEdit && (
+                        <Button variant="ghost" size="sm" onClick={onEdit}>
+                            <Pencil className="size-4" />
+                            {t('package.actions.edit')}
+                        </Button>
+                    )}
 
-                {row.can.update && (
-                    <Button
-                        variant="ghost"
-                        size="sm"
-                        onClick={async () => {
-                            if (
-                                row.is_active &&
-                                !(await confirm({
-                                    confirmLabel: t('package.actions.pause'),
-                                }))
-                            ) {
-                                return;
+                    {row.can.update && (
+                        <Button
+                            variant="ghost"
+                            size="sm"
+                            onClick={async () => {
+                                if (
+                                    row.is_active &&
+                                    !(await confirm({
+                                        confirmLabel: t(
+                                            'package.actions.pause',
+                                        ),
+                                    }))
+                                ) {
+                                    return;
+                                }
+
+                                router.patch(
+                                    PackageController.setActive.url(row.id),
+                                    { is_active: !row.is_active },
+                                    { preserveScroll: true },
+                                );
+                            }}
+                        >
+                            {row.is_active
+                                ? t('package.actions.pause')
+                                : t('package.actions.resume')}
+                        </Button>
+                    )}
+
+                    {/*
+                     * Offered only when nothing stands in the way. The reason sits
+                     * on the row above, so the absence is explained rather than
+                     * mysterious.
+                     */}
+                    {row.can.archive && blockers.length === 0 && (
+                        <ConfirmButton
+                            variant="ghost"
+                            size="sm"
+                            confirm={{
+                                confirmLabel: t('package.actions.archive'),
+                            }}
+                            onClick={() =>
+                                router.post(
+                                    PackageController.archive.url(row.id),
+                                    {},
+                                    { preserveScroll: true },
+                                )
                             }
-
-                            router.patch(
-                                PackageController.setActive.url(row.id),
-                                { is_active: !row.is_active },
-                                { preserveScroll: true },
-                            );
-                        }}
-                    >
-                        {row.is_active
-                            ? t('package.actions.pause')
-                            : t('package.actions.resume')}
-                    </Button>
-                )}
-
-                {/*
-                 * Offered only when nothing stands in the way. The reason sits
-                 * on the row above, so the absence is explained rather than
-                 * mysterious.
-                 */}
-                {row.can.archive && blockers.length === 0 && (
-                    <ConfirmButton
-                        variant="ghost"
-                        size="sm"
-                        confirm={{
-                            confirmLabel: t('package.actions.archive'),
-                        }}
-                        onClick={() =>
-                            router.post(
-                                PackageController.archive.url(row.id),
-                                {},
-                                { preserveScroll: true },
-                            )
-                        }
-                    >
-                        <Archive className="size-4" />
-                        {t('package.actions.archive')}
-                    </ConfirmButton>
-                )}
+                        >
+                            <Archive className="size-4" />
+                            {t('package.actions.archive')}
+                        </ConfirmButton>
+                    )}
                 </div>
             </div>
         </li>

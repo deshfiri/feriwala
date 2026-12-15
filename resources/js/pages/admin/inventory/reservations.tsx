@@ -420,10 +420,13 @@ export default function AdminReservations({
                     caption={t('inventory.reservations.caption')}
                     searchPlaceholder={t('inventory.reservations.search')}
                     onlyReload={['reservations', 'filters']}
-                    activeFilters={[filters.status, filters.kind].filter(Boolean).length}
+                    activeFilters={
+                        [filters.status, filters.kind].filter(Boolean).length
+                    }
                     filters={
                         <>
-                            <NativeSelect size="sm"
+                            <NativeSelect
+                                size="sm"
                                 aria-label={t(
                                     'inventory.reservations.filter_status',
                                 )}
@@ -452,7 +455,8 @@ export default function AdminReservations({
                                 ))}
                             </NativeSelect>
 
-                            <NativeSelect size="sm"
+                            <NativeSelect
+                                size="sm"
                                 aria-label={t(
                                     'inventory.reservations.filter_kind',
                                 )}

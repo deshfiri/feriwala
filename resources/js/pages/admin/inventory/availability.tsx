@@ -131,7 +131,8 @@ export default function AdminAvailability({ products, filters }: Props) {
                     onlyReload={['products', 'filters']}
                     activeFilters={filters.state ? 1 : 0}
                     filters={
-                        <NativeSelect size="sm"
+                        <NativeSelect
+                            size="sm"
                             aria-label={t(
                                 'inventory.availability.filter_state',
                             )}

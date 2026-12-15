@@ -168,10 +168,14 @@ export default function AdminStock({
                     caption={t('inventory.stock.caption')}
                     searchPlaceholder={t('inventory.stock.search')}
                     onlyReload={['items', 'filters']}
-                    activeFilters={[filters.warehouse, filters.state].filter(Boolean).length}
+                    activeFilters={
+                        [filters.warehouse, filters.state].filter(Boolean)
+                            .length
+                    }
                     filters={
                         <>
-                            <NativeSelect size="sm"
+                            <NativeSelect
+                                size="sm"
                                 aria-label={t(
                                     'inventory.stock.filter_warehouse',
                                 )}
@@ -196,7 +200,8 @@ export default function AdminStock({
                                 ))}
                             </NativeSelect>
 
-                            <NativeSelect size="sm"
+                            <NativeSelect
+                                size="sm"
                                 aria-label={t('inventory.stock.filter_state')}
                                 value={filters.state ?? ''}
                                 onChange={(event) =>

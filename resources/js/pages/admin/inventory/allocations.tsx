@@ -189,7 +189,8 @@ export default function AdminStockAllocations({
                     }
                     activeFilters={filters.held === 'all' ? 1 : 0}
                     filters={
-                        <NativeSelect size="sm"
+                        <NativeSelect
+                            size="sm"
                             aria-label={t('inventory.allocations.filter_held')}
                             value={filters.held}
                             onChange={(event) =>

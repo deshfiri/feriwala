@@ -545,7 +545,9 @@ function Lists({ lists }: { lists?: DashboardLists }) {
 
     return (
         <DashboardSection title={t('dashboard.admin.activity')}>
-            <div className="grid grid-cols-1 gap-4 md:grid-cols-2 md:gap-6">{panels}</div>
+            <div className="grid grid-cols-1 gap-4 md:grid-cols-2 md:gap-6">
+                {panels}
+            </div>
         </DashboardSection>
     );
 }
