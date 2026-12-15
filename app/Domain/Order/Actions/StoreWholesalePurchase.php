@@ -43,6 +43,20 @@ class StoreWholesalePurchase
             return;
         }
 
+        $this->markStored(
+            $order,
+            StatusChange::bySystem('Paid and kept at Banij Warehouse as the Partner\'s own stock.', 'orders.notes.stored'),
+            OrderStatusChangeSource::PaymentGateway,
+        );
+    }
+
+    /**
+     * Record a paid purchase's units as sold to the Partner and end it as
+     * Stored. Also used for a purchase from before the checkout asked, kept at
+     * Banij on the owner's decision ({@see KeepLegacyPurchaseStored}).
+     */
+    public function markStored(Order $order, StatusChange $change, OrderStatusChangeSource $source): void
+    {
         foreach ($order->items()->with('stockReservation')->get() as $item) {
             // The line's own hold, or the one set aside again for it (a paid order let go on after a hold).
             $reservation = OrderLineReservation::current($item);
@@ -69,10 +83,6 @@ class StoreWholesalePurchase
             );
         }
 
-        $order->moveTo(
-            OrderStatus::Stored,
-            StatusChange::bySystem('Paid and kept at Banij Warehouse as the Partner\'s own stock.', 'orders.notes.stored'),
-            OrderStatusChangeSource::PaymentGateway,
-        );
+        $order->moveTo(OrderStatus::Stored, $change, $source);
     }
 }
