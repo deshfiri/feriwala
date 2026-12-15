@@ -347,4 +347,31 @@ describe('wholesale order page', () => {
             within(timeline as HTMLElement).getByText('orders.statuses.paid'),
         ).toBeInTheDocument();
     });
+
+    it('shows the courier and tracking number once a parcel is booked, and nothing before', () => {
+        const { rerender } = render(<WholesaleOrder order={order()} />);
+
+        expect(
+            screen.queryByText('steadfast.partner.title'),
+        ).not.toBeInTheDocument();
+
+        rerender(
+            <WholesaleOrder
+                order={order()}
+                courier={{
+                    name: 'Steadfast Courier',
+                    logo: null,
+                    tracking_number: '15BAEB8A',
+                    status: 'in_transit',
+                    status_label: 'In transit',
+                    status_tone: 'info',
+                    updated_at: null,
+                    events: [],
+                }}
+            />,
+        );
+
+        expect(screen.getByText('steadfast.partner.title')).toBeInTheDocument();
+        expect(screen.getByText('15BAEB8A')).toBeInTheDocument();
+    });
 });

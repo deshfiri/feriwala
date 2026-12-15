@@ -21,6 +21,7 @@ use App\Domain\Order\Actions\CancelStoreOrder;
 use App\Domain\Order\Actions\HoldOrder;
 use App\Domain\Order\Actions\PlaceWebsiteOrder;
 use App\Domain\Order\Actions\ReinstateCancelledOrder;
+use App\Domain\Order\Actions\ReleaseOrderHold;
 use App\Domain\Order\Data\WebsiteOrderSubmission;
 use App\Domain\Order\Enums\OrderCourierStatus;
 use App\Domain\Order\Enums\OrderDeliveryStatus;
@@ -362,6 +363,18 @@ describe('a storefront order on hold', function () {
             ->and(cancelHeldShelf())->toBe($before);
 
         // And cancelled again: back on sale once more, never twice.
+        app(CancelStoreOrder::class)->handle($this->order, $this->staff, CANCEL_HELD_REASON);
+
+        expect(cancelHeldShelf())->toBe(['available' => 50, 'reserved' => 0, 'processing' => 0, 'sold' => 0]);
+    });
+
+    it('puts Banij\'s own units back on sale when a confirmed order is cancelled, held or not', function () {
+        app(ReleaseOrderHold::class)->handle($this->order, $this->staff);
+
+        // Confirmed: its two units had moved into processing.
+        expect($this->order->refresh()->status)->toBe(OrderStatus::Confirmed)
+            ->and(cancelHeldShelf())->toBe(['available' => 48, 'reserved' => 0, 'processing' => 2, 'sold' => 0]);
+
         app(CancelStoreOrder::class)->handle($this->order, $this->staff, CANCEL_HELD_REASON);
 
         expect(cancelHeldShelf())->toBe(['available' => 50, 'reserved' => 0, 'processing' => 0, 'sold' => 0]);
