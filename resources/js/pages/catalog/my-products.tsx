@@ -241,7 +241,10 @@ function ProductCard({
                             onClick={() => setSending(true)}
                             data-test="send-to-me"
                         >
-                            <Truck aria-hidden="true" className="max-sm:hidden" />
+                            <Truck
+                                aria-hidden="true"
+                                className="max-sm:hidden"
+                            />
                             {t('partner_products.my_products.send.open')}
                         </Button>
                     )}

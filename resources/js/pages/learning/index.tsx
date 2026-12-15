@@ -240,7 +240,7 @@ export default function LearningCenter({
                         aria-label={t('learning.filter.label')}
                         // On a phone the bar runs on to the screen's edge, so an
                         // option past it shows that the row scrolls.
-                        className="bg-muted inline-flex max-w-full scrollbar-none snap-x scroll-px-1 overflow-x-auto rounded-lg p-1 max-sm:-mr-4 max-sm:max-w-[calc(100%+1rem)] max-sm:rounded-r-none max-sm:pr-4"
+                        className="bg-muted inline-flex max-w-full snap-x scroll-px-1 scrollbar-none overflow-x-auto rounded-lg p-1 max-sm:-mr-4 max-sm:max-w-[calc(100%+1rem)] max-sm:rounded-r-none max-sm:pr-4"
                     >
                         {LEARNING.map((learning) => (
                             <button
