@@ -64,4 +64,27 @@ class UseSavedAddressForCheckout
             'postcode' => $address->postcode,
         ];
     }
+
+    /**
+     * A saved address as the card it is chosen by: who it is for, their number
+     * and where it is.
+     *
+     * @return array{id: string, is_default: bool, contact_name: string, contact_mobile: string, line: string, place: string, has_postcode: bool, has_area: bool}
+     */
+    public function cardFor(SharedAddress $address): array
+    {
+        $fields = $this->fieldsFor($address);
+
+        return [
+            'id' => $address->public_id,
+            'is_default' => $address->is_default,
+            'contact_name' => $address->contact_name,
+            'contact_mobile' => $address->contact_mobile,
+            'line' => $address->detailed_address,
+            'place' => implode(', ', array_filter([$fields['area'], $fields['city'], $fields['district'], $address->postcode])),
+            'has_postcode' => $address->postcode !== null && $address->postcode !== '',
+            // Without an area there is no delivery charge to work out.
+            'has_area' => $address->area_id !== null,
+        ];
+    }
 }
