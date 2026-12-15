@@ -1,11 +1,15 @@
 <?php
 
+use App\Domain\Access\Enums\PermissionAction;
+use App\Domain\Access\Enums\PermissionModule;
 use App\Domain\Access\Enums\PlatformRole;
+use App\Domain\Access\PermissionCatalogue;
 use App\Domain\Order\Models\Order;
 use App\Domain\Reporting\Data\DashboardFilters;
 use App\Domain\Reporting\Metric;
 use App\Domain\Reporting\Queries\BanijRevenueMetrics;
 use App\Domain\Reporting\Queries\OrderMetrics;
+use App\Models\User;
 use App\Support\Money\Money;
 use Carbon\CarbonImmutable;
 use Database\Seeders\RolesAndPermissionsSeeder;
@@ -208,11 +212,20 @@ it('shows money only to those allowed to see reports, and each area only to its 
                 ->has('lists.recent_orders', 1)));
 });
 
-it('shows a partner who opens the admin address no figures and no partner list', function () {
+it('refuses a partner who opens the admin address', function () {
+    $this->actingAs(testBusinessAccount()->owner)
+        ->get(route('admin.dashboard', ['partner' => testBusinessAccount()->public_id]))
+        ->assertForbidden();
+});
+
+it('shows staff without the permissions no figures and no partner list', function () {
     dashboardOrder('2026-12-14 10:00', '1000.00');
     $other = testBusinessAccount();
 
-    $this->actingAs(testBusinessAccount()->owner)
+    $staff = User::factory()->staff()->create();
+    $staff->givePermissionTo(PermissionCatalogue::name(PermissionModule::LearningCenter, PermissionAction::View));
+
+    $this->actingAs($staff)
         ->get(route('admin.dashboard', ['partner' => $other->public_id]))
         ->assertOk()
         ->assertInertia(fn (Assert $page) => $page

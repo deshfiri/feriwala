@@ -22,6 +22,7 @@ return [
         'verify_account' => 'Verify Account',
         'websites' => 'Manage Websites',
         'dashboard' => 'Go to Dashboard',
+        'profile' => 'Go to Your Profile',
         'sign_in' => 'Sign In',
         'retry' => 'Try Again',
         'reload' => 'Refresh Page',

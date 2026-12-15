@@ -206,11 +206,17 @@ use App\Http\Controllers\Webhook\ExternalStoreWebhookController;
 use App\Http\Controllers\Webhook\GatewayReturnController;
 use App\Http\Controllers\Webhook\PaymentWebhookController;
 use App\Http\Controllers\Webhook\SteadfastWebhookController;
+use App\Support\Security\SignInPortal;
 use Illuminate\Auth\Middleware\RequirePassword;
+use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Route;
+use Laravel\Fortify\Http\Controllers\AuthenticatedSessionController;
+use Laravel\Fortify\Http\Controllers\PasswordResetLinkController;
+use Laravel\Passkeys\Http\Controllers\PasskeyLoginController;
 
-// The login screen is the landing page — no separate public marketing page.
-Route::get('/', fn () => redirect()->route('login'))->name('home');
+// The login screen is the landing page — no separate public marketing page. Staff
+// get their own, in a browser they have signed in on ({@see SignInPortal}).
+Route::get('/', fn (Request $request) => redirect()->route(SignInPortal::remembered($request)->loginRoute()))->name('home');
 
 // A text message's short link (support tickets): only redirects; the page behind it checks who is signed in.
 Route::get('t/{code}', [ShortLinkController::class, 'show'])
@@ -982,15 +988,42 @@ Route::middleware(['auth', 'business.activated'])->group(function () {
 Route::post('impersonation/stop', [DashboardAccessController::class, 'stop'])
     ->name('impersonation.stop');
 
+/*
+ * Where Banij's own staff sign in (decided 2026-12-15): the same screen and the
+ * same Fortify steps as the Partner's `/login`, admitting only staff
+ * ({@see SignInPortal}). The reset request posts to the
+ * one `password.email`, which answers every address alike.
+ */
+Route::middleware(['guest:web', 'noindex'])
+    ->prefix('admin')
+    ->name('admin.')
+    ->group(function () {
+        Route::get('login', [AuthenticatedSessionController::class, 'create'])->name('login');
+        Route::post('login', [AuthenticatedSessionController::class, 'store'])->name('login.store');
+
+        Route::get('forgot-password', [PasswordResetLinkController::class, 'create'])->name('password.request');
+
+        Route::middleware('throttle:passkeys')->group(function () {
+            Route::get('passkeys/login/options', [PasskeyLoginController::class, 'index'])->name('passkey.login-options');
+            Route::post('passkeys/login', [PasskeyLoginController::class, 'store'])->name('passkey.login');
+        });
+    });
+
 Route::middleware(['auth', 'noindex', 'two-factor'])
     ->prefix('admin')
     ->name('admin.')
     ->group(function () {
+        // The address people type; a guest signs in first.
+        Route::get('/', fn () => redirect()->route('admin.dashboard'))->name('home');
+
+        // For messages to staff about their sign-in ({@see SignInPortal::securityRoute()}).
+        Route::get('security', fn () => redirect()->route('security.edit'))->name('security');
+
         // The platform staff overview (§33.3-equivalent for the Admin portal).
         // Every card is gated on the same permission the screen it links to
         // already requires, so it never shows a figure its viewer could not
         // otherwise reach.
-        Route::get('dashboard', AdminDashboardController::class)->name('dashboard');
+        Route::get('dashboard', AdminDashboardController::class)->middleware('platform-staff')->name('dashboard');
 
         /*
          * A single, permission-filtered index of every real settings screen
@@ -998,7 +1031,7 @@ Route::middleware(['auth', 'noindex', 'two-factor'])
          * surface of its own: every link already has its own route and
          * permission gate, exactly as the dashboard's cards do above.
          */
-        Route::get('settings', SettingsController::class)->name('settings');
+        Route::get('settings', SettingsController::class)->middleware('platform-staff')->name('settings');
 
         // Who did what (§36.2). Read-only; `audit.view_audit_logs`.
         Route::get('activity-log', [ActivityLogController::class, 'index'])->name('activity-log.index');

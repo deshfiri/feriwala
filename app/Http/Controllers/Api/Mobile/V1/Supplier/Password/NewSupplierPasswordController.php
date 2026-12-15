@@ -46,8 +46,9 @@ class NewSupplierPasswordController extends MobileController
             },
         );
 
+        // Never the broker's own reason, which would tell who is a Vendor (§31.3).
         if ($status !== Password::PASSWORD_RESET) {
-            throw ValidationException::withMessages(['email' => [__($status)]]);
+            throw ValidationException::withMessages(['email' => __(Password::INVALID_TOKEN)]);
         }
 
         return new JsonResponse(['message' => __($status)]);
