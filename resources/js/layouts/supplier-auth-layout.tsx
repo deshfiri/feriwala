@@ -1,9 +1,8 @@
 import { Link } from '@inertiajs/react';
 import { Store } from 'lucide-react';
 import type { ReactNode } from 'react';
-import AppearanceToggleTab from '@/components/appearance-tabs';
+import AuthPageControls from '@/components/auth-page-controls';
 import BrandingHead from '@/components/branding-head';
-import LanguageSwitcher from '@/components/language-switcher';
 import { useTranslation } from '@/hooks/use-translation';
 import { login } from '@/routes';
 
@@ -29,21 +28,8 @@ export default function SupplierAuthLayout({
     return (
         <>
             <BrandingHead />
-            {/*
-             * From `md` the language and appearance switches sit in the
-             * top corner over a centred form. On a phone they are the first row
-             * of the page instead, so a tall form on a short screen can never
-             * run up under them, and the appearance choices are icons, their
-             * names kept for screen readers (mobile redesign, 2026-12-15).
-             */}
-            <div className="bg-background flex min-h-svh flex-col items-center gap-6 p-6 md:justify-center md:p-10">
-                <div className="flex w-full items-center justify-end gap-2 md:absolute md:end-4 md:top-4 md:w-auto">
-                    <LanguageSwitcher />
-                    <AppearanceToggleTab iconOnly className="sm:hidden" />
-                    <AppearanceToggleTab className="hidden sm:inline-flex" />
-                </div>
-
-                <div className="my-auto w-full max-w-sm md:my-0">
+            <div className="bg-background flex min-h-svh flex-col items-center justify-center gap-6 p-6 md:p-10">
+                <div className="w-full max-w-sm">
                     <div className="flex flex-col gap-8">
                         <div className="flex flex-col items-center gap-3">
                             <span className="bg-brand-subtle text-brand inline-flex items-center gap-2 rounded-md px-3 py-1 text-sm font-medium">
@@ -71,6 +57,8 @@ export default function SupplierAuthLayout({
                                 {t('supplier.auth.login_submit')}
                             </Link>
                         </p>
+
+                        <AuthPageControls />
                     </div>
                 </div>
             </div>
