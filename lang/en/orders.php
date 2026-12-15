@@ -1398,6 +1398,7 @@ return [
         'discard' => 'Discard',
         'keep_editing' => 'Keep editing',
         'partner_description' => 'Change who it\'s for, where it goes, its products, their prices and the discount until the order is processed. Banij works out the totals and your profit before you save.',
+        'partner_products_description' => 'Change who it\'s for, where it goes and its products until Banij starts on the order. You see what it costs or gives back before you save.',
         'price_limits' => 'You can change a price within Banij\'s lowest and highest price for each product.',
         'staff_price_hint' => 'Change a price only when the customer agreed to it. A changed price needs your password.',
         'add_hint' => 'Search by name or SKU. Choosing a product that is already on the order adds one more.',

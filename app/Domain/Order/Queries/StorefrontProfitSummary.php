@@ -138,11 +138,12 @@ class StorefrontProfitSummary
         $pending = PartnerStorefrontProfit::query()
             ->where('business_account_id', $account->id)
             ->whereIn('status', [StorefrontProfitStatus::Holding->value, StorefrontProfitStatus::AwaitingFacts->value, StorefrontProfitStatus::Blocked->value])
-            ->whereNotNull('profit_amount')
+            // A sale at a loss is charged when its hold ends: no profit is on its way.
+            ->where('profit_amount', '>', 0)
             ->get();
 
         $amount = $pending->reduce(
-            fn (Money $sum, PartnerStorefrontProfit $profit) => $profit->profit_amount !== null && $profit->profit_amount->isPositive()
+            fn (Money $sum, PartnerStorefrontProfit $profit) => $profit->profit_amount !== null
                 ? $sum->plus($profit->profit_amount->minus($profit->legacy_credited_amount))
                 : $sum,
             Money::zero($currency),

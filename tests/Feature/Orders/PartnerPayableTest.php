@@ -269,6 +269,14 @@ describe('raising what is owed', function () {
         $order = payableSale();
         payableWholesalePrice('550.00');
         payableDeliver($order);
+
+        // A loss waiting out the hold is not a profit on its way, and says what it is.
+        $this->actingAs($this->account->owner)->get(route('wallet.show'))->assertInertia(fn (Assert $page) => $page
+            ->where('pending_storefront_profit.count', 0)
+            ->where('pending_storefront_profit.next_release_at', null)
+            ->where('storefront_profits.data.0.settlement', null)
+            ->where('storefront_profits.data.0.reason', __('storefront_profit.reasons.wholesale_shortfall')));
+
         payableHoldEnds(23);
 
         expect(PartnerPayable::query()->count())->toBe(0)->and(payableWallet()->total->toDecimal())->toBe('300.00');

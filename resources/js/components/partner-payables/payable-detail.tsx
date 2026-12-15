@@ -25,7 +25,7 @@ export default function PayableDetail({
 
     return (
         <>
-            <SectionCard title={payable.reference}>
+            <SectionCard title={t('payables.summary_title')}>
                 <DetailList columns={3}>
                     <DetailItem label={t('payables.fields.original')}>
                         <MoneyAmount amount={payable.original} />
