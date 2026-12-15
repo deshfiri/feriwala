@@ -21,6 +21,21 @@ class InventoryRefused extends RuntimeException
         return new self(__('inventory.refused.purchase_in_use'));
     }
 
+    /**
+     * A warehouse holds fewer of a Partner's free units than staff asked to move
+     * out of it. Read under the stock row's lock.
+     */
+    public static function partnerStockShort(int $free, int $requested): self
+    {
+        return new self(__('inventory.refused.partner_stock_short', ['free' => $free, 'requested' => $requested]));
+    }
+
+    /** Units cannot be moved to the warehouse they are already in. */
+    public static function sameWarehouse(): self
+    {
+        return new self(__('inventory.refused.same_warehouse'));
+    }
+
     public static function warehouseInactive(): self
     {
         return new self(__('inventory.refused.warehouse_inactive'));

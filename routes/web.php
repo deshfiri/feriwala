@@ -58,6 +58,8 @@ use App\Http\Controllers\Admin\OrderUndeliveredController;
 use App\Http\Controllers\Admin\PackageAssignmentController;
 use App\Http\Controllers\Admin\PackageController;
 use App\Http\Controllers\Admin\PartnerAnnouncementController;
+use App\Http\Controllers\Admin\PartnerStockController;
+use App\Http\Controllers\Admin\PartnerStockTransferController;
 use App\Http\Controllers\Admin\PaymentGatewayController;
 use App\Http\Controllers\Admin\PaymentGatewayFeeController;
 use App\Http\Controllers\Admin\PaymentLogController;
@@ -2419,6 +2421,18 @@ Route::middleware(['auth', 'noindex', 'two-factor'])
             ->name('inventory.warehouses.update');
         Route::patch('inventory/warehouses/{warehouse}/default', [WarehouseController::class, 'makeDefault'])
             ->name('inventory.warehouses.default');
+
+        /*
+         * Partners' stored units by Banij warehouse, with the stock check
+         * (My Products plan, step 6). Reading is `inventory.view`; moving units
+         * between warehouses is `inventory.edit`. Never a Partner's.
+         */
+        Route::get('inventory/partner-stock', [PartnerStockController::class, 'index'])
+            ->name('inventory.partner-stock.index');
+        Route::get('inventory/partner-stock/{item}', [PartnerStockController::class, 'show'])
+            ->name('inventory.partner-stock.show');
+        Route::post('inventory/partner-stock/{item}/transfers', [PartnerStockTransferController::class, 'store'])
+            ->name('inventory.partner-stock.transfers.store');
 
         /*
          * Partner websites (§16.3, §16.4, P5-9, P5-11). Reading is
