@@ -19,7 +19,7 @@
 
     try {
         storedTheme = localStorage.getItem(THEME_KEY);
-    } catch (e) {
+    } catch {
         storedTheme = null;
     }
 
@@ -363,7 +363,7 @@
 
         var titleEl = source.querySelector('h1');
         var title = (titleEl || {}).textContent || document.title;
-        document.title = /^Banij/.test(title) ? title : title + ' · Banij developer docs';
+        document.title = title.startsWith('Banij') ? title : title + ' · Banij developer docs';
 
         var headings = [].slice.call(source.querySelectorAll('h2, h3')).filter(function (h) {
             return !h.closest('.cards');
@@ -534,7 +534,7 @@
 
             try {
                 localStorage.setItem(THEME_KEY, next);
-            } catch (e) {
+            } catch {
                 /* private mode: the choice just will not persist */
             }
         });
@@ -739,7 +739,9 @@
                 sel = Math.max(0, Math.min(shown.length - 1, sel + (e.key === 'ArrowDown' ? 1 : -1)));
                 paint();
                 var el = palList.querySelector('[aria-selected=true]');
-                el && el.scrollIntoView({ block: 'nearest' });
+                if (el) {
+                    el.scrollIntoView({ block: 'nearest' });
+                }
             } else if (e.key === 'Enter' && shown[sel]) {
                 go(shown[sel]);
             }

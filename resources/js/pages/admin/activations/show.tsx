@@ -1,6 +1,6 @@
 import { Form, Head, Link } from '@inertiajs/react';
 import { ArrowLeft, Check, X } from 'lucide-react';
-import { useState } from 'react';
+import { useState, type ReactNode } from 'react';
 import CountryText from '@/components/country-text';
 import PhoneText from '@/components/phone-text';
 import ConfirmButton from '@/components/confirm/confirm-button';
@@ -116,30 +116,36 @@ export default function AdminActivationsShow({
                     <div className="space-y-4 sm:space-y-6 lg:col-span-2">
                         <SectionCard title={t('activation.detail.account')}>
                             <dl className="grid grid-cols-1 gap-x-6 gap-y-2 text-sm sm:grid-cols-2">
-                                {[
-                                    ['Business', account.name],
-                                    ['Owner', account.owner],
-                                    ['Email', account.email],
+                                {(
                                     [
-                                        'Mobile',
-                                        <PhoneText
-                                            key="mobile"
-                                            number={account.mobile}
-                                        />,
-                                    ],
-                                    [
-                                        'Country',
-                                        <CountryText
-                                            key="country"
-                                            country={account.country}
-                                        />,
-                                    ],
-                                    [
-                                        t('activation.detail.registered_at'),
-                                        formatDateTime(account.registered_at),
-                                    ],
-                                ].map(([label, value]) => (
-                                    <div key={String(label)}>
+                                        ['Business', account.name],
+                                        ['Owner', account.owner],
+                                        ['Email', account.email],
+                                        [
+                                            'Mobile',
+                                            <PhoneText
+                                                key="mobile"
+                                                number={account.mobile}
+                                            />,
+                                        ],
+                                        [
+                                            'Country',
+                                            <CountryText
+                                                key="country"
+                                                country={account.country}
+                                            />,
+                                        ],
+                                        [
+                                            t(
+                                                'activation.detail.registered_at',
+                                            ),
+                                            formatDateTime(
+                                                account.registered_at,
+                                            ),
+                                        ],
+                                    ] satisfies [string, ReactNode][]
+                                ).map(([label, value]) => (
+                                    <div key={label}>
                                         <dt className="text-muted-foreground text-xs">
                                             {label}
                                         </dt>
