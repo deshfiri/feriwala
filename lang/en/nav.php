@@ -135,6 +135,7 @@ return [
     'learning_analytics' => 'Learning analytics',
     'stock' => 'Stock',
     'warehouses' => 'Warehouses',
+    'partner_stock' => 'Partner stock',
     'reservations' => 'Reservations',
     'availability' => 'Website availability',
     'allocations' => 'Stock allocations',

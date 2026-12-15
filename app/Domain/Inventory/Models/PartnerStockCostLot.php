@@ -29,7 +29,11 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
  * @property int|null $product_variant_id
  * @property int|null $source_order_id
  * @property int|null $source_order_item_id
- * @property string $provenance `purchase`, `opening` or `adjustment`
+ * @property int|null $transferred_from_lot_id the lot a moved lot's units left
+ * @property int|null $origin_lot_id the lot a moved lot's units first came in with
+ * @property int|null $warehouse_id
+ * @property string|null $warehouse_evidence
+ * @property string $provenance `purchase`, `opening`, `adjustment` or `transfer`
  * @property int $purchased_quantity
  * @property int $remaining_quantity
  * @property string $currency_code
@@ -42,6 +46,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
  * @property CarbonImmutable $updated_at
  * @property-read Order|null $sourceOrder
  * @property-read OrderItem|null $sourceOrderItem
+ * @property-read Warehouse|null $warehouse
  */
 class PartnerStockCostLot extends Model
 {
@@ -52,6 +57,9 @@ class PartnerStockCostLot extends Model
     public const PROVENANCE_OPENING = 'opening';
 
     public const PROVENANCE_ADJUSTMENT = 'adjustment';
+
+    /** Units moved here from a lot in another Banij warehouse. */
+    public const PROVENANCE_TRANSFER = 'transfer';
 
     protected $guarded = [];
 
@@ -87,6 +95,14 @@ class PartnerStockCostLot extends Model
     public function sourceOrderItem(): BelongsTo
     {
         return $this->belongsTo(OrderItem::class, 'source_order_item_id');
+    }
+
+    /**
+     * @return BelongsTo<Warehouse, $this>
+     */
+    public function warehouse(): BelongsTo
+    {
+        return $this->belongsTo(Warehouse::class);
     }
 
     /**

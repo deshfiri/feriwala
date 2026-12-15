@@ -438,6 +438,8 @@ class StorefrontProfitController extends Controller
             ->with('sourceOrder:id,reference')
             ->where('partner_stock_item_id', $stockItemId)
             ->where('cost_is_known', true)
+            // A moved lot is a slice of a purchase lot already offered.
+            ->where('provenance', '<>', PartnerStockCostLot::PROVENANCE_TRANSFER)
             ->where('purchased_at', '<=', $item->order->placed_at)
             ->orderBy('purchased_at')
             ->get()
