@@ -162,7 +162,7 @@ export default function ReportDamage({
                             />
 
                             <SectionCard title={t('damages.report.what')}>
-                                <div className="grid gap-4">
+                                <div className="grid grid-cols-1 gap-4">
                                     {eligibility.window_closes_at && (
                                         <p className="text-muted-foreground text-xs">
                                             {t('damages.report.window', {
@@ -252,7 +252,7 @@ export default function ReportDamage({
                             </SectionCard>
 
                             <SectionCard title={t('damages.report.why')}>
-                                <div className="grid gap-4">
+                                <div className="grid grid-cols-1 gap-4">
                                     <FormField
                                         label={t('damages.report.condition')}
                                         error={errors.condition}
@@ -391,9 +391,12 @@ export default function ReportDamage({
                                         </span>
                                     </label>
                                     <InputError message={errors.confirmed} />
+                                    {/* On a phone, the full width:
+                                        sending first, cancelling under it. */}
                                     <div className="flex flex-wrap gap-2">
                                         <Button
                                             type="submit"
+                                            className="max-sm:w-full"
                                             disabled={
                                                 processing ||
                                                 !selected ||
@@ -403,7 +406,11 @@ export default function ReportDamage({
                                             {processing && <Spinner />}
                                             {t('damages.report.submit')}
                                         </Button>
-                                        <Button asChild variant="ghost">
+                                        <Button
+                                            asChild
+                                            variant="ghost"
+                                            className="max-sm:w-full"
+                                        >
                                             <Link href={index()}>
                                                 {t('common.actions.cancel')}
                                             </Link>

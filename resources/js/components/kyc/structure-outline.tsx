@@ -38,10 +38,24 @@ export default function StructureOutline({
 
     const icon = (slot: KycOutlineSlot) =>
         slot.evidence === 'value' || slot.evidence === 'declaration' ? (
-            <Type className="size-3.5 shrink-0" aria-hidden="true" />
+            <Type
+                className="size-3.5 shrink-0 max-sm:mt-px"
+                aria-hidden="true"
+            />
         ) : (
-            <FileText className="size-3.5 shrink-0" aria-hidden="true" />
+            <FileText
+                className="size-3.5 shrink-0 max-sm:mt-px"
+                aria-hidden="true"
+            />
         );
+
+    /*
+     * On a phone a line that wraps carries on under its words, not under its
+     * icon: the words are one box beside the icon there. From `sm` that box
+     * is `display: contents`, so the line is laid out exactly as before.
+     */
+    const phoneText =
+        'contents max-sm:flex max-sm:min-w-0 max-sm:flex-1 max-sm:flex-wrap';
 
     if (outline.groups.length === 0 && selfie === 'disabled') {
         return (
@@ -55,21 +69,25 @@ export default function StructureOutline({
         <ol className="space-y-4" aria-label={t('kyc.builder.outline_title')}>
             {outline.groups.map((group, groupIndex) => (
                 <li key={`${group.name}-${groupIndex}`} className="space-y-2">
-                    <div className="flex flex-wrap items-center gap-2">
+                    <div className="flex flex-wrap items-center gap-2 max-sm:flex-nowrap max-sm:items-start">
                         <Layers
-                            className="text-muted-foreground size-4 shrink-0"
+                            className="text-muted-foreground size-4 shrink-0 max-sm:mt-0.5"
                             aria-hidden="true"
                         />
-                        <span className="text-sm font-semibold">
-                            {groupIndex + 1}. {group.name}
+                        <span
+                            className={`${phoneText} max-sm:items-center max-sm:gap-2`}
+                        >
+                            <span className="text-sm font-semibold">
+                                {groupIndex + 1}. {group.name}
+                            </span>
+                            <StatusPill tone="info" label={rule(group)} />
+                            {!group.required && (
+                                <StatusPill
+                                    tone="neutral"
+                                    label={t('kyc.batch_form.optional')}
+                                />
+                            )}
                         </span>
-                        <StatusPill tone="info" label={rule(group)} />
-                        {!group.required && (
-                            <StatusPill
-                                tone="neutral"
-                                label={t('kyc.batch_form.optional')}
-                            />
-                        )}
                     </div>
 
                     <ul className="border-border ml-2 space-y-2 border-l pl-4">
@@ -78,40 +96,50 @@ export default function StructureOutline({
                                 key={`${option.name}-${optionIndex}`}
                                 className="space-y-1"
                             >
-                                <div className="flex flex-wrap items-center gap-2">
+                                <div className="flex flex-wrap items-center gap-2 max-sm:flex-nowrap max-sm:items-start">
                                     <ListChecks
-                                        className="text-muted-foreground size-4 shrink-0"
+                                        className="text-muted-foreground size-4 shrink-0 max-sm:mt-0.5"
                                         aria-hidden="true"
                                     />
-                                    <span className="text-sm font-medium">
-                                        {option.name}
+                                    <span
+                                        className={`${phoneText} max-sm:items-baseline max-sm:gap-x-2`}
+                                    >
+                                        <span className="text-sm font-medium">
+                                            {option.name}
+                                        </span>
+                                        {group.rule === 'all' &&
+                                            !option.required && (
+                                                <span className="text-muted-foreground text-xs">
+                                                    {t(
+                                                        'kyc.batch_form.optional',
+                                                    )}
+                                                </span>
+                                            )}
                                     </span>
-                                    {group.rule === 'all' &&
-                                        !option.required && (
-                                            <span className="text-muted-foreground text-xs">
-                                                {t('kyc.batch_form.optional')}
-                                            </span>
-                                        )}
                                 </div>
 
                                 <ul className="border-border text-muted-foreground ml-2 space-y-0.5 border-l pl-4 text-xs">
                                     {option.slots.map((slot, slotIndex) => (
                                         <li
                                             key={`${slot.label}-${slotIndex}`}
-                                            className="flex flex-wrap items-center gap-1.5"
+                                            className="flex flex-wrap items-center gap-1.5 max-sm:flex-nowrap max-sm:items-start"
                                         >
                                             {icon(slot)}
-                                            <span className="text-foreground">
-                                                {slot.label}
-                                            </span>
-                                            <span>· {kind(slot)}</span>
-                                            <span>
-                                                ·{' '}
-                                                {t(
-                                                    slot.required
-                                                        ? 'kyc.batch_form.required'
-                                                        : 'kyc.batch_form.optional',
-                                                )}
+                                            <span
+                                                className={`${phoneText} max-sm:gap-x-1.5`}
+                                            >
+                                                <span className="text-foreground">
+                                                    {slot.label}
+                                                </span>
+                                                <span>· {kind(slot)}</span>
+                                                <span>
+                                                    ·{' '}
+                                                    {t(
+                                                        slot.required
+                                                            ? 'kyc.batch_form.required'
+                                                            : 'kyc.batch_form.optional',
+                                                    )}
+                                                </span>
                                             </span>
                                         </li>
                                     ))}

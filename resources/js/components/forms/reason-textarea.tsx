@@ -82,7 +82,7 @@ export default function ReasonTextarea({
                 aria-invalid={rest['aria-invalid']}
                 aria-describedby={rest['aria-describedby']}
                 onChange={(event) => choose(event.target.value)}
-                className={cn(controlClass, 'h-9 py-0')}
+                className={cn(controlClass, 'h-9 py-0 max-sm:h-10')}
             >
                 <option value="">{t('reasons.choose')}</option>
                 {keys.map((key) => (

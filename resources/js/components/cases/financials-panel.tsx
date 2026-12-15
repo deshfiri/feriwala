@@ -42,7 +42,7 @@ export default function FinancialsPanel({
                         {financials.ledger.map((row) => (
                             <li
                                 key={row.id}
-                                className="flex flex-wrap items-start justify-between gap-x-4 gap-y-1 py-3"
+                                className="flex flex-wrap items-start justify-between gap-x-4 gap-y-1 py-3 max-xl:flex-nowrap"
                             >
                                 <div className="min-w-0 space-y-0.5">
                                     <div className="flex flex-wrap items-center gap-2">
@@ -80,9 +80,10 @@ export default function FinancialsPanel({
                                     <MoneyAmount
                                         amount={row.amount}
                                         direction={row.direction}
+                                        className="shrink-0"
                                     />
                                 ) : (
-                                    <span className="text-muted-foreground text-xs">
+                                    <span className="text-muted-foreground shrink-0 text-xs">
                                         {t('cases.financials.covered_by_banij')}
                                     </span>
                                 )}
@@ -98,9 +99,11 @@ export default function FinancialsPanel({
         <div className="space-y-5">
             <dl className="divide-border divide-y text-sm">
                 {financials.summary.map((row) => (
+                    // Below a desktop's width the amount keeps to the right
+                    // however long the note beside it runs.
                     <div
                         key={row.key}
-                        className="flex flex-wrap items-start justify-between gap-x-4 gap-y-1 py-2.5"
+                        className="flex flex-wrap items-start justify-between gap-x-4 gap-y-1 py-2.5 max-xl:flex-nowrap"
                     >
                         <div className="min-w-0">
                             <dt className="font-medium">{row.label}</dt>
@@ -117,7 +120,7 @@ export default function FinancialsPanel({
                                 </dd>
                             )}
                         </div>
-                        <dd>
+                        <dd className="shrink-0 text-right">
                             {row.amount ? (
                                 <MoneyAmount
                                     amount={row.amount}
@@ -137,7 +140,7 @@ export default function FinancialsPanel({
                 ))}
             </dl>
 
-            <dl className="bg-surface-subtle grid gap-2 rounded-lg border p-3 text-sm sm:grid-cols-2">
+            <dl className="bg-surface-subtle grid grid-cols-1 gap-2 rounded-lg border p-3 text-sm sm:grid-cols-2">
                 <Total
                     label={t('cases.financials.totals.deducted')}
                     amount={financials.totals.deducted}

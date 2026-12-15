@@ -170,6 +170,7 @@ export default function PartnerCases({ cases, filters }: Props) {
                     caption={t('cases.partner.caption')}
                     searchPlaceholder={t('cases.partner.search')}
                     onlyReload={['cases', 'filters']}
+                    activeFilters={filters.type ? 1 : 0}
                     filters={
                         <NativeSelect
                             size="sm"
@@ -225,15 +226,31 @@ export default function PartnerCases({ cases, filters }: Props) {
                                     × {row.quantity}
                                 </div>
                             )}
-                            <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
-                                {charge(row)}
+                            {/* The money, as labelled lines like a
+                                table's own phone card. */}
+                            <dl className="space-y-1.5">
+                                <div className="flex items-start justify-between gap-4">
+                                    <dt className="text-muted-foreground text-xs font-medium">
+                                        {t('cases.columns.charge')}
+                                    </dt>
+                                    <dd className="text-right text-sm">
+                                        {charge(row)}
+                                    </dd>
+                                </div>
                                 {row.refund && (
-                                    <MoneyAmount
-                                        amount={row.refund}
-                                        direction="credit"
-                                    />
+                                    <div className="flex items-baseline justify-between gap-4">
+                                        <dt className="text-muted-foreground text-xs font-medium">
+                                            {t('cases.columns.refund')}
+                                        </dt>
+                                        <dd className="text-right text-sm">
+                                            <MoneyAmount
+                                                amount={row.refund}
+                                                direction="credit"
+                                            />
+                                        </dd>
+                                    </div>
                                 )}
-                            </div>
+                            </dl>
                         </div>
                     )}
                     emptyState={

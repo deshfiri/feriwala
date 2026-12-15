@@ -144,7 +144,7 @@ export default function ManageKyc({
                 )}
 
                 {!submission.is_editable ? (
-                    <section className="bg-card border-border space-y-3 rounded-xl border p-6 text-center shadow-sm">
+                    <section className="bg-card border-border space-y-3 rounded-xl border p-4 text-center shadow-sm sm:p-6">
                         {submission.status === 'approved' ? (
                             <ShieldCheck
                                 className="text-success mx-auto size-7"
@@ -203,7 +203,7 @@ export default function ManageKyc({
                             action={endpoints.submit}
                             method="post"
                             options={{ preserveScroll: true }}
-                            className="bg-card border-border flex flex-wrap items-center gap-4 rounded-xl border p-5 shadow-sm"
+                            className="bg-card border-border flex flex-wrap items-center gap-4 rounded-xl border p-4 shadow-sm sm:p-5"
                         >
                             {({ processing, errors }) => (
                                 <>
@@ -238,6 +238,7 @@ export default function ManageKyc({
                                             'kyc.submission.submitting',
                                         )}
                                         disabled={outstanding.length > 0}
+                                        className="max-sm:w-full"
                                     >
                                         {t('kyc.manage.send')}
                                     </SubmitButton>

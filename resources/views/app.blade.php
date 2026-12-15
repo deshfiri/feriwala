@@ -14,7 +14,34 @@
 <html lang="{{ str_replace('_', '-', app()->getLocale()) }}" @class(['dark' => ($appearance ?? 'system') == 'dark']) @if ($brandingStyle !== '') style="{{ $brandingStyle }}" @endif>
     <head>
         <meta charset="utf-8">
-        <meta name="viewport" content="width=device-width, initial-scale=1">
+        {{--
+            `viewport-fit=cover` lets the page run under a phone's notch and home
+            indicator, and keeps them clear itself through the `--safe-*`
+            properties in resources/css/app.css (the top bar, the slide-out menu,
+            sheets at the bottom of the screen).
+        --}}
+        <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+
+        {{--
+            The browser's own colour round the page (a phone's status bar,
+            Android's address bar) is the top bar's, so Banij reads as one
+            surface up to the screen's edge. These two mirror `--sidebar`, the
+            top bar's colour, in resources/css/app.css; change them with it. The
+            media queries follow the device until the script below has run.
+        --}}
+        <meta name="theme-color" content="oklch(1 0 0)" media="(prefers-color-scheme: light)" data-theme="light">
+        <meta name="theme-color" content="oklch(0.18 0.003 60)" media="(prefers-color-scheme: dark)" data-theme="dark">
+
+        {{--
+            Added to a home screen, Banij opens on its own like an app, with the
+            status bar in the colour above. Figures such as order numbers and
+            amounts are not turned into telephone links by iOS; a number meant
+            to be called is written as a `tel:` link on purpose.
+        --}}
+        <meta name="mobile-web-app-capable" content="yes">
+        <meta name="apple-mobile-web-app-capable" content="yes">
+        <meta name="apple-mobile-web-app-status-bar-style" content="default">
+        <meta name="format-detection" content="telephone=no">
 
         {{-- Inline script to detect system dark mode preference and apply it immediately --}}
         <script>
@@ -28,6 +55,32 @@
                         document.documentElement.classList.add('dark');
                     }
                 }
+            })();
+        </script>
+
+        {{--
+            The theme someone chose in Banij can differ from their device's, and
+            can change without a page load. Both theme colours then follow the
+            page's own theme, whatever the device says.
+        --}}
+        <script>
+            (function() {
+                const root = document.documentElement;
+                const metas = document.querySelectorAll('meta[name="theme-color"]');
+                const colours = {};
+
+                metas.forEach((meta) => {
+                    colours[meta.dataset.theme] = meta.content;
+                });
+
+                const sync = () => {
+                    const colour = colours[root.classList.contains('dark') ? 'dark' : 'light'];
+
+                    metas.forEach((meta) => meta.setAttribute('content', colour));
+                };
+
+                sync();
+                new MutationObserver(sync).observe(root, { attributes: true, attributeFilter: ['class'] });
             })();
         </script>
 

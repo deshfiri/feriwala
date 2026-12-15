@@ -76,10 +76,14 @@ export default function SupplierVerificationNotice({
                                         : t('supplier.verification.pending')}
                                 </span>
 
+                                {/* On a phone the step's button takes a
+                                    line of its own, the full width, rather
+                                    than squeezing the step's name. */}
                                 {row.key === 'email' && !row.done && (
                                     <Form
                                         {...send.form()}
                                         options={{ preserveScroll: true }}
+                                        className="max-sm:basis-full"
                                     >
                                         {({ processing }) => (
                                             <SubmitButton
@@ -96,7 +100,12 @@ export default function SupplierVerificationNotice({
                                 )}
 
                                 {row.key === 'mobile' && !row.done && (
-                                    <Button variant="outline" size="sm" asChild>
+                                    <Button
+                                        variant="outline"
+                                        size="sm"
+                                        className="max-sm:basis-full"
+                                        asChild
+                                    >
                                         <Link href={mobile()}>
                                             {t('supplier.verification.verify')}
                                         </Link>

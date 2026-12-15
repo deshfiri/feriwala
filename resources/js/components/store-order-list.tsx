@@ -105,6 +105,10 @@ export default function StoreOrderList({
     const [viewing, setViewing] = useState<string | null>(null);
     const { setFilter } = useTableQuery({ only: ['orders', 'filters'] });
     const filtered = Object.values(filters).some(Boolean);
+    // The filters tucked into the phone's filter sheet that are in force.
+    const activeFilters = Object.entries(filters).filter(
+        ([key, value]) => key !== 'search' && Boolean(value),
+    ).length;
 
     const select = (
         key: keyof StoreOrderFilters,
@@ -298,6 +302,7 @@ export default function StoreOrderList({
                 caption={t('store_orders.title')}
                 searchPlaceholder={t('store_orders.search')}
                 onlyReload={['orders', 'filters']}
+                activeFilters={activeFilters}
                 filters={
                     <>
                         {forStaff &&
@@ -367,10 +372,19 @@ export default function StoreOrderList({
                                     {row.storefront.name}
                                 </div>
                             </div>
-                            <MoneyAmount amount={row.total} />
+                            <MoneyAmount
+                                amount={row.total}
+                                className="shrink-0"
+                            />
                         </div>
-                        {badges(row)}
-                        {history(row)}
+                        {/* The status, and the customer's history at the
+                            card's end. */}
+                        <div className="flex items-center justify-between gap-3">
+                            <div className="min-w-0">{badges(row)}</div>
+                            <span className="-my-1 -mr-2.5 shrink-0">
+                                {history(row)}
+                            </span>
+                        </div>
                     </div>
                 )}
                 emptyState={

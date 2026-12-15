@@ -105,7 +105,7 @@ export default function CatalogueProduct({
                  * a photo's own pixel width, which pushed the gallery past the
                  * page's edge.
                  */}
-                <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-[minmax(0,11fr)_minmax(0,9fr)] xl:gap-8">
+                <div className="grid grid-cols-1 items-start gap-4 sm:gap-6 lg:grid-cols-[minmax(0,11fr)_minmax(0,9fr)] xl:gap-8">
                     {/* The photos, and the product's description right under them. */}
                     <div className="min-w-0 space-y-4 lg:max-w-[44rem]">
                         <Gallery product={product} />
@@ -466,7 +466,7 @@ function Summary({
     const tiers = product.quantity_pricing ?? [];
 
     return (
-        <section className="bg-card space-y-5 rounded-2xl border p-5 shadow-sm sm:p-6">
+        <section className="bg-card space-y-5 rounded-2xl border p-4 shadow-sm sm:p-6">
             <div className="space-y-3">
                 <p className="text-muted-foreground text-sm">
                     {product.category}

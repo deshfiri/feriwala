@@ -29,7 +29,9 @@ export default function AppSidebarLayout({
             {/*
              * The white bar across the whole top, the logo in it, and the rail
              * beside the page: one frame. The page sits inside it on its own
-             * canvas with rounded top corners (2026-12-15).
+             * canvas with rounded top corners (2026-12-15). Below `lg` there
+             * is no rail — the menu slides out over the page — so the page
+             * runs plain and full width under the bar, with no outline.
              */}
             <AppSidebarHeader breadcrumbs={breadcrumbs} />
             <div className="flex flex-1">
@@ -37,7 +39,7 @@ export default function AppSidebarLayout({
                 <AppContent
                     id="main-content"
                     variant="sidebar"
-                    className="min-h-[calc(100svh-var(--header-height))] min-w-0 overflow-x-clip md:rounded-t-2xl md:border-t md:border-l"
+                    className="min-h-[calc(100svh-var(--header-height)-var(--safe-top))] min-w-0 overflow-x-clip lg:rounded-t-2xl lg:border-t lg:border-l"
                 >
                     <ImpersonationBanner />
                     <NavigationSkeleton mainId="main-content">

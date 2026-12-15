@@ -202,6 +202,16 @@ export default function SupportIndex({
                     caption={t('support.title')}
                     searchPlaceholder={t('support.search')}
                     onlyReload={['tickets', 'filters']}
+                    activeFilters={
+                        [
+                            filters.status,
+                            filters.priority,
+                            filters.category,
+                            filters.unread,
+                            filters.from,
+                            filters.to,
+                        ].filter(Boolean).length
+                    }
                     filters={
                         <>
                             <NativeSelect
@@ -246,14 +256,14 @@ export default function SupportIndex({
                             {(['from', 'to'] as const).map((key) => (
                                 <label
                                     key={key}
-                                    className="flex items-center gap-1 text-sm"
+                                    className="grid gap-1.5 text-sm md:flex md:items-center md:gap-1"
                                 >
                                     <span className="text-muted-foreground">
                                         {t(`support.${key}`)}
                                     </span>
                                     <Input
                                         type="date"
-                                        className="h-9 w-40"
+                                        className="h-9 w-full md:w-40"
                                         value={filters[key] ?? ''}
                                         onChange={(event) =>
                                             setFilter(
@@ -285,11 +295,14 @@ export default function SupportIndex({
                         </>
                     }
                     renderCard={(row) => (
-                        <div className="space-y-1.5">
+                        // The whole card opens the ticket, as a list's cards
+                        // do: the link's own layer covers the card, edge to
+                        // edge (the list pads each card by 16px and 12px).
+                        <div className="has-[a:hover]:bg-surface-hover has-[a:active]:bg-surface-hover relative -mx-4 -my-3 space-y-1.5 px-4 py-3 transition-colors">
                             <div className="flex items-start justify-between gap-3">
                                 <Link
                                     href={show(row.id)}
-                                    className="inline-flex min-w-0 items-center gap-2 font-medium"
+                                    className="inline-flex min-w-0 items-center gap-2 text-sm font-medium after:absolute after:inset-0"
                                 >
                                     {row.unread && (
                                         <span

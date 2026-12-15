@@ -41,7 +41,7 @@ export default function OnboardingStatus({
                     </p>
                 </header>
 
-                <div className="bg-card border-border rounded-xl border p-5 shadow-sm">
+                <div className="bg-card border-border rounded-xl border p-4 shadow-sm sm:p-5">
                     <ActivationStepper steps={progress.steps} />
                 </div>
 
@@ -78,7 +78,7 @@ export default function OnboardingStatus({
                     </Notice>
                 )}
 
-                <section className="bg-card border-border flex flex-wrap items-center gap-4 rounded-xl border p-5 shadow-sm">
+                <section className="bg-card border-border flex flex-wrap items-center gap-4 rounded-xl border p-4 shadow-sm sm:p-5">
                     <div className="min-w-48 flex-1 space-y-1">
                         <p className="text-muted-foreground text-xs font-medium">
                             {t('onboarding.status.current_status')}
@@ -90,7 +90,7 @@ export default function OnboardingStatus({
                     </div>
 
                     {progress.action ? (
-                        <Button asChild>
+                        <Button asChild className="w-full sm:w-auto">
                             <Link href={progress.action.url}>
                                 {progress.action.label}
                                 <ArrowRight

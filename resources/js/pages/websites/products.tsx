@@ -125,16 +125,18 @@ export default function WebsiteProducts({
                   limit: String(publishing.limit),
               });
 
-    const priceCell = (row: WebsiteSelection) => (
-        <div className="space-y-1">
-            {row.price ? (
-                <MoneyAmount amount={row.price} />
-            ) : (
-                <span className="text-warning-foreground text-xs font-medium">
-                    {t('website.products.no_price')}
-                </span>
-            )}
+    const priceMain = (row: WebsiteSelection) =>
+        row.price ? (
+            <MoneyAmount amount={row.price} />
+        ) : (
+            <span className="text-warning-foreground text-xs font-medium">
+                {t('website.products.no_price')}
+            </span>
+        );
 
+    // The promotion and the price bounds under the price.
+    const priceExtras = (row: WebsiteSelection) => (
+        <>
             {row.promotional_price && (
                 <div className="text-muted-foreground text-xs">
                     {t('website.products.promotion')}:{' '}
@@ -171,6 +173,13 @@ export default function WebsiteProducts({
                     })}
                 </div>
             )}
+        </>
+    );
+
+    const priceCell = (row: WebsiteSelection) => (
+        <div className="space-y-1">
+            {priceMain(row)}
+            {priceExtras(row)}
         </div>
     );
 
@@ -371,6 +380,7 @@ export default function WebsiteProducts({
                     caption={t('website.products.title')}
                     searchPlaceholder={t('website.products.search')}
                     onlyReload={['selections', 'filters']}
+                    activeFilters={filters.status ? 1 : 0}
                     filters={
                         <select
                             aria-label={t('website.products.columns.status')}
@@ -395,14 +405,24 @@ export default function WebsiteProducts({
                     }
                     renderCard={(row) => (
                         <div className="space-y-2">
-                            <div className="text-sm font-medium">
-                                {row.product.name}
+                            {/* The name with its price beside it, the state
+                                under them, then the promotion, then the
+                                actions. */}
+                            <div className="flex items-start justify-between gap-3">
+                                <div className="min-w-0 text-sm font-medium break-words">
+                                    {row.product.name}
+                                </div>
+                                <div className="shrink-0 text-end">
+                                    {priceMain(row)}
+                                </div>
                             </div>
                             <StatusPill
                                 tone={tones[row.status] ?? 'neutral'}
                                 label={row.status_label}
                             />
-                            {priceCell(row)}
+                            <div className="space-y-1 empty:hidden">
+                                {priceExtras(row)}
+                            </div>
                             {rowActions(row)}
                         </div>
                     )}

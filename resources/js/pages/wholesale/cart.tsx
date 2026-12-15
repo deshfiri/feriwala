@@ -83,7 +83,7 @@ export default function WholesaleCart({ facility_allowed, cart }: Props) {
                         }
                     />
                 ) : (
-                    <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_24rem]">
+                    <div className="grid grid-cols-1 items-start gap-4 sm:gap-6 lg:grid-cols-[minmax(0,1fr)_24rem]">
                         <div className="min-w-0 space-y-4">
                             {cart.has_price_changes && (
                                 <Notice
@@ -139,7 +139,7 @@ export default function WholesaleCart({ facility_allowed, cart }: Props) {
                             </SectionCard>
                         </div>
 
-                        <div className="space-y-4 lg:sticky lg:top-20 lg:self-start">
+                        <div className="min-w-0 space-y-4 lg:sticky lg:top-20 lg:self-start">
                             <SectionCard title={t('wholesale.cart.summary')}>
                                 <dl className="space-y-3 text-sm">
                                     <div className="flex items-baseline justify-between gap-3">
@@ -149,7 +149,7 @@ export default function WholesaleCart({ facility_allowed, cart }: Props) {
                                             })}
                                         </dt>
                                     </div>
-                                    <div className="bg-muted/60 -mx-5 flex items-baseline justify-between gap-3 border-t px-5 py-4">
+                                    <div className="bg-muted/60 -mx-4 flex items-baseline justify-between gap-3 border-t px-4 py-4 sm:-mx-5 sm:px-5">
                                         <dt className="font-medium">
                                             {t('wholesale.cart.subtotal')}
                                         </dt>
@@ -230,7 +230,9 @@ function CartLineRow({ line }: { line: CartLine }) {
         });
 
     return (
-        <div className="grid gap-3 p-4 sm:grid-cols-[4rem_minmax(0,1fr)_auto]">
+        // On a phone the photo stays beside the product and the line total
+        // closes it, label and figure on one line.
+        <div className="grid grid-cols-[4rem_minmax(0,1fr)] gap-3 p-4 sm:grid-cols-[4rem_minmax(0,1fr)_auto]">
             <div className="bg-muted flex size-16 items-center justify-center overflow-hidden rounded-md border">
                 {line.product.image ? (
                     <img
@@ -360,7 +362,7 @@ function CartLineRow({ line }: { line: CartLine }) {
                 </div>
             </div>
 
-            <div className="text-right sm:min-w-28">
+            <div className="text-right max-sm:col-start-2 max-sm:flex max-sm:items-baseline max-sm:justify-between max-sm:gap-3 sm:min-w-28">
                 <p className="text-muted-foreground text-xs">
                     {t('wholesale.cart.line_total')}
                 </p>

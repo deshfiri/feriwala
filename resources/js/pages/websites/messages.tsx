@@ -91,8 +91,10 @@ export default function WebsiteMessages({
             <StatusPill tone="info" label={t('website.messages.new')} />
         );
 
+    // On a phone's card the buttons fill each line they take, instead of
+    // gathering at its right edge.
     const actionsCell = (message: WebsiteContactMessageRow) => (
-        <div className="flex flex-wrap items-center justify-end gap-2">
+        <div className="flex flex-wrap items-center justify-end gap-2 max-md:*:grow max-md:[&_form>*]:w-full">
             <Button size="sm" asChild>
                 <a
                     href={`mailto:${message.email}?subject=${encodeURIComponent(`Re: ${message.subject}`)}`}
@@ -229,6 +231,7 @@ export default function WebsiteMessages({
                     caption={t('website.messages.title')}
                     searchPlaceholder={t('website.messages.search')}
                     onlyReload={['messages', 'filters', 'unread']}
+                    activeFilters={filters.status ? 1 : 0}
                     filters={
                         <NativeSelect
                             size="sm"

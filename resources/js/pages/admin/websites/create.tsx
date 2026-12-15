@@ -118,7 +118,11 @@ export default function AdminWebsiteCreate({ accounts }: Props) {
                                     )}
                                 </FormField>
 
-                                <Button type="submit" disabled={processing}>
+                                <Button
+                                    type="submit"
+                                    className="w-full sm:w-auto"
+                                    disabled={processing}
+                                >
                                     {processing && <Spinner />}
                                     {t('website.admin.create_submit')}
                                 </Button>

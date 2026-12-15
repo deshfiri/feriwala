@@ -35,11 +35,12 @@ type Props = {
     options: { categories: SelectOption[]; brands: SelectOption[] };
 };
 
+// On a phone each sits in a row that scrolls sideways, at a width of its own.
 const priceClass =
-    'border-input bg-background focus-visible:ring-ring h-9 w-full rounded-md border px-3 text-sm focus-visible:ring-2 focus-visible:outline-none sm:w-36';
+    'border-input bg-background focus-visible:ring-ring h-9 w-40 rounded-md border px-3 text-sm focus-visible:ring-2 focus-visible:outline-none sm:w-36';
 
 const selectClass =
-    'border-input bg-background focus-visible:ring-ring h-9 w-full rounded-md border px-3 text-sm focus-visible:ring-2 focus-visible:outline-none sm:w-56';
+    'border-input bg-background focus-visible:ring-ring h-9 w-44 rounded-md border px-3 text-sm focus-visible:ring-2 focus-visible:outline-none sm:w-56';
 
 /**
  * The central catalogue as a business account browses it (§10, §13).
@@ -121,104 +122,116 @@ export default function BrowseCatalogue({
                         />
                     </div>
 
-                    <select
-                        aria-label={t('catalog.browse.category')}
-                        value={filters.category ?? ''}
-                        onChange={(event) =>
-                            setFilter(
-                                'category',
-                                event.target.value || undefined,
-                            )
-                        }
-                        className={selectClass}
-                    >
-                        <option value="">
-                            {t('catalog.browse.all_categories')}
-                        </option>
-                        {options.categories.map((option) => (
-                            <option key={option.value} value={option.value}>
-                                {option.label}
+                    {/* On a phone the filters are one row under the search
+                        that scrolls sideways; from `sm` they sit in the
+                        toolbar's own row again. */}
+                    <div className="-mx-4 flex snap-x scroll-px-4 gap-2 overflow-x-auto px-4 max-lg:scrollbar-none max-sm:*:shrink-0 max-sm:*:snap-start sm:contents">
+                        <select
+                            aria-label={t('catalog.browse.category')}
+                            value={filters.category ?? ''}
+                            onChange={(event) =>
+                                setFilter(
+                                    'category',
+                                    event.target.value || undefined,
+                                )
+                            }
+                            className={selectClass}
+                        >
+                            <option value="">
+                                {t('catalog.browse.all_categories')}
                             </option>
-                        ))}
-                    </select>
+                            {options.categories.map((option) => (
+                                <option key={option.value} value={option.value}>
+                                    {option.label}
+                                </option>
+                            ))}
+                        </select>
 
-                    <select
-                        aria-label={t('catalog.browse.brand')}
-                        value={filters.brand ?? ''}
-                        onChange={(event) =>
-                            setFilter('brand', event.target.value || undefined)
-                        }
-                        className={selectClass}
-                    >
-                        <option value="">
-                            {t('catalog.browse.all_brands')}
-                        </option>
-                        {options.brands.map((option) => (
-                            <option key={option.value} value={option.value}>
-                                {option.label}
+                        <select
+                            aria-label={t('catalog.browse.brand')}
+                            value={filters.brand ?? ''}
+                            onChange={(event) =>
+                                setFilter(
+                                    'brand',
+                                    event.target.value || undefined,
+                                )
+                            }
+                            className={selectClass}
+                        >
+                            <option value="">
+                                {t('catalog.browse.all_brands')}
                             </option>
-                        ))}
-                    </select>
-
-                    {wholesale && (
-                        <>
-                            <select
-                                aria-label={t('catalog.browse.stock')}
-                                value={filters.stock ?? ''}
-                                onChange={(event) =>
-                                    setFilter(
-                                        'stock',
-                                        event.target.value || undefined,
-                                    )
-                                }
-                                className={selectClass}
-                            >
-                                <option value="">
-                                    {t('catalog.browse.all_stock')}
+                            {options.brands.map((option) => (
+                                <option key={option.value} value={option.value}>
+                                    {option.label}
                                 </option>
-                                <option value="in_stock">
-                                    {t('catalog.browse.in_stock')}
-                                </option>
-                                <option value="out_of_stock">
-                                    {t('catalog.browse.out_of_stock')}
-                                </option>
-                            </select>
+                            ))}
+                        </select>
 
-                            <input
-                                type="text"
-                                inputMode="decimal"
-                                value={priceMin}
-                                onChange={(event) =>
-                                    setPriceMin(event.target.value)
-                                }
-                                onBlur={() => applyPrice('price_min', priceMin)}
-                                onKeyDown={(event) =>
-                                    event.key === 'Enter' &&
-                                    applyPrice('price_min', priceMin)
-                                }
-                                placeholder={t('catalog.browse.price_min')}
-                                aria-label={t('catalog.browse.price_min')}
-                                className={priceClass}
-                            />
+                        {wholesale && (
+                            <>
+                                <select
+                                    aria-label={t('catalog.browse.stock')}
+                                    value={filters.stock ?? ''}
+                                    onChange={(event) =>
+                                        setFilter(
+                                            'stock',
+                                            event.target.value || undefined,
+                                        )
+                                    }
+                                    className={selectClass}
+                                >
+                                    <option value="">
+                                        {t('catalog.browse.all_stock')}
+                                    </option>
+                                    <option value="in_stock">
+                                        {t('catalog.browse.in_stock')}
+                                    </option>
+                                    <option value="out_of_stock">
+                                        {t('catalog.browse.out_of_stock')}
+                                    </option>
+                                </select>
 
-                            <input
-                                type="text"
-                                inputMode="decimal"
-                                value={priceMax}
-                                onChange={(event) =>
-                                    setPriceMax(event.target.value)
-                                }
-                                onBlur={() => applyPrice('price_max', priceMax)}
-                                onKeyDown={(event) =>
-                                    event.key === 'Enter' &&
-                                    applyPrice('price_max', priceMax)
-                                }
-                                placeholder={t('catalog.browse.price_max')}
-                                aria-label={t('catalog.browse.price_max')}
-                                className={priceClass}
-                            />
-                        </>
-                    )}
+                                <input
+                                    type="text"
+                                    inputMode="decimal"
+                                    value={priceMin}
+                                    onChange={(event) =>
+                                        setPriceMin(event.target.value)
+                                    }
+                                    onBlur={() =>
+                                        applyPrice('price_min', priceMin)
+                                    }
+                                    onKeyDown={(event) =>
+                                        event.key === 'Enter' &&
+                                        applyPrice('price_min', priceMin)
+                                    }
+                                    placeholder={t('catalog.browse.price_min')}
+                                    aria-label={t('catalog.browse.price_min')}
+                                    className={priceClass}
+                                />
+
+                                <input
+                                    type="text"
+                                    inputMode="decimal"
+                                    value={priceMax}
+                                    onChange={(event) =>
+                                        setPriceMax(event.target.value)
+                                    }
+                                    onBlur={() =>
+                                        applyPrice('price_max', priceMax)
+                                    }
+                                    onKeyDown={(event) =>
+                                        event.key === 'Enter' &&
+                                        applyPrice('price_max', priceMax)
+                                    }
+                                    placeholder={t('catalog.browse.price_max')}
+                                    aria-label={t('catalog.browse.price_max')}
+                                    className={priceClass}
+                                />
+                            </>
+                        )}
+                    </div>
                 </div>
 
                 {products.data.length === 0 ? (
@@ -237,11 +250,12 @@ export default function BrowseCatalogue({
                     />
                 ) : (
                     <div className="bg-card overflow-hidden rounded-xl border">
-                        <ul className="grid gap-px sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
+                        {/* Two to a row on a phone, as a shop shows them. */}
+                        <ul className="grid grid-cols-2 gap-px lg:grid-cols-3 xl:grid-cols-4">
                             {products.data.map((product) => (
                                 <li
                                     key={product.slug}
-                                    className="bg-card border-border border-b sm:border-r"
+                                    className="bg-card border-border border-r border-b"
                                 >
                                     <ProductCard
                                         channel={channel}
@@ -277,7 +291,7 @@ export function ProductCard({
     return (
         <Link
             href={href}
-            className="hover:bg-muted/40 focus-visible:ring-ring flex h-full flex-col gap-3 p-4 focus-visible:ring-2 focus-visible:outline-none"
+            className="hover:bg-muted/40 focus-visible:ring-ring flex h-full flex-col gap-3 p-3 focus-visible:ring-2 focus-visible:outline-none sm:p-4"
         >
             <div className="bg-muted flex aspect-square items-center justify-center overflow-hidden rounded-lg">
                 {product.image ? (
@@ -302,7 +316,9 @@ export function ProductCard({
                         label={t('catalog.browse.featured')}
                     />
                 )}
-                <p className="line-clamp-2 font-medium">{product.name}</p>
+                <p className="line-clamp-2 font-medium max-sm:text-sm">
+                    {product.name}
+                </p>
                 <p className="text-muted-foreground truncate text-xs">
                     {product.category}
                     {product.brand ? ` · ${product.brand}` : ''}

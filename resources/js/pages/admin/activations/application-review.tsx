@@ -145,6 +145,7 @@ export function PartnerSelfieSetting({
                                 variant="outline"
                                 disabled={processing}
                                 confirm={{ destructive: false }}
+                                className="w-full sm:w-auto"
                             >
                                 {t('common.actions.save')}
                             </ConfirmButton>
@@ -207,7 +208,7 @@ export default function ApplicationReview({
                     </Notice>
                 )}
 
-                <div className="grid gap-5 md:grid-cols-2">
+                <div className="grid grid-cols-1 gap-5 md:grid-cols-2">
                     <div className="space-y-2">
                         <h3 className="text-sm font-semibold">
                             {t('onboarding.review.personal')}
@@ -464,7 +465,7 @@ export default function ApplicationReview({
                                     type="submit"
                                     variant="outline"
                                     disabled={processing}
-                                    className="gap-2"
+                                    className="w-full gap-2 sm:w-auto"
                                 >
                                     {processing && (
                                         <Spinner className="size-3.5" />

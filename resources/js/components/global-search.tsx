@@ -1,8 +1,10 @@
 import { router } from '@inertiajs/react';
 import { CornerDownLeft, Search } from 'lucide-react';
 import { useEffect, useMemo, useState } from 'react';
+import { Button } from '@/components/ui/button';
 import {
     Dialog,
+    DialogClose,
     DialogContent,
     DialogDescription,
     DialogTitle,
@@ -126,35 +128,50 @@ export default function GlobalSearch() {
     return (
         <>
             {/*
-             * A field-shaped button from `md` up, so it reads as search at a
-             * glance; a square icon button on a phone, where the width is
-             * needed for the page.
+             * On a phone, one of the app bar's round icon controls. From `sm`,
+             * a field, so it reads as search at a glance: white, a fine border
+             * and a faint shadow, as it was before the top bar's redesign
+             * (brought back 2026-12-15: "add a border like previous"). On a
+             * tablet it is as tall as the bar's other controls and wide enough
+             * for its whole placeholder; from `lg`, the computer's 36px. The
+             * shortcut's key shows from `lg`, where there is a keyboard.
              */}
             <button
                 type="button"
                 onClick={() => setIsOpen(true)}
                 aria-label={t('nav.search.open')}
                 className={cn(
-                    // Soft and borderless, like the rest of the top bar (2026-12-15).
-                    'text-muted-foreground bg-muted/60 hover:bg-muted hover:text-foreground flex h-9 w-9 items-center justify-center gap-2 rounded-lg transition-colors',
+                    'text-foreground/80 hover:bg-muted hover:text-foreground max-sm:active:bg-muted flex size-10 items-center justify-center gap-2 rounded-full transition-colors',
+                    'sm:text-muted-foreground sm:bg-card sm:hover:border-input sm:hover:bg-card sm:w-56 sm:justify-start sm:rounded-lg sm:border sm:px-3 sm:shadow-xs',
                     'focus-visible:ring-ring/50 focus-visible:ring-2 focus-visible:outline-hidden',
-                    'lg:w-64 lg:justify-start lg:pr-1.5 lg:pl-3 xl:w-80 2xl:w-96',
+                    'md:w-64 lg:h-9.5 lg:pr-1.5 xl:w-80 2xl:w-96',
                 )}
             >
-                <Search aria-hidden="true" className="size-4 shrink-0" />
-                <span className="hidden flex-1 truncate text-left text-sm lg:inline">
+                <Search
+                    aria-hidden="true"
+                    className="size-5 shrink-0 sm:size-4"
+                />
+                <span className="hidden flex-1 truncate text-left text-sm sm:inline">
                     {t('nav.search.placeholder')}
                 </span>
                 <kbd
                     aria-hidden="true"
-                    className="bg-background/60 text-muted-foreground text-2xs hidden rounded-md px-1.5 py-0.5 font-sans font-medium lg:inline"
+                    className="bg-surface-subtle text-muted-foreground text-2xs hidden rounded border px-1.5 font-sans font-medium lg:inline"
                 >
                     {isAppleDevice ? '⌘K' : 'Ctrl K'}
                 </kbd>
             </button>
 
             <Dialog open={isOpen} onOpenChange={setIsOpen}>
+                {/*
+                 * On a phone, a sheet from the top edge across the whole
+                 * screen (`data-sheet="top"`, shaped in app.css): the field
+                 * stays above the keyboard, the results run down under it,
+                 * and Cancel closes it as in any phone app. From `sm`, the
+                 * box near the top of the screen.
+                 */}
                 <DialogContent
+                    data-sheet="top"
                     className="top-[15%] max-w-xl translate-y-0 gap-0 overflow-hidden p-0 [&>button:last-child]:hidden"
                     onKeyDown={onListKeyDown}
                 >
@@ -165,11 +182,12 @@ export default function GlobalSearch() {
                         {t('nav.search.description')}
                     </DialogDescription>
 
-                    <div className="border-border flex items-center gap-3 border-b px-4">
+                    <div className="border-border flex items-center gap-3 border-b px-4 max-sm:pr-2">
                         <Search
                             aria-hidden="true"
                             className="text-muted-foreground size-4 shrink-0"
                         />
+                        {/* 16px on a phone, so focusing it does not zoom the page. */}
                         <input
                             autoFocus
                             type="text"
@@ -177,8 +195,24 @@ export default function GlobalSearch() {
                             onChange={(event) => setQuery(event.target.value)}
                             placeholder={t('nav.search.placeholder')}
                             aria-label={t('nav.search.title')}
-                            className="placeholder:text-muted-foreground h-13 flex-1 bg-transparent text-sm outline-hidden"
+                            className="placeholder:text-muted-foreground h-13 min-w-0 flex-1 bg-transparent text-base outline-hidden sm:text-sm"
                         />
+                        <DialogClose asChild>
+                            <Button
+                                type="button"
+                                variant="ghost"
+                                size="sm"
+                                className="text-brand hover:text-brand shrink-0 sm:hidden"
+                                // Enter here cancels; it must not reach the list's "open the highlighted page".
+                                onKeyDown={(event) => {
+                                    if (event.key === 'Enter') {
+                                        event.stopPropagation();
+                                    }
+                                }}
+                            >
+                                {t('common.actions.cancel')}
+                            </Button>
+                        </DialogClose>
                     </div>
 
                     <div className="max-h-80 scrollbar-thin overflow-y-auto p-2">
@@ -252,7 +286,8 @@ export default function GlobalSearch() {
                         )}
                     </div>
 
-                    <p className="text-muted-foreground bg-surface-subtle border-border border-t px-4 py-2.5 text-xs">
+                    {/* Arrow keys and Esc are for a keyboard; a phone has none. */}
+                    <p className="text-muted-foreground bg-surface-subtle border-border hidden border-t px-4 py-2.5 text-xs sm:block">
                         {t('nav.search.hint')}
                     </p>
                 </DialogContent>

@@ -42,6 +42,7 @@ export default function AdminWebsites({
     const columns: Column<WebsiteSummary>[] = [
         {
             key: 'name',
+            card: 'title',
             header: t('website.show.address'),
             cell: (row) => (
                 <div className="min-w-0">
@@ -59,6 +60,7 @@ export default function AdminWebsites({
         },
         {
             key: 'account',
+            card: 'field',
             header: t('website.admin.account'),
             cell: (row) => (
                 <span className="text-sm">{row.account?.name ?? '—'}</span>
@@ -66,6 +68,7 @@ export default function AdminWebsites({
         },
         {
             key: 'status',
+            card: 'badge',
             header: t('website.show.status'),
             cell: (row) => (
                 <div className="space-y-1">
@@ -85,6 +88,7 @@ export default function AdminWebsites({
         },
         {
             key: 'health',
+            card: 'field',
             header: t('website.show.connection'),
             priority: 'secondary',
             cell: (row) => (
@@ -131,6 +135,7 @@ export default function AdminWebsites({
                     caption={t('website.admin_title')}
                     searchPlaceholder={t('website.admin.search')}
                     onlyReload={['websites', 'filters']}
+                    activeFilters={filters.status ? 1 : 0}
                     filters={
                         <select
                             aria-label={t('website.admin.status_filter')}
@@ -153,23 +158,6 @@ export default function AdminWebsites({
                             ))}
                         </select>
                     }
-                    renderCard={(row) => (
-                        <div className="space-y-2">
-                            <Link
-                                href={show(row.id)}
-                                className="block truncate text-sm font-medium underline-offset-4 hover:underline"
-                            >
-                                {row.name}
-                            </Link>
-                            <div className="text-muted-foreground truncate font-mono text-xs">
-                                {row.host}
-                            </div>
-                            <StatusPill
-                                tone={websiteStatusTone(row.status)}
-                                label={row.status_label}
-                            />
-                        </div>
-                    )}
                     emptyState={
                         <EmptyState
                             icon={MonitorSmartphone}

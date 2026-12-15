@@ -59,7 +59,7 @@ export default function WholesaleOrders({ orders }: Props) {
                                     <div className="min-w-0 space-y-1">
                                         <Link
                                             href={show(order.id)}
-                                            className="font-mono font-medium underline-offset-4 hover:underline"
+                                            className="font-mono font-medium break-all underline-offset-4 hover:underline"
                                         >
                                             {order.reference}
                                         </Link>
@@ -76,7 +76,9 @@ export default function WholesaleOrders({ orders }: Props) {
                                         </p>
                                     </div>
 
-                                    <div className="flex flex-wrap items-center gap-3">
+                                    {/* On a phone a line of its own, with
+                                        "View" at its end. */}
+                                    <div className="flex flex-wrap items-center gap-3 max-sm:w-full">
                                         <MoneyAmount amount={order.total} />
                                         <StatusPill
                                             tone={order.status_tone}
@@ -95,6 +97,7 @@ export default function WholesaleOrders({ orders }: Props) {
                                             asChild
                                             variant="ghost"
                                             size="sm"
+                                            className="max-sm:-mr-2.5 max-sm:ml-auto"
                                         >
                                             <Link href={show(order.id)}>
                                                 {t('orders.view')}

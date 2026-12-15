@@ -320,6 +320,12 @@ export default function AdminOrder({
     } | null>(null);
     const at = (value: string | null) =>
         value ? new Date(value).toLocaleString(locale) : '—';
+    const mayRecordDelivery = delivery_settlement?.can_record === true;
+    const hasActions =
+        order.source === 'website' ||
+        mayRecordDelivery ||
+        (mayAmend && revision?.amend != null) ||
+        mayCancel;
 
     return (
         <>
@@ -338,38 +344,42 @@ export default function AdminOrder({
                     title={order.reference}
                     description={`${order.account} · ${t('orders.view.placed', { date: at(order.placed_at) })}`}
                     actions={
-                        <div className="flex flex-wrap items-center justify-end gap-2">
-                            {/* The status is the summary row's Order status card: one place, not two. */}
-                            {order.source === 'website' && (
-                                <CustomerHistoryButton
-                                    url={showCustomerHistory.url(order.id)}
-                                />
-                            )}
-                            {/* What happened to the parcel: delivered, partly, returned (D55). */}
-                            {delivery_settlement?.can_record && (
-                                <DeliveryOutcomeDialog
-                                    orderId={order.id}
-                                    panel={delivery_settlement}
-                                />
-                            )}
-                            {mayAmend && revision?.amend && (
-                                <AmendOrderDialog
-                                    orderId={order.id}
-                                    revision={revision}
-                                    amend={revision.amend}
-                                    open={amending}
-                                    onOpenChange={setAmending}
-                                />
-                            )}
-                            {mayCancel && (
-                                <Button
-                                    variant="outline"
-                                    onClick={() => setCancelling(true)}
-                                >
-                                    {t('orders.admin.cancel')}
-                                </Button>
-                            )}
-                        </div>
+                        // The buttons themselves, so a phone's header row shares them out.
+                        hasActions ? (
+                            <>
+                                {/* The status is the summary row's Order status card: one place, not two. */}
+                                {order.source === 'website' && (
+                                    <CustomerHistoryButton
+                                        url={showCustomerHistory.url(order.id)}
+                                        shortOnPhone
+                                    />
+                                )}
+                                {/* What happened to the parcel: delivered, partly, returned (D55). */}
+                                {delivery_settlement && mayRecordDelivery && (
+                                    <DeliveryOutcomeDialog
+                                        orderId={order.id}
+                                        panel={delivery_settlement}
+                                    />
+                                )}
+                                {mayAmend && revision?.amend && (
+                                    <AmendOrderDialog
+                                        orderId={order.id}
+                                        revision={revision}
+                                        amend={revision.amend}
+                                        open={amending}
+                                        onOpenChange={setAmending}
+                                    />
+                                )}
+                                {mayCancel && (
+                                    <Button
+                                        variant="outline"
+                                        onClick={() => setCancelling(true)}
+                                    >
+                                        {t('orders.admin.cancel')}
+                                    </Button>
+                                )}
+                            </>
+                        ) : undefined
                     }
                 />
 
@@ -438,8 +448,13 @@ export default function AdminOrder({
                     </Notice>
                 )}
 
-                <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_24rem]">
-                    <div className="min-w-0 space-y-6">
+                {/*
+                    Below lg the two columns are one list of cards (their
+                    wrappers step aside), so the customer and the order's
+                    details come before the long activity log on a phone.
+                */}
+                <div className="grid grid-cols-1 gap-4 sm:gap-6 lg:grid-cols-[minmax(0,1fr)_24rem]">
+                    <div className="min-w-0 max-lg:contents max-lg:*:min-w-0 lg:space-y-6">
                         {/* A storefront order moves by its named steps; every other order by its tracks. */}
                         {store_order ? (
                             <StoreOrderStepsPanel
@@ -521,9 +536,11 @@ export default function AdminOrder({
                         >
                             <ul className="divide-border divide-y">
                                 {order.lines.map((line) => (
+                                    // A phone keeps the price beside the name and puts
+                                    // the line's button under it, across the card.
                                     <li
                                         key={line.id}
-                                        className="flex items-start gap-4 px-5 py-4"
+                                        className="grid grid-cols-[auto_minmax(0,1fr)_auto] items-start gap-3 px-4 py-4 sm:flex sm:gap-4 sm:px-5"
                                     >
                                         <ProductThumb
                                             src={line.image ?? null}
@@ -719,7 +736,7 @@ export default function AdminOrder({
                                                     />
                                                 )}
                                         </div>
-                                        <div className="flex shrink-0 flex-col items-end gap-2">
+                                        <div className="contents sm:flex sm:shrink-0 sm:flex-col sm:items-end sm:gap-2">
                                             <MoneyAmount
                                                 amount={line.total}
                                                 className="leading-6 font-semibold"
@@ -730,6 +747,7 @@ export default function AdminOrder({
                                                         type="button"
                                                         size="sm"
                                                         variant="outline"
+                                                        className="max-sm:col-span-2 max-sm:col-start-2"
                                                         onClick={() =>
                                                             setAllocating({
                                                                 id: line.id,
@@ -761,17 +779,19 @@ export default function AdminOrder({
                             openUrl={open_case_url}
                         />
 
-                        <OrderActivity
-                            history={order.history}
-                            lifecycle={order.lifecycle}
-                        />
+                        <div className="space-y-4 max-lg:order-last sm:space-y-6">
+                            <OrderActivity
+                                history={order.history}
+                                lifecycle={order.lifecycle}
+                            />
 
-                        {revision && (
-                            <RevisionHistory history={revision.history} />
-                        )}
+                            {revision && (
+                                <RevisionHistory history={revision.history} />
+                            )}
+                        </div>
                     </div>
 
-                    <div className="space-y-6">
+                    <div className="max-lg:contents max-lg:*:min-w-0 lg:space-y-6">
                         {/* Read here; changed only in the Order Details editor (D38). */}
                         {/* One way into the order editor: "Edit order" at the top of the page. */}
                         <OrderCustomerCard customer={order.customer_details} />

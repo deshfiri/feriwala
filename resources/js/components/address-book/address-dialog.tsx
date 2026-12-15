@@ -57,7 +57,7 @@ export default function AddressDialog({
 
     return (
         <Dialog open={open} onOpenChange={onOpenChange}>
-            <DialogContent className="sm:max-w-2xl">
+            <DialogContent className="flex flex-col sm:max-w-2xl">
                 <DialogHeader>
                     <DialogTitle>
                         {isEditing
@@ -73,115 +73,131 @@ export default function AddressDialog({
                     {...form}
                     options={{ preserveScroll: true }}
                     onSuccess={() => onOpenChange(false)}
-                    className="space-y-4"
+                    className="flex min-h-0 flex-col gap-4"
                 >
                     {({ errors, processing }) => (
                         <>
-                            <div className="grid gap-2">
-                                <Label htmlFor="address-type">
-                                    {t('address.fields.type')}
-                                </Label>
-                                <select
-                                    id="address-type"
-                                    name="type"
-                                    required
-                                    className={controlClass}
-                                    defaultValue={address?.type ?? types[0]}
-                                >
-                                    {types.map((value) => (
-                                        <option key={value} value={value}>
-                                            {t(`address.types.${value}`)}
-                                        </option>
-                                    ))}
-                                </select>
-                                <InputError message={errors.type} />
-                            </div>
-
-                            <div className="grid gap-4 sm:grid-cols-2">
+                            {/*
+                             * The fields scroll between the title and the
+                             * buttons, so on a phone's sheet the close
+                             * button and Save stay in view.
+                             */}
+                            <div className="-mx-6 -my-1 min-h-0 flex-1 space-y-4 overflow-y-auto px-6 py-1">
                                 <div className="grid gap-2">
-                                    <Label htmlFor="address-contact-name">
-                                        {t('address.fields.contact_name')}
+                                    <Label htmlFor="address-type">
+                                        {t('address.fields.type')}
                                     </Label>
-                                    <Input
-                                        id="address-contact-name"
-                                        name="contact_name"
-                                        defaultValue={address?.contact_name}
+                                    <select
+                                        id="address-type"
+                                        name="type"
                                         required
-                                        maxLength={150}
-                                    />
-                                    <InputError message={errors.contact_name} />
+                                        className={controlClass}
+                                        defaultValue={address?.type ?? types[0]}
+                                    >
+                                        {types.map((value) => (
+                                            <option key={value} value={value}>
+                                                {t(`address.types.${value}`)}
+                                            </option>
+                                        ))}
+                                    </select>
+                                    <InputError message={errors.type} />
                                 </div>
 
+                                <div className="grid gap-4 sm:grid-cols-2">
+                                    <div className="grid gap-2">
+                                        <Label htmlFor="address-contact-name">
+                                            {t('address.fields.contact_name')}
+                                        </Label>
+                                        <Input
+                                            id="address-contact-name"
+                                            name="contact_name"
+                                            defaultValue={address?.contact_name}
+                                            required
+                                            maxLength={150}
+                                        />
+                                        <InputError
+                                            message={errors.contact_name}
+                                        />
+                                    </div>
+
+                                    <div className="grid gap-2">
+                                        <Label htmlFor="address-contact-mobile">
+                                            {t('address.fields.contact_mobile')}
+                                        </Label>
+                                        <PhoneFormInput
+                                            id="address-contact-mobile"
+                                            name="contact_mobile"
+                                            codes={diallingCodes}
+                                            defaultValue={
+                                                address?.contact_mobile
+                                            }
+                                            hideMessage={
+                                                errors.contact_mobile !==
+                                                undefined
+                                            }
+                                            required
+                                        />
+                                        <InputError
+                                            message={errors.contact_mobile}
+                                        />
+                                    </div>
+                                </div>
+
+                                <AreaPicker
+                                    initial={address?.location}
+                                    error={errors.area_id}
+                                    districtsUrl={districtsUrl}
+                                    areasUrl={areasUrl}
+                                    postcode={address?.postcode}
+                                    postcodeName="postcode"
+                                    postcodeError={errors.postcode}
+                                />
+
                                 <div className="grid gap-2">
-                                    <Label htmlFor="address-contact-mobile">
-                                        {t('address.fields.contact_mobile')}
+                                    <Label htmlFor="address-detailed">
+                                        {t('address.fields.detailed_address')}
                                     </Label>
-                                    <PhoneFormInput
-                                        id="address-contact-mobile"
-                                        name="contact_mobile"
-                                        codes={diallingCodes}
-                                        defaultValue={address?.contact_mobile}
-                                        hideMessage={
-                                            errors.contact_mobile !== undefined
-                                        }
+                                    <textarea
+                                        id="address-detailed"
+                                        name="detailed_address"
                                         required
+                                        maxLength={500}
+                                        defaultValue={address?.detailed_address}
+                                        className={`${controlClass} min-h-24`}
                                     />
                                     <InputError
-                                        message={errors.contact_mobile}
+                                        message={errors.detailed_address}
                                     />
                                 </div>
-                            </div>
 
-                            <AreaPicker
-                                initial={address?.location}
-                                error={errors.area_id}
-                                districtsUrl={districtsUrl}
-                                areasUrl={areasUrl}
-                                postcode={address?.postcode}
-                                postcodeName="postcode"
-                                postcodeError={errors.postcode}
-                            />
-
-                            <div className="grid gap-2">
-                                <Label htmlFor="address-detailed">
-                                    {t('address.fields.detailed_address')}
-                                </Label>
-                                <textarea
-                                    id="address-detailed"
-                                    name="detailed_address"
-                                    required
-                                    maxLength={500}
-                                    defaultValue={address?.detailed_address}
-                                    className={`${controlClass} min-h-24`}
-                                />
-                                <InputError message={errors.detailed_address} />
-                            </div>
-
-                            <div className="grid gap-2">
                                 <div className="grid gap-2">
-                                    <Label htmlFor="address-landmark">
-                                        {t('address.fields.landmark')}
-                                    </Label>
-                                    <Input
-                                        id="address-landmark"
-                                        name="landmark"
-                                        defaultValue={address?.landmark ?? ''}
-                                        maxLength={150}
-                                    />
-                                    <InputError message={errors.landmark} />
+                                    <div className="grid gap-2">
+                                        <Label htmlFor="address-landmark">
+                                            {t('address.fields.landmark')}
+                                        </Label>
+                                        <Input
+                                            id="address-landmark"
+                                            name="landmark"
+                                            defaultValue={
+                                                address?.landmark ?? ''
+                                            }
+                                            maxLength={150}
+                                        />
+                                        <InputError message={errors.landmark} />
+                                    </div>
                                 </div>
-                            </div>
 
-                            <label className="flex items-center gap-2 text-sm">
-                                <input
-                                    type="checkbox"
-                                    name="is_default"
-                                    value="1"
-                                    className="accent-brand"
-                                    defaultChecked={address?.is_default}
-                                />
-                                {t('address.actions.set_default')}
-                            </label>
+                                <label className="flex items-center gap-2 text-sm">
+                                    <input
+                                        type="checkbox"
+                                        name="is_default"
+                                        value="1"
+                                        className="accent-brand"
+                                        defaultChecked={address?.is_default}
+                                    />
+                                    {t('address.actions.set_default')}
+                                </label>
+                            </div>
 
                             <DialogFooter className="gap-2 sm:gap-2">
                                 <Button

@@ -15,6 +15,7 @@ import DescriptionEditor from '@/components/forms/description-editor';
 import FormField from '@/components/forms/form-field';
 import MoneyField from '@/components/forms/money-field';
 import InputError from '@/components/input-error';
+import NativeSelect from '@/components/forms/native-select';
 import PageContainer from '@/components/page-container';
 import SectionCard from '@/components/section-card';
 import SectionTabs, { SectionTabPanel } from '@/components/section-tabs';
@@ -79,9 +80,6 @@ type Props = {
     /** The category kept from the product just saved with "Save and add another". */
     prefill_category?: string | null;
 };
-
-const selectClass =
-    'border-input bg-background focus-visible:ring-ring h-9 w-full rounded-md border px-3 text-sm focus-visible:ring-2 focus-visible:outline-none disabled:opacity-60';
 
 const textareaClass =
     'border-input bg-background focus-visible:ring-ring w-full rounded-md border px-3 py-2 text-sm focus-visible:ring-2 focus-visible:outline-none disabled:opacity-60';
@@ -290,7 +288,7 @@ export default function ProductForm({
                 }
             />
 
-            <PageContainer className={writable ? 'pb-24 lg:pb-8' : undefined}>
+            <PageContainer className={writable ? 'lg:pb-8' : undefined}>
                 <Form
                     {...(editing
                         ? ProductController.update.form(product.id)
@@ -629,10 +627,9 @@ export default function ProductForm({
                                                 required
                                             >
                                                 {(field) => (
-                                                    <select
+                                                    <NativeSelect
                                                         {...field}
                                                         name="category_id"
-                                                        className={selectClass}
                                                         defaultValue={
                                                             product?.category_id ??
                                                             prefill_category ??
@@ -663,7 +660,7 @@ export default function ProductForm({
                                                                 </option>
                                                             ),
                                                         )}
-                                                    </select>
+                                                    </NativeSelect>
                                                 )}
                                             </FormField>
 
@@ -674,10 +671,9 @@ export default function ProductForm({
                                                 error={formErrors.brand_id}
                                             >
                                                 {(field) => (
-                                                    <select
+                                                    <NativeSelect
                                                         {...field}
                                                         name="brand_id"
-                                                        className={selectClass}
                                                         defaultValue={
                                                             product?.brand_id ??
                                                             ''
@@ -704,7 +700,7 @@ export default function ProductForm({
                                                                 </option>
                                                             ),
                                                         )}
-                                                    </select>
+                                                    </NativeSelect>
                                                 )}
                                             </FormField>
                                         </div>
@@ -1019,8 +1015,8 @@ export default function ProductForm({
                             </fieldset>
 
                             {writable && (
-                                <div className="bg-background/95 fixed inset-x-0 bottom-0 z-40 border-t px-4 py-3 [padding-bottom:calc(0.75rem+env(safe-area-inset-bottom))] backdrop-blur lg:sticky lg:bottom-4 lg:mt-2 lg:rounded-xl lg:border lg:px-5 lg:shadow-sm">
-                                    <div className="mx-auto flex max-w-[96rem] items-center justify-end gap-3">
+                                <div className="bg-background/95 lg:sticky lg:bottom-4 lg:z-40 lg:mt-2 lg:rounded-xl lg:border lg:px-5 lg:py-3 lg:shadow-sm lg:backdrop-blur">
+                                    <div className="mx-auto flex max-w-[96rem] flex-col-reverse items-stretch justify-end gap-3 sm:flex-row sm:items-center">
                                         {!editing && (
                                             <Button
                                                 type="submit"

@@ -70,7 +70,7 @@ export default function SupplierWithdrawalShow({
                 />
 
                 <SectionCard title={t('supplier.withdrawals.amount')}>
-                    <dl className="grid gap-4 text-sm sm:grid-cols-3">
+                    <dl className="grid grid-cols-1 gap-4 text-sm sm:grid-cols-3">
                         <div>
                             <dt className="text-muted-foreground text-xs">
                                 {t('supplier.withdrawals.amount')}

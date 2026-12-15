@@ -82,16 +82,18 @@ export default function QuantityStepper({
     };
     const step = (by: number) => commit(clamp(current + by));
 
+    // On a phone the ordinary size is 40px, like every field beside it, and
+    // each button a 40px square for a thumb.
     const button = cn(
         'text-muted-foreground hover:bg-muted hover:text-foreground focus-visible:ring-ring flex shrink-0 items-center justify-center transition-colors focus-visible:ring-2 focus-visible:outline-none disabled:pointer-events-none disabled:opacity-40',
-        size === 'large' ? 'w-11' : 'w-9',
+        size === 'large' ? 'w-11' : 'w-9 max-sm:w-10',
     );
 
     return (
         <div
             className={cn(
                 'border-input bg-background focus-within:ring-ring/40 inline-flex w-fit items-stretch overflow-hidden rounded-lg border shadow-xs focus-within:ring-2',
-                size === 'large' ? 'h-11' : 'h-9',
+                size === 'large' ? 'h-11' : 'h-9 max-sm:h-10',
                 invalid && 'border-destructive',
                 className,
             )}

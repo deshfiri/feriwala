@@ -96,7 +96,9 @@ export default function SupplierOfferShow({ offer }: { offer: Offer }) {
                                 />
                             )}
                         </div>
-                        <div className="space-y-1">
+                        {/* Beside the picture on a phone too, rather than
+                            dropping under it. */}
+                        <div className="min-w-0 flex-1 space-y-1">
                             <MoneyAmount
                                 amount={offer.supplier_rate}
                                 size="large"
@@ -107,13 +109,13 @@ export default function SupplierOfferShow({ offer }: { offer: Offer }) {
                         </div>
                     </div>
 
-                    <dl className="mt-4 grid gap-x-6 gap-y-2 text-sm sm:grid-cols-2">
+                    <dl className="mt-4 grid grid-cols-1 gap-x-6 gap-y-2 text-sm sm:grid-cols-2">
                         {facts.map(([label, value]) => (
-                            <div key={label}>
+                            <div key={label} className="min-w-0">
                                 <dt className="text-muted-foreground text-xs">
                                     {label}
                                 </dt>
-                                <dd>{value}</dd>
+                                <dd className="break-words">{value}</dd>
                             </div>
                         ))}
                     </dl>
@@ -122,7 +124,7 @@ export default function SupplierOfferShow({ offer }: { offer: Offer }) {
                         <Button
                             variant="outline"
                             size="sm"
-                            className="mt-4"
+                            className="mt-4 w-full sm:w-auto"
                             asChild
                         >
                             <Link href={stockIndex()}>

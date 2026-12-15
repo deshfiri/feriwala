@@ -49,7 +49,10 @@ export function StorefrontProfitSettlements({
                                     <span className="font-medium">
                                         {row.order?.reference}
                                     </span>
-                                    <span className="flex items-center gap-3">
+                                    {/* A line of its own on a phone: the
+                                        status at the start, the profit at
+                                        the end. */}
+                                    <span className="flex items-center gap-3 max-sm:w-full max-sm:flex-row-reverse max-sm:justify-between">
                                         {row.profit && (
                                             <MoneyAmount
                                                 amount={row.profit}

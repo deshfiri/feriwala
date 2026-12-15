@@ -181,7 +181,7 @@ export default function PlatformStaffShow({
                 {can.manageStatus && passwordConfirmed && (
                     <SectionCard title={t('access.staff.sign_in_status')}>
                         {statusAction === null ? (
-                            <div className="flex flex-wrap gap-2">
+                            <div className="flex flex-wrap gap-2 max-sm:*:flex-1">
                                 {staffMember.identity_status !== 'active' && (
                                     <Button
                                         variant="outline"
@@ -259,7 +259,7 @@ export default function PlatformStaffShow({
                                                 message={errors.reason}
                                             />
                                         </div>
-                                        <div className="flex gap-2">
+                                        <div className="flex gap-2 max-sm:*:flex-1">
                                             <Button
                                                 type="button"
                                                 variant="ghost"
@@ -302,14 +302,14 @@ export default function PlatformStaffShow({
                         >
                             {({ errors, processing }) => (
                                 <>
-                                    <fieldset className="grid gap-2">
+                                    <fieldset className="grid gap-2 max-sm:gap-0">
                                         <legend className="text-xs font-medium">
                                             {t('access.staff.roles')}
                                         </legend>
                                         {roles.map((role) => (
                                             <label
                                                 key={role.key}
-                                                className="flex items-center gap-2 text-sm"
+                                                className="flex items-center gap-2 text-sm max-sm:min-h-9"
                                             >
                                                 <input
                                                     type="checkbox"
@@ -348,7 +348,7 @@ export default function PlatformStaffShow({
                                     <Button
                                         type="submit"
                                         disabled={processing}
-                                        className="w-fit"
+                                        className="w-full sm:w-fit"
                                     >
                                         {processing && <Spinner />}
                                         {needsApproval
@@ -477,7 +477,7 @@ function ChangeRequests({
                                                     type="submit"
                                                     variant="destructive"
                                                     disabled={processing}
-                                                    className="w-fit"
+                                                    className="w-full sm:w-fit"
                                                 >
                                                     {processing && <Spinner />}
                                                     {t(
@@ -491,7 +491,7 @@ function ChangeRequests({
                                     <Button
                                         variant="outline"
                                         asChild
-                                        className="w-fit"
+                                        className="w-full sm:w-fit"
                                     >
                                         <Link href={confirmPassword()}>
                                             {t(
@@ -561,7 +561,7 @@ function ReasonForm({
                         type="submit"
                         variant="outline"
                         disabled={processing}
-                        className="w-fit"
+                        className="w-full sm:w-fit"
                     >
                         {processing && <Spinner />}
                         {submit}

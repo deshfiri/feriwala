@@ -1,5 +1,4 @@
 import { Form, Head, Link } from '@inertiajs/react';
-import { ArrowLeft } from 'lucide-react';
 import { useState, type ReactNode } from 'react';
 import SupplierWithdrawalController from '@/actions/App/Http/Controllers/Admin/SupplierWithdrawalController';
 import ConfirmButton from '@/components/confirm/confirm-button';
@@ -103,21 +102,16 @@ export default function AdminSupplierWithdrawalShow({
                 <PageHeader
                     title={withdrawal.reference}
                     description={`${withdrawal.supplier} · ${withdrawal.payout_snapshot.type_label} · ${withdrawal.payout_snapshot.masked_number}`}
+                    back={{
+                        href: index(),
+                        label: t('supplier.admin.withdrawals.back'),
+                    }}
                     actions={
                         <>
                             <StatusPill
                                 tone={withdrawal.status_tone as never}
                                 label={withdrawal.status_label}
                             />
-                            <Button variant="outline" size="sm" asChild>
-                                <Link href={index()}>
-                                    <ArrowLeft
-                                        className="size-4"
-                                        aria-hidden="true"
-                                    />
-                                    {t('supplier.admin.withdrawals.back')}
-                                </Link>
-                            </Button>
                         </>
                     }
                 />

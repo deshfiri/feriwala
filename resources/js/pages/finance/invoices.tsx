@@ -135,6 +135,11 @@ export default function Invoices({ invoices, filters }: Props) {
                     caption={t('package.invoices.title')}
                     searchPlaceholder={t('package.documents.search_invoices')}
                     onlyReload={['invoices', 'filters']}
+                    activeFilters={
+                        [filters.status, filters.from, filters.to].filter(
+                            Boolean,
+                        ).length
+                    }
                     filters={
                         <>
                             <NativeSelect

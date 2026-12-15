@@ -1,6 +1,7 @@
 import { Form, Head, Link } from '@inertiajs/react';
 import { ArrowLeft } from 'lucide-react';
 import WithdrawalController from '@/actions/App/Http/Controllers/Supplier/WithdrawalController';
+import NativeSelect from '@/components/forms/native-select';
 import InputError from '@/components/input-error';
 import MoneyAmount from '@/components/money-amount';
 import MoneyInput from '@/components/money-input';
@@ -14,9 +15,6 @@ import { useTranslation } from '@/hooks/use-translation';
 import type { Money } from '@/lib/money';
 import { index as payoutMethods } from '@/routes/supplier/payout-methods';
 import { index } from '@/routes/supplier/withdrawals';
-
-const selectClass =
-    'border-input bg-background h-9 w-full rounded-md border px-3 text-sm';
 
 type Method = {
     id: string;
@@ -105,7 +103,11 @@ export default function SupplierWithdrawalCreate({
                         <p className="text-muted-foreground text-sm">
                             {t('supplier.withdrawals.no_methods')}
                         </p>
-                        <Button size="sm" className="mt-3" asChild>
+                        <Button
+                            size="sm"
+                            className="mt-3 w-full sm:w-auto"
+                            asChild
+                        >
                             <Link href={payoutMethods()}>
                                 {t('supplier.withdrawals.add_method')}
                             </Link>
@@ -132,11 +134,10 @@ export default function SupplierWithdrawalCreate({
                                                 'supplier.withdrawals.payout_method',
                                             )}
                                         </Label>
-                                        <select
+                                        <NativeSelect
                                             id="withdrawal-method"
                                             name="payout_method_id"
                                             required
-                                            className={selectClass}
                                             defaultValue={
                                                 methods.find(
                                                     (method) =>
@@ -154,7 +155,7 @@ export default function SupplierWithdrawalCreate({
                                                     {method.masked_number})
                                                 </option>
                                             ))}
-                                        </select>
+                                        </NativeSelect>
                                         <InputError
                                             message={errors.payout_method_id}
                                         />
@@ -168,7 +169,11 @@ export default function SupplierWithdrawalCreate({
                                         error={errors.amount}
                                     />
 
-                                    <Button type="submit" disabled={processing}>
+                                    <Button
+                                        type="submit"
+                                        disabled={processing}
+                                        className="w-full sm:w-auto"
+                                    >
                                         {processing && <Spinner />}
                                         {t('supplier.withdrawals.submit')}
                                     </Button>

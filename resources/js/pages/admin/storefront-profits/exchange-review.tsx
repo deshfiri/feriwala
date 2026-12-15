@@ -163,7 +163,11 @@ export default function ExchangeReview({
                     {t('storefront_profit.exchange_review.read_only')}
                 </Notice>
 
-                <dl className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+                {/*
+                 * Two to a row on a phone, the amount to give back leading
+                 * on a row of its own; three across from sm, as before.
+                 */}
+                <dl className="grid grid-cols-2 gap-3 sm:grid-cols-3">
                     <div className="bg-card rounded-xl border p-3">
                         <dt className="text-muted-foreground text-xs">
                             {t('storefront_profit.exchange_review.orders')}
@@ -172,7 +176,7 @@ export default function ExchangeReview({
                             {summary.orders}
                         </dd>
                     </div>
-                    <div className="bg-card rounded-xl border p-3">
+                    <div className="bg-card rounded-xl border p-3 max-sm:order-first max-sm:col-span-2">
                         <dt className="text-muted-foreground text-xs">
                             {t('storefront_profit.exchange_review.total')}
                         </dt>
@@ -225,6 +229,7 @@ export default function ExchangeReview({
                             </div>
                             <ConfirmButton
                                 type="submit"
+                                className="w-full sm:w-auto"
                                 disabled={
                                     form.processing ||
                                     form.data.reason.trim().length < 10

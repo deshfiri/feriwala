@@ -68,7 +68,8 @@ export default function AdminKycIndex({
             header: t('kyc.columns.applicant'),
             cell: (row) => (
                 <div className="min-w-0">
-                    <div className="truncate font-medium">
+                    {/* Whole on a phone card, which it heads; one line in the table. */}
+                    <div className="font-medium md:truncate">
                         {row.applicant.name ?? '—'}
                     </div>
                     <div className="text-muted-foreground truncate text-xs">
@@ -144,6 +145,7 @@ export default function AdminKycIndex({
                     caption={t('kyc.queue.caption')}
                     searchPlaceholder={t('kyc.queue.search_placeholder')}
                     onlyReload={RELOAD_PROPS}
+                    activeFilters={getFilter('status') !== undefined ? 1 : 0}
                     filters={
                         <Select
                             value={getFilter('status') ?? ALL}

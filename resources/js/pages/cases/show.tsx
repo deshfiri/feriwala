@@ -95,10 +95,10 @@ export default function PartnerCase({
                     <p className="mt-0.5 font-medium">{c.next_step.label}</p>
                 </section>
 
-                <div className="grid gap-4 lg:grid-cols-[2fr_1fr]">
-                    <div className="space-y-4">
+                <div className="grid grid-cols-1 gap-4 lg:grid-cols-[2fr_1fr]">
+                    <div className="min-w-0 space-y-4">
                         <SectionCard title={t('cases.partner.request')}>
-                            <dl className="grid gap-x-6 gap-y-3 text-sm sm:grid-cols-2">
+                            <dl className="grid grid-cols-1 gap-x-6 gap-y-3 text-sm sm:grid-cols-2">
                                 <div>
                                     <dt className="text-muted-foreground text-xs">
                                         {t('cases.facts.type')}
@@ -217,7 +217,7 @@ export default function PartnerCase({
                         </SectionCard>
                     </div>
 
-                    <div className="space-y-4">
+                    <div className="min-w-0 space-y-4">
                         <SectionCard title={t('cases.partner.linked_orders')}>
                             <ul className="space-y-2 text-sm">
                                 <li>

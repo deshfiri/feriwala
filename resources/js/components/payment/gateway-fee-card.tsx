@@ -24,7 +24,7 @@ type FormTarget = {
 };
 
 /**
- * The payment gateway fee (D54): its rate, and who covers it on Banij Hub
+ * The payment gateway fee (D54): its rate, and who covers it on Banij
  * balance top-ups. Who covers it on a storefront's online orders is each
  * Partner's own choice, in their storefront's settings.
  */

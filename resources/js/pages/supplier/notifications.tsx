@@ -75,7 +75,9 @@ export default function SupplierNotifications({
                                     key={item.id}
                                     className="space-y-1 py-3 first:pt-0 last:pb-0"
                                 >
-                                    <div className="flex flex-wrap items-center justify-between gap-2">
+                                    {/* On a phone the time goes under the
+                                        title instead of wrapping beside it. */}
+                                    <div className="flex flex-col gap-0.5 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between sm:gap-2">
                                         <span
                                             className={
                                                 item.read
@@ -106,7 +108,7 @@ export default function SupplierNotifications({
                                         <Button
                                             variant="ghost"
                                             size="sm"
-                                            className="text-muted-foreground -ml-2 h-7 gap-1 px-2 text-xs"
+                                            className="text-muted-foreground -ml-2 h-7 gap-1 px-2 text-xs max-sm:h-9"
                                             onClick={() =>
                                                 router.post(
                                                     readOne.url(item.id),

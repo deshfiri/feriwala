@@ -42,7 +42,7 @@ export default function EvidenceGallery({
     return (
         <div className="space-y-4">
             {files.length > 0 && (
-                <ul className="grid gap-3 sm:grid-cols-2">
+                <ul className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                     {files.map((file) =>
                         file.erased ? (
                             <li
@@ -113,7 +113,7 @@ export default function EvidenceGallery({
                                             href={file.preview_url ?? undefined}
                                             target="_blank"
                                             rel="noopener noreferrer"
-                                            className="inline-flex items-center gap-1 underline-offset-4 hover:underline"
+                                            className="inline-flex items-center gap-1 underline-offset-4 hover:underline max-sm:-my-3 max-sm:py-3"
                                         >
                                             <ExternalLink
                                                 aria-hidden="true"
@@ -125,7 +125,7 @@ export default function EvidenceGallery({
                                             href={
                                                 file.download_url ?? undefined
                                             }
-                                            className="inline-flex items-center gap-1 underline-offset-4 hover:underline"
+                                            className="inline-flex items-center gap-1 underline-offset-4 hover:underline max-sm:-my-3 max-sm:py-3"
                                         >
                                             <Download
                                                 aria-hidden="true"

@@ -11,13 +11,16 @@ type SupplierAccount = {
  * exactly like {@see AccountBadge} does for a Client/Partner business
  * account. There is nowhere to switch to: one Supplier login is one
  * Supplier account (D25).
+ *
+ * In the slide-out menu below `lg` the name always shows, whatever the rail
+ * on a wider screen was last collapsed to.
  */
 export function SupplierAccountBadge({
     account,
 }: {
     account: SupplierAccount | null;
 }) {
-    const { state } = useSidebar();
+    const { state, isMobile } = useSidebar();
 
     if (!account) {
         return null;
@@ -31,7 +34,7 @@ export function SupplierAccountBadge({
             <div className="bg-sidebar-primary text-sidebar-primary-foreground flex aspect-square size-8 items-center justify-center rounded-lg">
                 <Store className="size-4" />
             </div>
-            {state === 'expanded' ? (
+            {state === 'expanded' || isMobile ? (
                 <div className="grid flex-1 text-left text-sm leading-tight">
                     <span className="truncate font-medium">
                         {account.business_name}

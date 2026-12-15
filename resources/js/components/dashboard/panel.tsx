@@ -12,6 +12,12 @@ import { cn } from '@/lib/utils';
  *
  * The heading is a real `h2`. A dashboard is a page of sections, and someone
  * navigating it by headings should be able to jump between them.
+ *
+ * On a phone its edges are 16px, like every card's there, and it can never be
+ * stretched wider than its grid cell by what is inside it — a long name, a
+ * row of chips — which is what used to push dashboard sections off a phone's
+ * screen (mobile redesign, 2026-12-15). An action that does not fit beside
+ * the title goes under it.
  */
 export default function Panel({
     title,
@@ -31,11 +37,11 @@ export default function Panel({
     return (
         <section
             className={cn(
-                'bg-card text-card-foreground flex flex-col rounded-xl border shadow-sm',
+                'bg-card text-card-foreground flex min-w-0 flex-col rounded-xl border shadow-sm',
                 className,
             )}
         >
-            <header className="flex flex-wrap items-start justify-between gap-3 px-5 pt-5">
+            <header className="flex flex-wrap items-start justify-between gap-3 px-4 pt-4 sm:px-5 sm:pt-5">
                 <div className="min-w-0 space-y-1">
                     <h2 className="text-base leading-6 font-semibold tracking-tight">
                         {title}
@@ -50,7 +56,12 @@ export default function Panel({
                 {action && <div className="shrink-0">{action}</div>}
             </header>
 
-            <div className={cn('flex-1 px-5 pt-4 pb-5', contentClassName)}>
+            <div
+                className={cn(
+                    'flex-1 px-(--panel-edge) pt-4 pb-(--panel-edge) [--panel-edge:1rem] sm:[--panel-edge:1.25rem]',
+                    contentClassName,
+                )}
+            >
                 {children}
             </div>
         </section>

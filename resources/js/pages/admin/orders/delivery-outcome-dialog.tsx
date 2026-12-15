@@ -317,7 +317,7 @@ export default function DeliveryOutcomeDialog({
                 onOpenChange={(next) => (next ? setOpen(true) : close())}
             >
                 <DialogContent className="flex max-h-[92vh] w-[calc(100vw-1rem)] flex-col gap-0 overflow-hidden p-0 sm:max-w-4xl">
-                    <DialogHeader className="border-b px-5 py-4 sm:px-6">
+                    <DialogHeader className="border-b px-4 py-4 sm:px-6">
                         <DialogTitle>
                             {t('delivery_outcome.ui.title')}
                         </DialogTitle>
@@ -333,7 +333,7 @@ export default function DeliveryOutcomeDialog({
                         className="flex min-h-0 flex-1 flex-col"
                     >
                         <div className="grid min-h-0 flex-1 overflow-y-auto lg:grid-cols-[minmax(0,1fr)_18rem] lg:overflow-hidden">
-                            <div className="min-w-0 space-y-6 px-5 py-5 sm:px-6 lg:overflow-y-auto">
+                            <div className="min-w-0 space-y-4 p-4 sm:space-y-6 sm:px-6 sm:py-5 lg:overflow-y-auto">
                                 <div className="grid gap-4 sm:grid-cols-2">
                                     <FormField
                                         label={t(
@@ -693,7 +693,7 @@ export default function DeliveryOutcomeDialog({
 
                             <aside
                                 aria-live="polite"
-                                className="bg-muted/40 min-w-0 space-y-4 border-t px-5 py-5 text-sm sm:px-6 lg:overflow-y-auto lg:border-t-0 lg:border-l"
+                                className="bg-muted/40 min-w-0 space-y-4 border-t p-4 text-sm sm:px-6 sm:py-5 lg:overflow-y-auto lg:border-t-0 lg:border-l"
                             >
                                 <h3 className="flex items-center gap-2 font-medium">
                                     {t('delivery_outcome.ui.preview_title')}
@@ -796,7 +796,7 @@ export default function DeliveryOutcomeDialog({
                             </aside>
                         </div>
 
-                        <DialogFooter className="border-t px-5 py-4 sm:px-6">
+                        <DialogFooter className="border-t px-4 py-4 sm:px-6">
                             <Button
                                 type="button"
                                 variant="outline"

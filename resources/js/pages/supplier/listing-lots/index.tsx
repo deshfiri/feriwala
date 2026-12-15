@@ -33,11 +33,14 @@ export default function SupplierListingLotsIndex({
         {
             key: 'reference',
             header: t('supplier.listing_lots.columns.reference'),
+            // On a phone's card the batch's title heads it; the reference is a line.
+            card: 'field',
             cell: (row) => row.reference,
         },
         {
             key: 'title',
             header: t('supplier.listing_lots.columns.title'),
+            card: 'title',
             cell: (row) => (
                 <span className="font-medium">
                     {row.title ?? row.reference}

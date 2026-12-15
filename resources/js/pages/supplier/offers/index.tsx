@@ -2,6 +2,7 @@ import { Head, Link } from '@inertiajs/react';
 import { ImageOff, PackageCheck } from 'lucide-react';
 import DataTable from '@/components/data-table/data-table';
 import MoneyAmount from '@/components/money-amount';
+import PageContainer from '@/components/page-container';
 import PageHeader from '@/components/page-header';
 import EmptyState from '@/components/states/empty-state';
 import StatusPill from '@/components/status-pill';
@@ -44,7 +45,8 @@ export default function SupplierOffersIndex({
                         )}
                     </div>
                     <div className="min-w-0">
-                        <div className="truncate font-medium">
+                        {/* A phone's card has room for the whole name. */}
+                        <div className="font-medium md:truncate">
                             {row.product_name}
                         </div>
                         <div className="text-muted-foreground text-xs">
@@ -98,16 +100,20 @@ export default function SupplierOffersIndex({
                     ? '—'
                     : t('supplier.offers.days', { count: row.lead_time_days }),
         },
+        // Left off a phone's card, which keeps to the rate, the supply and the
+        // lead time; the product's own page shows both.
         {
             key: 'source',
             header: t('supplier.offers.source'),
             priority: 'secondary',
+            card: 'hidden',
             cell: (row) => row.origin_label,
         },
         {
             key: 'updated',
             header: t('supplier.offers.updated'),
             priority: 'secondary',
+            card: 'hidden',
             cell: (row) =>
                 row.updated_at
                     ? new Date(row.updated_at).toLocaleDateString(locale)
@@ -146,7 +152,9 @@ export default function SupplierOffersIndex({
         <>
             <Head title={t('supplier.offers.title')} />
 
-            <div className="space-y-6">
+            {/* The page's gutters: it had none, so on a phone the title and
+                the list ran into the screen's edges. */}
+            <PageContainer>
                 <PageHeader
                     title={t('supplier.offers.title')}
                     description={t('supplier.offers.rates_description')}
@@ -166,7 +174,7 @@ export default function SupplierOffersIndex({
                         />
                     }
                 />
-            </div>
+            </PageContainer>
         </>
     );
 }

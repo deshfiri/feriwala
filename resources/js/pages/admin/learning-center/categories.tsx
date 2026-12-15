@@ -123,9 +123,12 @@ export default function LearningCategories({ categories, can }: Props) {
                             {categories.map((category, position) => (
                                 <li
                                     key={category.id}
-                                    className="flex flex-wrap items-center gap-3 px-5 py-3"
+                                    // On a phone the name has the first line to
+                                    // itself; the check box and the buttons
+                                    // follow, the buttons at the end of a line.
+                                    className="flex flex-wrap items-center gap-3 px-4 py-3 sm:px-5"
                                 >
-                                    <div className="min-w-0 flex-1">
+                                    <div className="min-w-0 flex-1 max-sm:basis-full">
                                         <p className="truncate font-medium">
                                             {category.name}
                                         </p>
@@ -165,7 +168,7 @@ export default function LearningCategories({ categories, can }: Props) {
                                         </label>
                                     )}
 
-                                    <div className="flex items-center gap-1">
+                                    <div className="flex items-center gap-1 max-sm:ml-auto">
                                         {can.edit && (
                                             <>
                                                 <Button

@@ -270,6 +270,23 @@ describe('the supplier portal navigation', () => {
     });
 
     /*
+     * The top bar's account button, like the account picture on Banij's own
+     * bar: the business's initials in a circle (mobile redesign, 2026-12-15),
+     * named for the business so a screen reader says whose portal it opens.
+     */
+    it("puts the business's initials on the account button", () => {
+        page.props.supplierAccount = account();
+
+        renderLayout();
+
+        expect(
+            within(
+                screen.getByRole('button', { name: 'Zulu Traders Ltd' }),
+            ).getByText('ZL'),
+        ).toBeInTheDocument();
+    });
+
+    /*
      * Reads the current path from Inertia's own shared page.url, not
      * `window.location` — the latter is empty during SSR and only real once
      * hydrated, which made React log a hydration mismatch on every load of

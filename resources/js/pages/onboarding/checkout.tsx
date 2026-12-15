@@ -196,7 +196,7 @@ export default function Checkout({
                 <Form
                     action="/checkout"
                     method="post"
-                    className="bg-card border-border space-y-4 rounded-xl border p-5 shadow-sm"
+                    className="bg-card border-border space-y-4 rounded-xl border p-4 shadow-sm sm:p-5"
                 >
                     {({ processing, errors }) => (
                         <>

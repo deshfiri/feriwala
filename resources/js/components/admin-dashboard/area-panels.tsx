@@ -219,7 +219,7 @@ export default function AreaPanels({
     const keys = Object.keys(layout).filter((key) => key in panels);
 
     return (
-        <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
+        <div className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3">
             {keys.map((key) => {
                 const panel = panels[key];
 
@@ -231,7 +231,7 @@ export default function AreaPanels({
                             panel.href ? (
                                 <Link
                                     href={panel.href}
-                                    className="text-muted-foreground hover:text-foreground inline-flex items-center gap-1 text-xs"
+                                    className="text-muted-foreground hover:text-foreground inline-flex items-center gap-1 text-xs max-sm:-m-2.5 max-sm:p-2.5"
                                 >
                                     {t('dashboard.admin.open')}
                                     <ArrowRight
@@ -400,7 +400,7 @@ function PanelExtras({
         panel.recent.length > 0
     ) {
         return (
-            <ul className="mt-3 grid gap-1 border-t pt-3 text-xs">
+            <ul className="mt-3 grid gap-2 border-t pt-3 text-xs sm:gap-1">
                 {(
                     panel.recent as {
                         action: string;
@@ -408,7 +408,10 @@ function PanelExtras({
                         at: string;
                     }[]
                 ).map((row, index) => (
-                    <li key={index} className="flex justify-between gap-3">
+                    <li
+                        key={index}
+                        className="flex flex-col gap-0.5 sm:flex-row sm:justify-between sm:gap-3"
+                    >
                         <span className="truncate font-mono">{row.action}</span>
                         <span className="text-muted-foreground shrink-0">
                             {row.actor ?? t('dashboard.admin.system')} ·{' '}

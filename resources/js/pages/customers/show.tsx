@@ -77,7 +77,7 @@ export default function CustomerShow({ customer }: Props) {
                     />
                 </StatCardGrid>
 
-                <div className="grid gap-6 lg:grid-cols-3">
+                <div className="grid grid-cols-1 gap-4 sm:gap-6 lg:grid-cols-3">
                     <SectionCard title={t('orders.customers.contact')}>
                         <DetailList>
                             <DetailItem
@@ -169,7 +169,7 @@ export default function CustomerShow({ customer }: Props) {
                                         <div className="min-w-0 text-sm">
                                             <Link
                                                 href={order.href}
-                                                className="font-medium underline-offset-4 hover:underline"
+                                                className="font-medium break-all underline-offset-4 hover:underline"
                                             >
                                                 {order.number}
                                             </Link>
@@ -179,7 +179,10 @@ export default function CustomerShow({ customer }: Props) {
                                                 ).toLocaleString(locale)}
                                             </div>
                                         </div>
-                                        <div className="flex items-center gap-3">
+                                        {/* On a phone, a line of its own:
+                                            the status, and the amount at
+                                            the end. */}
+                                        <div className="flex items-center gap-3 max-sm:w-full max-sm:justify-between">
                                             <StatusPill
                                                 tone={order.status_tone}
                                                 label={order.status_label}

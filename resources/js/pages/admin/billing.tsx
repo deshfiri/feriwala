@@ -111,7 +111,7 @@ export default function Billing({
                     contentClassName="p-0"
                 >
                     {feeRules.length === 0 ? (
-                        <p className="text-muted-foreground px-5 py-4 text-sm">
+                        <p className="text-muted-foreground px-4 py-4 text-sm sm:px-5">
                             {t('billing.fees.empty')}
                         </p>
                     ) : (
@@ -119,7 +119,7 @@ export default function Billing({
                             {feeRules.map((rule) => (
                                 <li
                                     key={rule.id}
-                                    className="flex flex-wrap items-center justify-between gap-3 px-5 py-3"
+                                    className="flex flex-wrap items-center justify-between gap-3 px-4 py-3 sm:px-5"
                                 >
                                     <div className="min-w-0">
                                         <p className="font-medium">
@@ -185,7 +185,7 @@ export default function Billing({
                             options={{ preserveScroll: true }}
                             onSuccess={() => setAdding(false)}
                             resetOnSuccess
-                            className="border-border space-y-4 border-t p-5"
+                            className="border-border space-y-4 border-t p-4 sm:p-5"
                         >
                             {({ errors, processing }) => (
                                 <>
@@ -304,7 +304,11 @@ export default function Billing({
                                         </p>
                                     </div>
 
-                                    <Button type="submit" disabled={processing}>
+                                    <Button
+                                        type="submit"
+                                        disabled={processing}
+                                        className="w-full sm:w-auto"
+                                    >
                                         {t('billing.fees.submit')}
                                     </Button>
                                 </>
@@ -381,7 +385,11 @@ export default function Billing({
                                         <InputError message={errors.hours} />
                                     </div>
 
-                                    <Button type="submit" disabled={processing}>
+                                    <Button
+                                        type="submit"
+                                        disabled={processing}
+                                        className="w-full sm:w-auto"
+                                    >
                                         {t('billing.deadline.save')}
                                     </Button>
                                 </>

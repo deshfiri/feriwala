@@ -8,7 +8,14 @@ import {
 } from 'lucide-react';
 import { useState, type ReactNode } from 'react';
 import ColumnVisibilityMenu from '@/components/data-table/column-visibility-menu';
+import DataTableCard, {
+    cardLayout,
+    CardSelectAll,
+    RowCheckbox,
+} from '@/components/data-table/data-table-card';
+import DataTableFilters from '@/components/data-table/data-table-filters';
 import TablePagination from '@/components/data-table/table-pagination';
+import { useCardMode } from '@/components/data-table/use-card-mode';
 import EmptyState from '@/components/states/empty-state';
 import ErrorState from '@/components/states/error-state';
 import PermissionDeniedState from '@/components/states/permission-denied-state';
@@ -23,11 +30,26 @@ import { cn } from '@/lib/utils';
 import type { Column, Paginator, TableState } from '@/types';
 
 /**
- * The table behind roughly fifty ERP screens.
+ * On a phone, a toolbar row that runs to the card's edges and scrolls
+ * sideways when its buttons do not fit, rather than breaking into a ragged
+ * second and third line. Its padding gives a focus ring room to show.
+ */
+const PHONE_ROW =
+    'max-sm:-mx-4 max-sm:-my-1 max-sm:w-[calc(100%+2rem)] max-sm:flex-nowrap max-sm:overflow-x-auto max-sm:px-4 max-sm:py-1 max-sm:scrollbar-none max-sm:*:shrink-0';
+
+/**
+ * A screen's own card that already carries a selection box (the product list
+ * draws one) hides the one the table would put beside it.
+ */
+const OWN_CHECKBOX_HIDES_OURS =
+    'group-has-[[data-card-body]_:is(input[type=checkbox],[role=checkbox])]/row:hidden';
+
+/**
+ * The table behind roughly seventy ERP screens.
  *
  * Covers §33.6 in one place: search, filters, sorting, server-side pagination,
  * column visibility, bulk actions, export, and the loading, empty, error, and
- * permission-denied states. Building it once is what stops fifty screens from
+ * permission-denied states. Building it once is what stops seventy screens from
  * each inventing their own half of it.
  *
  * Sorting, searching, and paging are all server round trips (§39). The component
@@ -36,8 +58,12 @@ import type { Column, Paginator, TableState } from '@/types';
  *
  * The toolbar reads left to right in the order someone narrows a list: search
  * first, then filters, then — pushed to the far end — the actions that operate
- * on what is left. On a phone the search takes the full width and the rest wraps
- * beneath it, so no control is clipped off the edge.
+ * on what is left. On a phone the search takes the full width, the filters move
+ * into a sheet behind one button, and that button and the actions share one
+ * row beneath it.
+ *
+ * Below `md` every row is a card: the screen's own `renderCard`, or one built
+ * from the columns (see `Column.card`). From `md` up it is the table.
  */
 export default function DataTable<T>({
     columns,
@@ -48,12 +74,13 @@ export default function DataTable<T>({
     searchPlaceholder,
     onSearchEnter,
     filters,
+    activeFilters = 0,
     actions,
     selection,
     bulkActions,
     renderCard,
     renderTile,
-    tileGridClassName = 'gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4',
+    tileGridClassName = 'grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-3 xl:grid-cols-4',
     viewStorageKey,
     emptyState,
     onRetry,
@@ -73,8 +100,17 @@ export default function DataTable<T>({
      * Enter). The search itself still runs as typed.
      */
     onSearchEnter?: (term: string, clear: () => void) => void;
-    /** Filter controls rendered in the toolbar. */
+    /**
+     * Filter controls: inline in the toolbar from `md` up, stacked full width
+     * in a bottom sheet behind a "Filter" button on a phone.
+     */
     filters?: ReactNode;
+    /**
+     * How many of `filters` are in force. A phone shows it on the Filter
+     * button, the only sign there that the list is narrowed while the
+     * controls themselves are tucked away in the sheet.
+     */
+    activeFilters?: number;
     /** Buttons on the right of the toolbar — export, create, and so on. */
     actions?: ReactNode;
     selection?: {
@@ -84,9 +120,9 @@ export default function DataTable<T>({
     /** Rendered in place of the toolbar while rows are selected. */
     bulkActions?: (selected: Set<string | number>) => ReactNode;
     /**
-     * Mobile presentation. When given, rows become cards below `md` instead of
-     * scrolling sideways — the difference between a usable phone screen and a
-     * table nobody can read (§33.6, §33.8).
+     * A hand-made card for a row below `md`, where the table is a list of
+     * cards rather than a grid that scrolls sideways (§33.6, §33.8). Without
+     * it the card is built from the columns and their `card` hints.
      */
     renderCard?: (row: T) => ReactNode;
     /**
@@ -94,7 +130,10 @@ export default function DataTable<T>({
      * switch; the tile fills a responsive grid at every width.
      */
     renderTile?: (row: T) => ReactNode;
-    /** The tile grid's columns, when a screen wants other than the default. */
+    /**
+     * The tile grid's columns, when a screen wants other than the default:
+     * two to a row on a phone, as a shop shows products, four on a desktop.
+     */
     tileGridClassName?: string;
     /** Remembers the chosen view in this browser, per screen. */
     viewStorageKey?: string;
@@ -154,6 +193,12 @@ export default function DataTable<T>({
 
     const tiled = Boolean(renderTile) && view === 'tile';
     const reloading = useQueryReloading();
+
+    // `null` until the width is known: both are drawn and the stylesheet
+    // picks; after that, only the one on screen.
+    const cardMode = useCardMode();
+    const showCards = cardMode !== false;
+    const showTable = cardMode !== true;
 
     const visibleColumns = columns.filter((column) => !hidden.has(column.key));
 
@@ -290,152 +335,129 @@ export default function DataTable<T>({
             );
         }
 
+        // One layout for every card on the page, read from all its rows.
+        const layout =
+            showCards && !renderCard ? cardLayout(visibleColumns, rows) : null;
+
         return (
             <>
-                {/* Cards below md when the caller supplies a mobile shape. */}
-                {renderCard && (
+                {/* Cards below md: the screen's own, or built from its columns. */}
+                {showCards && (
                     <div className="divide-border divide-y md:hidden">
-                        {rows.map((row) => (
-                            <div key={rowKey(row)} className="px-4 py-3">
-                                {renderCard(row)}
-                            </div>
-                        ))}
+                        {selection && (
+                            <CardSelectAll
+                                checked={allOnPageSelected}
+                                onToggle={toggleAllOnPage}
+                                label={t('access.roles.select_all')}
+                            />
+                        )}
+
+                        {rows.map((row) => {
+                            const key = rowKey(row);
+                            const isSelected =
+                                selection?.selected.has(key) ?? false;
+
+                            if (!renderCard) {
+                                return (
+                                    layout && (
+                                        <DataTableCard
+                                            key={key}
+                                            row={row}
+                                            layout={layout}
+                                            selected={isSelected}
+                                            onToggle={
+                                                selection
+                                                    ? () => toggleRow(row)
+                                                    : undefined
+                                            }
+                                        />
+                                    )
+                                );
+                            }
+
+                            if (!selection) {
+                                return (
+                                    <div key={key} className="px-4 py-3">
+                                        {renderCard(row)}
+                                    </div>
+                                );
+                            }
+
+                            return (
+                                <div
+                                    key={key}
+                                    data-selected={isSelected || undefined}
+                                    className="group/row data-[selected]:bg-brand-subtle flex gap-3 px-4 py-3 transition-colors"
+                                >
+                                    <RowCheckbox
+                                        checked={isSelected}
+                                        onToggle={() => toggleRow(row)}
+                                        className={OWN_CHECKBOX_HIDES_OURS}
+                                    />
+                                    <div
+                                        data-card-body
+                                        className="min-w-0 flex-1"
+                                    >
+                                        {renderCard(row)}
+                                    </div>
+                                </div>
+                            );
+                        })}
                     </div>
                 )}
 
-                <div
-                    className={cn(
-                        'overflow-x-auto',
-                        renderCard && 'hidden md:block',
-                        // Sticky needs a scroll container with a height to stick
-                        // inside; without one the heading has nothing to hold on
-                        // to and simply scrolls away with the page.
-                        stickyHeader && 'max-h-[70vh] overflow-y-auto',
-                    )}
-                >
-                    <table className="w-full border-collapse text-sm">
-                        {caption && (
-                            <caption className="sr-only">{caption}</caption>
+                {showTable && (
+                    <div
+                        className={cn(
+                            'hidden overflow-x-auto md:block',
+                            // Sticky needs a scroll container with a height to stick
+                            // inside; without one the heading has nothing to hold on
+                            // to and simply scrolls away with the page.
+                            stickyHeader && 'max-h-[70vh] overflow-y-auto',
                         )}
+                    >
+                        <table className="w-full border-collapse text-sm">
+                            {caption && (
+                                <caption className="sr-only">{caption}</caption>
+                            )}
 
-                        <thead
-                            className={cn(stickyHeader && 'sticky top-0 z-10')}
-                        >
-                            {/* The heading ground is opaque, so a floating
-                                heading never lets rows read through it. */}
-                            <tr className="border-border bg-surface-subtle border-b">
-                                {selection && (
-                                    <th scope="col" className="h-10 w-10 px-4">
-                                        <Checkbox
-                                            checked={allOnPageSelected}
-                                            onCheckedChange={toggleAllOnPage}
-                                            aria-label="Select all rows on this page"
-                                        />
-                                    </th>
+                            <thead
+                                className={cn(
+                                    stickyHeader && 'sticky top-0 z-10',
                                 )}
-
-                                {visibleColumns.map((column) => {
-                                    const isSorted =
-                                        sort?.column === column.key;
-
-                                    return (
+                            >
+                                {/* The heading ground is opaque, so a floating
+                                heading never lets rows read through it. */}
+                                <tr className="border-border bg-surface-subtle border-b">
+                                    {selection && (
                                         <th
-                                            key={column.key}
                                             scope="col"
-                                            style={{ width: column.width }}
-                                            className={cn(
-                                                'text-muted-foreground text-2xs h-10 px-4 font-semibold tracking-wider whitespace-nowrap uppercase',
-                                                column.align === 'end'
-                                                    ? 'text-right'
-                                                    : 'text-left',
-                                                column.priority ===
-                                                    'secondary' &&
-                                                    'hidden lg:table-cell',
-                                                column.priority ===
-                                                    'tertiary' &&
-                                                    'hidden xl:table-cell',
-                                            )}
-                                            aria-sort={
-                                                isSorted
-                                                    ? sort.direction === 'asc'
-                                                        ? 'ascending'
-                                                        : 'descending'
-                                                    : undefined
-                                            }
+                                            className="h-10 w-10 px-4"
                                         >
-                                            {column.sortable ? (
-                                                <button
-                                                    type="button"
-                                                    onClick={() =>
-                                                        toggleSort(column.key)
-                                                    }
-                                                    className={cn(
-                                                        'hover:text-foreground -mx-1 inline-flex items-center gap-1 rounded px-1 uppercase transition-colors',
-                                                        isSorted &&
-                                                            'text-foreground',
-                                                        column.align ===
-                                                            'end' &&
-                                                            'flex-row-reverse',
-                                                    )}
-                                                >
-                                                    {column.header}
-                                                    {!isSorted ? (
-                                                        <ArrowUpDown
-                                                            className="size-3 opacity-50"
-                                                            aria-hidden="true"
-                                                        />
-                                                    ) : sort.direction ===
-                                                      'asc' ? (
-                                                        <ArrowUp
-                                                            className="text-brand size-3"
-                                                            aria-hidden="true"
-                                                        />
-                                                    ) : (
-                                                        <ArrowDown
-                                                            className="text-brand size-3"
-                                                            aria-hidden="true"
-                                                        />
-                                                    )}
-                                                </button>
-                                            ) : (
-                                                column.header
-                                            )}
+                                            <Checkbox
+                                                checked={allOnPageSelected}
+                                                onCheckedChange={
+                                                    toggleAllOnPage
+                                                }
+                                                aria-label="Select all rows on this page"
+                                            />
                                         </th>
-                                    );
-                                })}
-                            </tr>
-                        </thead>
+                                    )}
 
-                        <tbody>
-                            {rows.map((row) => {
-                                const key = rowKey(row);
-                                const isSelected = selection?.selected.has(key);
+                                    {visibleColumns.map((column) => {
+                                        const isSorted =
+                                            sort?.column === column.key;
 
-                                return (
-                                    <tr
-                                        key={key}
-                                        data-selected={isSelected || undefined}
-                                        className="border-border hover:bg-surface-hover data-[selected]:bg-brand-subtle border-b transition-colors last:border-b-0"
-                                    >
-                                        {selection && (
-                                            <td className="h-(--table-row-height) px-4 py-2">
-                                                <Checkbox
-                                                    checked={isSelected}
-                                                    onCheckedChange={() =>
-                                                        toggleRow(row)
-                                                    }
-                                                    aria-label="Select row"
-                                                />
-                                            </td>
-                                        )}
-
-                                        {visibleColumns.map((column) => (
-                                            <td
+                                        return (
+                                            <th
                                                 key={column.key}
+                                                scope="col"
+                                                style={{ width: column.width }}
                                                 className={cn(
-                                                    'h-(--table-row-height) px-4 py-2 align-middle',
-                                                    column.align === 'end' &&
-                                                        'text-right tabular-nums',
+                                                    'text-muted-foreground text-2xs h-10 px-4 font-semibold tracking-wider whitespace-nowrap uppercase',
+                                                    column.align === 'end'
+                                                        ? 'text-right'
+                                                        : 'text-left',
                                                     column.priority ===
                                                         'secondary' &&
                                                         'hidden lg:table-cell',
@@ -443,16 +465,112 @@ export default function DataTable<T>({
                                                         'tertiary' &&
                                                         'hidden xl:table-cell',
                                                 )}
+                                                aria-sort={
+                                                    isSorted
+                                                        ? sort.direction ===
+                                                          'asc'
+                                                            ? 'ascending'
+                                                            : 'descending'
+                                                        : undefined
+                                                }
                                             >
-                                                {column.cell(row)}
-                                            </td>
-                                        ))}
-                                    </tr>
-                                );
-                            })}
-                        </tbody>
-                    </table>
-                </div>
+                                                {column.sortable ? (
+                                                    <button
+                                                        type="button"
+                                                        onClick={() =>
+                                                            toggleSort(
+                                                                column.key,
+                                                            )
+                                                        }
+                                                        className={cn(
+                                                            'hover:text-foreground -mx-1 inline-flex items-center gap-1 rounded px-1 uppercase transition-colors',
+                                                            isSorted &&
+                                                                'text-foreground',
+                                                            column.align ===
+                                                                'end' &&
+                                                                'flex-row-reverse',
+                                                        )}
+                                                    >
+                                                        {column.header}
+                                                        {!isSorted ? (
+                                                            <ArrowUpDown
+                                                                className="size-3 opacity-50"
+                                                                aria-hidden="true"
+                                                            />
+                                                        ) : sort.direction ===
+                                                          'asc' ? (
+                                                            <ArrowUp
+                                                                className="text-brand size-3"
+                                                                aria-hidden="true"
+                                                            />
+                                                        ) : (
+                                                            <ArrowDown
+                                                                className="text-brand size-3"
+                                                                aria-hidden="true"
+                                                            />
+                                                        )}
+                                                    </button>
+                                                ) : (
+                                                    column.header
+                                                )}
+                                            </th>
+                                        );
+                                    })}
+                                </tr>
+                            </thead>
+
+                            <tbody>
+                                {rows.map((row) => {
+                                    const key = rowKey(row);
+                                    const isSelected =
+                                        selection?.selected.has(key);
+
+                                    return (
+                                        <tr
+                                            key={key}
+                                            data-selected={
+                                                isSelected || undefined
+                                            }
+                                            className="border-border hover:bg-surface-hover data-[selected]:bg-brand-subtle border-b transition-colors last:border-b-0"
+                                        >
+                                            {selection && (
+                                                <td className="h-(--table-row-height) px-4 py-2">
+                                                    <Checkbox
+                                                        checked={isSelected}
+                                                        onCheckedChange={() =>
+                                                            toggleRow(row)
+                                                        }
+                                                        aria-label="Select row"
+                                                    />
+                                                </td>
+                                            )}
+
+                                            {visibleColumns.map((column) => (
+                                                <td
+                                                    key={column.key}
+                                                    className={cn(
+                                                        'h-(--table-row-height) px-4 py-2 align-middle',
+                                                        column.align ===
+                                                            'end' &&
+                                                            'text-right tabular-nums',
+                                                        column.priority ===
+                                                            'secondary' &&
+                                                            'hidden lg:table-cell',
+                                                        column.priority ===
+                                                            'tertiary' &&
+                                                            'hidden xl:table-cell',
+                                                    )}
+                                                >
+                                                    {column.cell(row)}
+                                                </td>
+                                            ))}
+                                        </tr>
+                                    );
+                                })}
+                            </tbody>
+                        </table>
+                    </div>
+                )}
             </>
         );
     };
@@ -467,14 +585,23 @@ export default function DataTable<T>({
                                 count: selectedCount,
                             })}
                         </span>
-                        <div className="ml-auto flex flex-wrap items-center gap-2">
+                        <div
+                            className={cn(
+                                'ml-auto flex flex-wrap items-center gap-2',
+                                PHONE_ROW,
+                            )}
+                        >
                             {bulkActions(selection!.selected)}
                         </div>
                     </>
                 ) : (
                     <>
                         {searchable && (
-                            <div className="relative w-full sm:w-auto sm:max-w-xs sm:flex-1">
+                            // From `sm` to `xl` (a large phone, a tablet, a
+                            // laptop beside the rail) never squeezed to a stub
+                            // by wide filters beside it: they wrap onto the
+                            // next line instead. From `xl`, as it always was.
+                            <div className="relative w-full sm:w-auto sm:max-w-xs sm:flex-1 sm:max-xl:min-w-48">
                                 <Search
                                     className="text-muted-foreground pointer-events-none absolute top-1/2 left-2.5 size-3.5 -translate-y-1/2"
                                     aria-hidden="true"
@@ -504,21 +631,47 @@ export default function DataTable<T>({
                                             );
                                         }
                                     }}
-                                    className="h-8 pl-8 text-sm"
+                                    // A thumb's height on a phone, where it is a
+                                    // row of its own; the toolbar's from `md`.
+                                    className="h-10 pl-8 md:h-8"
                                     type="search"
                                 />
                             </div>
                         )}
 
-                        {filters}
+                        {filters && cardMode !== true && (
+                            <div className="contents max-md:hidden">
+                                {filters}
+                            </div>
+                        )}
 
-                        <div className="ml-auto flex flex-wrap items-center gap-2">
+                        <div
+                            className={cn(
+                                'ml-auto flex flex-wrap items-center gap-2 empty:hidden',
+                                PHONE_ROW,
+                            )}
+                        >
+                            {filters && cardMode !== false && (
+                                <DataTableFilters
+                                    filters={filters}
+                                    activeCount={activeFilters}
+                                    summary={
+                                        paginator.total > 0
+                                            ? t('common.table.showing', {
+                                                  from: paginator.from ?? 0,
+                                                  to: paginator.to ?? 0,
+                                                  total: paginator.total,
+                                              })
+                                            : t('common.table.no_results')
+                                    }
+                                />
+                            )}
                             {actions}
                             {renderTile && (
                                 <div
                                     role="group"
                                     aria-label={t('common.table.view')}
-                                    className="border-input flex overflow-hidden rounded-md border"
+                                    className="border-input flex overflow-hidden rounded-md border max-sm:ml-auto"
                                 >
                                     {(
                                         [
@@ -550,8 +703,10 @@ export default function DataTable<T>({
                                     ))}
                                 </div>
                             )}
-                            {!tiled && (
+                            {/* A card shows what it shows; the menu is for the table. */}
+                            {!tiled && cardMode !== true && (
                                 <ColumnVisibilityMenu
+                                    className="max-md:hidden"
                                     columns={columns}
                                     hidden={hidden}
                                     onToggle={(key) =>

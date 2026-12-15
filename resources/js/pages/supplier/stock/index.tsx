@@ -70,7 +70,7 @@ export default function SupplierStock({ offers }: { offers: Offer[] }) {
                             {...store.form(offer.id)}
                             resetOnSuccess
                             options={{ preserveScroll: true }}
-                            className="mt-4 grid gap-4 sm:grid-cols-3"
+                            className="mt-4 grid grid-cols-1 gap-4 sm:grid-cols-3"
                         >
                             {({ processing, errors }) => (
                                 <>

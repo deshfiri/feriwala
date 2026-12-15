@@ -221,6 +221,15 @@ export default function AdminSupplierPayablesIndex({
                               )
                             : undefined
                     }
+                    activeFilters={
+                        [
+                            'status',
+                            'supplier',
+                            'order',
+                            'date_from',
+                            'date_to',
+                        ].filter((key) => getFilter(key) !== undefined).length
+                    }
                     filters={
                         <div className="flex flex-wrap items-center gap-2">
                             <Select

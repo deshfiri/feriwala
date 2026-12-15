@@ -17,6 +17,14 @@ import { cn } from '@/lib/utils';
  * `back` is the way out to the list a detail screen was opened from. It sits
  * above the title rather than among the actions, where it would compete with
  * the one action the page actually exists for.
+ *
+ * On a phone the actions are one row of their own under the title (mobile
+ * redesign, 2026-12-15): the buttons share its width evenly, a single action
+ * spanning it, and when more are given than fit, the row scrolls sideways
+ * rather than breaking into a ragged stack. That sharing is set in `app.css`
+ * against `data-slot="page-header-actions"`, since the buttons are the page's
+ * own. Pass the buttons themselves (a fragment), not a wrapper of your own.
+ * From `sm` the actions sit at the end of the title row, as before.
  */
 export default function PageHeader({
     title,
@@ -52,7 +60,7 @@ export default function PageHeader({
                 )}
 
                 <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5">
-                    <h1 className="text-xl font-semibold tracking-tight text-balance sm:text-2xl">
+                    <h1 className="text-xl font-semibold tracking-tight text-balance break-words sm:text-2xl">
                         {title}
                     </h1>
                     {meta}
@@ -66,7 +74,19 @@ export default function PageHeader({
             </div>
 
             {actions && (
-                <div className="flex flex-wrap items-center gap-2 sm:shrink-0 sm:justify-end">
+                <div
+                    data-slot="page-header-actions"
+                    className={cn(
+                        'flex items-center gap-2',
+                        /*
+                         * A phone's row scrolls sideways when it has to, with
+                         * no scrollbar drawn and room round the buttons for
+                         * their focus rings.
+                         */
+                        '-m-1 scrollbar-none overflow-x-auto p-1',
+                        'sm:m-0 sm:shrink-0 sm:flex-wrap sm:justify-end sm:overflow-visible sm:p-0',
+                    )}
+                >
                     {actions}
                 </div>
             )}

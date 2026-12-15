@@ -28,14 +28,14 @@ export default function PasskeyItem({ passkey, onDelete }: Props) {
     };
 
     return (
-        <div className="flex items-center justify-between border-b p-4 last:border-b-0">
-            <div className="flex items-center gap-4">
+        <div className="flex items-center justify-between gap-3 border-b p-4 last:border-b-0 sm:gap-0">
+            <div className="flex min-w-0 items-center gap-3 sm:gap-4">
                 <div className="bg-muted flex h-10 w-10 shrink-0 items-center justify-center rounded-xl">
                     <KeyRound className="text-muted-foreground h-5 w-5" />
                 </div>
-                <div className="space-y-1">
-                    <div className="flex items-center gap-2.5">
-                        <p className="font-medium tracking-tight">
+                <div className="min-w-0 space-y-1">
+                    <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1">
+                        <p className="font-medium tracking-tight break-words">
                             {passkey.name}
                         </p>
                         {passkey.authenticator && (

@@ -16,7 +16,7 @@ import DataTable from '@/components/data-table/data-table';
 import PageContainer from '@/components/page-container';
 import PageHeader from '@/components/page-header';
 import EmptyState from '@/components/states/empty-state';
-import StatCard from '@/components/stat-card';
+import StatCard, { StatCardGrid } from '@/components/stat-card';
 import type { StatCardTone } from '@/components/stat-card';
 import StatusPill from '@/components/status-pill';
 import { Button } from '@/components/ui/button';
@@ -34,6 +34,14 @@ import type { AccountDirectoryRow, Column, Paginator } from '@/types';
 
 const ALL = 'all';
 const RELOAD_PROPS = ['accounts', 'summary'];
+/** The list's filters, counted for the phone's Filter button. */
+const FILTER_KEYS = [
+    'state',
+    'facility',
+    'kyc_reverification',
+    'package',
+    'wallet_restriction',
+];
 
 type Summary = {
     total: number;
@@ -146,6 +154,8 @@ export default function AdminAccountsIndex({
         {
             key: 'partner_number',
             header: t('accounts.columns.partner_number'),
+            // On a phone card the business heads it; the number is a line.
+            card: 'field',
             cell: (row) =>
                 row.partner_number === null ? (
                     '—'
@@ -153,6 +163,10 @@ export default function AdminAccountsIndex({
                     <CopyableText
                         value={row.partner_number}
                         label={t('accounts.columns.partner_number')}
+                        // Its bleed margin makes a phone card's line, or a
+                        // tablet's tight column, measure it 12px short and
+                        // cut the number; it is never long, so let it be whole.
+                        className="max-xl:max-w-none"
                     />
                 ),
         },
@@ -160,9 +174,11 @@ export default function AdminAccountsIndex({
             key: 'name',
             header: t('accounts.columns.business'),
             sortable: true,
+            card: 'title',
             cell: (row) => (
                 <div className="min-w-0">
-                    <div className="truncate font-medium">{row.name}</div>
+                    {/* Whole on a phone card, which it heads; one line in the table. */}
+                    <div className="font-medium md:truncate">{row.name}</div>
                     <div className="text-muted-foreground truncate text-xs">
                         {[row.owner, row.email].filter(Boolean).join(' · ')}
                     </div>
@@ -198,6 +214,7 @@ export default function AdminAccountsIndex({
             key: 'package',
             header: t('accounts.columns.package'),
             priority: 'secondary',
+            card: 'hidden',
             cell: (row) => (
                 <div className="min-w-0 text-xs">
                     <div className="truncate">{row.package ?? '—'}</div>
@@ -226,6 +243,7 @@ export default function AdminAccountsIndex({
             header: t('accounts.columns.activated'),
             sortable: true,
             priority: 'secondary',
+            card: 'hidden',
             cell: (row) => formatDate(row.activated_at),
         },
         {
@@ -286,7 +304,7 @@ export default function AdminAccountsIndex({
                 />
 
                 {/* The same cards, seven to a row, as the Supplier workspace. */}
-                <div className="grid grid-cols-2 gap-3 sm:grid-cols-4 xl:grid-cols-7">
+                <StatCardGrid className="gap-3 sm:grid-cols-4 xl:grid-cols-7">
                     {tiles.map((tile) => (
                         <button
                             key={tile.key}
@@ -309,7 +327,7 @@ export default function AdminAccountsIndex({
                             />
                         </button>
                     ))}
-                </div>
+                </StatCardGrid>
 
                 <DataTable
                     columns={columns}
@@ -318,6 +336,11 @@ export default function AdminAccountsIndex({
                     caption={t('accounts.title')}
                     searchPlaceholder={t('accounts.search_placeholder')}
                     onlyReload={RELOAD_PROPS}
+                    activeFilters={
+                        FILTER_KEYS.filter(
+                            (key) => getFilter(key) !== undefined,
+                        ).length
+                    }
                     filters={
                         <div className="flex flex-wrap items-center gap-2">
                             {filterSelect(

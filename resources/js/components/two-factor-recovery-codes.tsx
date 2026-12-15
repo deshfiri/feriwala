@@ -56,8 +56,8 @@ export default function TwoFactorRecoveryCodes({
     const RecoveryCodeIconComponent = codesAreVisible ? EyeOff : Eye;
 
     return (
-        <Card>
-            <CardHeader>
+        <Card className="max-sm:gap-4 max-sm:py-4">
+            <CardHeader className="max-sm:px-4">
                 <CardTitle className="flex gap-3">
                     <LockKeyhole className="size-4" aria-hidden="true" />
                     {t('security.two_factor.recovery_codes.title')}
@@ -66,11 +66,11 @@ export default function TwoFactorRecoveryCodes({
                     {t('security.two_factor.recovery_codes.description')}
                 </CardDescription>
             </CardHeader>
-            <CardContent>
+            <CardContent className="max-sm:px-4">
                 <div className="flex flex-col gap-3 select-none sm:flex-row sm:items-center sm:justify-between">
                     <Button
                         onClick={toggleCodesVisibility}
-                        className="w-fit"
+                        className="w-full sm:w-fit"
                         aria-expanded={codesAreVisible}
                         aria-controls="recovery-codes-section"
                     >
@@ -94,6 +94,7 @@ export default function TwoFactorRecoveryCodes({
                                     variant="secondary"
                                     type="submit"
                                     disabled={processing}
+                                    className="w-full sm:w-auto"
                                     aria-describedby="regenerate-warning"
                                     confirm={{
                                         confirmLabel: t(

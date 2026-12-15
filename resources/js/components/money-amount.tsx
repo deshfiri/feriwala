@@ -26,7 +26,9 @@ export default function MoneyAmount({
     const sizeClasses = {
         small: 'text-xs',
         default: 'text-sm',
-        large: 'text-2xl font-semibold tracking-tight',
+        // Two sizes down on a phone, so a seven-figure balance in tabular
+        // digits fits a card that shares the row with another.
+        large: 'text-2xl font-semibold tracking-tight max-sm:text-lg',
     }[size];
 
     const directionClasses = {

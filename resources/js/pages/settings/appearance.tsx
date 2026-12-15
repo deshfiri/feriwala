@@ -18,7 +18,9 @@ export default function Appearance() {
                 description={t('common.appearance.description')}
             >
                 <div className="space-y-2">
-                    <AppearanceTabs />
+                    {/* A phone's segmented control spans the card, its three
+                        options sharing it evenly. */}
+                    <AppearanceTabs className="max-sm:flex max-sm:w-full max-sm:*:flex-1 max-sm:*:justify-center max-sm:*:py-2" />
 
                     <p className="text-muted-foreground text-xs">
                         {t('common.appearance.system_hint')}

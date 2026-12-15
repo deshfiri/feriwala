@@ -15,6 +15,9 @@ import { cn } from '@/lib/utils';
  * announces its own messages and the icon changing is not something it can see
  * (§33.9). A screen reader hears the value followed by what pressing it does
  * ("BJ… Copy Partner ID").
+ *
+ * On a phone the value keeps its small size, but the area a finger can press
+ * reaches 40px tall, above and below it (mobile redesign, 2026-12-15).
  */
 export default function CopyableText({
     value,
@@ -52,7 +55,8 @@ export default function CopyableText({
             onClick={() => void onClick()}
             title={t('common.clipboard.copy', { label })}
             className={cn(
-                'text-foreground hover:bg-accent focus-visible:ring-ring -mx-1.5 inline-flex max-w-full cursor-pointer items-center gap-1.5 rounded-md px-1.5 py-0.5 font-mono text-xs tabular-nums transition focus-visible:ring-2 focus-visible:outline-none',
+                'text-foreground hover:bg-accent focus-visible:ring-ring relative -mx-1.5 inline-flex max-w-full cursor-pointer items-center gap-1.5 rounded-md px-1.5 py-0.5 font-mono text-xs tabular-nums transition focus-visible:ring-2 focus-visible:outline-none',
+                'max-sm:after:absolute max-sm:after:inset-x-0 max-sm:after:-inset-y-2.5',
                 className,
             )}
         >

@@ -197,6 +197,7 @@ export default function AdminSuppliersIndex({
     const columns: Column<Row>[] = [
         {
             key: 'business',
+            card: 'title',
             header: t('supplier.admin.suppliers.columns.business'),
             cell: (row) => (
                 <div className="min-w-0">
@@ -212,6 +213,7 @@ export default function AdminSuppliersIndex({
         },
         {
             key: 'contact',
+            card: 'field',
             header: t('supplier.admin.suppliers.columns.contact'),
             priority: 'secondary',
             cell: (row) => (
@@ -230,12 +232,14 @@ export default function AdminSuppliersIndex({
         },
         {
             key: 'kyc',
+            card: 'field',
             header: t('supplier.dashboard_admin.kyc'),
             priority: 'secondary',
             cell: (row) => row.kyc_status_label ?? '—',
         },
         {
             key: 'created_at',
+            card: 'field',
             header: t('supplier.dashboard_admin.registered'),
             sortable: true,
             cell: (row) =>
@@ -245,6 +249,7 @@ export default function AdminSuppliersIndex({
         },
         {
             key: 'status',
+            card: 'badge',
             header: t('supplier.admin.suppliers.columns.status'),
             cell: (row) => (
                 <StatusPill tone={row.status_tone} label={row.status_label} />
@@ -252,6 +257,7 @@ export default function AdminSuppliersIndex({
         },
         {
             key: 'actions',
+            card: 'actions',
             header: '',
             alwaysVisible: true,
             align: 'end',
@@ -285,7 +291,7 @@ export default function AdminSuppliersIndex({
                 />
 
                 {stats && (
-                    <div className="mb-6 grid grid-cols-2 gap-3 sm:grid-cols-4 xl:grid-cols-7">
+                    <div className="grid grid-cols-2 gap-3 sm:mb-6 sm:grid-cols-4 xl:grid-cols-7 max-sm:[&>button:first-child:nth-last-child(odd)]:col-span-2">
                         {cards.map((card) => (
                             <button
                                 key={card.key}
@@ -311,7 +317,7 @@ export default function AdminSuppliersIndex({
                 )}
 
                 {(drafts.length > 0 || showingDrafts) && (
-                    <div className="mb-4 flex gap-2" role="tablist">
+                    <div className="flex gap-2 sm:mb-4" role="tablist">
                         <Button
                             role="tab"
                             aria-selected={!showingDrafts}
@@ -347,6 +353,18 @@ export default function AdminSuppliersIndex({
                             'supplier.admin.suppliers.search_placeholder',
                         )}
                         onlyReload={RELOAD_PROPS}
+                        activeFilters={
+                            [
+                                'status',
+                                'kyc',
+                                'mobile_verified',
+                                'email_verified',
+                                'business_type',
+                                'created_from',
+                                'created_to',
+                            ].filter((key) => getFilter(key) !== undefined)
+                                .length
+                        }
                         filters={
                             <div className="flex flex-wrap items-center gap-2">
                                 <Select

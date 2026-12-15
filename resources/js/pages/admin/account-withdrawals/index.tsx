@@ -112,6 +112,11 @@ export default function AdminAccountWithdrawalsIndex({
                     rowKey={(row) => row.id}
                     caption={t('withdrawal.admin.title')}
                     onlyReload={RELOAD_PROPS}
+                    activeFilters={
+                        ['status', 'account', 'date_from', 'date_to'].filter(
+                            (key) => getFilter(key) !== undefined,
+                        ).length
+                    }
                     filters={
                         <div className="flex flex-wrap items-center gap-2">
                             <Select

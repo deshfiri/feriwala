@@ -99,7 +99,7 @@ export default function MarketingTracking({
                     }
                 />
 
-                <dl className="grid gap-3 sm:grid-cols-4">
+                <dl className="grid grid-cols-1 gap-3 sm:grid-cols-4">
                     <div className="bg-card rounded-xl border p-4">
                         <dt className="text-muted-foreground text-xs">
                             {t('tracking.monitor.pending_queue')}
@@ -116,15 +116,26 @@ export default function MarketingTracking({
                             <dt className="text-muted-foreground text-xs capitalize">
                                 {platform}
                             </dt>
-                            <dd className="text-sm">
-                                {t('tracking.labels.sent')}:{' '}
-                                {count(platform, 'sent')} ·{' '}
-                                {t('tracking.labels.failed')}:{' '}
-                                {count(platform, 'failed')} ·{' '}
-                                {t('tracking.labels.pending')}:{' '}
-                                {count(platform, 'pending')} ·{' '}
-                                {t('tracking.labels.duplicates')}:{' '}
-                                {duplicates(platform)}
+                            <dd className="text-sm max-sm:mt-2 max-sm:grid max-sm:grid-cols-2 max-sm:gap-x-3 max-sm:gap-y-1">
+                                <span>
+                                    {t('tracking.labels.sent')}:{' '}
+                                    {count(platform, 'sent')}
+                                    <span className="max-sm:hidden"> · </span>
+                                </span>
+                                <span>
+                                    {t('tracking.labels.failed')}:{' '}
+                                    {count(platform, 'failed')}
+                                    <span className="max-sm:hidden"> · </span>
+                                </span>
+                                <span>
+                                    {t('tracking.labels.pending')}:{' '}
+                                    {count(platform, 'pending')}
+                                    <span className="max-sm:hidden"> · </span>
+                                </span>
+                                <span>
+                                    {t('tracking.labels.duplicates')}:{' '}
+                                    {duplicates(platform)}
+                                </span>
                             </dd>
                         </div>
                     ))}

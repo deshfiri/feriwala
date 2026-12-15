@@ -1,5 +1,5 @@
 import { Head, Link, router } from '@inertiajs/react';
-import { Film, Pencil, Plus } from 'lucide-react';
+import { ChartColumn, Film, FolderTree, Pencil, Plus } from 'lucide-react';
 import LearningVideoController from '@/actions/App/Http/Controllers/Admin/LearningVideoController';
 import DataTable from '@/components/data-table/data-table';
 import NativeSelect from '@/components/forms/native-select';
@@ -266,15 +266,45 @@ export default function LearningVideos({
                     title={t('learning.admin.videos.title')}
                     description={t('learning.admin.videos.description')}
                     actions={
-                        <div className="flex flex-wrap gap-2">
-                            <Button variant="outline" asChild>
+                        <>
+                            {/*
+                             * Three buttons do not fit a phone's row: there the
+                             * two ways out are icons (their names stay for
+                             * screen readers) and the one action keeps its words.
+                             * From `sm` they are the text buttons they always
+                             * were; `w-auto!` because app.css holds an icon
+                             * button's width outside the layers.
+                             */}
+                            <Button
+                                variant="outline"
+                                size="icon"
+                                asChild
+                                className="sm:w-auto! sm:px-4 sm:py-2"
+                            >
                                 <Link href={categoriesIndex()}>
-                                    {t('nav.learning_categories')}
+                                    <FolderTree
+                                        aria-hidden="true"
+                                        className="sm:hidden"
+                                    />
+                                    <span className="max-sm:sr-only">
+                                        {t('nav.learning_categories')}
+                                    </span>
                                 </Link>
                             </Button>
-                            <Button variant="outline" asChild>
+                            <Button
+                                variant="outline"
+                                size="icon"
+                                asChild
+                                className="sm:w-auto! sm:px-4 sm:py-2"
+                            >
                                 <Link href={analytics()}>
-                                    {t('nav.learning_analytics')}
+                                    <ChartColumn
+                                        aria-hidden="true"
+                                        className="sm:hidden"
+                                    />
+                                    <span className="max-sm:sr-only">
+                                        {t('nav.learning_analytics')}
+                                    </span>
                                 </Link>
                             </Button>
                             {can.create && (
@@ -285,7 +315,7 @@ export default function LearningVideos({
                                     </Link>
                                 </Button>
                             )}
-                        </div>
+                        </>
                     }
                 />
 
@@ -296,6 +326,10 @@ export default function LearningVideos({
                     caption={t('learning.admin.videos.title')}
                     searchPlaceholder={t('learning.admin.videos.search')}
                     onlyReload={['videos', 'filters']}
+                    activeFilters={
+                        [filters.status, filters.category].filter(Boolean)
+                            .length
+                    }
                     filters={
                         <div className="flex flex-wrap gap-2">
                             <NativeSelect
@@ -356,7 +390,7 @@ export default function LearningVideos({
                         <div className="space-y-2">
                             <div className="flex items-start justify-between gap-2">
                                 <div className="min-w-0">
-                                    <p className="truncate text-sm font-medium">
+                                    <p className="line-clamp-2 text-sm font-medium break-words">
                                         {row.title}
                                     </p>
                                     <p className="text-muted-foreground text-xs">

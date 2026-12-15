@@ -83,13 +83,16 @@ export function DocumentDateRange({
     return (
         <>
             {(['from', 'to'] as const).map((key) => (
-                <label key={key} className="flex items-center gap-1 text-sm">
+                <label
+                    key={key}
+                    className="grid gap-1.5 text-sm md:flex md:items-center md:gap-1"
+                >
                     <span className="text-muted-foreground">
                         {t(`package.documents.${key}`)}
                     </span>
                     <Input
                         type="date"
-                        className="h-9 w-40"
+                        className="h-9 w-full md:w-40"
                         value={filters[key] ?? ''}
                         onChange={(event) =>
                             setFilter(key, event.target.value || undefined)
