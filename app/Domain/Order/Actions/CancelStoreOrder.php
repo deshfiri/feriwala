@@ -3,17 +3,12 @@
 namespace App\Domain\Order\Actions;
 
 use App\Domain\Billing\Enums\PaymentStatus;
-use App\Domain\Inventory\Enums\StockReservationStatus;
-use App\Domain\Inventory\Exceptions\InventoryRefused;
-use App\Domain\Inventory\Models\StockReservation;
-use App\Domain\Inventory\StockReservations;
 use App\Domain\Order\Enums\OrderSource;
 use App\Domain\Order\Enums\OrderStatus;
 use App\Domain\Order\Enums\OrderStatusChangeSource;
 use App\Domain\Order\Enums\StorefrontCancellationReason;
 use App\Domain\Order\Exceptions\StoreOrderRefused;
 use App\Domain\Order\Models\Order;
-use App\Domain\Order\Models\OrderHoldReservation;
 use App\Domain\Risk\Enums\RiskHoldState;
 use App\Domain\Risk\OrderHolds;
 use App\Models\User;
@@ -30,8 +25,11 @@ use Illuminate\Database\DatabaseManager;
  *   follows the return, failed-delivery and return-to-origin flows, and its stock
  *   comes back only through an accepted return.
  * - **A reason, always**, with who and when on the order's history.
- * - **Stock is released once**, from the reservation the order still holds. It is
- *   a stock movement, not a refund.
+ * - **Stock goes back once** ({@see GiveBackOrderStock}): what is still reserved
+ *   is released, and Banij's own units a confirmed order had moved into
+ *   processing return to sale. It is a stock movement, not a refund.
+ * - **An order on hold** — held by staff, or because its stock could not be
+ *   committed — is cancelled by staff like any other before dispatch.
  * - **Money is its own lifecycle.** An unpaid payment attempt is closed; one that
  *   has already settled sends the order to Refund pending, where the existing
  *   refund process takes over — this never refunds anything itself.
@@ -63,7 +61,7 @@ class CancelStoreOrder
     public const STOREFRONT_REASON = 'Cancelled by the customer on the storefront.';
 
     public function __construct(
-        protected StockReservations $reservations,
+        protected GiveBackOrderStock $stock,
         protected DatabaseManager $database,
         protected SettleStorefrontProfit $storefrontProfit,
         protected OrderHolds $holds,
@@ -105,11 +103,15 @@ class CancelStoreOrder
 
             $pending = in_array($locked->status, self::PENDING, true);
 
-            // Waiting for fraud protection's review: not worked on yet (D47). An
-            // order held over money or stock is not cancelled here.
+            // Waiting for fraud protection's review: not worked on yet (D47).
             $held = $this->holds->isHeld($locked);
+            $onHold = ! $held && $locked->status === OrderStatus::OnHold;
 
-            if (! $pending && ! $held && ! in_array($locked->status, self::BEFORE_DISPATCH, true)) {
+            // Any other hold is staff's to end, by letting it go on or by
+            // cancelling it (found 2026-12-16: it could only be let go on).
+            if ($onHold) {
+                $this->assertHoldMayBeCancelled($locked, $source);
+            } elseif (! $pending && ! $held && ! in_array($locked->status, self::BEFORE_DISPATCH, true)) {
                 throw StoreOrderRefused::cannotCancelNow();
             }
 
@@ -120,7 +122,7 @@ class CancelStoreOrder
             $payment = $locked->payment()->lockForUpdate()->first();
             $paid = $payment !== null && $payment->status->isSettled();
 
-            $this->releaseStock($locked, $reason);
+            $this->stock->handle($locked, $actor, $reason);
 
             if ($payment !== null && ! $paid && $payment->canTransitionTo(PaymentStatus::Cancelled)) {
                 $payment->transitionTo(PaymentStatus::Cancelled);
@@ -151,6 +153,30 @@ class CancelStoreOrder
     }
 
     /**
+     * A held order is cancelled by staff only, and never one whose customer paid
+     * the Partner's own gateway: Banij cannot give that money back, so it waits
+     * for the Partner's refund (D36, "At the deadline").
+     *
+     * @throws StoreOrderRefused
+     */
+    protected function assertHoldMayBeCancelled(Order $order, OrderStatusChangeSource $source): void
+    {
+        if ($source !== OrderStatusChangeSource::Staff) {
+            throw StoreOrderRefused::cannotCancelNow();
+        }
+
+        if (self::heldOverPartnerPayment($order)) {
+            throw new StoreOrderRefused(__('store_orders.refused.held_partner_payment'));
+        }
+    }
+
+    /** On hold with the customer's money already at the Partner's own gateway (D36). */
+    public static function heldOverPartnerPayment(Order $order): bool
+    {
+        return $order->payment?->isPartnerOwned() === true && $order->payment->status->isSettled();
+    }
+
+    /**
      * Whether a Partner may cancel an order standing at `$status` themselves:
      * while it is pending or confirmed.
      */
@@ -173,43 +199,5 @@ class CancelStoreOrder
         $reason = $why === null ? self::STOREFRONT_REASON : self::STOREFRONT_REASON.' '.$why->sentence();
 
         return $this->handle($order, null, $reason, false, OrderStatusChangeSource::Storefront);
-    }
-
-    /**
-     * Give back what each line still holds — once. A reservation that has
-     * already ended (released, expired or committed) is left exactly as it is.
-     */
-    protected function releaseStock(Order $order, string $reason): void
-    {
-        foreach ($order->items()->with('stockReservation')->get() as $item) {
-            $reservation = $item->stockReservation;
-
-            if ($reservation === null || $reservation->status !== StockReservationStatus::Active) {
-                continue;
-            }
-
-            try {
-                $this->reservations->release($reservation, $order->reference.': '.$reason);
-            } catch (InventoryRefused) {
-                // Ended another way under its own lock since it was read.
-            }
-        }
-
-        // Stock set aside again for a Partner-gateway order after its first reservation
-        // lapsed is held by a reservation the line does not point at (D36).
-        $replacements = StockReservation::query()
-            ->whereIn('id', OrderHoldReservation::query()
-                ->whereIn('order_item_id', $order->items()->select('id'))
-                ->select('stock_reservation_id'))
-            ->where('status', StockReservationStatus::Active->value)
-            ->get();
-
-        foreach ($replacements as $reservation) {
-            try {
-                $this->reservations->release($reservation, $order->reference.': '.$reason);
-            } catch (InventoryRefused) {
-                // Ended another way under its own lock since it was read.
-            }
-        }
     }
 }

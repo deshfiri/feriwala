@@ -478,9 +478,12 @@ export default function AdminOrder({
                                 orderReference={order.reference}
                                 shipments={order.shipments}
                                 courierProviders={order.courier_providers}
+                                // A wholesale parcel may still be sent another
+                                // way, until a courier has been booked for it.
                                 connected={
-                                    (store_order ?? order_steps)?.courier !=
-                                    null
+                                    store_order
+                                        ? store_order.courier != null
+                                        : order_steps?.courier?.shipment != null
                                 }
                                 prepaid={order.payment?.gateway != null}
                             />

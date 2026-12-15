@@ -4,7 +4,7 @@ namespace App\Domain\Order\Actions;
 
 use App\Domain\Audit\Actions\RecordAuditLog;
 use App\Domain\Audit\Data\AuditEntry;
-use App\Domain\Order\Enums\OrderStatus;
+use App\Domain\Order\Enums\OrderSource;
 use App\Domain\Order\Enums\UnpaidOrderCancellation;
 use App\Domain\Order\Exceptions\OrderRefused;
 use App\Domain\Order\Models\Order;
@@ -24,7 +24,9 @@ use InvalidArgumentException;
  * goes through, so the payment, the stock and the timeline end the same way; the
  * reason is kept on the timeline for staff and written to the audit log.
  *
- * Never an order whose money has arrived: that needs a refund, not a cancellation.
+ * An order on hold is cancelled the same way when nobody paid for it. Never one
+ * whose money has arrived: that needs a refund, not only a cancellation
+ * ({@see CancelPaidWholesaleOrder::handleByStaff()}).
  */
 class CancelUnpaidOrderByStaff
 {
@@ -51,6 +53,14 @@ class CancelUnpaidOrderByStaff
             throw new InvalidArgumentException('A reason of at least '.self::MINIMUM_REASON.' characters is required.');
         }
 
+        // Nothing to close and nothing to give back through a payment: never
+        // answered as if it had been cancelled (found 2026-12-16).
+        if ($order->payment_id === null) {
+            throw new OrderRefused(__($order->source === OrderSource::Exchange ? 'orders.refused.exchange_from_case' : 'orders.refused.no_payment_record'), 'order');
+        }
+
+        $before = $order->status;
+
         $this->cancel->handle($order, UnpaidOrderCancellation::ByStaff, $actor, $reason);
 
         $this->audit->handle(new AuditEntry(
@@ -58,7 +68,7 @@ class CancelUnpaidOrderByStaff
             actorId: $actor->id,
             auditableType: Order::class,
             auditableId: $order->id,
-            before: ['reference' => $order->reference, 'status' => OrderStatus::PaymentPending->value],
+            before: ['reference' => $order->reference, 'status' => $before->value],
             after: ['reference' => $order->reference, 'status' => $order->status->value],
             reason: $reason,
             accountId: $order->business_account_id,
