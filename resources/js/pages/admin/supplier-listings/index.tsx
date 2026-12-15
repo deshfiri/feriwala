@@ -164,20 +164,25 @@ export default function AdminSupplierListingsIndex({
                                     ))}
                                 </SelectContent>
                             </Select>
-                            <Input
-                                type="date"
-                                className="h-8 w-40"
-                                aria-label={t(
-                                    'supplier.admin.suppliers.submitted_from',
-                                )}
-                                value={getFilter('submitted_from') ?? ''}
-                                onChange={(event) =>
-                                    setFilter(
-                                        'submitted_from',
-                                        event.target.value || undefined,
-                                    )
-                                }
-                            />
+                            <label className="grid gap-1.5 text-sm md:flex md:items-center md:gap-1">
+                                <span className="text-muted-foreground">
+                                    {t('cases.filters.from')}
+                                </span>
+                                <Input
+                                    type="date"
+                                    className="h-8 w-full md:w-40"
+                                    aria-label={t(
+                                        'supplier.admin.suppliers.submitted_from',
+                                    )}
+                                    value={getFilter('submitted_from') ?? ''}
+                                    onChange={(event) =>
+                                        setFilter(
+                                            'submitted_from',
+                                            event.target.value || undefined,
+                                        )
+                                    }
+                                />
+                            </label>
                         </div>
                     }
                     emptyState={

@@ -231,7 +231,7 @@ export default function AdminCases({
             ref={tabsRef}
             role="tablist"
             aria-label={t('cases.tabs.label')}
-            className="-mx-4 flex snap-x scroll-px-4 gap-1 overflow-x-auto border-b px-4 max-lg:scrollbar-none sm:mx-0 sm:scroll-px-0 sm:px-0"
+            className="max-sm:edge-fade-x -mx-4 flex snap-x scroll-px-4 gap-1 overflow-x-auto border-b px-4 max-lg:scrollbar-none sm:mx-0 sm:scroll-px-0 sm:px-0"
         >
             {visibleTabs.map((tab) => {
                 const selected = (activeType ?? 'all') === tab.key;

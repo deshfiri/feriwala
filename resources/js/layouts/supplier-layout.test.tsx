@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 
-import { render, screen, within } from '@testing-library/react';
+import { fireEvent, render, screen, within } from '@testing-library/react';
 import type { ReactNode } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { TooltipProvider } from '@/components/ui/tooltip';
@@ -17,6 +17,7 @@ window.matchMedia = vi.fn().mockReturnValue({
 
 const english = {
     common: { nav: { skip: 'Skip to content' } },
+    nav: { notifications: { unread: ':count unread' } },
     supplier: {
         portal_name: 'Supplier portal',
         nav_groups: {
@@ -158,12 +159,12 @@ afterEach(() => {
 });
 
 /**
- * The Supplier portal shell (D25): its own sidebar and navigation, built on
- * the same shared `Sidebar`/`NavMain` primitives the Admin/Client ERP uses,
- * but reading from the Supplier's own guard session, not
- * `useNavigation()`'s permission-scoped registry. Hiding a link is only a
- * convenience — the server refuses the routes regardless — but the shell
- * must not offer doors that open onto a refusal.
+ * The Supplier portal shell (D25): its own navigation, drawn in the same
+ * frame the Admin/Client ERP uses (`AppFrame`: top bar, rail, page), but
+ * reading from the Supplier's own guard session, not `useNavigation()`'s
+ * permission-scoped registry. Hiding a link is only a convenience — the
+ * server refuses the routes regardless — but the shell must not offer doors
+ * that open onto a refusal.
  */
 describe('the supplier portal navigation', () => {
     it('gives an applicant the application and account pages and no operational door', () => {
@@ -221,8 +222,16 @@ describe('the supplier portal navigation', () => {
 
         renderLayout();
 
-        expect(screen.getByText('Zulu Traders Ltd')).toBeInTheDocument();
-        expect(screen.getByText('SUP-260921-ABCD')).toBeInTheDocument();
+        /*
+         * The business is named at the head of the rail; the top bar's
+         * account button carries the name too, so look in the rail.
+         */
+        const rail = within(
+            document.querySelector('[data-slot="sidebar"]') as HTMLElement,
+        );
+
+        expect(rail.getByText('Zulu Traders Ltd')).toBeInTheDocument();
+        expect(rail.getByText('SUP-260921-ABCD')).toBeInTheDocument();
         expect(
             within(
                 screen.getByRole('link', { name: /Notifications/ }),
@@ -284,6 +293,57 @@ describe('the supplier portal navigation', () => {
                 screen.getByRole('button', { name: 'Zulu Traders Ltd' }),
             ).getByText('ZL'),
         ).toBeInTheDocument();
+    });
+
+    /*
+     * The same bell as Banij's own bar, with the vendor's own count; vendor
+     * pages carry no notification list, so it opens the notifications page.
+     */
+    it('puts a bell in the top bar that counts the unread and opens the notifications page', () => {
+        page.props.supplierAccount = account({ unread_notifications: 3 });
+
+        renderLayout();
+
+        const bell = screen.getByRole('link', { name: '3 unread' });
+
+        expect(bell).toHaveAttribute('href', '/vendor/notifications');
+        expect(within(bell).getByText('3')).toBeInTheDocument();
+    });
+
+    /*
+     * Search pages looks through the portal's own list — never Banij's —
+     * under the rail's own section names, and offers no section the vendor
+     * cannot open yet.
+     */
+    it("searches only the vendor's own pages, under the rail's sections", async () => {
+        page.props.supplierAccount = account();
+
+        renderLayout();
+
+        fireEvent.keyDown(document, { key: 'k', ctrlKey: true });
+
+        const results = await screen.findByRole('listbox');
+
+        expect(
+            within(results)
+                .getAllByRole('group')
+                .map((group) =>
+                    group.getAttribute('aria-labelledby')
+                        ? document.getElementById(
+                              group.getAttribute('aria-labelledby') as string,
+                          )?.textContent
+                        : null,
+                ),
+        ).toEqual(['Overview', 'Account']);
+        expect(
+            within(results).getByRole('option', { name: 'Application & KYC' }),
+        ).toBeInTheDocument();
+
+        for (const name of OPERATIONAL_ONLY) {
+            expect(
+                within(results).queryByRole('option', { name }),
+            ).not.toBeInTheDocument();
+        }
     });
 
     /*

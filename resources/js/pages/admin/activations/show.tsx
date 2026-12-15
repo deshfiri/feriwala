@@ -1,5 +1,5 @@
-import { Form, Head, Link } from '@inertiajs/react';
-import { ArrowLeft, Check, X } from 'lucide-react';
+import { Form, Head } from '@inertiajs/react';
+import { Check, X } from 'lucide-react';
 import { useState, type ReactNode } from 'react';
 import CountryText from '@/components/country-text';
 import PhoneText from '@/components/phone-text';
@@ -11,7 +11,6 @@ import PageContainer from '@/components/page-container';
 import PageHeader from '@/components/page-header';
 import SectionCard from '@/components/section-card';
 import StatusPill from '@/components/status-pill';
-import { Button } from '@/components/ui/button';
 import { Spinner } from '@/components/ui/spinner';
 import { useTranslation } from '@/hooks/use-translation';
 import {
@@ -91,24 +90,17 @@ export default function AdminActivationsShow({
 
             <PageContainer>
                 <PageHeader
+                    back={{
+                        href: index(),
+                        label: t('activation.detail.back_to_queue'),
+                    }}
                     title={t('activation.detail.title')}
                     description={account.name}
-                    actions={
-                        <>
-                            <StatusPill
-                                tone={account.status_tone}
-                                label={account.status_label}
-                            />
-                            <Button variant="outline" size="sm" asChild>
-                                <Link href={index()}>
-                                    <ArrowLeft
-                                        className="size-4"
-                                        aria-hidden="true"
-                                    />
-                                    {t('activation.detail.back_to_queue')}
-                                </Link>
-                            </Button>
-                        </>
+                    meta={
+                        <StatusPill
+                            tone={account.status_tone}
+                            label={account.status_label}
+                        />
                     }
                 />
 
@@ -143,7 +135,7 @@ export default function AdminActivationsShow({
                                                 account.registered_at,
                                             ),
                                         ],
-                                    ] satisfies [string, ReactNode][]
+                                    ] as [string, ReactNode][]
                                 ).map(([label, value]) => (
                                     <div key={label}>
                                         <dt className="text-muted-foreground text-xs">

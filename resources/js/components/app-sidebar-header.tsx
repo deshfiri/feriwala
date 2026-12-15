@@ -1,5 +1,5 @@
-import { Link, usePage } from '@inertiajs/react';
-import { ChevronDown } from 'lucide-react';
+import { Link, usePage, type InertiaLinkProps } from '@inertiajs/react';
+import type { ReactNode } from 'react';
 import AppLogoIcon from '@/components/app-logo-icon';
 import AppearanceMenu from '@/components/appearance-menu';
 import { Breadcrumbs } from '@/components/breadcrumbs';
@@ -7,42 +7,75 @@ import GlobalSearch from '@/components/global-search';
 import {
     HeaderBar,
     HeaderDivider,
-    headerControl,
     headerIconControl,
 } from '@/components/header/header-bar';
 import LanguageSwitcher from '@/components/language-switcher';
-import NotificationMenu from '@/components/notification-menu';
-import PartnerHeaderTools from '@/components/partner-header-tools';
-import {
-    DropdownMenu,
-    DropdownMenuContent,
-    DropdownMenuTrigger,
-} from '@/components/ui/dropdown-menu';
 import { SidebarTrigger, useSidebar } from '@/components/ui/sidebar';
-import { UserInfo } from '@/components/user-info';
-import { UserMenuContent } from '@/components/user-menu-content';
-import { cn } from '@/lib/utils';
-import { dashboard } from '@/routes';
-import type { BreadcrumbItem as BreadcrumbItemType } from '@/types';
+import { useCurrentUrl } from '@/hooks/use-current-url';
+import { titleCase } from '@/lib/title-case';
+import { cn, toUrl } from '@/lib/utils';
+import type {
+    BreadcrumbItem as BreadcrumbItemType,
+    NavGroup,
+    NavItem,
+} from '@/types';
 
 /**
- * The ERP command bar (§33.2; redesigned 2026-12-15 to the owner's reference).
+ * Where you are, for a page that names no trail of its own: the panel's own
+ * entry for it — the page itself, else the deepest section it sits under (a
+ * listing's own page is in Product Listings) — named as the rail names it.
+ * Nothing when the page is not one the panel lists.
+ */
+function crumbsFromNavigation(
+    groups: NavGroup[],
+    currentPath: string,
+): BreadcrumbItemType[] {
+    let closest: { item: NavItem; depth: number } | null = null;
+
+    for (const item of groups.flatMap((group) =>
+        group.items.flatMap((entry) => [entry, ...(entry.items ?? [])]),
+    )) {
+        const path = new URL(toUrl(item.href), 'http://localhost').pathname;
+
+        // The page itself, decided as the rail decides its current row.
+        if (item.isActive ?? path === currentPath) {
+            closest = { item, depth: Infinity };
+            break;
+        }
+
+        if (
+            currentPath.startsWith(`${path}/`) &&
+            path.length > (closest?.depth ?? 0)
+        ) {
+            closest = { item, depth: path.length };
+        }
+    }
+
+    return closest === null
+        ? []
+        : [{ title: titleCase(closest.item.title), href: closest.item.href }];
+}
+
+/**
+ * The command bar (§33.2; redesigned 2026-12-15 to the owner's reference), the
+ * same in every panel — Banij's admin and Partner panels and the vendor
+ * portal (2026-12-15: "make the UI same to same, header to the bottom").
  *
  * One white bar across the whole top of the screen, one frame with the rail;
  * the white page beside it is outlined with its top-left corner rounded
  * ({@see HeaderBar}). On the left, the logo, in a
  * space as wide as the rail beneath it (narrowing with the rail), then the rail
  * toggle and breadcrumbs saying where you are. Search in the middle. On the
- * right, the Partner's wallet balance and cart, language, appearance,
- * notifications and the account menu — every control the same height with the
- * same rounded corners, a hint naming each icon. It stays put while the page
- * scrolls: in a data-dense ERP the header is the one thing that must always be
- * within reach.
+ * right, the panel's own shortcuts (`tools`: the Partner's wallet balance and
+ * cart), language, appearance, notifications and the account menu — every
+ * control the same height with the same rounded corners, a hint naming each
+ * icon, one rhythm between them. It stays put while the page scrolls: in a
+ * data-dense ERP the header is the one thing that must always be within reach.
  *
  * Below `lg` there is no rail (the menu slides out over the page), so the bar
  * is an app's (mobile redesign, 2026-12-15): the menu first, the logo beside
  * it, a hairline along its foot and no frame around the page. A phone keeps
- * four round controls on the right — search, the Partner's cart,
+ * its few round controls on the right — search, the Partner's cart,
  * notifications and the account — the menu's mark and the account's picture
  * in line with the page's edges; language and appearance wait at the foot of
  * the menu, the wallet in it under Finance. From `sm` search is a field in the
@@ -50,12 +83,33 @@ import type { BreadcrumbItem as BreadcrumbItemType } from '@/types';
  */
 export function AppSidebarHeader({
     breadcrumbs = [],
+    home,
+    searchGroups,
+    tools,
+    notifications,
+    accountMenu,
 }: {
     breadcrumbs?: BreadcrumbItemType[];
+    /** Where the logo goes: the panel's dashboard. */
+    home: NonNullable<InertiaLinkProps['href']>;
+    /** The pages Search looks through: the panel's own. */
+    searchGroups: NavGroup[];
+    /** The panel's own shortcuts, first on the right. */
+    tools?: ReactNode;
+    notifications: ReactNode;
+    accountMenu: ReactNode;
 }) {
     const { name, branding } = usePage().props;
     const { state, isMobile } = useSidebar();
+    const { currentUrl } = useCurrentUrl();
     const collapsed = !isMobile && state === 'collapsed';
+
+    // The page's own trail when it gives one, else the panel's entry for it —
+    // so every panel's bar says where you are, the vendor portal's included.
+    const trail =
+        breadcrumbs.length > 0
+            ? breadcrumbs
+            : crumbsFromNavigation(searchGroups, currentUrl);
 
     return (
         /*
@@ -98,7 +152,7 @@ export function AppSidebarHeader({
                     )}
                 >
                     <Link
-                        href={dashboard()}
+                        href={home}
                         prefetch
                         className="focus-visible:ring-ring/50 relative flex h-10 items-center rounded-lg focus-visible:ring-2 focus-visible:outline-hidden lg:h-9"
                     >
@@ -131,88 +185,39 @@ export function AppSidebarHeader({
                         className={cn(headerIconControl, 'shrink-0')}
                     />
 
-                    {/* Where you are; it gives way to search on a smaller screen. */}
-                    <div className="hidden min-w-0 xl:block">
-                        <Breadcrumbs breadcrumbs={breadcrumbs} />
+                    {/*
+                     * Where you are; it gives way to search on a smaller
+                     * screen. It takes the room left beside the toggle, which
+                     * the trail measures itself against.
+                     */}
+                    <div className="@container hidden min-w-0 flex-1 xl:block">
+                        <Breadcrumbs breadcrumbs={trail} />
                     </div>
                 </div>
             </div>
 
             <div className="flex justify-end pr-1 sm:justify-center sm:px-2">
-                <GlobalSearch />
+                <GlobalSearch groups={searchGroups} />
             </div>
 
             {/*
              * The account's picture ends where the page does: 16px in on a
-             * phone, 24px from `sm`.
+             * phone, 24px from `sm`. One 4px step between every control, at
+             * every width; the rule before the account stands further off.
              */}
             <div className="flex min-w-0 items-center justify-end gap-1 pr-3 sm:pr-5 lg:pr-4">
-                <PartnerHeaderTools />
-
-                <div className="flex items-center gap-1 lg:gap-0.5">
-                    <LanguageSwitcher
-                        variant="header"
-                        className="hidden sm:inline-flex"
-                    />
-                    <AppearanceMenu className="hidden lg:inline-flex" />
-                    <NotificationMenu />
-                </div>
+                {tools}
+                <LanguageSwitcher
+                    variant="header"
+                    className="hidden sm:inline-flex"
+                />
+                <AppearanceMenu className="hidden lg:inline-flex" />
+                {notifications}
 
                 <HeaderDivider />
 
-                <HeaderUserMenu />
+                {accountMenu}
             </div>
         </HeaderBar>
-    );
-}
-
-/**
- * The account menu (§33.2).
- *
- * It lives here rather than in the sidebar footer so there is exactly one place
- * to find it, whether the rail is expanded, collapsed to icons, or closed
- * altogether on a phone. On a wide screen it carries the person's first name
- * beside their picture, so whose session this is reads at a glance; the full
- * name, account and email are in the menu. Below `lg` it is the picture alone
- * in a round 40px target, like the bar's other controls.
- */
-function HeaderUserMenu() {
-    const { auth } = usePage().props;
-    const firstName = auth.user.name.trim().split(/\s+/)[0] ?? auth.user.name;
-
-    return (
-        <DropdownMenu>
-            <DropdownMenuTrigger asChild>
-                <button
-                    type="button"
-                    className={cn(
-                        headerControl,
-                        'flex size-10 items-center justify-center gap-2 focus-visible:ring-2 focus-visible:outline-hidden lg:w-auto lg:justify-start lg:px-0.5 xl:pr-2.5',
-                        'focus-visible:ring-ring/50',
-                    )}
-                    aria-label={auth.user.name}
-                    data-test="header-user-menu"
-                >
-                    <UserInfo user={auth.user} showName={false} />
-                    <span className="text-foreground hidden max-w-32 truncate text-sm font-medium xl:block">
-                        {firstName}
-                    </span>
-                    <ChevronDown
-                        aria-hidden="true"
-                        className="hidden size-3.5 xl:block"
-                    />
-                </button>
-            </DropdownMenuTrigger>
-
-            <DropdownMenuContent
-                align="end"
-                sideOffset={8}
-                // Never closer than 8px to a phone's edge.
-                collisionPadding={8}
-                className="w-64 max-w-[calc(100vw-1rem)] rounded-xl p-1.5"
-            >
-                <UserMenuContent user={auth.user} />
-            </DropdownMenuContent>
-        </DropdownMenu>
     );
 }

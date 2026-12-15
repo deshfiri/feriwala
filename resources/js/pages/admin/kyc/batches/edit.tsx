@@ -1,7 +1,6 @@
 import { Head, Link, router } from '@inertiajs/react';
 import {
     ArrowDown,
-    ArrowLeft,
     ArrowUp,
     Copy,
     Eye,
@@ -288,9 +287,13 @@ export default function KycBatchBuilder({
 
             <PageContainer>
                 <PageHeader
+                    back={{
+                        href: index(),
+                        label: t('kyc.builder.back_to_list'),
+                    }}
                     title={batch.name}
                     description={t('kyc.builder.title_edit')}
-                    actions={
+                    meta={
                         <>
                             <StatusPill
                                 tone={batch.is_active ? 'success' : 'neutral'}
@@ -326,15 +329,6 @@ export default function KycBatchBuilder({
                                             })
                                 }
                             />
-                            <Button variant="outline" size="sm" asChild>
-                                <Link href={index()}>
-                                    <ArrowLeft
-                                        className="size-4"
-                                        aria-hidden="true"
-                                    />
-                                    {t('kyc.builder.back_to_list')}
-                                </Link>
-                            </Button>
                         </>
                     }
                 />

@@ -52,6 +52,22 @@ export default function WebsiteOrders({
 
     const when = (value: string) => new Date(value).toLocaleString(locale);
 
+    // View opens the order beside the list, the customer's history inside it.
+    const view = (row: WebsiteOrderRow) => (
+        <Button
+            type="button"
+            size="sm"
+            variant="outline"
+            className="whitespace-nowrap"
+            onClick={() => setViewing(row.id)}
+            aria-label={t('orders.partner_view.open', {
+                reference: row.reference,
+            })}
+        >
+            <Eye className="size-4" aria-hidden="true" />
+            {t('orders.partner_view.view')}
+        </Button>
+    );
     const columns: Column<WebsiteOrderRow>[] = [
         {
             key: 'placed_at',
@@ -142,19 +158,7 @@ export default function WebsiteOrders({
                         url={showCustomerHistory.url(['website', row.id])}
                         compact
                     />
-                    <Button
-                        type="button"
-                        size="sm"
-                        variant="outline"
-                        className="whitespace-nowrap"
-                        onClick={() => setViewing(row.id)}
-                        aria-label={t('orders.partner_view.open', {
-                            reference: row.reference,
-                        })}
-                    >
-                        <Eye className="size-4" aria-hidden="true" />
-                        {t('orders.partner_view.view')}
-                    </Button>
+                    {view(row)}
                 </div>
             ),
         },
@@ -221,8 +225,8 @@ export default function WebsiteOrders({
                                     className="shrink-0"
                                 />
                             </div>
-                            {/* The state and when on the left, the customer's
-                                history at the end of the same line. */}
+                            {/* The state and when on the left, View at the
+                                end of the same line. */}
                             <div className="flex items-center justify-between gap-2">
                                 <div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
                                     <StatusPill
@@ -235,13 +239,7 @@ export default function WebsiteOrders({
                                         {when(row.placed_at)}
                                     </span>
                                 </div>
-                                <CustomerHistoryButton
-                                    url={showCustomerHistory.url([
-                                        'website',
-                                        row.id,
-                                    ])}
-                                    compact
-                                />
+                                <span className="shrink-0">{view(row)}</span>
                             </div>
                         </div>
                     )}

@@ -146,13 +146,15 @@ export default function SupplierListingLotWorkspace({
                                             />
                                         </div>
                                         <p className="text-muted-foreground text-sm">
-                                            {t(
-                                                'supplier.listings.supplier_rate',
-                                            )}
-                                            :{' '}
-                                            <MoneyAmount
-                                                amount={item.supplier_rate}
-                                            />
+                                            <span className="inline-block">
+                                                {t(
+                                                    'supplier.listings.supplier_rate',
+                                                )}
+                                                :{' '}
+                                                <MoneyAmount
+                                                    amount={item.supplier_rate}
+                                                />
+                                            </span>
                                             {item.supply_mode ===
                                                 'ready_stock' &&
                                                 item.available_quantity !==
@@ -160,13 +162,15 @@ export default function SupplierListingLotWorkspace({
                                                     <>
                                                         {' '}
                                                         ·{' '}
-                                                        {t(
-                                                            'supplier.listings.available_quantity',
-                                                        )}
-                                                        :{' '}
-                                                        {item.available_quantity.toLocaleString(
-                                                            locale,
-                                                        )}
+                                                        <span className="inline-block">
+                                                            {t(
+                                                                'supplier.listings.available_quantity',
+                                                            )}
+                                                            :{' '}
+                                                            {item.available_quantity.toLocaleString(
+                                                                locale,
+                                                            )}
+                                                        </span>
                                                     </>
                                                 )}
                                             {item.supply_mode !==
@@ -176,13 +180,15 @@ export default function SupplierListingLotWorkspace({
                                                     <>
                                                         {' '}
                                                         ·{' '}
-                                                        {t(
-                                                            'supplier.listing_lots.supply_mode.fulfilment_capacity',
-                                                        )}
-                                                        :{' '}
-                                                        {item.fulfilment_capacity.toLocaleString(
-                                                            locale,
-                                                        )}
+                                                        <span className="inline-block">
+                                                            {t(
+                                                                'supplier.listing_lots.supply_mode.fulfilment_capacity',
+                                                            )}
+                                                            :{' '}
+                                                            {item.fulfilment_capacity.toLocaleString(
+                                                                locale,
+                                                            )}
+                                                        </span>
                                                     </>
                                                 )}
                                         </p>

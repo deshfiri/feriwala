@@ -70,7 +70,12 @@ export default function ReferralChains({
                     title={t('referral.chains.title')}
                     description={t('referral.chains.description')}
                     actions={
-                        <Button variant="ghost" size="sm" asChild>
+                        <Button
+                            variant="ghost"
+                            size="sm"
+                            asChild
+                            className="max-sm:border-input max-sm:bg-background max-sm:border max-sm:shadow-xs"
+                        >
                             <Link href={commissions()}>
                                 {t('referral.commissions.title')}
                             </Link>

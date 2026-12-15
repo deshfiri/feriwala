@@ -8,6 +8,7 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Spinner } from '@/components/ui/spinner';
 import { useTranslation } from '@/hooks/use-translation';
+import { useWideScreen } from '@/hooks/use-wide-screen';
 import WebsiteController from '@/actions/App/Http/Controllers/Admin/WebsiteController';
 import { index } from '@/routes/admin/websites';
 
@@ -27,6 +28,7 @@ const controlClass =
  */
 export default function AdminWebsiteCreate({ accounts }: Props) {
     const { t } = useTranslation();
+    const wide = useWideScreen();
 
     return (
         <>
@@ -36,13 +38,23 @@ export default function AdminWebsiteCreate({ accounts }: Props) {
                 <PageHeader
                     title={t('website.admin.create_title')}
                     description={t('website.admin.create_hint')}
+                    back={
+                        wide
+                            ? undefined
+                            : {
+                                  href: index(),
+                                  label: t('website.admin_title'),
+                              }
+                    }
                     actions={
-                        <Button variant="ghost" size="sm" asChild>
-                            <Link href={index()}>
-                                <ArrowLeft aria-hidden="true" />
-                                {t('website.admin_title')}
-                            </Link>
-                        </Button>
+                        wide ? (
+                            <Button variant="ghost" size="sm" asChild>
+                                <Link href={index()}>
+                                    <ArrowLeft aria-hidden="true" />
+                                    {t('website.admin_title')}
+                                </Link>
+                            </Button>
+                        ) : undefined
                     }
                 />
 

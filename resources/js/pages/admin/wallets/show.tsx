@@ -1,5 +1,5 @@
 import { Head, Link } from '@inertiajs/react';
-import { ArrowLeft } from 'lucide-react';
+import { ArrowLeft, ArrowLeftRight } from 'lucide-react';
 import { useState } from 'react';
 import MoneyAmount from '@/components/money-amount';
 import PageContainer from '@/components/page-container';
@@ -114,7 +114,12 @@ export default function AdminWalletShow({
                             {/* Just the arrow below xl: on a phone three
                                 worded buttons do not fit one row, and on a
                                 tablet they squeeze the wallet's name. */}
-                            <Button variant="ghost" size="sm" asChild>
+                            <Button
+                                variant="ghost"
+                                size="sm"
+                                asChild
+                                className="max-sm:size-9! max-sm:flex-none! max-sm:px-0"
+                            >
                                 <Link
                                     href={index()}
                                     aria-label={t('wallet.admin.back')}
@@ -130,9 +135,16 @@ export default function AdminWalletShow({
                                 <Button
                                     variant="outline"
                                     size="sm"
+                                    className="max-sm:size-9! max-sm:flex-none! max-sm:px-0"
                                     onClick={() => setConverting(true)}
                                 >
-                                    {t('wallet.admin.convert.action')}
+                                    <ArrowLeftRight
+                                        aria-hidden="true"
+                                        className="sm:hidden"
+                                    />
+                                    <span className="max-sm:sr-only">
+                                        {t('wallet.admin.convert.action')}
+                                    </span>
                                 </Button>
                             )}
 

@@ -16,7 +16,7 @@ import { cn } from '@/lib/utils';
  * the `<select>` itself.
  *
  * `size="sm"` matches the table toolbar, where the search field and buttons are
- * all 32px tall.
+ * all 32px tall; there it is as wide as its longest choice, up to 288px.
  */
 export default function NativeSelect({
     className,
@@ -29,14 +29,17 @@ export default function NativeSelect({
         <div
             className={cn(
                 'relative',
-                size === 'sm' ? 'w-full sm:w-auto' : 'w-full',
+                // Beside other filters it takes its longest choice's width,
+                // up to a limit: one very long store name does not stretch it
+                // across the toolbar.
+                size === 'sm' ? 'w-full sm:w-auto sm:max-w-72' : 'w-full',
                 className,
             )}
         >
             <select
                 data-slot="native-select"
                 className={cn(
-                    'border-input dark:bg-input/30 w-full min-w-0 appearance-none rounded-md border bg-transparent pr-9 pl-3 text-sm shadow-xs transition-[color,box-shadow] outline-none',
+                    'border-input dark:bg-input/30 w-full min-w-0 appearance-none rounded-lg border bg-transparent pr-9 pl-3 text-sm shadow-xs transition-[color,box-shadow] outline-none',
                     'focus-visible:border-ring focus-visible:ring-ring/50 focus-visible:ring-[3px]',
                     'disabled:cursor-not-allowed disabled:opacity-50',
                     'aria-invalid:border-destructive aria-invalid:ring-destructive/20',

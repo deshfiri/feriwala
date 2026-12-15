@@ -502,7 +502,7 @@ function Summary({
 
             {modes.wholesale && (
                 <div className="space-y-4 border-t pt-5">
-                    <div className="flex flex-wrap items-end justify-between gap-3">
+                    <div className="flex flex-wrap items-end justify-between gap-3 max-sm:flex-col max-sm:items-start">
                         {product.wholesale_price && (
                             <div>
                                 <p className="text-muted-foreground text-xs font-medium">
@@ -875,7 +875,7 @@ function AddToCart({
                                     {t('wholesale.order.now')}
                                 </Button>
                             </div>
-                            <div className="flex justify-end">
+                            <div className="flex justify-center sm:justify-end">
                                 <Link
                                     href={cartShow()}
                                     className="text-sm font-medium underline-offset-4 hover:underline"
@@ -902,7 +902,7 @@ function StockLine({
     const { t } = useTranslation();
 
     return (
-        <span className="inline-flex flex-wrap items-center justify-end gap-2">
+        <span className="inline-flex flex-wrap items-center justify-start gap-2 sm:justify-end">
             <StatusPill
                 tone={inStock ? 'success' : 'warning'}
                 label={t(

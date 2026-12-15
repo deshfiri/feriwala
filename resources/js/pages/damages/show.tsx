@@ -154,7 +154,7 @@ export default function MyDamage({
                 <div className="grid grid-cols-1 gap-4 lg:grid-cols-[2fr_1fr]">
                     <div className="min-w-0 space-y-4">
                         <SectionCard title={t('damages.summary')}>
-                            <div className="flex items-start gap-3">
+                            <div className="flex items-start gap-3 max-sm:flex-col">
                                 {damage.image ? (
                                     <img
                                         src={damage.image.url}
@@ -170,7 +170,7 @@ export default function MyDamage({
                                 )}
                                 {/* Two to a row on a phone too, the order's
                                     number across both. */}
-                                <dl className="grid min-w-0 flex-1 grid-cols-2 gap-x-4 gap-y-2 text-sm sm:gap-x-6">
+                                <dl className="grid w-full min-w-0 flex-1 grid-cols-2 gap-x-4 gap-y-2 text-sm sm:gap-x-6">
                                     <Fact
                                         className="max-sm:col-span-2"
                                         label={t('damages.order')}

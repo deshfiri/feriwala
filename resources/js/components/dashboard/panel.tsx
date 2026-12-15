@@ -41,7 +41,12 @@ export default function Panel({
                 className,
             )}
         >
-            <header className="flex flex-wrap items-start justify-between gap-3 px-4 pt-4 sm:px-5 sm:pt-5">
+            <header
+                className={cn(
+                    'flex flex-wrap justify-between gap-3 px-4 pt-4 sm:px-5 sm:pt-5',
+                    description ? 'items-start' : 'items-center',
+                )}
+            >
                 <div className="min-w-0 space-y-1">
                     <h2 className="text-base leading-6 font-semibold tracking-tight">
                         {title}

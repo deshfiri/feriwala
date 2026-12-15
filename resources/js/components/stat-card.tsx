@@ -92,10 +92,11 @@ function narrowFigureSize(value: ReactNode, compact: boolean) {
  * half a 360px screen. Between 1024 and 1280, where four cards share a row
  * beside the rail, the edge and the icon are the phone's too, so a label has
  * room for its longest word. In a {@see StatCardGrid} the figures of a row
- * line up (see there). Elsewhere, below `xl`, the card fills its grid cell and
- * a bare figure, with no change or hint under it, sits at the foot of the
- * card, so a row of counting tiles lines its figures up however their labels
- * wrap.
+ * line up (see there). Elsewhere the card fills its grid cell and a bare
+ * figure, with no change or hint under it, sits at the foot of the card, so a
+ * row of counting tiles lines its figures up however their labels wrap — at
+ * every width since the polish of 2026-12-15, when a row of tiles wrapped in
+ * links still ended at ragged heights on a computer.
  */
 export default function StatCard({
     label,
@@ -124,7 +125,7 @@ export default function StatCard({
     return (
         <Card
             className={cn(
-                'min-w-0 gap-0 px-4 max-xl:h-full sm:px-5 lg:max-xl:px-4',
+                'h-full min-w-0 gap-0 px-4 sm:px-5 lg:max-xl:px-4',
                 isCompact ? 'py-3 sm:py-4' : 'py-4 sm:py-5',
                 className,
             )}
@@ -135,7 +136,7 @@ export default function StatCard({
                     isCompact ? 'mb-2' : 'mb-2 sm:mb-3',
                 )}
             >
-                <span className="text-muted-foreground min-w-0 text-xs font-medium sm:text-sm">
+                <span className="text-muted-foreground min-w-0 text-xs leading-5 font-medium sm:text-sm">
                     {label}
                 </span>
 
@@ -161,7 +162,7 @@ export default function StatCard({
                 )}
             </dt>
 
-            <dd className={cn('space-y-2', bareFigure && 'max-xl:mt-auto')}>
+            <dd className={cn('space-y-2', bareFigure && 'mt-auto')}>
                 <div
                     className={cn(
                         'tabular leading-none font-semibold tracking-tight wrap-break-word',
@@ -209,14 +210,14 @@ export default function StatCard({
  * the one a row leads with — the whole row, so the rest pair up instead of
  * leaving a hole at the end.
  *
- * Below `xl`, where labels wrap the most — two to a row on a phone, four
- * beside the rail between 1024 and 1280 — the cards in a row share their rows
- * (CSS subgrid): every label gets the height of the longest beside it, so the
- * figures start on one line and the cards end on one, whether or not a card
- * has a hint or a change under its figure. A card wrapped in a link or a
+ * The cards in a row share their rows (CSS subgrid): every label gets the
+ * height of the longest beside it, so the figures start on one line and the
+ * cards end on one, whether or not a card has a hint or a change under its
+ * figure — two to a row on a phone, where labels wrap the most, and on a
+ * computer alike (since the polish of 2026-12-15; before it a computer's row
+ * of linked tiles ended at ragged heights). A card wrapped in a link or a
  * button takes part too — the wrapper hands the rows on — so each child of
- * the grid should be a card or one element holding a card. From `xl`, as it
- * always was.
+ * the grid should be a card or one element holding a card.
  */
 export function StatCardGrid({
     children,
@@ -232,9 +233,9 @@ export function StatCardGrid({
                 'max-sm:[&>:first-child:nth-last-child(odd)]:col-span-2',
                 // One column exactly as wide as the card, so a long word in
                 // a label cannot widen it and push the icon out to the edge.
-                'max-xl:[&>*]:row-span-2 max-xl:[&>*]:grid max-xl:[&>*]:grid-cols-1 max-xl:[&>*]:grid-rows-subgrid max-xl:[&>*]:gap-0',
-                'max-xl:[&>*>[data-slot=card]]:row-span-2 max-xl:[&>*>[data-slot=card]]:grid max-xl:[&>*>[data-slot=card]]:grid-cols-1 max-xl:[&>*>[data-slot=card]]:grid-rows-subgrid',
-                'max-xl:[&_[data-slot=card]>dd]:mt-0',
+                '[&>*]:row-span-2 [&>*]:grid [&>*]:grid-cols-1 [&>*]:grid-rows-subgrid [&>*]:gap-0',
+                '[&>*>[data-slot=card]]:row-span-2 [&>*>[data-slot=card]]:grid [&>*>[data-slot=card]]:grid-cols-1 [&>*>[data-slot=card]]:grid-rows-subgrid',
+                '[&_[data-slot=card]>dd]:mt-0',
                 className,
             )}
         >
