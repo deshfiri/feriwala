@@ -538,6 +538,13 @@ return [
         'shared' => 'কাস্টম / ভাগাভাগি',
     ],
 
+    'partner_payable' => [
+        'pending' => 'বকেয়া',
+        'partially_paid' => 'আংশিক পরিশোধিত',
+        'paid' => 'পরিশোধিত',
+        'reversed' => 'বাতিল',
+    ],
+
     'charge_party' => [
         'partner' => 'পার্টনার',
         'banij' => 'বণিজ',

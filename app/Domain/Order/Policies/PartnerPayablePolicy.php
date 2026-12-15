@@ -1,0 +1,39 @@
+<?php
+
+namespace App\Domain\Order\Policies;
+
+use App\Domain\Account\Enums\AccountPermission;
+use App\Domain\Order\Models\PartnerPayable;
+use App\Domain\Wallet\Policies\WalletPolicy;
+use App\Models\User;
+
+/**
+ * Who may read what a Partner owes, and who may pay it (D71).
+ *
+ * Staff read every Partner's with the same right as their wallets. A Partner's
+ * people read their own business's by membership; paying it moves the business's
+ * money, so it takes whoever may ask for a withdrawal.
+ */
+class PartnerPayablePolicy
+{
+    public function viewAny(User $user): bool
+    {
+        return WalletPolicy::canViewAny($user);
+    }
+
+    public function view(User $user, PartnerPayable $payable): bool
+    {
+        return $this->belongsTo($user, $payable) || WalletPolicy::canViewAny($user);
+    }
+
+    public function settle(User $user, PartnerPayable $payable): bool
+    {
+        return $this->belongsTo($user, $payable)
+            && ($user->accountRole()?->hasPermission(AccountPermission::UpdateAccount) ?? false);
+    }
+
+    protected function belongsTo(User $user, PartnerPayable $payable): bool
+    {
+        return $user->businessAccount !== null && $user->businessAccount->id === $payable->business_account_id;
+    }
+}

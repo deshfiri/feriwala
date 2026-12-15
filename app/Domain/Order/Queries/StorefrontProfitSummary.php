@@ -5,10 +5,12 @@ namespace App\Domain\Order\Queries;
 use App\Domain\Account\Models\BusinessAccount;
 use App\Domain\Order\Enums\StorefrontProfitStatus;
 use App\Domain\Order\Models\Order;
+use App\Domain\Order\Models\PartnerPayable;
 use App\Domain\Order\Models\PartnerStorefrontProfit;
 use App\Support\Money\Currency;
 use App\Support\Money\Money;
 use Illuminate\Pagination\LengthAwarePaginator;
+use Illuminate\Support\Facades\Gate;
 
 /**
  * A Storefront profit as the Partner and staff read it: where it stands, how
@@ -21,11 +23,11 @@ class StorefrontProfitSummary
      *
      * @return array<string, mixed>|null the shape {@see present()} gives
      */
-    public function forOrder(Order $order): ?array
+    public function forOrder(Order $order, bool $forStaff = false): ?array
     {
         $profit = PartnerStorefrontProfit::query()->where('order_id', $order->id)->first();
 
-        return $profit === null ? null : $this->present($profit, $order);
+        return $profit === null ? null : $this->present($profit, $order, $forStaff);
     }
 
     /**
@@ -41,7 +43,7 @@ class StorefrontProfitSummary
      *
      * @return array<string, mixed>
      */
-    public function present(PartnerStorefrontProfit $profit, ?Order $order = null): array
+    public function present(PartnerStorefrontProfit $profit, ?Order $order = null, bool $forStaff = false): array
     {
         $order ??= $profit->order;
         $breakdown = is_array($profit->breakdown) ? $profit->breakdown : [];
@@ -50,9 +52,10 @@ class StorefrontProfitSummary
             ? Money::fromDecimal((string) $decimal, Currency::from($currency))->jsonSerialize()
             : null;
 
-        $settlement = match ($profit->status) {
-            StorefrontProfitStatus::Holding => 'awaiting_payment',
-            StorefrontProfitStatus::Released => 'paid',
+        $settlement = match (true) {
+            // A loss waiting out its hold is charged, not paid: its reason says so.
+            $profit->status === StorefrontProfitStatus::Holding && $profit->profit_amount?->isNegative() !== true => 'awaiting_payment',
+            $profit->status === StorefrontProfitStatus::Released => 'paid',
             default => null,
         };
 
@@ -71,6 +74,20 @@ class StorefrontProfitSummary
             'delivered_at' => $profit->delivered_at?->toIso8601String(),
             'release_at' => $profit->release_at?->toIso8601String(),
             'released_at' => $profit->released_at?->toIso8601String(),
+            // What the sale left owing, when it came to less than its wholesale price (D71).
+            'payable' => $profit->payable === null ? null : [
+                'id' => $profit->payable->public_id,
+                'reference' => $profit->payable->reference,
+                'status_label' => $profit->payable->status->label(),
+                'status_tone' => $profit->payable->status->tone(),
+                'remaining' => $profit->payable->remaining()->jsonSerialize(),
+                // Staff who may not see wallets read the figures here, without the link.
+                'url' => match (true) {
+                    ! $forStaff => route('wallet.payables.show', $profit->payable->public_id),
+                    Gate::allows('viewAny', PartnerPayable::class) => route('admin.partner-payables.show', $profit->payable->public_id),
+                    default => null,
+                },
+            ],
             'reported_only' => $profit->status === StorefrontProfitStatus::ReportedOnly,
             'payment_method' => $breakdown['payment_method'] ?? ($order->isCashOnDelivery() ? 'cod' : 'online'),
             'breakdown' => [
@@ -99,7 +116,7 @@ class StorefrontProfitSummary
     public function listFor(BusinessAccount $account, int $perPage = 20): LengthAwarePaginator
     {
         $page = PartnerStorefrontProfit::query()
-            ->with('order')
+            ->with(['order', 'payable'])
             ->where('business_account_id', $account->id)
             ->whereNotNull('delivered_at')
             ->orderByDesc('delivered_at')

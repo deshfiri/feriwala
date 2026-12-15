@@ -123,6 +123,15 @@ enum LedgerTransactionType: string
     case ExchangeShareDebit = 'exchange_share_debit';
 
     /**
+     * What a storefront sale below its wholesale price left a Partner owing Banij
+     * (D71): taken whole or in part, as the wallet has it.
+     *
+     * A debit only, answered by a {@see self::ReturnAdjustment} credit when the
+     * sale it came from is undone.
+     */
+    case PartnerPayableDebit = 'partner_payable_debit';
+
+    /**
      * The kind of money a credit of this type brings in, where that is not a
      * decision somebody has to make (D-new).
      *
@@ -203,6 +212,7 @@ enum LedgerTransactionType: string
             self::DeliveryChargeDebit,
             self::CodShortfallDebit,
             self::ExchangeShareDebit,
+            self::PartnerPayableDebit,
             self::SmsChargeDebit,
             self::RefundDebit => LedgerDirection::Debit,
 
@@ -298,6 +308,7 @@ enum LedgerTransactionType: string
             self::DeliveryChargeDebit => 'Delivery charge',
             self::CodShortfallDebit => 'COD shortfall',
             self::ExchangeShareDebit => 'Exchange price difference',
+            self::PartnerPayableDebit => 'Wholesale price shortfall',
             self::SmsChargeDebit => 'SMS notifications',
         };
     }

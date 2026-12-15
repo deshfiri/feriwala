@@ -93,9 +93,9 @@ class StorefrontProfitCalculator
      */
     public function versionFor(Order $order): int
     {
-        $profit = PartnerStorefrontProfit::query()->where('order_id', $order->id)->first(['status', 'formula_version']);
+        $profit = PartnerStorefrontProfit::query()->where('order_id', $order->id)->first(['id', 'order_id', 'status', 'formula_version']);
 
-        return $profit !== null && ! $profit->status->isUnsettled() ? (int) $profit->formula_version : self::CURRENT_FORMULA;
+        return $profit !== null && $profit->figuresAreFixed() ? (int) $profit->formula_version : self::CURRENT_FORMULA;
     }
 
     /**
@@ -104,7 +104,7 @@ class StorefrontProfitCalculator
      */
     public function codChargePercentFor(Order $order): string
     {
-        return $this->codFee()->forProfit(PartnerStorefrontProfit::query()->where('order_id', $order->id)->first(['status', 'cod_charge_percent']));
+        return $this->codFee()->forProfit(PartnerStorefrontProfit::query()->where('order_id', $order->id)->first(['id', 'order_id', 'status', 'cod_charge_percent']));
     }
 
     protected function codFee(): CodFeeRate
@@ -341,14 +341,15 @@ class StorefrontProfitCalculator
     }
 
     /**
-     * Credited: each line stays on the unit price it was credited on.
+     * Credited, or charged as a shortfall (D71): each line stays on the unit
+     * price that was done on.
      *
      * @return array{0: bool, 1: Collection<int|string, PartnerStorefrontProfitLine>}
      */
     protected function creditedPrices(Order $order): array
     {
-        $profit = PartnerStorefrontProfit::query()->where('order_id', $order->id)->first(['id', 'status']);
-        $credited = $profit !== null && ! $profit->status->isUnsettled();
+        $profit = PartnerStorefrontProfit::query()->where('order_id', $order->id)->first(['id', 'order_id', 'status']);
+        $credited = $profit !== null && $profit->figuresAreFixed();
 
         return [$credited, $credited
             ? PartnerStorefrontProfitLine::query()->where('partner_storefront_profit_id', $profit->id)->whereNotNull('wholesale_unit_price')->get(['order_item_id', 'wholesale_unit_price'])->keyBy('order_item_id')

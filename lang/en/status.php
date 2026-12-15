@@ -554,6 +554,13 @@ return [
         'shared' => 'Custom / Shared',
     ],
 
+    'partner_payable' => [
+        'pending' => 'Pending',
+        'partially_paid' => 'Partially paid',
+        'paid' => 'Paid',
+        'reversed' => 'Reversed',
+    ],
+
     'charge_party' => [
         'partner' => 'Partner',
         'banij' => 'Banij',

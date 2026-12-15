@@ -3,6 +3,7 @@
 use App\Http\Controllers\BankLookupController;
 use App\Http\Controllers\Erp\AccountWithdrawalController as ErpAccountWithdrawalController;
 use App\Http\Controllers\Erp\AddressController;
+use App\Http\Controllers\Erp\PartnerPayableController;
 use App\Http\Controllers\Erp\PayoutMethodController as ErpPayoutMethodController;
 use App\Http\Controllers\Erp\WalletController;
 use App\Http\Controllers\Erp\WalletTopUpController;
@@ -56,6 +57,20 @@ Route::get('wallet/statement.csv', [WalletController::class, 'export'])
     ->name('wallet.download');
 Route::get('wallet/transactions/{transaction}', [WalletController::class, 'transaction'])
     ->name('wallet.transactions.show');
+
+/*
+ * What the account owes for sales below their wholesale price (D71), and paying
+ * it from the wallet. Paying online is a top-up: what is owed is taken from the
+ * money as it arrives.
+ */
+Route::get('wallet/payables', [PartnerPayableController::class, 'index'])->name('wallet.payables.index');
+Route::post('wallet/payables/pay', [PartnerPayableController::class, 'pay'])
+    ->middleware('throttle:30,1')
+    ->name('wallet.payables.pay-all');
+Route::get('wallet/payables/{payable}', [PartnerPayableController::class, 'show'])->name('wallet.payables.show');
+Route::post('wallet/payables/{payable}/pay', [PartnerPayableController::class, 'pay'])
+    ->middleware('throttle:30,1')
+    ->name('wallet.payables.pay');
 
 /*
  * The account's own business/operational address book (§31.3,

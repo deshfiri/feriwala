@@ -8,6 +8,7 @@ import MoneyInput from '@/components/money-input';
 import Notice from '@/components/notice';
 import PageContainer from '@/components/page-container';
 import PageHeader from '@/components/page-header';
+import type { WalletOwed } from '@/components/partner-payables/types';
 import PayerAddressFields, {
     type PayerAddress,
 } from '@/components/payer-address-fields';
@@ -31,6 +32,8 @@ type Props = {
     payer_address?: PayerAddress | null;
     /** A wholesale change waiting for this money (D70). */
     change?: { reference: string; url: string; shortfall: Money | null } | null;
+    /** What is owed, taken from this money as it arrives (D71). */
+    owed?: WalletOwed | null;
 };
 
 const controlClass =
@@ -55,6 +58,7 @@ export default function WalletTopUp({
     gateways,
     payer_address: payerAddress = null,
     change = null,
+    owed = null,
 }: Props) {
     const { t } = useTranslation();
     const [gatewayValue, setGatewayValue] = useState(gateways[0]?.value ?? '');
@@ -105,6 +109,29 @@ export default function WalletTopUp({
                     </Notice>
                 )}
 
+                {owed && (
+                    <Notice
+                        tone="warning"
+                        role="status"
+                        title={t('payables.wallet_notice.title', {
+                            amount: owed.total.formatted,
+                        })}
+                    >
+                        {t(
+                            owed.has_other_charges
+                                ? 'payables.wallet_notice.top_up_body_with_charges'
+                                : 'payables.wallet_notice.top_up_body',
+                            { amount: owed.top_up.formatted },
+                        )}{' '}
+                        <Link
+                            href={owed.url}
+                            className="text-primary font-medium underline-offset-4 hover:underline"
+                        >
+                            {t('payables.wallet_notice.view')}
+                        </Link>
+                    </Notice>
+                )}
+
                 {isPositive(suggested) && (
                     <Notice
                         tone="warning"
@@ -138,6 +165,7 @@ export default function WalletTopUp({
                                     required
                                     defaultValue={
                                         change?.shortfall?.amount ??
+                                        owed?.top_up.amount ??
                                         (isPositive(suggested)
                                             ? suggested.amount
                                             : undefined)

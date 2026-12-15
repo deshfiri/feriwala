@@ -1,3 +1,4 @@
+import { Link } from '@inertiajs/react';
 import type { ReactNode } from 'react';
 import MoneyAmount from '@/components/money-amount';
 import SectionCard from '@/components/section-card';
@@ -39,6 +40,16 @@ export type StorefrontProfitSummary = {
     released_at: string | null;
     reported_only: boolean;
     payment_method?: 'cod' | 'online';
+    /** What the sale left owing, below its wholesale price (D71). */
+    payable?: {
+        id: string;
+        reference: string;
+        status_label: string;
+        status_tone: string;
+        remaining: Money;
+        /** Null for staff who may not open it. */
+        url: string | null;
+    } | null;
     breakdown?: StorefrontProfitBreakdown;
 };
 
@@ -228,19 +239,61 @@ export function StorefrontProfitCard({
 
                 <StorefrontProfitBreakdownList profit={profit} />
 
+                {profit.payable && (
+                    <div className="border-border flex flex-wrap items-center justify-between gap-2 rounded-lg border p-3">
+                        <div className="min-w-0">
+                            {profit.payable.url ? (
+                                <Link
+                                    href={profit.payable.url}
+                                    className="font-medium underline-offset-4 hover:underline"
+                                >
+                                    {profit.payable.reference}
+                                </Link>
+                            ) : (
+                                <span className="font-medium">
+                                    {profit.payable.reference}
+                                </span>
+                            )}
+                            <div className="text-muted-foreground text-xs">
+                                {t('payables.fields.remaining')}:{' '}
+                                <MoneyAmount
+                                    amount={profit.payable.remaining}
+                                    size="small"
+                                />
+                            </div>
+                        </div>
+                        <StatusPill
+                            tone={profit.payable.status_tone as StatusTone}
+                            label={profit.payable.status_label}
+                        />
+                    </div>
+                )}
+
                 {profit.reported_only && (
                     <p className="text-muted-foreground">
                         {t('storefront_profit.partner.reported_only')}
                     </p>
                 )}
 
-                {profit.status === 'holding' && profit.release_at && (
-                    <p>
-                        {t('storefront_profit.partner.releases_at', {
-                            time: when(profit.release_at),
-                        })}
-                    </p>
-                )}
+                {profit.settlement === 'awaiting_payment' &&
+                    profit.release_at && (
+                        <p>
+                            {t('storefront_profit.partner.releases_at', {
+                                time: when(profit.release_at),
+                            })}
+                        </p>
+                    )}
+
+                {/* A loss waiting out the same hold: charged at its end. */}
+                {profit.status === 'holding' &&
+                    profit.settlement === null &&
+                    profit.release_at && (
+                        <p>
+                            {t('storefront_profit.partner.charged_at', {
+                                time: when(profit.release_at),
+                            })}
+                        </p>
+                    )}
 
                 {profit.released_at && (
                     <p className="text-muted-foreground">
