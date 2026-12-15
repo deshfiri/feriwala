@@ -19,7 +19,8 @@ use Illuminate\Database\DatabaseManager;
  *
  * Called from {@see CancelUnpaidOrder} in the same
  * transaction that releases the order's stock — never creates a wallet
- * credit, because a pending payable was never earned. Only `Pending` moves:
+ * credit, because a pending payable was never earned. Only `Pending`, and one
+ * held with its order, moves:
  * one already `Eligible`, `Settled` or otherwise reversed stands, because by
  * definition an unpaid order's payable has not reached those states, and a
  * repeat call finds nothing left to cancel.
@@ -36,7 +37,9 @@ class CancelSupplierPayable
         $this->database->transaction(function () use ($order, $reason) {
             $payables = SupplierPayable::query()
                 ->where('order_id', $order->id)
-                ->where('status', PayableStatus::Pending->value)
+                // One frozen with its held order ({@see HoldSupplierPayable}) was never
+                // earned either: cancelling the order is what resolves it.
+                ->whereIn('status', [PayableStatus::Pending->value, PayableStatus::OnHold->value])
                 ->lockForUpdate()
                 ->get();
 
@@ -70,7 +73,7 @@ class CancelSupplierPayable
      * takes back exactly one line's obligation and must leave the rest of the
      * order's alone.
      *
-     * Idempotent: a payable that is no longer `Pending` has either already been
+     * Idempotent: a payable that is no longer pending or held has either already been
      * cancelled by a retry or has been earned, and neither is this method's to
      * undo. The caller holds the transaction.
      */
@@ -79,7 +82,7 @@ class CancelSupplierPayable
         /** @var SupplierPayable|null $locked */
         $locked = SupplierPayable::query()->lockForUpdate()->find($payable->id);
 
-        if ($locked === null || $locked->status !== PayableStatus::Pending) {
+        if ($locked === null || ! in_array($locked->status, [PayableStatus::Pending, PayableStatus::OnHold], true)) {
             return false;
         }
 

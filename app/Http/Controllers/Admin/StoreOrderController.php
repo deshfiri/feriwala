@@ -5,11 +5,11 @@ namespace App\Http\Controllers\Admin;
 use App\Domain\Order\Actions\AdvanceStoreOrder;
 use App\Domain\Order\Actions\CancelStoreOrder;
 use App\Domain\Order\Enums\OrderSource;
+use App\Domain\Order\Enums\OrderStatus;
 use App\Domain\Order\Enums\StoreOrderAction;
 use App\Domain\Order\Enums\StoreOrderStep;
 use App\Domain\Order\Exceptions\StoreOrderRefused;
 use App\Domain\Order\Models\Order;
-use App\Domain\Risk\OrderHolds;
 use App\Http\Controllers\Controller;
 use App\Models\User;
 use Illuminate\Http\RedirectResponse;
@@ -117,8 +117,9 @@ class StoreOrderController extends Controller
     {
         return ! StoreOrderStep::hasDispatched($order->status)
             && (! in_array($order->status->value, ['cancelled', 'refund_pending', 'refunded', 'on_hold', 'courier_assigned'], true)
-                // Held for a person to review (D47): cancelling is one of the answers.
-                || app(OrderHolds::class)->isHeld($order));
+                // Held for a person: cancelling is one of the answers, unless the
+                // customer's money is with the Partner's own gateway (D36).
+                || ($order->status === OrderStatus::OnHold && ! CancelStoreOrder::heldOverPartnerPayment($order)));
     }
 
     protected function order(string $publicId): Order

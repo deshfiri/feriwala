@@ -261,6 +261,7 @@ return [
         'not_store_order' => 'This is not a Storefront Order.',
         'wrong_step' => '\':action\' is not the next step: the order is at \':current\'.',
         'reason_required' => 'A reason is required to cancel an order.',
+        'held_partner_payment' => 'The customer paid this order to the partner\'s own payment gateway, so Banij cannot refund it. It can be cancelled once the partner has refunded the customer.',
         'cannot_cancel_now' => 'This order cannot be cancelled now. Once dispatched it follows the return process.',
         'not_yet_dispatched' => 'Pack and ship the order first: the courier can be booked while it is processing, but the parcel is handed over only once it is shipped.',
         'label_first' => 'Book the courier and generate the shipping label first: an order moves to Processing only once its parcel is booked and labelled.',
