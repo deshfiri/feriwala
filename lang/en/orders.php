@@ -34,7 +34,7 @@ return [
         'out_for_delivery' => 'Out for delivery',
         'delivered' => 'Delivered',
         // A wholesale purchase paid and kept as the Partner's own stock.
-        'stored' => 'Stored',
+        'stored' => 'Warehoused',
         'on_hold' => 'On hold',
         'cancelled' => 'Cancelled',
         'delivery_failed' => 'Delivery failed',
@@ -77,7 +77,7 @@ return [
         'shipped' => 'Shipped',
         'in_transit' => 'In transit',
         'delivered' => 'Delivered',
-        'stored' => 'Stored at Banij Warehouse',
+        'stored' => 'Warehoused',
         'completed' => 'Completed',
         'delivery_failed' => 'Delivery failed',
         'on_hold' => 'On hold',
@@ -215,7 +215,6 @@ return [
             'store' => 'Storefront orders',
             'wholesale' => 'Wholesale orders',
         ],
-        'title' => 'Orders',
         'search' => 'Search by order number, customer or phone',
         'empty' => 'No orders yet',
         'empty_help' => 'Orders from your websites and connected stores appear here as they arrive.',
@@ -505,7 +504,6 @@ return [
     ],
 
     'admin' => [
-        'title' => 'Orders',
         'description' => 'Every order on the platform. Held orders and orders waiting for payment come first.',
         'caption' => 'Orders',
         'search' => 'Search or scan: order, tracking or consignment ID, customer, phone',
@@ -874,7 +872,7 @@ return [
         ],
         // The status tabs across the top of the list: groupings of statuses, not statuses.
         'tabs' => [
-            'stored' => 'Stored at Banij Warehouse',
+            'stored' => 'Warehoused',
             'label' => 'Order status',
             'all' => 'All orders',
             'pending' => 'Pending',

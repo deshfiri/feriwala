@@ -218,6 +218,8 @@ export default function AdminOrders({
         filters.stuck ||
         advancedOn > 0,
     );
+    // Named as its menu item and its tab: "All orders", or the section open.
+    const heading = t(`orders.admin.list_sections.${filters.section ?? 'all'}`);
     // What the phone's Filter button counts: every filter in force but the search.
     const activeFilters =
         [
@@ -804,16 +806,10 @@ export default function AdminOrders({
 
     return (
         <>
-            <Head title={t('orders.admin.title')} />
+            <Head title={heading} />
 
             <PageContainer>
-                <PageHeader
-                    title={
-                        filters.section
-                            ? t(`orders.admin.list_sections.${filters.section}`)
-                            : t('orders.admin.title')
-                    }
-                />
+                <PageHeader title={heading} />
 
                 {sectionStrip}
 

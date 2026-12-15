@@ -772,7 +772,7 @@ export function useNavigation(): {
                                             // One list for every order, in two sections:
                                             // storefront orders and wholesale orders.
                                             {
-                                                title: t('nav.orders'),
+                                                title: t('nav.all_orders'),
                                                 href: adminOrders(),
                                                 icon: ClipboardList,
                                                 isActive: onOrderList,

@@ -286,7 +286,7 @@ describe('keeping a never-shipped purchase from before the choice as stored', fu
         expect($order->refresh()->status)->toBe(OrderStatus::Paid);
 
         $this->artisan('partner-stock:keep-as-stored', ['order' => $order->reference, '--apply' => true])
-            ->expectsOutputToContain('is now Stored at Banij Warehouse')
+            ->expectsOutputToContain('is now Warehoused at Banij')
             ->assertSuccessful();
 
         $central->refresh();
