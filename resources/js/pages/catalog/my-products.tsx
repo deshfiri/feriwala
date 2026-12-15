@@ -363,13 +363,16 @@ function FiguresRow({ figures }: { figures: Figures }) {
 
     return (
         <dl
-            className="grid grid-cols-2 border-t sm:grid-cols-3 lg:grid-cols-6"
+            // Three across on a phone too, so five figures fill two rows
+            // rather than leave the last one on a row of its own. The foot
+            // line of the last row lies over the next section's own.
+            className="-mb-px grid grid-cols-3 border-t lg:mb-0 lg:grid-cols-6"
             data-test="my-product-figures"
         >
             {shown.map((figure) => (
                 <div
                     key={figure}
-                    className="border-b px-4 py-3 last:border-b-0 sm:border-r sm:px-5 lg:border-b-0"
+                    className="border-b px-4 py-3 sm:border-r sm:px-5 lg:border-b-0"
                 >
                     <dt className="text-muted-foreground text-xs">
                         {t(`partner_products.my_products.figures.${figure}`)}

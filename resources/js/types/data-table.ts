@@ -76,6 +76,13 @@ export type Column<T> = {
     hiddenByDefault?: boolean;
     /** Excluded from the column menu — for a row's actions cell. */
     alwaysVisible?: boolean;
+    /**
+     * Kept in view at the table's end while the rest scrolls sideways. The
+     * last column is, by default, when it holds the row's actions (no heading,
+     * always visible); `false` for one that is empty on most rows, where the
+     * pinned cell would only cover the column beside it.
+     */
+    pinned?: boolean;
     width?: string;
     /** Its place on the phone card; see {@link CardSlot}. */
     card?: CardSlot;

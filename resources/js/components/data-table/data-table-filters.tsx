@@ -73,7 +73,7 @@ export default function DataTableFilters({
                     {activeCount > 0 && (
                         <>
                             {/* Read as "Filter 2", not "Filter2". */}{' '}
-                            <span className="bg-background rounded-full px-1.5 text-xs tabular-nums">
+                            <span className="bg-brand text-brand-foreground text-2xs inline-flex h-5 min-w-5 items-center justify-center rounded-full px-1.5 font-semibold tabular-nums">
                                 {activeCount}
                             </span>
                         </>
@@ -96,7 +96,9 @@ export default function DataTableFilters({
                 className="gap-0 outline-none"
             >
                 <SheetHeader className="border-b px-4 py-3 pr-12">
-                    <SheetTitle className="text-base">{label}</SheetTitle>
+                    <SheetTitle className="text-base font-semibold">
+                        {label}
+                    </SheetTitle>
                 </SheetHeader>
 
                 <div

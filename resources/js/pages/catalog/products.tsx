@@ -25,6 +25,47 @@ import type {
     SelectOption,
 } from '@/types';
 
+/**
+ * A product photo that falls back to one tidy placeholder (icon, plus the
+ * words when there is room) when there is no photo or it fails to load, so a
+ * broken-image glyph never shows through.
+ */
+function ProductPhoto({
+    url,
+    label,
+    compact = false,
+    className,
+}: {
+    url?: string | null;
+    label?: string;
+    compact?: boolean;
+    className?: string;
+}) {
+    const [failed, setFailed] = useState(false);
+
+    if (url && !failed) {
+        return (
+            <img
+                src={url}
+                alt=""
+                className={cn('size-full object-cover', className)}
+                loading="lazy"
+                onError={() => setFailed(true)}
+            />
+        );
+    }
+
+    return (
+        <span className="text-muted-foreground flex size-full flex-col items-center justify-center gap-1 text-xs">
+            <ImageOff
+                className={compact ? 'size-5' : 'size-6'}
+                aria-hidden="true"
+            />
+            {compact ? null : label}
+        </span>
+    );
+}
+
 type Props = {
     facility_allowed: boolean;
     products: Paginator<PartnerProductCard>;
@@ -42,7 +83,7 @@ type Props = {
 };
 
 const fieldClass =
-    'border-input bg-background focus-visible:ring-ring h-9 w-full rounded-md border px-3 text-sm focus-visible:ring-2 focus-visible:outline-none';
+    'border-input bg-background focus-visible:ring-ring h-9 w-full min-w-0 rounded-md border px-3 text-sm focus-visible:ring-2 focus-visible:outline-none';
 
 /**
  * The Partner's one Products workspace.
@@ -107,7 +148,7 @@ export default function PartnerProducts({
                     description={t('partner_products.description')}
                 />
 
-                <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-6">
+                <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-7">
                     <div className="relative sm:col-span-2 xl:col-span-2">
                         <Search
                             className="text-muted-foreground pointer-events-none absolute top-1/2 left-2.5 size-4 -translate-y-1/2"
@@ -123,10 +164,10 @@ export default function PartnerProducts({
                         />
                     </div>
 
-                    {/* On a phone the filters are one row under the search
-                        that scrolls sideways; from `sm` they are cells of
-                        the grid again. */}
-                    <div className="-mx-4 flex snap-x scroll-px-4 gap-2 overflow-x-auto px-4 max-lg:scrollbar-none max-sm:*:shrink-0 max-sm:*:snap-start sm:contents">
+                    {/* On a phone the filters are a tidy two-column grid under
+                        the search; from `sm` they are cells of the page grid
+                        again. */}
+                    <div className="grid grid-cols-2 gap-2 sm:contents">
                         <select
                             aria-label={t('catalog.browse.category')}
                             value={filters.category ?? ''}
@@ -136,7 +177,7 @@ export default function PartnerProducts({
                                     event.target.value || undefined,
                                 )
                             }
-                            className={cn(fieldClass, 'max-sm:w-44')}
+                            className={fieldClass}
                         >
                             <option value="">
                                 {t('catalog.browse.all_categories')}
@@ -157,7 +198,7 @@ export default function PartnerProducts({
                                     event.target.value || undefined,
                                 )
                             }
-                            className={cn(fieldClass, 'max-sm:w-44')}
+                            className={fieldClass}
                         >
                             <option value="">
                                 {t('catalog.browse.all_brands')}
@@ -180,7 +221,10 @@ export default function PartnerProducts({
                                             event.target.value || undefined,
                                         )
                                     }
-                                    className={cn(fieldClass, 'max-sm:w-44')}
+                                    className={cn(
+                                        fieldClass,
+                                        'max-sm:col-span-2',
+                                    )}
                                 >
                                     <option value="">
                                         {t('catalog.browse.all_stock')}
@@ -193,7 +237,7 @@ export default function PartnerProducts({
                                     </option>
                                 </select>
 
-                                <div className="grid grid-cols-2 gap-2 max-sm:w-80">
+                                <div className="col-span-2 grid grid-cols-2 gap-2 sm:col-span-1 xl:col-span-2">
                                     <input
                                         type="text"
                                         inputMode="decimal"
@@ -435,18 +479,7 @@ export function MyProductRow({
                     tabIndex={-1}
                     aria-hidden="true"
                 >
-                    {product.image ? (
-                        <img
-                            src={product.image.url}
-                            alt=""
-                            loading="lazy"
-                            className="size-full object-cover"
-                        />
-                    ) : (
-                        <span className="text-muted-foreground grid size-full place-items-center">
-                            <ImageOff className="size-5" aria-hidden="true" />
-                        </span>
-                    )}
+                    <ProductPhoto url={product.image?.url} compact />
                 </Link>
                 <div className="flex min-w-0 flex-1 flex-col gap-2">
                     <div className="min-w-0">
@@ -587,20 +620,14 @@ export function ProductTile({
                 tabIndex={-1}
                 aria-hidden="true"
             >
-                {product.image ? (
-                    <img
-                        src={product.image.url}
-                        alt=""
-                        className="size-full object-cover transition-transform duration-300 group-hover/card:scale-[1.03]"
-                        loading="lazy"
-                    />
-                ) : (
-                    <span className="text-muted-foreground flex size-full flex-col items-center justify-center gap-1 text-xs">
-                        <ImageOff className="size-6" aria-hidden="true" />
-                        {t('catalog.browse.no_image')}
-                    </span>
-                )}
-                <span className="absolute inset-x-2 top-2 flex flex-wrap items-start justify-between gap-1">
+                <ProductPhoto
+                    url={product.image?.url}
+                    label={t('catalog.browse.no_image')}
+                    className="transition-transform duration-300 group-hover/card:scale-[1.03]"
+                />
+                {/* What it is for at the top, whether it is in stock at the
+                    foot, so the photo's middle is never covered. */}
+                <span className="absolute inset-2 flex flex-col items-start justify-between gap-1">
                     <span className="flex flex-wrap gap-1">
                         {product.modes.wholesale && (
                             <StatusPill
@@ -663,9 +690,9 @@ export function ProductTile({
                     )}
                 </dl>
 
-                {/* Below a desktop's width the tier price takes a line of
-                    its own rather than running off the tile. */}
-                <div className="text-muted-foreground flex min-w-0 items-center gap-2 overflow-hidden text-[11px] whitespace-nowrap max-xl:flex-wrap max-xl:gap-y-1">
+                {/* Where the tile is too narrow for both, the tier price
+                    takes a line of its own rather than running off it. */}
+                <div className="text-muted-foreground flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1 overflow-hidden text-[11px] whitespace-nowrap">
                     {wholesale && (
                         <span>
                             {t('partner_products.details.min_order')}:{' '}

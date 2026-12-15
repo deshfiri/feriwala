@@ -38,6 +38,26 @@ const PHONE_ROW =
     'max-sm:-mx-4 max-sm:-my-1 max-sm:w-[calc(100%+2rem)] max-sm:flex-nowrap max-sm:overflow-x-auto max-sm:px-4 max-sm:py-1 max-sm:scrollbar-none max-sm:*:shrink-0';
 
 /**
+ * A cell's sides: 16px at the table's outer edges, in line with the toolbar
+ * and the card's edge, and 12px between columns, so a wide table (nine
+ * columns of orders beside the rail) fits its card before it has to scroll
+ * (polish, 2026-12-15).
+ */
+const CELL_X = 'px-3 first:pl-4 last:pr-4';
+
+/**
+ * The row's own actions — the last column, the one with no heading — stay in
+ * view at the table's end however far the rest scrolls sideways: View and
+ * Open are what a wide list is for, and on a computer they were the first
+ * thing the card's edge cut off (polish, 2026-12-15). The cell keeps the
+ * row's own ground, hovered or selected, and a short fade over its left edge
+ * shows there is more passing beneath it; where the table fits, the fade
+ * falls on empty padding and nothing changes.
+ */
+const PINNED =
+    'sticky right-0 z-[1] transition-colors before:pointer-events-none before:absolute before:inset-y-0 before:right-full before:w-3 before:bg-inherit before:[mask-image:linear-gradient(to_right,transparent,black)]';
+
+/**
  * A screen's own card that already carries a selection box (the product list
  * draws one) hides the one the table would put beside it.
  */
@@ -201,6 +221,15 @@ export default function DataTable<T>({
     const showTable = cardMode !== true;
 
     const visibleColumns = columns.filter((column) => !hidden.has(column.key));
+
+    // The actions column, pinned to the table's end ({@see PINNED}).
+    const lastColumn = visibleColumns[visibleColumns.length - 1];
+    const pinnedKey =
+        lastColumn &&
+        (lastColumn.pinned ??
+            (Boolean(lastColumn.alwaysVisible) && lastColumn.header === ''))
+            ? lastColumn.key
+            : null;
 
     const rows = paginator.data;
     const selectedCount = selection?.selected.size ?? 0;
@@ -408,6 +437,7 @@ export default function DataTable<T>({
 
                 {showTable && (
                     <div
+                        data-slot="data-table-scroll"
                         className={cn(
                             'hidden overflow-x-auto md:block',
                             // Sticky needs a scroll container with a height to stick
@@ -432,7 +462,7 @@ export default function DataTable<T>({
                                     {selection && (
                                         <th
                                             scope="col"
-                                            className="h-10 w-10 px-4"
+                                            className={cn('h-10 w-10', CELL_X)}
                                         >
                                             <Checkbox
                                                 checked={allOnPageSelected}
@@ -454,7 +484,8 @@ export default function DataTable<T>({
                                                 scope="col"
                                                 style={{ width: column.width }}
                                                 className={cn(
-                                                    'text-muted-foreground text-2xs h-10 px-4 font-semibold tracking-wider whitespace-nowrap uppercase',
+                                                    'text-muted-foreground text-2xs h-10 font-semibold tracking-wider whitespace-nowrap uppercase',
+                                                    CELL_X,
                                                     column.align === 'end'
                                                         ? 'text-right'
                                                         : 'text-left',
@@ -464,6 +495,11 @@ export default function DataTable<T>({
                                                     column.priority ===
                                                         'tertiary' &&
                                                         'hidden xl:table-cell',
+                                                    column.key === pinnedKey &&
+                                                        cn(
+                                                            PINNED,
+                                                            'bg-surface-subtle',
+                                                        ),
                                                 )}
                                                 aria-sort={
                                                     isSorted
@@ -483,7 +519,7 @@ export default function DataTable<T>({
                                                             )
                                                         }
                                                         className={cn(
-                                                            'hover:text-foreground -mx-1 inline-flex items-center gap-1 rounded px-1 uppercase transition-colors',
+                                                            'hover:text-foreground focus-visible:ring-ring/50 -mx-1 inline-flex items-center gap-1 rounded-md px-1 uppercase transition-colors focus-visible:ring-2 focus-visible:outline-hidden',
                                                             isSorted &&
                                                                 'text-foreground',
                                                             column.align ===
@@ -531,10 +567,15 @@ export default function DataTable<T>({
                                             data-selected={
                                                 isSelected || undefined
                                             }
-                                            className="border-border hover:bg-surface-hover data-[selected]:bg-brand-subtle border-b transition-colors last:border-b-0"
+                                            className="group/tr border-border hover:bg-surface-hover data-[selected]:bg-brand-subtle border-b transition-colors last:border-b-0"
                                         >
                                             {selection && (
-                                                <td className="h-(--table-row-height) px-4 py-2">
+                                                <td
+                                                    className={cn(
+                                                        'h-(--table-row-height) py-2',
+                                                        CELL_X,
+                                                    )}
+                                                >
                                                     <Checkbox
                                                         checked={isSelected}
                                                         onCheckedChange={() =>
@@ -549,7 +590,8 @@ export default function DataTable<T>({
                                                 <td
                                                     key={column.key}
                                                     className={cn(
-                                                        'h-(--table-row-height) px-4 py-2 align-middle',
+                                                        'h-(--table-row-height) py-2 align-middle',
+                                                        CELL_X,
                                                         column.align ===
                                                             'end' &&
                                                             'text-right tabular-nums',
@@ -559,6 +601,12 @@ export default function DataTable<T>({
                                                         column.priority ===
                                                             'tertiary' &&
                                                             'hidden xl:table-cell',
+                                                        column.key ===
+                                                            pinnedKey &&
+                                                            cn(
+                                                                PINNED,
+                                                                'bg-card group-hover/tr:bg-surface-hover group-data-[selected]/tr:bg-brand-subtle',
+                                                            ),
                                                     )}
                                                 >
                                                     {column.cell(row)}
@@ -575,9 +623,31 @@ export default function DataTable<T>({
         );
     };
 
+    /*
+     * A list with no search, filters, actions or view switch has only the
+     * column menu to put in its toolbar, and a card list (below `md`) has no
+     * columns to choose: there the band would stand empty above the first
+     * card, so it is not drawn at all. Nor anywhere, when no column can be
+     * hidden either.
+     */
+    const toolbarHasControls =
+        (selectedCount > 0 && Boolean(bulkActions)) ||
+        searchable ||
+        Boolean(filters) ||
+        Boolean(actions) ||
+        Boolean(renderTile);
+    const columnsToggleable = columns.some((column) => !column.alwaysVisible);
+
     return (
         <div className="bg-card overflow-hidden rounded-xl border shadow-sm">
-            <div className="flex min-h-14 flex-wrap items-center gap-2 border-b px-4 py-3">
+            <div
+                data-slot="data-table-toolbar"
+                className={cn(
+                    'flex min-h-14 flex-wrap items-center gap-2 border-b px-4 py-3',
+                    !toolbarHasControls &&
+                        (columnsToggleable ? 'max-md:hidden' : 'hidden'),
+                )}
+            >
                 {selectedCount > 0 && bulkActions ? (
                     <>
                         <span className="text-sm font-medium tabular-nums">
@@ -597,11 +667,12 @@ export default function DataTable<T>({
                 ) : (
                     <>
                         {searchable && (
-                            // From `sm` to `xl` (a large phone, a tablet, a
-                            // laptop beside the rail) never squeezed to a stub
-                            // by wide filters beside it: they wrap onto the
-                            // next line instead. From `xl`, as it always was.
-                            <div className="relative w-full sm:w-auto sm:max-w-xs sm:flex-1 sm:max-xl:min-w-48">
+                            // From `sm` it keeps a readable width at every size:
+                            // wide filters wrap to a row of their own instead.
+                            <div
+                                data-slot="data-table-search"
+                                className="relative w-full sm:w-auto sm:max-w-xs sm:min-w-56 sm:flex-1"
+                            >
                                 <Search
                                     className="text-muted-foreground pointer-events-none absolute top-1/2 left-2.5 size-3.5 -translate-y-1/2"
                                     aria-hidden="true"
@@ -640,7 +711,10 @@ export default function DataTable<T>({
                         )}
 
                         {filters && cardMode !== true && (
-                            <div className="contents max-md:hidden">
+                            <div
+                                data-slot="data-table-filters"
+                                className="contents max-md:hidden"
+                            >
                                 {filters}
                             </div>
                         )}
@@ -671,7 +745,7 @@ export default function DataTable<T>({
                                 <div
                                     role="group"
                                     aria-label={t('common.table.view')}
-                                    className="border-input flex overflow-hidden rounded-md border max-sm:ml-auto"
+                                    className="border-input flex overflow-hidden rounded-lg border max-sm:ml-auto"
                                 >
                                     {(
                                         [

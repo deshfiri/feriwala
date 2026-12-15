@@ -297,18 +297,20 @@ export default function AdminSupplierListingLotShow({
                                                 key={item.id}
                                                 className="space-y-1 py-3 first:pt-0 last:pb-0"
                                             >
-                                                <div className="flex flex-wrap items-center justify-between gap-2">
-                                                    <span className="text-sm font-medium">
+                                                <div className="flex items-start justify-between gap-2">
+                                                    <span className="min-w-0 text-sm font-medium break-words">
                                                         {item.variant_label ??
                                                             entry.product_name}{' '}
                                                         · {item.supplier_sku}
                                                     </span>
-                                                    <StatusPill
-                                                        tone="neutral"
-                                                        label={
-                                                            item.supply_mode_label
-                                                        }
-                                                    />
+                                                    <span className="shrink-0">
+                                                        <StatusPill
+                                                            tone="neutral"
+                                                            label={
+                                                                item.supply_mode_label
+                                                            }
+                                                        />
+                                                    </span>
                                                 </div>
                                                 <p className="text-muted-foreground text-sm">
                                                     {item.supplier_rate ? (

@@ -188,7 +188,7 @@ export default function ProductSearchSelect({
 
     if (value !== '') {
         return (
-            <div className="border-input bg-surface-subtle flex h-9 items-center justify-between gap-2 rounded-md border px-3 text-sm max-sm:h-10">
+            <div className="border-input bg-surface-subtle flex h-9 items-center justify-between gap-2 rounded-lg border px-3 text-sm max-sm:h-10">
                 <span className="min-w-0 truncate">
                     {selectedLabel ?? value}{' '}
                     <span className="text-muted-foreground text-xs">

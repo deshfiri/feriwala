@@ -28,8 +28,12 @@ export function UserMenuContent({ user }: Props) {
 
     return (
         <>
+            {/*
+             * Who is signed in, in the page's own ink: a menu's label is
+             * otherwise a quiet caption, and this is the menu's heading.
+             */}
             <DropdownMenuLabel className="p-0 font-normal">
-                <div className="flex items-center gap-2.5 px-2 py-2 text-left text-sm">
+                <div className="text-foreground flex items-center gap-2.5 px-2 py-2 text-left text-sm font-normal">
                     <UserInfo user={user} showEmail={true} />
                 </div>
             </DropdownMenuLabel>

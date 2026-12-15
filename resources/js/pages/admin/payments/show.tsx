@@ -101,7 +101,12 @@ export default function AdminPaymentShow({ payment, logs, manual }: Props) {
                     title={payment.reference}
                     description={payment.account ?? undefined}
                     actions={
-                        <Button asChild variant="ghost" size="sm">
+                        <Button
+                            asChild
+                            variant="ghost"
+                            size="sm"
+                            className="max-sm:border-input max-sm:bg-background max-sm:border max-sm:shadow-xs"
+                        >
                             <Link href={index()}>{t('payments.back')}</Link>
                         </Button>
                     }

@@ -691,6 +691,23 @@ html:not(.dark) {
 }
 
 /*
+ * A phone's page is never wider than its screen. When anything on the page
+ * sticks out past the edge — even something a browser add-on put there —
+ * Chrome on Android widens the whole page to fit it, and every fixed panel
+ * (the search sheet, the menu) stretches past the screen along with it.
+ * `clip`, not `hidden`, so the top bar keeps sticking.
+ *
+ * Nor does a double tap zoom: Safari stays zoomed from page to page, and a
+ * page left zoomed in reads as cut off at its edge. Pinching still zooms.
+ */
+@media (width < 64rem) {
+    html {
+        overflow-x: clip;
+        touch-action: manipulation;
+    }
+}
+
+/*
  * A row that scrolls sideways without drawing a scrollbar: tabs, filter
  * chips, a phone's row of page actions. The content itself shows that there
  * is more; a scrollbar under a row of chips only looks broken.
@@ -701,6 +718,23 @@ html:not(.dark) {
     &::-webkit-scrollbar {
         display: none;
     }
+}
+
+/*
+ * Such a row fades out across the 16px gutter at each end (polish,
+ * 2026-12-15): a tab or chip the screen's edge cuts through trails off softly
+ * instead of stopping mid-word against a hard line. Only the gutters fade, so
+ * a row scrolled to either end shows its first and last item whole. Used with
+ * the breakpoint at which the row has those gutters, e.g. `max-sm:edge-fade-x`.
+ */
+@utility edge-fade-x {
+    mask-image: linear-gradient(
+        to right,
+        transparent,
+        black 1rem,
+        black calc(100% - 1rem),
+        transparent
+    );
 }
 
 @layer base {
@@ -1252,3 +1286,297 @@ html:not(.dark) {
         }
     }
 }
+
+/* === Polish: shell (start) === */
+
+/*
+ * The rail and the slide-out menu, in every panel (polish, 2026-12-15). A row
+ * under the pointer takes the same quiet neutral fill as every other surface,
+ * so the brand colour marks one thing only: the page you are on. Before, the
+ * hover was a brand tint, which on an open section read as a second current
+ * row.
+ */
+:root,
+.dark {
+    --sidebar-accent: var(--muted);
+    --sidebar-accent-foreground: var(--foreground);
+}
+
+/*
+ * The current row is a fill under a white label. In dark mode it takes the
+ * base accent rather than the lifted one, so the label keeps the ≈3.9:1 it
+ * has in light instead of ≈2.7:1 — the same orange as the dark-mode buttons.
+ * The lifted accent stays for brand text and icons on a dark ground;
+ * `bg-nav-active` is only ever a fill.
+ */
+.dark {
+    --nav-active: var(--nav-base);
+    --nav-active-foreground: var(--nav-on);
+}
+
+/* === Polish: shell (end) === */
+
+/* === Polish: surfaces (start) === */
+
+[data-slot='card'] {
+    transition:
+        border-color 0.15s ease,
+        box-shadow 0.15s ease;
+}
+
+/* A card wrapped in a link or button says so on hover. */
+@media (hover: hover) {
+    :is(a, button):hover > [data-slot='card'] {
+        border-color: var(--brand-border);
+        box-shadow: var(--shadow-md);
+    }
+}
+
+/*
+ * On a phone a page's header actions share a row and stretch to fill it, so
+ * a borderless (ghost) action — "Back to wallet", "View all" — would read as
+ * a line of centred text rather than a button. There it takes the outline
+ * button's border and ground; on a computer it stays as the page drew it.
+ */
+@media (width < 40rem) {
+    [data-slot='page-header-actions']
+        > :is(
+            [data-slot='button'],
+            [data-slot$='-trigger']
+        ).hover\:bg-accent:not(.border) {
+        border: 1px solid var(--input);
+        background-color: var(--background);
+        box-shadow: var(--shadow-xs);
+    }
+}
+
+/*
+ * Anything filled with the accent under a white label — an initials circle,
+ * a chosen step — takes the base accent in dark mode, as buttons and the
+ * current navigation row do, so the label reads as well as it does in light.
+ */
+.dark .bg-brand.text-brand-foreground {
+    background-color: var(--brand-base);
+    color: var(--brand-on);
+}
+
+/* === Polish: surfaces (end) === */
+
+/* === Polish: lists (start) === */
+@media (min-width: 48rem) {
+    /* Many filters get a row of their own: row 1 = search … actions. */
+    /* Pages hand over either the controls or one wrapper holding them. */
+    [data-slot='data-table-toolbar']:has([data-slot='data-table-search'])
+        [data-slot='data-table-filters']:is(
+            :has(> :nth-child(3)),
+            :has(> :only-child > :nth-child(3))
+        ) {
+        display: flex;
+        flex-basis: 100%;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 0.5rem;
+        order: 9;
+    }
+}
+
+/* A shade shows on the side of a wide table that has hidden columns. */
+[data-slot='data-table-scroll'] {
+    background:
+        linear-gradient(to right, var(--card) 40%, transparent) left / 2.5rem
+            100% no-repeat local,
+        linear-gradient(to left, var(--card) 40%, transparent) right / 2.5rem
+            100% no-repeat local,
+        radial-gradient(
+                farthest-side at 0 50%,
+                var(--elevation-strong),
+                transparent
+            )
+            left / 0.875rem 100% no-repeat scroll,
+        radial-gradient(
+                farthest-side at 100% 50%,
+                var(--elevation-strong),
+                transparent
+            )
+            right / 0.875rem 100% no-repeat scroll;
+    background-color: var(--card);
+}
+
+/*
+ * A row's borderless action at the foot of its card ("Open") lines its words
+ * up with the figures above it, at the card's own edge: its padding goes
+ * outside that edge rather than between it and the words.
+ */
+[data-card-part='actions']
+    :is([data-slot='button'], [data-slot$='-trigger']).hover\:bg-accent:not(
+        .border,
+        .bg-primary,
+        .bg-secondary,
+        .bg-destructive
+    ):last-child {
+    margin-right: -0.75rem;
+}
+
+/* === Polish: lists (end) === */
+
+/* === Polish: forms-overlays (start) === */
+
+/* One control radius (8px): only the vendored default corner moves. */
+:is(
+        [data-slot='button'],
+        [data-slot$='-trigger'],
+        [data-slot='input']
+    ).rounded-md:not([data-slot='sidebar'] *) {
+    border-radius: var(--radius-lg);
+}
+
+/* Field hover: the border one step firmer. */
+@media (hover: hover) {
+    :is(
+            [data-slot='input'],
+            [data-slot='select-trigger'],
+            [data-slot='native-select'],
+            [data-slot='textarea']
+        ):hover:not(:focus-visible, :disabled, [aria-invalid='true']) {
+        border-color: color-mix(in srgb, var(--foreground) 22%, transparent);
+    }
+}
+
+/*
+ * A plain `<select>` a screen still styles by hand (forty-odd of them, in
+ * filters and settings forms) stands beside the shared `NativeSelect` with
+ * its corner, its soft shadow and, in dark mode, its raised ground rather
+ * than the canvas, so the two cannot be told apart but for the arrow.
+ */
+select.border-input:not([data-slot], [multiple]) {
+    box-shadow: var(--shadow-xs);
+}
+
+select.rounded-md:not([data-slot]) {
+    border-radius: var(--radius-lg);
+}
+
+.dark select.bg-background:not([data-slot]) {
+    background-color: color-mix(in oklab, var(--input) 30%, transparent);
+}
+
+[data-slot='input'][type='file']::file-selector-button {
+    height: 1.75rem;
+    margin-inline-end: 0.75rem;
+    padding-inline: 0.75rem;
+    border: 0;
+    border-radius: var(--radius-md);
+    background: var(--muted);
+    color: var(--foreground);
+    font-weight: 500;
+}
+
+/* Menus and select lists. */
+:is(
+    [data-slot='dropdown-menu-content'],
+    [data-slot='dropdown-menu-sub-content']
+).rounded-md {
+    border-radius: var(--radius-xl);
+}
+
+:is(
+    [data-slot='dropdown-menu-item'],
+    [data-slot='dropdown-menu-checkbox-item'],
+    [data-slot='dropdown-menu-radio-item'],
+    [data-slot='dropdown-menu-sub-trigger'],
+    [data-slot='select-item']
+).rounded-sm {
+    border-radius: var(--radius-lg);
+}
+
+@media (width >= 40rem) {
+    [data-slot='select-content'].rounded-md {
+        border-radius: var(--radius-xl);
+    }
+}
+
+[data-slot='dropdown-menu-label'] {
+    font-size: var(--text-xs);
+    font-weight: 500;
+    color: var(--muted-foreground);
+}
+
+/* Tooltips: neutral ink, not orange. */
+[data-slot='tooltip-content'] {
+    background-color: var(--foreground);
+    color: var(--card);
+    border-radius: var(--radius-md);
+    font-weight: 500;
+}
+
+[data-slot='tooltip-content'] svg {
+    background-color: var(--foreground);
+    fill: var(--foreground);
+}
+
+.dark [data-slot='tooltip-content'] {
+    background-color: var(--elevated);
+    color: var(--elevated-foreground);
+    box-shadow:
+        0 0 0 1px var(--border),
+        var(--shadow-md);
+}
+
+.dark [data-slot='tooltip-content'] svg {
+    background-color: var(--elevated);
+    fill: var(--elevated);
+}
+
+/* Dialog and sheet close: a 32px target on a pointer device. */
+[data-slot='dialog-title'] {
+    letter-spacing: -0.01em;
+}
+
+@media (pointer: fine) {
+    :is(
+            [data-slot='dialog-content']:not([data-sheet]),
+            [data-slot='sheet-content']
+        )
+        > button:last-child {
+        top: 0.75rem;
+        right: 0.75rem;
+        padding: 0.5rem;
+        border-radius: var(--radius-lg);
+        opacity: 1;
+        color: var(--muted-foreground);
+    }
+
+    :is(
+            [data-slot='dialog-content']:not([data-sheet]),
+            [data-slot='sheet-content']
+        )
+        > button:last-child:hover {
+        background-color: var(--muted);
+        color: var(--foreground);
+    }
+}
+
+/* Dark primary fills: the base accent under a white label, as in light. */
+.dark :is([data-slot='button'], [data-slot$='-trigger']).bg-primary {
+    background-color: var(--button-base);
+}
+
+.dark :is([data-slot='button'], [data-slot$='-trigger']).bg-brand {
+    background-color: var(--brand-base);
+}
+
+.dark
+    :is([data-slot='button'], [data-slot$='-trigger']).bg-primary:hover:not(
+        :disabled
+    ) {
+    background-color: color-mix(in srgb, var(--button-base) 88%, white);
+}
+
+.dark
+    :is([data-slot='button'], [data-slot$='-trigger']).bg-brand:hover:not(
+        :disabled
+    ) {
+    background-color: color-mix(in srgb, var(--brand-base) 88%, white);
+}
+
+/* === Polish: forms-overlays (end) === */

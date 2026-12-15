@@ -1,4 +1,4 @@
-import { Link, usePage } from '@inertiajs/react';
+import { Link } from '@inertiajs/react';
 import { Eye, EyeOff, ShoppingCart, Wallet } from 'lucide-react';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import {
@@ -15,6 +15,7 @@ import {
     TooltipTrigger,
 } from '@/components/ui/tooltip';
 import { useTranslation } from '@/hooks/use-translation';
+import { useWorkingAccount } from '@/hooks/use-working-account';
 import type { Money } from '@/lib/money';
 import { cn } from '@/lib/utils';
 import { show as cartShow } from '@/routes/wholesale/cart';
@@ -29,7 +30,7 @@ export const BALANCE_REVEAL_MS = 4000;
  * account to, and each only where that facility is real for the account.
  */
 export default function PartnerHeaderTools() {
-    const { account } = usePage().props;
+    const account = useWorkingAccount();
 
     if (!account) {
         return null;
@@ -44,7 +45,8 @@ export default function PartnerHeaderTools() {
          */
         <div
             className={cn(
-                'flex items-center gap-1 lg:gap-0.5',
+                // The bar's one 4px step between controls, at every width.
+                'flex items-center gap-1',
                 !account.allowsWholesale && 'hidden md:flex',
             )}
         >
@@ -60,7 +62,7 @@ export default function PartnerHeaderTools() {
  */
 function CartShortcut() {
     const { t } = useTranslation();
-    const { account } = usePage().props;
+    const account = useWorkingAccount();
     const lines = account?.wholesaleCartLines ?? 0;
     const label =
         lines > 0

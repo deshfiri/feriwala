@@ -96,7 +96,7 @@ export default function SupplierPageTabs({ set }: { set: SupplierPageSet }) {
         <nav
             ref={rowRef}
             aria-label={t('nav.supplier_tabs.label')}
-            className="-mx-4 flex snap-x scroll-px-4 gap-1 overflow-x-auto border-b px-4 max-lg:scrollbar-none sm:mx-0 sm:scroll-px-0 sm:px-0"
+            className="max-sm:edge-fade-x -mx-4 flex snap-x scroll-px-4 gap-1 overflow-x-auto border-b px-4 max-lg:scrollbar-none sm:mx-0 sm:scroll-px-0 sm:px-0"
         >
             {tabs.map((tab) => {
                 const active = isCurrentUrl(tab.href);

@@ -176,7 +176,7 @@ export default function AdminAccountsIndex({
             sortable: true,
             card: 'title',
             cell: (row) => (
-                <div className="min-w-0">
+                <div className="min-w-0 md:max-w-64 2xl:max-w-none">
                     {/* Whole on a phone card, which it heads; one line in the table. */}
                     <div className="font-medium md:truncate">{row.name}</div>
                     <div className="text-muted-foreground truncate text-xs">
@@ -193,12 +193,14 @@ export default function AdminAccountsIndex({
                 <div className="min-w-0 text-xs">
                     {/* Verification is stated in words, never by colour or a
                         bare tick (§33.9). */}
-                    <div className="truncate">
+                    <div className="break-words md:truncate">
                         {row.email ?? '—'}
-                        {' · '}
-                        {row.email_verified
-                            ? t('accounts.verified')
-                            : t('accounts.unverified')}
+                        <span className="whitespace-nowrap">
+                            {' · '}
+                            {row.email_verified
+                                ? t('accounts.verified')
+                                : t('accounts.unverified')}
+                        </span>
                     </div>
                     <div className="text-muted-foreground truncate">
                         <PhoneText number={row.mobile} />
@@ -270,7 +272,7 @@ export default function AdminAccountsIndex({
                 setFilter(key, value === ALL ? undefined : value)
             }
         >
-            <SelectTrigger size="sm" className="w-44" aria-label={label}>
+            <SelectTrigger size="sm" className="w-52" aria-label={label}>
                 <SelectValue placeholder={label} />
             </SelectTrigger>
             <SelectContent>
