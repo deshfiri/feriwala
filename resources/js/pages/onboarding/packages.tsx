@@ -90,7 +90,7 @@ function PackageCard({
     return (
         <section
             className={cn(
-                'bg-card flex flex-col rounded-xl border p-5 shadow-sm',
+                'bg-card flex flex-col rounded-xl border p-4 shadow-sm sm:p-5',
                 isSelected
                     ? 'border-brand ring-brand/20 ring-2'
                     : 'border-border',

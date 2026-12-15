@@ -10,10 +10,11 @@ import {
     Users,
     X,
 } from 'lucide-react';
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import TablePagination from '@/components/data-table/table-pagination';
 import PageContainer from '@/components/page-container';
 import PageHeader from '@/components/page-header';
+import { useKeepInView } from '@/components/section-tabs';
 import EmptyState from '@/components/states/empty-state';
 import StatCard, { StatCardGrid } from '@/components/stat-card';
 import StatusPill from '@/components/status-pill';
@@ -131,6 +132,11 @@ export default function AdminActivityLog({
     const { search, setSearch, setFilter, goToPage, clearAll } = useTableQuery({
         only: ['entries', 'filters'],
     });
+    const peopleRef = useRef<HTMLDivElement>(null);
+
+    // On a phone the people are one row that scrolls sideways; the one the
+    // log is open for stays in view.
+    useKeepInView(peopleRef, `[data-person="${filters.person ?? 'everyone'}"]`);
 
     const filtered =
         search !== '' ||
@@ -245,8 +251,12 @@ export default function AdminActivityLog({
                     <h2 className="text-sm font-semibold">
                         {t('audit.people.title')}
                     </h2>
-                    <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
+                    <div
+                        ref={peopleRef}
+                        className="flex gap-3 max-sm:-mx-4 max-sm:-my-1 max-sm:snap-x max-sm:scroll-px-4 max-sm:scrollbar-none max-sm:overflow-x-auto max-sm:px-4 max-sm:py-1 sm:grid sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4"
+                    >
                         <PersonCard
+                            value="everyone"
                             label={t('audit.people.everyone')}
                             detail={t('audit.people.everyone_help')}
                             selected={filters.person === null}
@@ -255,6 +265,7 @@ export default function AdminActivityLog({
                         {people.staff.map((person) => (
                             <PersonCard
                                 key={person.id}
+                                value={person.id}
                                 label={person.name}
                                 avatar={initials(person.name)}
                                 detail={t('audit.people.week', {
@@ -267,6 +278,7 @@ export default function AdminActivityLog({
                         ))}
                         {people.system > 0 && (
                             <PersonCard
+                                value="system"
                                 label={t('audit.system')}
                                 detail={t('audit.people.month', {
                                     count: people.system,
@@ -307,7 +319,7 @@ export default function AdminActivityLog({
                                     event.target.value || undefined,
                                 )
                             }
-                            className={controlClass}
+                            className={cn(controlClass, 'max-sm:w-full')}
                         >
                             <option value="">{t('audit.all_modules')}</option>
                             {modules.map((module) => (
@@ -317,7 +329,7 @@ export default function AdminActivityLog({
                             ))}
                         </select>
 
-                        <div className="flex items-center gap-1.5">
+                        <div className="flex items-center gap-1.5 max-sm:w-full">
                             <Input
                                 type="date"
                                 aria-label={t('audit.from')}
@@ -328,7 +340,7 @@ export default function AdminActivityLog({
                                         event.target.value || undefined,
                                     )
                                 }
-                                className="h-9 w-37"
+                                className="h-9 w-37 max-sm:w-auto max-sm:min-w-0 max-sm:flex-1"
                             />
                             <span
                                 className="text-muted-foreground text-sm"
@@ -346,7 +358,7 @@ export default function AdminActivityLog({
                                         event.target.value || undefined,
                                     )
                                 }
-                                className="h-9 w-37"
+                                className="h-9 w-37 max-sm:w-auto max-sm:min-w-0 max-sm:flex-1"
                             />
                         </div>
 
@@ -453,6 +465,7 @@ export default function AdminActivityLog({
  * One person to open the log for — or everyone, or the system itself.
  */
 function PersonCard({
+    value,
     label,
     detail,
     avatar,
@@ -461,6 +474,8 @@ function PersonCard({
     selected,
     onSelect,
 }: {
+    /** Which person this is, for keeping the chosen one in view on a phone. */
+    value: string;
     label: string;
     detail: string;
     avatar?: string;
@@ -489,8 +504,9 @@ function PersonCard({
             type="button"
             aria-pressed={selected}
             onClick={onSelect}
+            data-person={value}
             className={cn(
-                'bg-card hover:bg-surface-hover flex items-center gap-3 rounded-xl border p-3 text-left shadow-sm transition-colors',
+                'bg-card hover:bg-surface-hover flex items-center gap-3 rounded-xl border p-3 text-left shadow-sm transition-colors max-sm:w-56 max-sm:shrink-0 max-sm:snap-start',
                 selected && 'border-brand ring-brand/30 ring-2',
             )}
         >

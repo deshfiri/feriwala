@@ -42,7 +42,7 @@ export default function MyDamages({ damages }: Props) {
                     />
                 ) : (
                     <ul
-                        className="grid gap-3 md:grid-cols-2 xl:grid-cols-3"
+                        className="grid grid-cols-1 gap-3 md:grid-cols-2 xl:grid-cols-3"
                         aria-label={t('damages.title')}
                     >
                         {damages.data.map((damage) => (
@@ -141,7 +141,7 @@ export default function MyDamages({ damages }: Props) {
                                     </span>
                                     <Link
                                         href={show(damage.id)}
-                                        className="text-foreground underline-offset-4 hover:underline"
+                                        className="text-foreground underline-offset-4 hover:underline max-sm:-my-3 max-sm:py-3"
                                     >
                                         {t('damages.open')}
                                     </Link>

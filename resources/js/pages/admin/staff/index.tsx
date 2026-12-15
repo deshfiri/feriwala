@@ -1,5 +1,5 @@
 import { Head, Link } from '@inertiajs/react';
-import { UserCog, UserPlus } from 'lucide-react';
+import { ChevronRight, UserCog, UserPlus } from 'lucide-react';
 import DataTable from '@/components/data-table/data-table';
 import PageContainer from '@/components/page-container';
 import PageHeader from '@/components/page-header';
@@ -140,8 +140,8 @@ export default function PlatformStaffIndex({ staff, can }: Props) {
                             href={staffShow(row.public_id)}
                             className="flex items-center justify-between gap-3"
                         >
-                            <div className="min-w-0">
-                                <div className="truncate font-medium">
+                            <div className="min-w-0 flex-1">
+                                <div className="truncate text-sm font-medium">
                                     {row.name}
                                 </div>
                                 <div className="text-muted-foreground truncate text-xs">
@@ -152,6 +152,10 @@ export default function PlatformStaffIndex({ staff, can }: Props) {
                             <StatusPill
                                 tone={row.identity_status_tone}
                                 label={row.identity_status_label}
+                            />
+                            <ChevronRight
+                                aria-hidden="true"
+                                className="text-muted-foreground -mr-1 size-4 shrink-0"
                             />
                         </Link>
                     )}

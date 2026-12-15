@@ -22,17 +22,28 @@ export default function ActivationStepper({
 }) {
     const { t } = useTranslation();
 
+    /*
+     * Below `md` the steps run down the card as a timeline, a line joining
+     * each marker to the next: nine steps across a phone broke into rows
+     * with a line running on to nothing at the end of each. From `md` they
+     * are one row; up to `xl` the gaps are tighter so all nine still fit
+     * beside the rail or on a tablet.
+     */
     return (
         <ol
             className={cn(
                 'flex flex-wrap items-start gap-x-2 gap-y-4',
+                'max-md:flex-col max-md:flex-nowrap max-md:gap-y-0 md:max-xl:gap-x-1',
                 className,
             )}
             aria-label={t('onboarding.stepper.aria_label')}
         >
             {steps.map((step, index) => (
-                <li key={step.key} className="flex flex-1 items-start gap-2">
-                    <div className="flex min-w-0 flex-1 flex-col items-center gap-1.5 text-center">
+                <li
+                    key={step.key}
+                    className="flex flex-1 items-start gap-2 max-md:flex-none max-md:flex-col max-md:gap-0.5 md:max-xl:gap-1"
+                >
+                    <div className="flex min-w-0 flex-1 flex-col items-center gap-1.5 text-center max-md:flex-none max-md:flex-row max-md:gap-3 max-md:text-start">
                         <StepMarker
                             state={step.state}
                             position={step.position}
@@ -40,7 +51,7 @@ export default function ActivationStepper({
 
                         <span
                             className={cn(
-                                'text-xs leading-tight',
+                                'text-xs leading-tight max-md:text-sm',
                                 step.state === 'current' &&
                                     'text-foreground font-semibold',
                                 step.state === 'blocked' &&
@@ -65,6 +76,7 @@ export default function ActivationStepper({
                             aria-hidden="true"
                             className={cn(
                                 'mt-3.5 h-px min-w-4 flex-1',
+                                'max-md:ms-[13.5px] max-md:mt-0 max-md:mb-0.5 max-md:h-3 max-md:w-px max-md:min-w-0 max-md:flex-none md:max-xl:min-w-2',
                                 step.state === 'done'
                                     ? 'bg-success'
                                     : 'bg-border',

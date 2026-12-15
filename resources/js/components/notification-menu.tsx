@@ -1,6 +1,11 @@
 import { Link, router, usePage } from '@inertiajs/react';
 import { Bell, BellOff, Check, CheckCheck } from 'lucide-react';
-import { HeaderHint, headerIconControl } from '@/components/header/header-bar';
+import {
+    HeaderHint,
+    headerBadge,
+    headerIcon,
+    headerIconControl,
+} from '@/components/header/header-bar';
 import { Button } from '@/components/ui/button';
 import {
     DropdownMenu,
@@ -53,12 +58,9 @@ export default function NotificationMenu() {
                                 : t('nav.notifications.none')
                         }
                     >
-                        <Bell aria-hidden="true" className="size-4" />
+                        <Bell aria-hidden="true" className={headerIcon} />
                         {hasUnread && (
-                            <span
-                                aria-hidden="true"
-                                className="bg-brand text-brand-foreground ring-background absolute -top-0.5 -right-0.5 flex h-4 min-w-4 items-center justify-center rounded-full px-1 text-[10px] leading-none font-semibold tabular-nums ring-2"
-                            >
+                            <span aria-hidden="true" className={headerBadge}>
                                 {unreadCount > BADGE_CAP
                                     ? `${BADGE_CAP}+`
                                     : unreadCount}

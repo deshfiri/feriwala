@@ -72,7 +72,7 @@ export default function Renewal({
 
             <h1 className="sr-only">{t('package.renewal.title')}</h1>
 
-            <div className="space-y-6">
+            <div className="space-y-4 sm:space-y-6">
                 <Heading
                     variant="small"
                     title={t('package.renewal.title')}
@@ -84,7 +84,7 @@ export default function Renewal({
                         {t('package.renewal.summary')}
                     </h2>
 
-                    <dl className="grid gap-3 text-sm sm:grid-cols-2">
+                    <dl className="grid grid-cols-2 gap-3 text-sm">
                         <div>
                             <dt className="text-muted-foreground text-xs">
                                 {current?.package ?? renewal.package}
@@ -150,7 +150,7 @@ export default function Renewal({
                 {quote.is_payable ? (
                     <Form
                         {...pay.form()}
-                        className="bg-card border-border space-y-4 rounded-xl border p-5"
+                        className="bg-card border-border space-y-4 rounded-xl border p-4 sm:p-5"
                     >
                         {({ processing, errors }) => (
                             <>

@@ -207,7 +207,8 @@ export default function AdminShipmentShow({
 
                     {shipment.can_manage &&
                         shipment.available_actions.length > 0 && (
-                            <div className="mt-4 flex flex-wrap gap-2">
+                            // On a phone the steps fill their rows rather than leaving a ragged edge.
+                            <div className="mt-4 flex flex-wrap gap-2 max-sm:*:grow max-sm:*:basis-[calc(50%-0.25rem)]">
                                 {shipment.available_actions.map((action) => (
                                     <Button
                                         key={action}

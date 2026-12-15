@@ -4,6 +4,7 @@ import { useRef, useState } from 'react';
 import LearningVideoController from '@/actions/App/Http/Controllers/Admin/LearningVideoController';
 import FormField from '@/components/forms/form-field';
 import NativeSelect from '@/components/forms/native-select';
+import SubmitButton from '@/components/forms/submit-button';
 import Textarea from '@/components/forms/textarea';
 import {
     captureFrame,
@@ -256,7 +257,7 @@ export default function LearningVideoForm({
                 <Form
                     {...action}
                     options={{ preserveScroll: true }}
-                    className="space-y-6"
+                    className="space-y-4 sm:space-y-6"
                 >
                     {({ errors, processing }) => (
                         <>
@@ -361,7 +362,7 @@ export default function LearningVideoForm({
                                         </Notice>
                                     )}
 
-                                    <div className="grid gap-4 sm:grid-cols-[minmax(0,1fr)_12rem]">
+                                    <div className="grid grid-cols-1 gap-4 sm:grid-cols-[minmax(0,1fr)_12rem]">
                                         <FormField
                                             label={t(
                                                 'learning.admin.form.thumbnail',
@@ -729,9 +730,9 @@ export default function LearningVideoForm({
                             </SectionCard>
 
                             <div className="flex justify-end">
-                                <Button type="submit" disabled={processing}>
+                                <SubmitButton processing={processing}>
                                     {t('learning.admin.form.save')}
-                                </Button>
+                                </SubmitButton>
                             </div>
                         </>
                     )}

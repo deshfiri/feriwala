@@ -762,7 +762,8 @@ html:not(.dark) {
     /*
      * The menu button shows the three-line menu mark every phone app uses, in
      * place of `ui/sidebar`'s rail-panel icon: the same Lucide glyph, drawn as
-     * a mask so it takes the button's colour and stroke.
+     * a mask so it takes the button's colour and stroke, at the 20px of the
+     * bar's other icons.
      */
     [data-sidebar='trigger'] > svg {
         display: none;
@@ -771,8 +772,8 @@ html:not(.dark) {
     [data-sidebar='trigger']::before {
         --menu-glyph: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round'%3E%3Cpath d='M4 6h16M4 12h16M4 18h16'/%3E%3C/svg%3E");
 
-        width: 1rem;
-        height: 1rem;
+        width: 1.25rem;
+        height: 1.25rem;
         background-color: currentColor;
         content: '';
         -webkit-mask: var(--menu-glyph) center / contain no-repeat;
@@ -812,19 +813,26 @@ html:not(.dark) {
 
 /*
  * Its close button, which `ui/sidebar` hides, is the way out besides tapping
- * the page: a header-sized control at the end of the menu's logo row.
+ * the page: one of the top bar's round 40px controls, its cross at the bar's
+ * 20px and in the bar's ink, at the end of the menu's logo row and in line
+ * with the chevrons of the rows below it.
  */
 [data-slot='sidebar'][data-mobile='true'] > button:last-child {
-    top: calc(var(--safe-top) + (var(--header-height) - 2.25rem) / 2);
+    top: calc(var(--safe-top) + (var(--header-height) - 2.5rem) / 2);
     right: 0.75rem;
     display: inline-flex;
-    width: 2.25rem;
-    height: 2.25rem;
+    width: 2.5rem;
+    height: 2.5rem;
     align-items: center;
     justify-content: center;
-    border-radius: var(--radius-lg);
-    color: var(--muted-foreground);
+    border-radius: calc(infinity * 1px);
+    color: color-mix(in oklab, var(--foreground) 80%, transparent);
     opacity: 1;
+}
+
+[data-slot='sidebar'][data-mobile='true'] > button:last-child > svg {
+    width: 1.25rem;
+    height: 1.25rem;
 }
 
 [data-slot='sidebar'][data-mobile='true'] > button:last-child:hover {

@@ -1,5 +1,5 @@
-import { Head, Link } from '@inertiajs/react';
-import { ArrowLeft, Receipt } from 'lucide-react';
+import { Head } from '@inertiajs/react';
+import { Receipt } from 'lucide-react';
 import { useState } from 'react';
 import SupplierWalletAdjustmentController from '@/actions/App/Http/Controllers/Admin/SupplierWalletAdjustmentController';
 import DataTable from '@/components/data-table/data-table';
@@ -136,18 +136,12 @@ export default function AdminSupplierWalletShow({
                         supplier: wallet.supplier,
                     })}
                     description={wallet.supplier_reference}
+                    back={{
+                        href: index(),
+                        label: t('supplier.admin.wallets.back'),
+                    }}
                     actions={
                         <>
-                            <Button variant="outline" size="sm" asChild>
-                                <Link href={index()}>
-                                    <ArrowLeft
-                                        className="size-4"
-                                        aria-hidden="true"
-                                    />
-                                    {t('supplier.admin.wallets.back')}
-                                </Link>
-                            </Button>
-
                             {can.convert && (
                                 <Button
                                     variant="outline"
@@ -170,7 +164,7 @@ export default function AdminSupplierWalletShow({
                     }
                 />
 
-                <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+                <div className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-3 max-sm:[&>*:first-child]:col-span-2">
                     <SectionCard
                         title={t(
                             'supplier.admin.wallets.columns.platform_credit',
@@ -204,7 +198,7 @@ export default function AdminSupplierWalletShow({
                     </SectionCard>
                 </div>
 
-                <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+                <div className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4">
                     <SectionCard
                         title={t('supplier.admin.wallets.columns.total')}
                     >

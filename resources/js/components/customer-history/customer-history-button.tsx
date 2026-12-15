@@ -15,11 +15,17 @@ import CustomerHistoryDrawer from './customer-history-drawer';
 export default function CustomerHistoryButton({
     url,
     compact = false,
+    shortOnPhone = false,
 }: {
     /** Where the history is read from: the staff or the Partner address of one order. */
     url: string;
     /** In a list row: a short word instead of the whole one. */
     compact?: boolean;
+    /**
+     * In a page header that a phone shares between several buttons: the short
+     * word below `sm`, the whole one from it (mobile redesign, 2026-12-15).
+     */
+    shortOnPhone?: boolean;
 }) {
     const { t } = useTranslation();
     const { customerHistory } = usePage().props;
@@ -36,11 +42,26 @@ export default function CustomerHistoryButton({
                 variant={compact ? 'ghost' : 'outline'}
                 size="sm"
                 onClick={() => setOpen(true)}
-                aria-label={compact ? t('fraud.history.open') : undefined}
+                aria-label={
+                    compact || shortOnPhone
+                        ? t('fraud.history.open')
+                        : undefined
+                }
                 data-test="customer-history"
             >
                 <UserSearch aria-hidden="true" />
-                {t(compact ? 'fraud.history.short' : 'fraud.history.open')}
+                {shortOnPhone && !compact ? (
+                    <>
+                        <span className="sm:hidden">
+                            {t('fraud.history.short')}
+                        </span>
+                        <span className="max-sm:hidden">
+                            {t('fraud.history.open')}
+                        </span>
+                    </>
+                ) : (
+                    t(compact ? 'fraud.history.short' : 'fraud.history.open')
+                )}
             </Button>
             <CustomerHistoryDrawer
                 url={url}

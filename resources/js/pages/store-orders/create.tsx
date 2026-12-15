@@ -474,7 +474,7 @@ export default function NewStoreOrder({
                     title={t('store_orders.create.page_title')}
                     description={t('store_orders.create.description')}
                     actions={
-                        <div className="flex flex-wrap gap-2">
+                        <>
                             <Button asChild variant="outline" size="sm">
                                 <Link href={urls.back}>
                                     <ArrowLeft aria-hidden="true" />
@@ -490,7 +490,7 @@ export default function NewStoreOrder({
                                 <RotateCcw aria-hidden="true" />
                                 {t('store_orders.create.start_over')}
                             </Button>
-                        </div>
+                        </>
                     }
                 />
 
@@ -509,9 +509,9 @@ export default function NewStoreOrder({
                 ) : (
                     <form
                         onSubmit={submit}
-                        className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_24rem] lg:items-start"
+                        className="grid grid-cols-1 gap-4 sm:gap-6 lg:grid-cols-[minmax(0,1fr)_24rem] lg:items-start"
                     >
-                        <div className="min-w-0 space-y-6">
+                        <div className="min-w-0 space-y-4 sm:space-y-6">
                             {prefill && (
                                 <div data-test="repeating-order">
                                     <Notice tone="info" icon={History}>
@@ -844,7 +844,7 @@ export default function NewStoreOrder({
                                                 aria-label={t(
                                                     'store_orders.paying.window',
                                                 )}
-                                                className="flex flex-wrap gap-2"
+                                                className="grid grid-cols-3 gap-2 sm:flex sm:flex-wrap"
                                             >
                                                 {payment_windows.map(
                                                     (window) => (
@@ -957,7 +957,7 @@ export default function NewStoreOrder({
                             </Step>
                         </div>
 
-                        <aside className="lg:sticky lg:top-4">
+                        <aside className="min-w-0 lg:sticky lg:top-4">
                             <SectionCard
                                 title={t('store_orders.create.summary')}
                                 contentClassName="space-y-4"
@@ -1304,7 +1304,9 @@ function Step({
             description={description}
             actions={actions}
             // The customer, area and product lists open over the panel's edge.
-            className="overflow-visible"
+            // On a phone the title stays beside its number, however long the
+            // description under it runs.
+            className="overflow-visible max-sm:[&_[data-slot=card-header]>div:has(>h2)]:basis-0"
             contentClassName="space-y-4"
             leading={
                 <span

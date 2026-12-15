@@ -335,7 +335,12 @@ export default function EligibilitySection({
                 </div>
 
                 {canEdit && (
-                    <Button type="button" disabled={processing} onClick={save}>
+                    <Button
+                        type="button"
+                        className="w-full sm:w-auto"
+                        disabled={processing}
+                        onClick={save}
+                    >
                         {t('catalog.eligibility.save')}
                     </Button>
                 )}

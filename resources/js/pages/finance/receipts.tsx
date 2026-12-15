@@ -142,6 +142,11 @@ export default function Receipts({ receipts, filters }: Props) {
                     caption={t('package.receipts.title')}
                     searchPlaceholder={t('package.documents.search_receipts')}
                     onlyReload={['receipts', 'filters']}
+                    activeFilters={
+                        [filters.status, filters.from, filters.to].filter(
+                            Boolean,
+                        ).length
+                    }
                     filters={
                         <>
                             <NativeSelect

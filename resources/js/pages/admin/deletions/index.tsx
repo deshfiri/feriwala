@@ -43,7 +43,8 @@ export default function AdminDeletionsIndex({
             header: t('deletion.admin.columns.requester'),
             cell: (row) => (
                 <div className="min-w-0">
-                    <div className="truncate font-medium">
+                    {/* Whole on a phone card, which it heads; one line in the table. */}
+                    <div className="font-medium md:truncate">
                         {row.name ?? '—'}
                     </div>
                     <div className="text-muted-foreground truncate text-xs">
@@ -72,6 +73,9 @@ export default function AdminDeletionsIndex({
             key: 'waiting',
             header: t('deletion.admin.columns.waiting'),
             align: 'end',
+            // A kept record, not a queue: on a phone card this is a labelled
+            // line, not the figure beside the name.
+            card: 'field',
             cell: (row) =>
                 t('deletion.admin.days', { count: row.waiting_days }),
         },
@@ -117,6 +121,7 @@ export default function AdminDeletionsIndex({
                     caption={t('deletion.admin.caption')}
                     searchPlaceholder={t('deletion.admin.search')}
                     onlyReload={RELOAD_PROPS}
+                    activeFilters={getFilter('status') !== undefined ? 1 : 0}
                     filters={
                         <Select
                             value={getFilter('status') ?? 'all'}

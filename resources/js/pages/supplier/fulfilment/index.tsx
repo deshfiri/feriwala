@@ -43,7 +43,8 @@ export default function SupplierFulfilmentIndex({
             header: t('supplier.fulfilment.product'),
             cell: (row) => (
                 <div className="min-w-0">
-                    <div className="truncate font-medium">
+                    {/* A phone's card has room for the whole name. */}
+                    <div className="font-medium md:truncate">
                         {row.product_name}
                     </div>
                     <div className="text-muted-foreground font-mono text-xs">

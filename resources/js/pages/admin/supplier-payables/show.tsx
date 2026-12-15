@@ -1,5 +1,4 @@
 import { Form, Head, Link } from '@inertiajs/react';
-import { ArrowLeft } from 'lucide-react';
 import SupplierPayableController from '@/actions/App/Http/Controllers/Admin/SupplierPayableController';
 import ConfirmButton from '@/components/confirm/confirm-button';
 import MoneyAmount from '@/components/money-amount';
@@ -69,21 +68,16 @@ export default function AdminSupplierPayableShow({
                 <PageHeader
                     title={`${payable.product_name}${payable.variant_label ? ` · ${payable.variant_label}` : ''}`}
                     description={`${payable.reference} · ${payable.supplier} · ${payable.order_reference}`}
+                    back={{
+                        href: index(),
+                        label: t('supplier.admin.suppliers.back'),
+                    }}
                     actions={
                         <>
                             <StatusPill
                                 tone={payable.status_tone as never}
                                 label={payable.status_label}
                             />
-                            <Button variant="outline" size="sm" asChild>
-                                <Link href={index()}>
-                                    <ArrowLeft
-                                        className="size-4"
-                                        aria-hidden="true"
-                                    />
-                                    {t('supplier.admin.suppliers.back')}
-                                </Link>
-                            </Button>
                         </>
                     }
                 />

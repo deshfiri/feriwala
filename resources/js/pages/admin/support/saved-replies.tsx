@@ -134,7 +134,7 @@ function ReplyList({
             ) : (
                 <ul className="divide-y">
                     {replies.map((reply) => (
-                        <li key={reply.id} className="px-5 py-4">
+                        <li key={reply.id} className="px-4 py-4 sm:px-5">
                             {editing === reply.id ? (
                                 <ReplyEditor
                                     reply={reply}
@@ -260,8 +260,10 @@ function ReplyEditor({
                             required
                         >
                             {(field) => (
-                                <div className="flex items-center">
-                                    <span className="bg-muted text-muted-foreground flex h-9 items-center rounded-l-md border border-r-0 px-2 font-mono text-sm">
+                                // The "/" is as tall as the field beside it,
+                                // which is taller on a phone.
+                                <div className="flex items-stretch">
+                                    <span className="bg-muted text-muted-foreground flex items-center rounded-l-md border border-r-0 px-2 font-mono text-sm">
                                         /
                                     </span>
                                     <Input
@@ -299,17 +301,19 @@ function ReplyEditor({
                         )}
                     </FormField>
 
+                    {/* On a phone the choice and the buttons each take a full row. */}
                     <div className="flex flex-wrap items-end justify-between gap-3">
                         {canManageTeam && !reply ? (
                             <FormField
                                 label={t('support.saved_replies.fields.scope')}
+                                className="max-sm:w-full"
                             >
                                 {(field) => (
                                     <NativeSelect
                                         {...field}
                                         name="scope"
                                         defaultValue="mine"
-                                        className="w-56"
+                                        className="sm:w-56"
                                     >
                                         <option value="mine">
                                             {t(
@@ -325,9 +329,9 @@ function ReplyEditor({
                                 )}
                             </FormField>
                         ) : (
-                            <span />
+                            <span className="max-sm:hidden" />
                         )}
-                        <div className="flex gap-2">
+                        <div className="flex gap-2 max-sm:w-full max-sm:*:flex-1">
                             {onDone && (
                                 <Button
                                     type="button"

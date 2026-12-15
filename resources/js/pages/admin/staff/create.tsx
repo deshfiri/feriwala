@@ -114,14 +114,14 @@ export default function PlatformStaffCreate({
                                     <InputError message={errors.mobile} />
                                 </div>
 
-                                <fieldset className="grid gap-2">
+                                <fieldset className="grid gap-2 max-sm:gap-0">
                                     <legend className="text-xs font-medium">
                                         {t('access.staff.roles')}
                                     </legend>
                                     {roles.map((role) => (
                                         <label
                                             key={role.key}
-                                            className="flex items-center gap-2 text-sm"
+                                            className="flex items-center gap-2 text-sm max-sm:min-h-9"
                                         >
                                             <input
                                                 type="checkbox"
@@ -228,7 +228,7 @@ export default function PlatformStaffCreate({
                                 <Button
                                     type="submit"
                                     disabled={processing}
-                                    className="w-fit"
+                                    className="w-full sm:w-fit"
                                 >
                                     {processing && <Spinner />}
                                     {submitLabel}

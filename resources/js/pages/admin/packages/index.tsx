@@ -257,6 +257,7 @@ function PackageCard({
                     />
                 )}
 
+                <div className="flex items-center gap-1.5 max-sm:-mx-1 max-sm:grid max-sm:basis-full max-sm:auto-cols-fr max-sm:grid-flow-col sm:contents">
                 {row.can.update && onEdit && (
                     <Button variant="ghost" size="sm" onClick={onEdit}>
                         <Pencil className="size-4" />
@@ -315,6 +316,7 @@ function PackageCard({
                         {t('package.actions.archive')}
                     </ConfirmButton>
                 )}
+                </div>
             </div>
         </li>
     );

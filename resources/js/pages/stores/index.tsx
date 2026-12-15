@@ -127,11 +127,11 @@ export default function StoresIndex({ stores }: Props) {
                     searchable={false}
                     renderCard={(row) => (
                         <div className="space-y-2">
-                            <div className="flex items-start justify-between gap-2">
+                            <div className="flex items-start justify-between gap-3">
                                 <div className="min-w-0">
                                     <Link
                                         href={show(row.id)}
-                                        className="truncate text-sm font-medium underline-offset-4 hover:underline"
+                                        className="block text-sm font-medium break-words underline-offset-4 hover:underline"
                                     >
                                         {row.name}
                                     </Link>

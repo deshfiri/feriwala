@@ -62,7 +62,7 @@ export default function ManageSessions({ sessions = [] }: Props) {
     };
 
     return (
-        <div className="space-y-6">
+        <div className="space-y-4 sm:space-y-6">
             <Heading
                 variant="small"
                 title={t('security.sessions.title')}
@@ -78,9 +78,9 @@ export default function ManageSessions({ sessions = [] }: Props) {
                     sessions.map((session) => (
                         <div
                             key={session.id}
-                            className="flex items-center justify-between gap-4 border-b p-4 last:border-b-0"
+                            className="flex items-center justify-between gap-3 border-b p-4 last:border-b-0 sm:gap-4"
                         >
-                            <div className="flex min-w-0 items-center gap-4">
+                            <div className="flex min-w-0 items-center gap-3 sm:gap-4">
                                 <div className="bg-muted flex h-10 w-10 shrink-0 items-center justify-center rounded-xl">
                                     <Monitor className="text-muted-foreground h-5 w-5" />
                                 </div>
@@ -137,7 +137,11 @@ export default function ManageSessions({ sessions = [] }: Props) {
             {others.length > 0 && (
                 <ConfirmDialog
                     trigger={
-                        <Button variant="secondary" disabled={pending !== null}>
+                        <Button
+                            variant="secondary"
+                            disabled={pending !== null}
+                            className="w-full sm:w-auto"
+                        >
                             {t('security.sessions.sign_out_others')}
                         </Button>
                     }

@@ -256,12 +256,10 @@ export default function WebsiteCoupons({
                     title={t('website.coupons.title')}
                     description={t('website.coupons.subtitle')}
                     actions={
-                        <div className="flex flex-wrap items-center gap-2">
-                            <Button size="sm" onClick={() => setEditing('new')}>
-                                <Plus aria-hidden="true" />
-                                {t('website.coupons.add')}
-                            </Button>
-                        </div>
+                        <Button size="sm" onClick={() => setEditing('new')}>
+                            <Plus aria-hidden="true" />
+                            {t('website.coupons.add')}
+                        </Button>
                     }
                 />
 
@@ -280,6 +278,7 @@ export default function WebsiteCoupons({
                     caption={t('website.coupons.title')}
                     searchPlaceholder={t('website.coupons.search')}
                     onlyReload={['coupons', 'filters']}
+                    activeFilters={filters.state ? 1 : 0}
                     filters={
                         <NativeSelect
                             size="sm"

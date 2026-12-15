@@ -131,6 +131,7 @@ export default function Profile({
                                 <Button
                                     disabled={processing}
                                     data-test="update-profile-button"
+                                    className="w-full sm:w-auto"
                                 >
                                     {t('common.settings.profile.save')}
                                 </Button>

@@ -175,7 +175,8 @@ export default function SignatureForm({
                             </p>
                             <InputError message={errors.custom_signature} />
                         </div>
-                        <div className="flex flex-wrap gap-2">
+                        {/* On a phone the buttons share the form's width. */}
+                        <div className="flex flex-wrap gap-2 max-sm:*:flex-1">
                             <Button type="submit" disabled={processing}>
                                 {processing && <Spinner />}
                                 {t('support.signatures.save')}

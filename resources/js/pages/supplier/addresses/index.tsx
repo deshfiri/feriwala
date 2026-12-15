@@ -56,7 +56,7 @@ export default function SupplierAddressesIndex({
                         description={t('address.supplier.empty_description')}
                     />
                 ) : (
-                    <ul className="grid gap-4 sm:grid-cols-2">
+                    <ul className="grid grid-cols-1 gap-4 sm:grid-cols-2">
                         {active.map((address) => (
                             <li
                                 key={address.id}

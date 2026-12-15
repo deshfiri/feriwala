@@ -205,6 +205,9 @@ export default function StorefrontProfits({
                     caption={t('storefront_profit.admin_title')}
                     searchPlaceholder={t('storefront_profit.fields.order')}
                     onlyReload={['profits', 'filters']}
+                    activeFilters={
+                        [filters.status, filters.reason].filter(Boolean).length
+                    }
                     filters={
                         <div className="flex flex-wrap gap-2">
                             <select

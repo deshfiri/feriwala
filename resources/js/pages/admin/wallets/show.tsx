@@ -111,10 +111,18 @@ export default function AdminWalletShow({
                     description={t('wallet.admin.description')}
                     actions={
                         <>
+                            {/* Just the arrow below xl: on a phone three
+                                worded buttons do not fit one row, and on a
+                                tablet they squeeze the wallet's name. */}
                             <Button variant="ghost" size="sm" asChild>
-                                <Link href={index()}>
+                                <Link
+                                    href={index()}
+                                    aria-label={t('wallet.admin.back')}
+                                >
                                     <ArrowLeft aria-hidden="true" />
-                                    {t('wallet.admin.back')}
+                                    <span className="max-xl:hidden">
+                                        {t('wallet.admin.back')}
+                                    </span>
                                 </Link>
                             </Button>
 

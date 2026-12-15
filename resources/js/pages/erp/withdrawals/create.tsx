@@ -167,7 +167,11 @@ export default function AccountWithdrawalCreate({
                                         error={errors.amount}
                                     />
 
-                                    <Button type="submit" disabled={processing}>
+                                    <Button
+                                        type="submit"
+                                        disabled={processing}
+                                        className="w-full sm:w-auto"
+                                    >
                                         {processing && <Spinner />}
                                         {t('withdrawal.erp.submit')}
                                     </Button>

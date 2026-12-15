@@ -74,8 +74,8 @@ export default function ShowStore({ store }: Props) {
                     </Notice>
                 )}
 
-                <div className="grid gap-6 lg:grid-cols-3">
-                    <div className="space-y-6 lg:col-span-2">
+                <div className="grid grid-cols-1 gap-4 sm:gap-6 lg:grid-cols-3">
+                    <div className="min-w-0 space-y-4 sm:space-y-6 lg:col-span-2">
                         <SectionCard title={t('stores.show.details')}>
                             <DetailList columns={2}>
                                 <DetailItem
@@ -122,7 +122,7 @@ export default function ShowStore({ store }: Props) {
                                                 className="flex flex-wrap items-center justify-between gap-2 py-2 text-sm"
                                             >
                                                 <div className="min-w-0">
-                                                    <code className="font-mono text-xs">
+                                                    <code className="font-mono text-xs break-all">
                                                         {event.event}
                                                     </code>
                                                     <div className="text-muted-foreground text-xs">
@@ -156,7 +156,7 @@ export default function ShowStore({ store }: Props) {
                         </SectionCard>
                     </div>
 
-                    <div className="space-y-6">
+                    <div className="min-w-0 space-y-4 sm:space-y-6">
                         <SectionCard title={t('stores.show.history')}>
                             <ol className="space-y-3">
                                 {store.history.map((change, position) => (

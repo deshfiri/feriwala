@@ -42,7 +42,8 @@ export default function SupplierAllocationsIndex({
             header: t('supplier.allocations.product'),
             cell: (row) => (
                 <div className="min-w-0">
-                    <div className="truncate font-medium">
+                    {/* A phone's card has room for the whole name. */}
+                    <div className="font-medium md:truncate">
                         {row.product_name}
                     </div>
                     <div className="text-muted-foreground text-xs">
@@ -62,6 +63,8 @@ export default function SupplierAllocationsIndex({
             header: t('supplier.allocations.rate'),
             align: 'end',
             priority: 'secondary',
+            // The figure beside the product on a phone's card.
+            card: 'aside',
             cell: (row) =>
                 row.supplier_rate ? (
                     <MoneyAmount amount={row.supplier_rate} />
@@ -72,6 +75,7 @@ export default function SupplierAllocationsIndex({
         {
             key: 'payable',
             header: t('supplier.allocations.payable_status'),
+            card: 'badge',
             cell: (row) =>
                 row.payable ? (
                     <StatusPill

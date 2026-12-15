@@ -44,6 +44,7 @@ import { ProductThumb } from '@/components/product-search-select';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { useTranslation } from '@/hooks/use-translation';
+import { cn } from '@/lib/utils';
 import type { Money } from '@/lib/money';
 import { show as showCase } from '@/routes/cases';
 import { show as showCustomerHistory } from '@/routes/orders/customer-history';
@@ -150,6 +151,10 @@ export default function StoreOrderShow({
     const actionForm = useForm({ note: '' });
     const codeForm = useForm({ code: '' });
     const cancelUrl = urls.cancel;
+    const crowded =
+        Boolean(urls.settlement) ||
+        Boolean(editor?.can_edit) ||
+        (can.cancel && cancelUrl !== '');
 
     const confirmWithCode = (event: FormEvent) => {
         event.preventDefault();
@@ -208,7 +213,7 @@ export default function StoreOrderShow({
                         .filter(Boolean)
                         .join(' · ')}
                     actions={
-                        <div className="flex flex-wrap items-center justify-end gap-2">
+                        <>
                             {urls.settlement && (
                                 <Button asChild variant="outline" size="sm">
                                     <Link
@@ -220,8 +225,32 @@ export default function StoreOrderShow({
                                     </Link>
                                 </Button>
                             )}
+                            {/* Beside other actions, "Repeat order" is its icon
+                                on a phone, so they keep their words in one row. */}
+                            {crowded && can.repeat && urls.repeat && (
+                                <Button
+                                    asChild
+                                    variant="outline"
+                                    size="icon"
+                                    className="sm:hidden"
+                                >
+                                    <Link
+                                        href={urls.repeat}
+                                        aria-label={t(
+                                            'store_orders.paying.repeat',
+                                        )}
+                                    >
+                                        <Repeat aria-hidden="true" />
+                                    </Link>
+                                </Button>
+                            )}
                             {can.repeat && urls.repeat && (
-                                <Button asChild variant="outline" size="sm">
+                                <Button
+                                    asChild
+                                    variant="outline"
+                                    size="sm"
+                                    className={cn(crowded && 'max-sm:hidden')}
+                                >
                                     <Link
                                         href={urls.repeat}
                                         data-test="repeat-order"
@@ -241,7 +270,7 @@ export default function StoreOrderShow({
                             {can.cancel && cancelUrl !== '' && (
                                 <PartnerCancelOrder url={cancelUrl} />
                             )}
-                        </div>
+                        </>
                     }
                 />
 
@@ -278,8 +307,8 @@ export default function StoreOrderShow({
 
                 <ExchangeOriginNotice origin={exchange_origin} />
 
-                <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_24rem]">
-                    <div className="min-w-0 space-y-6">
+                <div className="grid grid-cols-1 gap-4 sm:gap-6 lg:grid-cols-[minmax(0,1fr)_24rem]">
+                    <div className="min-w-0 space-y-4 sm:space-y-6">
                         <SectionCard title={t('store_orders.timeline')}>
                             <StoreOrderTimeline timeline={timeline} />
                         </SectionCard>
@@ -299,7 +328,7 @@ export default function StoreOrderShow({
                                 {order.items.map((item) => (
                                     <li
                                         key={item.id}
-                                        className="flex items-start gap-4 px-5 py-4"
+                                        className="flex items-start gap-3 px-4 py-4 sm:gap-4 sm:px-5"
                                         data-test="order-item"
                                     >
                                         <ProductThumb
@@ -441,7 +470,7 @@ export default function StoreOrderShow({
                             )}
                     </div>
 
-                    <div className="space-y-6">
+                    <div className="min-w-0 space-y-4 sm:space-y-6">
                         <OrderCustomerCard
                             customer={order.customer_details}
                             actions={
@@ -495,7 +524,7 @@ export default function StoreOrderShow({
                                     <InputError
                                         message={codeForm.errors.code}
                                     />
-                                    <div className="flex flex-wrap gap-2">
+                                    <div className="flex flex-wrap gap-2 max-sm:*:flex-1">
                                         <Button
                                             type="submit"
                                             size="sm"

@@ -121,6 +121,10 @@ export default function AdminSupplierListingLotsIndex({
                     rowKey={(row) => row.id}
                     caption={t('supplier.admin.listing_lots.title')}
                     onlyReload={RELOAD_PROPS}
+                    activeFilters={
+                        ['status'].filter((key) => getFilter(key) !== undefined)
+                            .length
+                    }
                     filters={
                         <Select
                             value={getFilter('status') ?? ALL}

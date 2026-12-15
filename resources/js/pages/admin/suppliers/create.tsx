@@ -1,4 +1,4 @@
-import { Form, Head, Link } from '@inertiajs/react';
+import { Form, Head } from '@inertiajs/react';
 import { useRef, useState } from 'react';
 import ManagedSupplierController from '@/actions/App/Http/Controllers/Admin/ManagedSupplierController';
 import FormField from '@/components/forms/form-field';
@@ -12,7 +12,6 @@ import SupplierKycPreview from '@/components/suppliers/supplier-kyc-preview';
 import type { SupplierKycTargeting } from '@/components/suppliers/supplier-kyc-preview';
 import SupplierProfileFields from '@/components/suppliers/supplier-profile-fields';
 import type { SupplierFormOptions } from '@/components/suppliers/supplier-profile-fields';
-import { Button } from '@/components/ui/button';
 import { useTranslation } from '@/hooks/use-translation';
 import { index as suppliersIndex } from '@/routes/admin/suppliers';
 
@@ -57,13 +56,10 @@ export default function CreateSupplier({
                 <PageHeader
                     title={t('supplier.onboarding.create_title')}
                     description={t('supplier.onboarding.create_description')}
-                    actions={
-                        <Button asChild variant="outline">
-                            <Link href={suppliersIndex()}>
-                                {t('supplier.admin.suppliers.back')}
-                            </Link>
-                        </Button>
-                    }
+                    back={{
+                        href: suppliersIndex(),
+                        label: t('supplier.admin.suppliers.back'),
+                    }}
                 />
 
                 {draft && (
@@ -225,10 +221,11 @@ export default function CreateSupplier({
                                         )}
                                     </FormField>
 
-                                    <div className="flex flex-wrap justify-end gap-2">
+                                    <div className="flex flex-col-reverse gap-2 sm:flex-row sm:flex-wrap sm:justify-end">
                                         <SubmitButton
                                             processing={processing}
                                             variant="outline"
+                                            className="max-sm:w-full"
                                             formNoValidate
                                             onClick={() => {
                                                 asDraft.current = true;
@@ -241,6 +238,7 @@ export default function CreateSupplier({
                                         </SubmitButton>
                                         <SubmitButton
                                             processing={processing}
+                                            className="max-sm:w-full"
                                             onClick={() => {
                                                 asDraft.current = false;
                                             }}

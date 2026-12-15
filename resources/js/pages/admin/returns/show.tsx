@@ -203,8 +203,13 @@ export default function AdminReturn({
                         </Notice>
                     )}
 
-                <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_22rem]">
-                    <div className="min-w-0 space-y-6">
+                {/*
+                    Below lg the two columns are one list of cards (their
+                    wrappers step aside), so the overview and the refund come
+                    before the history on a phone.
+                */}
+                <div className="grid grid-cols-1 gap-4 sm:gap-6 lg:grid-cols-[minmax(0,1fr)_22rem]">
+                    <div className="min-w-0 max-lg:contents max-lg:*:min-w-0 lg:space-y-6">
                         <SectionCard title={t('returns.admin.sections.lines')}>
                             <ul className="divide-border divide-y">
                                 {orderReturn.lines.map((line) => (
@@ -347,6 +352,7 @@ export default function AdminReturn({
                                                     <Button
                                                         type="submit"
                                                         size="sm"
+                                                        className="w-full sm:w-auto"
                                                         disabled={processing}
                                                     >
                                                         {processing && (
@@ -374,6 +380,7 @@ export default function AdminReturn({
                                                     <ConfirmButton
                                                         type="submit"
                                                         size="sm"
+                                                        className="w-full sm:w-auto"
                                                         variant="destructive"
                                                         disabled={processing}
                                                         confirm={{
@@ -547,6 +554,7 @@ export default function AdminReturn({
                                             <Button
                                                 type="submit"
                                                 size="sm"
+                                                className="w-full sm:w-auto"
                                                 disabled={processing}
                                             >
                                                 {processing && <Spinner />}
@@ -560,6 +568,7 @@ export default function AdminReturn({
 
                         <SectionCard
                             title={t('returns.admin.sections.history')}
+                            className="max-lg:order-last"
                         >
                             <ol className="space-y-3">
                                 {orderReturn.history.map((entry, position) => (
@@ -607,7 +616,7 @@ export default function AdminReturn({
                         </SectionCard>
                     </div>
 
-                    <div className="space-y-6">
+                    <div className="max-lg:contents max-lg:*:min-w-0 lg:space-y-6">
                         <SectionCard
                             title={t('returns.admin.sections.overview')}
                         >
@@ -741,6 +750,7 @@ export default function AdminReturn({
                                                 <ConfirmButton
                                                     type="submit"
                                                     size="sm"
+                                                    className="w-full sm:w-auto"
                                                     disabled={processing}
                                                     confirm={{
                                                         description:
@@ -814,6 +824,7 @@ export default function AdminReturn({
                                                         <ConfirmButton
                                                             type="submit"
                                                             size="sm"
+                                                            className="w-full sm:w-auto"
                                                             variant={
                                                                 decision ===
                                                                 'reject'
@@ -888,6 +899,7 @@ export default function AdminReturn({
                                                     <ConfirmButton
                                                         type="submit"
                                                         size="sm"
+                                                        className="w-full sm:w-auto"
                                                         disabled={processing}
                                                         confirm={{
                                                             description:
@@ -951,6 +963,7 @@ export default function AdminReturn({
                                                 <ConfirmButton
                                                     type="submit"
                                                     size="sm"
+                                                    className="w-full sm:w-auto"
                                                     disabled={processing}
                                                     confirm={{
                                                         description:

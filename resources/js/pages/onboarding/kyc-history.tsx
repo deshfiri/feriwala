@@ -141,7 +141,7 @@ function RoundCard({ round }: { round: KycHistoryRound }) {
             )}
 
             {round.is_editable && (
-                <Button asChild size="sm">
+                <Button asChild size="sm" className="w-full sm:w-auto">
                     <Link href={kycForm()}>{t('kyc.history.continue')}</Link>
                 </Button>
             )}

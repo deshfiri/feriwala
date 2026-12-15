@@ -1,5 +1,4 @@
-import { Form, Head, Link, router } from '@inertiajs/react';
-import { ArrowLeft } from 'lucide-react';
+import { Form, Head, router } from '@inertiajs/react';
 import { useState } from 'react';
 import SourcingGroupController from '@/actions/App/Http/Controllers/Admin/SourcingGroupController';
 import ConfirmButton from '@/components/confirm/confirm-button';
@@ -11,7 +10,6 @@ import PageHeader from '@/components/page-header';
 import SectionCard from '@/components/section-card';
 import SectionTabs, { SectionTabPanel } from '@/components/section-tabs';
 import StatusPill from '@/components/status-pill';
-import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Spinner } from '@/components/ui/spinner';
 import { useTranslation } from '@/hooks/use-translation';
@@ -120,28 +118,19 @@ export default function SourcingGroupShow({
                 <PageHeader
                     title={locale === 'bn' ? group.name_bn : group.name_en}
                     description={group.code}
-                    actions={
-                        <div className="flex items-center gap-2">
-                            <StatusPill
-                                tone={group.is_active ? 'success' : 'neutral'}
-                                label={
-                                    group.is_active
-                                        ? t('sourcing.status.active')
-                                        : t('sourcing.status.inactive')
-                                }
-                            />
-                            <Button variant="outline" size="sm" asChild>
-                                <Link
-                                    href={SourcingGroupController.index.url()}
-                                >
-                                    <ArrowLeft
-                                        className="size-4"
-                                        aria-hidden="true"
-                                    />
-                                    {t('sourcing.title')}
-                                </Link>
-                            </Button>
-                        </div>
+                    back={{
+                        href: SourcingGroupController.index.url(),
+                        label: t('sourcing.title'),
+                    }}
+                    meta={
+                        <StatusPill
+                            tone={group.is_active ? 'success' : 'neutral'}
+                            label={
+                                group.is_active
+                                    ? t('sourcing.status.active')
+                                    : t('sourcing.status.inactive')
+                            }
+                        />
                     }
                 />
 
@@ -291,10 +280,12 @@ export default function SourcingGroupShow({
                                         className="flex flex-wrap items-center gap-3 py-3 first:pt-0 last:pb-0"
                                     >
                                         <div className="min-w-0 flex-1">
-                                            <p className="truncate text-sm font-medium">
-                                                {product.name}
+                                            <p className="flex min-w-0 items-center text-sm font-medium">
+                                                <span className="truncate">
+                                                    {product.name}
+                                                </span>
                                                 {product.is_canonical && (
-                                                    <span className="ml-2">
+                                                    <span className="ml-2 shrink-0">
                                                         <StatusPill
                                                             tone="info"
                                                             label={t(

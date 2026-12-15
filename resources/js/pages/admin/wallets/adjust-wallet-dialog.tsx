@@ -83,7 +83,7 @@ export default function AdjustWalletDialog({
 
     return (
         <Dialog open={open} onOpenChange={close}>
-            <DialogContent className="sm:max-w-lg">
+            <DialogContent className="flex flex-col sm:max-w-lg">
                 <DialogHeader>
                     <DialogTitle>{t('wallet.admin.adjust.title')}</DialogTitle>
                     <DialogDescription>
@@ -95,180 +95,201 @@ export default function AdjustWalletDialog({
                     {...form}
                     options={{ preserveScroll: true }}
                     onSuccess={() => close(false)}
-                    className="space-y-4"
+                    className="flex min-h-0 flex-col gap-4"
                 >
                     {({ errors, processing }) => (
                         <>
-                            {withIdempotencyKey && (
-                                <input
-                                    type="hidden"
-                                    name="idempotency_key"
-                                    value={attempt}
-                                />
-                            )}
-
-                            <div className="grid gap-2">
-                                <Label htmlFor="adjust-direction">
-                                    {t('wallet.admin.adjust.direction')}
-                                </Label>
-
-                                <select
-                                    id="adjust-direction"
-                                    name="direction"
-                                    required
-                                    className={controlClass}
-                                    value={direction}
-                                    onChange={(event) =>
-                                        setDirection(
-                                            event.target.value as
-                                                | 'credit'
-                                                | 'debit',
-                                        )
-                                    }
-                                >
-                                    <option value="credit">
-                                        {t('wallet.admin.adjust.credit')}
-                                    </option>
-                                    <option value="debit">
-                                        {t('wallet.admin.adjust.debit')}
-                                    </option>
-                                </select>
-
-                                <InputError message={errors.direction} />
-                            </div>
-
-                            <div className="grid gap-2">
-                                <Label htmlFor="adjust-balance-type">
-                                    {t('wallet.admin.adjust.balance_type')}
-                                </Label>
-
-                                <select
-                                    id="adjust-balance-type"
-                                    name="balance_type"
-                                    required={isCredit}
-                                    className={controlClass}
-                                    value={balanceType}
-                                    onChange={(event) =>
-                                        setBalanceType(
-                                            event.target.value as BalanceType,
-                                        )
-                                    }
-                                >
-                                    <option value="">
-                                        {isCredit
-                                            ? t(
-                                                  'wallet.admin.adjust.balance_type_placeholder',
-                                              )
-                                            : '—'}
-                                    </option>
-                                    <option value="platform_credit">
-                                        {t(
-                                            'wallet.admin.adjust.balance_type_platform_credit',
-                                        )}
-                                    </option>
-                                    <option value="withdrawable">
-                                        {t(
-                                            'wallet.admin.adjust.balance_type_withdrawable',
-                                        )}
-                                    </option>
-                                </select>
-
-                                {!isCredit && (
-                                    <p className="text-muted-foreground text-xs">
-                                        {t(
-                                            'wallet.admin.adjust.balance_type_debit_help',
-                                        )}
-                                    </p>
+                            {/*
+                             * The fields scroll between the title and the
+                             * buttons, so on a phone's sheet the close
+                             * button and Save stay in view.
+                             */}
+                            <div className="-mx-6 -my-1 min-h-0 flex-1 space-y-4 overflow-y-auto px-6 py-1">
+                                {withIdempotencyKey && (
+                                    <input
+                                        type="hidden"
+                                        name="idempotency_key"
+                                        value={attempt}
+                                    />
                                 )}
 
-                                {isCredit && balanceType === 'withdrawable' && (
-                                    <Notice tone="danger" inset role="alert">
-                                        {t(
-                                            'wallet.admin.adjust.withdrawable_warning',
-                                        )}
-                                    </Notice>
-                                )}
+                                <div className="grid gap-2">
+                                    <Label htmlFor="adjust-direction">
+                                        {t('wallet.admin.adjust.direction')}
+                                    </Label>
 
-                                {isCredit &&
-                                    balanceType === 'platform_credit' && (
+                                    <select
+                                        id="adjust-direction"
+                                        name="direction"
+                                        required
+                                        className={controlClass}
+                                        value={direction}
+                                        onChange={(event) =>
+                                            setDirection(
+                                                event.target.value as
+                                                    | 'credit'
+                                                    | 'debit',
+                                            )
+                                        }
+                                    >
+                                        <option value="credit">
+                                            {t('wallet.admin.adjust.credit')}
+                                        </option>
+                                        <option value="debit">
+                                            {t('wallet.admin.adjust.debit')}
+                                        </option>
+                                    </select>
+
+                                    <InputError message={errors.direction} />
+                                </div>
+
+                                <div className="grid gap-2">
+                                    <Label htmlFor="adjust-balance-type">
+                                        {t('wallet.admin.adjust.balance_type')}
+                                    </Label>
+
+                                    <select
+                                        id="adjust-balance-type"
+                                        name="balance_type"
+                                        required={isCredit}
+                                        className={controlClass}
+                                        value={balanceType}
+                                        onChange={(event) =>
+                                            setBalanceType(
+                                                event.target
+                                                    .value as BalanceType,
+                                            )
+                                        }
+                                    >
+                                        <option value="">
+                                            {isCredit
+                                                ? t(
+                                                      'wallet.admin.adjust.balance_type_placeholder',
+                                                  )
+                                                : '—'}
+                                        </option>
+                                        <option value="platform_credit">
+                                            {t(
+                                                'wallet.admin.adjust.balance_type_platform_credit',
+                                            )}
+                                        </option>
+                                        <option value="withdrawable">
+                                            {t(
+                                                'wallet.admin.adjust.balance_type_withdrawable',
+                                            )}
+                                        </option>
+                                    </select>
+
+                                    {!isCredit && (
                                         <p className="text-muted-foreground text-xs">
                                             {t(
-                                                'wallet.admin.adjust.platform_credit_help',
+                                                'wallet.admin.adjust.balance_type_debit_help',
                                             )}
                                         </p>
                                     )}
 
-                                <InputError message={errors.balance_type} />
-                            </div>
+                                    {isCredit &&
+                                        balanceType === 'withdrawable' && (
+                                            <Notice
+                                                tone="danger"
+                                                inset
+                                                role="alert"
+                                            >
+                                                {t(
+                                                    'wallet.admin.adjust.withdrawable_warning',
+                                                )}
+                                            </Notice>
+                                        )}
 
-                            <MoneyInput
-                                id="adjust-amount"
-                                name="amount"
-                                label={t('wallet.admin.adjust.amount')}
-                                required
-                                error={errors.amount}
-                            />
+                                    {isCredit &&
+                                        balanceType === 'platform_credit' && (
+                                            <p className="text-muted-foreground text-xs">
+                                                {t(
+                                                    'wallet.admin.adjust.platform_credit_help',
+                                                )}
+                                            </p>
+                                        )}
 
-                            <div className="grid gap-2">
-                                <Label htmlFor="adjust-reason">
-                                    {t('wallet.admin.adjust.reason')}
-                                </Label>
+                                    <InputError message={errors.balance_type} />
+                                </div>
 
-                                <ReasonTextarea
-                                    context="wallet"
-                                    id="adjust-reason"
-                                    name="reason"
-                                    rows={3}
-                                    minLength={10}
+                                <MoneyInput
+                                    id="adjust-amount"
+                                    name="amount"
+                                    label={t('wallet.admin.adjust.amount')}
                                     required
-                                    className={controlClass}
+                                    error={errors.amount}
                                 />
 
-                                <p className="text-muted-foreground text-xs">
-                                    {t('wallet.admin.adjust.reason_help')}
-                                </p>
+                                <div className="grid gap-2">
+                                    <Label htmlFor="adjust-reason">
+                                        {t('wallet.admin.adjust.reason')}
+                                    </Label>
 
-                                <InputError message={errors.reason} />
+                                    <ReasonTextarea
+                                        context="wallet"
+                                        id="adjust-reason"
+                                        name="reason"
+                                        rows={3}
+                                        minLength={10}
+                                        required
+                                        className={controlClass}
+                                    />
+
+                                    <p className="text-muted-foreground text-xs">
+                                        {t('wallet.admin.adjust.reason_help')}
+                                    </p>
+
+                                    <InputError message={errors.reason} />
+                                </div>
+
+                                <div className="grid gap-2">
+                                    <Label htmlFor="adjust-note">
+                                        {t('wallet.admin.adjust.internal_note')}
+                                    </Label>
+
+                                    <textarea
+                                        id="adjust-note"
+                                        name="internal_note"
+                                        rows={2}
+                                        className={controlClass}
+                                    />
+
+                                    <p className="text-muted-foreground text-xs">
+                                        {t(
+                                            'wallet.admin.adjust.internal_note_help',
+                                        )}
+                                    </p>
+
+                                    <InputError
+                                        message={errors.internal_note}
+                                    />
+                                </div>
+
+                                {account !== null && (
+                                    <p className="bg-muted border-border rounded-md border px-3 py-2.5 text-sm">
+                                        {t('wallet.admin.wallet_of', {
+                                            account,
+                                        })}
+                                    </p>
+                                )}
+
+                                <label className="flex items-start gap-2 text-sm">
+                                    <input
+                                        type="checkbox"
+                                        className="accent-brand mt-0.5"
+                                        checked={acknowledged}
+                                        onChange={(event) =>
+                                            setAcknowledged(
+                                                event.target.checked,
+                                            )
+                                        }
+                                    />
+                                    <span>
+                                        {t('wallet.admin.adjust.confirm')}
+                                    </span>
+                                </label>
                             </div>
-
-                            <div className="grid gap-2">
-                                <Label htmlFor="adjust-note">
-                                    {t('wallet.admin.adjust.internal_note')}
-                                </Label>
-
-                                <textarea
-                                    id="adjust-note"
-                                    name="internal_note"
-                                    rows={2}
-                                    className={controlClass}
-                                />
-
-                                <p className="text-muted-foreground text-xs">
-                                    {t(
-                                        'wallet.admin.adjust.internal_note_help',
-                                    )}
-                                </p>
-
-                                <InputError message={errors.internal_note} />
-                            </div>
-
-                            {account !== null && (
-                                <p className="bg-muted border-border rounded-md border px-3 py-2.5 text-sm">
-                                    {t('wallet.admin.wallet_of', { account })}
-                                </p>
-                            )}
-
-                            <label className="flex items-start gap-2 text-sm">
-                                <input
-                                    type="checkbox"
-                                    className="accent-brand mt-0.5"
-                                    checked={acknowledged}
-                                    onChange={(event) =>
-                                        setAcknowledged(event.target.checked)
-                                    }
-                                />
-                                <span>{t('wallet.admin.adjust.confirm')}</span>
-                            </label>
 
                             <DialogFooter className="gap-2 sm:gap-2">
                                 <Button

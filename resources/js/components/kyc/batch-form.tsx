@@ -43,8 +43,8 @@ export default function BatchKycForm({
             : Math.round((doneGroups.length / requiredGroups.length) * 100);
 
     return (
-        <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_19rem]">
-            <div className="min-w-0 space-y-6">
+        <div className="grid grid-cols-1 gap-4 sm:gap-6 lg:grid-cols-[minmax(0,1fr)_19rem]">
+            <div className="min-w-0 space-y-4 sm:space-y-6">
                 <header className="space-y-1">
                     <p className="text-muted-foreground text-xs font-medium tracking-wide uppercase">
                         {t('kyc.batch_form.batch_label')}
@@ -86,7 +86,7 @@ export default function BatchKycForm({
             </div>
 
             <aside className="space-y-4 lg:sticky lg:top-20 lg:self-start">
-                <section className="bg-card space-y-4 rounded-xl border p-5 shadow-sm">
+                <section className="bg-card space-y-4 rounded-xl border p-4 shadow-sm sm:p-5">
                     <div className="space-y-2">
                         <div className="flex items-baseline justify-between gap-2">
                             <h2 className="text-sm font-semibold">

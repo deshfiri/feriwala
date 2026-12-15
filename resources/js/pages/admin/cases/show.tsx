@@ -117,7 +117,8 @@ export default function AdminCase(props: AdminCaseProps) {
                                   : t('cases.nothing_waiting')}
                         </div>
                     </div>
-                    <div className="flex flex-wrap gap-2">
+                    {/* On a phone the steps fill their rows: side by side when they fit, one to a row when not. */}
+                    <div className="flex flex-wrap gap-2 max-sm:w-full max-sm:*:grow max-sm:*:basis-[calc(50%-0.25rem)]">
                         {props.actions.map((action) => (
                             <Button
                                 key={`${action.key}-${action.fields.decision ?? ''}`}
@@ -456,7 +457,9 @@ function ItemRow({
         !item.supplier_backed;
 
     return (
-        <li className="flex flex-col gap-3 py-4 sm:flex-row sm:items-start">
+        // A phone keeps the photo beside the words, with the price and the
+        // button under them, rather than the photo alone on a line.
+        <li className="grid grid-cols-[auto_minmax(0,1fr)] items-start gap-3 py-4 sm:flex sm:flex-row">
             {item.image ? (
                 <img
                     src={item.image.url}
@@ -513,7 +516,7 @@ function ItemRow({
                     </p>
                 )}
             </div>
-            <div className="flex shrink-0 items-start gap-3">
+            <div className="flex shrink-0 items-start gap-3 max-sm:col-start-2 max-sm:flex-wrap max-sm:items-center">
                 <MoneyAmount amount={item.unit_price} size="small" />
                 {canOpenDamage && openDamageUrl && (
                     <>

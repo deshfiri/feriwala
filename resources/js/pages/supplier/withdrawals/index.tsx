@@ -122,6 +122,7 @@ export default function SupplierWithdrawalsIndex({
                     rowKey={(row) => row.id}
                     caption={t('supplier.withdrawals.title')}
                     onlyReload={RELOAD_PROPS}
+                    activeFilters={getFilter('status') !== undefined ? 1 : 0}
                     filters={
                         <Select
                             value={getFilter('status') ?? ALL}

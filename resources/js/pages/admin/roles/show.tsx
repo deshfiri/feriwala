@@ -224,7 +224,7 @@ export default function RoleShow({
                                             (group) => (
                                                 <div
                                                     key={group.module}
-                                                    className="grid gap-1.5"
+                                                    className="grid gap-1.5 max-sm:gap-0"
                                                 >
                                                     <div className="text-xs font-semibold">
                                                         {group.module}
@@ -235,7 +235,7 @@ export default function RoleShow({
                                                                 key={
                                                                     permission.name
                                                                 }
-                                                                className="flex items-center gap-2 text-sm"
+                                                                className="flex items-center gap-2 text-sm max-sm:min-h-9"
                                                             >
                                                                 <input
                                                                     type="checkbox"
@@ -284,7 +284,7 @@ export default function RoleShow({
                                     <Button
                                         type="submit"
                                         disabled={processing}
-                                        className="w-fit"
+                                        className="w-full sm:w-fit"
                                     >
                                         {processing && <Spinner />}
                                         {t('access.roles.submit')}
@@ -564,7 +564,7 @@ function CustomizeSystemRole({
                             </span>
                         </div>
 
-                        <fieldset className="grid gap-4 sm:grid-cols-2">
+                        <fieldset className="grid grid-cols-1 gap-4 sm:grid-cols-2">
                             <legend className="sr-only">
                                 {t('access.roles.permissions_heading')}
                             </legend>
@@ -579,9 +579,9 @@ function CustomizeSystemRole({
                                 return (
                                     <div
                                         key={group.module}
-                                        className="grid content-start gap-1.5 rounded-lg border p-3"
+                                        className="grid content-start gap-1.5 rounded-lg border p-3 max-sm:gap-0"
                                     >
-                                        <label className="flex items-center gap-2 text-xs font-semibold">
+                                        <label className="flex items-center gap-2 text-xs font-semibold max-sm:min-h-9">
                                             <input
                                                 type="checkbox"
                                                 checked={allOn}
@@ -598,7 +598,7 @@ function CustomizeSystemRole({
                                         {group.permissions.map((permission) => (
                                             <label
                                                 key={permission.name}
-                                                className="flex items-center gap-2 pl-5 text-sm"
+                                                className="flex items-center gap-2 pl-5 text-sm max-sm:min-h-9"
                                             >
                                                 <input
                                                     type="checkbox"
@@ -647,7 +647,7 @@ function CustomizeSystemRole({
                         <Button
                             type="submit"
                             disabled={processing}
-                            className="w-fit"
+                            className="w-full sm:w-fit"
                         >
                             {processing && <Spinner />}
                             {t('access.roles.customize_submit')}

@@ -128,28 +128,35 @@ export default function GlobalSearch() {
     return (
         <>
             {/*
-             * A field-shaped button from `md` up, so it reads as search at a
-             * glance; a square icon button on a phone, where the width is
-             * needed for the page.
+             * On a phone, one of the app bar's round icon controls. From `sm`,
+             * a field, so it reads as search at a glance: white, a fine border
+             * and a faint shadow, as it was before the top bar's redesign
+             * (brought back 2026-12-15: "add a border like previous"). On a
+             * tablet it is as tall as the bar's other controls and wide enough
+             * for its whole placeholder; from `lg`, the computer's 36px. The
+             * shortcut's key shows from `lg`, where there is a keyboard.
              */}
             <button
                 type="button"
                 onClick={() => setIsOpen(true)}
                 aria-label={t('nav.search.open')}
                 className={cn(
-                    // Soft and borderless, like the rest of the top bar (2026-12-15).
-                    'text-muted-foreground bg-muted/60 hover:bg-muted hover:text-foreground flex h-9 w-9 items-center justify-center gap-2 rounded-lg transition-colors',
+                    'text-foreground/80 hover:bg-muted hover:text-foreground max-sm:active:bg-muted flex size-10 items-center justify-center gap-2 rounded-full transition-colors',
+                    'sm:text-muted-foreground sm:bg-card sm:hover:border-input sm:hover:bg-card sm:w-56 sm:justify-start sm:rounded-lg sm:border sm:px-3 sm:shadow-xs',
                     'focus-visible:ring-ring/50 focus-visible:ring-2 focus-visible:outline-hidden',
-                    'lg:w-64 lg:justify-start lg:pr-1.5 lg:pl-3 xl:w-80 2xl:w-96',
+                    'md:w-64 lg:h-9.5 lg:pr-1.5 xl:w-80 2xl:w-96',
                 )}
             >
-                <Search aria-hidden="true" className="size-4 shrink-0" />
-                <span className="hidden flex-1 truncate text-left text-sm lg:inline">
+                <Search
+                    aria-hidden="true"
+                    className="size-5 shrink-0 sm:size-4"
+                />
+                <span className="hidden flex-1 truncate text-left text-sm sm:inline">
                     {t('nav.search.placeholder')}
                 </span>
                 <kbd
                     aria-hidden="true"
-                    className="bg-background/60 text-muted-foreground text-2xs hidden rounded-md px-1.5 py-0.5 font-sans font-medium lg:inline"
+                    className="bg-surface-subtle text-muted-foreground text-2xs hidden rounded border px-1.5 font-sans font-medium lg:inline"
                 >
                     {isAppleDevice ? '⌘K' : 'Ctrl K'}
                 </kbd>

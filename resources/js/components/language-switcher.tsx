@@ -1,5 +1,6 @@
 import { router } from '@inertiajs/react';
-import { Check, Languages } from 'lucide-react';
+import { Check, ChevronDown, Languages } from 'lucide-react';
+import { useId } from 'react';
 import { Button } from '@/components/ui/button';
 import {
     DropdownMenu,
@@ -9,7 +10,11 @@ import {
     DropdownMenuSeparator,
     DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
-import { HeaderHint, headerControl } from '@/components/header/header-bar';
+import {
+    HeaderHint,
+    headerControl,
+    headerIcon,
+} from '@/components/header/header-bar';
 import { useTranslation } from '@/hooks/use-translation';
 import { update } from '@/routes/locale';
 import { cn } from '@/lib/utils';
@@ -23,46 +28,98 @@ import { cn } from '@/lib/utils';
  *
  * Each language is written in its own script: someone looking for Bangla scans
  * for "বাংলা", not for the English word "Bangla".
+ *
+ * Where it sits decides its look. In the top bar (`header`) it is one of the
+ * bar's round icon controls below `lg`, the language's code beside the icon
+ * from `lg`. At the foot of the slide-out menu (`menu`) it names the language
+ * in use, since that is where a phone keeps it (mobile redesign, 2026-12-15).
+ * On a signed-out screen (no `variant`) the code shows from `sm`.
  */
 export default function LanguageSwitcher({
+    variant,
     className,
 }: {
+    variant?: 'header' | 'menu';
     className?: string;
 }) {
     const { t, locale, available } = useTranslation();
+    const id = useId();
 
     if (available.length < 2) {
         return null;
     }
 
+    const inMenu = variant === 'menu';
+    const inHeader = variant === 'header';
+
+    const trigger = inMenu ? (
+        <DropdownMenuTrigger asChild>
+            {/*
+             * Its name says what it does, then the language it shows
+             * ("Change language English"), so what is read out contains what
+             * is on screen.
+             */}
+            <Button
+                variant="ghost"
+                aria-labelledby={`${id}-action ${id}-current`}
+                className={cn(
+                    'bg-muted text-foreground hover:bg-muted/70 data-[state=open]:bg-muted/70 h-10 justify-start gap-2 rounded-lg px-3',
+                    className,
+                )}
+            >
+                <Languages
+                    aria-hidden="true"
+                    className="text-muted-foreground size-4"
+                />
+                <span id={`${id}-action`} className="sr-only">
+                    {t('common.language.switch')}
+                </span>
+                <span id={`${id}-current`} className="truncate">
+                    {available.find((option) => option.value === locale)
+                        ?.label ?? locale}
+                </span>
+                <ChevronDown
+                    aria-hidden="true"
+                    className="text-muted-foreground ml-auto size-4"
+                />
+            </Button>
+        </DropdownMenuTrigger>
+    ) : (
+        <HeaderHint label={t('common.language.switch')}>
+            <DropdownMenuTrigger asChild>
+                <Button
+                    variant="ghost"
+                    className={cn(
+                        headerControl,
+                        'w-10 gap-1.5 px-0',
+                        inHeader ? 'lg:w-auto lg:px-3' : 'sm:w-auto sm:px-3',
+                        className,
+                    )}
+                    aria-label={t('common.language.switch')}
+                >
+                    <Languages aria-hidden="true" className={headerIcon} />
+                    {/* Which language is in use, at a glance (2026-12-15). */}
+                    <span
+                        aria-hidden="true"
+                        className={cn(
+                            'hidden text-xs font-semibold tracking-wide uppercase',
+                            inHeader ? 'lg:inline' : 'sm:inline',
+                        )}
+                    >
+                        {locale}
+                    </span>
+                </Button>
+            </DropdownMenuTrigger>
+        </HeaderHint>
+    );
+
     return (
         <DropdownMenu>
-            <HeaderHint label={t('common.language.switch')}>
-                <DropdownMenuTrigger asChild>
-                    <Button
-                        variant="ghost"
-                        className={cn(
-                            headerControl,
-                            // A circle on a phone; the language's code beside the icon from `sm`.
-                            'w-9 gap-1.5 px-0 sm:w-auto sm:px-3',
-                            className,
-                        )}
-                        aria-label={t('common.language.switch')}
-                    >
-                        <Languages aria-hidden="true" className="size-4" />
-                        {/* Which language is in use, at a glance (2026-12-15). */}
-                        <span
-                            aria-hidden="true"
-                            className="hidden text-xs font-semibold tracking-wide uppercase sm:inline"
-                        >
-                            {locale}
-                        </span>
-                    </Button>
-                </DropdownMenuTrigger>
-            </HeaderHint>
+            {trigger}
 
             <DropdownMenuContent
-                align="end"
+                align={inMenu ? 'start' : 'end'}
+                side={inMenu ? 'top' : 'bottom'}
                 sideOffset={8}
                 collisionPadding={8}
                 className="w-44"

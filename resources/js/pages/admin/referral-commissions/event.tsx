@@ -204,7 +204,11 @@ export default function ReferralEvent({
                         {event.chain.map((level) => (
                             <li
                                 key={level.level}
-                                className="flex flex-wrap items-center justify-between gap-2 py-2 first:pt-0 last:pb-0"
+                                // On a phone the level is a label beside
+                                // the account, with its outcome under the
+                                // name, rather than three pieces wrapping
+                                // wherever they fall.
+                                className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-4 gap-y-0.5 py-2 first:pt-0 last:pb-0 sm:flex sm:flex-wrap sm:items-center sm:justify-between sm:gap-2"
                             >
                                 <span className="text-muted-foreground">
                                     {level.level === 0
@@ -213,10 +217,10 @@ export default function ReferralEvent({
                                               level: String(level.level),
                                           })}
                                 </span>
-                                <span className="font-medium">
+                                <span className="min-w-0 font-medium break-words">
                                     {level.account?.name ?? '—'}
                                 </span>
-                                <span className="text-muted-foreground text-xs">
+                                <span className="text-muted-foreground col-start-2 text-xs">
                                     {level.outcome_label}
                                 </span>
                             </li>
@@ -288,7 +292,10 @@ export default function ReferralEvent({
                                             </div>
                                         )}
                                     </div>
-                                    <div className="flex flex-col items-end gap-1">
+                                    {/* On a phone a line of its own: the
+                                        status at the start, the amount at
+                                        the end. */}
+                                    <div className="flex flex-col items-end gap-1 max-sm:w-full max-sm:flex-row-reverse max-sm:items-center max-sm:justify-between">
                                         <MoneyAmount
                                             amount={commission.amount}
                                         />
@@ -319,6 +326,7 @@ export default function ReferralEvent({
                                                     type="submit"
                                                     size="sm"
                                                     variant="outline"
+                                                    className="w-full sm:w-auto"
                                                     disabled={processing}
                                                     confirm={{
                                                         description: (
@@ -379,6 +387,7 @@ export default function ReferralEvent({
                                         type="submit"
                                         size="sm"
                                         variant="destructive"
+                                        className="w-full sm:w-auto"
                                         disabled={processing}
                                         confirm={{
                                             description: t(

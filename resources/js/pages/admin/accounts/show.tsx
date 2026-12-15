@@ -277,38 +277,89 @@ export default function AdminAccountShow({
                     actions={
                         <>
                             {/* Opens the owner's own dashboard in a new tab. A
-                                signed link, so it is a plain anchor. */}
+                                signed link, so it is a plain anchor.
+                                On a phone this and "Edit details" are square
+                                icon buttons (named for a screen reader), so
+                                the account's own action keeps the row; from
+                                `sm` the worded buttons, as before. */}
                             {dashboardUrl !== null && (
-                                <Button variant="outline" size="sm" asChild>
-                                    <a
-                                        href={dashboardUrl}
-                                        target="_blank"
-                                        rel="noopener"
-                                        title={t(
-                                            'account.dashboard_access.open_hint',
-                                        )}
+                                <>
+                                    <Button
+                                        variant="outline"
+                                        size="icon"
+                                        className="size-8 sm:hidden"
+                                        asChild
                                     >
-                                        <ExternalLink
-                                            aria-hidden="true"
-                                            className="size-4"
-                                        />
-                                        {t('account.dashboard_access.open')}
-                                    </a>
-                                </Button>
+                                        <a
+                                            href={dashboardUrl}
+                                            target="_blank"
+                                            rel="noopener"
+                                            title={t(
+                                                'account.dashboard_access.open_hint',
+                                            )}
+                                            aria-label={t(
+                                                'account.dashboard_access.open',
+                                            )}
+                                        >
+                                            <ExternalLink
+                                                aria-hidden="true"
+                                                className="size-4"
+                                            />
+                                        </a>
+                                    </Button>
+                                    <Button
+                                        variant="outline"
+                                        size="sm"
+                                        className="max-sm:hidden"
+                                        asChild
+                                    >
+                                        <a
+                                            href={dashboardUrl}
+                                            target="_blank"
+                                            rel="noopener"
+                                            title={t(
+                                                'account.dashboard_access.open_hint',
+                                            )}
+                                        >
+                                            <ExternalLink
+                                                aria-hidden="true"
+                                                className="size-4"
+                                            />
+                                            {t('account.dashboard_access.open')}
+                                        </a>
+                                    </Button>
+                                </>
                             )}
 
                             {editableDetails !== null && (
-                                <Button
-                                    variant="outline"
-                                    size="sm"
-                                    onClick={() => setEditingDetails(true)}
-                                >
-                                    <Pencil
-                                        aria-hidden="true"
-                                        className="size-4"
-                                    />
-                                    {t('account.edit_details.action')}
-                                </Button>
+                                <>
+                                    <Button
+                                        variant="outline"
+                                        size="icon"
+                                        className="size-8 sm:hidden"
+                                        aria-label={t(
+                                            'account.edit_details.action',
+                                        )}
+                                        onClick={() => setEditingDetails(true)}
+                                    >
+                                        <Pencil
+                                            aria-hidden="true"
+                                            className="size-4"
+                                        />
+                                    </Button>
+                                    <Button
+                                        variant="outline"
+                                        size="sm"
+                                        className="max-sm:hidden"
+                                        onClick={() => setEditingDetails(true)}
+                                    >
+                                        <Pencil
+                                            aria-hidden="true"
+                                            className="size-4"
+                                        />
+                                        {t('account.edit_details.action')}
+                                    </Button>
+                                </>
                             )}
 
                             {can.complete_manually && (
@@ -450,7 +501,7 @@ export default function AdminAccountShow({
                             ) : undefined
                         }
                     >
-                        <dl className="grid gap-x-6 gap-y-3 text-sm sm:grid-cols-2">
+                        <dl className="grid grid-cols-1 gap-x-6 gap-y-3 text-sm sm:grid-cols-2">
                             <Detail label={t('account.detail.owner')}>
                                 {business.owner?.name ?? '—'}
                             </Detail>
@@ -562,7 +613,7 @@ export default function AdminAccountShow({
                         contentClassName="p-0"
                     >
                         {kycRounds.length === 0 ? (
-                            <p className="text-muted-foreground px-5 py-4 text-sm">
+                            <p className="text-muted-foreground px-4 py-4 text-sm sm:px-5">
                                 {t('account.detail.no_verification')}
                             </p>
                         ) : (
@@ -570,7 +621,7 @@ export default function AdminAccountShow({
                                 {kycRounds.map((round) => (
                                     <li
                                         key={round.id}
-                                        className="space-y-2 px-5 py-4"
+                                        className="space-y-2 px-4 py-4 sm:px-5"
                                     >
                                         <div className="flex flex-wrap items-center justify-between gap-2">
                                             <span className="text-sm font-medium">
@@ -795,7 +846,7 @@ export default function AdminAccountShow({
                         contentClassName="p-0"
                     >
                         {payments.length === 0 ? (
-                            <p className="text-muted-foreground px-5 py-4 text-sm">
+                            <p className="text-muted-foreground px-4 py-4 text-sm sm:px-5">
                                 {t('account.detail.no_payments')}
                             </p>
                         ) : (
@@ -803,9 +854,13 @@ export default function AdminAccountShow({
                                 {payments.map((payment) => (
                                     <li
                                         key={payment.id}
-                                        className="flex flex-wrap items-center justify-between gap-2 px-5 py-3"
+                                        // On a phone the amount and its status
+                                        // stack on the right, as a list row's
+                                        // figure does, instead of wrapping
+                                        // under the reference on some rows.
+                                        className="flex flex-wrap items-center justify-between gap-2 px-4 py-3 max-sm:flex-nowrap max-sm:items-start sm:px-5"
                                     >
-                                        <div className="min-w-0">
+                                        <div className="min-w-0 max-sm:flex-1">
                                             <p className="truncate font-medium">
                                                 {payment.reference}
                                             </p>
@@ -818,7 +873,7 @@ export default function AdminAccountShow({
                                             </p>
                                         </div>
 
-                                        <div className="flex items-center gap-3">
+                                        <div className="flex items-center gap-3 max-sm:shrink-0 max-sm:flex-col max-sm:items-end max-sm:gap-1 max-sm:text-right">
                                             <MoneyAmount
                                                 amount={payment.amount}
                                             />
@@ -884,7 +939,7 @@ export default function AdminAccountShow({
                         contentClassName="p-0"
                     >
                         {staff.length === 0 ? (
-                            <p className="text-muted-foreground px-5 py-4 text-sm">
+                            <p className="text-muted-foreground px-4 py-4 text-sm sm:px-5">
                                 {t('account.detail.no_staff')}
                             </p>
                         ) : (
@@ -892,7 +947,7 @@ export default function AdminAccountShow({
                                 {staff.map((member) => (
                                     <li
                                         key={member.id}
-                                        className="flex flex-wrap items-center justify-between gap-2 px-5 py-3"
+                                        className="flex flex-wrap items-center justify-between gap-2 px-4 py-3 sm:px-5"
                                     >
                                         <div className="min-w-0">
                                             <p className="truncate">
@@ -919,7 +974,7 @@ export default function AdminAccountShow({
                             {people.map((person) => (
                                 <li
                                     key={person.id}
-                                    className="flex flex-wrap items-center justify-between gap-2 px-5 py-3"
+                                    className="flex flex-wrap items-center justify-between gap-2 px-4 py-3 sm:px-5"
                                 >
                                     <div className="min-w-0">
                                         <p className="truncate">
@@ -975,7 +1030,7 @@ export default function AdminAccountShow({
                         contentClassName="p-0"
                     >
                         {statusHistory.length === 0 ? (
-                            <p className="text-muted-foreground px-5 py-4 text-sm">
+                            <p className="text-muted-foreground px-4 py-4 text-sm sm:px-5">
                                 {t('account.detail.no_status_history')}
                             </p>
                         ) : (
@@ -983,7 +1038,7 @@ export default function AdminAccountShow({
                                 {statusHistory.map((entry) => (
                                     <li
                                         key={entry.id}
-                                        className="space-y-0.5 px-5 py-3"
+                                        className="space-y-0.5 px-4 py-3 sm:px-5"
                                     >
                                         <p className="font-medium">
                                             {entry.to_status}

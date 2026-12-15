@@ -67,7 +67,7 @@ export default function PayoutMethodDialog({
 
     return (
         <Dialog open={open} onOpenChange={onOpenChange}>
-            <DialogContent className="sm:max-w-lg">
+            <DialogContent className="flex flex-col sm:max-w-lg">
                 <DialogHeader>
                     <DialogTitle>
                         {isEditing
@@ -83,154 +83,168 @@ export default function PayoutMethodDialog({
                     {...form}
                     options={{ preserveScroll: true }}
                     onSuccess={() => onOpenChange(false)}
-                    className="space-y-4"
+                    className="flex min-h-0 flex-col gap-4"
                 >
                     {({ errors, processing }) => (
                         <>
-                            <div className="grid gap-2">
-                                <Label htmlFor="payout-type">
-                                    {t('payout.index.type')}
-                                </Label>
-                                <select
-                                    id="payout-type"
-                                    name="type"
-                                    required
-                                    className={controlClass}
-                                    value={selectedType}
-                                    onChange={(event) =>
-                                        setSelectedType(event.target.value)
-                                    }
-                                >
-                                    {types.map((type) => (
-                                        <option
-                                            key={type.value}
-                                            value={type.value}
-                                        >
-                                            {type.label}
-                                        </option>
-                                    ))}
-                                </select>
-                                <InputError message={errors.type} />
-                            </div>
-
-                            <div className="grid gap-2">
-                                <Label htmlFor="payout-label">
-                                    {t('payout.index.label')}
-                                </Label>
-                                <Input
-                                    id="payout-label"
-                                    name="label"
-                                    defaultValue={method?.label}
-                                    required
-                                    maxLength={80}
-                                />
-                                <InputError message={errors.label} />
-                            </div>
-
-                            {selectedType === 'bank_account' && (
-                                <BankFields
-                                    banksUrl={bankIndex.url()}
-                                    divisionsUrl={locationDivisions.url()}
-                                    districtsUrlFor={(divisionSourceId) =>
-                                        locationChildren.url([
-                                            'division',
-                                            divisionSourceId,
-                                        ])
-                                    }
-                                    branchesUrlFor={(bankCode, districtId) =>
-                                        bankBranches.url(bankCode, {
-                                            query: { district_id: districtId },
-                                        })
-                                    }
-                                    errors={errors}
-                                />
-                            )}
-
-                            {fields.map((field) => (
-                                <div key={field} className="grid gap-2">
-                                    <Label htmlFor={`payout-${field}`}>
-                                        {t(`payout.form.fields.${field}`)}
+                            {/*
+                             * The fields scroll between the title and the
+                             * buttons, so on a phone's sheet the close
+                             * button and Save stay in view.
+                             */}
+                            <div className="-mx-6 -my-1 min-h-0 flex-1 space-y-4 overflow-y-auto px-6 py-1">
+                                <div className="grid gap-2">
+                                    <Label htmlFor="payout-type">
+                                        {t('payout.index.type')}
                                     </Label>
-                                    {field === 'account_type' ? (
-                                        <select
-                                            id={`payout-${field}`}
-                                            name={`details[${field}]`}
-                                            required
-                                            className={controlClass}
-                                            defaultValue=""
-                                        >
-                                            <option value="" disabled>
-                                                {t('common.actions.select')}
+                                    <select
+                                        id="payout-type"
+                                        name="type"
+                                        required
+                                        className={controlClass}
+                                        value={selectedType}
+                                        onChange={(event) =>
+                                            setSelectedType(event.target.value)
+                                        }
+                                    >
+                                        {types.map((type) => (
+                                            <option
+                                                key={type.value}
+                                                value={type.value}
+                                            >
+                                                {type.label}
                                             </option>
-                                            <option value="savings">
-                                                {t(
-                                                    'payout.form.account_types.savings',
-                                                )}
-                                            </option>
-                                            <option value="current">
-                                                {t(
-                                                    'payout.form.account_types.current',
-                                                )}
-                                            </option>
-                                        </select>
-                                    ) : (
+                                        ))}
+                                    </select>
+                                    <InputError message={errors.type} />
+                                </div>
+
+                                <div className="grid gap-2">
+                                    <Label htmlFor="payout-label">
+                                        {t('payout.index.label')}
+                                    </Label>
+                                    <Input
+                                        id="payout-label"
+                                        name="label"
+                                        defaultValue={method?.label}
+                                        required
+                                        maxLength={80}
+                                    />
+                                    <InputError message={errors.label} />
+                                </div>
+
+                                {selectedType === 'bank_account' && (
+                                    <BankFields
+                                        banksUrl={bankIndex.url()}
+                                        divisionsUrl={locationDivisions.url()}
+                                        districtsUrlFor={(divisionSourceId) =>
+                                            locationChildren.url([
+                                                'division',
+                                                divisionSourceId,
+                                            ])
+                                        }
+                                        branchesUrlFor={(
+                                            bankCode,
+                                            districtId,
+                                        ) =>
+                                            bankBranches.url(bankCode, {
+                                                query: {
+                                                    district_id: districtId,
+                                                },
+                                            })
+                                        }
+                                        errors={errors}
+                                    />
+                                )}
+
+                                {fields.map((field) => (
+                                    <div key={field} className="grid gap-2">
+                                        <Label htmlFor={`payout-${field}`}>
+                                            {t(`payout.form.fields.${field}`)}
+                                        </Label>
+                                        {field === 'account_type' ? (
+                                            <select
+                                                id={`payout-${field}`}
+                                                name={`details[${field}]`}
+                                                required
+                                                className={controlClass}
+                                                defaultValue=""
+                                            >
+                                                <option value="" disabled>
+                                                    {t('common.actions.select')}
+                                                </option>
+                                                <option value="savings">
+                                                    {t(
+                                                        'payout.form.account_types.savings',
+                                                    )}
+                                                </option>
+                                                <option value="current">
+                                                    {t(
+                                                        'payout.form.account_types.current',
+                                                    )}
+                                                </option>
+                                            </select>
+                                        ) : (
+                                            <Input
+                                                id={`payout-${field}`}
+                                                name={`details[${field}]`}
+                                                required
+                                                maxLength={120}
+                                            />
+                                        )}
+                                        <InputError
+                                            message={
+                                                errors[`details.${field}`] ??
+                                                errors.details
+                                            }
+                                        />
+                                    </div>
+                                ))}
+
+                                {fields.includes('account_number') ? (
+                                    <div className="grid gap-2">
+                                        <Label htmlFor="payout-confirm-account-number">
+                                            {t(
+                                                'payout.form.fields.confirm_account_number',
+                                            )}
+                                        </Label>
                                         <Input
-                                            id={`payout-${field}`}
-                                            name={`details[${field}]`}
+                                            id="payout-confirm-account-number"
+                                            name="details[confirm_account_number]"
                                             required
                                             maxLength={120}
                                         />
-                                    )}
-                                    <InputError
-                                        message={
-                                            errors[`details.${field}`] ??
-                                            errors.details
-                                        }
-                                    />
-                                </div>
-                            ))}
+                                    </div>
+                                ) : null}
 
-                            {fields.includes('account_number') ? (
+                                <label className="flex items-center gap-2 text-sm">
+                                    <input
+                                        type="checkbox"
+                                        name="is_default"
+                                        value="1"
+                                        className="accent-brand"
+                                    />
+                                    {t('payout.index.make_default')}
+                                </label>
+
                                 <div className="grid gap-2">
-                                    <Label htmlFor="payout-confirm-account-number">
-                                        {t(
-                                            'payout.form.fields.confirm_account_number',
-                                        )}
+                                    <Label htmlFor="payout-current-password">
+                                        {t('payout.form.current_password')}
                                     </Label>
                                     <Input
-                                        id="payout-confirm-account-number"
-                                        name="details[confirm_account_number]"
+                                        id="payout-current-password"
+                                        name="current_password"
+                                        type="password"
+                                        autoComplete="current-password"
                                         required
-                                        maxLength={120}
+                                    />
+                                    <p className="text-muted-foreground text-xs">
+                                        {t('payout.form.current_password_help')}
+                                    </p>
+                                    <InputError
+                                        message={errors.current_password}
                                     />
                                 </div>
-                            ) : null}
-
-                            <label className="flex items-center gap-2 text-sm">
-                                <input
-                                    type="checkbox"
-                                    name="is_default"
-                                    value="1"
-                                    className="accent-brand"
-                                />
-                                {t('payout.index.make_default')}
-                            </label>
-
-                            <div className="grid gap-2">
-                                <Label htmlFor="payout-current-password">
-                                    {t('payout.form.current_password')}
-                                </Label>
-                                <Input
-                                    id="payout-current-password"
-                                    name="current_password"
-                                    type="password"
-                                    autoComplete="current-password"
-                                    required
-                                />
-                                <p className="text-muted-foreground text-xs">
-                                    {t('payout.form.current_password_help')}
-                                </p>
-                                <InputError message={errors.current_password} />
                             </div>
 
                             <DialogFooter className="gap-2 sm:gap-2">

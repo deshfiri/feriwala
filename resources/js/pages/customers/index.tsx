@@ -36,6 +36,12 @@ export default function CustomersIndex({ customers, filters, stores }: Props) {
     const { setFilter } = useTableQuery({ only: ['customers', 'filters'] });
     const when = (value: string | null) =>
         value ? new Date(value).toLocaleDateString(locale) : '—';
+    // The filters tucked into the phone's filter sheet that are in force.
+    const activeFilters = [
+        filters.audience !== 'registered',
+        Boolean(filters.source),
+        Boolean(filters.store),
+    ].filter(Boolean).length;
 
     const columns: Column<BusinessCustomerRow>[] = [
         {
@@ -150,6 +156,7 @@ export default function CustomersIndex({ customers, filters, stores }: Props) {
                     caption={t('orders.customers.title')}
                     searchPlaceholder={t('orders.customers.search')}
                     onlyReload={['customers', 'filters']}
+                    activeFilters={activeFilters}
                     filters={
                         <div className="flex flex-wrap gap-2">
                             <NativeSelect
@@ -225,13 +232,23 @@ export default function CustomersIndex({ customers, filters, stores }: Props) {
                     }
                     renderCard={(row) => (
                         <div className="space-y-1">
-                            <Link
-                                href={row.href}
-                                className="text-sm font-medium underline-offset-4 hover:underline"
-                            >
-                                {row.name ?? t('orders.customers.unnamed')}
-                            </Link>
-                            <div className="text-muted-foreground text-xs">
+                            {/* The name, and what they have spent beside it. */}
+                            <div className="flex items-start justify-between gap-3">
+                                <Link
+                                    href={row.href}
+                                    className="min-w-0 text-sm font-medium break-words underline-offset-4 hover:underline"
+                                >
+                                    {row.name ?? t('orders.customers.unnamed')}
+                                </Link>
+                                {row.total_spent && (
+                                    <MoneyAmount
+                                        amount={row.total_spent}
+                                        direction="neutral"
+                                        className="shrink-0"
+                                    />
+                                )}
+                            </div>
+                            <div className="text-muted-foreground text-xs break-words">
                                 <PhoneText number={row.phone} /> · {row.store}
                             </div>
                             <div className="text-muted-foreground text-xs">
@@ -243,15 +260,6 @@ export default function CustomersIndex({ customers, filters, stores }: Props) {
                                 {row.registered_at
                                     ? `${t('orders.customers.columns.registered')}: ${when(row.registered_at)}`
                                     : t('orders.customers.guest')}
-                                {row.total_spent && (
-                                    <>
-                                        {' · '}
-                                        <MoneyAmount
-                                            amount={row.total_spent}
-                                            direction="neutral"
-                                        />
-                                    </>
-                                )}
                             </div>
                         </div>
                     )}

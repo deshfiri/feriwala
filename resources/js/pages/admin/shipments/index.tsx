@@ -93,6 +93,7 @@ export default function AdminShipments({
         {
             key: 'reference',
             header: t('courier.admin.columns.reference'),
+            card: 'title',
             cell: (row) => (
                 <Link
                     href={ShipmentController.show(row.id)}
@@ -105,6 +106,7 @@ export default function AdminShipments({
         {
             key: 'order',
             header: t('courier.admin.columns.order'),
+            card: 'field',
             cell: (row) => (
                 <Link
                     href={ordersIndex()}
@@ -150,6 +152,7 @@ export default function AdminShipments({
             key: 'delivery_charge',
             header: t('courier.admin.columns.delivery_charge'),
             align: 'end',
+            card: 'aside',
             cell: (row) => <MoneyAmount amount={row.delivery_charge} />,
         },
         {
@@ -214,6 +217,7 @@ export default function AdminShipments({
                     }}
                     caption={t('courier.admin.caption')}
                     onlyReload={['shipments', 'filters']}
+                    activeFilters={filters.status ? 1 : 0}
                     filters={
                         <select
                             aria-label={t('courier.admin.filter_status')}
@@ -236,28 +240,6 @@ export default function AdminShipments({
                             ))}
                         </select>
                     }
-                    renderCard={(row) => (
-                        <div className="space-y-2">
-                            <div className="flex items-start justify-between gap-3">
-                                <div className="min-w-0">
-                                    <Link
-                                        href={ShipmentController.show(row.id)}
-                                        className="block truncate font-mono text-sm font-medium underline-offset-4 hover:underline"
-                                    >
-                                        {row.reference}
-                                    </Link>
-                                    <div className="text-muted-foreground truncate text-xs">
-                                        {row.order.reference}
-                                    </div>
-                                </div>
-                                <MoneyAmount amount={row.delivery_charge} />
-                            </div>
-                            <StatusPill
-                                tone={row.status_tone}
-                                label={row.status_label}
-                            />
-                        </div>
-                    )}
                     emptyState={
                         <EmptyState
                             icon={Truck}

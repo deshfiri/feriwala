@@ -207,14 +207,14 @@ export default function DeliveryCharges({
     const { weight } = charges;
 
     return (
-        <div className="space-y-6">
+        <div className="space-y-4 sm:space-y-6">
             {!charges.ready && (
                 <Notice tone="warning">
                     {t('delivery_charges.customer_not_ready')}
                 </Notice>
             )}
 
-            <div className="grid items-start gap-6 lg:grid-cols-3">
+            <div className="grid grid-cols-1 items-start gap-4 sm:gap-6 lg:grid-cols-3">
                 {customer.map(card)}
             </div>
 
@@ -357,7 +357,7 @@ export default function DeliveryCharges({
                 </EditForm>
             </EditCard>
 
-            <div className="grid items-start gap-6 lg:grid-cols-3">
+            <div className="grid grid-cols-1 items-start gap-4 sm:gap-6 lg:grid-cols-3">
                 {wholesale.map(card)}
             </div>
         </div>

@@ -2,7 +2,12 @@ import { CreditCard, Truck, type LucideIcon } from 'lucide-react';
 import SectionCard from '@/components/section-card';
 import StatusPill from '@/components/status-pill';
 import { useTranslation } from '@/hooks/use-translation';
+import { cn } from '@/lib/utils';
 import type { OrderRevisionEntry } from '@/pages/admin/orders/editable-order-details';
+
+/** A phone's change block: the cell's own column label above what it holds. */
+const PHONE_LABELLED =
+    'max-sm:p-0 max-sm:before:mb-0.5 max-sm:before:block max-sm:before:text-xs max-sm:before:font-normal max-sm:before:text-muted-foreground max-sm:before:content-[attr(data-label)]';
 
 /**
  * Every revision of the order, oldest first, with the current version marked
@@ -105,11 +110,15 @@ export default function RevisionHistory({
                                 )}
                             </div>
 
-                            {/* What changed, before and after. */}
+                            {/*
+                                What changed, before and after. A phone shows
+                                each change as a block: the field across the
+                                top, before and after under their own labels.
+                            */}
                             {entry.changes.length > 0 && (
                                 <div className="mt-3 overflow-x-auto rounded-lg border">
-                                    <table className="w-full min-w-[28rem] text-left text-sm">
-                                        <thead className="bg-muted/40 text-muted-foreground text-xs">
+                                    <table className="w-full min-w-[28rem] text-left text-sm max-sm:block max-sm:min-w-0">
+                                        <thead className="bg-muted/40 text-muted-foreground text-xs max-sm:hidden">
                                             <tr>
                                                 <th className="w-2/5 px-3 py-2 font-medium">
                                                     {t(
@@ -126,21 +135,37 @@ export default function RevisionHistory({
                                                 </th>
                                             </tr>
                                         </thead>
-                                        <tbody className="divide-y">
+                                        <tbody className="divide-y max-sm:block">
                                             {entry.changes.map((change) => (
                                                 <tr
                                                     key={change.field}
-                                                    className="align-top"
+                                                    className="align-top max-sm:grid max-sm:grid-cols-2 max-sm:gap-x-3 max-sm:gap-y-1.5 max-sm:px-3 max-sm:py-2"
                                                 >
-                                                    <td className="text-foreground px-3 py-2 font-medium">
+                                                    <td className="text-foreground px-3 py-2 font-medium max-sm:col-span-2 max-sm:p-0">
                                                         {fieldLabel(
                                                             change.field,
                                                         )}
                                                     </td>
-                                                    <td className="text-muted-foreground px-3 py-2 break-words tabular-nums">
+                                                    <td
+                                                        data-label={t(
+                                                            'orders.revision.before',
+                                                        )}
+                                                        className={cn(
+                                                            'text-muted-foreground px-3 py-2 break-words tabular-nums',
+                                                            PHONE_LABELLED,
+                                                        )}
+                                                    >
                                                         {change.before ?? empty}
                                                     </td>
-                                                    <td className="text-foreground px-3 py-2 font-medium break-words tabular-nums">
+                                                    <td
+                                                        data-label={t(
+                                                            'orders.revision.after',
+                                                        )}
+                                                        className={cn(
+                                                            'text-foreground px-3 py-2 font-medium break-words tabular-nums',
+                                                            PHONE_LABELLED,
+                                                        )}
+                                                    >
                                                         {change.after ?? empty}
                                                     </td>
                                                 </tr>

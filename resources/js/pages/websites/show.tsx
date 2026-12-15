@@ -311,6 +311,7 @@ export default function WebsiteShow({
                                                         : 'outline'
                                                 }
                                                 disabled={processing}
+                                                className="w-full sm:w-auto"
                                             >
                                                 {processing && <Spinner />}
                                                 {inMaintenance

@@ -228,7 +228,7 @@ export default function AdminCategories({ categories, can, limits }: Props) {
                 </p>
             </div>
 
-            <div className="flex flex-wrap items-center gap-2">
+            <div className="flex max-w-full min-w-0 items-center gap-1 overflow-x-auto max-sm:scrollbar-none sm:flex-wrap sm:gap-2 sm:overflow-visible [&>*]:shrink-0">
                 {/* Label carries the state, never colour alone (§33.9). */}
                 <StatusPill
                     tone={state(category).tone}

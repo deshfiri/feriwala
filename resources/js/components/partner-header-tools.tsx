@@ -2,7 +2,9 @@ import { Link, usePage } from '@inertiajs/react';
 import { Eye, EyeOff, ShoppingCart, Wallet } from 'lucide-react';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import {
+    headerBadge,
     headerControl,
+    headerIcon,
     headerIconControl,
 } from '@/components/header/header-bar';
 import MoneyAmount from '@/components/money-amount';
@@ -35,10 +37,17 @@ export default function PartnerHeaderTools() {
 
     return (
         /*
-         * Both on a phone as well (mobile redesign, 2026-12-15): the bar's
-         * controls sit edge to edge there, so the row still fits at 360px.
+         * Below `md` the bar keeps only the cart (mobile redesign,
+         * 2026-12-15); the wallet is a step away in the menu, under Finance.
+         * With no cart there is nothing here then, so no gap is left for it
+         * either.
          */
-        <div className="flex items-center sm:gap-0.5">
+        <div
+            className={cn(
+                'flex items-center gap-1 lg:gap-0.5',
+                !account.allowsWholesale && 'hidden md:flex',
+            )}
+        >
             {account.status === 'active' && <WalletEye />}
             {account.allowsWholesale && <CartShortcut />}
         </div>
@@ -72,12 +81,15 @@ function CartShortcut() {
                         aria-label={label}
                         data-test="header-cart"
                     >
-                        <ShoppingCart className="size-4" aria-hidden="true" />
+                        <ShoppingCart
+                            className={headerIcon}
+                            aria-hidden="true"
+                        />
                         {lines > 0 && (
                             <span
                                 aria-hidden="true"
                                 data-test="header-cart-count"
-                                className="bg-brand text-brand-foreground ring-background absolute -top-0.5 -right-0.5 flex min-w-4 items-center justify-center rounded-full px-1 text-[10px] leading-4 font-semibold ring-2"
+                                className={headerBadge}
                             >
                                 {lines > 99 ? '99+' : lines}
                             </span>
@@ -184,22 +196,22 @@ function WalletEye() {
 
     return (
         /*
-         * The balance opens under the eye from `sm`. On a phone the eye sits
-         * mid-bar, too far from the edge for a panel hung from it to fit, so
-         * the panel hangs from the bar itself instead (the sticky header is
-         * the nearest box it is placed against), 8px in from the screen's edge.
+         * Not on a phone's bar, which keeps to four controls, nor below `md`,
+         * where the search field needs the room: the wallet is a step away in
+         * the menu there, under Finance (mobile redesign, 2026-12-15). From
+         * `md` the balance opens under the button.
          */
-        <div className="sm:relative">
+        <div className="relative hidden md:block">
             <Tooltip>
                 <TooltipTrigger asChild>
-                    {/* A labelled chip, so what the eye is for is plain (2026-12-15). */}
+                    {/* A labelled chip on a computer, so what the eye is for is plain (2026-12-15). */}
                     <Button
                         type="button"
                         variant="ghost"
                         className={cn(
                             headerControl,
-                            // A circle on a phone; a labelled pill from `sm`.
-                            'w-9 gap-2 px-0 sm:w-auto sm:px-3',
+                            // One of the round icon controls below `lg`; the labelled pill from `lg`.
+                            'w-10 gap-2 px-0 lg:w-auto lg:px-3',
                             open && 'bg-muted text-foreground',
                         )}
                         aria-label={label}
@@ -208,7 +220,7 @@ function WalletEye() {
                         onClick={reveal}
                         data-test="header-wallet-eye"
                     >
-                        <Wallet className="size-4" aria-hidden="true" />
+                        <Wallet className={headerIcon} aria-hidden="true" />
                         <span
                             aria-hidden="true"
                             className="hidden text-sm font-medium xl:inline"
@@ -217,12 +229,12 @@ function WalletEye() {
                         </span>
                         {open ? (
                             <EyeOff
-                                className="hidden size-3.5 opacity-70 sm:block"
+                                className="hidden size-3.5 opacity-70 lg:block"
                                 aria-hidden="true"
                             />
                         ) : (
                             <Eye
-                                className="hidden size-3.5 opacity-70 sm:block"
+                                className="hidden size-3.5 opacity-70 lg:block"
                                 aria-hidden="true"
                             />
                         )}
@@ -240,7 +252,7 @@ function WalletEye() {
                     onMouseLeave={startTimer}
                     onFocus={clearTimer}
                     onBlur={startTimer}
-                    className="bg-popover text-popover-foreground absolute top-full right-2 z-50 mt-2 w-56 max-w-[calc(100vw-1rem)] rounded-xl border p-3 shadow-md sm:right-0"
+                    className="bg-popover text-popover-foreground absolute top-full right-0 z-50 mt-2 w-56 max-w-[calc(100vw-1rem)] rounded-xl border p-3 shadow-md"
                     data-test="header-wallet-panel"
                 >
                     <p className="text-muted-foreground text-xs">

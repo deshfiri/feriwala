@@ -44,12 +44,21 @@ export default function SupplierPayablesIndex({
             header: t('supplier.payables.product'),
             cell: (row) => (
                 <div className="min-w-0">
-                    <div className="truncate font-medium">
+                    {/* A phone's card has room for the whole name. */}
+                    <div className="font-medium md:truncate">
                         {row.product_name}
                         {row.variant_label ? ` · ${row.variant_label}` : ''}
                     </div>
+                    {/* When the line wraps, it breaks between the two
+                        references, never inside one. */}
                     <div className="text-muted-foreground text-xs">
-                        {row.reference} · {row.order_reference}
+                        <span className="whitespace-nowrap">
+                            {row.reference}
+                        </span>{' '}
+                        ·{' '}
+                        <span className="whitespace-nowrap">
+                            {row.order_reference}
+                        </span>
                     </div>
                 </div>
             ),

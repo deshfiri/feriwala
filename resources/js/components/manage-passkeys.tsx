@@ -16,7 +16,7 @@ function EmptyState() {
     const { t } = useTranslation();
 
     return (
-        <div className="p-8 text-center">
+        <div className="p-6 text-center sm:p-8">
             <div className="bg-muted mx-auto mb-4 flex h-14 w-14 items-center justify-center rounded-2xl">
                 <KeyRound className="text-muted-foreground h-7 w-7" />
             </div>
@@ -48,7 +48,7 @@ export default function ManagePasskeys(props: Props) {
     }
 
     return (
-        <div className="space-y-6">
+        <div className="space-y-4 sm:space-y-6">
             <Heading
                 variant="small"
                 title={t('security.passkeys.title')}

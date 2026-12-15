@@ -104,7 +104,7 @@ export default function ProfilePhotoCard({
             {/* A quiet band in the brand tint, so the photo sits on something. */}
             <div aria-hidden="true" className="bg-brand-subtle h-20" />
 
-            <div className="flex flex-col gap-5 px-6 pb-6 sm:flex-row sm:items-end">
+            <div className="flex flex-col gap-4 px-4 pb-4 sm:flex-row sm:items-end sm:gap-5 sm:px-6 sm:pb-6">
                 <div className="relative -mt-12 w-fit shrink-0">
                     <Avatar className="ring-card size-24 overflow-hidden rounded-full ring-4">
                         {avatar && (
@@ -202,7 +202,7 @@ export default function ProfilePhotoCard({
                     )}
                 </div>
 
-                <div className="flex flex-wrap gap-2 sm:justify-end">
+                <div className="flex flex-wrap gap-2 max-sm:*:flex-1 sm:justify-end">
                     <Button
                         type="button"
                         variant="outline"
@@ -245,7 +245,7 @@ export default function ProfilePhotoCard({
                 </div>
             </div>
 
-            <div className="border-t px-6 py-3">
+            <div className="border-t px-4 py-3 sm:px-6">
                 <p className="text-muted-foreground text-xs">
                     {t('common.settings.profile.photo_help')}
                 </p>

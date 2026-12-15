@@ -32,11 +32,14 @@ export default function SupplierListingsIndex({
         {
             key: 'reference',
             header: t('supplier.listings.columns.reference'),
+            // On a phone's card the product heads it; the reference is a line.
+            card: 'field',
             cell: (row) => row.reference,
         },
         {
             key: 'product',
             header: t('supplier.listings.columns.product'),
+            card: 'title',
             cell: (row) => (
                 <span className="font-medium">{row.product_name}</span>
             ),

@@ -179,6 +179,7 @@ export default function WebsiteOrders({
                     caption={t('website.orders.title')}
                     searchPlaceholder={t('website.orders.search')}
                     onlyReload={['orders', 'filters']}
+                    activeFilters={filters.status ? 1 : 0}
                     filters={
                         <select
                             aria-label={t('website.orders.status')}
@@ -203,11 +204,11 @@ export default function WebsiteOrders({
                     }
                     renderCard={(row) => (
                         <div className="space-y-2">
-                            <div className="flex items-start justify-between gap-2">
+                            <div className="flex items-start justify-between gap-3">
                                 <div className="min-w-0">
                                     <Link
                                         href={orderShow([website.id, row.id])}
-                                        className="truncate text-sm font-medium underline-offset-4 hover:underline"
+                                        className="block truncate text-sm font-medium underline-offset-4 hover:underline"
                                     >
                                         {row.reference}
                                     </Link>
@@ -215,16 +216,25 @@ export default function WebsiteOrders({
                                         {row.customer}
                                     </div>
                                 </div>
-                                <MoneyAmount amount={row.total} />
-                            </div>
-                            <div className="flex flex-wrap items-center gap-2">
-                                <StatusPill
-                                    tone={row.status_tone}
-                                    label={t(`orders.statuses.${row.status}`)}
+                                <MoneyAmount
+                                    amount={row.total}
+                                    className="shrink-0"
                                 />
-                                <span className="text-muted-foreground text-xs">
-                                    {when(row.placed_at)}
-                                </span>
+                            </div>
+                            {/* The state and when on the left, the customer's
+                                history at the end of the same line. */}
+                            <div className="flex items-center justify-between gap-2">
+                                <div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
+                                    <StatusPill
+                                        tone={row.status_tone}
+                                        label={t(
+                                            `orders.statuses.${row.status}`,
+                                        )}
+                                    />
+                                    <span className="text-muted-foreground text-xs">
+                                        {when(row.placed_at)}
+                                    </span>
+                                </div>
                                 <CustomerHistoryButton
                                     url={showCustomerHistory.url([
                                         'website',

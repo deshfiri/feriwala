@@ -115,10 +115,11 @@ export default function OrderFraudCheck({ url }: { url: string }) {
                     <h3 className="text-sm font-semibold">
                         {t('orders.admin.fraud.title')}
                     </h3>
-                    <CustomerHistoryButton url={url} />
+                    <CustomerHistoryButton url={url} shortOnPhone />
                 </div>
 
-                <dl className="grid grid-cols-3 gap-2">
+                {/* Two to a row on a phone, the orders figure across under them. */}
+                <dl className="grid grid-cols-2 gap-2 sm:grid-cols-3">
                     <div className="rounded-md border px-2.5 py-2">
                         <dt className="text-muted-foreground truncate text-xs">
                             {t('orders.admin.fraud.success_rate')}
@@ -157,7 +158,7 @@ export default function OrderFraudCheck({ url }: { url: string }) {
                             )}
                         </dd>
                     </div>
-                    <div className="rounded-md border px-2.5 py-2">
+                    <div className="rounded-md border px-2.5 py-2 max-sm:col-span-2">
                         <dt className="text-muted-foreground truncate text-xs">
                             {t('orders.admin.fraud.banij_orders')}
                         </dt>

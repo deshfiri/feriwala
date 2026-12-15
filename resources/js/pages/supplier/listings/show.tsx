@@ -92,11 +92,20 @@ export default function SupplierListingShow({ listing }: { listing: Listing }) {
                                 key={item.id}
                                 className="space-y-1 py-3 first:pt-0 last:pb-0"
                             >
-                                <div className="flex flex-wrap items-center justify-between gap-2">
-                                    <span className="text-sm font-medium">
+                                {/* On a phone the pill keeps to the top
+                                    right and the name wraps beside it, the
+                                    same on every row. */}
+                                <div className="flex items-start justify-between gap-2 sm:flex-wrap sm:items-center">
+                                    <span className="min-w-0 text-sm font-medium">
                                         {item.variant_label ??
                                             listing.product_name}{' '}
-                                        · {item.supplier_sku}
+                                        ·{' '}
+                                        {/* A code moves to the next line
+                                            whole rather than splitting at
+                                            its hyphen. */}
+                                        <span className="inline-block max-w-full break-words">
+                                            {item.supplier_sku}
+                                        </span>
                                     </span>
                                     <StatusPill
                                         tone={item.status_tone}
@@ -123,7 +132,8 @@ export default function SupplierListingShow({ listing }: { listing: Listing }) {
                 </SectionCard>
 
                 {listing.is_editable ? (
-                    <div className="flex flex-wrap gap-3">
+                    // One under the other, the full width, on a phone.
+                    <div className="flex flex-col gap-3 sm:flex-row sm:flex-wrap">
                         <Form {...submission.form(listing.id)}>
                             {({ processing, errors }) => (
                                 <div className="space-y-2">
@@ -149,7 +159,7 @@ export default function SupplierListingShow({ listing }: { listing: Listing }) {
                                         variant="outline"
                                         disabled={processing}
                                         aria-busy={processing || undefined}
-                                        className="gap-2"
+                                        className="w-full gap-2 sm:w-auto"
                                         confirm={{
                                             confirmLabel: t(
                                                 'supplier.listings.archive',

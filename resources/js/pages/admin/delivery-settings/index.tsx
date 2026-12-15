@@ -89,7 +89,7 @@ export default function DeliverySettingsIndex({
 
                 {charges && (
                     <SectionTabPanel tab="charges" active={active}>
-                        <div className="space-y-6">
+                        <div className="space-y-4 sm:space-y-6">
                             <DeliveryCharges
                                 charges={charges}
                                 areas={zones?.areas ?? null}

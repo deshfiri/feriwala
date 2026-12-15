@@ -306,6 +306,7 @@ export default function MerchandisingSection({
 
                             <Button
                                 type="button"
+                                className="w-full sm:w-auto"
                                 disabled={processing}
                                 onClick={save}
                             >

@@ -110,7 +110,7 @@ export default function BatchReview({
             <RevealContext.Provider
                 value={{ allowed: review.can_view_sensitive, url: revealUrl }}
             >
-                <div className="space-y-6">
+                <div className="space-y-4 sm:space-y-6">
                     <SectionCard
                         title={batch.name}
                         description={t('kyc.review_ui.subtitle', {
@@ -620,7 +620,7 @@ function SlotReview({
             )}
 
             {withDetails && canJudge && current !== null && (
-                <div className="grid gap-2 sm:grid-cols-2">
+                <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
                     <label className="grid gap-1 text-xs">
                         <span className="font-medium">
                             {t('supplier.documents.expires_on')}
@@ -632,7 +632,7 @@ function SlotReview({
                             onChange={(event) =>
                                 setExpiresOn(event.target.value)
                             }
-                            className="border-input h-8 rounded-md border bg-transparent px-2 text-sm"
+                            className="border-input h-8 rounded-md border bg-transparent px-2 text-sm max-sm:h-9"
                         />
                     </label>
                     <label className="grid gap-1 text-xs">
@@ -646,14 +646,14 @@ function SlotReview({
                             onChange={(event) =>
                                 setInternalNote(event.target.value)
                             }
-                            className="border-input h-8 rounded-md border bg-transparent px-2 text-sm"
+                            className="border-input h-8 rounded-md border bg-transparent px-2 text-sm max-sm:h-9"
                         />
                     </label>
                 </div>
             )}
 
             {canJudge && current !== null && !rejecting && (
-                <div className="flex flex-wrap gap-2">
+                <div className="flex flex-wrap gap-2 max-sm:*:flex-1">
                     {current.verdict !== 'accepted' && (
                         <Button
                             type="button"

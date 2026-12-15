@@ -238,6 +238,7 @@ export default function ReferralSettings({
                                                 type="submit"
                                                 variant="outline"
                                                 disabled={processing}
+                                                className="w-full sm:w-auto"
                                                 confirm={{
                                                     confirmLabel: t(
                                                         'referral.settings.switch_off',
@@ -254,6 +255,7 @@ export default function ReferralSettings({
                                                 type="submit"
                                                 variant="default"
                                                 disabled={processing}
+                                                className="w-full sm:w-auto"
                                             >
                                                 {processing && <Spinner />}
                                                 {t(
@@ -746,7 +748,11 @@ export default function ReferralSettings({
                                         )}
                                     </FormField>
 
-                                    <Button type="submit" disabled={processing}>
+                                    <Button
+                                        type="submit"
+                                        disabled={processing}
+                                        className="w-full sm:w-auto"
+                                    >
                                         {processing && <Spinner />}
                                         {t('referral.settings.open')}
                                     </Button>
@@ -925,7 +931,10 @@ export default function ReferralSettings({
                                                 plan.id,
                                             )}
                                             options={{ preserveScroll: true }}
-                                            className="flex flex-wrap items-end gap-2"
+                                            // The reason, then the button
+                                            // under it on a phone, where
+                                            // side by side they squeeze it.
+                                            className="flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-end"
                                         >
                                             {({ processing, errors }) => (
                                                 <>

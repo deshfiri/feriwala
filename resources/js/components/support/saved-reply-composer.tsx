@@ -270,7 +270,8 @@ export default function SavedReplyComposer({
                     <MessageSquareQuote aria-hidden="true" />
                     {t('support.saved_replies.insert')}
                 </Button>
-                <span className="text-muted-foreground text-xs">
+                {/* On a phone the two buttons share a row and the hint goes under them. */}
+                <span className="text-muted-foreground text-xs max-sm:order-last max-sm:basis-full">
                     {t('support.saved_replies.slash_hint')}
                 </span>
                 {manageUrl && (

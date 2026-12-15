@@ -121,7 +121,7 @@ export default function SupplierFulfilmentShow({
                     title={commitment.product_name}
                     description={commitment.reference}
                     actions={
-                        <div className="flex items-center gap-2">
+                        <>
                             <StatusPill
                                 tone={commitment.status_tone}
                                 label={commitment.status_label}
@@ -135,12 +135,12 @@ export default function SupplierFulfilmentShow({
                                     {t('supplier.fulfilment.back')}
                                 </Link>
                             </Button>
-                        </div>
+                        </>
                     }
                 />
 
                 <SectionCard title={t('supplier.fulfilment.details')}>
-                    <dl className="grid gap-4 text-sm sm:grid-cols-3">
+                    <dl className="grid grid-cols-1 gap-4 text-sm sm:grid-cols-3">
                         <div>
                             <dt className="text-muted-foreground text-xs">
                                 {t('supplier.fulfilment.quantity')}
@@ -179,12 +179,15 @@ export default function SupplierFulfilmentShow({
                     )}
 
                     {commitment.available_actions.length > 0 && (
+                        // On a phone the buttons share the row at a thumb's
+                        // height.
                         <div className="mt-4 flex flex-wrap gap-2">
                             {commitment.available_actions.map((action) => (
                                 <Button
                                     key={action}
                                     type="button"
                                     size="sm"
+                                    className="max-sm:h-10 max-sm:flex-1"
                                     variant={
                                         action === 'decline'
                                             ? 'outline'
