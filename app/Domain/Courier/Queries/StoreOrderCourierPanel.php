@@ -8,7 +8,7 @@ use App\Domain\Courier\Enums\CourierProviderCode;
 use App\Domain\Courier\Models\CourierBookingAttempt;
 use App\Domain\Courier\Models\CourierProvider;
 use App\Domain\Courier\Models\Shipment;
-use App\Domain\Order\DispatchGate;
+use App\Domain\Order\Enums\OrderCourierStatus;
 use App\Domain\Order\Enums\OrderSource;
 use App\Domain\Order\Models\Order;
 use App\Integrations\Courier\CourierManager;
@@ -20,7 +20,8 @@ use App\Support\Money\Money;
 use Illuminate\Support\Facades\Gate;
 
 /**
- * What a Store Order's page shows about its Steadfast booking.
+ * What an order's page shows about its courier booking: a storefront order, or
+ * a wholesale order on its way to the business.
  *
  * **Two payloads, deliberately different.** Staff get the booking state, the
  * consignment and tracking references, Steadfast's raw status beside Banij's own,
@@ -45,11 +46,18 @@ class StoreOrderCourierPanel
      */
     public function forStaff(Order $order, User $actor): ?array
     {
-        if ($order->source !== OrderSource::Website) {
+        if (! CourierBookability::ships($order)) {
             return null;
         }
 
         $shipment = $this->shipment($order);
+
+        // A wholesale parcel staff recorded by hand went another way: there is
+        // nothing to book, and its steps wait for nothing here.
+        if ($shipment === null && $order->source !== OrderSource::Website && $this->sentByHand($order)) {
+            return null;
+        }
+
         $attempt = CourierBookingAttempt::query()->where('order_id', $order->id)->orderByDesc('id')->first();
 
         $manage = Gate::forUser($actor)->allows('manageShipments', Shipment::class);
@@ -83,8 +91,9 @@ class StoreOrderCourierPanel
                     && ! $live
                     && $shipment === null
                     && $warehouseRefusal === null
-                    // Booked while Processing, so the label is on before it is packed (D50).
-                    && app(DispatchGate::class)->mayBook($order),
+                    // Booked while Processing, so the label is on before it is packed (D50);
+                    // a wholesale order only once it is paid.
+                    && app(CourierBookability::class)->refusal($order) === null,
                 // Only Steadfast can be asked whether an unsure booking happened.
                 'reconcile' => $manage && $attempt?->status === CourierBookingStatus::Uncertain
                     && ($attemptCourier instanceof CourierProviderCode ? $attemptCourier : CourierProviderCode::tryFrom((string) $attemptCourier)) === CourierProviderCode::Steadfast,
@@ -127,6 +136,14 @@ class StoreOrderCourierPanel
                 'at' => $change->changed_at->toIso8601String(),
             ])->values()->all(),
         ];
+    }
+
+    protected function sentByHand(Order $order): bool
+    {
+        return Shipment::query()
+            ->where('order_id', $order->id)
+            ->where('status', '!=', OrderCourierStatus::Cancelled->value)
+            ->exists();
     }
 
     protected function shipment(Order $order): ?Shipment

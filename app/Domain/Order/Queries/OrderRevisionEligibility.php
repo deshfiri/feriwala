@@ -73,7 +73,7 @@ final class OrderRevisionEligibility
 
         if ($order->courier_status !== OrderCourierStatus::Unassigned
             || $order->delivery_status !== OrderDeliveryStatus::NotShipped
-            || $this->hasLiveCourierBooking($order)) {
+            || self::hasLiveCourierBooking($order)) {
             return 'courier_booked';
         }
 
@@ -89,7 +89,7 @@ final class OrderRevisionEligibility
      * A booking attempt the courier may hold (booked, pending or uncertain), or
      * a shipment that has not been cancelled.
      */
-    private function hasLiveCourierBooking(Order $order): bool
+    public static function hasLiveCourierBooking(Order $order): bool
     {
         $liveAttempt = CourierBookingAttempt::query()
             ->where('order_id', $order->id)
