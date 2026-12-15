@@ -447,7 +447,7 @@ class OrderController extends Controller
                 // The Partner's Storefront profit on this order, and whether
                 // staff may confirm its cash on delivery (once, for the order).
                 'storefront_profit' => $record->source === OrderSource::Website ? [
-                    'summary' => app(StorefrontProfitSummary::class)->forOrder($record),
+                    'summary' => app(StorefrontProfitSummary::class)->forOrder($record, forStaff: true),
                     'id' => PartnerStorefrontProfit::query()->where('order_id', $record->id)->value('public_id'),
                     // The cash collected on delivery: read-only, with an Edit that
                     // stays open until the profit is credited (D55).

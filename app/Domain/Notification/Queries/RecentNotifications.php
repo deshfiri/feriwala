@@ -242,6 +242,14 @@ class RecentNotifications
                 ? route('wallet.top-up.result', $data['payment'])
                 : route('wallet.show'),
 
+            // What a sale below its wholesale price left owing (D71): its own record.
+            'wallet.payable_raised',
+            'wallet.payable_partly_recovered',
+            'wallet.payable_settled',
+            'wallet.payable_reversed' => is_string($data['payable'] ?? null)
+                ? route('wallet.payables.show', $data['payable'])
+                : route('wallet.payables.index'),
+
             'health.workers_quiet',
             'health.backlog',
             'health.failing',

@@ -10,6 +10,7 @@ use App\Domain\Billing\Actions\SettlePayment;
 use App\Domain\Billing\Enums\PaymentStatus;
 use App\Domain\Billing\Models\Payment;
 use App\Domain\Billing\Models\PaymentLog;
+use App\Domain\Order\Queries\PartnerOwed;
 use App\Domain\Order\Queries\WholesaleChangePanel;
 use App\Domain\Wallet\Actions\CreditSettledPayment;
 use App\Domain\Wallet\Actions\PlanWalletTopUp;
@@ -78,6 +79,8 @@ class WalletTopUpController extends Controller
             'suggested' => $wallet->obligationShortfall()->jsonSerialize(),
             // A wholesale change waiting for this money, and what it still needs (D70).
             'change' => $this->waitingChange($request, $account),
+            // What is owed, taken from this money as it arrives (D71).
+            'owed' => app(PartnerOwed::class)->forWallet($account, $wallet),
 
             'gateways' => array_map(fn (string $gateway) => [
                 'value' => $gateway,
@@ -201,6 +204,7 @@ class WalletTopUpController extends Controller
             ],
             'balances' => $this->walletFor($account)->toBalances(),
             'change' => $this->waitingChange($request, $account),
+            'owed' => app(PartnerOwed::class)->forWallet($account, $this->walletFor($account)),
         ]);
     }
 

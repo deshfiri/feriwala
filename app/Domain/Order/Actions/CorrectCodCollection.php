@@ -12,6 +12,7 @@ use App\Domain\Order\Models\Order;
 use App\Domain\Order\Models\OrderDeliveryCharge;
 use App\Domain\Order\Models\OrderDeliveryOutcome;
 use App\Domain\Order\Models\OrderItem;
+use App\Domain\Order\Models\PartnerPayable;
 use App\Domain\Order\Models\PartnerStorefrontProfit;
 use App\Domain\Order\Queries\DeliveryOutcomeSettlement;
 use App\Models\User;
@@ -58,7 +59,7 @@ class CorrectCodCollection
             return __('storefront_profit.cod.refused.credited');
         }
 
-        if ($profit?->status === StorefrontProfitStatus::NoProfit && $this->shortfallCharged($order)) {
+        if ($profit?->status === StorefrontProfitStatus::NoProfit && ($this->shortfallCharged($order) || PartnerPayable::query()->where('order_id', $order->id)->exists())) {
             return __('storefront_profit.cod.refused.shortfall_charged');
         }
 

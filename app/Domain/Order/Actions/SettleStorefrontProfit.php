@@ -19,6 +19,7 @@ use App\Domain\Order\Enums\DeliveryChargeStatus;
 use App\Domain\Order\Enums\DeliveryOutcome;
 use App\Domain\Order\Enums\OrderDeliveryStatus;
 use App\Domain\Order\Enums\OrderSource;
+use App\Domain\Order\Enums\PartnerPayableStatus;
 use App\Domain\Order\Enums\StorefrontProfitStatus;
 use App\Domain\Order\Models\Order;
 use App\Domain\Order\Models\OrderDeliveryCharge;
@@ -27,10 +28,12 @@ use App\Domain\Order\Models\OrderDeliveryStatusChange;
 use App\Domain\Order\Models\OrderItem;
 use App\Domain\Order\Models\OrderProceedsSettlement;
 use App\Domain\Order\Models\OrderReturn;
+use App\Domain\Order\Models\PartnerPayable;
 use App\Domain\Order\Models\PartnerStorefrontProfit;
 use App\Domain\Order\Models\PartnerStorefrontProfitLine;
 use App\Domain\Order\Models\PartnerStorefrontProfitReversal;
 use App\Domain\Order\Models\PartnerStorefrontProfitTopUp;
+use App\Domain\Order\PartnerPayableRule;
 use App\Domain\Order\Queries\StorefrontProfitCalculator;
 use App\Domain\Wallet\Actions\OpenWallet;
 use App\Domain\Wallet\Data\PostingContext;
@@ -82,6 +85,7 @@ class SettleStorefrontProfit
         protected RecordAuditLog $audit,
         protected LogManager $log,
         protected PostDeliveryCharge $deliveryCharges,
+        protected PartnerPayables $payables,
     ) {}
 
     /**
@@ -497,7 +501,8 @@ class SettleStorefrontProfit
         // it was credited under, so a later recalculation never takes back what
         // it was not under, and a later change of the fee never rewrites it
         // ({@see StorefrontProfitCalculator::codChargePercentFor()}).
-        $formula = $profit->status->isUnsettled() ? StorefrontProfitCalculator::CURRENT_FORMULA : (int) $profit->formula_version;
+        $fixed = $profit->figuresAreFixed();
+        $formula = $fixed ? (int) $profit->formula_version : StorefrontProfitCalculator::CURRENT_FORMULA;
         $totals = $this->calculator->totals($order, $lines, $formula);
 
         $profit->forceFill([
@@ -509,8 +514,8 @@ class SettleStorefrontProfit
             'breakdown' => $this->breakdown($order, $lines, $totals),
         ]);
 
-        // The rate it was worked out at, kept once it is credited.
-        if ($profit->status->isUnsettled()) {
+        // The rate it was worked out at, kept once it is credited or charged.
+        if (! $fixed) {
             $profit->forceFill(['cod_charge_percent' => $totals['cod_charge_percent']]);
         }
 
@@ -551,6 +556,8 @@ class SettleStorefrontProfit
         }
 
         $profit->save();
+
+        $this->followWithPayable($profit, $order, $lines);
 
         if ($status !== $before) {
             $this->announce($profit, $before);
@@ -785,7 +792,7 @@ class SettleStorefrontProfit
 
         if ($profit->profit_amount->isNegative()) {
             if (! $adjusted) {
-                return [StorefrontProfitStatus::ReviewRequired, 'negative_profit'];
+                return $this->decideWholesaleShortfall($profit, $order);
             }
 
             // The adjustment took the profit below zero: the Partner owes the
@@ -802,6 +809,78 @@ class SettleStorefrontProfit
         }
 
         return [StorefrontProfitStatus::Holding, null];
+    }
+
+    /**
+     * Below zero because a product of Banij's sold for less than its wholesale
+     * price (D71): the Partner owes what is missing, charged when the hold ends,
+     * at the moment a profit would have been paid. Any other loss, and every sale
+     * delivered before the rule started, waits for a person as before.
+     *
+     * @return array{0: StorefrontProfitStatus, 1: string}
+     */
+    protected function decideWholesaleShortfall(PartnerStorefrontProfit $profit, Order $order): array
+    {
+        $payable = PartnerPayable::query()->where('order_id', $order->id)->first();
+
+        if ($payable !== null) {
+            return $payable->status === PartnerPayableStatus::Reversed
+                ? [StorefrontProfitStatus::ReviewRequired, 'negative_profit']
+                : [StorefrontProfitStatus::NoProfit, 'wholesale_shortfall'];
+        }
+
+        $belowWholesale = PartnerStorefrontProfitLine::query()
+            ->where('partner_storefront_profit_id', $profit->id)
+            ->where('cost_basis', PartnerStorefrontProfitLine::BASIS_WHOLESALE_PRICE)
+            ->where('profit_amount', '<', 0)
+            ->exists();
+
+        return $belowWholesale && $profit->legacy_credited_amount->isZero() && PartnerPayableRule::covers($profit->delivered_at)
+            ? [StorefrontProfitStatus::Holding, 'wholesale_shortfall']
+            : [StorefrontProfitStatus::ReviewRequired, 'negative_profit'];
+    }
+
+    /**
+     * What was charged for a sale below its wholesale price follows the sale when
+     * it is undone: cancelled, or units given back. While a case is still open
+     * nothing moves, and a later wholesale price never does.
+     *
+     * @param  list<array{item: OrderItem, basis: string, quantity: int, returned: int, selling: Money, cost: Money|null, profit: Money|null, unproven: string|null, unit_cost: Money|null}>  $lines
+     */
+    protected function followWithPayable(PartnerStorefrontProfit $profit, Order $order, array $lines): void
+    {
+        if (PartnerPayable::query()->where('order_id', $order->id)->doesntExist()) {
+            return;
+        }
+
+        $none = Money::zero(Currency::from($profit->currency_code));
+
+        if ($order->cancelled_at !== null) {
+            $this->payables->follow($order, $none, __('payables.reasons.cancelled', ['order' => $order->reference]));
+
+            return;
+        }
+
+        $cameBack = in_array($order->delivery_status, [OrderDeliveryStatus::Returned, OrderDeliveryStatus::Refunded], true);
+        $blocker = $this->blocker($order);
+
+        if ($blocker !== null && ! ($cameBack && $blocker === 'delivery_reversed')) {
+            return;
+        }
+
+        $units = array_sum(array_column($lines, 'returned'));
+
+        // The whole parcel came back and no case says which units: all of them did.
+        $owed = match (true) {
+            $cameBack && $units === 0 => $none,
+            $profit->profit_amount === null => null,
+            $profit->profit_amount->isNegative() => $profit->profit_amount->negated(),
+            default => $none,
+        };
+
+        if ($owed !== null) {
+            $this->payables->follow($order, $owed, __('payables.reasons.returned', ['order' => $order->reference]));
+        }
     }
 
     /**
@@ -857,9 +936,6 @@ class SettleStorefrontProfit
             );
     }
 
-    /**
-     * Post the credit. Withdrawable money, under the order's own key.
-     */
     /** Whether this order's COD shortfall has already been charged to the Partner (D55). */
     protected function codShortfallCharged(Order $order): bool
     {
@@ -871,10 +947,90 @@ class SettleStorefrontProfit
             ->exists();
     }
 
+    /**
+     * Charge the Partner what a sale below its wholesale price left missing
+     * (D71): taken from the wallet, and whatever it cannot carry stays owed.
+     */
+    protected function chargeWholesaleShortfall(PartnerStorefrontProfit $profit, Order $order, Money $amount): void
+    {
+        $payable = $this->payables->raise($order, $amount, $this->shortfallDetails($order, $profit, $amount));
+
+        $profit->transitionTo(StorefrontProfitStatus::NoProfit);
+        $profit->forceFill(['status_reason' => 'wholesale_shortfall', 'failure_message' => null])->save();
+
+        $this->audit->handle(new AuditEntry(
+            action: 'storefront_profit.wholesale_shortfall_charged',
+            actorType: 'system',
+            auditableType: PartnerStorefrontProfit::class,
+            auditableId: $profit->id,
+            after: ['order' => $order->reference, 'payable' => $payable->reference, 'amount' => $amount->toDecimal(), 'breakdown' => $profit->breakdown],
+            accountId: $profit->business_account_id,
+            module: PermissionModule::Order->value,
+        ));
+    }
+
+    /**
+     * How the amount came about, kept as it was worked out: each product sold
+     * below its wholesale price, the fees that were the Partner's, and what the
+     * order's other products earned towards it.
+     *
+     * @return array{lines: list<array<string, mixed>>, breakdown: array<string, string>}
+     */
+    protected function shortfallDetails(Order $order, PartnerStorefrontProfit $profit, Money $amount): array
+    {
+        $below = Money::zero($amount->currency);
+        $details = [];
+
+        foreach ($this->calculator->lines($order) as $line) {
+            if ($line['basis'] !== PartnerStorefrontProfitLine::BASIS_WHOLESALE_PRICE || $line['cost'] === null || $line['profit']?->isNegative() !== true) {
+                continue;
+            }
+
+            $item = $line['item'];
+            $short = $line['profit']->negated();
+            $below = $below->plus($short);
+            $details[] = [
+                'line' => $item->public_id,
+                'product' => $item->product_name,
+                'variant' => $item->variant_label,
+                'sku' => $item->sku,
+                'quantity' => $line['quantity'] - $line['returned'],
+                'selling_unit_price' => $item->unit_price->toDecimal(),
+                'wholesale_unit_price' => $line['unit_cost']?->toDecimal(),
+                'wholesale_unit_price_when_sold' => $item->calculated_wholesale_unit_price?->toDecimal(),
+                'sold_for' => $line['selling']->toDecimal(),
+                'wholesale_total' => $line['cost']->toDecimal(),
+                'shortfall' => $short->toDecimal(),
+            ];
+        }
+
+        $fees = Money::fromDecimal((string) ($profit->breakdown['cod_charge'] ?? '0'), $amount->currency)
+            ->plus(Money::fromDecimal((string) ($profit->breakdown['gateway_fee'] ?? '0'), $amount->currency));
+
+        return [
+            'lines' => $details,
+            'breakdown' => [
+                'below_wholesale' => $below->toDecimal(),
+                'fees' => $fees->toDecimal(),
+                'earned_on_other_products' => $below->plus($fees)->minus($amount)->toDecimal(),
+                'total' => $amount->toDecimal(),
+            ],
+        ];
+    }
+
+    /**
+     * Post the credit. Withdrawable money, under the order's own key.
+     */
     protected function credit(PartnerStorefrontProfit $profit, Order $order): void
     {
         /** @var Money $amount */
         $amount = $profit->profit_amount?->minus($profit->legacy_credited_amount);
+
+        if ($amount->isNegative() && $profit->status_reason === 'wholesale_shortfall') {
+            $this->chargeWholesaleShortfall($profit, $order, $amount->negated());
+
+            return;
+        }
 
         // A reduced COD collection left the Partner below zero (D55): nothing is
         // credited, and what they owe is charged — from the wallet, or owed.
@@ -1156,7 +1312,10 @@ class SettleStorefrontProfit
         ));
 
         match ($profit->status) {
-            StorefrontProfitStatus::Holding => $this->notifyPartner($profit, StorefrontProfitUpdated::PENDING, $profit->profit_amount?->minus($profit->legacy_credited_amount)),
+            // A loss is not a profit on its way: the Partner is told when it is charged.
+            StorefrontProfitStatus::Holding => $profit->profit_amount?->isNegative() === true
+                ? null
+                : $this->notifyPartner($profit, StorefrontProfitUpdated::PENDING, $profit->profit_amount?->minus($profit->legacy_credited_amount)),
             StorefrontProfitStatus::ReviewRequired => $this->notifyStaff($profit),
             default => null,
         };

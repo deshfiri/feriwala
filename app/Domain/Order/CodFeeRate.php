@@ -69,7 +69,7 @@ class CodFeeRate
      */
     public function forProfit(?PartnerStorefrontProfit $profit): string
     {
-        if ($profit === null || $profit->status->isUnsettled()) {
+        if ($profit === null || ! $profit->figuresAreFixed()) {
             return $this->percent();
         }
 

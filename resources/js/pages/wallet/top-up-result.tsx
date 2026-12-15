@@ -4,6 +4,7 @@ import MoneyAmount from '@/components/money-amount';
 import Notice, { type NoticeTone } from '@/components/notice';
 import PageContainer from '@/components/page-container';
 import PageHeader from '@/components/page-header';
+import type { WalletOwed } from '@/components/partner-payables/types';
 import SectionCard from '@/components/section-card';
 import { Button } from '@/components/ui/button';
 import { Spinner } from '@/components/ui/spinner';
@@ -29,6 +30,8 @@ type Props = {
     balances: WalletBalances;
     /** A wholesale change that was waiting for this money (D70). */
     change?: { reference: string; url: string } | null;
+    /** What is still owed after this money was used (D71). */
+    owed?: WalletOwed | null;
 };
 
 /** How often, and for how long, a payment still being confirmed is asked about again. */
@@ -56,6 +59,7 @@ export default function WalletTopUpResult({
     payment,
     balances,
     change = null,
+    owed = null,
 }: Props) {
     const { t } = useTranslation();
     const checking = payment.state === 'checking';
@@ -63,7 +67,7 @@ export default function WalletTopUpResult({
 
     const { stop } = usePoll(
         POLL_EVERY_MS,
-        { only: ['payment', 'balances'] },
+        { only: ['payment', 'balances', 'owed'] },
         { autoStart: checking },
     );
 
@@ -172,6 +176,20 @@ export default function WalletTopUpResult({
                         )}
                     </dl>
                 </SectionCard>
+
+                {state === 'paid' && owed && (
+                    <Notice tone="warning">
+                        {t('payables.wallet_notice.left', {
+                            amount: owed.total.formatted,
+                        })}{' '}
+                        <Link
+                            href={owed.url}
+                            className="text-primary font-medium underline-offset-4 hover:underline"
+                        >
+                            {t('payables.wallet_notice.view')}
+                        </Link>
+                    </Notice>
+                )}
 
                 {/* On a phone the buttons share the width. */}
                 <div className="flex flex-wrap gap-2 max-sm:*:flex-1">
