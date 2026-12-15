@@ -2,11 +2,15 @@
 
 use App\Domain\Access\Enums\PlatformRole;
 use App\Domain\Audit\Models\AuditLog;
+use App\Domain\Location\Enums\BdLocationType;
 use App\Domain\Location\Models\AddressArea;
+use App\Domain\Location\Models\AddressDistrict;
+use App\Domain\Location\Models\BdLocation;
 use App\Domain\Order\Enums\OrderCourierStatus;
 use App\Domain\Order\Enums\OrderStatus;
 use App\Domain\Order\Models\Order;
 use App\Domain\Order\Models\OrderRevision;
+use App\Domain\Order\Queries\OrderAddressPlace;
 use App\Models\User;
 use Database\Seeders\RolesAndPermissionsSeeder;
 use Illuminate\Support\Facades\DB;
@@ -332,6 +336,63 @@ describe('the address in the shop\'s format', function () {
         // Near is not the same place: only the district is filled in.
         'an area not on the list' => [['area' => 'Mirpur', 'city' => 'Dhaka', 'district' => 'Dhaka'], null],
     ]);
+
+    /*
+     * Gazipur, Barguna and Noakhali are districts with an area of their own name,
+     * and an older address has its union's name before its upazila's.
+     */
+    it('is not led astray by one name for two places', function (array $names, ?string $area) {
+        $gazipur = AddressDistrict::query()->create(['district_id' => $this->geo['gazipur']->id, 'name_en' => 'Gazipur', 'zone' => 'sub_dhaka']);
+        $upazila = fn (string $name) => BdLocation::create(['type' => BdLocationType::Upazila, 'parent_id' => $this->geo['gazipur']->id, 'source_id' => Str::random(8), 'source_parent_id' => '41', 'name_en' => $name, 'name_bn' => $name, 'is_active' => true])->id;
+
+        foreach (['Gazipur' => null, 'Tongi' => null, 'Kapasia' => $upazila('Kapasia'), 'Kaliganj' => $upazila('Kaliganj')] as $name => $stands) {
+            AddressArea::query()->create(['area_key' => 'area:41:'.Str::slug($name), 'district_id' => $gazipur->district_id, 'name_en' => $name, 'zone' => 'sub_dhaka', 'upazila_id' => $stands]);
+        }
+
+        $place = app(OrderAddressPlace::class)->of([...$names, 'district' => 'Gazipur']);
+
+        expect($place['district']['name_en'])->toBe('Gazipur')
+            ->and($place['area']['id'] ?? null)->toBe($area);
+    })->with([
+        // "Joydebpur" is not listed: the district's name beside it is no answer.
+        'an area not listed, the district repeated as the city' => [['area' => 'Joydebpur', 'city' => 'Gazipur'], null],
+        'an area that is listed, the district repeated' => [['area' => 'Tongi', 'city' => 'Gazipur'], 'area:41:tongi'],
+        'nothing but the area with the district\'s name' => [['area' => null, 'city' => 'Gazipur'], 'area:41:gazipur'],
+        // A union called Kaliganj in the upazila Kapasia, not the upazila Kaliganj.
+        'a union named as another upazila is' => [['area' => 'Kaliganj', 'city' => 'Kapasia'], 'area:41:kapasia'],
+        'an upazila on its own' => [['area' => null, 'city' => 'Kaliganj'], 'area:41:kaliganj'],
+    ]);
+
+    it('never chooses a place for a new order by its name: that order is priced from it', function () {
+        $named = ['name' => 'Jamal', 'line1' => 'Road 1', 'city' => 'Savar', 'district' => 'Dhaka'];
+        $places = app(OrderAddressPlace::class);
+
+        expect($places->of($named)['area']['id'])->toBe('area:26:savar')
+            ->and($places->of($named, byName: false))->toBeNull()
+            ->and($places->of([...$named, 'area_id' => 'area:26:savar'], byName: false)['area']['id'])->toBe('area:26:savar');
+    });
+
+    it('lets go of the old place\'s words when another area is picked', function () {
+        AddressDistrict::query()->update(['division_en' => 'Dhaka']);
+        $order = Order::factory()->create(['shipping_address' => [
+            'contact_name' => 'Amir', 'contact_mobile' => '01712345678', 'line_1' => 'Road 1',
+            'area' => 'Kotwali', 'upazila' => 'Kotwali', 'union' => 'Ward 3', 'city' => 'Chattogram', 'district' => 'Chattogram', 'division' => 'Chattogram',
+        ]]);
+
+        $this->actingAs(reviseDetailsSuperAdmin())
+            ->post(route('admin.orders.revisions.details', $order->public_id), reviseDetailsPayload($order, [
+                'customer' => $order->customer,
+                'shipping_address' => ['area_id' => 'area:26:savar'],
+            ]))
+            ->assertSessionHasNoErrors();
+
+        // Left in place, the order and its label would read "Kotwali, Savar".
+        expect($order->refresh()->shipping_address)->toMatchArray([
+            'area_id' => 'area:26:savar', 'city' => 'Savar', 'district' => 'Dhaka', 'division' => 'Dhaka',
+            'area' => null, 'upazila' => null, 'union' => null,
+            'line_1' => 'Road 1',
+        ]);
+    });
 
     it('leaves the place empty when the names are not on the list, or are switched off', function () {
         AddressArea::query()->create(['area_key' => 'area:26:old-town', 'district_id' => $this->geo['dhaka']->id, 'name_en' => 'Old Town', 'zone' => 'inside_dhaka', 'is_active' => false]);

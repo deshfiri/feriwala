@@ -113,8 +113,15 @@ class AddressDirectory
      * a near match would open the editor on somewhere the parcel is not going.
      * The area is null when only the district is known.
      *
+     * Two names are read with care. A city that only repeats the district says
+     * no more than the district does, though a district may have an area of its
+     * own name (Gazipur): it counts only when it is all there is. And an older
+     * address gives its union before its upazila; a union may share its name
+     * with another upazila of the district, so where the two words stand for two
+     * upazilas, the upazila's own word is the one that is right.
+     *
      * @param  list<string>  $districts  the names to try, the likeliest first
-     * @param  list<string>  $areas
+     * @param  list<string>  $areas  from the smallest place to the largest
      * @return array{0: AddressDistrict, 1: AddressArea|null}|null
      */
     public function named(array $districts, array $areas): ?array
@@ -129,7 +136,28 @@ class AddressDirectory
             return null;
         }
 
-        return [$district, $areas === [] ? null : $this->firstNamed($areas, $this->activeAreas($district))];
+        $places = $areas === [] ? new Collection : $this->activeAreas($district);
+        $found = [];
+
+        foreach ($areas as $position => $name) {
+            if ($position > 0 && $this->firstNamed([$name], new Collection([$district])) !== null) {
+                continue;
+            }
+
+            $area = $this->firstNamed([$name], $places);
+
+            if ($area !== null) {
+                $found[] = $area;
+            }
+        }
+
+        [$area, $wider] = [$found[0] ?? null, $found[1] ?? null];
+
+        if ($area?->upazila_id !== null && $wider?->upazila_id !== null && $wider->upazila_id !== $area->upazila_id) {
+            $area = $wider;
+        }
+
+        return [$district, $area];
     }
 
     /**

@@ -356,6 +356,18 @@ class ReviseOrderDetails
             $current[self::AREA] = $area->area_key;
             $current['city'] = $area->name_en;
             $current['district'] = $area->district->name_en ?? ($current['district'] ?? null);
+
+            // The words of the place it was at before go too: left beside the new
+            // area, the order, its label and the courier would read two places.
+            foreach (['area', 'union', 'upazila'] as $word) {
+                if (array_key_exists($word, $current)) {
+                    $current[$word] = null;
+                }
+            }
+
+            if (array_key_exists('division', $current)) {
+                $current['division'] = $area->addressDistrict->division_en ?? $current['division'];
+            }
         }
 
         return $current;
