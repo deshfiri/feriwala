@@ -462,12 +462,28 @@ The home page as the partner arranged it: only the sections switched on that hav
 in the partner's order.
 
 ```json
-{"data": {"sections": [
-  {"key": "featured_categories", "kind": "categories", "title": "Featured categories", "limit": 8,
-   "browse": null, "categories": [ /* as GET /categories */ ]},
-  {"key": "new_arrivals", "kind": "products", "title": "New arrivals", "limit": 12,
-   "browse": {"sort": "newest"}, "products": [ /* as GET /products */ ]}
-]}}
+{
+    "data": {
+        "sections": [
+            {
+                "key": "featured_categories",
+                "kind": "categories",
+                "title": "Featured categories",
+                "limit": 8,
+                "browse": null,
+                "categories": [/* as GET /categories */]
+            },
+            {
+                "key": "new_arrivals",
+                "kind": "products",
+                "title": "New arrivals",
+                "limit": 12,
+                "browse": { "sort": "newest" },
+                "products": [/* as GET /products */]
+            }
+        ]
+    }
+}
 ```
 
 `kind` is `products` or `categories`; a storefront skips a kind it does not know and draws a key it does

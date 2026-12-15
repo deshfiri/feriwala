@@ -91,8 +91,13 @@ export default defineConfig({
             'docs/assets/**',
             // Generated export of the bd_locations table.
             'bd-locations.json',
+            // Written by scripts/build-phone-rules.php.
+            'resources/data/phone-rules.json',
+            // Built by the storefront's `npm run build:css`.
+            'storefront/public/assets/css/tailwind.css',
             // Tooling files owned by their generators, not by our style config.
-            '.claude/**',
+            '.ai/**',
+            '**/.claude/**',
             '.devcontainer/**',
             '.mcp.json',
             'boost.json',

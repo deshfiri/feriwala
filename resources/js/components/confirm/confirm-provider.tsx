@@ -85,7 +85,7 @@ export function ConfirmProvider({ children }: { children: ReactNode }) {
                                 <AlertTriangle className="size-5" />
                             </span>
                         )}
-                        <div className="space-y-1.5">
+                        <div className="min-w-0 space-y-1.5 wrap-anywhere">
                             <DialogTitle>{options?.title}</DialogTitle>
                             {options?.description && (
                                 <DialogDescription>
@@ -107,6 +107,9 @@ export function ConfirmProvider({ children }: { children: ReactNode }) {
                             variant={destructive ? 'destructive' : 'default'}
                             onClick={() => answer(true)}
                             autoFocus
+                            // A long label wraps instead of pushing the
+                            // dialog's contents past its edges.
+                            className="h-auto min-h-9 min-w-0 wrap-anywhere whitespace-normal max-sm:min-h-10"
                         >
                             {options?.confirmLabel}
                         </Button>
