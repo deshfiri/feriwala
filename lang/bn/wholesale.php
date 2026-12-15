@@ -24,6 +24,7 @@ return [
         'quantity' => 'পরিমাণ',
         'update' => 'হালনাগাদ',
         'remove' => ':name সরান',
+        'remove_confirm' => 'সরান',
         'unit_price' => 'একক দাম',
         'line_total' => 'মোট',
         'each' => 'প্রতিটি :amount',

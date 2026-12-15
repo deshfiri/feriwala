@@ -24,6 +24,7 @@ return [
         'quantity' => 'Quantity',
         'update' => 'Update',
         'remove' => 'Remove :name',
+        'remove_confirm' => 'Remove',
         'unit_price' => 'Unit price',
         'line_total' => 'Line total',
         'each' => ':amount each',
