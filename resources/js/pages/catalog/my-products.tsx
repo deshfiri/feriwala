@@ -25,7 +25,7 @@ import { Spinner } from '@/components/ui/spinner';
 import { useTableQuery } from '@/hooks/use-table-query';
 import { useTranslation } from '@/hooks/use-translation';
 import type { Money } from '@/lib/money';
-import { index as catalogIndex } from '@/routes/catalog';
+import { index as catalogIndex, show as productShow } from '@/routes/catalog';
 import { index as addressesIndex } from '@/routes/addresses';
 import {
     history as historyRoute,
@@ -147,21 +147,46 @@ export default function MyProducts({ products, filters, send }: Props) {
                 </div>
 
                 {products.data.length === 0 ? (
-                    <EmptyState
-                        title={t('partner_products.my_products.empty_title')}
-                        description={
-                            filters.search === ''
-                                ? t('partner_products.my_products.empty_help')
-                                : undefined
-                        }
-                        action={
-                            <Button asChild variant="outline">
-                                <Link href={catalogIndex()}>
-                                    {t('partner_products.my_products.browse')}
-                                </Link>
-                            </Button>
-                        }
-                    />
+                    filters.search !== '' ? (
+                        <EmptyState
+                            icon={Search}
+                            title={t(
+                                'partner_products.my_products.no_matches',
+                                { search: filters.search },
+                            )}
+                            description={t(
+                                'partner_products.my_products.no_matches_help',
+                            )}
+                            action={
+                                <Button
+                                    variant="outline"
+                                    onClick={() => setSearch('')}
+                                >
+                                    {t(
+                                        'partner_products.my_products.clear_search',
+                                    )}
+                                </Button>
+                            }
+                        />
+                    ) : (
+                        <EmptyState
+                            title={t(
+                                'partner_products.my_products.empty_title',
+                            )}
+                            description={t(
+                                'partner_products.my_products.empty_help',
+                            )}
+                            action={
+                                <Button asChild variant="outline">
+                                    <Link href={catalogIndex()}>
+                                        {t(
+                                            'partner_products.my_products.browse',
+                                        )}
+                                    </Link>
+                                </Button>
+                            }
+                        />
+                    )
                 ) : (
                     <div className="space-y-4" data-test="my-products">
                         {products.data.map((product) => (
@@ -218,7 +243,16 @@ function ProductCard({
 
                 <div className="min-w-0 flex-1 space-y-1">
                     <p className="leading-6 font-semibold break-words">
-                        {product.name}
+                        {product.can_sell || product.can_buy_more ? (
+                            <Link
+                                href={productShow(product.slug)}
+                                className="underline-offset-4 hover:underline"
+                            >
+                                {product.name}
+                            </Link>
+                        ) : (
+                            product.name
+                        )}
                     </p>
                     <p className="text-muted-foreground font-mono text-xs">
                         {t('partner_products.my_products.bpc', {
@@ -274,51 +308,27 @@ function ProductCard({
 
             <FiguresRow figures={product.totals} />
 
-            {variations.length > 0 && (
-                <div className="border-t px-4 py-4 sm:px-5">
-                    <p className="mb-2 text-sm font-medium">
-                        {t('partner_products.my_products.variations')}
-                    </p>
-                    <ul className="divide-border divide-y rounded-lg border">
-                        {variations.map((unit) => (
-                            <li
-                                key={unit.bpc}
-                                className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 px-3 py-2 text-sm"
-                            >
-                                <span className="min-w-0">
-                                    <span className="block font-medium">
-                                        {unit.variant}
-                                    </span>
-                                    <span className="text-muted-foreground font-mono text-xs">
-                                        {unit.bpc}
-                                    </span>
-                                </span>
-                                <span className="text-muted-foreground text-xs tabular-nums">
-                                    {FIGURES.map(
-                                        (figure) =>
-                                            `${t(`partner_products.my_products.figures.${figure}`)} ${unit[figure]}`,
-                                    ).join(' · ')}
-                                </span>
-                            </li>
-                        ))}
-                    </ul>
-                </div>
-            )}
+            {variations.length > 0 && <VariationsTable units={variations} />}
 
             <div className="border-t px-4 py-4 sm:px-5">
-                <p className="mb-2 text-sm font-medium">
+                <p className="text-sm font-medium">
                     {t('partner_products.my_products.sell')}
                 </p>
+                {product.can_sell && product.storefronts.length > 0 && (
+                    <p className="text-muted-foreground mt-0.5 mb-3 text-xs">
+                        {t('partner_products.my_products.sell_help')}
+                    </p>
+                )}
                 {!product.can_sell ? (
-                    <p className="text-muted-foreground text-sm">
+                    <p className="text-muted-foreground mt-1 text-sm">
                         {t('partner_products.my_products.not_on_offer')}
                     </p>
                 ) : product.storefronts.length === 0 ? (
-                    <p className="text-muted-foreground text-sm">
+                    <p className="text-muted-foreground mt-1 text-sm">
                         {t('partner_products.my_products.no_websites')}
                     </p>
                 ) : (
-                    <ul className="space-y-2">
+                    <ul className="grid gap-2 lg:grid-cols-2">
                         {product.storefronts.map((shop) => (
                             <StorefrontRow
                                 key={shop.id}
@@ -363,16 +373,18 @@ function FiguresRow({ figures }: { figures: Figures }) {
 
     return (
         <dl
-            // Three across on a phone too, so five figures fill two rows
-            // rather than leave the last one on a row of its own. The foot
-            // line of the last row lies over the next section's own.
-            className="-mb-px grid grid-cols-3 border-t lg:mb-0 lg:grid-cols-6"
+            // Three across on a phone and a tablet, so no figure is left on a
+            // row of its own; side by side, sharing the width, on a computer.
+            // The last row's foot line lies over the next section's own.
+            className="-mb-px grid grid-cols-3 border-t lg:mb-0 lg:flex"
             data-test="my-product-figures"
         >
+            {/* One row of equal columns on a wide screen, however many
+                figures there are, so no empty box is left at the end. */}
             {shown.map((figure) => (
                 <div
                     key={figure}
-                    className="border-b px-4 py-3 sm:border-r sm:px-5 lg:border-b-0"
+                    className="border-b px-4 py-3 sm:border-r sm:px-5 lg:flex-1 lg:border-b-0 lg:last:border-r-0"
                 >
                     <dt className="text-muted-foreground text-xs">
                         {t(`partner_products.my_products.figures.${figure}`)}
@@ -386,6 +398,79 @@ function FiguresRow({ figures }: { figures: Figures }) {
                 </div>
             ))}
         </dl>
+    );
+}
+
+/** The same figures for each variation, one row each, as the server counted them. */
+function VariationsTable({ units }: { units: Unit[] }) {
+    const { t } = useTranslation();
+    const shown: (keyof Figures)[] = [
+        'available',
+        'reserved',
+        'on_the_way',
+        'sold',
+        'bought',
+    ];
+
+    return (
+        <div
+            className="border-t px-4 py-4 sm:px-5"
+            data-test="my-product-variations"
+        >
+            <p className="mb-2 text-sm font-medium">
+                {t('partner_products.my_products.variations')}
+            </p>
+            <div className="overflow-x-auto rounded-lg border">
+                <table className="w-full text-sm">
+                    <thead className="bg-muted/40">
+                        <tr>
+                            <th
+                                scope="col"
+                                className="text-muted-foreground px-3 py-2 text-left text-xs font-medium"
+                            >
+                                {t('partner_products.my_products.variation')}
+                            </th>
+                            {shown.map((figure) => (
+                                <th
+                                    key={figure}
+                                    scope="col"
+                                    className="text-muted-foreground px-3 py-2 text-right text-xs font-medium whitespace-nowrap"
+                                >
+                                    {t(
+                                        `partner_products.my_products.figures.${figure}`,
+                                    )}
+                                </th>
+                            ))}
+                        </tr>
+                    </thead>
+                    <tbody className="divide-border divide-y">
+                        {units.map((unit) => (
+                            <tr key={unit.bpc}>
+                                <th
+                                    scope="row"
+                                    className="px-3 py-2 text-left font-normal"
+                                >
+                                    <span className="block font-medium">
+                                        {unit.variant}
+                                    </span>
+                                    <span className="text-muted-foreground font-mono text-xs">
+                                        {unit.bpc}
+                                    </span>
+                                </th>
+                                {shown.map((figure) => (
+                                    <td
+                                        key={figure}
+                                        className="px-3 py-2 text-right tabular-nums"
+                                    >
+                                        {unit[figure]}
+                                    </td>
+                                ))}
+                            </tr>
+                        ))}
+                    </tbody>
+                </table>
+            </div>
+        </div>
     );
 }
 
@@ -486,6 +571,13 @@ function BuyMoreDialog({
                             value={quantity}
                             onValueChange={setQuantity}
                         />
+                        {product.min_order_quantity > 1 && (
+                            <p className="text-muted-foreground text-xs">
+                                {t('partner_products.my_products.minimum', {
+                                    count: product.min_order_quantity,
+                                })}
+                            </p>
+                        )}
                     </div>
                     {error && (
                         <p className="text-danger text-sm" role="alert">
@@ -520,7 +612,7 @@ function HistoryDialog({
     product: MyProductCard;
     onClose: () => void;
 }) {
-    const { t } = useTranslation();
+    const { t, locale } = useTranslation();
     const [rows, setRows] = useState<HistoryRow[]>([]);
     const [page, setPage] = useState(1);
     const [last, setLast] = useState(1);
@@ -616,7 +708,9 @@ function HistoryDialog({
                                             )}
                                         </span>
                                         <span className="text-muted-foreground block text-xs">
-                                            {new Date(row.at).toLocaleString()}
+                                            {new Date(row.at).toLocaleString(
+                                                locale,
+                                            )}
                                             {row.variant
                                                 ? ` · ${row.variant}`
                                                 : ''}
