@@ -29,6 +29,10 @@ import PartnerEditOrderDialog, {
 } from '@/components/orders/partner-edit-order-dialog';
 import SectionCard from '@/components/section-card';
 import StatusPill from '@/components/status-pill';
+import {
+    PartnerCourierCard,
+    type PartnerCourierData,
+} from '@/components/store-order-courier';
 import StoreOrderTimeline from '@/components/store-order-timeline';
 import type { StoreOrderTimelineData } from '@/components/store-order-timeline';
 import { Button } from '@/components/ui/button';
@@ -70,12 +74,15 @@ export default function WholesaleOrder({
     can = { pay: false, cancel: false },
     timeline,
     editor,
+    courier = null,
 }: Props & {
     can?: WholesaleOrderAbilities;
     /** Correcting where it goes and the note until packing starts. */
     editor?: PartnerOrderEditorData | null;
     /** The same step-by-step progress a storefront order's page shows. */
     timeline?: StoreOrderTimelineData;
+    /** Its courier and tracking number, once a parcel is booked; null until then. */
+    courier?: PartnerCourierData | null;
 }) {
     const { t, locale } = useTranslation();
     const title = t('orders.order_title', { reference: order.reference });
@@ -303,6 +310,7 @@ export default function WholesaleOrder({
                             />
                         )}
                         <Summary order={order} />
+                        {courier && <PartnerCourierCard courier={courier} />}
                         <PaymentCard order={order} />
                     </div>
                 </div>

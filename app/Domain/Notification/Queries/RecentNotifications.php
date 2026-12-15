@@ -8,6 +8,7 @@ use App\Domain\Access\PermissionCatalogue;
 use App\Domain\Damage\Queries\MyDamages;
 use App\Domain\Notification\Data\HeaderNotification;
 use App\Domain\Notification\Enums\StaffQueue;
+use App\Domain\Order\Enums\OrderSource;
 use App\Domain\Order\Models\Order;
 use App\Domain\Order\Models\OrderReturn;
 use App\Models\User;
@@ -285,9 +286,14 @@ class RecentNotifications
             return null;
         }
 
-        return Order::query()->where('public_id', $order)->where('business_account_id', $account->id)->exists()
-            ? route('store-orders.show', $order)
-            : null;
+        $source = Order::query()->where('public_id', $order)->where('business_account_id', $account->id)->first(['id', 'source'])?->source;
+
+        // A wholesale parcel's news opens the purchase, on its own page.
+        return match ($source) {
+            null => null,
+            OrderSource::ErpWholesale => route('wholesale.orders.show', $order),
+            default => route('store-orders.show', $order),
+        };
     }
 
     /**
