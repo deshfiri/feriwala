@@ -230,7 +230,9 @@ describe('the Order Details editor', () => {
         fireEvent.click(
             screen.getByRole('tab', { name: 'orders.amend.tabs.products' }),
         );
-        fireEvent.click(screen.getByRole('button', { name: 'common.increase' }));
+        fireEvent.click(
+            screen.getByRole('button', { name: 'common.increase' }),
+        );
 
         await act(async () => {
             await vi.advanceTimersByTimeAsync(500);

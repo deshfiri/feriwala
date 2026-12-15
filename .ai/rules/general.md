@@ -5,10 +5,10 @@ paths:
 
 # General
 
-## vp check --fix reformats Markdown repo-wide, not just the files you touched
+## vp check covers Markdown too, and CI fails on it
 
-CLAUDE.md warns that `vp` owns TypeScript and CSS formatting. It also owns Markdown, and a bare `npx vp check --fix` rewrites `.md` files anywhere in the repo — `.ai/rules/*.md` frontmatter indentation, index.md table padding, and `requirements/*.md` paragraph wrapping all get reformatted even when your change touched none of them.
+`vp` owns Markdown as well as TypeScript and CSS, so a badly formatted `.md` file (`requirements/*.md` included) turns the `tests` workflow red before any test runs. Format the files you changed by name: `npx vp check --fix <path>`.
 
-They appear in `git status` as your changes. Check `git diff --stat` before committing and stage explicit paths rather than `git add -A`; the churn is whitespace-only and blocks nothing, so leave it uncommitted rather than spending a commit on it.
+Files written by a tool are left out through `fmt.ignorePatterns` in `vite.config.ts`: `.ai/**`, any `.claude/**`, `resources/data/phone-rules.json`, and the storefront's built `tailwind.css`. Add a new generated file there rather than formatting it, because the next rebuild would undo the formatting.
 
-It can also reindent a `.md` code block's continuation lines in a way that reads worse than the original — another reason not to sweep it in.
+It can reindent a `.md` code block so it reads worse than the original, so look at the diff before committing.
