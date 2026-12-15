@@ -13,9 +13,12 @@ use App\Domain\Inventory\Models\StockItem;
 use App\Domain\Order\Actions\AmendWholesaleOrder;
 use App\Domain\Order\Actions\CancelPaidWholesaleOrder;
 use App\Domain\Order\Actions\HoldOrder;
+use App\Domain\Order\Actions\RequestUndeliveredRefund;
 use App\Domain\Order\Data\OrderAmendment;
 use App\Domain\Order\Data\OrderDetailsRevision;
+use App\Domain\Order\Enums\OrderDeliveryStatus;
 use App\Domain\Order\Enums\OrderStatus;
+use App\Domain\Order\Enums\OrderStatusChangeSource;
 use App\Domain\Order\Enums\RevisionPaymentConsequence;
 use App\Domain\Order\Exceptions\OrderRevisionRefused;
 use App\Domain\Order\Models\Order;
@@ -30,6 +33,7 @@ use App\Domain\Wallet\Models\WalletTransaction;
 use App\Domain\Wallet\WalletService;
 use App\Notifications\Orders\WholesaleOrderChanged;
 use App\Support\Money\Money;
+use App\Support\StatusHistory\StatusChange;
 use Database\Seeders\RolesAndPermissionsSeeder;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Database\QueryException;
@@ -409,6 +413,23 @@ describe('stock', function () {
             ->and([$this->stock->refresh()->available, $this->stock->processing])->toBe([50, 0])
             ->and([$this->other->refresh()->available, $this->other->processing])->toBe([50, 0])
             ->and(Payment::query()->whereNotIn('status', ['refunded'])->count())->toBe(0);
+    });
+
+    it('asks for every payment back when the changed order could not be delivered', function () {
+        wholesaleChangeWallet('1000.00');
+        wholesaleChangeByPartner([[wholesaleChangeLine(), 12]]);
+
+        foreach ([OrderDeliveryStatus::CourierAssigned, OrderDeliveryStatus::Shipped, OrderDeliveryStatus::OutForDelivery, OrderDeliveryStatus::FailedDelivery] as $step) {
+            $this->order->refresh()->moveDeliveryTo($step, new StatusChange(reason: 'test'), OrderStatusChangeSource::Staff);
+        }
+
+        $row = app(RequestUndeliveredRefund::class)->handle($this->staff, $this->order->refresh(), 'The business no longer wants it.');
+
+        // ৳5,100 paid online when it was placed, ৳1,000 from the wallet for the change.
+        expect($row->amount->toDecimal())->toBe('6100.00')
+            ->and($row->refundRequest->payment_id)->toBe($this->order->payment_id)
+            ->and(RefundRequest::query()->orderBy('amount')->get()->map(fn (RefundRequest $refund) => $refund->amount->toDecimal())->all())->toBe(['1000.00', '5100.00'])
+            ->and(fn () => app(RequestUndeliveredRefund::class)->handle($this->staff, $this->order->refresh(), 'Again.'))->toThrow(InvalidArgumentException::class);
     });
 });
 
