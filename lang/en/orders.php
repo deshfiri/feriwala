@@ -13,6 +13,7 @@ return [
         'released_reason' => 'Hold released by staff.',
         'held_toast' => ':reference is on hold.',
         'released_toast' => ':reference is back on its step.',
+        'stock_gone' => 'The stock for :sku is no longer available, so the paid order cannot go on. Find the stock first, or refund the payment.',
     ],
     // Taking back a cancellation (Project Owner, 2026-12-04).
     'reinstate' => [

@@ -19,6 +19,9 @@ final readonly class WarehouseEvidence
     /** Staff recorded the warehouse that physically received a return. */
     public const SOURCE_RETURN_RECEIPT = 'return_receipt';
 
+    /** Staff moved the units here from another Banij warehouse. */
+    public const SOURCE_STOCK_TRANSFER = 'stock_transfer';
+
     public const SAFE = 'safe';
 
     public const AMBIGUOUS = 'ambiguous';

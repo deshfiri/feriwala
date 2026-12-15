@@ -16,6 +16,7 @@ import {
     CalendarClock,
     ClipboardList,
     Contact,
+    Container,
     CreditCard,
     FolderTree,
     Gauge,
@@ -101,6 +102,7 @@ import { index as activityLog } from '@/routes/admin/activity-log';
 import { index as errorReports } from '@/routes/admin/error-reports';
 import { index as stockAllocations } from '@/routes/admin/inventory/allocations';
 import { index as stockAvailability } from '@/routes/admin/inventory/availability';
+import { index as partnerStock } from '@/routes/admin/inventory/partner-stock';
 import { index as stockReservations } from '@/routes/admin/inventory/reservations';
 import { index as stockLevels } from '@/routes/admin/inventory/stock';
 import { index as warehouses } from '@/routes/admin/inventory/warehouses';
@@ -930,6 +932,11 @@ export function useNavigation(): {
                                       title: t('nav.warehouses'),
                                       href: warehouses(),
                                       icon: Warehouse,
+                                  },
+                                  {
+                                      title: t('nav.partner_stock'),
+                                      href: partnerStock(),
+                                      icon: Container,
                                   },
                                   {
                                       title: t('nav.reservations'),
