@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useState, useSyncExternalStore } from 'react';
 import ChartTooltip from '@/components/charts/chart-tooltip';
 import { useMeasuredWidth } from '@/hooks/use-measured-width';
 import {
@@ -11,6 +11,62 @@ import {
     toneColor,
 } from '@/lib/chart';
 import type { ChartAxisTick, ChartSeries } from '@/types';
+
+/** A phone's screen: Tailwind's `sm`, written the same way. */
+const PHONE_QUERY = '(width < 40rem)';
+
+/** How tall a chart may be on a phone, whatever height it asks for. */
+const PHONE_HEIGHT = 220;
+
+/** The size of the axis labels, as their class (`text-[11px]`) sets it. */
+const AXIS_FONT_SIZE = '11px';
+
+function subscribeToPhoneQuery(onChange: () => void): () => void {
+    if (typeof window.matchMedia !== 'function') {
+        return () => {};
+    }
+
+    const query = window.matchMedia(PHONE_QUERY);
+    query.addEventListener('change', onChange);
+
+    return () => query.removeEventListener('change', onChange);
+}
+
+function onPhone(): boolean {
+    return (
+        typeof window.matchMedia === 'function' &&
+        window.matchMedia(PHONE_QUERY).matches
+    );
+}
+
+let measure: CanvasRenderingContext2D | null | undefined;
+
+/**
+ * How wide the widest axis label is, in the axis' own type.
+ *
+ * The labels are the server's strings, so their length is not known until
+ * they arrive: a fixed margin cut the currency sign off a six-figure amount.
+ * Without a canvas to measure on, a generous guess per character.
+ */
+function widestLabel(labels: string[]): number {
+    if (measure === undefined) {
+        measure = document.createElement('canvas').getContext('2d');
+    }
+
+    const context = measure;
+
+    if (context === null) {
+        return Math.max(0, ...labels.map((label) => label.length * 6.5));
+    }
+
+    // The page's own face: Poppins, or the Bangla one on a Bangla page.
+    context.font = `${AXIS_FONT_SIZE} ${getComputedStyle(document.body).fontFamily}`;
+
+    return Math.max(
+        0,
+        ...labels.map((label) => context.measureText(label).width),
+    );
+}
 
 /**
  * A value over time (§33.3).
@@ -26,12 +82,18 @@ import type { ChartAxisTick, ChartSeries } from '@/types';
  *
  * `ticks` come from the server for money axes, already carrying their labels, so
  * an amount is never assembled in the browser (§36.1). Without them the axis
- * picks round numbers itself, which is right for counts.
+ * picks round numbers itself, which is right for counts. The axis is as wide as
+ * its longest label needs, so none is cut off at the card's edge.
+ *
+ * On a phone it is at most 220px tall, and a finger works it the way a pointer
+ * does (mobile redesign, 2026-12-15): touch the plot to read the nearest point,
+ * slide sideways along it to read the others, lift to let go. Scrolling the
+ * page up and down over it still works.
  */
 export default function AreaTrend({
     series,
     ticks,
-    height = 240,
+    height: askedHeight = 240,
     emptyMessage,
 }: {
     series: ChartSeries[];
@@ -41,6 +103,12 @@ export default function AreaTrend({
 }) {
     const { ref, width } = useMeasuredWidth<HTMLDivElement>();
     const [hovered, setHovered] = useState<number | null>(null);
+    const phone = useSyncExternalStore(
+        subscribeToPhoneQuery,
+        onPhone,
+        () => false,
+    );
+    const height = phone ? Math.min(askedHeight, PHONE_HEIGHT) : askedHeight;
 
     if (!hasPlottableData(series)) {
         return (
@@ -55,23 +123,37 @@ export default function AreaTrend({
 
     const length = Math.max(...series.map((one) => one.points.length));
 
+    // The scale's range does not depend on the frame, so the ticks — and so
+    // the room their labels need — are known before the frame is.
+    const range = buildScales(
+        series,
+        { width: 0, height: 0, left: 0, right: 0, top: 0, bottom: 0 },
+        length,
+    );
+
+    const axisTicks =
+        ticks ??
+        niceTicks(range.min, range.max).map((value) => ({
+            value,
+            label: String(value),
+        }));
+
+    // Only once there is a page to measure against: never on the server.
+    const labelRoom =
+        width > 0
+            ? Math.ceil(widestLabel(axisTicks.map((tick) => tick.label))) + 10
+            : 0;
+
     const frame = {
         width,
         height,
-        left: ticks ? 68 : 44,
+        left: Math.max(ticks ? 68 : 44, labelRoom),
         right: 8,
         top: 8,
         bottom: 26,
     };
 
     const scales = buildScales(series, frame, length);
-
-    const axisTicks =
-        ticks ??
-        niceTicks(scales.min, scales.max).map((value) => ({
-            value,
-            label: String(value),
-        }));
 
     // Every series shares the x axis, so the labels come from whichever one runs
     // the full width of it.
@@ -101,6 +183,10 @@ export default function AreaTrend({
                     height={height}
                     role="img"
                     aria-label={series.map((one) => one.label).join(', ')}
+                    // Sideways movement is the chart's; up and down still
+                    // scrolls the page.
+                    className="touch-pan-y"
+                    onPointerDown={trackPointer}
                     onPointerMove={trackPointer}
                     onPointerLeave={() => setHovered(null)}
                 >

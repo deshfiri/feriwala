@@ -8,6 +8,10 @@ import { cn } from '@/lib/utils';
  * Every important screen needs empty, error, permission-denied, and offline
  * states as well as its loading skeleton (§33.10). Giving them one frame means
  * they are consistent everywhere and cheap enough to add that nobody skips them.
+ *
+ * Centred, with a little less room round it on a phone (16px at the sides,
+ * 40px above and below) than from `sm` up (mobile redesign, 2026-12-15). The
+ * room is held in custom properties, so a caller's own `py-8` still wins.
  */
 export default function StateShell({
     icon: Icon,
@@ -33,7 +37,8 @@ export default function StateShell({
     return (
         <div
             className={cn(
-                'flex flex-col items-center justify-center gap-4 px-6 py-12 text-center',
+                'flex flex-col items-center justify-center gap-4 px-(--state-side) py-(--state-end) text-center',
+                '[--state-end:2.5rem] [--state-side:1rem] sm:[--state-end:3rem] sm:[--state-side:1.5rem]',
                 className,
             )}
         >

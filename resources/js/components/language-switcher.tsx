@@ -61,7 +61,12 @@ export default function LanguageSwitcher({
                 </DropdownMenuTrigger>
             </HeaderHint>
 
-            <DropdownMenuContent align="end" sideOffset={8} className="w-44">
+            <DropdownMenuContent
+                align="end"
+                sideOffset={8}
+                collisionPadding={8}
+                className="w-44"
+            >
                 <DropdownMenuLabel className="text-muted-foreground text-xs font-medium">
                     {t('common.language.label')}
                 </DropdownMenuLabel>

@@ -19,6 +19,9 @@ import type { DashboardCharts } from '@/types/admin-dashboard';
 /**
  * A titled group of the page. Its heading sits one step above a panel's, so
  * the page reads as a few sections, each holding its panels.
+ *
+ * Its one column is exactly as wide as the page, so nothing inside — a row of
+ * period chips, a long name in a list — can stretch it past a phone's screen.
  */
 export function DashboardSection({
     title,
@@ -30,7 +33,7 @@ export function DashboardSection({
     children: ReactNode;
 }) {
     return (
-        <section className="grid gap-4">
+        <section className="grid min-w-0 grid-cols-1 gap-4">
             <header className="space-y-1">
                 <h2 className="text-lg leading-7 font-semibold tracking-tight">
                     {title}
@@ -67,7 +70,7 @@ export function SalesCharts({ charts }: { charts?: DashboardCharts }) {
     const stages = charts.stages;
 
     return (
-        <div className="grid gap-4 md:gap-6 lg:grid-cols-3">
+        <div className="grid grid-cols-1 gap-4 md:gap-6 lg:grid-cols-3">
             {charts.trend && (
                 <Panel
                     className="lg:col-span-2"
@@ -88,10 +91,13 @@ export function SalesCharts({ charts }: { charts?: DashboardCharts }) {
                                 'dashboard.admin.sales_trend.measure',
                             )}
                         >
-                            <ToggleGroupItem value="gmv">
+                            <ToggleGroupItem value="gmv" className="h-9 sm:h-8">
                                 {t('dashboard.admin.sales_trend.gmv')}
                             </ToggleGroupItem>
-                            <ToggleGroupItem value="orders">
+                            <ToggleGroupItem
+                                value="orders"
+                                className="h-9 sm:h-8"
+                            >
                                 {t('dashboard.admin.sales_trend.orders')}
                             </ToggleGroupItem>
                         </ToggleGroup>
@@ -203,7 +209,7 @@ export function SimpleList({
                     key={row.key}
                     className="flex items-center justify-between gap-3 py-2.5 first:pt-0 last:pb-0"
                 >
-                    <div className="flex min-w-0 items-center gap-3">
+                    <div className="flex min-w-0 flex-1 items-center gap-3">
                         {ranked && (
                             <span
                                 aria-hidden="true"
@@ -212,11 +218,11 @@ export function SimpleList({
                                 {index + 1}
                             </span>
                         )}
-                        <div className="min-w-0">
+                        <div className="min-w-0 flex-1">
                             {row.href ? (
                                 <Link
                                     href={row.href}
-                                    className={`${primaryClass(row)} underline-offset-4 hover:underline`}
+                                    className={`${primaryClass(row)} block truncate underline-offset-4 hover:underline`}
                                 >
                                     {row.primary}
                                 </Link>
@@ -250,27 +256,27 @@ export function SimpleList({
 
 export function KpiSkeleton() {
     return (
-        <div aria-hidden="true" className="grid gap-4">
-            <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+        <div aria-hidden="true" className="grid grid-cols-1 gap-4">
+            <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
                 {[0, 1, 2, 3].map((index) => (
                     <div
                         key={index}
-                        className="bg-card space-y-3 rounded-xl border p-5 shadow-sm"
+                        className="bg-card min-w-0 space-y-3 rounded-xl border p-4 shadow-sm sm:p-5"
                     >
-                        <Skeleton className="h-4 w-28" />
-                        <Skeleton className="h-7 w-36" />
-                        <Skeleton className="h-3 w-24" />
+                        <Skeleton className="h-4 w-28 max-w-full" />
+                        <Skeleton className="h-7 w-36 max-w-full" />
+                        <Skeleton className="h-3 w-24 max-w-full" />
                     </div>
                 ))}
             </div>
-            <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4 xl:grid-cols-7">
+            <div className="grid grid-cols-2 gap-4 lg:grid-cols-4 xl:grid-cols-7">
                 {[0, 1, 2, 3, 4, 5, 6].map((index) => (
                     <div
                         key={index}
-                        className="bg-card space-y-2 rounded-xl border p-4 shadow-sm"
+                        className="bg-card min-w-0 space-y-2 rounded-xl border p-4 shadow-sm"
                     >
-                        <Skeleton className="h-3 w-20" />
-                        <Skeleton className="h-5 w-24" />
+                        <Skeleton className="h-3 w-20 max-w-full" />
+                        <Skeleton className="h-5 w-24 max-w-full" />
                     </div>
                 ))}
             </div>
@@ -282,7 +288,7 @@ export function PanelsSkeleton() {
     return (
         <div
             aria-hidden="true"
-            className="grid gap-4 md:grid-cols-2 md:gap-6 xl:grid-cols-3"
+            className="grid grid-cols-1 gap-4 md:grid-cols-2 md:gap-6 xl:grid-cols-3"
         >
             {[0, 1, 2].map((index) => (
                 <ChartSkeleton key={index} height={260} />

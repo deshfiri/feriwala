@@ -1,7 +1,8 @@
 import { router } from '@inertiajs/react';
 import { CalendarDays, CalendarRange, RotateCcw, X } from 'lucide-react';
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import SearchSelect from '@/components/forms/search-select';
+import { useKeepInView } from '@/components/section-tabs';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
@@ -33,6 +34,11 @@ const DEFAULT_PERIOD = 'all_time';
  * Built for speed: a period is one click, a custom range opens inline, each
  * chosen partner or website clears with its own ×, and Reset goes back to
  * the overall view.
+ *
+ * Below `lg` the periods are one row that scrolls sideways to the card's
+ * edges, with the chosen one kept in view, and the bar never pushes the page
+ * wider than the screen (mobile redesign, 2026-12-15): a chip that runs past
+ * the edge reads as "there is more", not as one cut short by the padding.
  */
 export default function DashboardFilterBar({
     filters,
@@ -50,6 +56,10 @@ export default function DashboardFilterBar({
     const [from, setFrom] = useState(filters.from ?? '');
     const [to, setTo] = useState(filters.to ?? '');
     const [custom, setCustom] = useState(filters.period === 'custom');
+    const periodsRef = useRef<HTMLDivElement>(null);
+    const chosen = custom ? 'custom' : filters.period;
+
+    useKeepInView(periodsRef, `[data-period="${chosen}"]`);
 
     const visit = (changes: Record<string, string | undefined>) => {
         const next: Record<string, string | undefined> = {
@@ -103,15 +113,19 @@ export default function DashboardFilterBar({
     return (
         <section
             aria-label={t('dashboard.admin.filters.title')}
-            className="bg-card text-card-foreground grid gap-4 rounded-xl border p-4 shadow-sm"
+            className="bg-card text-card-foreground grid min-w-0 grid-cols-1 gap-4 rounded-xl border p-4 shadow-sm"
         >
             <div className="flex flex-wrap items-center justify-between gap-3">
-                <div className="-mx-1 overflow-x-auto px-1 pb-0.5">
+                <div
+                    ref={periodsRef}
+                    className="-mx-4 min-w-0 snap-x scroll-px-4 overflow-x-auto px-4 py-0.5 max-lg:scrollbar-none lg:-mx-1 lg:scroll-px-1 lg:px-1 lg:pt-0"
+                >
                     <ToggleGroup
                         type="single"
                         variant="outline"
                         size="sm"
-                        value={custom ? 'custom' : filters.period}
+                        className="w-max"
+                        value={chosen}
                         onValueChange={(value) => {
                             if (!value) {
                                 return;
@@ -136,14 +150,16 @@ export default function DashboardFilterBar({
                             <ToggleGroupItem
                                 key={preset}
                                 value={preset}
-                                className="px-3 whitespace-nowrap"
+                                data-period={preset}
+                                className="h-9 snap-start px-3 whitespace-nowrap sm:h-8"
                             >
                                 {t(`dashboard.admin.filters.presets.${preset}`)}
                             </ToggleGroupItem>
                         ))}
                         <ToggleGroupItem
                             value="custom"
-                            className="gap-1.5 px-3 whitespace-nowrap"
+                            data-period="custom"
+                            className="h-9 snap-start gap-1.5 px-3 whitespace-nowrap sm:h-8"
                         >
                             <CalendarRange className="size-3.5" aria-hidden />
                             {t('dashboard.admin.filters.presets.custom')}
@@ -188,13 +204,13 @@ export default function DashboardFilterBar({
 
             {custom && (
                 <form
-                    className="flex flex-wrap items-end gap-2"
+                    className="grid grid-cols-2 items-end gap-2 sm:flex sm:flex-wrap"
                     onSubmit={(event) => {
                         event.preventDefault();
                         visit({ period: 'custom', from, to: to || undefined });
                     }}
                 >
-                    <div className="grid gap-1">
+                    <div className="grid min-w-0 gap-1">
                         <Label htmlFor="dashboard-from" className="text-xs">
                             {t('dashboard.admin.filters.from')}
                         </Label>
@@ -205,10 +221,10 @@ export default function DashboardFilterBar({
                             max={to || undefined}
                             onChange={(event) => setFrom(event.target.value)}
                             required
-                            className="w-44"
+                            className="w-full min-w-0 sm:w-44"
                         />
                     </div>
-                    <div className="grid gap-1">
+                    <div className="grid min-w-0 gap-1">
                         <Label htmlFor="dashboard-to" className="text-xs">
                             {t('dashboard.admin.filters.to')}
                         </Label>
@@ -218,7 +234,7 @@ export default function DashboardFilterBar({
                             value={to}
                             min={from || undefined}
                             onChange={(event) => setTo(event.target.value)}
-                            className="w-44"
+                            className="w-full min-w-0 sm:w-44"
                         />
                     </div>
                     <Button type="submit" disabled={from === ''}>

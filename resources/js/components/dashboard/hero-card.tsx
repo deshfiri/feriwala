@@ -37,8 +37,8 @@ export default function HeroCard({
 
     return (
         <section className="bg-card text-card-foreground flex h-full flex-col overflow-hidden rounded-xl border shadow-sm">
-            <div className="flex-1 space-y-2 p-6">
-                <h1 className="text-2xl font-semibold tracking-tight text-balance">
+            <div className="flex-1 space-y-2 p-4 sm:p-6">
+                <h1 className="text-xl font-semibold tracking-tight text-balance sm:text-2xl">
                     {heading}
                 </h1>
                 <p className="text-muted-foreground max-w-prose text-sm text-balance">
@@ -48,7 +48,7 @@ export default function HeroCard({
                 </p>
             </div>
 
-            <div className="bg-surface-subtle flex flex-wrap items-center justify-between gap-x-4 gap-y-3 border-t px-6 py-4">
+            <div className="bg-surface-subtle flex flex-wrap items-center justify-between gap-x-4 gap-y-3 border-t px-4 py-3 sm:px-6 sm:py-4">
                 <StatusPill tone={standing.tone} label={standing.label} />
 
                 {/*

@@ -145,15 +145,17 @@ export default function ProductSearchSelect({
     }, [value]);
 
     if (value !== '' && selected) {
+        // On a phone the price moves under the name, so the name keeps room
+        // to be read beside the photo and the Change button.
         return (
             <div
-                className="bg-surface-subtle flex items-center gap-3 rounded-lg border p-2.5 text-sm"
+                className="bg-surface-subtle flex items-center gap-3 rounded-lg border p-2.5 text-sm max-sm:grid max-sm:grid-cols-[auto_minmax(0,1fr)_auto] max-sm:gap-y-1"
                 data-test="product-search-selected"
             >
                 <ProductThumb
                     src={selected.image ?? null}
                     label={selected.label}
-                    className="size-11 rounded-lg"
+                    className="size-11 rounded-lg max-sm:row-span-2"
                 />
                 <span className="min-w-0 flex-1 space-y-1">
                     <span className="block truncate font-medium">
@@ -163,7 +165,7 @@ export default function ProductSearchSelect({
                         {selected.sku}
                     </span>
                 </span>
-                <span className="shrink-0 text-end font-medium">
+                <span className="shrink-0 text-end font-medium max-sm:col-start-2 max-sm:row-start-2 max-sm:text-start">
                     <MoneyAmount amount={selected.price} />
                 </span>
                 <Button
@@ -176,6 +178,7 @@ export default function ProductSearchSelect({
                     }}
                     disabled={disabled}
                     aria-label={`${t('store_orders.create.change')}: ${selected.label}`}
+                    className="max-sm:col-start-3 max-sm:row-span-2 max-sm:row-start-1"
                 >
                     {t('store_orders.create.change')}
                 </Button>
@@ -185,7 +188,7 @@ export default function ProductSearchSelect({
 
     if (value !== '') {
         return (
-            <div className="border-input bg-surface-subtle flex h-9 items-center justify-between gap-2 rounded-md border px-3 text-sm">
+            <div className="border-input bg-surface-subtle flex h-9 items-center justify-between gap-2 rounded-md border px-3 text-sm max-sm:h-10">
                 <span className="min-w-0 truncate">
                     {selectedLabel ?? value}{' '}
                     <span className="text-muted-foreground text-xs">
@@ -196,7 +199,7 @@ export default function ProductSearchSelect({
                     type="button"
                     onClick={onClear}
                     disabled={disabled}
-                    className="text-muted-foreground hover:text-foreground shrink-0"
+                    className="text-muted-foreground hover:text-foreground shrink-0 pointer-coarse:-me-2 pointer-coarse:rounded-md pointer-coarse:p-2"
                     aria-label={t('store_orders.create.change_product')}
                 >
                     <X className="size-4" aria-hidden="true" />

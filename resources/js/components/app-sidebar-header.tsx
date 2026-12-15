@@ -38,6 +38,12 @@ import type { BreadcrumbItem as BreadcrumbItemType } from '@/types';
  * same rounded corners, a hint naming each icon. It stays put while the page
  * scrolls: in a data-dense ERP the header is the one thing that must always be
  * within reach.
+ *
+ * Below `lg` there is no rail (the menu slides out over the page), so the logo
+ * takes only its own width and the bar draws no frame around the page. On a
+ * phone it is one row of icons: logo and menu, search, then the wallet, cart,
+ * language, notifications and account, edge to edge so all of them fit at
+ * 360px (mobile redesign, 2026-12-15).
  */
 export function AppSidebarHeader({
     breadcrumbs = [],
@@ -51,17 +57,19 @@ export function AppSidebarHeader({
     return (
         /*
          * Three columns, the outer two always equal, so search sits in the
-         * exact middle of the screen at every width (2026-12-15: "search will
-         * be in the middle"); what is on either side fits its half — the
-         * breadcrumbs give way first, and the wallet's and account's words
-         * show only once there is room for them.
+         * exact middle of the screen (2026-12-15: "search will be in the
+         * middle"); what is on either side fits its half — the breadcrumbs
+         * give way first, and the wallet's and account's words show only once
+         * there is room for them. A phone's half is too narrow for its tools,
+         * so there the outer columns take what they need and search sits in
+         * the middle of the space between them.
          */
         <HeaderBar
-            className="grid grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] gap-0"
+            className="grid grid-cols-[auto_minmax(0,1fr)_auto] gap-0 sm:grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)]"
             frame
             frameClassName={cn(
-                'md:left-(--sidebar-width)',
-                collapsed && 'md:left-(--sidebar-width-icon)',
+                'lg:left-(--sidebar-width)',
+                collapsed && 'lg:left-(--sidebar-width-icon)',
             )}
         >
             <div className="flex min-w-0 items-center">
@@ -74,9 +82,9 @@ export function AppSidebarHeader({
                  */}
                 <div
                     className={cn(
-                        'relative flex h-full shrink-0 items-center overflow-hidden pr-1 pl-3 transition-[width,padding] duration-200 ease-linear sm:pl-4 md:w-(--sidebar-width) md:pr-3',
+                        'relative flex h-full shrink-0 items-center overflow-hidden pr-1 pl-4 transition-[width,padding] duration-200 ease-linear lg:w-(--sidebar-width) lg:pr-3',
                         collapsed &&
-                            'md:w-(--sidebar-width-icon) md:pr-0 md:pl-2',
+                            'lg:w-(--sidebar-width-icon) lg:pr-0 lg:pl-2',
                     )}
                 >
                     <Link
@@ -88,9 +96,9 @@ export function AppSidebarHeader({
                             alt=""
                             aria-hidden="true"
                             className={cn(
-                                'h-6 w-auto max-w-24 object-left transition-[opacity,transform] duration-200 ease-out sm:h-8 sm:max-w-40',
+                                'h-6 w-auto max-w-18 object-left transition-[opacity,transform] duration-200 ease-out sm:h-8 sm:max-w-40',
                                 collapsed &&
-                                    'md:pointer-events-none md:-translate-x-1 md:scale-95 md:opacity-0',
+                                    'lg:pointer-events-none lg:-translate-x-1 lg:scale-95 lg:opacity-0',
                             )}
                         />
                         <img
@@ -99,15 +107,15 @@ export function AppSidebarHeader({
                             aria-hidden="true"
                             decoding="async"
                             className={cn(
-                                'pointer-events-none absolute top-1/2 left-0 hidden size-8 -translate-y-1/2 scale-75 object-contain opacity-0 transition-[opacity,transform] duration-200 ease-out md:block',
-                                collapsed && 'md:scale-100 md:opacity-100',
+                                'pointer-events-none absolute top-1/2 left-0 hidden size-8 -translate-y-1/2 scale-75 object-contain opacity-0 transition-[opacity,transform] duration-200 ease-out lg:block',
+                                collapsed && 'lg:scale-100 lg:opacity-100',
                             )}
                         />
                         <span className="sr-only">{name}</span>
                     </Link>
                 </div>
 
-                <div className="flex min-w-0 flex-1 items-center gap-1.5 md:pl-1">
+                <div className="flex min-w-0 flex-1 items-center gap-1.5 lg:pl-1">
                     <SidebarTrigger
                         className={cn(headerIconControl, 'shrink-0')}
                     />
@@ -119,14 +127,14 @@ export function AppSidebarHeader({
                 </div>
             </div>
 
-            <div className="flex justify-center px-1 sm:px-2">
+            <div className="flex justify-center sm:px-2">
                 <GlobalSearch />
             </div>
 
-            <div className="flex min-w-0 items-center justify-end gap-1 pr-2 sm:pr-4">
+            <div className="flex min-w-0 items-center justify-end pr-3 sm:gap-1 sm:pr-4">
                 <PartnerHeaderTools />
 
-                <div className="flex items-center gap-0.5">
+                <div className="flex items-center sm:gap-0.5">
                     <LanguageSwitcher />
                     {/* On a phone, appearance stays in Settings to keep the bar to one row. */}
                     <AppearanceMenu className="hidden sm:inline-flex" />
@@ -181,7 +189,9 @@ function HeaderUserMenu() {
             <DropdownMenuContent
                 align="end"
                 sideOffset={8}
-                className="w-64 rounded-xl p-1.5"
+                // Never closer than 8px to a phone's edge.
+                collisionPadding={8}
+                className="w-64 max-w-[calc(100vw-1rem)] rounded-xl p-1.5"
             >
                 <UserMenuContent user={auth.user} />
             </DropdownMenuContent>

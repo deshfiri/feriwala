@@ -10,6 +10,10 @@ import { cn } from '@/lib/utils';
  * The look every control in the top bar shares (redesigned 2026-12-15): the
  * same 36px height and rounded corners, no border or shadow of its own, a soft
  * fill on hover and while its menu is open.
+ *
+ * 36px on a phone too, not the 40px a lone touch target gets: the Partner's
+ * bar holds the logo and seven controls, and at 360px wide that only fits in
+ * one row at 36. They sit edge to edge, so the whole row is tappable.
  */
 export const headerControl =
     'text-muted-foreground hover:bg-muted hover:text-foreground data-[state=open]:bg-muted data-[state=open]:text-foreground h-9 rounded-lg transition-colors';
@@ -28,6 +32,13 @@ export const headerIconControl = cn(headerControl, 'size-9 px-0');
  * bar rather than from the page, so they stay exactly where they are while the
  * page scrolls beneath ("when we are scrolling it becoming like before").
  * `frameClassName` places them where the page starts, beside the rail.
+ *
+ * The frame belongs to the rail, so it is drawn from `lg` only, where the rail
+ * is; below it the menu slides out over the page and the page runs plain and
+ * full width under the bar (mobile redesign, 2026-12-15). The bar keeps its
+ * 56px for its controls and grows by the device's safe area above them, so on
+ * a phone that runs Banij from its home screen the bar's colour runs up under
+ * the status bar and the controls stay clear of it.
  */
 export function HeaderBar({
     className,
@@ -43,7 +54,7 @@ export function HeaderBar({
     return (
         <header
             className={cn(
-                'bg-sidebar text-foreground sticky top-0 z-40 flex h-(--header-height) w-full shrink-0 items-center gap-2',
+                'bg-sidebar text-foreground sticky top-0 z-40 flex h-[calc(var(--header-height)+var(--safe-top))] w-full shrink-0 items-center gap-2 pt-(--safe-top)',
                 className,
             )}
         >
@@ -53,7 +64,7 @@ export function HeaderBar({
                 <div
                     aria-hidden="true"
                     className={cn(
-                        'pointer-events-none absolute top-full right-0 left-0 hidden h-4 transition-[left] duration-200 ease-linear md:flex',
+                        'pointer-events-none absolute top-full right-0 left-0 hidden h-4 transition-[left] duration-200 ease-linear lg:flex',
                         frameClassName,
                     )}
                 >

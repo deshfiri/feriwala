@@ -1,8 +1,10 @@
 import { router } from '@inertiajs/react';
 import { CornerDownLeft, Search } from 'lucide-react';
 import { useEffect, useMemo, useState } from 'react';
+import { Button } from '@/components/ui/button';
 import {
     Dialog,
+    DialogClose,
     DialogContent,
     DialogDescription,
     DialogTitle,
@@ -154,7 +156,15 @@ export default function GlobalSearch() {
             </button>
 
             <Dialog open={isOpen} onOpenChange={setIsOpen}>
+                {/*
+                 * On a phone, a sheet from the top edge across the whole
+                 * screen (`data-sheet="top"`, shaped in app.css): the field
+                 * stays above the keyboard, the results run down under it,
+                 * and Cancel closes it as in any phone app. From `sm`, the
+                 * box near the top of the screen.
+                 */}
                 <DialogContent
+                    data-sheet="top"
                     className="top-[15%] max-w-xl translate-y-0 gap-0 overflow-hidden p-0 [&>button:last-child]:hidden"
                     onKeyDown={onListKeyDown}
                 >
@@ -165,11 +175,12 @@ export default function GlobalSearch() {
                         {t('nav.search.description')}
                     </DialogDescription>
 
-                    <div className="border-border flex items-center gap-3 border-b px-4">
+                    <div className="border-border flex items-center gap-3 border-b px-4 max-sm:pr-2">
                         <Search
                             aria-hidden="true"
                             className="text-muted-foreground size-4 shrink-0"
                         />
+                        {/* 16px on a phone, so focusing it does not zoom the page. */}
                         <input
                             autoFocus
                             type="text"
@@ -177,8 +188,24 @@ export default function GlobalSearch() {
                             onChange={(event) => setQuery(event.target.value)}
                             placeholder={t('nav.search.placeholder')}
                             aria-label={t('nav.search.title')}
-                            className="placeholder:text-muted-foreground h-13 flex-1 bg-transparent text-sm outline-hidden"
+                            className="placeholder:text-muted-foreground h-13 min-w-0 flex-1 bg-transparent text-base outline-hidden sm:text-sm"
                         />
+                        <DialogClose asChild>
+                            <Button
+                                type="button"
+                                variant="ghost"
+                                size="sm"
+                                className="text-brand hover:text-brand shrink-0 sm:hidden"
+                                // Enter here cancels; it must not reach the list's "open the highlighted page".
+                                onKeyDown={(event) => {
+                                    if (event.key === 'Enter') {
+                                        event.stopPropagation();
+                                    }
+                                }}
+                            >
+                                {t('common.actions.cancel')}
+                            </Button>
+                        </DialogClose>
                     </div>
 
                     <div className="max-h-80 scrollbar-thin overflow-y-auto p-2">
@@ -252,7 +279,8 @@ export default function GlobalSearch() {
                         )}
                     </div>
 
-                    <p className="text-muted-foreground bg-surface-subtle border-border border-t px-4 py-2.5 text-xs">
+                    {/* Arrow keys and Esc are for a keyboard; a phone has none. */}
+                    <p className="text-muted-foreground bg-surface-subtle border-border hidden border-t px-4 py-2.5 text-xs sm:block">
                         {t('nav.search.hint')}
                     </p>
                 </DialogContent>

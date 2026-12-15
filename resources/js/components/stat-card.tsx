@@ -45,6 +45,29 @@ const toneIconClasses: Record<StatCardTone, string> = {
 };
 
 /**
+ * How a long figure given as text steps down where cards are narrowest — two
+ * to a row on a phone, four beside the rail between 1024 and 1280 — so it
+ * stays on one line: tabular digits at 20px run out of room at about twelve
+ * characters there (`৳1,000,640.00` is thirteen). Text is the only kind of
+ * figure whose length can be read here; a `MoneyAmount` sizes itself.
+ */
+function narrowFigureSize(value: ReactNode, compact: boolean) {
+    if (typeof value !== 'string' && typeof value !== 'number') {
+        return undefined;
+    }
+
+    const length = String(value).length;
+
+    if (length >= 14) {
+        return 'max-sm:text-base lg:max-xl:text-base';
+    }
+
+    return length >= 12 && !compact
+        ? 'max-sm:text-lg lg:max-xl:text-lg'
+        : undefined;
+}
+
+/**
  * A single figure at the top of a screen (§33.2).
  *
  * The value is a `<dd>` under a `<dt>` label, because a KPI row is a description
@@ -62,6 +85,17 @@ const toneIconClasses: Record<StatCardTone, string> = {
  * `size="compact"` is for a secondary row that qualifies a primary one — the
  * claims on a balance beneath the balance itself — so the two rows read as a
  * hierarchy rather than nine equal numbers.
+ *
+ * On a phone the card is a two-to-a-row tile (mobile redesign, 2026-12-15): a
+ * 16px edge, the label in small type, a smaller icon tile and a figure one size
+ * down — a size or two for a long one — so a seven-figure amount still fits
+ * half a 360px screen. Between 1024 and 1280, where four cards share a row
+ * beside the rail, the edge and the icon are the phone's too, so a label has
+ * room for its longest word. In a {@see StatCardGrid} the figures of a row
+ * line up (see there). Elsewhere, below `xl`, the card fills its grid cell and
+ * a bare figure, with no change or hint under it, sits at the foot of the
+ * card, so a row of counting tiles lines its figures up however their labels
+ * wrap.
  */
 export default function StatCard({
     label,
@@ -85,13 +119,23 @@ export default function StatCard({
 }) {
     const isCompact = size === 'compact';
     const ChangeIcon = change ? changeIcons[change.direction] : null;
+    const bareFigure = !change && !hint;
 
     return (
         <Card
-            className={cn('gap-0 px-5', isCompact ? 'py-4' : 'py-5', className)}
+            className={cn(
+                'min-w-0 gap-0 px-4 max-xl:h-full sm:px-5 lg:max-xl:px-4',
+                isCompact ? 'py-3 sm:py-4' : 'py-4 sm:py-5',
+                className,
+            )}
         >
-            <dt className="flex items-start justify-between gap-3">
-                <span className="text-muted-foreground min-w-0 text-sm font-medium">
+            <dt
+                className={cn(
+                    'flex items-start justify-between gap-2 sm:gap-3 lg:max-xl:gap-2',
+                    isCompact ? 'mb-2' : 'mb-2 sm:mb-3',
+                )}
+            >
+                <span className="text-muted-foreground min-w-0 text-xs font-medium sm:text-sm">
                     {label}
                 </span>
 
@@ -100,20 +144,33 @@ export default function StatCard({
                         aria-hidden="true"
                         className={cn(
                             'flex shrink-0 items-center justify-center rounded-lg',
-                            isCompact ? 'size-7' : 'size-9',
+                            isCompact
+                                ? 'size-7'
+                                : 'size-7 sm:size-9 lg:max-xl:size-7',
                             toneIconClasses[tone],
                         )}
                     >
-                        <Icon className={isCompact ? 'size-3.5' : 'size-4'} />
+                        <Icon
+                            className={
+                                isCompact
+                                    ? 'size-3.5'
+                                    : 'size-3.5 sm:size-4 lg:max-xl:size-3.5'
+                            }
+                        />
                     </span>
                 )}
             </dt>
 
-            <dd className={cn('space-y-2', isCompact ? 'mt-2' : 'mt-3')}>
+            <dd className={cn('space-y-2', bareFigure && 'max-xl:mt-auto')}>
                 <div
                     className={cn(
-                        'tabular leading-none font-semibold tracking-tight',
-                        isCompact ? 'text-lg' : 'text-2xl',
+                        'tabular leading-none font-semibold tracking-tight wrap-break-word',
+                        // Between 1024 and 1280 four cards share a row beside
+                        // the rail; the figure steps down there too.
+                        isCompact
+                            ? 'text-lg'
+                            : 'text-xl sm:text-2xl lg:max-xl:text-xl',
+                        narrowFigureSize(value, isCompact),
                     )}
                 >
                     {value}
@@ -146,6 +203,20 @@ export default function StatCard({
  *
  * A `<dl>`, so the labels and values above stay paired to anything reading the
  * page structurally rather than visually.
+ *
+ * Two to a row from a phone up, four from `lg` (a caller may set its own `sm:`,
+ * `lg:` or `xl:` columns). On a phone an odd count gives the first figure —
+ * the one a row leads with — the whole row, so the rest pair up instead of
+ * leaving a hole at the end.
+ *
+ * Below `xl`, where labels wrap the most — two to a row on a phone, four
+ * beside the rail between 1024 and 1280 — the cards in a row share their rows
+ * (CSS subgrid): every label gets the height of the longest beside it, so the
+ * figures start on one line and the cards end on one, whether or not a card
+ * has a hint or a change under its figure. A card wrapped in a link or a
+ * button takes part too — the wrapper hands the rows on — so each child of
+ * the grid should be a card or one element holding a card. From `xl`, as it
+ * always was.
  */
 export function StatCardGrid({
     children,
@@ -157,7 +228,13 @@ export function StatCardGrid({
     return (
         <dl
             className={cn(
-                'grid gap-4 sm:grid-cols-2 lg:grid-cols-4',
+                'grid grid-cols-2 gap-4 lg:grid-cols-4',
+                'max-sm:[&>:first-child:nth-last-child(odd)]:col-span-2',
+                // One column exactly as wide as the card, so a long word in
+                // a label cannot widen it and push the icon out to the edge.
+                'max-xl:[&>*]:row-span-2 max-xl:[&>*]:grid max-xl:[&>*]:grid-cols-1 max-xl:[&>*]:grid-rows-subgrid max-xl:[&>*]:gap-0',
+                'max-xl:[&>*>[data-slot=card]]:row-span-2 max-xl:[&>*>[data-slot=card]]:grid max-xl:[&>*>[data-slot=card]]:grid-cols-1 max-xl:[&>*>[data-slot=card]]:grid-rows-subgrid',
+                'max-xl:[&_[data-slot=card]>dd]:mt-0',
                 className,
             )}
         >
