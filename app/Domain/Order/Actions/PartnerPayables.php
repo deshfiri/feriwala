@@ -208,68 +208,47 @@ class PartnerPayables
     }
 
     /**
-     * Money taken for it goes back as the kinds it was taken from, the newest
-     * taken first.
+     * Money taken for it goes back as the kinds it was taken from: what could be
+     * withdrawn first, never more of it than was taken and is not back yet, and
+     * the rest as credit that can be spent here.
      */
     protected function giveBack(PartnerPayable $payable, Money $amount, string $reason): void
     {
         $wallet = $this->openWallet->handle($payable->businessAccount, $amount->currency);
-        $left = $amount;
-        // What earlier returns already answered, so no entry is given back twice.
-        $answered = $payable->entries()->where('type', PartnerPayableEntry::RETURNED)->get()
-            ->reduce(fn (Money $sum, PartnerPayableEntry $entry) => $sum->plus($entry->amount), Money::zero($amount->currency));
+        $entries = $payable->entries()->with('walletTransaction')->whereIn('type', [PartnerPayableEntry::RECOVERED, PartnerPayableEntry::RETURNED])->get();
+        $withdrawableOut = Money::zero($amount->currency);
 
-        $taken = $payable->entries()->where('type', PartnerPayableEntry::RECOVERED)->with('walletTransaction')->reorder('id', 'desc')->get();
+        foreach ($entries as $entry) {
+            $platform = $entry->walletTransaction->platform_credit_amount ?? Money::zero($amount->currency);
+            $withdrawable = $entry->amount->minus($platform);
+            $withdrawableOut = $entry->type === PartnerPayableEntry::RECOVERED ? $withdrawableOut->plus($withdrawable) : $withdrawableOut->minus($withdrawable);
+        }
 
-        foreach ($taken as $entry) {
-            $open = $entry->amount;
+        $asWithdrawable = $amount->greaterThan($withdrawableOut) ? $withdrawableOut : $amount;
+        $taken = $entries->last(fn (PartnerPayableEntry $entry) => $entry->type === PartnerPayableEntry::RECOVERED);
+        $corrects = $taken === null ? null : LedgerEntry::query()->where('wallet_transaction_id', $taken->wallet_transaction_id)->value('id');
 
-            if ($answered->isPositive()) {
-                $skip = $answered->greaterThan($open) ? $open : $answered;
-                $answered = $answered->minus($skip);
-                $open = $open->minus($skip);
-            }
-
-            $part = $open->greaterThan($left) ? $left : $open;
-
-            if (! $part->isPositive() || $entry->walletTransaction === null) {
+        foreach ([[BalanceType::Withdrawable, $asWithdrawable], [BalanceType::PlatformCredit, $amount->minus($asWithdrawable)]] as [$kind, $share]) {
+            if (! $share->isPositive()) {
                 continue;
             }
 
-            // Withdrawable money first: what was earned is returned as earned, and
-            // only the rest as credit that can be spent here.
-            $platformTaken = $entry->walletTransaction->platform_credit_amount ?? Money::zero($part->currency);
-            $withdrawableTaken = $entry->amount->minus($platformTaken);
-            $withdrawable = $part->greaterThan($withdrawableTaken) ? $withdrawableTaken : $part;
-
-            foreach ([[BalanceType::Withdrawable, $withdrawable], [BalanceType::PlatformCredit, $part->minus($withdrawable)]] as [$kind, $share]) {
-                if (! $share->isPositive()) {
-                    continue;
-                }
-
-                $key = $this->key($payable);
-                $transaction = $this->wallets->credit(
-                    $wallet,
-                    LedgerTransactionType::ReturnAdjustment,
-                    $share,
-                    new PostingContext(
-                        source: 'partner_payable',
-                        description: __('payables.ledger.returned', ['reference' => $payable->reference, 'order' => $payable->order->reference]),
-                        idempotencyKey: $key,
-                        reason: $reason,
-                        direction: LedgerDirection::Credit,
-                        correctsLedgerEntryId: LedgerEntry::query()->where('wallet_transaction_id', $entry->wallet_transaction_id)->value('id'),
-                    ),
-                    $kind,
-                );
-                $this->enter($payable, PartnerPayableEntry::RETURNED, $share, $key, $transaction->id, null, null, $reason);
-            }
-
-            $left = $left->minus($part);
-
-            if (! $left->isPositive()) {
-                break;
-            }
+            $key = $this->key($payable);
+            $transaction = $this->wallets->credit(
+                $wallet,
+                LedgerTransactionType::ReturnAdjustment,
+                $share,
+                new PostingContext(
+                    source: 'partner_payable',
+                    description: __('payables.ledger.returned', ['reference' => $payable->reference, 'order' => $payable->order->reference]),
+                    idempotencyKey: $key,
+                    reason: $reason,
+                    direction: LedgerDirection::Credit,
+                    correctsLedgerEntryId: $corrects,
+                ),
+                $kind,
+            );
+            $this->enter($payable, PartnerPayableEntry::RETURNED, $share, $key, $transaction->id, null, null, $reason);
         }
     }
 

@@ -460,6 +460,52 @@ describe('undoing the sale', function () {
         expect(payableEntries($order))->toBe(['recovered:120.00', 'reversed:30.00', 'returned:20.00']);
     });
 
+    it('never gives back more withdrawable money than it took, over several returns', function () {
+        $order = payableSale(4);
+        payableWholesalePrice('550.00');
+        payableFund('120.00');
+        payableFund('80.00', BalanceType::Withdrawable);
+        payableDeliver($order);
+        payableHoldEnds();
+        expect(payableWallet()->total->toDecimal())->toBe('0.00');
+
+        foreach ([1, 2] as $return) {
+            payableReturn($order, 1);
+            app(SettleStorefrontProfit::class)->sync($order->refresh());
+        }
+
+        // ৳200 taken, 120 of it credit; ৳100 back: the ৳80 that could be withdrawn, and ৳20 credit.
+        expect(payableWallet()->total->toDecimal())->toBe('100.00')
+            ->and(payableWallet()->platformCredit()->toDecimal())->toBe('20.00');
+
+        payableReturn($order, 2);
+        app(SettleStorefrontProfit::class)->sync($order->refresh());
+        expect(payableWallet()->total->toDecimal())->toBe('200.00')
+            ->and(payableWallet()->platformCredit()->toDecimal())->toBe('120.00');
+    });
+
+    it('never charges the same loss again as a cash shortfall while a case is open', function () {
+        $order = payableSale(method: 'cod');
+        payableWholesalePrice('550.00');
+        payableDeliver($order);
+        payableHoldEnds();
+        $return = payableReturn($order, 1, 'requested');
+        app(SettleStorefrontProfit::class)->sync($order->refresh());
+
+        $profit = PartnerStorefrontProfit::query()->where('order_id', $order->id)->sole();
+        expect($profit->status)->toBe(StorefrontProfitStatus::Blocked)
+            ->and(app(CorrectCodCollection::class)->refusal($order))->toBe(__('storefront_profit.cod.refused.shortfall_charged'));
+
+        // The case is turned down: what was charged stands, and nothing is added.
+        DB::table('order_returns')->where('id', $return)->update(['status' => 'rejected', 'decided_at' => now(), 'decision_note' => 'Not covered.']);
+        app(SettleStorefrontProfit::class)->sync($order->refresh());
+        payableHoldEnds(60);
+
+        expect($profit->refresh()->status)->toBe(StorefrontProfitStatus::NoProfit)
+            ->and(payableOf($order)->remaining()->toDecimal())->toBe('55.00')
+            ->and(DB::table('order_delivery_charges')->where('order_id', $order->id)->count())->toBe(0);
+    });
+
     it('moves nothing while the return is still open', function () {
         $order = payableShortSale();
         payableReturn($order, 1, 'requested');

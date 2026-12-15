@@ -55,10 +55,12 @@ class SettleWholesaleChange
     /**
      * Where the order's money stands now, with its payments locked so two
      * changes never work from the same figures.
+     *
+     * @param  Payment|null  $making  the online payment the change being made was waiting for
      */
-    public function standing(Order $order): WholesaleOrderMoney
+    public function standing(Order $order, ?Payment $making = null): WholesaleOrderMoney
     {
-        return $this->payments->money($order, lock: true);
+        return $this->payments->money($order, lock: true, making: $making);
     }
 
     /** What the business could spend from its wallet now. */

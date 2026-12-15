@@ -7,7 +7,6 @@ use App\Domain\Order\Enums\DeliveryChargeKind;
 use App\Domain\Order\Enums\DeliveryChargeStatus;
 use App\Domain\Order\Enums\DeliveryOutcome;
 use App\Domain\Order\Enums\OrderDeliveryStatus;
-use App\Domain\Order\Enums\StorefrontProfitStatus;
 use App\Domain\Order\Models\Order;
 use App\Domain\Order\Models\OrderDeliveryCharge;
 use App\Domain\Order\Models\OrderDeliveryOutcome;
@@ -59,7 +58,8 @@ class CorrectCodCollection
             return __('storefront_profit.cod.refused.credited');
         }
 
-        if ($profit?->status === StorefrontProfitStatus::NoProfit && ($this->shortfallCharged($order) || PartnerPayable::query()->where('order_id', $order->id)->exists())) {
+        // Once a loss is charged its figures stand, whatever case is open on the order since.
+        if ($this->shortfallCharged($order) || PartnerPayable::query()->where('order_id', $order->id)->exists()) {
             return __('storefront_profit.cod.refused.shortfall_charged');
         }
 

@@ -29,9 +29,11 @@ use App\Domain\Wallet\Models\WalletTransaction;
 use App\Domain\Wallet\WalletService;
 use App\Support\Money\Money;
 use Database\Seeders\RolesAndPermissionsSeeder;
+use Illuminate\Database\Events\QueryExecuted;
 use Illuminate\Database\QueryException;
 use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Http\Client\Request as ClientRequest;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Testing\TestResponse;
 use Inertia\Testing\AssertableInertia as Assert;
@@ -97,6 +99,12 @@ function wholesalePayAsk(string $method, array $with = [], int $quantity = 15): 
 function wholesalePayChange(): WholesaleChangeRequest
 {
     return WholesaleChangeRequest::query()->latest('id')->firstOrFail();
+}
+
+/** The money is in, and whatever should have followed has not run yet. */
+function wholesalePayArrivesUnused(Payment $payment): void
+{
+    DB::table('payments')->where('id', $payment->id)->update(['status' => PaymentStatus::Paid->value, 'completed_at' => now(), 'settled_amount' => $payment->amount->toDecimal(), 'gateway_reference' => 'late-'.$payment->reference]);
 }
 
 /** The gateway confirms the change's payment, as its notification does. */
@@ -252,6 +260,91 @@ describe('paying all of it online', function () {
         expect(wholesalePayChange()->status)->toBe(WholesaleChangeStatus::Expired)
             ->and(wholesalePayChange()->payment->status)->toBe(PaymentStatus::ReconciliationRequired)
             ->and(wholesalePayState())->toBe($before);
+    });
+
+    it('never counts money that arrived for a change not made yet as the order\'s', function () {
+        wholesalePayAsk('online')->assertSessionHasNoErrors();
+        $change = wholesalePayChange();
+        wholesalePayArrivesUnused($change->payment);
+
+        // Before the change is made, staff add one unit: ৳500, all from the wallet.
+        $line = $this->order->refresh()->items()->firstOrFail();
+        app(AmendWholesaleOrder::class)->handle($this->staff, $this->order, new OrderAmendment(
+            details: new OrderDetailsRevision(customer: [], shippingAddress: [], billingAddress: [], customerNote: null, noteGiven: false, reason: WHOLESALE_PAY_REASON, internalNote: null, baseRevision: $this->order->revision_number, idempotencyKey: 'staff-meanwhile'),
+            lines: [['id' => $line->public_id, 'sku' => null, 'quantity' => 11, 'unit_price' => null]], discount: null, delivery: null, passwordConfirmed: true, twoFactorEnabled: true,
+        ));
+        expect(wholesalePayState())->toMatchArray(['total' => '5600.00', 'wallet' => '500.00']);
+
+        // The change can no longer be made: its ৳2,500 goes to the wallet, whole.
+        app(FinishWholesaleChange::class)->catchUp();
+
+        expect($change->refresh()->status)->toBe(WholesaleChangeStatus::Refunded)
+            ->and(wholesalePayState())->toMatchArray(['total' => '5600.00', 'wallet' => '3000.00']);
+
+        app(CancelPaidWholesaleOrder::class)->handle($this->order->refresh(), $this->account->owner, 'We no longer need it.');
+        expect(wholesalePayWallet()->total->toDecimal())->toBe('8600.00');
+    });
+
+    it('puts money that arrives for a change already let go into the wallet, once', function () {
+        wholesalePayAsk('online')->assertSessionHasNoErrors();
+        $change = wholesalePayChange();
+        $this->travel(31)->minutes();
+        app(CloseWholesaleChange::class)->expire();
+        expect($change->refresh()->status)->toBe(WholesaleChangeStatus::Expired);
+
+        // Staff confirm the late payment by hand.
+        wholesalePayArrivesUnused($change->payment);
+        app(FinishWholesaleChange::class)->catchUp();
+        app(FinishWholesaleChange::class)->paid($change->payment->refresh());
+        app(FinishWholesaleChange::class)->catchUp();
+
+        expect(wholesalePayState())->toMatchArray(['total' => '5100.00', 'units' => 10, 'wallet' => '3500.00'])
+            ->and($change->payment->refresh()->status)->toBe(PaymentStatus::Refunded)
+            ->and($change->refresh()->status)->toBe(WholesaleChangeStatus::Expired);
+
+        // The order holds only its own money, so the business may still cancel it.
+        app(CancelPaidWholesaleOrder::class)->handle($this->order->refresh(), $this->account->owner, 'We no longer need it.');
+        expect(wholesalePayWallet()->total->toDecimal())->toBe('8600.00');
+    });
+
+    it('answers a repeated request with the same change, and a different one with its own', function () {
+        $key = ['idempotency_key' => 'the-editor-kept-its-key'];
+        wholesalePayAsk('online', $key)->assertSessionHasNoErrors();
+        $first = wholesalePayChange();
+        wholesalePayAsk('online', $key)->assertSessionHasNoErrors();
+        expect(WholesaleChangeRequest::query()->count())->toBe(1);
+
+        // The quantity on screen was changed before it was sent again.
+        wholesalePayAsk('online', $key, quantity: 12)->assertSessionHasNoErrors();
+        $second = wholesalePayChange();
+        expect($second->id)->not->toBe($first->id)
+            ->and($second->amount_due->toDecimal())->toBe('1000.00')
+            ->and($first->refresh()->status)->toBe(WholesaleChangeStatus::Cancelled);
+
+        // And one that ran out is never sent to be paid again.
+        $this->travel(31)->minutes();
+        app(CloseWholesaleChange::class)->expire();
+        wholesalePayAsk('online', $key, quantity: 12)->assertSessionHasNoErrors();
+        expect(wholesalePayChange()->id)->not->toBe($second->id)
+            ->and(wholesalePayChange()->status)->toBe(WholesaleChangeStatus::AwaitingPayment);
+    });
+
+    it('locks the order first and the wallet last, so two changes never wait on each other', function () {
+        wholesalePayAsk('wallet_online')->assertSessionHasNoErrors();
+        $locked = [];
+        DB::listen(function (QueryExecuted $query) use (&$locked): void {
+            if (str_contains($query->sql, 'for update') && preg_match('/from "(\w+)"/', $query->sql, $table) === 1) {
+                $locked[] = $table[1];
+            }
+        });
+        wholesalePayConfirm();
+
+        // From the order to the wallet; the low-stock check runs on its own, once it has committed.
+        $start = (int) array_search('orders', $locked, true);
+        $locked = array_slice($locked, $start, (int) array_search('products', $locked, true) - $start);
+        expect(wholesalePayChange()->status)->toBe(WholesaleChangeStatus::Applied)
+            ->and(array_search('orders', $locked, true))->toBeLessThan(array_search('wholesale_change_requests', $locked, true))
+            ->and(max(array_keys($locked, 'stock_items', true)))->toBeLessThan(min(array_keys($locked, 'wallets', true)));
     });
 
     it('refuses an amount the gateway did not take', function () {

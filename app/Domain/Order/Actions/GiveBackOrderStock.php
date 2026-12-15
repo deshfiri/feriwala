@@ -192,6 +192,7 @@ class GiveBackOrderStock
 
     protected static function key(StockReservation $reservation): string
     {
-        return 'order-stock-returned:'.$reservation->id;
+        // The name it was first released with; a change's line uses it too.
+        return 'order-cancelled:returned:'.$reservation->id;
     }
 }

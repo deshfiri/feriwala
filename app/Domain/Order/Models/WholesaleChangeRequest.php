@@ -89,6 +89,14 @@ class WholesaleChangeRequest extends Model
         return OrderAmendment::fromSnapshot($this->request, $this->reason, $this->base_revision, 'change-'.$this->public_id);
     }
 
+    /** Whether `$request` is this very change: the same order, as it stood, and the same things asked. */
+    public function asksFor(OrderAmendment $request): bool
+    {
+        // Compared as data: the database keeps an object's keys in an order of its own.
+        return $this->base_revision === $request->details->baseRevision
+            && $this->request == json_decode((string) json_encode($request->toSnapshot()), true);
+    }
+
     /**
      * @param  Builder<WholesaleChangeRequest>  $query
      * @return Builder<WholesaleChangeRequest>
