@@ -46,7 +46,7 @@ class PartnerStockKeepAsStoredCommand extends Command
         try {
             if (! $this->option('apply')) {
                 $keep->refuseUnlessEligible($order);
-                $this->components->info('It can be kept as stored: its units stay in the Partner\'s stock and it ends as Stored, with nothing to ship. Nothing was changed.');
+                $this->components->info('It can be kept as stored: its units stay in the Partner\'s stock and it ends as Warehoused, with nothing to ship. Nothing was changed.');
 
                 return self::SUCCESS;
             }
@@ -59,8 +59,8 @@ class PartnerStockKeepAsStoredCommand extends Command
         }
 
         $this->components->info($stored
-            ? $order->reference.' is now Stored at Banij Warehouse. Its units stay in the Partner\'s stock; nothing will ship.'
-            : $order->reference.' was already Stored. Nothing was changed.');
+            ? $order->reference.' is now Warehoused at Banij. Its units stay in the Partner\'s stock; nothing will ship.'
+            : $order->reference.' was already Warehoused. Nothing was changed.');
 
         return self::SUCCESS;
     }

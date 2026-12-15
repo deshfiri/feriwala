@@ -5,7 +5,7 @@ return [
         'title' => 'My Products',
         'description' => 'Your own stock, kept for you at Banij Warehouse.',
         'search' => 'Search by name or BPC',
-        'empty_title' => 'Nothing stored at Banij Warehouse yet',
+        'empty_title' => 'Nothing warehoused at Banij yet',
         'empty_help' => 'Buy wholesale and choose Store at Banij Warehouse: the units appear here, kept for you to sell.',
         'browse' => 'Browse products',
         'no_matches' => 'No product matches “:search”',
