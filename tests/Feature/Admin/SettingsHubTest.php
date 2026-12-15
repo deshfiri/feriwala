@@ -17,7 +17,7 @@ beforeEach(function () {
 });
 
 it('redirects a guest to the login page', function () {
-    $this->get(route('admin.settings'))->assertRedirect(route('login'));
+    $this->get(route('admin.settings'))->assertRedirect(route('admin.login'));
 });
 
 it('shows only the Money section, and only the items payment.view unlocks, to a Payment Manager', function () {

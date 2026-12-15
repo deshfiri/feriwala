@@ -7,10 +7,13 @@ use App\Domain\Access\Enums\StaffChange;
 use App\Domain\Access\Models\Role;
 use App\Domain\Access\Models\StaffChangeRequest;
 use App\Domain\Access\StaffAuthority;
+use App\Domain\Account\Actions\EndAuthenticatedSessions;
 use App\Domain\Audit\Actions\RecordAuditLog;
 use App\Domain\Audit\Data\AuditEntry;
 use App\Models\User;
+use App\Support\Security\SignInPortal;
 use Illuminate\Database\DatabaseManager;
+use Illuminate\Support\Str;
 use InvalidArgumentException;
 
 /**
@@ -56,6 +59,7 @@ class AssignPlatformRole
         protected RecordAuditLog $audit,
         protected DatabaseManager $database,
         protected StaffAuthority $authority,
+        protected EndAuthenticatedSessions $sessions,
     ) {}
 
     /**
@@ -94,7 +98,16 @@ class AssignPlatformRole
                 $this->authority->assertNotLastActiveSuperAdmin($locked);
             }
 
+            $wasStaff = SignInPortal::for($locked) === SignInPortal::Admin;
+
             $locked->syncRoles($roleNames);
+
+            // Signed in as anything else, on a page that does not open the
+            // admin panel. A browser still signed in from then must not open it.
+            if (! $wasStaff) {
+                $locked->forceFill(['remember_token' => Str::random(60)])->save();
+                $this->sessions->all($locked);
+            }
 
             $this->audit->handle(new AuditEntry(
                 action: 'access.role_assigned',

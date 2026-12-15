@@ -392,6 +392,7 @@ class EraseAccount
         $run->collectFiles('stored_files', fn (Builder $q) => $q->where('fileable_type', $morph)->where('fileable_id', $id));
 
         $run->purge('supplier_password_reset_tokens', fn (Builder $q) => $q->where('email', $email));
+        $run->purge('supplier_passkeys', fn (Builder $q) => $q->where('supplier_id', $id));
         $run->purge('notifications', fn (Builder $q) => $q->where('notifiable_type', $morph)->where('notifiable_id', $id));
         $run->purge('supplier_kyc_fields', fn (Builder $q) => $q->whereIn('supplier_kyc_submission_id', $submissions()));
         $run->purge('supplier_kyc_documents', fn (Builder $q) => $q->whereIn('supplier_kyc_submission_id', $submissions()), ['original_name', 'path', 'checksum']);

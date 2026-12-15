@@ -8,6 +8,7 @@ use App\Http\Middleware\DefaultReasonUnlessSecurity;
 use App\Http\Middleware\EnsureAccountIsEntitled;
 use App\Http\Middleware\EnsureBusinessAccountIsActivated;
 use App\Http\Middleware\EnsureIdentityHasPlatformAccess;
+use App\Http\Middleware\EnsurePlatformStaff;
 use App\Http\Middleware\EnsureSupplierIsOperational;
 use App\Http\Middleware\EnsureSupplierPasswordIsFresh;
 use App\Http\Middleware\HandleAppearance;
@@ -20,6 +21,7 @@ use App\Http\Middleware\Mobile\RequireMobilePassword;
 use App\Http\Middleware\Mobile\RequireMobileTwoFactor;
 use App\Http\Middleware\Mobile\SetMobileLocale;
 use App\Http\Middleware\PreventSearchIndexing;
+use App\Http\Middleware\RememberSignInPortal;
 use App\Http\Middleware\RequireTwoFactorForSensitiveRoles;
 use App\Http\Middleware\SetLocale;
 use App\Http\Middleware\Storefront\AuthenticateStorefrontRequest;
@@ -35,14 +37,19 @@ use App\Support\Errors\ErrorReference;
 use App\Support\Errors\RecordErrorReport;
 use App\Support\Errors\RenderFriendlyError;
 use App\Support\Errors\RestrictedAccess;
+use App\Support\Security\SignInPortal;
 use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Configuration\Exceptions;
 use Illuminate\Foundation\Configuration\Middleware;
+use Illuminate\Http\Exceptions\HttpResponseException;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Middleware\AddLinkHeadersForPreloadedAssets;
 use Illuminate\Http\Request;
 use Inertia\Inertia;
+use Laravel\Passkeys\Exceptions\InvalidPasskeyException;
 use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\HttpKernel\Exception\HttpExceptionInterface;
+use Webauthn\Exception\WebauthnException;
 
 return Application::configure(basePath: dirname(__DIR__))
     ->withRouting(
@@ -81,17 +88,21 @@ return Application::configure(basePath: dirname(__DIR__))
         $middleware->redirectGuestsTo(
             fn (Request $request) => $request->routeIs('supplier.*')
                 ? route('supplier.login')
-                : route('login'),
+                : route(SignInPortal::forGuest($request)->loginRoute()),
         );
 
         // The `guest:supplier` counterpart: an already signed-in Supplier
         // hitting `supplier/register` lands back on their own dashboard, not
         // the Client/Partner one.
-        $middleware->redirectUsersTo(
-            fn (Request $request) => $request->routeIs('supplier.*')
-                ? route('supplier.dashboard')
-                : route('dashboard'),
-        );
+        $middleware->redirectUsersTo(function (Request $request) {
+            // The passkey button on a page left open since before signing in
+            // asks in the background, where a redirect would be unreadable.
+            if ($request->expectsJson()) {
+                throw new HttpResponseException(new JsonResponse(['message' => __('auth.already_signed_in')], 409));
+            }
+
+            return $request->routeIs('supplier.*') ? route('supplier.dashboard') : route('dashboard');
+        });
 
         $middleware->web(append: [
             HandleAppearance::class,
@@ -103,6 +114,7 @@ return Application::configure(basePath: dirname(__DIR__))
              * on each route group is one somebody will eventually forget.
              */
             EnsureIdentityHasPlatformAccess::class,
+            RememberSignInPortal::class,
             // Runs before Inertia shares props so the locale and translations
             // shipped to the client match the one the server rendered with.
             SetLocale::class,
@@ -142,6 +154,9 @@ return Application::configure(basePath: dirname(__DIR__))
              * money and read documents, and a business owner is not one of them.
              */
             'two-factor' => RequireTwoFactorForSensitiveRoles::class,
+
+            // For the admin pages that carry no permission of their own.
+            'platform-staff' => EnsurePlatformStaff::class,
 
             /*
              * The Supplier domain's own funnel gate (D25): only an approved,
@@ -204,6 +219,17 @@ return Application::configure(basePath: dirname(__DIR__))
          * error report admins can look up, and in the pop-up the person sees.
          */
         $exceptions->context(fn () => ['reference' => app(ErrorReference::class)->get()]);
+
+        /*
+         * A passkey that does not check out (a challenge that has run out, a
+         * signature that is not its own) is a sign-in refused, not a fault: the
+         * page says so instead of showing an error, and nothing is logged.
+         */
+        $exceptions->map(fn (WebauthnException $exception) => InvalidPasskeyException::make(
+            request()->routeIs('passkey.store', 'supplier.passkey.store')
+                ? 'Unable to register passkey. Please try again.'
+                : 'Unable to verify passkey. Please try again.',
+        ));
 
         // A refusal the person is told about (expired package, KYC, …) is not a fault.
         $exceptions->dontReport(RestrictedAccess::class);

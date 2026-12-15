@@ -3,6 +3,7 @@
 namespace App\Http\Middleware;
 
 use App\Models\User;
+use App\Support\Security\SignInPortal;
 use Closure;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -53,6 +54,9 @@ class EnsureIdentityHasPlatformAccess
             return $next($request);
         }
 
+        // Asked now: afterwards nobody is signed in, and a visit is forgotten.
+        $portal = SignInPortal::behind($user);
+
         Auth::guard('web')->logout();
         $request->session()->invalidate();
         $request->session()->regenerateToken();
@@ -70,7 +74,7 @@ class EnsureIdentityHasPlatformAccess
         }
 
         return redirect()
-            ->route('login')
+            ->route($portal->loginRoute())
             ->withErrors(['email' => __('This account is not available. Contact support if you believe this is a mistake.')]);
     }
 

@@ -4,6 +4,7 @@ namespace App\Support\Errors;
 
 use App\Domain\Supplier\Models\Supplier;
 use App\Models\User;
+use App\Support\Security\SignInPortal;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Auth\AuthenticationException;
 use Illuminate\Database\Eloquent\ModelNotFoundException;
@@ -63,7 +64,7 @@ class ErrorPresenter
             'title' => __('errors.kinds.'.$kind->value.'.title'),
             'reason' => $reason ?? __('errors.kinds.'.$kind->value.'.reason'),
             'solution' => __('errors.kinds.'.$kind->value.'.solution'),
-            'action' => ($action ?? $this->actionFor($kind, $who))?->toArray(),
+            'action' => ($action ?? $this->actionFor($kind, $who, $request))?->toArray(),
             'support' => $this->support($kind, $who),
             'retry' => $kind->isRetryable(),
             'reference' => $reference,
@@ -203,10 +204,15 @@ class ErrorPresenter
             return 'partner';
         }
 
-        return $user instanceof User ? 'staff' : 'guest';
+        return match (true) {
+            ! $user instanceof User => 'guest',
+            SignInPortal::for($user) === SignInPortal::Admin => 'staff',
+            // Neither a business nor a role: left one, or not given one yet.
+            default => 'person',
+        };
     }
 
-    protected function actionFor(ErrorKind $kind, string $who): ?ErrorAction
+    protected function actionFor(ErrorKind $kind, string $who, Request $request): ?ErrorAction
     {
         $route = match ($who) {
             'partner' => match ($kind) {
@@ -227,14 +233,22 @@ class ErrorPresenter
                 ErrorKind::Permission, ErrorKind::WrongAccount, ErrorKind::NotFound => 'admin.dashboard',
                 default => null,
             },
+            'person' => match ($kind) {
+                ErrorKind::Permission, ErrorKind::WrongAccount, ErrorKind::NotFound => 'profile.edit',
+                default => null,
+            },
             default => match ($kind) {
-                ErrorKind::SessionExpired, ErrorKind::Permission => 'login',
+                ErrorKind::SessionExpired, ErrorKind::Permission => SignInPortal::forGuest($request)->loginRoute(),
                 default => null,
             },
         };
 
         if ($route !== null && Route::has($route)) {
-            $key = $route === 'login' ? 'sign_in' : $this->actionKey($kind);
+            $key = match ($who) {
+                'guest' => 'sign_in',
+                'person' => 'profile',
+                default => $this->actionKey($kind),
+            };
 
             return new ErrorAction(key: $key, label: __('errors.actions.'.$key), href: route($route));
         }

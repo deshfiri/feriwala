@@ -7,6 +7,7 @@ use App\Domain\Audit\Actions\RecordAuditLog;
 use App\Domain\Audit\Data\AuditEntry;
 use App\Domain\Supplier\Models\Supplier;
 use App\Http\Controllers\Controller;
+use App\Http\Middleware\RequireSupplierPassword;
 use App\Models\User;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -94,6 +95,11 @@ class DashboardAccessController extends Controller
         $request->session()->put('impersonation.admin_id', $administrator->id);
         $request->session()->put('impersonation.account', $account->public_id);
 
+        // The password confirmed in this session is the administrator's. Left
+        // here it would open the owner's sign-in settings, where a passkey of
+        // the administrator's own would outlast the visit.
+        $request->session()->forget('auth.password_confirmed_at');
+
         Auth::guard('web')->login($owner);
         $request->session()->regenerate();
 
@@ -119,6 +125,9 @@ class DashboardAccessController extends Controller
         $request->session()->put('impersonation.supplier_by', $administrator->id);
         $request->session()->put('impersonation.supplier', $supplier->public_id);
 
+        // A password the Vendor typed in this browser is not the administrator's.
+        RequireSupplierPassword::forget($request);
+
         Auth::guard('supplier')->login($supplier);
         $request->session()->regenerate();
 
@@ -143,6 +152,7 @@ class DashboardAccessController extends Controller
             $supplier = Supplier::query()->where('public_id', $supplierId)->first();
 
             Auth::guard('supplier')->logout();
+            RequireSupplierPassword::forget($request);
 
             $this->audit->handle(new AuditEntry(
                 action: 'supplier.dashboard_closed',
@@ -164,6 +174,9 @@ class DashboardAccessController extends Controller
 
         $administrator = User::query()->findOrFail((int) $administratorId);
         $account = BusinessAccount::query()->where('public_id', $accountId)->first();
+
+        // Nor does the owner's, confirmed during the visit, count as theirs.
+        $session->forget('auth.password_confirmed_at');
 
         Auth::guard('web')->login($administrator);
         $session->regenerate();
