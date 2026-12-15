@@ -312,7 +312,7 @@ export default function PartnerProducts({
                             className={
                                 filters.scope === 'mine'
                                     ? 'grid gap-3'
-                                    : 'grid grid-cols-2 gap-4 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5'
+                                    : 'grid grid-cols-2 gap-3 sm:gap-4 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5'
                             }
                             data-test="partner-products"
                         >
@@ -607,6 +607,14 @@ export function ProductTile({
     const selling = product.partner_selling;
 
     const firstTier = wholesale?.tiers[0];
+    // A minimum of one is no minimum: on a phone's small card it only
+    // lengthens the card, so it waits for something worth saying.
+    const hasTerms =
+        (wholesale?.min_order_quantity ?? 1) > 1 ||
+        product.variant_count > 0 ||
+        firstTier !== undefined;
+    // Slimmer on a phone, two cards across: the photo keeps its room.
+    const phonePill = 'max-sm:px-1.5 max-sm:py-0 max-sm:text-2xs';
 
     return (
         <Card
@@ -627,12 +635,16 @@ export function ProductTile({
                 />
                 {/* What it is for at the top, whether it is in stock at the
                     foot, so the photo's middle is never covered. */}
-                <span className="absolute inset-2 flex flex-col items-start justify-between gap-1">
+                <span className="absolute inset-1.5 flex flex-col items-start justify-between gap-1 sm:inset-2">
                     <span className="flex flex-wrap gap-1">
                         {product.modes.wholesale && (
                             <StatusPill
                                 tone="info"
                                 label={t('partner_products.modes.wholesale')}
+                                className={cn(
+                                    phonePill,
+                                    'max-sm:[&>[aria-hidden]]:hidden',
+                                )}
                             />
                         )}
                         {product.modes.partner_selling && (
@@ -640,6 +652,10 @@ export function ProductTile({
                                 tone="success"
                                 label={t(
                                     'partner_products.modes.partner_selling',
+                                )}
+                                className={cn(
+                                    phonePill,
+                                    'max-sm:[&>[aria-hidden]]:hidden',
                                 )}
                             />
                         )}
@@ -652,20 +668,23 @@ export function ProductTile({
                                     ? 'catalog.browse.in_stock'
                                     : 'catalog.browse.out_of_stock',
                             )}
+                            className={phonePill}
                         />
                     )}
                 </span>
             </Link>
 
-            <div className="flex flex-1 flex-col gap-2.5 p-3">
+            <div className="flex flex-1 flex-col gap-2 p-2.5 sm:gap-2.5 sm:p-3">
                 <div className="min-w-0 space-y-0.5">
                     <p className="text-muted-foreground truncate text-[11px]">
                         <span className="font-mono">{product.bpc}</span>
-                        {' · '}
-                        {product.category}
-                        {product.brand ? ` · ${product.brand}` : ''}
+                        <span className="max-sm:hidden">
+                            {' · '}
+                            {product.category}
+                            {product.brand ? ` · ${product.brand}` : ''}
+                        </span>
                     </p>
-                    <h3 className="line-clamp-2 min-h-[2.5rem] text-sm leading-5 font-semibold">
+                    <h3 className="line-clamp-2 min-h-[2.5rem] text-sm leading-5 font-semibold max-sm:min-h-9 max-sm:leading-[1.125rem] max-sm:font-medium">
                         <Link
                             href={productShow(product.slug)}
                             className="focus-visible:ring-ring rounded-sm hover:underline focus-visible:ring-2 focus-visible:outline-none"
@@ -675,16 +694,23 @@ export function ProductTile({
                     </h3>
                 </div>
 
-                <dl className="bg-surface-subtle space-y-1 rounded-lg px-2.5 py-2 text-[13px]">
+                {/* On a phone each price keeps to one line: its short name,
+                    then the amount, under a hairline instead of a box. */}
+                <dl className="bg-surface-subtle space-y-1 rounded-lg px-2.5 py-2 text-[13px] max-sm:space-y-0.5 max-sm:rounded-none max-sm:border-t max-sm:bg-transparent max-sm:px-0 max-sm:pt-1.5 max-sm:pb-0">
                     {wholesale && (
                         <PriceRow
                             label={t('partner_products.price.wholesale')}
+                            shortLabel={t('partner_products.modes.wholesale')}
                             amount={wholesale.price}
+                            strong
                         />
                     )}
                     {selling && (
                         <PriceRow
                             label={t('partner_products.price.suggested')}
+                            shortLabel={t(
+                                'partner_products.ownership.selling_price',
+                            )}
                             amount={selling.suggested_selling_price}
                         />
                     )}
@@ -692,9 +718,19 @@ export function ProductTile({
 
                 {/* Where the tile is too narrow for both, the tier price
                     takes a line of its own rather than running off it. */}
-                <div className="text-muted-foreground flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1 overflow-hidden text-[11px] whitespace-nowrap">
+                <div
+                    className={cn(
+                        'text-muted-foreground flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1 overflow-hidden text-[11px] whitespace-nowrap',
+                        !hasTerms && 'max-sm:hidden',
+                    )}
+                >
                     {wholesale && (
-                        <span>
+                        <span
+                            className={cn(
+                                wholesale.min_order_quantity <= 1 &&
+                                    'max-sm:hidden',
+                            )}
+                        >
                             {t('partner_products.details.min_order')}:{' '}
                             {t('partner_products.details.units', {
                                 count: wholesale.min_order_quantity,
@@ -737,13 +773,40 @@ export function ProductTile({
     );
 }
 
-function PriceRow({ label, amount }: { label: string; amount: Money | null }) {
+function PriceRow({
+    label,
+    shortLabel,
+    amount,
+    strong = false,
+}: {
+    label: string;
+    /** The name a phone's narrow card has room for beside the amount. */
+    shortLabel?: string;
+    amount: Money | null;
+    /** The price this partner pays: the larger of the two on a phone. */
+    strong?: boolean;
+}) {
     return (
-        <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-0.5">
-            <dt className="text-muted-foreground text-xs">{label}</dt>
+        <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-0.5 max-sm:gap-x-1.5">
+            <dt className="text-muted-foreground max-sm:text-2xs text-xs">
+                {shortLabel ? (
+                    <>
+                        <span className="sm:hidden">{shortLabel}</span>
+                        <span className="max-sm:hidden">{label}</span>
+                    </>
+                ) : (
+                    label
+                )}
+            </dt>
             <dd>
                 {amount ? (
-                    <MoneyAmount amount={amount} className="font-semibold" />
+                    <MoneyAmount
+                        amount={amount}
+                        className={cn(
+                            'font-semibold',
+                            strong ? 'max-sm:text-sm' : 'max-sm:text-xs',
+                        )}
+                    />
                 ) : (
                     <span className="text-muted-foreground text-xs">—</span>
                 )}
