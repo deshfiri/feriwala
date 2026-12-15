@@ -2,6 +2,7 @@
 
 namespace App\Notifications\Account;
 
+use App\Support\Security\SignInPortal;
 use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Notifications\Messages\MailMessage;
@@ -49,7 +50,7 @@ class PasswordChanged extends Notification implements ShouldQueue
         return $message
             ->line(__('Every other device signed in to this account has been signed out.'))
             ->line(__('If you did not do this, contact support immediately — somebody else has access to your account or your email.'))
-            ->action(__('Review your security settings'), route('security.edit'));
+            ->action(__('Review your security settings'), route(SignInPortal::forNotifiable($notifiable)->securityRoute()));
     }
 
     /**

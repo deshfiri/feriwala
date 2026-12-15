@@ -7,10 +7,16 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { useTranslation } from '@/hooks/use-translation';
-import { login } from '@/routes';
-import { email } from '@/routes/password';
+import { signInPortals } from '@/lib/sign-in-portal';
+import type { SignInPortal } from '@/lib/sign-in-portal';
 
-export default function ForgotPassword({ status }: { status?: string }) {
+export default function ForgotPassword({
+    status,
+    portal = 'partner',
+}: {
+    status?: string;
+    portal?: SignInPortal;
+}) {
     const { t } = useTranslation();
 
     setLayoutProps({
@@ -23,13 +29,16 @@ export default function ForgotPassword({ status }: { status?: string }) {
             <Head title={t('auth.forgot.title')} />
 
             {status && (
-                <div className="mb-4 text-center text-sm font-medium text-green-600">
+                <div
+                    className="mb-4 text-center text-sm font-medium text-green-600"
+                    role="status"
+                >
                     {status}
                 </div>
             )}
 
             <div className="space-y-6">
-                <Form {...email.form()}>
+                <Form {...signInPortals[portal].sendResetLink()}>
                     {({ processing, errors }) => (
                         <>
                             <div className="grid gap-2">
@@ -66,7 +75,7 @@ export default function ForgotPassword({ status }: { status?: string }) {
 
                 <div className="text-muted-foreground space-x-1 text-center text-sm">
                     <span>{t('auth.forgot.return_to')}</span>
-                    <TextLink href={login()}>
+                    <TextLink href={signInPortals[portal].login()}>
                         {t('auth.forgot.log_in')}
                     </TextLink>
                 </div>

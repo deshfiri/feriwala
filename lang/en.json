@@ -1,0 +1,11 @@
+{
+    "Passkey not recognized. It may have been removed from your account.": "This passkey can't be used here. Use your password instead.",
+    "Unable to verify passkey. Please try again.": "That passkey could not be checked. Please try again.",
+    "Unable to register passkey. Please try again.": "The passkey could not be added. Please try again.",
+    "Unable to register this passkey.": "This passkey could not be added.",
+    "Invalid credential format.": "The passkey could not be read. Please try again.",
+    "Passkey registration session expired. Please try again.": "That took too long. Please add the passkey again.",
+    "Passkey verification session expired. Please try again.": "That took too long. Please try the passkey again.",
+    "Password confirmation required.": "Please refresh the page and confirm your password.",
+    "The provided password was incorrect.": "The provided password is incorrect."
+}

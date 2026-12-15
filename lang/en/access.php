@@ -148,11 +148,11 @@ return [
         'sign_in_invite' => 'Email them a link to set their own password',
         'sign_in_invite_help' => 'Recommended. You never see their password.',
         'sign_in_password' => 'Set a password for them now',
-        'sign_in_password_help' => 'For when email may not arrive. Give them the password privately; they can change it under Settings → Security.',
+        'sign_in_password_help' => 'For when email may not arrive. Give them the password privately; they sign in at :address, and can change it under Settings → Security.',
         'password' => 'Password',
         'password_confirmation' => 'Confirm password',
         'create' => 'Create staff',
-        'created_with_password' => 'Staff member created. They can sign in now with the password you set.',
+        'created_with_password' => 'Staff member created. They can sign in now at :address with the password you set.',
 
         'manage_roles' => 'Roles',
         'roles' => 'Roles',
@@ -160,6 +160,7 @@ return [
         'reason_help' => 'Recorded in the audit trail. Not shown to the person.',
         'confirm_password' => 'Confirm your password',
         'submit' => 'Save',
+        'first_role' => 'Roles saved. This is their first staff role, so they have been signed out and now sign in at :address.',
         'roles_updated' => 'Roles updated.',
 
         'sign_in_status' => 'Sign-in status',

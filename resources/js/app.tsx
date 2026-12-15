@@ -4,10 +4,10 @@ import ErrorDialogHost from '@/components/errors/error-dialog-host';
 import { Toaster } from '@/components/ui/sonner';
 import { TooltipProvider } from '@/components/ui/tooltip';
 import { initializeTheme } from '@/hooks/use-appearance';
+import { repeatErrorToasts } from '@/hooks/use-error-toast';
 import AppLayout from '@/layouts/app-layout';
 import AuthLayout from '@/layouts/auth-layout';
 import SettingsLayout from '@/layouts/settings/layout';
-import SupplierAuthLayout from '@/layouts/supplier-auth-layout';
 import SupplierLayout from '@/layouts/supplier-layout';
 import { compressFormData } from '@/lib/image-compression';
 import { syncDocumentLocale } from '@/lib/sync-document-locale';
@@ -15,6 +15,9 @@ import { syncDocumentLocale } from '@/lib/sync-document-locale';
 const appName = import.meta.env.VITE_APP_NAME || 'Laravel';
 
 router.on('success', (event) => syncDocumentLocale(event.detail.page.props));
+
+// Every refused form, even when it is refused in the same words as before.
+router.on('error', (event) => repeatErrorToasts(event.detail.errors));
 
 // Every photo any form uploads goes up under 2 MB (D66): one place, so no
 // upload screen, today's or a future one, has to remember to do it.
@@ -26,9 +29,10 @@ http.onRequest(async (config) =>
 
 /**
  * Screens that draw their own full-screen, two-panel shell. Every other page
- * under `auth/` and `supplier/auth/` still gets its shared auth layout — they
- * had all lost it, which left register, password reset, email verification and
- * the two-factor challenge rendering with no frame, title or logo at all.
+ * under `auth/`, the vendor's sign-in screens among them, still gets the shared
+ * auth layout — they had all lost it, which left register, password reset,
+ * email verification and the two-factor challenge rendering with no frame,
+ * title or logo at all.
  */
 const fullScreenPages = new Set(['welcome']);
 
@@ -40,10 +44,6 @@ void createInertiaApp({
                 return null;
             case name.startsWith('auth/'):
                 return AuthLayout;
-            // The Supplier account domain (D25) has its own shells, visibly
-            // separate from the Client/Partner ERP.
-            case name.startsWith('supplier/auth/'):
-                return SupplierAuthLayout;
             case name.startsWith('supplier/'):
                 return SupplierLayout;
             case name.startsWith('settings/'):

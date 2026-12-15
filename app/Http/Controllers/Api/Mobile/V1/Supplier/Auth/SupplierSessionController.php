@@ -8,6 +8,7 @@ use App\Domain\Supplier\SupplierLogin;
 use App\Http\Controllers\Api\Mobile\V1\MobileController;
 use App\Http\Requests\Mobile\Supplier\Auth\SupplierLoginRequest;
 use App\Http\Resources\Mobile\Supplier\Auth\SupplierResource;
+use App\Support\Security\SteadyRefusal;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
@@ -30,6 +31,7 @@ class SupplierSessionController extends MobileController
     public function __construct(
         protected LoginRateLimiter $throttle,
         protected SupplierLogin $logins,
+        protected SteadyRefusal $steady,
     ) {}
 
     /**
@@ -52,14 +54,18 @@ class SupplierSessionController extends MobileController
             ])->status(HttpResponse::HTTP_TOO_MANY_REQUESTS);
         }
 
-        // The email address or the mobile number on the account.
-        $supplier = $this->logins->find((string) $request->validated('email'));
+        $supplier = $this->steady->run(function () use ($request): Supplier {
+            // The email address or the mobile number on the account.
+            $supplier = $this->logins->find((string) $request->validated('email'));
 
-        if (! $supplier instanceof Supplier || ! Hash::check($request->validated('password'), $supplier->password)) {
-            $this->throttle->increment($request);
+            if (! $supplier instanceof Supplier || ! Hash::check($request->validated('password'), $supplier->password)) {
+                $this->throttle->increment($request);
 
-            throw ValidationException::withMessages(['email' => __('auth.failed')]);
-        }
+                throw ValidationException::withMessages(['email' => __('auth.failed')]);
+            }
+
+            return $supplier;
+        });
 
         if ($supplier->status === SupplierStatus::Closed) {
             throw ValidationException::withMessages(['email' => __('supplier.auth.deactivated')]);

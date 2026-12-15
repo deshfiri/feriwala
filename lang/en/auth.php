@@ -16,10 +16,20 @@ return [
 
     'throttle' => 'Too many login attempts. Please try again in :seconds seconds.',
 
+    // For a page left open since before signing in.
+    'already_signed_in' => 'You are already signed in. Refresh the page to continue.',
+
     'login' => [
-        'title' => 'Log in',
-        'heading' => 'Welcome back',
+        // One screen for all three panels; the heading is what tells them apart.
+        'heading' => [
+            'partner' => 'Partner login',
+            'admin' => 'Admin login',
+            'supplier' => 'Vendor login',
+        ],
         'intro' => 'Sign in to access your workspace and continue managing your business.',
+        'passkey' => 'Sign in with a passkey',
+        'passkey_loading' => 'Signing in...',
+        'separator' => 'Or continue with email',
         'email' => 'Email address',
         'email_placeholder' => 'email@example.com',
         'password' => 'Password',
@@ -30,6 +40,9 @@ return [
         'submitting' => 'Signing in...',
         'new_here' => 'New to the platform?',
         'create_account' => 'Create an account',
+        // Where the Partner's sign-up link is: these accounts are opened for people.
+        'admin_access' => 'New to the team? Ask an administrator.',
+        'supplier_access' => 'New vendor? Banij opens your account.',
     ],
 
     'showcase' => [

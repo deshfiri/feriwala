@@ -11,7 +11,7 @@ use Inertia\Testing\AssertableInertia as Assert;
 
 /*
  * The accent colour chosen under Admin → Branding reaches every surface of the
- * site — the home address (which lands on sign-in), both sign-in pages, and the ERP, Admin and
+ * site — the home address (which lands on sign-in), the three sign-in pages, and the ERP, Admin and
  * Supplier panels — painted on <html> before first load and shared with the
  * client for later visits. One setting, every shell: a page that forgot it
  * would open in the default colour.
@@ -53,6 +53,7 @@ it('paints the chosen accent on every kind of page', function (TestResponse $res
     // `/` is no marketing page: it sends everyone to sign in, which must be painted too.
     'the public home page' => fn () => $this->followingRedirects()->get(route('home')),
     'the sign-in page' => fn () => $this->get(route('login')),
+    'the admin sign-in page' => fn () => $this->get(route('admin.login')),
     'the supplier sign-in page' => fn () => $this->get(route('supplier.login')),
     'the ERP panel' => fn () => $this
         ->actingAs(testBusinessAccount(AccountStatus::Active)->owner)
@@ -70,7 +71,7 @@ it('paints the chosen accent on every kind of page', function (TestResponse $res
 it('stops painting it everywhere once the default is restored', function () {
     app(ManageBranding::class)->setAccent(testPlatformStaff(PlatformRole::SuperAdmin), null);
 
-    foreach ([route('home'), route('login'), route('supplier.login')] as $url) {
+    foreach ([route('home'), route('login'), route('admin.login'), route('supplier.login')] as $url) {
         $response = $this->followingRedirects()->get($url)->assertOk();
 
         $response->assertInertia(fn (Assert $page) => $page->where('branding.accent', null));

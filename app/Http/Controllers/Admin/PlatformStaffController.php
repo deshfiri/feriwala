@@ -22,6 +22,7 @@ use App\Http\Controllers\Controller;
 use App\Models\User;
 use App\Support\Localization\InternationalMobile;
 use App\Support\Localization\PhoneInput;
+use App\Support\Security\SignInPortal;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Gate;
@@ -99,6 +100,7 @@ class PlatformStaffController extends Controller
         return Inertia::render('admin/staff/create', [
             'roles' => $this->availableRoles($actor),
             'dialling_codes' => app(InternationalMobile::class)->options(),
+            'sign_in_address' => route('admin.login'),
         ]);
     }
 
@@ -141,7 +143,9 @@ class PlatformStaffController extends Controller
 
         return redirect()
             ->route('admin.staff.show', $user->public_id)
-            ->with('success', __($password === null ? 'access.staff.invited' : 'access.staff.created_with_password'));
+            ->with('success', $password === null
+                ? __('access.staff.invited')
+                : __('access.staff.created_with_password', ['address' => route('admin.login')]));
     }
 
     public function show(Request $request, User $user): Response
@@ -192,6 +196,8 @@ class PlatformStaffController extends Controller
             return $this->fileRequest($actor, $user, StaffChange::ChangeRoles, $validated['reason'], 'roles', $validated['roles']);
         }
 
+        $signsInElsewhere = SignInPortal::for($user) !== SignInPortal::Admin;
+
         try {
             $action->handle(
                 subject: $user,
@@ -203,7 +209,9 @@ class PlatformStaffController extends Controller
             throw ValidationException::withMessages(['roles' => $exception->getMessage()]);
         }
 
-        return back()->with('success', __('access.staff.roles_updated'));
+        return back()->with('success', $signsInElsewhere
+            ? __('access.staff.first_role', ['address' => route('admin.login')])
+            : __('access.staff.roles_updated'));
     }
 
     public function resendInvite(Request $request, User $user, InvitePlatformStaff $action): RedirectResponse

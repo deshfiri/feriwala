@@ -59,7 +59,7 @@ it('refuses every new account-management route to Client/Partner and Supplier se
     // A Supplier, signed in on its own guard only (as a browser holds it).
     auth()->guard('web')->logout();
     supplierTestSignIn($supplier);
-    $this->call($method, route($route, $resolved))->assertRedirect(route('login'));
+    $this->call($method, route($route, $resolved))->assertRedirect(route('admin.login'));
 })->with([
     'add partner screen' => ['GET', 'admin.accounts.create', []],
     'create partner' => ['POST', 'admin.accounts.store', []],

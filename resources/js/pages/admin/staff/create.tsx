@@ -41,7 +41,8 @@ type SignInMethod = 'invite' | 'password';
 export default function PlatformStaffCreate({
     roles,
     dialling_codes = [],
-}: Props & { dialling_codes?: DiallingCode[] }) {
+    sign_in_address,
+}: Props & { dialling_codes?: DiallingCode[]; sign_in_address: string }) {
     const { t } = useTranslation();
     const [signIn, setSignIn] = useState<SignInMethod>('invite');
     const submitLabel =
@@ -166,6 +167,10 @@ export default function PlatformStaffCreate({
                                                 <span className="text-muted-foreground text-xs">
                                                     {t(
                                                         `access.staff.${line}_help`,
+                                                        {
+                                                            address:
+                                                                sign_in_address,
+                                                        },
                                                     )}
                                                 </span>
                                             </span>

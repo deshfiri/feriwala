@@ -21,10 +21,20 @@ return [
 
     'throttle' => 'অনেকবার চেষ্টা করা হয়েছে। :seconds সেকেন্ড পর আবার চেষ্টা করুন।',
 
+    // For a page left open since before signing in.
+    'already_signed_in' => 'আপনি ইতিমধ্যে সাইন ইন করা আছেন। চালিয়ে যেতে পেজটি রিফ্রেশ করুন।',
+
     'login' => [
-        'title' => 'লগইন',
-        'heading' => 'আবার স্বাগতম',
+        // One screen for all three panels; the heading is what tells them apart.
+        'heading' => [
+            'partner' => 'পার্টনার লগইন',
+            'admin' => 'অ্যাডমিন লগইন',
+            'supplier' => 'ভেন্ডর লগইন',
+        ],
         'intro' => 'আপনার ওয়ার্কস্পেসে প্রবেশ করে ব্যবসা পরিচালনা চালিয়ে যান।',
+        'passkey' => 'পাসকী দিয়ে সাইন ইন করুন',
+        'passkey_loading' => 'সাইন ইন হচ্ছে...',
+        'separator' => 'অথবা ইমেইল দিয়ে চালিয়ে যান',
         'email' => 'ইমেইল ঠিকানা',
         'email_placeholder' => 'email@example.com',
         'password' => 'পাসওয়ার্ড',
@@ -35,6 +45,9 @@ return [
         'submitting' => 'সাইন ইন হচ্ছে...',
         'new_here' => 'প্ল্যাটফর্মে নতুন?',
         'create_account' => 'অ্যাকাউন্ট খুলুন',
+        // Where the Partner's sign-up link is: these accounts are opened for people.
+        'admin_access' => 'টিমে নতুন? একজন অ্যাডমিনকে বলুন।',
+        'supplier_access' => 'নতুন ভেন্ডর? Banij অ্যাকাউন্ট খুলে দেবে।',
     ],
 
     'showcase' => [
@@ -106,7 +119,7 @@ return [
     'confirm' => [
         'title' => 'পাসওয়ার্ড নিশ্চিত করুন',
         'description' => 'এটি অ্যাপ্লিকেশনের একটি সুরক্ষিত অংশ। এগিয়ে যাওয়ার আগে আপনার পাসওয়ার্ড নিশ্চিত করুন।',
-        'passkey' => 'পাসকি দিয়ে নিশ্চিত করুন',
+        'passkey' => 'পাসকী দিয়ে নিশ্চিত করুন',
         'passkey_loading' => 'নিশ্চিত করা হচ্ছে...',
         'separator' => 'অথবা পাসওয়ার্ড দিয়ে নিশ্চিত করুন',
         'password' => 'পাসওয়ার্ড',

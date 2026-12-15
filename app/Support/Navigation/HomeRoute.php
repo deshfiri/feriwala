@@ -7,6 +7,8 @@ use App\Domain\Access\Enums\PermissionModule;
 use App\Domain\Access\PermissionCatalogue;
 use App\Domain\Account\Models\AccountInvitation;
 use App\Models\User;
+use App\Support\Security\SignInPortal;
+use Illuminate\Http\Request;
 
 /**
  * Where a signed-in person belongs (§5.4, D23).
@@ -119,6 +121,36 @@ class HomeRoute
         }
 
         return route($name, absolute: false);
+    }
+
+    /**
+     * Where somebody goes who has just signed in: back to the page that asked
+     * them to, when it is one of theirs. Having tried another panel's address
+     * first must not end a correct sign-in at that panel's refusal.
+     */
+    public function afterSignIn(Request $request): string
+    {
+        /** @var User $user */
+        $user = $request->user('web');
+
+        $intended = (string) $request->session()->pull('url.intended');
+        $page = Request::create($intended);
+
+        $isTheirs = match (true) {
+            $intended === '', $page->is('vendor', 'vendor/*') => false,
+            SignInPortal::isStaffAddress($page) => SignInPortal::for($user) === SignInPortal::Admin,
+            default => true,
+        };
+
+        if ($isTheirs) {
+            return $intended;
+        }
+
+        // Staff who also own a business signed in on the admin page: it is the
+        // only one that admits them, and the panel they asked for.
+        return $this->nameFor($user) === 'dashboard' && SignInPortal::for($user) === SignInPortal::Admin
+            ? route('admin.dashboard', absolute: false)
+            : $this->urlFor($user);
     }
 
     protected function openInvitationFor(User $user): ?AccountInvitation
