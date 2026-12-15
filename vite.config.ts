@@ -67,6 +67,9 @@ export default defineConfig({
             'resources/js/components/ui/*',
             'resources/js/routes/**',
             'resources/js/wayfinder/**',
+            // The storefront's own scripts, for shoppers: a separate app with its
+            // own code, kept by whoever works on the storefront.
+            'storefront/public/assets/js/**',
         ],
         options: {
             denyWarnings: true,

@@ -227,6 +227,30 @@ it('refuses to edit a cancelled order', function () {
     expect($order->refresh()->revision_number)->toBe(0);
 });
 
+it('refuses to edit an order kept as the partner\'s own stock, and says so rather than calling it closed', function () {
+    $order = Order::factory()->create();
+    // As a purchase reaches it: paid, then stored.
+    foreach ([OrderStatus::Paid, OrderStatus::Stored] as $status) {
+        DB::table('orders')->where('id', $order->id)->update(['status' => $status->value]);
+    }
+    $admin = reviseDetailsSuperAdmin();
+
+    $this->actingAs($admin)
+        ->post(route('admin.orders.revisions.details', $order->public_id), reviseDetailsPayload($order->fresh()))
+        ->assertSessionHasErrors(['revision' => __('orders.revision.refused.stored')]);
+
+    $this->actingAs($admin)
+        ->get(route('admin.orders.show', $order->public_id))
+        ->assertInertia(fn (Assert $page) => $page
+            ->where('revision.blocker', 'stored')
+            ->where('revision.blocker_message', __('orders.revision.blocked.stored')));
+
+    foreach (['en', 'bn'] as $locale) {
+        expect(trans()->hasForLocale('orders.revision.blocked.stored', $locale))->toBeTrue()
+            ->and(trans()->hasForLocale('orders.revision.refused.stored', $locale))->toBeTrue();
+    }
+});
+
 describe('the address in the shop\'s format', function () {
     beforeEach(function () {
         $this->geo = deliveryTestDhakaGeography();
