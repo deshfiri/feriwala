@@ -68,7 +68,12 @@ export default function WalletTopUp({
                     title={t('wallet.top_up.title')}
                     description={t('wallet.top_up.description')}
                     actions={
-                        <Button variant="ghost" size="sm" asChild>
+                        <Button
+                            variant="ghost"
+                            size="sm"
+                            asChild
+                            className="max-sm:border-input max-sm:bg-background max-sm:border max-sm:shadow-xs"
+                        >
                             <Link href={show()}>
                                 <ArrowLeft aria-hidden="true" />
                                 {t('wallet.detail.back')}

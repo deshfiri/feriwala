@@ -58,7 +58,12 @@ export default function RequestWebsite({
                     title={t('website.create.title')}
                     description={t('website.create.subtitle')}
                     actions={
-                        <Button variant="ghost" size="sm" asChild>
+                        <Button
+                            variant="ghost"
+                            size="sm"
+                            asChild
+                            className="max-sm:border-input max-sm:bg-background max-sm:border max-sm:shadow-xs"
+                        >
                             <Link href={index()}>
                                 <ArrowLeft aria-hidden="true" />
                                 {t('website.title')}

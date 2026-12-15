@@ -253,7 +253,7 @@ export default function AdminActivityLog({
                     </h2>
                     <div
                         ref={peopleRef}
-                        className="flex gap-3 max-sm:-mx-4 max-sm:-my-1 max-sm:snap-x max-sm:scroll-px-4 max-sm:scrollbar-none max-sm:overflow-x-auto max-sm:px-4 max-sm:py-1 sm:grid sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4"
+                        className="max-sm:edge-fade-x flex gap-3 max-sm:-mx-4 max-sm:-my-1 max-sm:snap-x max-sm:scroll-px-4 max-sm:scrollbar-none max-sm:overflow-x-auto max-sm:px-4 max-sm:py-1 sm:grid sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4"
                     >
                         <PersonCard
                             value="everyone"
@@ -589,21 +589,29 @@ function EntryRow({ entry, last }: { entry: ActivityEntry; last: boolean }) {
 
             <div className="hover:bg-surface-hover -mt-1 min-w-0 flex-1 rounded-lg px-3 py-1.5 transition-colors">
                 <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
-                    <span className="text-sm font-semibold">{name}</span>
-                    <span className="text-sm">{humanise(entry.action)}</span>
+                    <span className="text-sm font-semibold max-sm:order-1 max-sm:min-w-0 max-sm:flex-1">
+                        {name}
+                    </span>
+                    <span className="text-sm max-sm:order-3 max-sm:basis-full">
+                        {humanise(entry.action)}
+                    </span>
                     {entry.module && (
-                        <StatusPill tone="neutral" label={entry.module} />
+                        <span className="flex max-sm:order-3">
+                            <StatusPill tone="neutral" label={entry.module} />
+                        </span>
                     )}
                     {entry.is_sensitive && (
-                        <StatusPill
-                            tone="warning"
-                            label={t('audit.sensitive')}
-                        />
+                        <span className="flex max-sm:order-3">
+                            <StatusPill
+                                tone="warning"
+                                label={t('audit.sensitive')}
+                            />
+                        </span>
                     )}
                     <time
                         dateTime={entry.created_at}
                         title={time.toLocaleString(locale)}
-                        className="text-muted-foreground ml-auto text-xs whitespace-nowrap tabular-nums"
+                        className="text-muted-foreground ml-auto text-xs whitespace-nowrap tabular-nums max-sm:order-2"
                     >
                         {time.toLocaleTimeString(locale, {
                             hour: '2-digit',

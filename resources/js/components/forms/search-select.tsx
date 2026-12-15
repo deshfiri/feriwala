@@ -162,7 +162,7 @@ export default function SearchSelect({
                     ref={list}
                     id={listId}
                     role="listbox"
-                    className="bg-popover text-popover-foreground absolute z-50 mt-1 max-h-60 w-full overflow-y-auto rounded-md border shadow-md"
+                    className="bg-popover text-popover-foreground absolute z-50 mt-1 max-h-60 w-full overflow-y-auto rounded-xl border shadow-md"
                 >
                     {found.length === 0 ? (
                         <li className="text-muted-foreground px-3 py-2 text-sm">

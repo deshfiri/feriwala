@@ -23,7 +23,8 @@ export const useCloseCard = () => useContext(CloseContext);
 /**
  * Settings that read as what is saved until somebody presses Edit.
  *
- * Closed: the title, its state and the saved values. Edit opens the form with
+ * Closed: the title with its state beside it, and the saved values. Edit, at
+ * the end of the title's row at every width, opens the form with
  * those values in it; a successful save ({@link EditForm}) closes it again, and
  * Cancel throws away what was typed. The form is mounted only while open, so
  * each opening starts from what is saved.
@@ -85,27 +86,26 @@ export default function EditCard({
             headingLevel={headingLevel}
             className={className}
             contentClassName={cn(!showsBody && 'hidden')}
+            badge={badge}
+            actionsInline
             actions={
-                <>
-                    {badge}
-                    {canEdit && (
-                        <Button
-                            type="button"
-                            size="sm"
-                            variant="outline"
-                            aria-expanded={open}
-                            aria-label={`${open ? t('common.actions.cancel') : label}: ${title}`}
-                            onClick={() => setOpen(!open)}
-                        >
-                            {open ? (
-                                <X aria-hidden="true" />
-                            ) : (
-                                <Icon aria-hidden="true" />
-                            )}
-                            {open ? t('common.actions.cancel') : label}
-                        </Button>
-                    )}
-                </>
+                canEdit && (
+                    <Button
+                        type="button"
+                        size="sm"
+                        variant="outline"
+                        aria-expanded={open}
+                        aria-label={`${open ? t('common.actions.cancel') : label}: ${title}`}
+                        onClick={() => setOpen(!open)}
+                    >
+                        {open ? (
+                            <X aria-hidden="true" />
+                        ) : (
+                            <Icon aria-hidden="true" />
+                        )}
+                        {open ? t('common.actions.cancel') : label}
+                    </Button>
+                )
             }
         >
             {open ? (
@@ -124,11 +124,11 @@ export default function EditCard({
                                 )}
                             >
                                 {item.label && (
-                                    <dt className="text-muted-foreground text-xs">
+                                    <dt className="text-muted-foreground text-xs font-medium">
                                         {item.label}
                                     </dt>
                                 )}
-                                <dd className="font-medium wrap-anywhere">
+                                <dd className="text-foreground text-sm font-medium wrap-anywhere">
                                     {read(item.value)}
                                 </dd>
                             </div>

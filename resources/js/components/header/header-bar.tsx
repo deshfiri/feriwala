@@ -34,10 +34,12 @@ export const headerIcon = 'size-5 lg:size-4';
  * A count on a bar control (cart lines, unread notifications): brand-filled,
  * over the icon's top-right corner, and ringed in the bar's own colour so it
  * stands clear of the icon it overlaps. From `lg`, at the control's corner,
- * as on the computer's bar.
+ * as on the computer's bar. In dark mode the fill is the base accent rather
+ * than the lifted one, so its white figures read as well as they do in light
+ * (polish, 2026-12-15).
  */
 export const headerBadge =
-    'bg-brand text-brand-foreground ring-sidebar absolute top-1 right-1 flex h-4 min-w-4 items-center justify-center rounded-full px-1 text-[10px] leading-none font-semibold tabular-nums ring-2 lg:ring-background lg:-top-0.5 lg:-right-0.5';
+    'bg-brand text-brand-foreground ring-sidebar text-2xs absolute top-1 right-1 flex h-4 min-w-4 items-center justify-center rounded-full px-1 leading-none font-semibold tabular-nums ring-2 lg:-top-0.5 lg:-right-0.5 dark:bg-(--brand-base)';
 
 /**
  * The top bar (§33.2; redesigned 2026-12-15 to the owner's reference: "this
@@ -116,13 +118,15 @@ export function HeaderBar({
 
 /**
  * A thin upright rule between the bar's groups of controls, on a computer's
- * bar only: below `lg` the few controls left read as one set without it.
+ * bar only: below `lg` the few controls left read as one set without it. It
+ * stands a little further off than the controls stand from each other, so
+ * the account reads as its own group.
  */
 export function HeaderDivider() {
     return (
         <span
             aria-hidden="true"
-            className="bg-border mx-1 hidden h-6 w-px shrink-0 lg:block"
+            className="bg-border mx-1.5 hidden h-6 w-px shrink-0 lg:block"
         />
     );
 }

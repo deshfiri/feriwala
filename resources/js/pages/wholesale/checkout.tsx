@@ -618,7 +618,12 @@ function AddressPicker({ checkout }: { checkout: CheckoutSummary }) {
                     : t('wholesale.checkout.address.choose_help')
             }
             actions={
-                <Button asChild variant="ghost" size="sm">
+                <Button
+                    asChild
+                    variant="ghost"
+                    size="sm"
+                    className="max-sm:-ml-3"
+                >
                     <Link href={addressesIndex()}>
                         {t('wholesale.checkout.address.manage')}
                     </Link>

@@ -17,15 +17,11 @@ import {
 } from 'lucide-react';
 import type { ReactNode } from 'react';
 import { usePage } from '@inertiajs/react';
-import { AppContent } from '@/components/app-content';
-import { AppShell } from '@/components/app-shell';
-import BrandingHead from '@/components/branding-head';
-import ImpersonationBanner from '@/components/impersonation-banner';
-import NavigationSkeleton from '@/components/navigation-skeleton';
-import { SupplierHeader } from '@/components/supplier/supplier-header';
-import { SupplierSidebar } from '@/components/supplier/supplier-sidebar';
-import { useRealtimeUpdates } from '@/hooks/use-realtime-updates';
+import { NotificationLink } from '@/components/notification-menu';
+import { SupplierAccountBadge } from '@/components/supplier/supplier-account-badge';
+import { SupplierAccountMenu } from '@/components/supplier/supplier-header';
 import { useTranslation } from '@/hooks/use-translation';
+import { AppFrame } from '@/layouts/app/app-frame';
 import { dashboard } from '@/routes/supplier';
 import { index as addresses } from '@/routes/supplier/addresses';
 import { index as allocations } from '@/routes/supplier/allocations';
@@ -54,14 +50,16 @@ type SupplierAccount = {
 };
 
 /**
- * The Supplier portal shell (D25). Same shared shell primitives
- * (`Sidebar`/`AppShell`/`AppContent`) and the same `NavMain` renderer the
- * Admin/Client ERP uses — one design system, not two — but every piece of
- * *data* behind it comes from the Supplier's own guard session
- * (`supplierAccount`, shared only for a `supplier` request) and its own
- * route list, never `useNavigation()`'s permission-scoped registry. A
- * Client/Partner account and a Supplier hold no navigation or session in
- * common by construction, not by convention this file could drift from.
+ * The Supplier portal shell (D25). Drawn in the very frame Banij's admin and
+ * Partner panels use ({@see AppFrame}: the same top bar, search, rail,
+ * slide-out menu and page — 2026-12-15: "make the UI same to same, header to
+ * the bottom") — one design system, not two — but every piece of *data*
+ * behind it comes from the Supplier's own guard session (`supplierAccount`,
+ * shared only for a `supplier` request) and its own route list, never
+ * `useNavigation()`'s permission-scoped registry. A Client/Partner account
+ * and a Supplier hold no navigation or session in common by construction,
+ * not by convention this file could drift from. Search pages looks through
+ * this same list, so it only ever offers the vendor's own pages.
  *
  * Operational entries (listings, products, rates, stock, payables, wallet,
  * payout methods, withdrawals) only appear once the Supplier is approved.
@@ -76,8 +74,6 @@ export default function SupplierLayout({
     breadcrumbs?: BreadcrumbItemType[];
 }) {
     const { t } = useTranslation();
-
-    useRealtimeUpdates();
 
     const page = usePage<{ supplierAccount?: SupplierAccount | null }>();
     const account = page.props.supplierAccount ?? null;
@@ -207,33 +203,31 @@ export default function SupplierLayout({
         },
     ];
 
+    /*
+     * Like the admin panel, nothing is pinned to the rail's foot and the bar
+     * has no wallet or cart; the bell goes straight to the notifications page
+     * (vendor pages carry no list for a menu to show), with the same count.
+     */
     return (
-        <>
-            <BrandingHead />
-            <a
-                href="#supplier-main"
-                className="bg-background focus:ring-ring sr-only rounded-md px-3 py-2 focus:not-sr-only focus:absolute focus:z-50 focus:ring-2"
-            >
-                {t('supplier.nav.skip')}
-            </a>
-
-            <AppShell>
-                <SupplierSidebar groups={groups} account={account} />
-                <AppContent
-                    id="supplier-main"
-                    variant="sidebar"
-                    className="min-w-0"
-                >
-                    <ImpersonationBanner />
-                    <SupplierHeader
-                        breadcrumbs={breadcrumbs}
-                        account={account}
-                    />
-                    <NavigationSkeleton mainId="supplier-main">
-                        {children}
-                    </NavigationSkeleton>
-                </AppContent>
-            </AppShell>
-        </>
+        <AppFrame
+            breadcrumbs={breadcrumbs}
+            mainId="supplier-main"
+            skipLabel={t('supplier.nav.skip')}
+            home={dashboard()}
+            groups={groups}
+            searchGroups={groups}
+            accountCard={
+                account ? <SupplierAccountBadge account={account} /> : null
+            }
+            notifications={
+                <NotificationLink
+                    href={notifications()}
+                    unread={unreadNotifications}
+                />
+            }
+            accountMenu={<SupplierAccountMenu account={account} />}
+        >
+            {children}
+        </AppFrame>
     );
 }

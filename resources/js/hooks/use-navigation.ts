@@ -74,6 +74,7 @@ import {
 } from 'lucide-react';
 
 import { useTranslation } from '@/hooks/use-translation';
+import { useWorkingAccount } from '@/hooks/use-working-account';
 import { dashboard } from '@/routes';
 import { index as addresses } from '@/routes/addresses';
 import { index as allocatedStock } from '@/routes/allocated-stock';
@@ -203,7 +204,7 @@ export function useNavigation(): {
     const { t } = useTranslation();
 
     const permissions = page.props.permissions ?? {};
-    const account = page.props.account;
+    const account = useWorkingAccount();
 
     // The one Returns, Exchanges & Damages workspace is for whoever may see any
     // of the three kinds of case (D35).

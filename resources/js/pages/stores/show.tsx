@@ -158,7 +158,12 @@ export default function ShowStore({ store }: Props) {
 
                     <div className="min-w-0 space-y-4 sm:space-y-6">
                         <SectionCard title={t('stores.show.history')}>
-                            <ol className="space-y-3">
+                            {store.history.length === 0 && (
+                                <p className="text-muted-foreground text-sm">
+                                    {t('common.states.empty_title')}
+                                </p>
+                            )}
+                            <ol className="space-y-3 empty:hidden">
                                 {store.history.map((change, position) => (
                                     <li
                                         key={`${change.at}-${position}`}

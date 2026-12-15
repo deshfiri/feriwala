@@ -33,6 +33,8 @@ return [
         'shipped' => 'পাঠানো হয়েছে',
         'out_for_delivery' => 'ডেলিভারির পথে',
         'delivered' => 'ডেলিভারি হয়েছে',
+        // A wholesale purchase paid and kept as the Partner's own stock.
+        'stored' => 'ওয়্যারহাউসে রাখা',
         'on_hold' => 'স্থগিত',
         'cancelled' => 'বাতিল',
         'delivery_failed' => 'ডেলিভারি ব্যর্থ',
@@ -75,6 +77,7 @@ return [
         'shipped' => 'পাঠানো হয়েছে',
         'in_transit' => 'পথে আছে',
         'delivered' => 'ডেলিভারি হয়েছে',
+        'stored' => 'বণিক ওয়্যারহাউসে রাখা',
         'completed' => 'সম্পন্ন',
         'delivery_failed' => 'ডেলিভারি ব্যর্থ',
         'on_hold' => 'স্থগিত',
