@@ -71,6 +71,8 @@ return [
         'added' => 'Added :when',
         'last_used' => 'Last used :when',
         'unsupported' => 'Passkeys are not supported in this browser.',
+        'cancelled' => 'No passkey was used. Try again, or use your password.',
+        'exists' => 'This device already has a passkey for your account.',
         'add' => 'Add passkey',
         'name_label' => 'Passkey name',
         'name_placeholder' => 'e.g., MacBook Pro, iPhone',

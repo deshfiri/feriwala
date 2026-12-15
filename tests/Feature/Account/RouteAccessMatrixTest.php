@@ -52,7 +52,7 @@ function matrixRoutes(): array
 /**
  * What each route did for this user: 'ok' (rendered), 'funnel' (sent back to
  * onboarding), 'redirected' (sent somewhere else — their own landing), 'denied',
- * or 'guest' (sent to login, which is also where a refused identity lands,
+ * or 'guest' (sent to a sign-in page, which is also where a refused identity lands,
  * because the identity gate signs it out).
  *
  * @return array<string, string>
@@ -78,7 +78,7 @@ function accessMatrixFor(?User $user): array
          */
         $result[$kind] = match (true) {
             $response->getStatusCode() === 403 => 'denied',
-            $location === route('login') => 'guest',
+            in_array($location, [route('login'), route('admin.login')], true) => 'guest',
             $location === route('onboarding.status') => 'funnel',
             $location !== null => 'redirected',
             $response->getStatusCode() < 400 => 'ok',

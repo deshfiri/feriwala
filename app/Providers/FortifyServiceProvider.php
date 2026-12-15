@@ -3,36 +3,56 @@
 namespace App\Providers;
 
 use App\Actions\Fortify\CreateNewUser;
+use App\Actions\Fortify\EnsureSignInPortalAdmits;
 use App\Actions\Fortify\ResetUserPassword;
 use App\Domain\Account\Actions\AcceptStaffInvitation;
 use App\Domain\Account\Enums\Gender;
 use App\Domain\Account\Models\AccountInvitation;
+use App\Http\Controllers\Auth\TwoFactorChallengeController;
 use App\Http\Responses\FailedPasswordResetLinkResponse;
+use App\Http\Responses\FailedPasswordResetResponse;
 use App\Http\Responses\LockoutResponse;
 use App\Http\Responses\LoginResponse;
 use App\Http\Responses\PasskeyLoginResponse;
+use App\Http\Responses\PasswordResetResponse;
 use App\Http\Responses\RegisterResponse;
 use App\Http\Responses\TwoFactorLoginResponse;
 use App\Http\Responses\VerifyEmailResponse;
+use App\Models\User;
 use App\Support\Localization\Countries;
 use App\Support\Localization\InternationalMobile;
 use App\Support\Security\LoginThrottle;
 use App\Support\Security\PasswordPolicy;
+use App\Support\Security\SignInPortal;
+use Illuminate\Auth\Events\Login;
+use Illuminate\Auth\Events\Logout;
 use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\ServiceProvider;
 use Inertia\Inertia;
+use Laravel\Fortify\Actions\AttemptToAuthenticate;
+use Laravel\Fortify\Actions\CanonicalizeUsername;
+use Laravel\Fortify\Actions\EnsureLoginIsNotThrottled;
+use Laravel\Fortify\Actions\PrepareAuthenticatedSession;
 use Laravel\Fortify\Contracts\FailedPasswordResetLinkRequestResponse as FailedPasswordResetLinkRequestResponseContract;
+use Laravel\Fortify\Contracts\FailedPasswordResetResponse as FailedPasswordResetResponseContract;
 use Laravel\Fortify\Contracts\LockoutResponse as LockoutResponseContract;
 use Laravel\Fortify\Contracts\LoginResponse as LoginResponseContract;
+use Laravel\Fortify\Contracts\PasswordResetResponse as PasswordResetResponseContract;
+use Laravel\Fortify\Contracts\RedirectsIfTwoFactorAuthenticatable;
 use Laravel\Fortify\Contracts\RegisterResponse as RegisterResponseContract;
 use Laravel\Fortify\Contracts\TwoFactorLoginResponse as TwoFactorLoginResponseContract;
 use Laravel\Fortify\Contracts\VerifyEmailResponse as VerifyEmailResponseContract;
 use Laravel\Fortify\Features;
 use Laravel\Fortify\Fortify;
+use Laravel\Fortify\Http\Controllers\TwoFactorAuthenticatedSessionController;
 use Laravel\Fortify\LoginRateLimiter;
 use Laravel\Passkeys\Contracts\PasskeyLoginResponse as PasskeyLoginResponseContract;
+use Laravel\Passkeys\Contracts\PasskeyUser;
+use Laravel\Passkeys\Exceptions\InvalidPasskeyException;
+use Laravel\Passkeys\Passkeys;
 
 class FortifyServiceProvider extends ServiceProvider
 {
@@ -46,6 +66,9 @@ class FortifyServiceProvider extends ServiceProvider
         $this->app->singleton(RegisterResponseContract::class, RegisterResponse::class);
         $this->app->singleton(TwoFactorLoginResponseContract::class, TwoFactorLoginResponse::class);
         $this->app->singleton(LockoutResponseContract::class, LockoutResponse::class);
+        $this->app->bind(PasswordResetResponseContract::class, PasswordResetResponse::class);
+        $this->app->bind(FailedPasswordResetResponseContract::class, FailedPasswordResetResponse::class);
+        $this->app->bind(TwoFactorAuthenticatedSessionController::class, TwoFactorChallengeController::class);
 
         /*
          * The reset form answers the same way whether or not the address has an
@@ -91,6 +114,41 @@ class FortifyServiceProvider extends ServiceProvider
 
         Fortify::resetUserPasswordsUsing(ResetUserPassword::class);
         Fortify::createUsersUsing(CreateNewUser::class);
+
+        $this->configureSignInPortals();
+    }
+
+    /**
+     * Partners and Banij's staff each sign in on their own page
+     * ({@see SignInPortal}), by password and by passkey alike.
+     */
+    private function configureSignInPortals(): void
+    {
+        // Fortify's own steps, in its own order, with the page checked before
+        // the password is.
+        Fortify::authenticateThrough(fn () => [
+            EnsureLoginIsNotThrottled::class,
+            CanonicalizeUsername::class,
+            EnsureSignInPortalAdmits::class,
+            RedirectsIfTwoFactorAuthenticatable::class,
+            AttemptToAuthenticate::class,
+            PrepareAuthenticatedSession::class,
+        ]);
+
+        // In the words an unknown passkey gets, like a password on the wrong page.
+        Passkeys::authorizeLoginUsing(function (Request $request, PasskeyUser $user): bool {
+            if ($user instanceof User && SignInPortal::fromRequest($request)->admits($user)) {
+                return true;
+            }
+
+            throw InvalidPasskeyException::make('Passkey not recognized. It may have been removed from your account.');
+        });
+
+        Event::listen([Login::class, Logout::class], function (Login|Logout $event) {
+            if ($event->guard === 'web' && $event->user instanceof User) {
+                SignInPortal::behind($event->user)->remember();
+            }
+        });
     }
 
     /**
@@ -99,6 +157,7 @@ class FortifyServiceProvider extends ServiceProvider
     private function configureViews(): void
     {
         Fortify::loginView(fn (Request $request) => Inertia::render('auth/login', [
+            'portal' => SignInPortal::fromRequest($request)->value,
             'canResetPassword' => Features::enabled(Features::resetPasswords()),
             'status' => $request->session()->get('status'),
             'staffInvitation' => $this->staffInvitation($request),
@@ -111,6 +170,7 @@ class FortifyServiceProvider extends ServiceProvider
         ]));
 
         Fortify::requestPasswordResetLinkView(fn (Request $request) => Inertia::render('auth/forgot-password', [
+            'portal' => SignInPortal::fromRequest($request)->value,
             'status' => $request->session()->get('status'),
         ]));
 
@@ -177,10 +237,11 @@ class FortifyServiceProvider extends ServiceProvider
          * counts failures only, which is what a limit on guessing means.
          */
         RateLimiter::for('passkeys', function (Request $request) {
+            // Whatever was sent: validation has not seen it yet.
             $credentialId = $request->input('credential.id');
 
             return Limit::perMinute(10)->by(
-                ($credentialId ?: $request->session()->getId()).'|'.$request->ip(),
+                (is_string($credentialId) && $credentialId !== '' ? $credentialId : $request->session()->getId()).'|'.$request->ip(),
             );
         });
     }

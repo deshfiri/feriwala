@@ -6,10 +6,12 @@ use App\Http\Controllers\Supplier\AccountController;
 use App\Http\Controllers\Supplier\AddressController;
 use App\Http\Controllers\Supplier\AllocationController;
 use App\Http\Controllers\Supplier\Auth\AuthenticatedSupplierSessionController;
+use App\Http\Controllers\Supplier\Auth\ConfirmSupplierPasswordController;
 use App\Http\Controllers\Supplier\Auth\NewSupplierPasswordController;
 use App\Http\Controllers\Supplier\Auth\SupplierEmailVerificationNotificationController;
 use App\Http\Controllers\Supplier\Auth\SupplierEmailVerificationPromptController;
 use App\Http\Controllers\Supplier\Auth\SupplierMobileVerificationController;
+use App\Http\Controllers\Supplier\Auth\SupplierPasskeyController;
 use App\Http\Controllers\Supplier\Auth\SupplierPasswordResetLinkController;
 use App\Http\Controllers\Supplier\Auth\VerifySupplierEmailController;
 use App\Http\Controllers\Supplier\DashboardController;
@@ -28,7 +30,9 @@ use App\Http\Controllers\Supplier\PayoutMethodController;
 use App\Http\Controllers\Supplier\StockController;
 use App\Http\Controllers\Supplier\WalletController;
 use App\Http\Controllers\Supplier\WithdrawalController;
+use App\Http\Middleware\RequireSupplierPassword;
 use Illuminate\Support\Facades\Route;
+use Laravel\Passkeys\Http\Controllers\PasskeyLoginController;
 
 /*
  * The Supplier account domain's own routes (D25, P13-1).
@@ -59,6 +63,15 @@ Route::prefix('vendor')
             Route::post('login', [AuthenticatedSupplierSessionController::class, 'store'])
                 ->name('login.store');
 
+            // The passkey button every sign-in page has (D69). The challenge
+            // is the same for everybody; whose passkey answers it is not.
+            Route::middleware('throttle:passkeys')->group(function () {
+                Route::get('passkeys/login/options', [PasskeyLoginController::class, 'index'])
+                    ->name('passkey.login-options');
+                Route::post('passkeys/login', [SupplierPasskeyController::class, 'login'])
+                    ->name('passkey.login');
+            });
+
             Route::get('forgot-password', [SupplierPasswordResetLinkController::class, 'create'])
                 ->name('password.request');
             Route::post('forgot-password', [SupplierPasswordResetLinkController::class, 'store'])
@@ -70,6 +83,8 @@ Route::prefix('vendor')
                 ->name('password.update');
         });
 
+        // Each limit below names itself: without a name Laravel counts by the
+        // person's number alone, and Vendor 7 would share theirs with user 7.
         Route::middleware(['auth:supplier', 'supplier.password-fresh'])->group(function () {
             Route::post('logout', [AuthenticatedSupplierSessionController::class, 'destroy'])
                 ->name('logout');
@@ -77,10 +92,10 @@ Route::prefix('vendor')
             Route::get('verification/notice', SupplierEmailVerificationPromptController::class)
                 ->name('verification.notice');
             Route::get('verification/verify/{id}/{hash}', VerifySupplierEmailController::class)
-                ->middleware(['signed', 'throttle:6,1'])
+                ->middleware(['signed', 'throttle:6,1,supplier-verify'])
                 ->name('verification.verify');
             Route::post('verification/notification', [SupplierEmailVerificationNotificationController::class, 'store'])
-                ->middleware('throttle:6,1')
+                ->middleware('throttle:6,1,supplier-verification')
                 ->name('verification.send');
 
             Route::get('verification/mobile', [SupplierMobileVerificationController::class, 'show'])
@@ -90,6 +105,8 @@ Route::prefix('vendor')
             Route::post('verification/mobile', [SupplierMobileVerificationController::class, 'verify'])
                 ->name('verification.mobile.verify');
 
+            // The address people type; a guest signs in first.
+            Route::get('/', fn () => redirect()->route('supplier.dashboard'))->name('home');
             Route::get('dashboard', DashboardController::class)->name('dashboard');
 
             // The Supplier's own notifications, profile and password.
@@ -100,8 +117,34 @@ Route::prefix('vendor')
             Route::patch('profile', [AccountController::class, 'updateProfile'])->name('profile.update');
             // A Supplier cannot delete or erase itself, nor ask to: only staff
             // deactivate a Supplier (config/accounts.php).
-            Route::get('security', [AccountController::class, 'security'])->name('security.edit');
-            Route::put('security/password', [AccountController::class, 'updatePassword'])->name('security.password.update');
+            Route::middleware(RequireSupplierPassword::class)->group(function () {
+                Route::get('security', [AccountController::class, 'security'])->name('security.edit');
+
+                Route::get('security/passkeys/options', [SupplierPasskeyController::class, 'registrationOptions'])
+                    ->middleware('throttle:passkeys')
+                    ->name('passkey.registration-options');
+                Route::post('security/passkeys', [SupplierPasskeyController::class, 'store'])
+                    ->middleware('throttle:passkeys')
+                    ->name('passkey.store');
+                Route::delete('security/passkeys/{id}', [SupplierPasskeyController::class, 'destroy'])
+                    ->whereNumber('id')
+                    ->name('passkey.destroy');
+            });
+            // Asks for the current password itself.
+            Route::put('security/password', [AccountController::class, 'updatePassword'])
+                ->middleware('throttle:6,1,supplier-password')
+                ->name('security.password.update');
+
+            Route::get('confirm-password', [ConfirmSupplierPasswordController::class, 'show'])->name('password.confirm');
+            Route::post('confirm-password', [ConfirmSupplierPasswordController::class, 'store'])
+                ->middleware('throttle:6,1,supplier-confirm-password')
+                ->name('password.confirm.store');
+            Route::middleware('throttle:passkeys')->group(function () {
+                Route::get('passkeys/confirm/options', [SupplierPasskeyController::class, 'confirmOptions'])
+                    ->name('passkey.confirm-options');
+                Route::post('passkeys/confirm', [SupplierPasskeyController::class, 'confirm'])
+                    ->name('passkey.confirm');
+            });
 
             /*
              * KYC (D25, P13-7). Reachable regardless of operational status —

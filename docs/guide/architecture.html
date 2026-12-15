@@ -13,7 +13,7 @@
     <p class="lead">The system map: what Banij does for the business, who uses which surface, how the code is layered, and what happens to a request on each of the four entry paths (web, mobile API, storefront API, webhook). Read this first, then <a href="conventions.html">Conventions</a>.</p>
 
     <h2>What Banij is</h2>
-    <p>Banij is a centralized ERP for wholesale and dropshipping in Bangladesh. It is <strong>not a shop</strong>. The public Banij site has no catalog, no prices, no cart and no checkout (spec §1, <code>requirements/00-understanding.md</code>); the login screen is the landing page (<code>Route::get('/')</code> redirects to <code>login</code>). All real work happens behind login.</p>
+    <p>Banij is a centralized ERP for wholesale and dropshipping in Bangladesh. It is <strong>not a shop</strong>. The public Banij site has no catalog, no prices, no cart and no checkout (spec §1, <code>requirements/00-understanding.md</code>); the login screen is the landing page (<code>Route::get('/')</code> redirects to <code>login</code>, or to <code>admin.login</code> in a browser staff signed in on last). All real work happens behind login.</p>
 
     <h3>The business model in one page</h3>
     <ul>

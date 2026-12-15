@@ -9,6 +9,7 @@ use App\Http\Requests\Mobile\Auth\LoginRequest;
 use App\Http\Resources\Mobile\Auth\UserResource;
 use App\Models\User;
 use App\Support\Security\LoginThrottle;
+use App\Support\Security\SteadyRefusal;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Hash;
@@ -22,7 +23,8 @@ use Symfony\Component\HttpFoundation\Response;
  *
  * The same rules as the web login: the same failure throttle
  * ({@see LoginThrottle}), the same identity gate, the same second factor. What
- * differs is only what comes back — a bearer token instead of a session.
+ * comes back is a bearer token instead of a session. It is one sign-in for
+ * Partners and staff, unlike the web (D69): no admin function is behind it.
  */
 class LoginController extends MobileController
 {
@@ -36,6 +38,7 @@ class LoginController extends MobileController
     public function __construct(
         protected LoginRateLimiter $throttle,
         protected IssueMobileAccessToken $issueToken,
+        protected SteadyRefusal $steady,
     ) {}
 
     /**
@@ -65,15 +68,19 @@ class LoginController extends MobileController
             ])->status(Response::HTTP_TOO_MANY_REQUESTS);
         }
 
-        $user = User::query()
-            ->where('email', LoginThrottle::normalize($request->validated('email')))
-            ->first();
+        $user = $this->steady->run(function () use ($request): User {
+            $user = User::query()
+                ->where('email', LoginThrottle::normalize($request->validated('email')))
+                ->first();
 
-        if (! $user instanceof User || ! Hash::check($request->validated('password'), $user->password)) {
-            $this->throttle->increment($request);
+            if (! $user instanceof User || ! Hash::check($request->validated('password'), $user->password)) {
+                $this->throttle->increment($request);
 
-            throw ValidationException::withMessages(['email' => __('auth.failed')]);
-        }
+                throw ValidationException::withMessages(['email' => __('auth.failed')]);
+            }
+
+            return $user;
+        });
 
         if (! $user->hasPlatformAccess()) {
             return new JsonResponse([

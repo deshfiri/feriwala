@@ -3086,3 +3086,22 @@ The sidebar has one line for each list. "All orders" is gone. Without a section,
     - One exception stays: an order held because its customer paid the Partner's own gateway (D36) waits for the Partner's refund.
 - **Stock goes back once.** What an order still holds is released, and Banij's own units a confirmed order had moved into processing return to sale. A storefront order cancelled after it was confirmed used to leave those units in processing for good. Taking a cancellation back sets them aside again.
 - **`php artisan orders:held`** lists every order stuck on hold and what cancelling it would do, reading only (Actions → orders-held). `--apply` cancels only the orders named, each in its own transaction (Actions → orders-held-apply).
+
+## D69 — Every panel signs in on its own page, and the pages look the same (2026-12-15) — **amends D23 and D25**
+
+**Instructed by the Project Owner:** "Separate every on login page for security. And make the everyone login screen UI same to same. Just difference is admin, partner and vendor."; and "partner login will be normal /login".
+
+| Page            | Who signs in there             |
+| --------------- | ------------------------------ |
+| `/login`        | Partners and their own staff   |
+| `/admin/login`  | Banij's staff                  |
+| `/vendor/login` | Vendors, on their own accounts |
+
+- **Each page admits only its own accounts**, by password and by passkey alike. Partners and Banij's staff are still one kind of identity in one table (D23); what separates them is the page. Anybody who holds a platform role or permission is staff here, even one who also has a business, because their session could open the admin panel. Somebody given their first staff role is signed out everywhere, so their first session as staff is made on the staff page.
+- **The wrong page gives nothing away.** It answers as it answers an unknown address: the same words, the same limit on tries (one count per address for all three pages and the app) and the same wait. Every refused sign-in takes the same time (`auth.timebox_duration`, half a second), in the mobile app too, because a password check that is skipped would otherwise tell which addresses have an account there. Asking for a password reset, or using a reset link that does not work, says the same thing for every address.
+- **One screen.** Sign-in, forgot password, reset password and confirm password are one screen each for all three panels. Only the name at the top of the sign-in page differs ("Partner login", "Admin login", "Vendor login"), and the last line: a Partner may open an account alone; staff and Vendors are told who opens theirs. A Vendor may still type their mobile number in the email box. The logo leads to the same panel's sign-in page (from the reset screen Partners and staff share, to the bare address).
+- **Vendors have passkeys**, so the passkey button works on their page as well. They are kept in a table of their own (`supplier_passkeys`), and neither kind is known on the other's page. A Vendor adds and removes them on their Security page, which now asks for the Vendor's own password first, as a Partner's does; having just signed in counts, and a changed password ends it. When staff set a Vendor's password, the Vendor's passkeys are removed with the other ways in.
+- **Staff looking at somebody's panel** have given no password of theirs, so their own does not count there: they cannot add a passkey, change the second factor, or move the owner's email address. Staff change a Partner's email in the admin panel, with a reason.
+- **Coming back to the right page.** A guest is asked to sign in on the page of the panel they opened: an admin address asks on the admin page, a Partner's on `/login`. For the bare address and the few pages both use (profile, security and the like), the browser remembers which page its last person signed in on (`sign_in_portal`). It only chooses the page that is shown. Signing out, a new password, a second-factor step left too long, and messages about somebody's sign-in all lead to their own page. After a correct sign-in people land in their own panel, whichever address they tried first.
+- **Admin pages with no permission of their own** (the dashboard and the Settings index) are refused to a Partner. They were empty for one before; now they are closed.
+- The mobile app still has one sign-in for Partners and staff: it opens no admin function.

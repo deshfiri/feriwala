@@ -2,18 +2,23 @@ import EditCard, { EditForm } from '@/components/edit-card';
 import { Head } from '@inertiajs/react';
 import FormField from '@/components/forms/form-field';
 import SubmitButton from '@/components/forms/submit-button';
+import type { Props as ManagePasskeysProps } from '@/components/manage-passkeys';
+import ManagePasskeys from '@/components/manage-passkeys';
 import PageContainer from '@/components/page-container';
 import Notice from '@/components/notice';
 import PageHeader from '@/components/page-header';
 import PasswordInput from '@/components/password-input';
 import { useTranslation } from '@/hooks/use-translation';
+import { destroy, registrationOptions, store } from '@/routes/supplier/passkey';
 import { update } from '@/routes/supplier/security/password';
 
 export default function SupplierSecurity({
     must_change_password = false,
+    canManagePasskeys,
+    passkeys,
 }: {
     must_change_password?: boolean;
-}) {
+} & Pick<ManagePasskeysProps, 'canManagePasskeys' | 'passkeys'>) {
     const { t } = useTranslation();
 
     return (
@@ -101,6 +106,16 @@ export default function SupplierSecurity({
                         )}
                     </EditForm>
                 </EditCard>
+
+                <ManagePasskeys
+                    canManagePasskeys={canManagePasskeys}
+                    passkeys={passkeys}
+                    routes={{
+                        options: registrationOptions.url(),
+                        submit: store.url(),
+                        destroy: (id) => destroy.url(id),
+                    }}
+                />
             </PageContainer>
         </>
     );

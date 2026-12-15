@@ -5,15 +5,17 @@ import { Button } from '@/components/ui/button';
 import { Label } from '@/components/ui/label';
 import { Spinner } from '@/components/ui/spinner';
 import { useTranslation } from '@/hooks/use-translation';
-import { store } from '@/routes/password/confirm';
-import {
-    index as confirmOptions,
-    store as confirmStore,
-} from '@/actions/Laravel/Passkeys/Http/Controllers/PasskeyConfirmationController';
+import { signInPortals } from '@/lib/sign-in-portal';
+import type { SignInPortal } from '@/lib/sign-in-portal';
 import PasskeyVerify from '@/components/passkey-verify';
 
-export default function ConfirmPassword() {
+export default function ConfirmPassword({
+    portal = 'partner',
+}: {
+    portal?: SignInPortal;
+}) {
     const { t } = useTranslation();
+    const pages = signInPortals[portal];
 
     setLayoutProps({
         title: t('auth.confirm.title'),
@@ -25,16 +27,13 @@ export default function ConfirmPassword() {
             <Head title={t('auth.confirm.title')} />
 
             <PasskeyVerify
-                routes={{
-                    options: confirmOptions(),
-                    submit: confirmStore(),
-                }}
+                routes={pages.confirmPasskey}
                 label={t('auth.confirm.passkey')}
                 loadingLabel={t('auth.confirm.passkey_loading')}
                 separator={t('auth.confirm.separator')}
             />
 
-            <Form {...store.form()} resetOnSuccess={['password']}>
+            <Form {...pages.confirmPassword()} resetOnSuccess={['password']}>
                 {({ processing, errors }) => (
                     <div className="space-y-6">
                         <div className="grid gap-2">
