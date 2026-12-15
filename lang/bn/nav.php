@@ -124,6 +124,7 @@ return [
     'learning_analytics' => 'লার্নিং অ্যানালিটিক্স',
     'stock' => 'স্টক',
     'warehouses' => 'গুদাম',
+    'partner_stock' => 'পার্টনার স্টক',
     'reservations' => 'সংরক্ষণ',
     'availability' => 'ওয়েবসাইটে প্রাপ্যতা',
     'allocations' => 'স্টক বরাদ্দ',

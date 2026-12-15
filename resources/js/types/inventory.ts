@@ -135,3 +135,77 @@ export type StockFilters = {
     sort: string | null;
     direction: 'asc' | 'desc';
 };
+
+/** The six figures a Partner's own stock row keeps; no `allocated`. */
+export const PARTNER_STOCK_BUCKETS = [
+    'available',
+    'reserved',
+    'processing',
+    'sold',
+    'returned',
+    'damaged',
+] as const;
+
+export type PartnerStockBucket = (typeof PARTNER_STOCK_BUCKETS)[number];
+
+/** A Partner's units in one Banij warehouse, or in no known one (`null`). */
+export type PartnerStockPlace = {
+    warehouse: WarehouseOption | null;
+    free: number;
+    held: number;
+};
+
+/** Something the stock check found that does not add up, said in words. */
+export type PartnerStockIssue = {
+    code: 'free_units' | 'unknown_warehouse' | 'held_units';
+    message: string;
+};
+
+/** One Partner's units of one BPC, for staff: never shown to the Partner. */
+export type PartnerStockRow = {
+    id: string;
+    business: { id: string; name: string };
+    sku: string;
+    product: { name: string; deleted: boolean };
+    buckets: Record<PartnerStockBucket, number>;
+    warehouses: PartnerStockPlace[];
+    issues: PartnerStockIssue[];
+    updated_at: string;
+};
+
+export type PartnerStockFilters = {
+    search: string | null;
+    warehouse: string | null;
+    check: 'attention' | null;
+};
+
+export type PartnerStockSummary = {
+    rows: number;
+    needing_attention: number;
+    free_units: number;
+    held_units: number;
+    unknown_warehouse_units: number;
+};
+
+/** A batch of a Partner's free units in one warehouse, oldest first. */
+export type PartnerStockLotRow = {
+    id: string;
+    warehouse: WarehouseOption | null;
+    provenance: 'purchase' | 'opening' | 'adjustment' | 'transfer';
+    provenance_label: string;
+    order: string | null;
+    purchased_at: string;
+    remaining: number;
+    quantity: number;
+};
+
+/** One move of a Partner's units between Banij warehouses. */
+export type PartnerStockTransferRow = {
+    id: string;
+    from: WarehouseOption | null;
+    to: WarehouseOption | null;
+    quantity: number;
+    reason: string;
+    actor: string | null;
+    created_at: string;
+};

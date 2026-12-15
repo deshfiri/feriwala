@@ -11,6 +11,7 @@ use App\Domain\Inventory\Models\PartnerStockCostLot;
 use App\Domain\Inventory\Models\PartnerStockItem;
 use App\Domain\Inventory\Models\PartnerStockLotMovement;
 use App\Domain\Inventory\Models\PartnerStockMovement;
+use App\Domain\Inventory\Models\PartnerStockTransfer;
 use App\Domain\Inventory\Queries\PartnerStockWarehouseEvidence;
 use App\Domain\Order\Models\OrderItem;
 use App\Domain\Order\Models\OrderReturnItem;
@@ -33,7 +34,10 @@ use Illuminate\Support\Collection;
  *   - a sold unit coming back onto the shelf goes back to a lot the sale took
  *     it from — the newest of them first;
  *   - anything else entering `available` has no purchase behind it, so it is a
- *     lot whose cost is unknown; anything else leaving takes the oldest first.
+ *     lot whose cost is unknown; anything else leaving takes the oldest first;
+ *   - staff moving units to another Banij warehouse take them out of their lots
+ *     as a sale would, and each slice becomes a lot of its own there
+ *     ({@see transfer()}), with `available` untouched.
  *
  * **Costs are exact.** A lot's cost is its purchase line, net of discount and
  * excluding tax. The first `k` units issued from a lot cost that figure times
@@ -218,6 +222,69 @@ class PartnerStockCostLots
         }
 
         $this->record($lot, PartnerStockLotMovement::TYPE_RECEIVED, $quantity, $net, 'lot-received:'.$lot->id, $movement, $context);
+    }
+
+    /**
+     * Move a transfer's units out of the oldest lots in its first warehouse and
+     * into lots of their own in the second.
+     *
+     * Each slice leaves its lot exactly as a sale would take it -- the next units
+     * in line, at exactly what they cost -- so the lots of a purchase still add
+     * back to what it cost. The new lot keeps that cost and the purchase date, so
+     * first in, first out is unchanged, and names the lot it left and the lot it
+     * first came in with, so taking a cancelled purchase back still finds it.
+     *
+     * Called with the Partner's stock row already locked. `available` does not
+     * change: the units only change warehouse.
+     *
+     * @throws InventoryRefused when the first warehouse's lots hold fewer free units
+     */
+    public function transfer(PartnerStockItem $item, PartnerStockTransfer $transfer): void
+    {
+        $lots = $this->openLots($item, $transfer->from_warehouse_id);
+        $free = (int) $lots->sum('remaining_quantity');
+
+        if ($free < $transfer->quantity) {
+            throw InventoryRefused::partnerStockShort($free, $transfer->quantity);
+        }
+
+        $needed = $transfer->quantity;
+
+        foreach ($lots as $lot) {
+            if ($needed === 0) {
+                break;
+            }
+
+            $take = min($needed, $lot->remaining_quantity);
+            $cost = $this->issue($lot, $take);
+
+            $moved = PartnerStockCostLot::create([
+                'business_account_id' => $lot->business_account_id,
+                'partner_stock_item_id' => $lot->partner_stock_item_id,
+                'product_id' => $lot->product_id,
+                'product_variant_id' => $lot->product_variant_id,
+                'warehouse_id' => $transfer->to_warehouse_id,
+                'warehouse_evidence' => WarehouseEvidence::SOURCE_STOCK_TRANSFER,
+                'source_order_id' => $lot->source_order_id,
+                'transferred_from_lot_id' => $lot->id,
+                'origin_lot_id' => $lot->origin_lot_id ?? $lot->id,
+                'provenance' => PartnerStockCostLot::PROVENANCE_TRANSFER,
+                'purchased_quantity' => $take,
+                'remaining_quantity' => $take,
+                'currency_code' => $lot->currency_code,
+                'net_cost' => $cost,
+                'unit_cost' => $cost === null ? null : $this->share($cost, $take, 0, 1),
+                'cost_is_known' => $cost !== null,
+                'purchased_at' => $lot->purchased_at,
+            ]);
+
+            $context = new MovementContext(reason: $transfer->reason, actorId: $transfer->actor_id);
+
+            $this->record($lot, PartnerStockLotMovement::TYPE_MOVED_OUT, -$take, $cost, 'lot-moved-out:'.$transfer->id.':'.$lot->id, null, $context, transferId: $transfer->id);
+            $this->record($moved, PartnerStockLotMovement::TYPE_MOVED_IN, $take, $cost, 'lot-moved-in:'.$transfer->id.':'.$lot->id, null, $context, transferId: $transfer->id);
+
+            $needed -= $take;
+        }
     }
 
     /**
@@ -418,23 +485,21 @@ class PartnerStockCostLots
     }
 
     /**
-     * Take back the units one purchase gave, from that purchase's own lot, so the
-     * lots left behind still hold what the Partner paid for the units they kept.
-     * Anything that lot no longer holds (an older purchase with no lot of its
-     * own) leaves oldest lot first, as any other removal does.
+     * Take back the units one purchase gave, from that purchase's own lot and the
+     * lots its units were moved into, so the lots left behind still hold what the
+     * Partner paid for the units they kept. Anything those lots no longer hold
+     * (an older purchase with no lot of its own) leaves oldest lot first, as any
+     * other removal does.
      */
     protected function takeOutOfPurchase(PartnerStockItem $item, int $orderItemId, int $quantity, MovementContext $context, PartnerStockMovement $movement): void
     {
-        $lot = PartnerStockCostLot::query()
-            ->where('partner_stock_item_id', $item->id)
-            ->where('source_order_item_id', $orderItemId)
-            ->where('remaining_quantity', '>', 0)
-            ->lockForUpdate()
-            ->first();
-
         $needed = $quantity;
 
-        if ($lot instanceof PartnerStockCostLot) {
+        foreach ($this->purchaseLots($item, $orderItemId) as $lot) {
+            if ($needed === 0) {
+                break;
+            }
+
             $take = min($needed, $lot->remaining_quantity);
             $cost = $this->issue($lot, $take);
 
@@ -446,6 +511,33 @@ class PartnerStockCostLots
         if ($needed > 0) {
             $this->takeOut($item, $needed, PartnerStockLotMovement::TYPE_REVERSED, $context, $movement);
         }
+    }
+
+    /**
+     * The lots still holding units of one purchase line: its own lot first, then
+     * every lot its units were moved into, locked.
+     *
+     * @return Collection<int, PartnerStockCostLot>
+     */
+    public function purchaseLots(PartnerStockItem $item, int $orderItemId, bool $lock = true): Collection
+    {
+        $origin = PartnerStockCostLot::query()
+            ->where('partner_stock_item_id', $item->id)
+            ->where('source_order_item_id', $orderItemId)
+            ->value('id');
+
+        if ($origin === null) {
+            return new Collection;
+        }
+
+        return PartnerStockCostLot::query()
+            ->where('partner_stock_item_id', $item->id)
+            ->where(fn ($query) => $query->where('id', $origin)->orWhere('origin_lot_id', $origin))
+            ->where('remaining_quantity', '>', 0)
+            ->orderByRaw('CASE WHEN id = ? THEN 0 ELSE 1 END', [$origin])
+            ->orderBy('id')
+            ->when($lock, fn ($query) => $query->lockForUpdate())
+            ->get();
     }
 
     /**
@@ -511,10 +603,11 @@ class PartnerStockCostLots
         int $quantity,
         ?Money $cost,
         string $key,
-        PartnerStockMovement $movement,
+        ?PartnerStockMovement $movement,
         ?MovementContext $context = null,
         ?int $reservationId = null,
         ?int $orderItemId = null,
+        ?int $transferId = null,
     ): void {
         PartnerStockLotMovement::query()->firstOrCreate(
             ['idempotency_key' => $key],
@@ -527,7 +620,8 @@ class PartnerStockCostLots
                 'cost' => $cost,
                 'stock_reservation_id' => $reservationId,
                 'order_item_id' => $orderItemId,
-                'partner_stock_movement_id' => $movement->id,
+                'partner_stock_movement_id' => $movement?->id,
+                'partner_stock_transfer_id' => $transferId,
                 'reason' => $context?->reason,
                 'actor_id' => $context?->actorId,
             ],
