@@ -41,7 +41,7 @@ export default function MoneyField({
         <div className="relative">
             <span
                 aria-hidden="true"
-                className="text-muted-foreground pointer-events-none absolute inset-y-0 left-0 flex items-center pl-3 text-sm"
+                className="text-muted-foreground pointer-events-none absolute inset-y-0 left-0 flex items-center pl-3 text-base md:text-sm"
             >
                 {symbol}
             </span>

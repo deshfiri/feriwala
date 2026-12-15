@@ -62,7 +62,12 @@ export default function AppearanceMenu({ className }: { className?: string }) {
                 </DropdownMenuTrigger>
             </HeaderHint>
 
-            <DropdownMenuContent align="end" sideOffset={8} className="w-48">
+            <DropdownMenuContent
+                align="end"
+                sideOffset={8}
+                collisionPadding={8}
+                className="w-48"
+            >
                 <DropdownMenuLabel className="text-muted-foreground text-xs font-medium">
                     {t('common.appearance.label')}
                 </DropdownMenuLabel>

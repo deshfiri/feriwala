@@ -7,9 +7,10 @@ import {
     UserRound,
     Users,
 } from 'lucide-react';
-import type { PropsWithChildren } from 'react';
+import { useRef, type PropsWithChildren } from 'react';
 import PageContainer from '@/components/page-container';
 import PageHeader from '@/components/page-header';
+import { useKeepInView } from '@/components/section-tabs';
 import { useCurrentUrl } from '@/hooks/use-current-url';
 import { useTranslation } from '@/hooks/use-translation';
 import { cn, toUrl } from '@/lib/utils';
@@ -98,6 +99,22 @@ export default function SettingsLayout({ children }: PropsWithChildren) {
         return url === toUrl(staff()) ? 'team' : 'account';
     };
 
+    /*
+     * Below `xl` the menu is a row that scrolls sideways, and the page open now
+     * (Staff, Appearance) can sit past the screen's edge: it is scrolled into
+     * view, the row only, never the page. The layout stays mounted from one
+     * settings page to the next, so the selector names the page.
+     */
+    const navRef = useRef<HTMLElement>(null);
+    const currentItem = sidebarNavItems.find((item) =>
+        isCurrentOrParentUrl(item.href),
+    );
+
+    useKeepInView(
+        navRef,
+        `[data-nav-key="${currentItem ? toUrl(currentItem.href) : ''}"]`,
+    );
+
     const groups = (['account', 'billing', 'team'] as const)
         .map((group) => ({
             group,
@@ -112,12 +129,13 @@ export default function SettingsLayout({ children }: PropsWithChildren) {
             <Link
                 key={`${toUrl(item.href)}-${index}`}
                 href={item.href}
+                data-nav-key={toUrl(item.href)}
                 // Marks the page you are on for a screen reader, which a
                 // background colour alone does not (§33.9).
                 aria-current={current ? 'page' : undefined}
                 className={cn(
                     'focus-visible:ring-ring flex items-center gap-2.5 rounded-lg text-sm transition-colors focus-visible:ring-2 focus-visible:outline-none',
-                    'shrink-0 px-3 py-2 whitespace-nowrap lg:whitespace-normal',
+                    'shrink-0 snap-start px-3 py-2 whitespace-nowrap xl:whitespace-normal',
                     current
                         ? 'bg-nav-active text-nav-active-foreground font-medium'
                         : 'text-muted-foreground hover:bg-accent hover:text-foreground',
@@ -138,23 +156,29 @@ export default function SettingsLayout({ children }: PropsWithChildren) {
                 description={t('common.settings.description')}
             />
 
-            <div className="flex flex-col gap-6 lg:flex-row lg:items-start lg:gap-8">
+            <div className="flex flex-col gap-4 sm:gap-6 xl:flex-row xl:items-start xl:gap-8">
                 {/*
                  * One menu that changes shape: a scrolling row of tabs on a
-                 * phone, a grouped list in a card on a desktop. One list, so a
-                 * screen reader hears each entry once.
+                 * phone, a tablet and a laptop beside the rail, a grouped list
+                 * in a card from `xl`, where there is room for a third column
+                 * (mobile redesign, 2026-12-15: beside the rail at 1024px the
+                 * card left the form some 440px). One list, so a screen reader
+                 * hears each entry once. The row runs to the edges of the
+                 * page's area (past `PageContainer`'s gutter), snaps to a tab
+                 * and draws no scrollbar, like every tab row.
                  */}
-                <aside className="w-full lg:sticky lg:top-6 lg:w-60 lg:shrink-0">
+                <aside className="w-full xl:sticky xl:top-6 xl:w-60 xl:shrink-0">
                     <nav
-                        className="lg:bg-card lg:text-card-foreground -mx-4 flex gap-1 overflow-x-auto border-b px-4 pb-3 lg:mx-0 lg:grid lg:gap-4 lg:overflow-visible lg:rounded-xl lg:border lg:p-3 lg:shadow-sm"
+                        ref={navRef}
+                        className="xl:bg-card xl:text-card-foreground -mx-4 flex snap-x scroll-px-4 gap-1 overflow-x-auto border-b px-4 pb-3 max-xl:scrollbar-none sm:-mx-6 sm:scroll-px-6 sm:px-6 xl:mx-0 xl:grid xl:scroll-px-0 xl:gap-4 xl:overflow-visible xl:rounded-xl xl:border xl:p-3 xl:shadow-sm"
                         aria-label={t('common.settings.nav.label')}
                     >
                         {groups.map(({ group, items }) => (
                             <div
                                 key={group}
-                                className="contents lg:grid lg:gap-0.5"
+                                className="contents xl:grid xl:gap-0.5"
                             >
-                                <p className="text-muted-foreground hidden px-3 pb-1 text-[11px] font-semibold tracking-wider uppercase lg:block">
+                                <p className="text-muted-foreground hidden px-3 pb-1 text-[11px] font-semibold tracking-wider uppercase xl:block">
                                     {t(`common.settings.nav.groups.${group}`)}
                                 </p>
                                 {items.map((item, index) =>
@@ -170,7 +194,7 @@ export default function SettingsLayout({ children }: PropsWithChildren) {
                  * inputs, and an input stretched across a wide monitor is harder
                  * to fill in than a narrow one, not easier.
                  */}
-                <div className="min-w-0 flex-1 space-y-6 lg:max-w-3xl">
+                <div className="min-w-0 flex-1 space-y-4 sm:space-y-6 xl:max-w-3xl">
                     {children}
                 </div>
             </div>

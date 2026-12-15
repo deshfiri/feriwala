@@ -32,6 +32,38 @@ export type TableSort = {
  */
 export type ColumnPriority = 'primary' | 'secondary' | 'tertiary';
 
+/**
+ * Where a column goes on the card a table becomes on a phone.
+ *
+ * Below `md` a table without its own `renderCard` shows each row as a card
+ * built from its columns:
+ *
+ * - `title` — the heading, the row's name or reference. Default: the first
+ *   column.
+ * - `aside` — beside the heading on the right, for something short that
+ *   reads without a label: the key amount. Default: the first end-aligned
+ *   primary column, unless it shows a bare number.
+ * - `badge` — a pill on a line of its own under the heading. Default: a
+ *   column keyed `status` or `state`. (A status whose labels are all short
+ *   may go to the `aside` instead.)
+ * - `field` — a label-and-value line. Default for the rest, except
+ *   `tertiary` columns.
+ * - `actions` — the foot of the card. Default: an `alwaysVisible` column
+ *   with no header (the row's actions).
+ * - `hidden` — left off the card.
+ *
+ * Marking any column `title` (or `aside`) replaces that default rather than
+ * adding to it. A bare count or quantity belongs in a `field`, where its
+ * label says what it counts.
+ */
+export type CardSlot =
+    | 'title'
+    | 'aside'
+    | 'badge'
+    | 'field'
+    | 'actions'
+    | 'hidden';
+
 export type Column<T> = {
     /** Stable key, also used as the sort parameter sent to the server. */
     key: string;
@@ -45,6 +77,8 @@ export type Column<T> = {
     /** Excluded from the column menu — for a row's actions cell. */
     alwaysVisible?: boolean;
     width?: string;
+    /** Its place on the phone card; see {@link CardSlot}. */
+    card?: CardSlot;
 };
 
 /**

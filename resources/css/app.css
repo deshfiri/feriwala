@@ -661,3 +661,586 @@ html:not(.dark) {
     --width: 380px;
     font-family: inherit !important;
 }
+
+/*
+ * ==========================================================================
+ * Mobile & tablet: shell and base
+ * ==========================================================================
+ *
+ * The phone and tablet redesign (2026-12-15). The breakpoints are Tailwind's
+ * own: below `sm` (40rem, 640px) is a phone; below `lg` (64rem, 1024px) the
+ * navigation is a slide-out menu instead of the rail (`hooks/use-mobile.tsx`);
+ * from `lg` up, the desktop as it was. Nothing here changes a computer's
+ * screen: every rule sits behind a query below `lg`, shapes the slide-out
+ * menu (which a computer never shows), or reads the device's safe area,
+ * which is zero on a computer.
+ */
+
+/*
+ * The device's safe area — the notch, the status bar of Banij added to a home
+ * screen, the home indicator — as plain properties, so anything can keep
+ * clear of it: `pt-(--safe-top)`, `pb-(--safe-bottom)`, or inside a calc().
+ * They are only ever non-zero because `app.blade.php` asks for
+ * `viewport-fit=cover`.
+ */
+:root {
+    --safe-top: env(safe-area-inset-top, 0px);
+    --safe-right: env(safe-area-inset-right, 0px);
+    --safe-bottom: env(safe-area-inset-bottom, 0px);
+    --safe-left: env(safe-area-inset-left, 0px);
+}
+
+/*
+ * A row that scrolls sideways without drawing a scrollbar: tabs, filter
+ * chips, a phone's row of page actions. The content itself shows that there
+ * is more; a scrollbar under a row of chips only looks broken.
+ */
+@utility scrollbar-none {
+    scrollbar-width: none;
+
+    &::-webkit-scrollbar {
+        display: none;
+    }
+}
+
+@layer base {
+    html {
+        /* No font inflation of the browser's choosing when a phone turns sideways. */
+        text-size-adjust: 100%;
+        /*
+         * A jump to an anchor — the skip link, a field with an error — lands
+         * below the sticky top bar rather than under it.
+         */
+        scroll-padding-top: calc(var(--header-height) + var(--safe-top) + 1rem);
+    }
+
+    /*
+     * In landscape a phone's notch is at the side: the page keeps clear of it
+     * and the canvas fills the gap.
+     */
+    body {
+        padding-right: var(--safe-right);
+        padding-left: var(--safe-left);
+    }
+
+    /*
+     * A tap is a tap: no double-tap zoom on a control, so quick taps on a
+     * stepper do not zoom the page (pinch zoom still works). Tailwind's
+     * preflight already removes the grey tap flash; a control shows its own
+     * pressed state. In the base layer, so a control that needs its own
+     * gesture handling (a drag handle's `touch-none`) keeps it.
+     */
+    a,
+    button,
+    input,
+    label,
+    select,
+    summary,
+    textarea,
+    [role='button'],
+    [role='checkbox'],
+    [role='menuitem'],
+    [role='option'],
+    [role='radio'],
+    [role='switch'],
+    [role='tab'] {
+        touch-action: manipulation;
+    }
+}
+
+/*
+ * The 1024px shell switch. Below `lg` React draws no rail at all — the menu
+ * is a sheet — but a page rendered on the server, which assumes a computer,
+ * would show the rail until the browser took over. Only the rail carries
+ * `data-variant`; the slide-out menu does not.
+ */
+@media (width < 64rem) {
+    [data-slot='sidebar'][data-variant] {
+        display: none;
+    }
+
+    /*
+     * The menu button shows the three-line menu mark every phone app uses, in
+     * place of `ui/sidebar`'s rail-panel icon: the same Lucide glyph, drawn as
+     * a mask so it takes the button's colour and stroke.
+     */
+    [data-sidebar='trigger'] > svg {
+        display: none;
+    }
+
+    [data-sidebar='trigger']::before {
+        --menu-glyph: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round'%3E%3Cpath d='M4 6h16M4 12h16M4 18h16'/%3E%3C/svg%3E");
+
+        width: 1rem;
+        height: 1rem;
+        background-color: currentColor;
+        content: '';
+        -webkit-mask: var(--menu-glyph) center / contain no-repeat;
+        mask: var(--menu-glyph) center / contain no-repeat;
+    }
+}
+
+/*
+ * The slide-out menu. `ui/sidebar` draws it as a `Sheet` stamped
+ * `data-slot="sidebar"` and `data-mobile="true"`, and it is shaped here: at
+ * most 85% of the screen and never wider than 20rem, so a strip of the page
+ * stays in view to tap away to; the large-surface corner on its open edge;
+ * clear of the notch, the status bar and the home indicator; and quicker than
+ * the sheet's default half-second, the way a native menu slides.
+ */
+[data-slot='sidebar'][data-mobile='true'] {
+    width: min(85%, 20rem);
+    max-width: none;
+    overflow: hidden;
+    border-radius: 0 var(--radius-2xl) var(--radius-2xl) 0;
+    padding-top: var(--safe-top);
+    padding-bottom: var(--safe-bottom);
+    padding-left: var(--safe-left);
+    --tw-animation-duration: 0.3s;
+    --tw-ease: cubic-bezier(0.32, 0.72, 0, 1);
+}
+
+[data-slot='sidebar'][data-mobile='true'][data-state='closed'] {
+    --tw-animation-duration: 0.2s;
+    --tw-ease: cubic-bezier(0.4, 0, 1, 1);
+}
+
+/* Its list scrolls on its own, without dragging the page behind it along. */
+[data-slot='sidebar'][data-mobile='true'] [data-sidebar='content'] {
+    overscroll-behavior: contain;
+}
+
+/*
+ * Its close button, which `ui/sidebar` hides, is the way out besides tapping
+ * the page: a header-sized control at the end of the menu's logo row.
+ */
+[data-slot='sidebar'][data-mobile='true'] > button:last-child {
+    top: calc(var(--safe-top) + (var(--header-height) - 2.25rem) / 2);
+    right: 0.75rem;
+    display: inline-flex;
+    width: 2.25rem;
+    height: 2.25rem;
+    align-items: center;
+    justify-content: center;
+    border-radius: var(--radius-lg);
+    color: var(--muted-foreground);
+    opacity: 1;
+}
+
+[data-slot='sidebar'][data-mobile='true'] > button:last-child:hover {
+    background-color: var(--muted);
+    color: var(--foreground);
+}
+
+/*
+ * On a phone, a dialog stamped `data-sheet="top"` (Search pages) is a sheet
+ * from the top edge, the full width of the screen: its field stays above the
+ * keyboard and its results run down under it, rather than a box floating in
+ * the middle. The phone bottom-sheet skin for every other dialog leaves these
+ * alone.
+ */
+@media (width < 40rem) {
+    [data-slot='dialog-content'][data-sheet='top'] {
+        inset: 0 0 auto;
+        width: 100%;
+        max-width: none;
+        max-height: 85dvh;
+        translate: none;
+        border-width: 0 0 1px;
+        border-radius: 0 0 var(--radius-2xl) var(--radius-2xl);
+        padding-top: var(--safe-top);
+        --tw-enter-scale: 1;
+        --tw-exit-scale: 1;
+        --tw-enter-translate-y: -100%;
+        --tw-exit-translate-y: -100%;
+    }
+
+    /*
+     * A page's header actions (`PageHeader`) on a phone: one row under the
+     * title. Buttons share it evenly — a single action is the full width —
+     * and when more are given than fit, the row scrolls sideways instead of
+     * breaking into a ragged stack. Nothing in it is squeezed below its own
+     * width; a status pill keeps its size and an icon button stays square.
+     */
+    [data-slot='page-header-actions'] > * {
+        flex-shrink: 0;
+    }
+
+    /*
+     * An icon button (`size="icon"` and kin) is the one kind that stays
+     * square. A button that opens a menu or a dialog carries its trigger's
+     * slot (`dropdown-menu-trigger`…) in place of `button`, and shares the
+     * row the same way.
+     */
+    [data-slot='page-header-actions']
+        > :is([data-slot='button'], [data-slot$='-trigger'], div, form):not(
+            .size-7,
+            .size-8,
+            .size-9,
+            .size-10
+        ),
+    [data-slot='page-header-actions']
+        > div
+        > :is([data-slot='button'], [data-slot$='-trigger']):not(
+            .size-7,
+            .size-8,
+            .size-9,
+            .size-10
+        ) {
+        min-width: max-content;
+        flex: 1 0 0%;
+    }
+
+    [data-slot='page-header-actions']
+        > form
+        > :is([data-slot='button'], [data-slot$='-trigger']):not(
+            .size-7,
+            .size-8,
+            .size-9,
+            .size-10
+        ) {
+        width: 100%;
+    }
+
+    /*
+     * Inside `PageContainer`'s 16px gutter, a row that scrolls runs on to the
+     * screen's edge, so a button half out of view reads as "there is more"
+     * rather than as something cut off.
+     */
+    [data-slot='page-container'] [data-slot='page-header-actions'] {
+        margin-inline: -1rem;
+        padding-inline: 1rem;
+    }
+}
+
+/*
+ * ==========================================================================
+ * Mobile & tablet: overlays and form controls
+ * ==========================================================================
+ *
+ * Dialogs, sheets and menus, and the controls a form is made of, on a phone
+ * and a tablet (mobile redesign, 2026-12-15). As in the block above, nothing
+ * here changes a computer's screen: every rule sits behind a width query
+ * below `sm`/`md`/`lg`, a touch-screen query (`pointer: coarse`), or reads
+ * the safe area, which is zero on a computer.
+ *
+ * What a screen may still set for itself is written as a default, in the
+ * `components` layer, so its own utilities win (a sheet's `max-h-[85dvh]`, a
+ * button's `w-auto`). Only what has to correct the vendored primitives' own
+ * classes, or must hold whatever a screen asked for (16px text in a field),
+ * is left outside the layers.
+ */
+
+/*
+ * A dialog on a phone is a sheet from the bottom edge, the way a phone's own
+ * apps ask: the full width, attached to the bottom with the large-surface
+ * corner on its top edge, never taller than nine tenths of the screen and
+ * scrolling inside itself, sliding up rather than zooming in. The home
+ * indicator keeps its own strip, drawn as a border in the sheet's colour, so
+ * the padding a screen gave its dialog stays exactly as it was. Its buttons
+ * already stack the full width (`DialogFooter`). A dialog stamped
+ * `data-sheet` (Search) has its own shape, set in the block above, and is
+ * left alone. From `sm`, centred as before.
+ */
+@media (width < 40rem) {
+    [data-slot='dialog-content']:not([data-sheet]) {
+        inset: auto 0 0;
+        width: 100%;
+        max-width: none;
+        max-height: 90vh;
+        max-height: 90dvh;
+        translate: none;
+        border-width: 1px 0 var(--safe-bottom);
+        border-bottom-color: transparent;
+        border-radius: var(--radius-2xl) var(--radius-2xl) 0 0;
+        --tw-enter-opacity: 1;
+        --tw-exit-opacity: 1;
+        --tw-enter-scale: 1;
+        --tw-exit-scale: 1;
+        --tw-enter-translate-y: 100%;
+        --tw-exit-translate-y: 100%;
+        --tw-animation-duration: 0.3s;
+        --tw-ease: cubic-bezier(0.32, 0.72, 0, 1);
+    }
+
+    [data-slot='dialog-content']:not([data-sheet])[data-state='closed'] {
+        --tw-animation-duration: 0.2s;
+        --tw-ease: cubic-bezier(0.4, 0, 1, 1);
+    }
+}
+
+/*
+ * A dropdown list (`ui/select`) on a phone opens as a sheet from the bottom
+ * edge, the way a phone's own pickers do. The vendored list never turns
+ * upwards (`avoidCollisions={false}`), so near the foot of the screen — low
+ * on a form, in a filter sheet — it was squeezed to a sliver below its field.
+ * The page behind dims as it does for a dialog, and each option is 44px. Its
+ * position is written inline by Radix, hence the `!important` on the wrapper.
+ */
+@media (width < 40rem) {
+    [data-radix-popper-content-wrapper]:has(> [data-slot='select-content']) {
+        inset: auto 0 0 !important;
+        min-width: 0 !important;
+        transform: none !important;
+    }
+
+    [data-slot='select-content'] {
+        width: 100%;
+        max-width: none;
+        max-height: min(24rem, 60vh);
+        max-height: min(24rem, 60dvh);
+        translate: none;
+        border-width: 1px 0 var(--safe-bottom);
+        border-bottom-color: transparent;
+        border-radius: var(--radius-2xl) var(--radius-2xl) 0 0;
+        box-shadow: 0 0 0 100vmax var(--overlay);
+        --tw-enter-opacity: 1;
+        --tw-enter-scale: 1;
+        --tw-enter-translate-x: 0;
+        --tw-enter-translate-y: 100%;
+        --tw-animation-duration: 0.3s;
+        --tw-ease: cubic-bezier(0.32, 0.72, 0, 1);
+    }
+
+    /* Options line up with the page's 16px gutter, the tick at the far end. */
+    [data-slot='select-content'] [data-slot='select-item'] {
+        min-height: 2.75rem;
+        padding-inline: 0.75rem 2.5rem;
+    }
+
+    [data-slot='select-content'] [data-slot='select-item-indicator'] {
+        right: 0.75rem;
+    }
+}
+
+/*
+ * The cross that closes a dialog or a sheet is a 16px glyph, and that was its
+ * whole target. On a touch screen it gets a 40px one round the same glyph,
+ * which stays exactly where it was. The sheet hands it the focus as it opens;
+ * after a tap that draws no ring (`ui` rings any focus), after a key it does.
+ */
+@media (pointer: coarse) {
+    :is([data-slot='dialog-content'], [data-slot='sheet-content']):not(
+            [data-sheet]
+        )
+        > button:last-child {
+        top: 0.25rem;
+        right: 0.25rem;
+        padding: 0.75rem;
+        border-radius: var(--radius-lg);
+    }
+
+    :is([data-slot='dialog-content'], [data-slot='sheet-content']):not(
+            [data-sheet]
+        )
+        > button:last-child:focus:not(:focus-visible) {
+        box-shadow: none;
+    }
+}
+
+/*
+ * Every field's text is 16px below `md`. A phone zooms the whole page into a
+ * field whose text is smaller the moment it is tapped, and leaves it zoomed
+ * when the keyboard closes; screens that asked for `text-sm` on a field (the
+ * table search, the native selects, the textareas) asked for it on a
+ * computer. Line heights are ratios, so they grow with the text. From `md`,
+ * the size each screen chose.
+ */
+@media (width < 48rem) {
+    input:not(
+        [type='button'],
+        [type='checkbox'],
+        [type='color'],
+        [type='file'],
+        [type='hidden'],
+        [type='image'],
+        [type='radio'],
+        [type='range'],
+        [type='reset'],
+        [type='submit']
+    ),
+    select,
+    textarea,
+    [contenteditable='true'],
+    [contenteditable=''],
+    [data-slot='select-trigger'] {
+        font-size: 1rem;
+    }
+}
+
+/*
+ * A label that wraps on a phone, a long Bangla one most of all, keeps its
+ * lines apart instead of setting them solid (`ui/label` is `leading-none`).
+ */
+@media (width < 40rem) {
+    [data-slot='label'] {
+        line-height: 1.375;
+    }
+}
+
+/*
+ * A sheet from the bottom edge (a table's filters on a phone) is the same
+ * raised surface as a dialog, which is a bottom sheet there too, rather than
+ * the page canvas `ui/sheet` paints: in dark mode the canvas is the darkest
+ * step, and a sheet on it reads as a hole in the page, not a layer over it.
+ */
+[data-slot='sheet-content'].bottom-0 {
+    background-color: var(--popover);
+}
+
+@layer components {
+    /*
+     * Sheets (`ui/sheet`; the slide-out menu is `data-slot="sidebar"` and
+     * shaped in the block above). One from the bottom or the top edge takes
+     * the large-surface corner on its open edge and scrolls inside itself;
+     * every sheet keeps clear of the notch and the home indicator with a
+     * strip in its own colour, as the dialog does. On a phone a side sheet
+     * leaves a strip of the page in view to tap away to, like the menu.
+     */
+    [data-slot='sheet-content']:is(.top-0, .bottom-0) {
+        max-height: 90vh;
+        max-height: 90dvh;
+        overflow-y: auto;
+        overscroll-behavior: contain;
+    }
+
+    [data-slot='sheet-content'].bottom-0 {
+        border-bottom: var(--safe-bottom) solid transparent;
+        border-radius: var(--radius-2xl) var(--radius-2xl) 0 0;
+    }
+
+    [data-slot='sheet-content'].top-0 {
+        border-top: var(--safe-top) solid transparent;
+        border-radius: 0 0 var(--radius-2xl) var(--radius-2xl);
+    }
+
+    [data-slot='sheet-content']:is(.left-0, .right-0) {
+        border-top: var(--safe-top) solid transparent;
+        border-bottom: var(--safe-bottom) solid transparent;
+    }
+
+    @media (width < 40rem) {
+        [data-slot='sheet-content']:is(.left-0, .right-0) {
+            max-width: 85%;
+        }
+    }
+
+    /*
+     * Menus and dropdowns never run past the screen's edge, and on a touch
+     * screen every row of a menu or a list of options is 40px tall, a
+     * thumb's width, instead of the 32px a mouse is happy with.
+     */
+    @media (width < 64rem) {
+        :is(
+            [data-slot='dropdown-menu-content'],
+            [data-slot='dropdown-menu-sub-content'],
+            [data-slot='select-content']
+        ) {
+            max-width: calc(100vw - 1rem);
+        }
+    }
+
+    @media (pointer: coarse) {
+        :is(
+            [data-slot='dropdown-menu-item'],
+            [data-slot='dropdown-menu-checkbox-item'],
+            [data-slot='dropdown-menu-radio-item'],
+            [data-slot='dropdown-menu-sub-trigger'],
+            [data-slot='select-item']
+        ) {
+            min-height: 2.5rem;
+        }
+    }
+
+    /*
+     * A date or time field never runs wider than its column, nor holds a
+     * row open wider than the screen: a phone's own date field asks for more
+     * room than a computer's, and would otherwise take it.
+     */
+    @media (width < 48rem) {
+        input:is(
+            [type='date'],
+            [type='datetime-local'],
+            [type='month'],
+            [type='time'],
+            [type='week']
+        ) {
+            min-width: 0;
+            max-width: 100%;
+        }
+    }
+
+    /*
+     * Touch size on a phone: a field, a dropdown and a button of the
+     * ordinary size are 40px tall, an icon button 40px square, so they still
+     * line up with one another in a row (a coupon code and its Apply, a
+     * barcode and its download). A button that opens a menu or a dialog
+     * carries its trigger's slot (`dropdown-menu-trigger`…) in place of
+     * `button`, and is sized the same. The small size (`h-8`, `size="sm"`,
+     * `size-8`) stays the 36px the table toolbars and filter rows are built
+     * on, and the top bar and the slide-out menu keep their own 36px
+     * controls. A minimum height, so a control a screen made taller keeps
+     * its height. A plain `<select>` or `<input>` a screen sized like `Input`
+     * (`h-9`) stands beside the shared ones at their height.
+     */
+    @media (width < 40rem) {
+        [data-slot='input']:not(.h-6, .h-7, .h-8),
+        [data-slot='native-select']:not(.h-8),
+        :is(input, select):is(.h-9, .h-10):not(
+                [data-slot],
+                [type='checkbox'],
+                [type='radio']
+            ),
+        [data-slot='select-trigger'][data-size='default'],
+        :is([data-slot='button'], [data-slot$='-trigger']):is(
+                .h-9,
+                .h-10,
+                .h-11,
+                .h-12
+            ):not(
+                header *,
+                [data-slot='sidebar'] *,
+                [data-slot='select-trigger']
+            ) {
+            min-height: 2.5rem;
+        }
+
+        :is([data-slot='button'], [data-slot$='-trigger']):is(
+                .size-9,
+                .size-10
+            ):not(header *, [data-slot='sidebar'] *) {
+            min-width: 2.5rem;
+            min-height: 2.5rem;
+        }
+
+        /*
+         * The small size, 36px like every small button: the skin above only
+         * reaches `data-slot="button"`, so a small button that opens a sheet
+         * or a menu (the table's Filter) was left at 32px.
+         */
+        [data-slot$='-trigger']:is(.h-7, .h-8):not(
+                header *,
+                [data-slot='sidebar'] *,
+                [data-slot='select-trigger']
+            ) {
+            min-height: 2.25rem;
+        }
+
+        /* A dialog's buttons, stacked the full width of the sheet: 44px. */
+        [data-slot='dialog-footer'] > :is(button, [data-slot='button']) {
+            min-height: 2.75rem;
+        }
+
+        /*
+         * A form's own Save (`SubmitButton`) at the end of a stacked form
+         * spans the width, the way a phone's form ends; so does one standing
+         * alone in a right-aligned row. Beside a field or among other
+         * buttons it keeps its size; `w-auto` on it keeps its size anywhere.
+         */
+        :not(.flex, .inline-flex, .grid, .inline-grid)
+            > [data-slot='button'][data-submit],
+        :is(.flex, .grid) > [data-slot='button'][data-submit]:only-child {
+            width: 100%;
+        }
+    }
+}

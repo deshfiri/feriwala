@@ -34,13 +34,12 @@ export default function PartnerHeaderTools() {
     }
 
     return (
-        <div className="flex items-center gap-0.5">
-            {/* On a phone the wallet is a tap away under Finance; the bar keeps to one row. */}
-            {account.status === 'active' && (
-                <div className="hidden sm:block">
-                    <WalletEye />
-                </div>
-            )}
+        /*
+         * Both on a phone as well (mobile redesign, 2026-12-15): the bar's
+         * controls sit edge to edge there, so the row still fits at 360px.
+         */
+        <div className="flex items-center sm:gap-0.5">
+            {account.status === 'active' && <WalletEye />}
             {account.allowsWholesale && <CartShortcut />}
         </div>
     );
@@ -184,7 +183,13 @@ function WalletEye() {
     const label = open ? t('header.wallet.hide') : t('header.wallet.show');
 
     return (
-        <div className="relative">
+        /*
+         * The balance opens under the eye from `sm`. On a phone the eye sits
+         * mid-bar, too far from the edge for a panel hung from it to fit, so
+         * the panel hangs from the bar itself instead (the sticky header is
+         * the nearest box it is placed against), 8px in from the screen's edge.
+         */
+        <div className="sm:relative">
             <Tooltip>
                 <TooltipTrigger asChild>
                     {/* A labelled chip, so what the eye is for is plain (2026-12-15). */}
@@ -235,7 +240,7 @@ function WalletEye() {
                     onMouseLeave={startTimer}
                     onFocus={clearTimer}
                     onBlur={startTimer}
-                    className="bg-popover text-popover-foreground absolute top-full right-0 z-50 mt-2 w-56 rounded-xl border p-3 shadow-md"
+                    className="bg-popover text-popover-foreground absolute top-full right-2 z-50 mt-2 w-56 max-w-[calc(100vw-1rem)] rounded-xl border p-3 shadow-md sm:right-0"
                     data-test="header-wallet-panel"
                 >
                     <p className="text-muted-foreground text-xs">

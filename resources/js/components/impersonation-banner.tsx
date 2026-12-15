@@ -23,23 +23,34 @@ export default function ImpersonationBanner() {
     }
 
     return (
+        /*
+         * One row from `sm`. On a phone the words get the width to wrap in and
+         * the way back is a full-width button under them, an easy target,
+         * rather than a small one squeezed in beside a wrapped sentence.
+         */
         <div
             role="status"
-            className="border-warning/40 bg-warning-subtle text-warning flex flex-wrap items-center gap-3 border-b px-4 py-2 text-sm"
+            className="border-warning/40 bg-warning-subtle text-warning flex flex-col gap-2.5 border-b px-4 py-3 text-sm sm:flex-row sm:items-center sm:gap-3 sm:py-2"
         >
-            <UserCheck aria-hidden="true" className="size-4 shrink-0" />
-            <p className="min-w-0 flex-1 font-medium">
-                {t('account.dashboard_access.banner', {
-                    name: impersonation.name,
-                })}
-            </p>
-            <Form {...stop.form()}>
+            <div className="flex min-w-0 flex-1 items-start gap-3 sm:items-center">
+                <UserCheck
+                    aria-hidden="true"
+                    className="mt-0.5 size-4 shrink-0 sm:mt-0"
+                />
+                <p className="min-w-0 flex-1 font-medium break-words">
+                    {t('account.dashboard_access.banner', {
+                        name: impersonation.name,
+                    })}
+                </p>
+            </div>
+            <Form {...stop.form()} className="shrink-0">
                 {({ processing }) => (
                     <Button
                         type="submit"
                         size="sm"
                         variant="outline"
                         disabled={processing}
+                        className="w-full sm:w-auto"
                     >
                         {t('account.dashboard_access.return')}
                     </Button>

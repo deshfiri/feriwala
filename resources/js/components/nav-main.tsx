@@ -45,6 +45,13 @@ const badgeToneClasses: Record<NavBadgeTone, string> = {
 };
 
 /**
+ * In the slide-out menu below `lg` (`ui/sidebar` stamps it `data-mobile`),
+ * every row is 44px tall, a thumb's width, rather than the rail's 36 (mobile
+ * redesign, 2026-12-15).
+ */
+const thumbRow = 'in-data-[mobile=true]:h-11';
+
+/**
  * One row of the rail. Icons sit a step quieter than their labels, so the eye
  * reads the words down the column and the icons only take over once the rail is
  * collapsed to them.
@@ -52,6 +59,7 @@ const badgeToneClasses: Record<NavBadgeTone, string> = {
 const itemClasses = cn(
     'text-sidebar-foreground h-9 gap-2.5 rounded-lg px-2.5 font-medium transition-colors',
     '[&>svg]:text-muted-foreground hover:[&>svg]:text-sidebar-accent-foreground',
+    thumbRow,
 );
 
 /**
@@ -69,8 +77,8 @@ const activeItemClasses = cn(
 );
 
 /**
- * On a phone the sidebar is a sheet over the page. Choosing a page closes it,
- * so the page the person asked for is what they see next.
+ * Below `lg` the sidebar is a menu sliding out over the page. Choosing a page
+ * closes it at once, so the page the person asked for is what they see next.
  */
 function useCloseOnPick(): () => void {
     const { isMobile, setOpenMobile } = useSidebar();
@@ -230,8 +238,10 @@ function holdsPage(item: NavItem, isCurrentUrl: IsCurrentUrlFn): boolean {
  * and the main menu holding it stays filled too, so the rail always says both
  * which menu you are in and which page of it.
  */
-const subButtonClasses =
-    'text-sidebar-foreground h-8 rounded-md px-2.5 [&>svg]:text-muted-foreground hover:[&>svg]:text-sidebar-accent-foreground data-[active=true]:bg-nav-active data-[active=true]:text-nav-active-foreground data-[active=true]:font-semibold data-[active=true]:[&>svg]:text-nav-active-foreground data-[active=true]:hover:bg-nav-active data-[active=true]:hover:text-nav-active-foreground';
+const subButtonClasses = cn(
+    'text-sidebar-foreground [&>svg]:text-muted-foreground hover:[&>svg]:text-sidebar-accent-foreground data-[active=true]:bg-nav-active data-[active=true]:text-nav-active-foreground data-[active=true]:[&>svg]:text-nav-active-foreground data-[active=true]:hover:bg-nav-active data-[active=true]:hover:text-nav-active-foreground h-8 rounded-md px-2.5 data-[active=true]:font-semibold',
+    thumbRow,
+);
 
 /** A section that holds the page open now: a quieter cue than the page itself. */
 const holdingClasses =
@@ -295,6 +305,7 @@ function NavSubBranch({
                         asChild
                         className={cn(
                             'text-sidebar-foreground [&>svg]:text-muted-foreground hover:[&>svg]:text-sidebar-accent-foreground h-8 cursor-pointer rounded-md px-2.5',
+                            thumbRow,
                             holding && holdingClasses,
                         )}
                     >

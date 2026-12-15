@@ -1,5 +1,5 @@
 import { AlertCircle, type LucideIcon } from 'lucide-react';
-import { useRef, type ReactNode } from 'react';
+import { useEffect, useRef, type ReactNode, type RefObject } from 'react';
 import { cn } from '@/lib/utils';
 
 export type SectionTabItem = {
@@ -20,6 +20,10 @@ export type SectionTabItem = {
  * by hand instead.
  *
  * Pair with {@see SectionTabPanel} for the matching `tabpanel` role.
+ *
+ * On a phone the strip is one row that scrolls sideways to the screen's edges,
+ * snapping to a tab, with no scrollbar under it; the chosen tab is kept in
+ * view (mobile redesign, 2026-12-15).
  */
 export default function SectionTabs({
     items,
@@ -33,6 +37,8 @@ export default function SectionTabs({
     className?: string;
 }) {
     const listRef = useRef<HTMLDivElement>(null);
+
+    useKeepInView(listRef, `[data-tab-key="${active}"]`);
 
     const focusTab = (key: string) => {
         requestAnimationFrame(() => {
@@ -57,7 +63,7 @@ export default function SectionTabs({
             role="tablist"
             aria-orientation="horizontal"
             className={cn(
-                '-mx-4 flex gap-1 overflow-x-auto border-b px-4 sm:mx-0 sm:px-0',
+                '-mx-4 flex snap-x scroll-px-4 gap-1 overflow-x-auto border-b px-4 max-lg:scrollbar-none sm:mx-0 sm:scroll-px-0 sm:px-0',
                 className,
             )}
         >
@@ -94,7 +100,7 @@ export default function SectionTabs({
                             }
                         }}
                         className={cn(
-                            'relative flex shrink-0 items-center gap-1.5 border-b-2 px-3 py-2.5 text-sm font-medium whitespace-nowrap transition-colors focus-visible:outline-none',
+                            'relative flex shrink-0 snap-start items-center gap-1.5 border-b-2 px-3 py-2.5 text-sm font-medium whitespace-nowrap transition-colors focus-visible:outline-none',
                             isActive
                                 ? 'border-brand text-foreground'
                                 : 'text-muted-foreground hover:text-foreground border-transparent',
@@ -149,9 +155,105 @@ export function SectionTabPanel({
             id={`panel-${tab}`}
             aria-labelledby={`tab-${tab}`}
             hidden={!isActive}
-            className={cn('space-y-6', className)}
+            className={cn('space-y-6 max-sm:space-y-4', className)}
         >
             {children}
         </div>
     );
+}
+
+/**
+ * Keeps the chosen item of a row that scrolls sideways in view.
+ *
+ * On a phone a tab strip or a row of chips is wider than the screen, and the
+ * chosen one — a tab opened from a link, a default at the far end of the row —
+ * can start past the edge, where nothing shows that it is chosen. The row, and
+ * only the row (never the page), scrolls just far enough to bring it in: at
+ * once when the screen opens, smoothly when the choice changes. A row that
+ * already shows it does not move.
+ *
+ * The row snaps to the start of an item, so it comes to rest on one: the
+ * first whose start shows the chosen item whole, or the row's own end. It
+ * looks again once the web fonts have arrived, since they change how wide
+ * every item is.
+ *
+ * `selector` finds the chosen item inside the row; it changes with the choice.
+ */
+export function useKeepInView(
+    rowRef: RefObject<HTMLElement | null>,
+    selector: string,
+) {
+    const settled = useRef(false);
+
+    useEffect(() => {
+        let current = true;
+
+        const reveal = (smoothly: boolean) => {
+            const row = rowRef.current;
+            const item = row?.querySelector<HTMLElement>(selector);
+
+            if (!current || !row || !item) {
+                return;
+            }
+
+            // Clear of the row's own padding, so the item does not end up
+            // hard against the edge of the screen.
+            const inset =
+                Number.parseFloat(getComputedStyle(row).paddingLeft) || 0;
+            const rowLeft = row.getBoundingClientRect().left;
+            // The scroll position that would put an element first in view.
+            const restingOn = (element: Element) =>
+                element.getBoundingClientRect().left -
+                rowLeft +
+                row.scrollLeft -
+                inset;
+
+            const end = row.scrollWidth - row.clientWidth;
+            const band = row.clientWidth - 2 * inset;
+            const itemStart = restingOn(item);
+            const itemEnd = itemStart + item.getBoundingClientRect().width;
+            let target = row.scrollLeft;
+
+            if (itemStart < row.scrollLeft - 0.5) {
+                target = itemStart;
+            } else if (itemEnd > row.scrollLeft + band + 0.5) {
+                const least = itemEnd - band;
+
+                target =
+                    Array.from(item.parentElement?.children ?? [])
+                        .map(restingOn)
+                        .find((position) => position >= least - 0.5) ?? end;
+            }
+
+            target = Math.max(0, Math.min(target, end));
+
+            if (Math.abs(target - row.scrollLeft) > 0.5) {
+                row.scrollTo({
+                    left: target,
+                    behavior: smoothly ? 'smooth' : 'auto',
+                });
+            }
+        };
+
+        const opening = !settled.current;
+        const reducedMotion =
+            typeof window.matchMedia === 'function' &&
+            window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+        reveal(!opening && !reducedMotion);
+        settled.current = true;
+
+        // Not every engine has `document.fonts` (jsdom has none).
+        if (
+            opening &&
+            'fonts' in document &&
+            document.fonts.status !== 'loaded'
+        ) {
+            void document.fonts.ready.then(() => reveal(false));
+        }
+
+        return () => {
+            current = false;
+        };
+    }, [rowRef, selector]);
 }

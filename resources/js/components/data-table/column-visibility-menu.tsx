@@ -9,6 +9,7 @@ import {
     DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
 import { useTranslation } from '@/hooks/use-translation';
+import { cn } from '@/lib/utils';
 import type { Column } from '@/types';
 
 /**
@@ -25,10 +26,13 @@ export default function ColumnVisibilityMenu<T>({
     columns,
     hidden,
     onToggle,
+    className,
 }: {
     columns: Column<T>[];
     hidden: Set<string>;
     onToggle: (key: string) => void;
+    /** On the trigger button. */
+    className?: string;
 }) {
     const { t } = useTranslation();
     const toggleable = columns.filter((column) => !column.alwaysVisible);
@@ -43,7 +47,7 @@ export default function ColumnVisibilityMenu<T>({
                 <Button
                     variant="outline"
                     size="sm"
-                    className="h-8 gap-1.5"
+                    className={cn('h-8 gap-1.5', className)}
                     // The visible label is hidden on a phone, where this is an
                     // icon alone and would otherwise have no name at all.
                     aria-label={t('common.table.columns')}
@@ -55,7 +59,11 @@ export default function ColumnVisibilityMenu<T>({
                 </Button>
             </DropdownMenuTrigger>
 
-            <DropdownMenuContent align="end" className="w-48">
+            <DropdownMenuContent
+                align="end"
+                collisionPadding={8}
+                className="w-48"
+            >
                 <DropdownMenuLabel>
                     {t('common.table.columns')}
                 </DropdownMenuLabel>
