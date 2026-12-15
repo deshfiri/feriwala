@@ -169,12 +169,12 @@ class ProductMediaStore
             self::EXTENSIONS[$mime],
         );
 
-        $this->storage->diskFor(StorageVisibility::Public)->put($path, (string) file_get_contents($file->getRealPath()));
+        $disk = $this->storage->keep($file, $path, 'public');
 
         return [
             'type' => $type,
             'path' => $path,
-            'disk' => $this->storage->diskNameFor(StorageVisibility::Public),
+            'disk' => $disk,
             'mime_type' => $mime,
             'size_bytes' => $size,
             'width' => $width,

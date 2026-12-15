@@ -11,6 +11,7 @@ import SettingsLayout from '@/layouts/settings/layout';
 import SupplierLayout from '@/layouts/supplier-layout';
 import { authHeading } from '@/lib/auth-heading';
 import type { AuthPageProps } from '@/lib/auth-heading';
+import { forgetSentFiles, sendFilesStraight } from '@/lib/direct-upload';
 import { compressFormData } from '@/lib/image-compression';
 import { syncDocumentLocale } from '@/lib/sync-document-locale';
 
@@ -21,13 +22,44 @@ router.on('success', (event) => syncDocumentLocale(event.detail.page.props));
 // Every refused form, even when it is refused in the same words as before.
 router.on('error', (event) => repeatErrorToasts(event.detail.errors));
 
-// Every photo any form uploads goes up under 2 MB (D66): one place, so no
-// upload screen, today's or a future one, has to remember to do it.
-http.onRequest(async (config) =>
-    config.data instanceof FormData
-        ? { ...config, data: await compressFormData(config.data) }
-        : config,
-);
+// A form was taken, so the files it sent to R2 are finished with; or R2 no
+// longer had one of them, so the next try sends them again.
+router.on('success', () => forgetSentFiles());
+router.on('error', (event) => {
+    if ('uploads' in event.detail.errors) {
+        forgetSentFiles();
+    }
+});
+
+// Every photo any form uploads goes up under 2 MB (D66), and every file straight
+// to Cloudflare R2 (D71): one place, so no upload screen, today's or a future
+// one, has to remember to do it.
+http.onRequest(async (config) => {
+    if (!(config.data instanceof FormData)) {
+        return config;
+    }
+
+    const form = await compressFormData(config.data);
+
+    return {
+        ...config,
+        data: await sendFilesStraight(
+            form,
+            { url: config.url, method: config.method },
+            {
+                onProgress: (loaded, total) =>
+                    config.onUploadProgress?.({
+                        loaded,
+                        total,
+                        progress: loaded / total,
+                        percentage: Math.round((loaded / total) * 100),
+                    }),
+                signal: config.signal,
+                reuse: true,
+            },
+        ),
+    };
+});
 
 /**
  * Screens that draw their own full-screen, two-panel shell. Every other page

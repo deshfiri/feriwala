@@ -2,6 +2,7 @@
 
 use App\Domain\Catalog\Policies\CatalogPolicy;
 use App\Domain\Inventory\Policies\InventoryPolicy;
+use App\Domain\Storage\Exceptions\FileStorageNotReady;
 use App\Http\Middleware\ApplyConfiguredSessionLifetime;
 use App\Http\Middleware\CompressUploadedImages;
 use App\Http\Middleware\DefaultReasonUnlessSecurity;
@@ -21,6 +22,7 @@ use App\Http\Middleware\Mobile\RequireMobilePassword;
 use App\Http\Middleware\Mobile\RequireMobileTwoFactor;
 use App\Http\Middleware\Mobile\SetMobileLocale;
 use App\Http\Middleware\PreventSearchIndexing;
+use App\Http\Middleware\ReceiveDirectUploads;
 use App\Http\Middleware\RememberSignInPortal;
 use App\Http\Middleware\RequireTwoFactorForSensitiveRoles;
 use App\Http\Middleware\SetLocale;
@@ -158,6 +160,10 @@ return Application::configure(basePath: dirname(__DIR__))
             // For the admin pages that carry no permission of their own.
             'platform-staff' => EnsurePlatformStaff::class,
 
+            // `direct-uploads:25`: a form whose files the browser may send
+            // straight to Cloudflare R2, each of at most 25 MB (D71).
+            'direct-uploads' => ReceiveDirectUploads::class,
+
             /*
              * The Supplier domain's own funnel gate (D25): only an approved,
              * un-suspended Supplier may reach operational Supplier routes
@@ -230,6 +236,12 @@ return Application::configure(basePath: dirname(__DIR__))
                 ? 'Unable to register passkey. Please try again.'
                 : 'Unable to verify passkey. Please try again.',
         ));
+
+        // There is nowhere to keep the file (D71): whoever sent it is told, on the
+        // page they sent it from, and it is still logged, because staff must act.
+        $exceptions->render(fn (FileStorageNotReady $exception, Request $request) => $request->is('api/*') || ($request->expectsJson() && ! $request->inertia())
+            ? response()->json(['message' => $exception->getMessage()], Response::HTTP_SERVICE_UNAVAILABLE)
+            : back()->with('error', $exception->getMessage()));
 
         // A refusal the person is told about (expired package, KYC, …) is not a fault.
         $exceptions->dontReport(RestrictedAccess::class);

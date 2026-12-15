@@ -5,6 +5,7 @@ import InputError from '@/components/input-error';
 import { Button } from '@/components/ui/button';
 import { Spinner } from '@/components/ui/spinner';
 import { useTranslation } from '@/hooks/use-translation';
+import { sendFilesStraight } from '@/lib/direct-upload';
 import { compressImage } from '@/lib/image-compression';
 import { xsrfToken } from '@/lib/xsrf';
 import type { EvidenceFile } from '@/types/cases';
@@ -94,24 +95,37 @@ export default function EvidenceDraftUploader({
             { state: 'uploading', key, name: file.name, progress: 0 },
         ]);
 
-        const body = new FormData();
-        body.append('order', orderId);
-        body.append('file', file);
+        const setProgress = (progress: number) =>
+            setItems((all) =>
+                all.map((item) =>
+                    item.key === key && item.state === 'uploading'
+                        ? { ...item, progress }
+                        : item,
+                ),
+            );
+
+        const form = new FormData();
+        form.append('order', orderId);
+        form.append('file', file);
+
+        // Straight to Cloudflare R2 (D71); what is posted here is its receipt.
+        const body = await sendFilesStraight(
+            form,
+            { url: uploadUrl, method: 'POST' },
+            {
+                onProgress: (sent, total) =>
+                    setProgress(Math.round((sent / total) * 100)),
+            },
+        );
 
         const request = new XMLHttpRequest();
         request.open('POST', uploadUrl);
         request.setRequestHeader('Accept', 'application/json');
         request.setRequestHeader('X-XSRF-TOKEN', xsrfToken());
         request.upload.onprogress = (event) => {
-            if (event.lengthComputable) {
-                const progress = Math.round((event.loaded / event.total) * 100);
-                setItems((all) =>
-                    all.map((item) =>
-                        item.key === key && item.state === 'uploading'
-                            ? { ...item, progress }
-                            : item,
-                    ),
-                );
+            // The file itself, when it goes this way; a receipt is sent at once.
+            if (event.lengthComputable && body === form) {
+                setProgress(Math.round((event.loaded / event.total) * 100));
             }
         };
         request.onload = () => {

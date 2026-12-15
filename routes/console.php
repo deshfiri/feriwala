@@ -23,6 +23,7 @@ use App\Domain\Order\Actions\SettleExchangeShare;
 use App\Domain\Package\Actions\SweepSubscriptionLifecycle;
 use App\Domain\Referral\Actions\ReleaseDueReferralCommissions;
 use App\Domain\Risk\Actions\ForgetOldRiskData;
+use App\Domain\Storage\DirectUploads;
 use App\Domain\StoreUpdate\Actions\AdvanceStoreRollout;
 use App\Domain\Supplier\Actions\ExpireOverdueFulfilmentCommitments;
 use App\Domain\Supplier\Actions\NotifyExpiringSupplierDocuments;
@@ -607,6 +608,14 @@ Schedule::call(fn () => app(ForgetOldRiskData::class)->handle())
     ->onOneServer()
     ->withoutOverlapping()
     ->description('Forget fraud protection data past its retention (D47)');
+
+// Files sent to R2 for a form that was never sent (D71).
+Schedule::call(fn () => app(DirectUploads::class)->sweep())
+    ->dailyAt('04:05')
+    ->name('uploads:sweep')
+    ->onOneServer()
+    ->withoutOverlapping()
+    ->description('Delete files sent to Cloudflare R2 that no form ever claimed (D71)');
 
 // Error reports are kept 90 days: long enough to answer anyone quoting a reference.
 Schedule::command('model:prune', ['--model' => [ErrorReport::class]])

@@ -7,6 +7,7 @@ use App\Domain\Access\Enums\PermissionModule;
 use App\Domain\Access\PermissionCatalogue;
 use App\Domain\Catalog\Models\Category;
 use App\Domain\Sourcing\Queries\ProductLinkSummaries;
+use App\Domain\Storage\ManagedStorage;
 use App\Domain\Supplier\Actions\DecideSupplierListingLot;
 use App\Domain\Supplier\Actions\MatchSupplierListingItemToVariant;
 use App\Domain\Supplier\Enums\LotStatus;
@@ -110,9 +111,7 @@ class SupplierListingLotReviewController extends Controller
                     'connected_product_summary' => $entry->connectedProduct === null
                         ? null
                         : app(ProductLinkSummaries::class)->one($entry->connectedProduct),
-                    'primary_media_url' => $entry->primaryMedia() !== null
-                        ? route('supplier.listings.media.download', $entry->primaryMedia()->public_id)
-                        : null,
+                    'primary_media_url' => $this->pictureOf($entry),
                     'items' => $entry->items->map(fn (SupplierProductListingItem $item) => [
                         'id' => $item->public_id,
                         'variant_label' => $item->variant_label,
@@ -242,5 +241,17 @@ class SupplierListingLotReviewController extends Controller
                 array_filter($results, fn (array $result) => ! $result['ok']),
             )),
         ]);
+    }
+
+    /**
+     * The vendor's main picture, opened from R2 through a signed link (D71). The
+     * vendor's own address for it asks for the vendor, so staff saw no picture.
+     */
+    protected function pictureOf(SupplierProductListing $entry): ?string
+    {
+        $media = $entry->primaryMedia();
+
+        return $media === null ? null : app(ManagedStorage::class)->signedLink($media->disk, $media->path, $media->mime_type, basename($media->path))
+            ?? route('supplier.listings.media.download', $media->public_id);
     }
 }

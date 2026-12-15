@@ -149,6 +149,7 @@ Route::post('orders/{order}/courier-status/advance', [OrderController::class, 'a
 Route::post('orders/{order}/delivery-outcome/preview', [OrderDeliveryOutcomeController::class, 'preview'])
     ->name('orders.delivery-outcome.preview');
 Route::post('orders/{order}/delivery-outcome', [OrderDeliveryOutcomeController::class, 'store'])
+    ->middleware('direct-uploads:10')
     ->name('orders.delivery-outcome.store');
 // An undelivered order (D56): send it again, or refund the customer who asked.
 Route::post('orders/{order}/undelivered/resend', [OrderUndeliveredController::class, 'resend'])

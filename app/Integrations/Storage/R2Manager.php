@@ -3,7 +3,9 @@
 namespace App\Integrations\Storage;
 
 use App\Domain\Storage\Data\R2ConnectionTestResult;
+use Aws\S3\Exception\S3Exception;
 use Illuminate\Contracts\Filesystem\Filesystem;
+use Illuminate\Filesystem\AwsS3V3Adapter;
 use Illuminate\Support\Facades\Storage;
 use Throwable;
 
@@ -77,6 +79,62 @@ class R2Manager
             return R2ConnectionTestResult::success();
         } catch (Throwable $exception) {
             return R2ConnectionTestResult::failure($this->sanitize($exception->getMessage()));
+        }
+    }
+
+    /**
+     * The CORS rule that lets a site's pages send files to the bucket, and read
+     * them back (a frame of a learning video is taken in the browser).
+     *
+     * @return array{AllowedOrigins: list<string>, AllowedMethods: list<string>, AllowedHeaders: list<string>, MaxAgeSeconds: int}
+     */
+    public static function uploadRule(string $origin): array
+    {
+        return [
+            'AllowedOrigins' => [$origin],
+            'AllowedMethods' => ['GET', 'HEAD', 'PUT'],
+            'AllowedHeaders' => ['content-type'],
+            'MaxAgeSeconds' => 3600,
+        ];
+    }
+
+    /**
+     * Adds {@see uploadRule()} to the bucket's policy, beside whatever rules it
+     * has. False when the key may not read or change the policy (an R2 key for
+     * objects only may not): nothing is changed then, because a policy that
+     * cannot be read would be overwritten unseen.
+     *
+     * @param  array{account_id: ?string, access_key_id: ?string, secret_access_key: ?string, bucket: ?string, endpoint: ?string, region: string, public_domain: ?string, default_visibility: string}  $credentials
+     */
+    public function allowUploadsFrom(array $credentials, string $origin): bool
+    {
+        $disk = $this->disk($credentials);
+
+        if (! $disk instanceof AwsS3V3Adapter) {
+            return false;
+        }
+
+        $client = $disk->getClient();
+        $bucket = ['Bucket' => (string) $credentials['bucket']];
+
+        try {
+            $rules = (array) $client->getBucketCors($bucket)->get('CORSRules');
+        } catch (S3Exception $exception) {
+            if ($exception->getAwsErrorCode() !== 'NoSuchCORSConfiguration') {
+                return false;
+            }
+
+            $rules = [];
+        } catch (Throwable) {
+            return false;
+        }
+
+        try {
+            $client->putBucketCors([...$bucket, 'CORSConfiguration' => ['CORSRules' => [...array_values(array_filter($rules, is_array(...))), self::uploadRule($origin)]]]);
+
+            return true;
+        } catch (Throwable) {
+            return false;
         }
     }
 

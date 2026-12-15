@@ -99,11 +99,11 @@ class KycDocumentStore
             bin2hex(random_bytes(16)),
         );
 
-        $this->storage->diskForLocal(self::DISK)->put($path, encrypt($contents));
+        $disk = $this->storage->keep(encrypt($contents), $path, self::DISK);
 
         return $submission->documents()->create([
             'kyc_document_type_id' => $type->id,
-            'disk' => $this->storage->diskNameForLocal(self::DISK),
+            'disk' => $disk,
             'path' => $path,
             'original_name' => $file->getClientOriginalName(),
             'mime_type' => $mime,
@@ -141,12 +141,12 @@ class KycDocumentStore
             bin2hex(random_bytes(16)),
         );
 
-        $this->storage->diskForLocal(self::DISK)->put($path, encrypt($contents));
+        $disk = $this->storage->keep(encrypt($contents), $path, self::DISK);
 
         return $submission->documents()->create([
             'kyc_document_type_id' => $type?->id,
             'slot_key' => $slotKey,
-            'disk' => $this->storage->diskNameForLocal(self::DISK),
+            'disk' => $disk,
             'path' => $path,
             'original_name' => $file->getClientOriginalName(),
             'mime_type' => (string) $file->getMimeType(),
