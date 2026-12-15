@@ -3105,3 +3105,29 @@ The sidebar has one line for each list. "All orders" is gone. Without a section,
 - **Coming back to the right page.** A guest is asked to sign in on the page of the panel they opened: an admin address asks on the admin page, a Partner's on `/login`. For the bare address and the few pages both use (profile, security and the like), the browser remembers which page its last person signed in on (`sign_in_portal`). It only chooses the page that is shown. Signing out, a new password, a second-factor step left too long, and messages about somebody's sign-in all lead to their own page. After a correct sign-in people land in their own panel, whichever address they tried first.
 - **Admin pages with no permission of their own** (the dashboard and the Settings index) are refused to a Partner. They were empty for one before; now they are closed.
 - The mobile app still has one sign-in for Partners and staff: it opens no admin function.
+
+## D70 — A paid wholesale order can be changed, and the difference is settled at once (2026-12-16) — **amends D34 and D68**
+
+**Project Owner's list of 2026-12-16, tasks 2 to 6 and 10 to 12.** The four money rules below were proposed to the Project Owner with the plan; they take effect with the release the Project Owner approves.
+
+- **What may change.** Products (added, removed, more or fewer), and the recipient and address, by staff and by the business. Prices, the order discount, the delivery charge and an additional charge with a name are staff's alone: a business never sets its own price.
+- **Until when.** The business, until Banij starts on the order. Staff, until a courier is booked, and while the order is on hold. Nobody, once it has ended. Whether the order is delivered or kept at Banij Warehouse still cannot change (D68): cancel it and order again.
+- **One save is one revision and one entry.** However many things changed, the wallet is charged or refunded the net difference once, under a key. The same cost makes no entry. The order, its stock, the money and the history are saved together or not at all.
+- **The price of each unit.** Units kept stay at the price paid. Extra units cost today's price, on a line of their own when it differs. A business cannot keep a bulk price on fewer units than that price needs.
+- **Costs more.** It is taken from the wallet, for staff's changes too, and refused with what is available, what is due and what is missing when the wallet cannot cover it. Nobody can pass this check. The business may instead keep the change and top up, pay the difference online, or use the wallet for part of it. Until the money is in, the order is as it was; a change left unpaid lapses, and money that arrives for a change which can no longer be made goes to the wallet.
+- **Costs less.** Exactly what was paid for the units is returned, with their share of any discount, whatever the product costs today, and never more than the order still holds. Money from the wallet returns as the kind it was; money paid online becomes withdrawable.
+- **Every payment is kept.** The order's own and one for each change that added to it. Cancelling the order returns all of them, newest first; an order that could not be delivered opens a refund request for each.
+- **History.** Every change is kept for good with who made it, what changed, the money and its references. The database refuses to edit or delete it.
+
+## D71 — A sale below the wholesale price is owed by the Partner (2026-12-16) — **amends D40**
+
+**Project Owner's list of 2026-12-16, tasks 7 and 8:** the wholesale price rises after a Partner has sold a product, and the sale no longer covers it. Until now such a loss waited for staff and nothing was charged. Takes effect with the release the Project Owner approves.
+
+- **When.** Only where a product from Banij's own stock sold for less than its wholesale price, and the whole order came to a loss. A loss with another cause still waits for staff. The Partner's own stock was paid for when it was bought and never causes one (D40, formula 4).
+- **How much.** What the order is short by: the difference on those products, with the cash on delivery or payment gateway charge the Partner carries on that order, less what the order's other products earned. Example: wholesale ৳550, sold at ৳500 online with a 3% gateway charge: ৳50 + ৳15 = ৳65.
+- **Charged when a profit would have been paid**, 24 hours after delivery. Until then it follows the wholesale price, as a profit does. Once charged it never changes with a price again.
+- **A payable is a record of its own** (`PBL-…`), one per order: what was owed and why, how much was recovered, and what was let go. The wallet is charged at once for what it can carry. The rest waits, and is taken in part as money arrives (top-ups, profits, refunds), oldest first with the other charges owed (D55). Money reserved, held or kept as a deposit is never touched, and no balance goes below zero.
+- **Settling it.** The Partner may pay from the wallet, or online: the online payment is a top-up, and what is owed is taken from it as it arrives.
+- **Undone with the sale.** When the order is cancelled, or products come back, the part no longer owed is let go first, and what was taken for it returns to the wallet as the kind of money it was. Nothing moves while a return, damage or refund is still open.
+- **Nothing old is charged.** The rule covers sales delivered after its release (`orders.wholesale_shortfall_from`). Earlier ones stay with staff.
+- **Who sees it.** Staff with `wallet.view` see every Partner's under Partner Finance → Payables. A Partner sees their own under Wallet, with the total, the reason and every recovery. The Partner is told when one is raised, partly recovered, settled or reversed.
