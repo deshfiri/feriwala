@@ -489,6 +489,12 @@ export function useNavigation(): {
                                             title: t('nav.wallet'),
                                             href: wallet(),
                                             icon: WalletIcon,
+                                            // Its top-ups, movements and payables are pages of it.
+                                            isActive:
+                                                partnerPath === wallet().url ||
+                                                partnerPath.startsWith(
+                                                    `${wallet().url}/`,
+                                                ),
                                         },
                                         // Withdrawals hold the payout methods too: add one, then withdraw.
                                         {

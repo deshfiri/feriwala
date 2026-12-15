@@ -51,6 +51,8 @@ return [
     'each' => ':price each',
     'view' => 'View',
     'back' => 'Back to payables',
+    'back_to_wallet' => 'Back to wallet',
+    'summary_title' => 'Summary',
     'empty' => 'Nothing owed',
     'empty_body' => 'When a sale comes to less than the wholesale price, what is missing is listed here.',
     'empty_filtered' => 'No records match your filters.',

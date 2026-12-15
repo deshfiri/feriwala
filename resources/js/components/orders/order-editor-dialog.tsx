@@ -560,6 +560,8 @@ export default function OrderEditorDialog({
     // What the change takes or gives back, on a paid wholesale order (D70).
     const settlement = preview?.ok ? (preview.settlement ?? null) : null;
     const short = settlement !== null && settlement.shortfall !== null;
+    // The business pays for such a change another way: that button takes Save's place.
+    const paysInstead = !staff && short && amend?.payment_options != null;
 
     const send = (
         url: EditorRequest,
@@ -714,6 +716,13 @@ export default function OrderEditorDialog({
 
     const codes = details.dialling_codes ?? [];
 
+    // Who it is for, by the names the order keeps: a shop's customer has one, a
+    // business its contact and its own. An empty one is never added beside them.
+    const keptNames = ['name', 'contact_name', 'business_name'].filter(
+        (field) => field in customer,
+    );
+    const nameFields = keptNames.length === 0 ? ['name'] : keptNames;
+
     const customerText = (field: string) => (
         <div key={field} className="grid min-w-0 content-start gap-1.5">
             <Label htmlFor={`customer-${field}`}>
@@ -852,7 +861,9 @@ export default function OrderEditorDialog({
                             <div className="min-w-0 space-y-6 p-4 sm:p-6 lg:overflow-y-auto">
                                 <SectionTabPanel tab="customer" active={tab}>
                                     <div className="grid gap-4 sm:grid-cols-2">
-                                        {customerText('name')}
+                                        {nameFields.map((field) =>
+                                            customerText(field),
+                                        )}
                                         {customerText('email')}
                                         <OrderPhoneField
                                             id="customer-mobile"
@@ -883,7 +894,7 @@ export default function OrderEditorDialog({
                                             .filter(
                                                 (field) =>
                                                     ![
-                                                        'name',
+                                                        ...nameFields,
                                                         'email',
                                                         'mobile',
                                                     ].includes(field),
@@ -1379,23 +1390,25 @@ export default function OrderEditorDialog({
                                 >
                                     {t('orders.amend.cancel')}
                                 </Button>
-                                <Button
-                                    type="submit"
-                                    data-test="save-order-edit"
-                                    disabled={
-                                        form.processing ||
-                                        !dirty ||
-                                        reasonShort ||
-                                        requiredMissing ||
-                                        short ||
-                                        (preview !== null && !preview.ok)
-                                    }
-                                >
-                                    {form.processing && <Spinner />}
-                                    {form.processing
-                                        ? t('orders.amend.saving')
-                                        : t('orders.amend.save')}
-                                </Button>
+                                {!paysInstead && (
+                                    <Button
+                                        type="submit"
+                                        data-test="save-order-edit"
+                                        disabled={
+                                            form.processing ||
+                                            !dirty ||
+                                            reasonShort ||
+                                            requiredMissing ||
+                                            short ||
+                                            (preview !== null && !preview.ok)
+                                        }
+                                    >
+                                        {form.processing && <Spinner />}
+                                        {form.processing
+                                            ? t('orders.amend.saving')
+                                            : t('orders.amend.save')}
+                                    </Button>
+                                )}
                             </div>
                         </div>
                     </form>

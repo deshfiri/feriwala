@@ -38,7 +38,10 @@ export default function WalletPayables({
                 <PageHeader
                     title={t('payables.title')}
                     description={t('payables.description')}
-                    back={{ href: wallet(), label: t('wallet.detail.back') }}
+                    back={{
+                        href: wallet(),
+                        label: t('payables.back_to_wallet'),
+                    }}
                     actions={settle && <SettlePayableButton settle={settle} />}
                 />
 

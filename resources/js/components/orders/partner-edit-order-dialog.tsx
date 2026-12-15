@@ -95,9 +95,11 @@ export default function PartnerEditOrderDialog({
                       }
             }
             description={
-                amend
-                    ? t('orders.amend.partner_description')
-                    : t('orders.partner_view.edit_description')
+                amend === null
+                    ? t('orders.partner_view.edit_description')
+                    : amend.can.revise_prices
+                      ? t('orders.amend.partner_description')
+                      : t('orders.amend.partner_products_description')
             }
             size={size}
         />
