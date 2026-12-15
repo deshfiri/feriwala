@@ -101,11 +101,11 @@ class SupplierListingMediaStore
             self::EXTENSIONS[$mime],
         );
 
-        $this->storage->diskForLocal(self::DISK)->put($path, (string) file_get_contents($file->getRealPath()));
+        $disk = $this->storage->keep($file, $path, self::DISK);
 
         return [
             'path' => $path,
-            'disk' => $this->storage->diskNameForLocal(self::DISK),
+            'disk' => $disk,
             'mime_type' => $mime,
             'size_bytes' => $size,
             'width' => $width,

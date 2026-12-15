@@ -184,4 +184,8 @@ else
     printf '%s\n' "$R2_REPORT" | tail -10
 fi
 
+# Whether browsers can send files straight to the bucket (D71); adds the bucket's
+# rule for it when Banij's R2 key may, and says what to paste when it may not.
+timeout 120 php artisan storage:direct-uploads 2>&1 | tail -30 || true
+
 printf '\nDEPLOY OK: %s (%s)\n' "$(git rev-parse --short HEAD)" "$(git log -1 --format=%s)"

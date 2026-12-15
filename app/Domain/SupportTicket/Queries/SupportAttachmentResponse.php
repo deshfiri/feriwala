@@ -9,7 +9,9 @@ use App\Domain\SupportTicket\Models\SupportTicketMessage;
 use Symfony\Component\HttpFoundation\Response;
 
 /**
- * Streams one attachment the caller has already been allowed to reach. The
+ * Opens one attachment the caller has already been allowed to reach: from
+ * Cloudflare R2 itself, where it is kept (D71), or streamed from this machine
+ * where there is no R2. The
  * attachment must belong to this ticket, and a partner may only open one on a
  * public message: a file on an internal note is not found for them.
  */
@@ -30,6 +32,14 @@ class SupportAttachmentResponse
         abort_if($attachment === null, 404);
 
         $file = $attachment->storedFile;
+
+        // On R2 it is opened from R2, through a link signed for this one look.
+        $link = $this->storage->signedLink($file->disk, $file->path, $file->mime_type, $attachment->display_name, $download);
+
+        if ($link !== null) {
+            return redirect()->away($link, 302, ['Cache-Control' => 'no-store, private', 'Referrer-Policy' => 'no-referrer']);
+        }
+
         $contents = $this->storage->diskForFile($file)->get($file->path);
 
         abort_if($contents === null, 404);

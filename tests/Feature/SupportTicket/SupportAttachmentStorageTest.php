@@ -12,8 +12,8 @@ use Illuminate\Support\Facades\Storage;
 
 /*
  * Support attachments go where every managed file goes: to Cloudflare R2 while
- * R2 is switched on, private, at a path nobody is ever shown; and they are
- * read back from R2 through the ticket's own authorisation.
+ * R2 is switched on, private, at a path nobody can guess; and they are opened
+ * from R2 through a signed link, given only past the ticket's own authorisation.
  */
 
 beforeEach(function () {
@@ -63,8 +63,15 @@ it('stores a partner\'s and an agent\'s attachments on R2, never on the server, 
     Storage::disk('r2_test')->assertExists($file->path);
     Storage::disk('private')->assertMissing($file->path);
 
-    $this->actingAs($partner)
+    // Opened from R2 through a signed link, once the ticket lets them (D71).
+    $link = $this->actingAs($partner)
         ->get(route('support.attachments.show', [$ticket->public_id, $attachment->public_id]))
-        ->assertOk()
-        ->assertHeader('Content-Type', 'image/png');
+        ->assertRedirect()
+        ->headers->get('Location');
+
+    expect($link)->toContain($file->path)->toContain('expiration=');
+
+    $this->actingAs(testBusinessAccount()->owner)
+        ->get(route('support.attachments.show', [$ticket->public_id, $attachment->public_id]))
+        ->assertNotFound();
 });

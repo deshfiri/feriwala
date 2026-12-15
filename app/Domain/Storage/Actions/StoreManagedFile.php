@@ -59,23 +59,27 @@ class StoreManagedFile
             throw UnacceptableFile::tooLarge($maxBytes);
         }
 
-        $bytes = (string) file_get_contents((string) $file->getRealPath());
-        $checksum = hash('sha256', $bytes);
+        // Read from the file, never held whole: a video may be large.
+        $size = (int) filesize((string) $file->getRealPath());
+        $checksum = (string) hash_file('sha256', (string) $file->getRealPath());
         $extension = ($extensionsByMime[$mime] ?? $file->extension()) ?: 'bin';
         $path = sprintf('%s/%s.%s', $purpose, bin2hex(random_bytes(16)), $extension);
 
-        $disk = $this->storage->diskFor($visibility);
-        $disk->put($path, $encrypt ? encrypt($bytes) : $bytes);
+        $disk = $this->storage->keep(
+            $encrypt ? encrypt((string) file_get_contents((string) $file->getRealPath())) : $file,
+            $path,
+            $visibility === StorageVisibility::Public ? 'public' : 'private',
+        );
 
         return StoredFile::query()->create([
             'purpose' => $purpose,
             'fileable_type' => $fileable?->getMorphClass(),
             'fileable_id' => $fileable?->getKey(),
-            'disk' => $this->storage->diskNameFor($visibility),
+            'disk' => $disk,
             'path' => $path,
             'visibility' => $visibility,
             'mime_type' => $mime,
-            'size_bytes' => strlen($bytes),
+            'size_bytes' => $size,
             'checksum' => $checksum,
             'is_encrypted' => $encrypt,
             'retain_until' => $retainUntil,

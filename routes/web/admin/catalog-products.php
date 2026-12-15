@@ -76,6 +76,7 @@ Route::put('catalog/products/{product}/price-tiers', [ProductPriceTierController
 
 // Images and videos, addressed through their product (§11.1).
 Route::post('catalog/products/{product}/media', [ProductMediaController::class, 'store'])
+    ->middleware('direct-uploads:50')
     ->name('catalog.products.media.store');
 Route::post('catalog/products/{product}/media/reorder', [ProductMediaController::class, 'reorder'])
     ->name('catalog.products.media.reorder');
@@ -86,6 +87,7 @@ Route::delete('catalog/products/{product}/media/{media}', [ProductMediaControlle
 
 // Updates an administrator publishes against a product, for every partner to read.
 Route::post('catalog/products/{product}/content', [ProductContentController::class, 'store'])
+    ->middleware('direct-uploads:10')
     ->name('catalog.products.content.store');
 Route::delete('catalog/products/{product}/content/{content}', [ProductContentController::class, 'destroy'])
     ->name('catalog.products.content.destroy');

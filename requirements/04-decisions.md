@@ -3100,3 +3100,24 @@ The sidebar has one line for each list. "All orders" is gone. Without a section,
 **Edit order opens on a wholesale order's own place** (Project Owner: "in the wholesale order the customer name is not adding … the shipping and billing address … are not filling district and area"). A wholesale order names its district and area in words, so the editor looks them up in the address list by those names, or by a place's other names, and never by a near match. Opening it changes nothing: the order keeps its words until somebody picks an area. The person's name is the field the order already keeps it in.
 
 **The "Send to me" window** (Project Owner: "Make it Banij consistent UI and make this show wallet balance and show the payment gateway logo and proper info"). It is built from the wholesale checkout's own parts: each product with its photo and what is available, the saved addresses as cards, each way to pay with its logo, the wallet with its balance, and a summary with the delivery charge, the total and what the wallet would have left. A wallet that cannot cover the charge is shown greyed out with a way to top it up, and an address without an area says so and cannot be chosen.
+
+## D71 — Files go from the browser straight to Cloudflare R2, and are kept nowhere else (2026-12-16) — **amends D66**
+
+**Instructed by the Project Owner:** "never upload anything, image, videos or anything, to the server; everything will be directly uploaded to the Cloudflare R2 … hard fix it."
+
+Files were kept on R2 already (D66), but each one travelled through the server to get there, and a private one was opened through it.
+
+**Sending a file.**
+
+- The browser asks Banij for an address, and Banij signs one in the bucket for each file. The browser sends the file there, with the form's progress bar as before, and the form carries a sealed receipt in the file's place.
+- Banij then reads the file back from R2 and judges it by its own bytes: its type, its size and every rule of the form, exactly as for a posted file. A photo over 2 MB is still made smaller (D66). Only then is it moved, inside R2, to a place of its own.
+- A receipt works for the sign-in it was given to, for twelve hours, and once. A form that is refused and corrected does not send its files again. A file no form ever names is deleted after a day.
+- It is one hook for every form, and one mark on each route that takes files (`direct-uploads:25`, the most megabytes in one file): support tickets, case and delivery evidence, product, brand, category and website pictures, branding, profile photos, business logos, the content library, learning thumbnails and vendors' listings.
+
+**What still comes to Banij first:** identity documents (KYC) and the proof of a contact, because Banij encrypts them itself before they are kept on R2; and whatever the mobile app sends. None of it is kept on the server.
+
+**Nothing is kept on the server.** On the live site a file is kept on R2 or not at all (`uploads.r2_only`). While R2 is switched off an upload is refused, with the reason, instead of being left on the server's disk unseen.
+
+**The bucket has to allow it.** R2 takes a file from a web page only when the bucket's CORS policy names that site. Banij looks for the rule after every deploy and whenever Storage settings are saved, and adds it, beside the rules the bucket has, where its R2 key may. Where it may not, **Settings → Storage** shows the rule to paste into Cloudflare. Until the bucket allows it, or when a network blocks it, files reach R2 through the server as before.
+
+**Opening a private file.** A ticket's attachment, case evidence and a vendor's listing picture open from R2 through a link signed for that one look, once Banij has checked the person may see it. Staff reviewing a vendor's batch now see its pictures: they were given an address only the vendor could open.

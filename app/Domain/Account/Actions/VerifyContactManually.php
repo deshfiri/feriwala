@@ -156,10 +156,8 @@ class VerifyContactManually
     {
         $path = sprintf('contact-verification/%s/%s/%s', $type, $identity->getKey(), bin2hex(random_bytes(16)));
 
-        $this->storage->diskForLocal('kyc')->put($path, encrypt((string) file_get_contents($file->getRealPath())));
-
         return [
-            'disk' => $this->storage->diskNameForLocal('kyc'),
+            'disk' => $this->storage->keep(encrypt((string) file_get_contents($file->getRealPath())), $path, 'kyc'),
             'path' => $path,
             'name' => mb_substr($file->getClientOriginalName(), 0, 200),
         ];
