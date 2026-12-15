@@ -232,7 +232,8 @@ describe('a booking that is refused before any call', function () {
         Http::assertNothingSent();
         expect(CourierBookingAttempt::query()->count())->toBe(0);
     })->with([
-        'a wholesale order' => [['source' => OrderSource::ErpWholesale], 'Only Storefront Orders'],
+        // A paid wholesale order is booked: WholesaleCourierBookingTest.
+        'an order entered by hand' => [['source' => OrderSource::ManualEntry], 'Only storefront and wholesale orders'],
         // Booked once the order is Confirmed (D50).
         'an order not yet confirmed' => [['status' => OrderStatus::PaymentPending], 'Confirm this order'],
         'no recipient' => [['customer' => ['mobile' => '+8801712345678']], 'no recipient name'],

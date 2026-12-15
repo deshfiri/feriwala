@@ -11,13 +11,12 @@ use App\Domain\Courier\Exceptions\CourierProviderUnavailable;
 use App\Domain\Courier\Models\CourierBookingAttempt;
 use App\Domain\Courier\Models\CourierProvider;
 use App\Domain\Courier\Models\Shipment;
+use App\Domain\Courier\Queries\CourierBookability;
 use App\Domain\Courier\Queries\ResolveShipmentWarehouse;
 use App\Domain\Courier\Queries\SteadfastOrderRequestBuilder;
 use App\Domain\Notification\Actions\AnnounceCourierEvent;
-use App\Domain\Order\DispatchGate;
 use App\Domain\Order\Enums\OrderCourierStatus;
 use App\Domain\Order\Enums\OrderDeliveryStatus;
-use App\Domain\Order\Enums\OrderSource;
 use App\Domain\Order\Models\Order;
 use App\Integrations\Courier\CourierManager;
 use App\Integrations\Courier\Steadfast\SteadfastClient;
@@ -29,7 +28,8 @@ use Illuminate\Support\Str;
 use Throwable;
 
 /**
- * Books one Store Order's parcel with Steadfast. **Every real call creates a
+ * Books one order's parcel with Steadfast: a storefront order's, or a paid
+ * wholesale order's on its way to the business. **Every real call creates a
  * live, potentially chargeable consignment.**
  *
  * The sequence, and why it is in this order:
@@ -173,12 +173,14 @@ class BookSteadfastShipment
             });
         }
 
-        // A courier is booked once the order is Processing (D50) — the shared
-        // shipment action enforces this too, but only *after* the call: a parcel
-        // booked and then unrecordable is what this prevents. Booking never
-        // dispatches: Dispatch is the step that consumes stock.
-        if ($locked->source === OrderSource::Website && ! app(DispatchGate::class)->mayBook($locked)) {
-            throw CourierBookingRefused::because('not_dispatched');
+        // The kind of order, its payment and its step (D50) — the shared
+        // shipment action enforces the step too, but only *after* the call: a
+        // parcel booked and then unrecordable is what this prevents. Booking
+        // never dispatches: Dispatch is the step that consumes stock.
+        $refusal = app(CourierBookability::class)->refusal($locked);
+
+        if ($refusal !== null) {
+            throw CourierBookingRefused::because($refusal);
         }
 
         $hasShipment = Shipment::query()

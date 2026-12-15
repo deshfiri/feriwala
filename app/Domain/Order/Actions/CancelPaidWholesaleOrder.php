@@ -14,14 +14,8 @@ use App\Domain\Billing\Models\Payment;
 use App\Domain\Billing\Models\RefundRequest;
 use App\Domain\Billing\Queries\RefundableAmount;
 use App\Domain\Inventory\Actions\ReversePartnerPurchase;
-use App\Domain\Inventory\Data\MovementContext;
-use App\Domain\Inventory\Enums\StockBucket;
-use App\Domain\Inventory\Enums\StockMovementType;
 use App\Domain\Inventory\Enums\StockReservationStatus;
 use App\Domain\Inventory\Exceptions\InventoryRefused;
-use App\Domain\Inventory\Models\StockItem;
-use App\Domain\Inventory\StockLedger;
-use App\Domain\Inventory\StockReservations;
 use App\Domain\Order\Enums\OrderFulfillmentStatus;
 use App\Domain\Order\Enums\OrderSource;
 use App\Domain\Order\Enums\OrderStage;
@@ -30,6 +24,9 @@ use App\Domain\Order\Enums\OrderStatusChangeSource;
 use App\Domain\Order\Exceptions\OrderRefused;
 use App\Domain\Order\Models\Order;
 use App\Domain\Order\Models\OrderItem;
+use App\Domain\Order\Queries\OrderRevisionEligibility;
+use App\Domain\Supplier\Actions\CancelSupplierPayable;
+use App\Domain\Wallet\Actions\OpenWallet;
 use App\Domain\Wallet\Data\PostingContext;
 use App\Domain\Wallet\Enums\BalanceType;
 use App\Domain\Wallet\Enums\LedgerTransactionType;
@@ -38,6 +35,7 @@ use App\Domain\Wallet\WalletPaymentMethod;
 use App\Domain\Wallet\WalletService;
 use App\Integrations\Payment\Data\RefundResult;
 use App\Models\User;
+use App\Support\Money\Money;
 use App\Support\StatusHistory\StatusChange;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\DatabaseManager;
@@ -68,6 +66,9 @@ use Illuminate\Database\DatabaseManager;
  *     credited as withdrawable money;
  *   - the order moves to Refund pending and then Refunded, with the reason.
  *
+ * Banij's staff cancel through here too ({@see handleByStaff()}), with the same
+ * money and stock rules, for the orders the business is sent to them with.
+ *
  * Idempotent: an order already cancelled or refunded is answered as it is, and
  * every credit and stock movement carries a key, so a repeat moves nothing.
  */
@@ -85,14 +86,15 @@ class CancelPaidWholesaleOrder
 
     public function __construct(
         protected DatabaseManager $database,
-        protected StockReservations $reservations,
-        protected StockLedger $ledger,
+        protected GiveBackOrderStock $stock,
         protected RefundableAmount $refundable,
         protected RefundPaymentToWallet $walletRefunds,
         protected WalletService $wallets,
         protected ProcessRefund $refunds,
         protected RecordAuditLog $audit,
         protected ReversePartnerPurchase $partnerPurchases,
+        protected CancelSupplierPayable $vendorPayables,
+        protected OpenWallet $openWallet,
     ) {}
 
     /**
@@ -123,11 +125,83 @@ class CancelPaidWholesaleOrder
     }
 
     /**
+     * Whether Banij's staff may cancel it, and refund the business: anything the
+     * business may, and an order on hold, in processing or packed, as long as
+     * none of it has left the warehouse (found 2026-12-16: a held order could
+     * only be let go on, never cancelled). What is in the way, a booked courier
+     * for one, is said when they try ({@see handleByStaff()}).
+     */
+    public static function cancellableByStaff(Order $order): bool
+    {
+        return $order->source === OrderSource::ErpWholesale
+            && $order->canTransitionTo(OrderStatus::RefundPending)
+            && ! OrderStage::everLeft($order)
+            && $order->payment?->status->isSettled() === true;
+    }
+
+    /**
+     * Why staff cannot cancel this paid order right now, in words, or null when
+     * they can. Reads only; {@see handleByStaff()} checks it all again under its
+     * locks.
+     */
+    public function blockerForStaff(Order $order): ?string
+    {
+        try {
+            $this->assertStepAllows($order, byStaff: true);
+            $payment = $this->settledPayment($order->payment, byStaff: true);
+            $this->amountToRefund($payment, byStaff: true);
+            $this->assertStockIsHere($order, byStaff: true);
+        } catch (OrderRefused $refused) {
+            return $refused->getMessage();
+        }
+
+        foreach ($this->partnerPurchases->lines($order) as $line) {
+            if (! $line['reversed'] && $line['unused'] < $line['credited']) {
+                return $this->say('orders.wholesale_cancel.stock_in_use_staff');
+            }
+        }
+
+        return null;
+    }
+
+    /**
+     * The business cancelling its own order.
+     *
      * @return array{0: Order, 1: bool} the order, and whether this call cancelled it
      *
      * @throws OrderRefused
      */
     public function handle(Order $order, User $actor, string $reason): array
+    {
+        return $this->cancel($order, $actor, $reason, byStaff: false);
+    }
+
+    /**
+     * Banij's staff cancelling it for the business. The same money and stock
+     * rules; three differences, because staff are who the business is sent to
+     * when it cannot cancel an order itself:
+     *
+     *   - an order on hold, in processing or packed may be cancelled too, until
+     *     it leaves; never while a courier still holds its parcel;
+     *   - a Vendor's or a chosen warehouse's part in it stands down with it;
+     *   - where some of the payment was already refunded, the rest goes back.
+     *
+     * @param  User|null  $actor  null only for the repair command, run on the owner's approval
+     * @return array{0: Order, 1: bool} the order, and whether this call cancelled it
+     *
+     * @throws OrderRefused
+     */
+    public function handleByStaff(Order $order, ?User $actor, string $reason): array
+    {
+        return $this->cancel($order, $actor, $reason, byStaff: true);
+    }
+
+    /**
+     * @return array{0: Order, 1: bool}
+     *
+     * @throws OrderRefused
+     */
+    protected function cancel(Order $order, ?User $actor, string $reason, bool $byStaff): array
     {
         $reason = trim($reason);
 
@@ -135,7 +209,7 @@ class CancelPaidWholesaleOrder
             throw new OrderRefused(__('orders.wholesale_cancel.reason_required'), 'reason');
         }
 
-        return $this->database->transaction(function () use ($order, $actor, $reason) {
+        return $this->database->transaction(function () use ($order, $actor, $reason, $byStaff) {
             /** @var Order $locked */
             $locked = Order::query()->lockForUpdate()->findOrFail($order->id);
 
@@ -148,45 +222,35 @@ class CancelPaidWholesaleOrder
                 return [$locked, false];
             }
 
-            if (! in_array($locked->status, self::CANCELLABLE, true) || ! self::notStarted($locked)) {
-                throw new OrderRefused(__('orders.wholesale_cancel.too_late'), 'order');
-            }
+            $this->assertStepAllows($locked, $byStaff);
 
-            /** @var Payment|null $payment */
-            $payment = $locked->payment()->lockForUpdate()->first();
+            /** @var Payment|null $found */
+            $found = $locked->payment()->lockForUpdate()->first();
+            $payment = $this->settledPayment($found, $byStaff);
+            $amount = $this->amountToRefund($payment, $byStaff);
+            $wallet = $this->walletOf($locked, $byStaff);
 
-            if ($payment === null || $payment->status !== PaymentStatus::Paid || $payment->isPartnerOwned()) {
-                throw new OrderRefused(__('orders.wholesale_cancel.not_paid'), 'order');
-            }
-
-            // The whole payment, and nothing of it refunded already.
-            $refundable = $this->refundable->handle($payment);
-
-            if (! $refundable->equals($payment->amount) || ! $refundable->isPositive()) {
-                throw new OrderRefused(__('orders.wholesale_cancel.needs_support'), 'order');
-            }
-
-            $wallet = Wallet::query()->where('business_account_id', $locked->business_account_id)->lockForUpdate()->first();
-
-            if ($wallet === null) {
-                throw new OrderRefused(__('orders.wholesale_cancel.needs_support'), 'order');
-            }
+            $this->assertStockIsHere($locked, $byStaff);
 
             // The units the purchase gave the Partner go first, all or none: a
             // refunded purchase never leaves them sellable (found 2026-12-14).
             try {
-                $this->partnerPurchases->handle($locked, $actor->id, $locked->reference.': '.$reason);
+                $this->partnerPurchases->handle($locked, $actor?->id, $locked->reference.': '.$reason);
             } catch (InventoryRefused) {
-                throw new OrderRefused(__('orders.wholesale_cancel.stock_in_use'), 'order');
+                throw new OrderRefused(__($byStaff ? 'orders.wholesale_cancel.stock_in_use_staff' : 'orders.wholesale_cancel.stock_in_use'), 'order');
             }
 
-            $this->returnStock($locked, $reason);
+            $this->stock->handle($locked, $actor, $reason);
 
-            if ($locked->shipsPartnerStock()) {
-                $this->stopFulfilment($locked, $actor, $reason);
+            if ($byStaff || $locked->shipsPartnerStock()) {
+                $this->stopFulfilment($locked, $actor, $reason, $byStaff);
             }
+
+            // Never earned: the order did not go ahead.
+            $this->vendorPayables->handle($locked, $reason);
 
             $now = CarbonImmutable::now();
+            $source = $byStaff ? OrderStatusChangeSource::Staff : OrderStatusChangeSource::Account;
 
             $locked->forceFill([
                 'cancelled_at' => $now,
@@ -194,8 +258,8 @@ class CancelPaidWholesaleOrder
             ]);
             $locked->moveTo(
                 OrderStatus::RefundPending,
-                new StatusChange(actorId: $actor->id, reason: $reason, publicNote: 'orders.wholesale_cancel.note_cancelled'),
-                OrderStatusChangeSource::Account,
+                new StatusChange(actorId: $actor?->id, reason: $reason, publicNote: $byStaff ? 'orders.wholesale_cancel.note_cancelled_by_staff' : 'orders.wholesale_cancel.note_cancelled'),
+                $source,
             );
 
             $request = RefundRequest::create([
@@ -203,21 +267,23 @@ class CancelPaidWholesaleOrder
                 'business_account_id' => $payment->business_account_id,
                 // "Send my stock to me" paid only its delivery charge.
                 'allocation_type' => $locked->shipsPartnerStock() ? AllocationType::DeliveryCharge : AllocationType::WholesaleGoods,
-                'currency_code' => $payment->amount->currency->value,
-                'amount' => $payment->amount,
-                // Not the general refund rule for wholesale goods: the business's
-                // own cancellation before processing, which always refunds (D34).
+                'currency_code' => $amount->currency->value,
+                'amount' => $amount,
+                // Not the general refund rule for wholesale goods: an order
+                // cancelled before it is sent, which always refunds (D34).
                 'refundability' => Refundability::Always,
                 'status' => RefundStatus::Requested,
                 'reason' => $reason,
-                'requested_by' => $actor->id,
+                'requested_by' => $actor?->id,
             ]);
 
             $request->transitionTo(RefundStatus::Approved);
             $request->forceFill([
-                'decided_by' => $actor->id,
+                'decided_by' => $actor?->id,
                 'decided_at' => $now,
-                'decision_note' => 'Cancelled by the business before processing; refunded to its wallet.',
+                'decision_note' => $byStaff
+                    ? 'Cancelled by Banij before it left the warehouse; refunded to the business\'s wallet.'
+                    : 'Cancelled by the business before processing; refunded to its wallet.',
                 'gateway' => WalletPaymentMethod::NAME,
                 'idempotency_key' => 'wholesale-cancel:'.$locked->public_id,
                 'submitted_at' => $now,
@@ -231,19 +297,19 @@ class CancelPaidWholesaleOrder
 
             $locked->refresh()->moveTo(
                 OrderStatus::Refunded,
-                new StatusChange(actorId: $actor->id, reason: $reason, publicNote: 'orders.wholesale_cancel.note_refunded'),
-                OrderStatusChangeSource::Account,
+                new StatusChange(actorId: $actor?->id, reason: $reason, publicNote: 'orders.wholesale_cancel.note_refunded'),
+                $source,
             );
 
             $this->audit->handle(new AuditEntry(
-                action: 'order.wholesale_cancelled_by_account',
-                actorId: $actor->id,
+                action: $byStaff ? 'order.wholesale_cancelled_by_staff' : 'order.wholesale_cancelled_by_account',
+                actorId: $actor?->id,
                 auditableType: 'order',
                 auditableId: $locked->id,
                 after: [
                     'reference' => $locked->reference,
                     'refund' => $request->public_id,
-                    'amount' => $payment->amount->toDecimal(),
+                    'amount' => $amount->toDecimal(),
                     'paid_with' => WalletPaymentMethod::is($payment->gateway) ? 'wallet' : 'online',
                 ],
                 reason: $reason,
@@ -254,22 +320,110 @@ class CancelPaidWholesaleOrder
     }
 
     /**
+     * @throws OrderRefused
+     */
+    protected function assertStepAllows(Order $order, bool $byStaff): void
+    {
+        if (! $byStaff) {
+            if (! in_array($order->status, self::CANCELLABLE, true) || ! self::notStarted($order)) {
+                throw new OrderRefused(__('orders.wholesale_cancel.too_late'), 'order');
+            }
+
+            return;
+        }
+
+        if (! $order->canTransitionTo(OrderStatus::RefundPending) || OrderStage::everLeft($order)) {
+            throw new OrderRefused(__('orders.wholesale_cancel.already_left'), 'order');
+        }
+
+        // A parcel the courier holds is not cancelled from here: it could still
+        // be collected and delivered after the money went back.
+        if (OrderRevisionEligibility::hasLiveCourierBooking($order)) {
+            throw new OrderRefused(__('orders.wholesale_cancel.courier_booked'), 'order');
+        }
+    }
+
+    /**
+     * @throws OrderRefused
+     */
+    protected function settledPayment(?Payment $payment, bool $byStaff): Payment
+    {
+        if ($payment === null || $payment->isPartnerOwned()
+            || ! ($byStaff ? $payment->status->isSettled() : $payment->status === PaymentStatus::Paid)) {
+            throw new OrderRefused(__('orders.wholesale_cancel.not_paid'), 'order');
+        }
+
+        return $payment;
+    }
+
+    /**
+     * What goes back: the whole payment, or for staff what earlier refunds left
+     * of it. Never while another refund of it waits for a decision.
+     *
+     * @throws OrderRefused
+     */
+    protected function amountToRefund(Payment $payment, bool $byStaff): Money
+    {
+        $left = $this->refundable->handle($payment);
+
+        if (! $byStaff) {
+            if (! $left->equals($payment->amount) || ! $left->isPositive()) {
+                throw new OrderRefused(__('orders.wholesale_cancel.needs_support'), 'order');
+            }
+
+            return $left;
+        }
+
+        $waiting = RefundRequest::query()
+            ->where('payment_id', $payment->id)
+            ->whereIn('status', [RefundStatus::Requested->value, RefundStatus::Approved->value])
+            ->exists();
+
+        if ($waiting || ! $left->isPositive()) {
+            throw new OrderRefused(__('orders.wholesale_cancel.refund_open'), 'order');
+        }
+
+        return $left;
+    }
+
+    /**
+     * @throws OrderRefused
+     */
+    protected function walletOf(Order $order, bool $byStaff): Wallet
+    {
+        $wallet = Wallet::query()->where('business_account_id', $order->business_account_id)->lockForUpdate()->first();
+
+        if ($wallet !== null) {
+            return $wallet;
+        }
+
+        if (! $byStaff) {
+            throw new OrderRefused(__('orders.wholesale_cancel.needs_support'), 'order');
+        }
+
+        // An account from before every account had one.
+        return $this->openWallet->handle($order->businessAccount, $order->total->currency);
+    }
+
+    /**
      * "Send my stock to me" may be cancelled while Banij is still picking or
      * packing it (2026-12-15): the warehouse's work on it stops, so nothing is
      * packed or handed over for units already given back. Picking and packing
-     * cannot be cancelled directly; they are held first, as staff would.
+     * cannot be cancelled directly; they are held first, as staff would. An
+     * order staff cancel leaves the warehouse's work the same way, held or not.
      */
-    protected function stopFulfilment(Order $order, User $actor, string $reason): void
+    protected function stopFulfilment(Order $order, ?User $actor, string $reason, bool $byStaff): void
     {
-        $change = new StatusChange(actorId: $actor->id, reason: $reason);
+        $change = new StatusChange(actorId: $actor?->id, reason: $reason);
+        $source = $byStaff ? OrderStatusChangeSource::Staff : OrderStatusChangeSource::Account;
 
         if (! $order->canTransitionTo(OrderFulfillmentStatus::Cancelled, 'fulfillment_status')
             && $order->canTransitionTo(OrderFulfillmentStatus::OnHold, 'fulfillment_status')) {
-            $order->moveFulfilmentTo(OrderFulfillmentStatus::OnHold, $change, OrderStatusChangeSource::Account);
+            $order->moveFulfilmentTo(OrderFulfillmentStatus::OnHold, $change, $source);
         }
 
         if ($order->canTransitionTo(OrderFulfillmentStatus::Cancelled, 'fulfillment_status')) {
-            $order->moveFulfilmentTo(OrderFulfillmentStatus::Cancelled, $change, OrderStatusChangeSource::Account);
+            $order->moveFulfilmentTo(OrderFulfillmentStatus::Cancelled, $change, $source);
         }
     }
 
@@ -282,7 +436,7 @@ class CancelPaidWholesaleOrder
         $credit = $this->wallets->credit(
             $wallet,
             LedgerTransactionType::OrderRefundCredit,
-            $payment->amount,
+            $request->amount,
             new PostingContext(
                 source: 'refund',
                 description: __('wallet.pay.refund_description', ['order' => $order->reference]),
@@ -294,74 +448,45 @@ class CancelPaidWholesaleOrder
 
         return RefundResult::succeeded(
             gatewayRefundReference: (string) $credit->reference,
-            amount: $payment->amount,
+            amount: $request->amount,
             raw: ['wallet' => $wallet->public_id ?? null, 'paid_with' => $payment->gateway],
         );
     }
 
+    protected function say(string $key): string
+    {
+        $line = __($key);
+
+        return is_string($line) ? $line : $key;
+    }
+
     /**
-     * Give the order's stock back once: a held reservation is released; units
-     * a paid order moved into processing return to available through the
-     * ledger. Anything held elsewhere — a Vendor offer, an allocation, a
-     * Partner's own stock — is Banij support's to undo.
+     * The business's own cancellation refuses what is Banij support's to
+     * undo: a line held at a Vendor, through a source staff chose, or from
+     * anywhere but Banij's own stock. "Send my stock to me" holds the Partner's
+     * own units, which go back to them, until they are handed over.
      *
      * @throws OrderRefused
      */
-    protected function returnStock(Order $order, string $reason): void
+    protected function assertStockIsHere(Order $order, bool $byStaff): void
     {
-        /** @var iterable<OrderItem> $items */
-        $items = $order->items()->with(['stockReservation', 'activeAllocations'])->get();
-
-        foreach ($items as $item) {
-            if ($item->activeAllocations->isNotEmpty()) {
-                throw new OrderRefused(__('orders.wholesale_cancel.needs_support'), 'order');
-            }
-
+        foreach ($order->items()->with(['stockReservation', 'activeAllocations'])->get() as $item) {
+            /** @var OrderItem $item */
             $reservation = $item->stockReservation;
 
-            if ($reservation === null) {
+            if ($reservation?->isPartnerSourced() === true && $reservation->status === StockReservationStatus::Committed) {
+                throw new OrderRefused(__($byStaff ? 'orders.wholesale_cancel.already_left' : 'orders.wholesale_cancel.too_late'), 'order');
+            }
+
+            if ($byStaff) {
                 continue;
             }
 
-            // "Send my stock to me": the Partner's own units it held go back to them.
-            if ($reservation->isPartnerSourced() && $order->shipsPartnerStock()) {
-                if ($reservation->status === StockReservationStatus::Active) {
-                    $this->reservations->release($reservation, $order->reference.': '.$reason);
+            $elsewhere = $reservation !== null && $reservation->stock_item_id === null
+                && ! ($reservation->isPartnerSourced() && $order->shipsPartnerStock());
 
-                    continue;
-                }
-
-                throw new OrderRefused(__('orders.wholesale_cancel.too_late'), 'order');
-            }
-
-            if ($reservation->isPartnerSourced() || $reservation->stock_item_id === null) {
+            if ($item->activeAllocations->isNotEmpty() || $elsewhere) {
                 throw new OrderRefused(__('orders.wholesale_cancel.needs_support'), 'order');
-            }
-
-            if ($reservation->status === StockReservationStatus::Active) {
-                $this->reservations->release($reservation, $order->reference.': '.$reason);
-
-                continue;
-            }
-
-            if ($reservation->status === StockReservationStatus::Committed) {
-                /** @var StockItem $stockItem */
-                $stockItem = StockItem::query()->findOrFail($reservation->stock_item_id);
-
-                // A stored purchase's units were recorded as sold to the Partner.
-                $this->ledger->move(
-                    $stockItem,
-                    $order->status === OrderStatus::Stored ? StockBucket::Sold : StockBucket::Processing,
-                    StockBucket::Available,
-                    $reservation->quantity,
-                    StockMovementType::Adjustment,
-                    new MovementContext(
-                        reason: $order->reference.': cancelled by the business before processing',
-                        sourceType: 'stock_reservation',
-                        sourceId: $reservation->id,
-                        idempotencyKey: 'wholesale-cancel:'.$order->public_id.':returned:'.$reservation->id,
-                    ),
-                );
             }
         }
     }
