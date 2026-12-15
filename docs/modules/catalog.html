@@ -226,7 +226,7 @@
     </ol>
 
     <h2>Entry points</h2>
-    <p>Admin routes sit in the <code>auth</code>, <code>noindex</code>, <code>two-factor</code> group with prefix <code>/admin</code> and name prefix <code>admin.</code> (<code>routes/web.php</code>). There is no per-route permission middleware: each controller action calls <code>CatalogPolicy</code> (<code>abort_unless(..., 403)</code>), and the action classes check again.</p>
+    <p>Admin routes sit in the <code>auth</code>, <code>noindex</code>, <code>two-factor</code> group with prefix <code>/admin</code> and name prefix <code>admin.</code> (<code>routes/web/admin/catalog.php</code> and <code>catalog-products.php</code>). There is no per-route permission middleware: each controller action calls <code>CatalogPolicy</code> (<code>abort_unless(..., 403)</code>), and the action classes check again.</p>
     <table>
         <thead><tr><th>Route name (admin.)</th><th>Method and URL</th><th>Controller@method</th><th>Gate</th></tr></thead>
         <tbody>
@@ -251,7 +251,7 @@
         <tr><td><code>catalog.brands.*</code> (index, store, update, active, position, destroy)</td><td><code>/admin/catalog/brands...</code></td><td><code>BrandController</code></td><td>as above</td></tr>
         <tr><td><code>catalog.attributes.*</code>, <code>catalog.attribute-values.*</code></td><td><code>/admin/catalog/attributes...</code>, <code>/admin/catalog/attribute-values/{value}</code></td><td><code>ProductAttributeController</code></td><td>create / edit / delete</td></tr>
         <tr><td><code>catalog.product-browse</code></td><td>GET <code>/admin/catalog/product-browse</code></td><td><code>ProductBrowseController@index</code></td><td>product picker for other screens (gate not verified)</td></tr>
-        <tr><td>(deletion settings screen)</td><td>see <code>routes/web.php</code> near "Which product statuses may be deleted"</td><td><code>ProductDeletionSettingsController</code></td><td>view / <code>manage_settings</code></td></tr>
+        <tr><td>(deletion settings screen)</td><td>see <code>routes/web/admin/referrals.php</code> near "Which product statuses may be deleted"</td><td><code>ProductDeletionSettingsController</code></td><td>view / <code>manage_settings</code></td></tr>
         </tbody>
     </table>
     <h3>Partner web catalogue (<code>Erp\CatalogController</code>)</h3>
