@@ -410,7 +410,7 @@ export default function AdminStockItem({
                             {reservations.map((reservation) => (
                                 <li
                                     key={reservation.id}
-                                    className="flex flex-wrap items-start justify-between gap-3 px-5 py-3"
+                                    className="flex flex-col gap-2 px-4 py-3 sm:flex-row sm:flex-wrap sm:items-start sm:justify-between sm:gap-3 sm:px-5"
                                 >
                                     <div className="min-w-0 space-y-1">
                                         <div className="truncate font-mono text-sm">
@@ -431,7 +431,7 @@ export default function AdminStockItem({
                                             </div>
                                         )}
                                     </div>
-                                    <div className="space-y-1 text-right">
+                                    <div className="flex flex-wrap items-center gap-x-3 gap-y-1 sm:block sm:space-y-1 sm:text-right">
                                         <StatusPill
                                             tone={reservation.status_tone}
                                             label={reservation.status_label}

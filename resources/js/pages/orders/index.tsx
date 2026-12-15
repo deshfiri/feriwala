@@ -1,7 +1,6 @@
 import { Head, Link, router } from '@inertiajs/react';
 import { Download, Eye, PackageOpen, Plus, ShoppingBag } from 'lucide-react';
 import { useRef, useState } from 'react';
-import CustomerHistoryButton from '@/components/customer-history/customer-history-button';
 import DataTable from '@/components/data-table/data-table';
 import NativeSelect from '@/components/forms/native-select';
 import MoneyAmount from '@/components/money-amount';
@@ -24,7 +23,6 @@ import {
     storefront as storefrontOrders,
     wholesale as wholesaleOrders,
 } from '@/routes/orders';
-import { show as showCustomerHistory } from '@/routes/orders/customer-history';
 import type { Column, Paginator } from '@/types';
 import type { BusinessOrderRow } from '@/types/stores';
 
@@ -181,14 +179,28 @@ export default function OrdersIndex({
         </NativeSelect>
     );
 
-    // A wholesale order is this business's own: there is no customer to look up.
-    const history = (row: BusinessOrderRow) =>
-        row.kind !== 'wholesale' && (
-            <CustomerHistoryButton
-                url={showCustomerHistory.url([row.kind, row.id])}
-                compact
-            />
-        );
+    // One way in, on the table and on a phone's card alike: View opens the
+    // order beside the list, the customer's history inside it.
+    const view = (row: BusinessOrderRow) => (
+        <Button
+            type="button"
+            size="sm"
+            variant="outline"
+            className="whitespace-nowrap"
+            onClick={() => setViewing({ kind: row.kind, id: row.id })}
+            aria-label={t('orders.partner_view.open', {
+                reference: row.number,
+            })}
+            data-test="order-quick-view-open"
+        >
+            <Eye className="size-4" aria-hidden="true" />
+            {/* Beside the rail the eye alone, so every column fits the
+                table; its name is the button's label either way. */}
+            <span className="md:max-2xl:sr-only">
+                {t('orders.partner_view.view')}
+            </span>
+        </Button>
+    );
 
     // A wholesale order is this business's own purchase: no store, but the
     // person its parcel goes to, and that number's success rate.
@@ -325,25 +337,7 @@ export default function OrdersIndex({
             alwaysVisible: true,
             align: 'end',
             cell: (row) => (
-                <div className="flex justify-end gap-1">
-                    {/* Customer history is inside the View drawer, as in the admin panel. */}
-                    <Button
-                        type="button"
-                        size="sm"
-                        variant="outline"
-                        className="whitespace-nowrap"
-                        onClick={() =>
-                            setViewing({ kind: row.kind, id: row.id })
-                        }
-                        aria-label={t('orders.partner_view.open', {
-                            reference: row.number,
-                        })}
-                        data-test="order-quick-view-open"
-                    >
-                        <Eye className="size-4" aria-hidden="true" />
-                        {t('orders.partner_view.view')}
-                    </Button>
-                </div>
+                <div className="flex justify-end gap-1">{view(row)}</div>
             ),
         },
     ];
@@ -576,15 +570,13 @@ export default function OrdersIndex({
                                     />
                                 )}
                             </div>
-                            {/* The date, and the customer's history at the
-                                card's end, on a line of their own. */}
+                            {/* The date, and View at the card's end, on a
+                                line of their own. */}
                             <div className="flex min-h-8 items-center justify-between gap-3">
                                 <span className="text-muted-foreground text-xs">
                                     {when(row.placed_at)}
                                 </span>
-                                <span className="-my-1 -mr-2.5 shrink-0">
-                                    {history(row)}
-                                </span>
+                                <span className="shrink-0">{view(row)}</span>
                             </div>
                         </div>
                     )}

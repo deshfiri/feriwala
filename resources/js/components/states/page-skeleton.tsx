@@ -48,12 +48,14 @@ function Panel({
  */
 function HeaderSkeleton({ actions }: { actions: boolean }) {
     return (
-        <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
+        <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
             <div className="space-y-1.5">
                 <Block className="h-7 w-56 sm:h-8 sm:w-72" />
                 <Block className="h-4 w-full max-w-xl" delay={80} />
             </div>
-            {actions && <Block className="h-9 w-32 rounded-lg" delay={120} />}
+            {actions && (
+                <Block className="h-9 w-32 rounded-lg sm:-mt-0.5" delay={120} />
+            )}
         </div>
     );
 }
@@ -123,15 +125,10 @@ export default function PageSkeleton({ spec }: { spec: PageSpec }) {
                 {spec.shape === 'list' && (
                     <Panel>
                         <div className="flex min-h-14 flex-wrap items-center gap-2 border-b px-4 py-3">
-                            <Block className="h-8 w-full rounded-lg sm:w-72" />
-                            <Block className="h-8 w-28 rounded-lg" delay={60} />
+                            <Block className="h-9 w-full rounded-lg sm:w-72" />
                             <Block
-                                className="h-8 w-28 rounded-lg"
+                                className="ml-auto h-9 w-24 rounded-lg max-sm:hidden"
                                 delay={120}
-                            />
-                            <Block
-                                className="ml-auto h-8 w-24 rounded-lg max-sm:hidden"
-                                delay={180}
                             />
                         </div>
                         <TableSkeleton

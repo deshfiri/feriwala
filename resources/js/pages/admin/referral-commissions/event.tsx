@@ -114,7 +114,12 @@ export default function ReferralEvent({
                     title={t('referral.event.title')}
                     description={`${event.trigger_label} · ${event.source.name}`}
                     actions={
-                        <Button variant="ghost" size="sm" asChild>
+                        <Button
+                            variant="ghost"
+                            size="sm"
+                            asChild
+                            className="max-sm:border-input max-sm:bg-background max-sm:border max-sm:shadow-xs"
+                        >
                             <Link href={index()}>
                                 {t('referral.commissions.title')}
                             </Link>

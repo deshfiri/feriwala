@@ -118,7 +118,7 @@ export default function DashboardFilterBar({
             <div className="flex flex-wrap items-center justify-between gap-3">
                 <div
                     ref={periodsRef}
-                    className="-mx-4 min-w-0 snap-x scroll-px-4 overflow-x-auto px-4 py-0.5 max-lg:scrollbar-none lg:-mx-1 lg:scroll-px-1 lg:px-1 lg:pt-0"
+                    className="max-lg:edge-fade-x -mx-4 min-w-0 snap-x scroll-px-4 overflow-x-auto px-4 py-0.5 max-lg:scrollbar-none lg:-mx-1 lg:scroll-px-1 lg:px-1 lg:pt-0"
                 >
                     <ToggleGroup
                         type="single"

@@ -1,4 +1,4 @@
-import { Link, router, usePage } from '@inertiajs/react';
+import { Link, router, usePage, type InertiaLinkProps } from '@inertiajs/react';
 import { Bell, BellOff, Check, CheckCheck } from 'lucide-react';
 import {
     HeaderHint,
@@ -20,6 +20,24 @@ import type { HeaderNotification } from '@/types';
 
 /** The badge stops counting at this, so a long backlog cannot widen the bell. */
 const BADGE_CAP = 99;
+
+/**
+ * The bell and its count, the same in every panel. The count is the
+ * server's, and never carries the meaning by itself: the control's name says
+ * it too (§33.9).
+ */
+function BellMark({ unread }: { unread: number }) {
+    return (
+        <>
+            <Bell aria-hidden="true" className={headerIcon} />
+            {unread > 0 && (
+                <span aria-hidden="true" className={headerBadge}>
+                    {unread > BADGE_CAP ? `${BADGE_CAP}+` : unread}
+                </span>
+            )}
+        </>
+    );
+}
 
 /**
  * The notification centre (§33.2, D20).
@@ -58,14 +76,7 @@ export default function NotificationMenu() {
                                 : t('nav.notifications.none')
                         }
                     >
-                        <Bell aria-hidden="true" className={headerIcon} />
-                        {hasUnread && (
-                            <span aria-hidden="true" className={headerBadge}>
-                                {unreadCount > BADGE_CAP
-                                    ? `${BADGE_CAP}+`
-                                    : unreadCount}
-                            </span>
-                        )}
+                        <BellMark unread={unreadCount} />
                     </Button>
                 </DropdownMenuTrigger>
             </HeaderHint>
@@ -73,21 +84,22 @@ export default function NotificationMenu() {
             {/*
              * On a phone the panel spans the screen less 8px a side, and is
              * never taller than the room below the bar: the list scrolls
-             * inside it, its heading stays put.
+             * inside it, its heading stays put. From `sm` it is wide enough
+             * for its heading, the count and "Mark all as read" on one line.
              */}
             <DropdownMenuContent
                 align="end"
                 sideOffset={8}
                 collisionPadding={8}
-                className="flex max-h-(--radix-dropdown-menu-content-available-height) w-[calc(100vw-1rem)] flex-col overflow-hidden rounded-xl p-0 sm:w-80"
+                className="flex max-h-(--radix-dropdown-menu-content-available-height) w-[calc(100vw-1rem)] flex-col overflow-hidden rounded-xl p-0 sm:w-96"
             >
-                <div className="border-border flex shrink-0 items-center justify-between gap-2 border-b px-4 py-3">
+                <div className="border-border flex shrink-0 items-center justify-between gap-3 border-b px-4 py-3">
                     <div className="flex min-w-0 items-center gap-2">
-                        <p className="text-sm font-semibold">
+                        <p className="truncate text-sm font-semibold">
                             {t('nav.notifications.title')}
                         </p>
                         {hasUnread && (
-                            <span className="bg-brand-subtle text-brand shrink-0 rounded-full px-2 py-0.5 text-xs font-medium">
+                            <span className="bg-brand-subtle text-brand shrink-0 rounded-full px-2 py-0.5 text-xs font-medium tabular-nums">
                                 {t('nav.notifications.unread', {
                                     count: unreadCount,
                                 })}
@@ -132,7 +144,7 @@ export default function NotificationMenu() {
                         </p>
                     </div>
                 ) : (
-                    <ul className="max-h-96 min-h-0 scrollbar-thin overflow-y-auto overscroll-contain">
+                    <ul className="max-h-[min(28rem,70dvh)] min-h-0 scrollbar-thin overflow-y-auto overscroll-contain">
                         {notifications.map((notification) => (
                             <li
                                 key={notification.id}
@@ -145,6 +157,43 @@ export default function NotificationMenu() {
                 )}
             </DropdownMenuContent>
         </DropdownMenu>
+    );
+}
+
+/**
+ * The bell for a panel whose pages carry no notification list (the vendor
+ * portal): the same control as Banij's own bell, with the same count, going
+ * straight to the panel's notifications page instead of opening a menu.
+ */
+export function NotificationLink({
+    href,
+    unread,
+}: {
+    href: NonNullable<InertiaLinkProps['href']>;
+    unread: number;
+}) {
+    const { t } = useTranslation();
+
+    return (
+        <HeaderHint label={t('nav.notifications.title')}>
+            <Button
+                asChild
+                variant="ghost"
+                size="icon"
+                className={cn(headerIconControl, 'relative')}
+            >
+                <Link
+                    href={href}
+                    aria-label={
+                        unread > 0
+                            ? t('nav.notifications.unread', { count: unread })
+                            : t('nav.notifications.none')
+                    }
+                >
+                    <BellMark unread={unread} />
+                </Link>
+            </Button>
+        </HeaderHint>
     );
 }
 
@@ -181,13 +230,13 @@ function NotificationRow({
                 <span
                     aria-hidden="true"
                     className={cn(
-                        'mt-1.5 size-1.5 shrink-0 rounded-full',
+                        'mt-1.5 size-2 shrink-0 rounded-full',
                         isUnread ? 'bg-brand' : 'bg-transparent',
                     )}
                 />
                 <p
                     className={cn(
-                        'flex-1 text-sm',
+                        'min-w-0 flex-1 text-sm',
                         isUnread ? 'font-medium' : 'text-muted-foreground',
                     )}
                 >
@@ -195,8 +244,9 @@ function NotificationRow({
                 </p>
             </div>
 
+            {/* Two lines at most; the page it leads to has the rest. */}
             {notification.description && (
-                <p className="text-muted-foreground mt-0.5 pl-3.5 text-xs">
+                <p className="text-muted-foreground mt-0.5 line-clamp-2 pl-4 text-xs">
                     {notification.description}
                 </p>
             )}
@@ -205,7 +255,7 @@ function NotificationRow({
             {notification.createdAt && (
                 <time
                     dateTime={notification.createdAtIso ?? undefined}
-                    className="text-muted-foreground mt-1 block pl-3.5 text-xs"
+                    className="text-muted-foreground mt-1 block pl-4 text-xs"
                 >
                     {notification.createdAt}
                 </time>

@@ -94,8 +94,12 @@ export default function WebsiteMessages({
     // On a phone's card the buttons fill each line they take, instead of
     // gathering at its right edge.
     const actionsCell = (message: WebsiteContactMessageRow) => (
-        <div className="flex flex-wrap items-center justify-end gap-2 max-md:*:grow max-md:[&_form>*]:w-full">
-            <Button size="sm" asChild>
+        <div className="flex flex-wrap items-center justify-end gap-2 max-md:grid max-md:grid-cols-2 max-md:[&_form>*]:w-full max-md:[&>[data-slot=button]]:w-full">
+            <Button
+                size="sm"
+                asChild
+                className={message.phone ? undefined : 'max-md:col-span-2'}
+            >
                 <a
                     href={`mailto:${message.email}?subject=${encodeURIComponent(`Re: ${message.subject}`)}`}
                 >

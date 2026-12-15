@@ -99,7 +99,7 @@ export default function PhoneField({
             <div
                 ref={box}
                 className={cn(
-                    'border-input relative flex h-9 w-full min-w-0 items-center rounded-md border bg-transparent shadow-xs transition-[color,box-shadow] max-sm:h-10',
+                    'border-input relative flex h-9 w-full min-w-0 items-center rounded-lg border bg-transparent shadow-xs transition-[color,box-shadow] max-sm:h-10',
                     'focus-within:border-ring focus-within:ring-ring/50 focus-within:ring-[3px]',
                     (props['aria-invalid'] || (left && wrong)) &&
                         'border-destructive ring-destructive/20',

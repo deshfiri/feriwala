@@ -112,10 +112,12 @@ export default function AdminProducts({
             cell: (row) => (
                 <div className="flex min-w-0 items-center gap-3">
                     <ListingImage row={row} />
-                    <div className="min-w-0 space-y-0.5">
+                    <div className="min-w-48 space-y-0.5">
+                        {/* A long name takes a second line rather than
+                            pushing the columns after it off the table. */}
                         <Link
                             href={edit(row.id)}
-                            className="block truncate font-medium hover:underline"
+                            className="line-clamp-2 max-w-72 font-medium hover:underline 2xl:max-w-md"
                         >
                             {row.name}
                         </Link>
@@ -170,6 +172,8 @@ export default function AdminProducts({
             header: '',
             align: 'end',
             alwaysVisible: true,
+            // Only a product that can be deleted has anything here.
+            pinned: false,
             cell: (row) => <RowLinks row={row} can={can} />,
         },
     ];
@@ -487,32 +491,36 @@ export default function AdminProducts({
                                     )}
                                 </div>
                             </div>
-                            <StockState row={row} />
                             <div className="flex items-center justify-between gap-2">
-                                {offersBulk && (
-                                    <label className="flex items-center gap-2 text-sm">
-                                        <input
-                                            type="checkbox"
-                                            checked={selected.has(row.id)}
-                                            onChange={() => {
-                                                const next = new Set(selected);
+                                <StockState row={row} />
+                                <div className="flex items-center">
+                                    {offersBulk && (
+                                        <label className="flex size-9 items-center justify-center">
+                                            <input
+                                                type="checkbox"
+                                                checked={selected.has(row.id)}
+                                                onChange={() => {
+                                                    const next = new Set(
+                                                        selected,
+                                                    );
 
-                                                if (next.has(row.id)) {
-                                                    next.delete(row.id);
-                                                } else {
-                                                    next.add(row.id);
-                                                }
+                                                    if (next.has(row.id)) {
+                                                        next.delete(row.id);
+                                                    } else {
+                                                        next.add(row.id);
+                                                    }
 
-                                                setSelected(next);
-                                            }}
-                                            className="size-4"
-                                        />
-                                        <span className="sr-only">
-                                            {row.name}
-                                        </span>
-                                    </label>
-                                )}
-                                <RowLinks row={row} can={can} />
+                                                    setSelected(next);
+                                                }}
+                                                className="size-4"
+                                            />
+                                            <span className="sr-only">
+                                                {row.name}
+                                            </span>
+                                        </label>
+                                    )}
+                                    <RowLinks row={row} can={can} />
+                                </div>
                             </div>
                         </div>
                     )}

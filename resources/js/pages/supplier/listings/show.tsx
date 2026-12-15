@@ -113,13 +113,24 @@ export default function SupplierListingShow({ listing }: { listing: Listing }) {
                                     />
                                 </div>
                                 <p className="text-muted-foreground text-sm">
-                                    {t('supplier.listings.supplier_rate')}:{' '}
-                                    <MoneyAmount amount={item.supplier_rate} />{' '}
+                                    {/* Each figure stays whole; the line
+                                        breaks between them, never inside. */}
+                                    <span className="inline-block">
+                                        {t('supplier.listings.supplier_rate')}:{' '}
+                                        <MoneyAmount
+                                            amount={item.supplier_rate}
+                                        />
+                                    </span>{' '}
                                     ·{' '}
-                                    {t('supplier.listings.available_quantity')}:{' '}
-                                    {item.available_quantity.toLocaleString(
-                                        locale,
-                                    )}
+                                    <span className="inline-block">
+                                        {t(
+                                            'supplier.listings.available_quantity',
+                                        )}
+                                        :{' '}
+                                        {item.available_quantity.toLocaleString(
+                                            locale,
+                                        )}
+                                    </span>
                                 </p>
                                 {item.decision_note && (
                                     <p className="text-sm">

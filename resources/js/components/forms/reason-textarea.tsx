@@ -1,19 +1,16 @@
 import { useState, type ChangeEvent, type ComponentProps } from 'react';
+import NativeSelect from '@/components/forms/native-select';
+import Textarea from '@/components/forms/textarea';
 import { useTranslation } from '@/hooks/use-translation';
 import {
     REASON_PRESETS,
     SECURITY_REASON_CONTEXTS,
     type ReasonContext,
 } from '@/lib/reasons';
-import { cn } from '@/lib/utils';
-
 type Props = ComponentProps<'textarea'> & {
     /** Which ready-made reasons to offer; defaults to the general set. */
     context?: ReasonContext;
 };
-
-const controlClass =
-    'border-input bg-background focus-visible:ring-ring w-full rounded-md border px-3 py-2 text-sm focus-visible:ring-2 focus-visible:outline-none';
 
 const OTHER = '__other';
 
@@ -27,7 +24,9 @@ const SECURITY_CONTEXTS: ReasonContext[] = SECURITY_REASON_CONTEXTS;
 
 /**
  * A reason, chosen rather than typed: a list of ready-made reasons for the part
- * of the system it is asked in, and "Other" to write one by hand.
+ * of the system it is asked in, and "Other" to write one by hand. Drawn with
+ * the shared `NativeSelect` and `Textarea`, so it looks like every other
+ * dropdown and text box on the form it sits in (polish, 2026-12-15).
  *
  * A drop-in for the `<textarea name="reason">` it replaces. Chosen from the
  * list, the reason is posted exactly as a typed one would be (a hidden field of
@@ -74,7 +73,7 @@ export default function ReasonTextarea({
 
     return (
         <div className="space-y-2">
-            <select
+            <NativeSelect
                 id={id}
                 value={choice}
                 required={required && preset === null && choice !== OTHER}
@@ -82,7 +81,6 @@ export default function ReasonTextarea({
                 aria-invalid={rest['aria-invalid']}
                 aria-describedby={rest['aria-describedby']}
                 onChange={(event) => choose(event.target.value)}
-                className={cn(controlClass, 'h-9 py-0 max-sm:h-10')}
             >
                 <option value="">{t('reasons.choose')}</option>
                 {keys.map((key) => (
@@ -91,14 +89,14 @@ export default function ReasonTextarea({
                     </option>
                 ))}
                 <option value={OTHER}>{t('reasons.other')}</option>
-            </select>
+            </NativeSelect>
 
             {preset !== null && name !== undefined && (
                 <input type="hidden" name={name} value={preset} />
             )}
 
             {choice === OTHER && (
-                <textarea
+                <Textarea
                     {...rest}
                     minLength={required ? rest.minLength : undefined}
                     name={name}
@@ -110,7 +108,7 @@ export default function ReasonTextarea({
                         value === undefined ? defaultValue : undefined
                     }
                     onChange={onChange}
-                    className={cn(controlClass, className)}
+                    className={className}
                     // Typing is the point of "Other": go straight to it.
                     autoFocus
                 />

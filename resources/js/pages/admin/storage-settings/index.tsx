@@ -148,7 +148,7 @@ export default function StorageSettingsIndex({ settings, can }: Props) {
                         <Form
                             {...StorageSettingsController.enable.form()}
                             options={{ preserveScroll: true }}
-                            className="mt-5 border-t pt-4"
+                            className="mt-5 border-t pt-4 max-sm:mt-0 max-sm:border-t-0 max-sm:pt-0"
                         >
                             {({
                                 errors: enableErrors,

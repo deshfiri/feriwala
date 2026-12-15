@@ -42,54 +42,51 @@ export default function PageHeader({
     className?: string;
 }) {
     return (
-        <div
-            className={cn(
-                'flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between',
-                className,
+        <div className={cn('space-y-3', className)}>
+            {back && (
+                <Link
+                    href={back.href}
+                    className="text-muted-foreground hover:text-foreground -ml-0.5 inline-flex items-center gap-1.5 rounded-md text-sm font-medium transition-colors"
+                >
+                    <ArrowLeft aria-hidden="true" className="size-4" />
+                    {back.label}
+                </Link>
             )}
-        >
-            <div className="min-w-0 space-y-1.5">
-                {back && (
-                    <Link
-                        href={back.href}
-                        className="text-muted-foreground hover:text-foreground -ml-0.5 inline-flex items-center gap-1.5 rounded-md text-sm font-medium transition-colors"
-                    >
-                        <ArrowLeft aria-hidden="true" className="size-4" />
-                        {back.label}
-                    </Link>
-                )}
 
-                <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5">
-                    <h1 className="text-xl font-semibold tracking-tight text-balance break-words sm:text-2xl">
-                        {title}
-                    </h1>
-                    {meta}
+            <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
+                <div className="min-w-0 space-y-1.5">
+                    <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5">
+                        <h1 className="text-xl font-semibold tracking-tight text-balance break-words sm:text-2xl">
+                            {title}
+                        </h1>
+                        {meta}
+                    </div>
+
+                    {description && (
+                        <p className="text-muted-foreground max-w-3xl text-sm text-pretty">
+                            {description}
+                        </p>
+                    )}
                 </div>
 
-                {description && (
-                    <p className="text-muted-foreground max-w-3xl text-sm text-pretty">
-                        {description}
-                    </p>
+                {actions && (
+                    <div
+                        data-slot="page-header-actions"
+                        className={cn(
+                            'flex items-center gap-2',
+                            /*
+                             * A phone's row scrolls sideways when it has to, with
+                             * no scrollbar drawn and room round the buttons for
+                             * their focus rings.
+                             */
+                            '-m-1 scrollbar-none overflow-x-auto p-1',
+                            'sm:m-0 sm:-mt-0.5 sm:shrink-0 sm:flex-wrap sm:justify-end sm:overflow-visible sm:p-0',
+                        )}
+                    >
+                        {actions}
+                    </div>
                 )}
             </div>
-
-            {actions && (
-                <div
-                    data-slot="page-header-actions"
-                    className={cn(
-                        'flex items-center gap-2',
-                        /*
-                         * A phone's row scrolls sideways when it has to, with
-                         * no scrollbar drawn and room round the buttons for
-                         * their focus rings.
-                         */
-                        '-m-1 scrollbar-none overflow-x-auto p-1',
-                        'sm:m-0 sm:shrink-0 sm:flex-wrap sm:justify-end sm:overflow-visible sm:p-0',
-                    )}
-                >
-                    {actions}
-                </div>
-            )}
         </div>
     );
 }

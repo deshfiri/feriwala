@@ -195,7 +195,7 @@ function PackageCard({
                     </p>
                 )}
 
-                <p className="text-muted-foreground flex flex-wrap gap-x-3 text-xs">
+                <p className="text-muted-foreground flex flex-col gap-0.5 text-xs sm:flex-row sm:flex-wrap sm:gap-x-3 sm:gap-y-0">
                     <span>
                         {t('package.meta.fee')}:{' '}
                         {/* Rendered, never computed, in the browser (§36.1). */}
@@ -259,7 +259,12 @@ function PackageCard({
 
                 <div className="flex items-center gap-1.5 max-sm:-mx-1 max-sm:grid max-sm:basis-full max-sm:auto-cols-fr max-sm:grid-flow-col sm:contents">
                     {row.can.update && onEdit && (
-                        <Button variant="ghost" size="sm" onClick={onEdit}>
+                        <Button
+                            variant="ghost"
+                            size="sm"
+                            className="max-sm:border-input max-sm:border"
+                            onClick={onEdit}
+                        >
                             <Pencil className="size-4" />
                             {t('package.actions.edit')}
                         </Button>
@@ -269,6 +274,7 @@ function PackageCard({
                         <Button
                             variant="ghost"
                             size="sm"
+                            className="max-sm:border-input max-sm:border"
                             onClick={async () => {
                                 if (
                                     row.is_active &&
@@ -303,6 +309,7 @@ function PackageCard({
                         <ConfirmButton
                             variant="ghost"
                             size="sm"
+                            className="max-sm:border-input max-sm:border"
                             confirm={{
                                 confirmLabel: t('package.actions.archive'),
                             }}
