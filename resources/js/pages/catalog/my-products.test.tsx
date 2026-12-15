@@ -182,4 +182,63 @@ describe('My Products', () => {
         ).toBeInTheDocument();
         expect(maybeTest('buy-more')).not.toBeInTheDocument();
     });
+    it('lists each variation with its own figures', () => {
+        const unit = card().units[0];
+
+        render(
+            <MyProducts
+                products={page([
+                    card({
+                        units: [
+                            {
+                                ...unit,
+                                bpc: 'FW-PJ-M',
+                                variant: 'M',
+                                variant_sku: 'FW-PJ-M',
+                                available: 7,
+                            },
+                            {
+                                ...unit,
+                                bpc: 'FW-PJ-L',
+                                variant: 'L',
+                                variant_sku: 'FW-PJ-L',
+                                available: 11,
+                            },
+                        ],
+                    }),
+                ])}
+                filters={{ search: '' }}
+                send={send}
+            />,
+        );
+
+        const rows = byTest('my-product-variations').querySelectorAll(
+            'tbody tr',
+        );
+
+        expect(rows).toHaveLength(2);
+        expect(rows[0]).toHaveTextContent('FW-PJ-M');
+        expect(rows[0].querySelectorAll('td')[0]).toHaveTextContent('7');
+        expect(rows[1].querySelectorAll('td')[0]).toHaveTextContent('11');
+    });
+
+    it('says when a search finds nothing, and offers to clear it', () => {
+        render(
+            <MyProducts
+                products={page([])}
+                filters={{ search: 'kurta' }}
+                send={send}
+            />,
+        );
+
+        expect(
+            screen.getByText('partner_products.my_products.no_matches'),
+        ).toBeTruthy();
+        expect(
+            screen.getByText('partner_products.my_products.clear_search'),
+        ).toBeTruthy();
+        expect(
+            screen.queryByText('partner_products.my_products.empty_title'),
+        ).not.toBeInTheDocument();
+    });
 });
