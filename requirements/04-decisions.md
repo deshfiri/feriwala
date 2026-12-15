@@ -2530,13 +2530,13 @@ Banij silently absorbing it (D41's "gateway fees are recorded, not deducted").
   shows or carries a COD charge.
 - **Who pays, per storefront** (`websites.payment_config.gateway_fee.customer_pays`), chosen by the
   partner, **default OFF**:
-  - **OFF — partner pays.** The customer pays the order total; the fee (rate × the kept goods +
-    delivery + tax) is taken from the partner's settlement and added to Banij's receivable, exactly as
-    the COD charge is on a COD order.
-  - **ON — customer pays.** The fee (rate × the order total) is added to what the customer pays. It is
-    part of the total the storefront shows and is **never shown as a separate line** at checkout; on the
-    payment it is a `GatewayCharge` allocation, on the order `orders.payment_fee`, and it is Banij's, not
-    the partner's profit.
+    - **OFF — partner pays.** The customer pays the order total; the fee (rate × the kept goods +
+      delivery + tax) is taken from the partner's settlement and added to Banij's receivable, exactly as
+      the COD charge is on a COD order.
+    - **ON — customer pays.** The fee (rate × the order total) is added to what the customer pays. It is
+      part of the total the storefront shows and is **never shown as a separate line** at checkout; on the
+      payment it is a `GatewayCharge` allocation, on the order `orders.payment_fee`, and it is Banij's, not
+      the partner's profit.
 - **Frozen per order**: the rate and who pays are written on the order when it is placed
   (`payment_fee_percent`, `payment_fee_payer`), so a later change of rate or switch never rewrites an order
   already placed. Orders placed before this decision carry neither and settle exactly as before. Profit
@@ -2547,10 +2547,10 @@ Banij silently absorbing it (D41's "gateway fees are recorded, not deducted").
   leave the fee out of step with the total); customer and address edits still work.
 - **Banij Hub balance top-ups** (`payment.topup_gateway_fee_partner_pays`), chosen by the administrator
   only, **default ON**:
-  - **ON — partner pays.** The fee is added on top of the requested amount; the partner pays both; the
-    **requested amount** is credited (`WalletDeposit` + `GatewayCharge` allocations).
-  - **OFF — Banij pays.** The partner pays and is credited the requested amount; Banij absorbs the fee as
-    a benefit.
+    - **ON — partner pays.** The fee is added on top of the requested amount; the partner pays both; the
+      **requested amount** is credited (`WalletDeposit` + `GatewayCharge` allocations).
+    - **OFF — Banij pays.** The partner pays and is credited the requested amount; Banij absorbs the fee as
+      a benefit.
 - The storefront setting and the top-up setting are independent.
 
 ## D55 — Delivery outcomes: adjusted COD, delivery-charge-only, failed delivery, charge responsibility (2026-12-10) 🔒 — **amends D35 and D40**
@@ -2888,9 +2888,9 @@ items' full price plus delivery.
   is responsible. They wait in Returns as "Back from courier" with only the returned quantities.
   The kept units are marked sold.
 - Worked example: 2 × ৳1,300 + ৳120 delivery, wholesale ৳750. The customer keeps 1.
-  - Collected ৳1,420: Banij ৳750 + ৳120 + ৳14.20, Partner ৳535.80.
-  - Collected ৳800: the Partner owes ৳78.
-  - The return charge is ৳60.
+    - Collected ৳1,420: Banij ৳750 + ৳120 + ৳14.20, Partner ৳535.80.
+    - Collected ৳800: the Partner owes ৳78.
+    - The return charge is ৳60.
 - Orders paid online are not recorded this way. Record them as delivered and open a return.
 - A partial delivery recorded without kept quantities (a bulk update, a courier status) keeps its
   D55 meaning: nothing kept, delivery charge only.
@@ -3034,8 +3034,8 @@ The sidebar has one line for each list. "All orders" is gone. Without a section,
 
 - **Until Banij starts processing it.** The business may cancel its own paid wholesale order while it is paid and not yet processing. After that, cancelling needs Banij support. A reason is required.
 - **Refunded at once, to the wallet.** The money goes back without staff review, recorded as a refund request decided and processed on the spot, so the payment reads Refunded and cannot be refunded twice. Each credit is a new ledger entry the statement shows ("Order refund").
-  - Paid from the wallet: it returns as it was spent. Platform credit comes back as platform credit, withdrawable money as withdrawable.
-  - Paid online: the whole amount is credited as withdrawable money, which can be withdrawn like any other.
+    - Paid from the wallet: it returns as it was spent. Platform credit comes back as platform credit, withdrawable money as withdrawable.
+    - Paid online: the whole amount is credited as withdrawable money, which can be withdrawn like any other.
 - **Stock goes back to sale once.** A reservation still held is released; units the paid order moved into processing return to available through the stock ledger. An order whose stock comes from a Vendor offer, an allocation or anywhere but Banij's own stock is cancelled by Banij support.
 - **The Partner's own stock gives the units back** (fixed 2026-12-14; Project Owner approved the My Products plan, step 0). A paid purchase credits the Partner's own stock, so cancelling it takes exactly those units back, from that purchase's own cost lot. If some of them are already held, on their way, sold or back from a customer, the cancel is refused with the reason, and nothing changes. Before this fix a cancelled purchase left its units sellable on the Partner's storefront while the same units went back on sale centrally. `php artisan partner-stock:cancelled-purchases` (Actions → partner-stock-cancelled-purchases) lists the purchases this left behind, reading only; what to do with them is the owner's decision.
 - **Edit order** on a wholesale order is the shared dialog with the customer, address and note only; products and prices stay Banij's. The mobile app's wholesale cancellation still covers unpaid orders only.
@@ -3048,26 +3048,26 @@ The sidebar has one line for each list. "All orders" is gone. Without a section,
 - **Receiving the parcel confirms the return.** In Returns, Exchanges & Damages → Back from courier, staff count each item back into stock or as damaged (D65: damage charged to the Partner's wallet, owed when it cannot cover, or Banij's loss). Receiving it also confirms the return on the order's delivery outcome, which is when the courier's return charge is billed: to whoever was chosen when the delivery failed, else to the one chosen on receipt. A shared split stays for staff on the order.
 - **Partner or Banij bears a charge.** The delivery shortfall and the return charge are borne by the Partner (from its wallet, owed when it cannot cover) or by Banij (its own cost). Customer, Courier and a shared split are no longer offered; they stay only for what was recorded before.
 - **Partially delivered asks what happened**, and each answer is recorded as the outcome it is:
-  - *The customer kept nothing* and paid the courier the delivery charge, or a smaller amount staff enter: a failed delivery waiting for its parcel; the unpaid part is the shortfall.
-  - *The customer kept everything but paid less*: delivered, with the amount collected and the reason; the difference is borne as chosen.
-  - *The customer kept some items*: as before (D65), on the order's own page, item by item; the kept items are sold and the rest is expected back.
-  - In bulk, the first two take an amount for each selected order (or each order's own delivery charge). The third needs per-item quantities, so it is done on each order's page.
+    - _The customer kept nothing_ and paid the courier the delivery charge, or a smaller amount staff enter: a failed delivery waiting for its parcel; the unpaid part is the shortfall.
+    - _The customer kept everything but paid less_: delivered, with the amount collected and the reason; the difference is borne as chosen.
+    - _The customer kept some items_: as before (D65), on the order's own page, item by item; the kept items are sold and the rest is expected back.
+    - In bulk, the first two take an amount for each selected order (or each order's own delivery charge). The third needs per-item quantities, so it is done on each order's page.
 - **No separate Book courier.** Every step from Processing on books the default courier first when the order is not booked yet — on the order page and in bulk — so an order that got past Processing unbooked is booked on its next step rather than by hand. The Book courier buttons are gone.
 
 **Amended 2026-12-14: My Products is the Partner's own stock at Banij Warehouse** (Project Owner: "Partners should be able to purchase products in wholesale quantities and store them at Banij's warehouse … When fulfilling orders from that partner's owned inventory, Banij charges only the applicable service charges, never the product purchase cost again"; "if they store in the Banij's house, then it will be in the my product. If they just take the delivery into their address … it will just be a casual product buying in wholesale"). Approved as a plan in four releases. This amends D34 (one wholesale checkout), D40 and D65 (the cost of the Partner's own stock).
 
-- **Two choices at the wholesale checkout**, and only two: *Store at Banij Warehouse* and *Deliver to My Address*. No warehouse is named, located or chosen; Banij places the units internally. *Deliver* is preselected, as every purchase was delivered before; the mobile app gets *Deliver* until it sends the choice.
-  - *Store*: no delivery charge and no shipping address (a billing address is still kept, for the invoice and the payment). Once paid, the units are the Partner's own stock, in My Products, held for them alone and no longer for sale to anyone else. Banij's own count records them as sold to the Partner; the Partner's cost lots say which warehouse holds them. The order ends **Stored at Banij Warehouse** instead of being shipped.
-  - *Deliver*: an ordinary purchase through the regular wholesale fulfilment. Nothing goes into My Products or the Partner's stock.
-  - The choice is stamped on the order and cannot be changed afterwards.
+- **Two choices at the wholesale checkout**, and only two: _Store at Banij Warehouse_ and _Deliver to My Address_. No warehouse is named, located or chosen; Banij places the units internally. _Deliver_ is preselected, as every purchase was delivered before; the mobile app gets _Deliver_ until it sends the choice.
+    - _Store_: no delivery charge and no shipping address (a billing address is still kept, for the invoice and the payment). Once paid, the units are the Partner's own stock, in My Products, held for them alone and no longer for sale to anyone else. Banij's own count records them as sold to the Partner; the Partner's cost lots say which warehouse holds them. The order ends **Stored at Banij Warehouse** instead of being shipped.
+    - _Deliver_: an ordinary purchase through the regular wholesale fulfilment. Nothing goes into My Products or the Partner's stock.
+    - The choice is stamped on the order and cannot be changed afterwards.
 - **A stored purchase may be cancelled while none of its units are used** (none held for an order, on their way, sold or sent to the Partner): the whole amount goes back to the wallet as for any paid wholesale cancellation, and the units go back on sale. Once any unit is used it cannot be cancelled.
 - **The Partner's own stock is never charged its cost again** (Storefront profit formula 4). A storefront line filled from the Partner's own units has its purchase cost reported, for profit and loss, and never taken from the sale; only the service charges that apply come off (delivery, the COD fee, the payment gateway fee, the return charge and the like). A line filled from Banij's own stock is charged as before. A profit already credited keeps the formula it was credited under; earlier own-stock sales are put right only after the owner approves a report of them.
 - **Own stock first.** A storefront line takes the Partner's own units when they cover the whole line; otherwise the whole line comes from Banij's own stock at Banij's normal price, for every account type (as the code already did, and as approved). Each order line records which it used.
 - **Send my stock to me** (Project Owner: "if the partner wants to receive that product into his address, he can just pay the delivery charge along with any kind of charges applicable"; approved 2026-12-14 as decision 7 of the plan). From My Products the Partner picks any number of their available units and one of their saved addresses. It becomes a wholesale order marked as shipping their own stock:
-  - The units are held from their own stock at once, so no storefront can sell them meanwhile. The lines cost nothing; the order is paid for the normal delivery charge for that address's area and the parcel's weight, with its tax, online or from the wallet. No packaging or fulfilment charge for now. The server works out the charge; the browser never sends it.
-  - It goes through the regular wholesale fulfilment and courier steps. At handover the units are on their way; once delivered they leave the Partner's stock, shown in My Products as *Sent to you*, not as sold. A parcel the courier brings back puts them back in the Partner's stock.
-  - It may be cancelled until it is packed: the units go back to the Partner's available stock, the delivery charge goes back to the wallet, and the warehouse stops work on it. Once packed it cannot be cancelled.
-  - A line holding the Partner's own units cannot have a second source allocated to it.
+    - The units are held from their own stock at once, so no storefront can sell them meanwhile. The lines cost nothing; the order is paid for the normal delivery charge for that address's area and the parcel's weight, with its tax, online or from the wallet. No packaging or fulfilment charge for now. The server works out the charge; the browser never sends it.
+    - It goes through the regular wholesale fulfilment and courier steps. At handover the units are on their way; once delivered they leave the Partner's stock, shown in My Products as _Sent to you_, not as sold. A parcel the courier brings back puts them back in the Partner's stock.
+    - It may be cancelled until it is packed: the units go back to the Partner's available stock, the delivery charge goes back to the wallet, and the warehouse stops work on it. Once packed it cannot be cancelled.
+    - A line holding the Partner's own units cannot have a second source allocated to it.
 - **Partner stock for staff** (step 6 of the plan, approved 2026-12-14). Under Inventory, staff with `inventory.view` see every Partner's stored units by Banij warehouse: free units, units held for orders, and units in no known warehouse. A Partner never reaches this screen, and nothing on it reaches the Partner.
-  - **Moving units between warehouses** needs `inventory.edit` and a reason. Only free units move, oldest first. A switched-off warehouse can send units but not receive them. The move never changes the Partner's figures or their My Products history, and never changes what their stock cost: each moved batch keeps its cost and purchase date, and a stored purchase whose units were moved can still be cancelled while none of them are used. Every move is kept for good with who made it and why.
-  - **The stock check** compares, for each Partner product, the Partner's available units with what the warehouse batches hold, and the Partner's held units with the active holds, and flags units in no known warehouse. It only reports; nothing is corrected automatically.
+    - **Moving units between warehouses** needs `inventory.edit` and a reason. Only free units move, oldest first. A switched-off warehouse can send units but not receive them. The move never changes the Partner's figures or their My Products history, and never changes what their stock cost: each moved batch keeps its cost and purchase date, and a stored purchase whose units were moved can still be cancelled while none of them are used. Every move is kept for good with who made it and why.
+    - **The stock check** compares, for each Partner product, the Partner's available units with what the warehouse batches hold, and the Partner's held units with the active holds, and flags units in no known warehouse. It only reports; nothing is corrected automatically.

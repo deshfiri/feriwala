@@ -1,9 +1,8 @@
-
 /* Tailwind CSS v4 */
 
 /* Preserve existing project styles */
-@import "tailwindcss/theme";
-@import "tailwindcss/utilities";
+@import 'tailwindcss/theme';
+@import 'tailwindcss/utilities';
 
 /* Light only: `dark:` utilities apply only under [data-theme=dark], which nothing sets (theme.js forces light). */
 @custom-variant dark (&:where([data-theme="dark"], [data-theme="dark"] *));
@@ -69,7 +68,9 @@
     font-weight: 700;
     text-decoration: none;
     white-space: nowrap;
-    transition: background-color 200ms ease, color 200ms ease;
+    transition:
+        background-color 200ms ease,
+        color 200ms ease;
 }
 
 .category-navigation__all:hover {
@@ -135,7 +136,9 @@
     line-height: 1.4;
     text-decoration: none;
     white-space: nowrap;
-    transition: background-color 200ms ease, color 200ms ease;
+    transition:
+        background-color 200ms ease,
+        color 200ms ease;
 }
 
 .category-navigation__link:hover {
@@ -252,7 +255,9 @@
 .storefront-header-search {
     background: #f8fafc;
     border: 1px solid #e2e8f0;
-    transition: border-color 200ms ease, box-shadow 200ms ease;
+    transition:
+        border-color 200ms ease,
+        box-shadow 200ms ease;
 }
 
 .storefront-header-search:focus-within {
@@ -282,7 +287,9 @@
     border-radius: 9999px;
     background: #0284c7;
     color: #ffffff;
-    transition: background-color 200ms ease, transform 200ms ease;
+    transition:
+        background-color 200ms ease,
+        transform 200ms ease;
 }
 
 .storefront-header-search button:hover .storefront-header-search__icon {

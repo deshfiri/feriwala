@@ -120,7 +120,9 @@
             state.controller.abort();
         }
 
-        state.controller = window.AbortController ? new AbortController() : null;
+        state.controller = window.AbortController
+            ? new AbortController()
+            : null;
 
         return fetch(url, {
             method: 'POST',
@@ -175,7 +177,10 @@
             cart.setAttribute('aria-busy', pending > 0 ? 'true' : 'false');
 
             if (checkoutLink) {
-                checkoutLink.setAttribute('aria-disabled', pending > 0 ? 'true' : 'false');
+                checkoutLink.setAttribute(
+                    'aria-disabled',
+                    pending > 0 ? 'true' : 'false',
+                );
                 checkoutLink.classList.toggle('is-disabled', pending > 0);
             }
         };
@@ -209,11 +214,16 @@
                     input.value = String(data.quantity);
                     input.setAttribute('data-confirmed', String(data.quantity));
                 } else if (!ok) {
-                    input.value = input.getAttribute('data-confirmed') || input.value;
+                    input.value =
+                        input.getAttribute('data-confirmed') || input.value;
                 }
 
                 if (error) {
-                    error.textContent = ok ? '' : data.message || error.getAttribute('data-fallback') || '';
+                    error.textContent = ok
+                        ? ''
+                        : data.message ||
+                          error.getAttribute('data-fallback') ||
+                          '';
                     error.hidden = ok || !error.textContent;
                 }
 
@@ -241,8 +251,14 @@
                 }
 
                 if (checkoutLink && data.checkout_blocked !== undefined) {
-                    checkoutLink.classList.toggle('is-blocked', !!data.checkout_blocked);
-                    checkoutLink.setAttribute('aria-disabled', data.checkout_blocked ? 'true' : 'false');
+                    checkoutLink.classList.toggle(
+                        'is-blocked',
+                        !!data.checkout_blocked,
+                    );
+                    checkoutLink.setAttribute(
+                        'aria-disabled',
+                        data.checkout_blocked ? 'true' : 'false',
+                    );
                 }
             };
 
@@ -251,9 +267,14 @@
 
                 var value = parseInt(input.value, 10);
 
-                if (!value || value < 1 || String(value) === input.getAttribute('data-confirmed')) {
+                if (
+                    !value ||
+                    value < 1 ||
+                    String(value) === input.getAttribute('data-confirmed')
+                ) {
                     if (!value || value < 1) {
-                        input.value = input.getAttribute('data-confirmed') || '1';
+                        input.value =
+                            input.getAttribute('data-confirmed') || '1';
                     }
 
                     return;
@@ -665,7 +686,9 @@
                 }
 
                 // The delivery charge depends on it: ask for fresh figures.
-                hidden.dispatchEvent(new CustomEvent('areachange', { bubbles: true }));
+                hidden.dispatchEvent(
+                    new CustomEvent('areachange', { bubbles: true }),
+                );
 
                 if (level === 1) {
                     suggest(district, chosen ? label : '');
@@ -725,7 +748,11 @@
                 quoteTotals.innerHTML = data.totals_html;
             }
 
-            if (data.note_html !== undefined && data.note_html !== null && quoteNote) {
+            if (
+                data.note_html !== undefined &&
+                data.note_html !== null &&
+                quoteNote
+            ) {
                 quoteNote.innerHTML = data.note_html;
             }
 
@@ -764,7 +791,8 @@
                     event.stopImmediatePropagation();
 
                     if (areaError && !areaField.value) {
-                        areaError.textContent = areaError.getAttribute('data-required') || '';
+                        areaError.textContent =
+                            areaError.getAttribute('data-required') || '';
                         areaError.hidden = !areaError.textContent;
                     }
                 }
