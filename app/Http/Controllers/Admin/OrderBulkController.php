@@ -21,6 +21,7 @@ use App\Domain\Order\Queries\OrderInvoiceDocument;
 use App\Http\Controllers\Concerns\RendersShipmentLabels;
 use App\Http\Controllers\Controller;
 use App\Models\User;
+use App\Support\Feedback\BulkActionToast;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
@@ -74,27 +75,18 @@ class OrderBulkController extends Controller
             }
 
             $result = $bulk->each($actor, $steps, $validated['note'] ?? null);
-            $named = __('orders.admin.bulk.next_step');
         } else {
             $step = OrderStepAction::from($validated['step']);
+            $steps = [$step];
             $result = $bulk->handle($actor, array_values($validated['orders']), $step, $validated['note'] ?? null);
-            $named = $step->label();
         }
 
-        Inertia::flash([
-            'toast' => [
-                'type' => $result['refused'] === [] ? 'success' : 'warning',
-                'message' => __('orders.admin.bulk.summary', [
-                    'step' => $named,
-                    'changed' => $result['changed'],
-                    'unchanged' => $result['unchanged'],
-                    'refused' => count($result['refused']),
-                ]),
-            ],
-            'bulk_result' => $result,
-        ]);
+        // Named by its stage, as the button was; mixed steps have no one name.
+        $stages = array_values(array_unique(array_map(fn (OrderStepAction $step) => $step->stage()->label(), $steps)));
 
-        return back();
+        return $this->told('orders.admin.bulk.moved', $result, [
+            'step' => count($stages) === 1 ? $stages[0] : __('orders.admin.bulk.the_next_step'),
+        ]);
     }
 
     /**
@@ -140,20 +132,7 @@ class OrderBulkController extends Controller
             array_filter((array) ($validated['amounts'] ?? []), fn ($amount) => is_string($amount) && $amount !== ''),
         );
 
-        Inertia::flash([
-            'toast' => [
-                'type' => $result['refused'] === [] ? 'success' : 'warning',
-                'message' => __('delivery_outcome.bulk.summary', [
-                    'outcome' => $outcome->label(),
-                    'changed' => $result['changed'],
-                    'unchanged' => $result['unchanged'],
-                    'refused' => count($result['refused']),
-                ]),
-            ],
-            'bulk_result' => $result,
-        ]);
-
-        return back();
+        return $this->told('delivery_outcome.bulk.recorded', $result, ['outcome' => $outcome->label()]);
     }
 
     /**
@@ -185,15 +164,26 @@ class OrderBulkController extends Controller
 
         $result = $bulk->book($actor, array_values($validated['orders']));
 
+        return $this->told('orders.admin.bulk.booked', $result);
+    }
+
+    /**
+     * Back to the list, with one notification of what was done and, under it,
+     * each order that was refused and why.
+     *
+     * @param  array{changed: int, unchanged: int, refused: list<array{id: string, reference: string, reason: string}>}  $result
+     * @param  array<string, string>  $replace
+     */
+    protected function told(string $words, array $result, array $replace = []): RedirectResponse
+    {
         Inertia::flash([
-            'toast' => [
-                'type' => $result['refused'] === [] ? 'success' : 'warning',
-                'message' => __('orders.admin.bulk.book_summary', [
-                    'booked' => $result['changed'],
-                    'unchanged' => $result['unchanged'],
-                    'refused' => count($result['refused']),
-                ]),
-            ],
+            'toast' => BulkActionToast::make(
+                $words,
+                $result['changed'],
+                $result['unchanged'],
+                array_map(fn (array $refusal) => ['name' => $refusal['reference'], 'reason' => $refusal['reason']], $result['refused']),
+                $replace,
+            ),
             'bulk_result' => $result,
         ]);
 

@@ -715,9 +715,11 @@ return [
             'settled' => 'Payable settled.',
             'confirm_password_first' => 'Confirm your password before settling a payable.',
             'confirm_password' => 'Confirm password',
-            'bulk_result_title' => 'Some payables could not be settled',
-            'bulk_result_succeeded' => ':count settled successfully.',
-            'dismiss' => 'Dismiss',
+            'bulk_settled' => [
+                'done' => '{0} No payables settled|{1} 1 payable settled|[2,*] :count payables settled',
+                'refused' => ':count not settled',
+                'none' => '{1} 1 payable not settled|[2,*] :count payables not settled',
+            ],
         ],
 
         'wallets' => [

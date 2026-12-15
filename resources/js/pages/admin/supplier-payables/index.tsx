@@ -1,7 +1,6 @@
 import { Head, Link, router } from '@inertiajs/react';
 import { Coins } from 'lucide-react';
 import { useState } from 'react';
-import AlertError from '@/components/alert-error';
 import DataTable from '@/components/data-table/data-table';
 import MoneyAmount from '@/components/money-amount';
 import PageContainer from '@/components/page-container';
@@ -50,11 +49,6 @@ type Row = {
     created_at: string;
 };
 
-type BulkResult = {
-    succeeded: number;
-    refused: { reference: string; reason: string }[];
-};
-
 /**
  * Every Supplier payable, for staff holding `supplier_payable.view` — a
  * permission deliberately separate from `supplier_payable.approve`, which
@@ -75,7 +69,6 @@ export default function AdminSupplierPayablesIndex({
     const { getFilter, setFilter } = useTableQuery({ only: RELOAD_PROPS });
     const [selected, setSelected] = useState<Set<string | number>>(new Set());
     const [confirming, setConfirming] = useState(false);
-    const [result, setResult] = useState<BulkResult | null>(null);
 
     const offersBulk = can.settle && passwordConfirmed;
 
@@ -158,38 +151,6 @@ export default function AdminSupplierPayablesIndex({
                             </Link>
                         </Button>
                     </div>
-                )}
-
-                {result && result.refused.length > 0 && (
-                    <div className="space-y-2">
-                        <AlertError
-                            title={t(
-                                'supplier.admin.payables.bulk_result_title',
-                            )}
-                            errors={result.refused.map(
-                                (refusal) =>
-                                    `${refusal.reference} — ${refusal.reason}`,
-                            )}
-                        />
-                        <Button
-                            variant="ghost"
-                            size="sm"
-                            onClick={() => setResult(null)}
-                        >
-                            {t('supplier.admin.payables.dismiss')}
-                        </Button>
-                    </div>
-                )}
-
-                {result && result.refused.length === 0 && (
-                    <p
-                        className="text-success-foreground text-sm"
-                        role="status"
-                    >
-                        {t('supplier.admin.payables.bulk_result_succeeded', {
-                            count: result.succeeded,
-                        })}
-                    </p>
                 )}
 
                 <DataTable
@@ -348,8 +309,7 @@ export default function AdminSupplierPayablesIndex({
                 <BulkSettleDialog
                     ids={[...selected].map(String)}
                     onClose={() => setConfirming(false)}
-                    onDone={(next) => {
-                        setResult(next);
+                    onDone={() => {
                         setSelected(new Set());
                         setConfirming(false);
                     }}
@@ -366,14 +326,12 @@ function BulkSettleDialog({
 }: {
     ids: string[];
     onClose: () => void;
-    onDone: (result: BulkResult | null) => void;
+    onDone: () => void;
 }) {
     const { t } = useTranslation();
     const [processing, setProcessing] = useState(false);
 
     const submit = () => {
-        let received: BulkResult | null = null;
-
         router.post(
             SupplierPayableController.bulkSettle.url(),
             { payables: ids },
@@ -381,11 +339,7 @@ function BulkSettleDialog({
                 preserveScroll: true,
                 onStart: () => setProcessing(true),
                 onFinish: () => setProcessing(false),
-                onFlash: (flash) => {
-                    received =
-                        (flash.bulk_result as BulkResult | undefined) ?? null;
-                },
-                onSuccess: () => onDone(received),
+                onSuccess: onDone,
             },
         );
     };
