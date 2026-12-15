@@ -39,7 +39,7 @@
             <tr><td><code>app/Http/Controllers/Api/Mobile/V1/Supplier/</code></td><td>Mobile supplier API</td></tr>
             <tr><td><code>app/Http/Controllers/Admin/{Supplier,ManagedSupplier,SupplierListing,SupplierListingLotReview,SupplierOffer,SupplierStock,SupplierAllocation,SupplierPayable,SupplierWallet,SupplierWalletAdjustment,SupplierWithdrawal,ProductSupplier}Controller.php</code></td><td>Staff screens</td></tr>
             <tr><td><code>app/Http/Middleware/EnsureSupplierIsOperational.php</code>, <code>EnsureMobileSupplierIsOperational.php</code></td><td>Aliases <code>supplier.operational</code> and <code>mobile.operational</code> (<code>bootstrap/app.php</code>)</td></tr>
-            <tr><td><code>routes/supplier.php</code>, <code>routes/mobile/supplier/*.php</code>, <code>routes/web.php</code> (admin section)</td><td>Routes</td></tr>
+            <tr><td><code>routes/supplier.php</code>, <code>routes/mobile/supplier/*.php</code>, <code>routes/web/admin/vendors.php</code></td><td>Routes</td></tr>
             <tr><td><code>config/supplier.php</code>, <code>config/auth.php</code></td><td>Confirmation deadline; guard, provider, password broker</td></tr>
             <tr><td><code>resources/js/pages/supplier/**</code>, <code>pages/admin/{suppliers,supplier-*}/**</code></td><td>Frontend</td></tr>
             <tr><td><code>lang/{en,bn}/supplier.php</code>, <code>product_suppliers.php</code></td><td>Strings</td></tr>
@@ -337,7 +337,7 @@
     </table>
     <div class="callout callout-warn"><p><strong>Gotcha (observed, not decided).</strong> The mobile controller directories <code>Registration</code>, <code>Verification</code>, <code>Kyc</code>, <code>Password</code>, <code>Addresses</code>, <code>PayoutMethods</code>, <code>Banks</code>, <code>Locations</code> and <code>Account</code> (profile, security, notifications, dashboard, deletion) exist under <code>app/Http/Controllers/Api/Mobile/V1/Supplier/</code>, but I found no route referencing them in <code>routes/mobile/supplier/**</code> (the only files that mention <code>V1\Supplier\</code> are the eleven listed there). Until routes are added they are unreachable, so a mobile supplier cannot register, verify, submit KYC or reset a password from the app. Confirm with the team before relying on them.</p></div>
 
-    <h3>Staff (admin) routes (<code>routes/web.php</code>, inside the <code>admin</code> group: <code>auth</code>, <code>noindex</code>, <code>two-factor</code>)</h3>
+    <h3>Staff (admin) routes (<code>routes/web/admin/vendors.php</code>, inside the <code>admin</code> group: <code>auth</code>, <code>noindex</code>, <code>two-factor</code>)</h3>
     <table>
         <thead><tr><th>Area</th><th>Route names (<code>admin.</code> prefix)</th><th>Controller; guard</th></tr></thead>
         <tbody>

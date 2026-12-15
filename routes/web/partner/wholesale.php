@@ -1,0 +1,64 @@
+<?php
+
+use App\Http\Controllers\Erp\WholesaleCartController;
+use App\Http\Controllers\Erp\WholesaleCheckoutController;
+use App\Http\Controllers\Erp\WholesaleOrderController;
+use Illuminate\Support\Facades\Route;
+
+/*
+ * The wholesale cart, checkout and orders.
+ * Loaded by routes/web.php, inside the partner group.
+ */
+
+/*
+ * The ERP wholesale cart (§14, P4-4, P4-5). Self-scoped through the
+ * signed-in person: no cart identifier in any URL, and a line is found
+ * only inside the requester's own cart. Every figure is priced again on
+ * the server; nothing the browser sends is charged.
+ */
+Route::get('wholesale/cart', [WholesaleCartController::class, 'show'])
+    ->name('wholesale.cart.show');
+Route::post('wholesale/cart/items', [WholesaleCartController::class, 'store'])
+    ->name('wholesale.cart.items.store');
+Route::patch('wholesale/cart/items/{item}', [WholesaleCartController::class, 'update'])
+    ->name('wholesale.cart.items.update');
+Route::delete('wholesale/cart/items/{item}', [WholesaleCartController::class, 'destroy'])
+    ->name('wholesale.cart.items.destroy');
+Route::post('wholesale/cart/prices', [WholesaleCartController::class, 'acceptPrices'])
+    ->name('wholesale.cart.prices.accept');
+
+// Wholesale checkout (§14, P4-6), over the person's own cart.
+Route::get('wholesale/checkout', [WholesaleCheckoutController::class, 'show'])
+    ->name('wholesale.checkout.show');
+Route::put('wholesale/checkout/coupon', [WholesaleCheckoutController::class, 'applyCoupon'])
+    ->name('wholesale.checkout.coupon.apply');
+Route::delete('wholesale/checkout/coupon', [WholesaleCheckoutController::class, 'removeCoupon'])
+    ->name('wholesale.checkout.coupon.remove');
+Route::put('wholesale/checkout/destination', [WholesaleCheckoutController::class, 'chooseDestination'])
+    ->name('wholesale.checkout.destination.update');
+Route::put('wholesale/checkout/address', [WholesaleCheckoutController::class, 'useAddress'])
+    ->name('wholesale.checkout.address.use');
+Route::put('wholesale/checkout/addresses/{type}', [WholesaleCheckoutController::class, 'updateAddress'])
+    ->whereIn('type', ['billing', 'shipping'])
+    ->name('wholesale.checkout.addresses.update');
+Route::post('wholesale/checkout/confirmation', [WholesaleCheckoutController::class, 'confirm'])
+    ->name('wholesale.checkout.confirmation.store');
+Route::delete('wholesale/checkout/confirmation', [WholesaleCheckoutController::class, 'withdrawConfirmation'])
+    ->name('wholesale.checkout.confirmation.destroy');
+
+// The account's own wholesale orders (§10.2, P4-9–P4-12).
+Route::get('wholesale/orders', [WholesaleOrderController::class, 'index'])
+    ->name('wholesale.orders.index');
+Route::post('wholesale/orders', [WholesaleOrderController::class, 'store'])
+    ->name('wholesale.orders.store');
+// A wholesale order opens under Orders (D68); its old address still leads there.
+Route::get('orders/wholesale/{order}', [WholesaleOrderController::class, 'show'])
+    ->name('wholesale.orders.show');
+Route::get('wholesale/orders/{order}', fn (string $order) => redirect()->route('wholesale.orders.show', $order, 301));
+Route::post('wholesale/orders/{order}/payment', [WholesaleOrderController::class, 'pay'])
+    ->name('wholesale.orders.payment.store');
+Route::post('wholesale/orders/{order}/cancellation', [WholesaleOrderController::class, 'cancel'])
+    ->name('wholesale.orders.cancellation.store');
+// Correcting where it goes and the note before packing (D68).
+Route::post('wholesale/orders/{order}/details', [WholesaleOrderController::class, 'revise'])
+    ->name('wholesale.orders.details');

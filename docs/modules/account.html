@@ -304,7 +304,7 @@
         <tr><td><code>accounts.open-dashboard</code></td><td>GET <code>/admin/accounts/{account}/open-dashboard</code> (<code>signed</code>)</td><td><code>DashboardAccessController@partner</code>; the way back, <code>impersonation.stop</code>, sits outside the group on purpose</td></tr>
         <tr><td><code>accounts.assign-package</code></td><td>POST <code>/admin/accounts/{account}/package</code></td><td><code>PackageAssignmentController</code></td></tr>
         <tr><td><code>activations.index</code>, <code>.show</code>, <code>.approve</code>, <code>.request-resubmission</code>, <code>.suspend</code>, <code>.hold</code></td><td><code>/admin/activations</code>, <code>/admin/activations/{account}[/approve|/request-resubmission|/suspend|/hold]</code></td><td><code>ActivationReviewController</code></td></tr>
-        <tr><td><code>identities.lock</code>, <code>identities.unlock</code> (names inferred from <code>routes/web.php</code>)</td><td>POST/DELETE <code>/admin/identities/{user}/lock</code></td><td><code>IdentityAccessController</code></td></tr>
+        <tr><td><code>identities.lock</code>, <code>identities.unlock</code> (names inferred from <code>routes/web/admin/packages.php</code>)</td><td>POST/DELETE <code>/admin/identities/{user}/lock</code></td><td><code>IdentityAccessController</code></td></tr>
         <tr><td><code>deletions.index</code>, <code>.show</code>, <code>.approve</code> (<code>RequirePassword</code>), <code>.reject</code></td><td><code>/admin/deletions[/{deletionRequest}[/approve|/reject]]</code></td><td><code>DeletionRequestController</code></td></tr>
         </tbody>
     </table>
@@ -422,7 +422,7 @@
     <ol>
         <li>Write an Action that locks the account row, changes state through <code>ChangeAccountStatus</code> where status changes, and writes an <code>AuditEntry</code> with <code>module: 'account'</code> and <code>accountId</code>.</li>
         <li>Add a method to <code>BusinessAccountPolicy</code> that treats membership as a refusal and asks a catalogue permission via <code>PermissionCatalogue::name()</code>.</li>
-        <li>Add the route in the <code>admin.</code> group of <code>routes/web.php</code> (before <code>accounts/{account}</code> if it is a literal segment). If the reason must be required, add the route name to <code>required_for</code> in <code>config/reasons.php</code>. Add <code>RequirePassword</code> for destructive actions.</li>
+        <li>Add the route in <code>routes/web/admin/accounts.php</code> (before <code>accounts/{account}</code> if it is a literal segment). If the reason must be required, add the route name to <code>required_for</code> in <code>config/reasons.php</code>. Add <code>RequirePassword</code> for destructive actions.</li>
         <li>Use <code>Gate::authorize('viewDossier', …)</code> for any screen that shows reviewer-written material, never <code>view</code>.</li>
     </ol>
     <h3>Add a staff-limited feature to a package</h3>
