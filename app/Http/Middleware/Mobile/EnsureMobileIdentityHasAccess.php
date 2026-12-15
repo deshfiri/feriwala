@@ -9,6 +9,7 @@ use App\Models\User;
 use Closure;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Laravel\Sanctum\PersonalAccessToken;
 use Symfony\Component\HttpFoundation\Response;
 
 /**
@@ -46,7 +47,9 @@ class EnsureMobileIdentityHasAccess
             return $next($request);
         }
 
-        $login->currentAccessToken()?->delete();
+        /** @var PersonalAccessToken|null $token */
+        $token = $login->currentAccessToken();
+        $token?->delete();
 
         return new JsonResponse([
             'code' => 'account_unavailable',

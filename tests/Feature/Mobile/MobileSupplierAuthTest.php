@@ -1,14 +1,16 @@
 <?php
 
+use App\Domain\Supplier\Enums\SupplierStatus;
 use App\Domain\Supplier\Models\Supplier;
 use App\Models\User;
+use Illuminate\Testing\TestResponse;
 
 /*
  * Suppliers are a separate account domain (D25): their own table, login and
  * tokens. A token for one must open nothing of the other's.
  */
 
-function mobileSupplierLogin(Supplier $supplier, array $overrides = []): Illuminate\Testing\TestResponse
+function mobileSupplierLogin(Supplier $supplier, array $overrides = []): TestResponse
 {
     return test()->postJson(route('mobile.v1.supplier.auth.login'), [
         'email' => $supplier->email,
@@ -67,7 +69,7 @@ test('a closed supplier loses its token on the next request', function () {
     $supplier = Supplier::factory()->create();
     $token = mobileSupplierLogin($supplier)->json('token');
 
-    $supplier->forceFill(['status' => App\Domain\Supplier\Enums\SupplierStatus::Closed])->save();
+    $supplier->forceFill(['status' => SupplierStatus::Closed])->save();
 
     $this->withToken($token)
         ->getJson(route('mobile.v1.supplier.auth.me'))

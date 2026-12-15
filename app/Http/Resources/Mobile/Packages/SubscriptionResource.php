@@ -2,6 +2,7 @@
 
 namespace App\Http\Resources\Mobile\Packages;
 
+use App\Domain\Package\Queries\AccountSubscription;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\JsonResource;
 
@@ -9,7 +10,7 @@ use Illuminate\Http\Resources\Json\JsonResource;
  * One term of the account's subscription (§8.2), as the account bought it: the name,
  * fee and features are the captured terms, not the package as it stands today.
  *
- * Built from {@see \App\Domain\Package\Queries\AccountSubscription}, whose money
+ * Built from {@see AccountSubscription}, whose money
  * values are already the server's own `{amount, currency, formatted}` rendering.
  *
  * @property array<string, mixed> $resource

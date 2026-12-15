@@ -126,11 +126,19 @@ class ImportAddressAreas
         });
 
         // Every storefront reads its districts and areas again (they keep them an hour).
-        if ($this->touched || $done['districts'] + $done['areas'] + $done['filled'] + $done['renamed'] + $done['rezoned'] + $done['merged'] > 0) {
+        if ($this->changedAnything($done)) {
             AnnounceDeliveryChanged::dispatch();
         }
 
         return $done;
+    }
+
+    /**
+     * @param  array{districts: int, areas: int, filled: int, renamed: int, rezoned: int, merged: int, missing: list<string>}  $done
+     */
+    protected function changedAnything(array $done): bool
+    {
+        return $this->touched || $done['districts'] + $done['areas'] + $done['filled'] + $done['renamed'] + $done['rezoned'] + $done['merged'] > 0;
     }
 
     /**

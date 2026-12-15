@@ -28,6 +28,14 @@ class WebsiteDetailResource extends JsonResource
     public function toArray(Request $request): array
     {
         $website = $this->resource;
+        /** @var list<array<string, mixed>> $charges */
+        $charges = $website['charges'];
+        /** @var list<array<string, mixed>> $domains */
+        $domains = $website['domains'];
+        /** @var list<array<string, mixed>> $hostings */
+        $hostings = $website['hostings'];
+        /** @var list<array<string, mixed>> $history */
+        $history = $website['history'];
 
         return [
             'id' => $website['id'],
@@ -85,7 +93,7 @@ class WebsiteDetailResource extends JsonResource
             'lifecycle' => $website['lifecycle'],
             /** @var array{health: string, health_label: string, api_connected_at: string|null, webhook_connected_at: string|null, last_synced_at: string|null} */
             'connection' => $website['connection'],
-            'charges' => collect($website['charges'])->map(fn (array $charge) => [
+            'charges' => collect($charges)->map(fn (array $charge) => [
                 /** Public identifier (ULID). */
                 'id' => $charge['id'],
                 'type' => $charge['type'],
@@ -99,7 +107,7 @@ class WebsiteDetailResource extends JsonResource
                 'period_start' => $charge['period_start'],
                 'period_end' => $charge['period_end'],
             ])->all(),
-            'domains' => collect($website['domains'])->map(fn (array $domain) => [
+            'domains' => collect($domains)->map(fn (array $domain) => [
                 /** Opaque handle, used in the renewal path. */
                 'id' => ServiceHandle::for('domain', (int) $domain['id']),
                 'domain' => $domain['domain'],
@@ -117,7 +125,7 @@ class WebsiteDetailResource extends JsonResource
                 'serves' => $domain['serves'],
                 'verified_at' => $domain['verified_at'],
             ])->all(),
-            'hostings' => collect($website['hostings'])->map(fn (array $hosting) => [
+            'hostings' => collect($hostings)->map(fn (array $hosting) => [
                 /** Opaque handle, used in the renewal path. */
                 'id' => ServiceHandle::for('hosting', (int) $hosting['id']),
                 'plan' => $hosting['plan'],
@@ -130,7 +138,7 @@ class WebsiteDetailResource extends JsonResource
                 /** @var array{amount: string, currency: string, formatted: string} */
                 'fee' => $hosting['fee'],
             ])->all(),
-            'history' => collect($website['history'])->map(fn (array $change) => [
+            'history' => collect($history)->map(fn (array $change) => [
                 'previous_status' => $change['previous_status'],
                 'new_status' => $change['new_status'],
                 'new_status_label' => $change['new_status_label'],

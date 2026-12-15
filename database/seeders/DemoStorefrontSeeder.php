@@ -10,7 +10,9 @@ use App\Domain\Catalog\Enums\ProductStatus;
 use App\Domain\Catalog\Models\Category;
 use App\Domain\Catalog\Models\Product;
 use App\Domain\Inventory\Actions\ReceivePartnerPurchase;
+use App\Domain\Order\Actions\StoreWholesalePurchase;
 use App\Domain\Order\Enums\OrderStatus;
+use App\Domain\Order\Enums\WholesaleDestination;
 use App\Domain\Order\Models\Order;
 use App\Domain\Order\Models\OrderItem;
 use App\Domain\Website\Actions\SelectProductForWebsite;
@@ -84,9 +86,13 @@ class DemoStorefrontSeeder extends Seeder
 
         $this->call(CategorySeeder::class);
 
-        $products = collect(self::PRODUCTS)->mapWithKeys(fn (array $row) => [$row[0] => $this->product($row)]);
+        $products = [];
 
-        $this->buyStock($account, $owner, $products->all());
+        foreach (self::PRODUCTS as $row) {
+            $products[$row[0]] = $this->product($row);
+        }
+
+        $this->buyStock($account, $owner, $products);
 
         $published = 0;
 
@@ -160,6 +166,8 @@ class DemoStorefrontSeeder extends Seeder
             'placed_by' => $owner->id,
             'status' => OrderStatus::Paid,
             'paid_at' => now(),
+            // Kept at Banij Warehouse: only that makes it the partner's own stock.
+            'wholesale_destination' => WholesaleDestination::Warehouse,
             'subtotal' => $total,
             'total' => $total,
         ]);
@@ -184,7 +192,8 @@ class DemoStorefrontSeeder extends Seeder
             ]);
         }
 
-        app(ReceivePartnerPurchase::class)->handle($order->fresh());
+        app(ReceivePartnerPurchase::class)->handle($order->refresh());
+        app(StoreWholesalePurchase::class)->handle($order);
     }
 
     /**

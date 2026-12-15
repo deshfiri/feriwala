@@ -165,7 +165,8 @@ return new class extends Migration
     }
 
     /**
-     * @param  list<string>  $columns
+     * @param  list<literal-string>  $columns
+     * @return literal-string
      */
     private function columns(array $columns): string
     {
@@ -173,7 +174,8 @@ return new class extends Migration
     }
 
     /**
-     * @param  list<string>  $columns
+     * @param  list<literal-string>  $columns
+     * @return literal-string
      */
     private function arguments(array $columns): string
     {

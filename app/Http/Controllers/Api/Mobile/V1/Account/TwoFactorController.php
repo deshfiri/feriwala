@@ -53,7 +53,7 @@ class TwoFactorController extends MobileController
         $user->refresh();
 
         return new JsonResponse(['data' => [
-            'secret_key' => Fortify::currentEncrypter()->decrypt($user->two_factor_secret),
+            'secret_key' => Fortify::currentEncrypter()->decrypt((string) $user->two_factor_secret),
             'qr_code_url' => $user->twoFactorQrCodeUrl(),
             'qr_code_svg' => $user->twoFactorQrCodeSvg(),
             'recovery_codes' => $user->recoveryCodes(),

@@ -36,12 +36,12 @@ class QuoteResource extends JsonResource
 
         return [
             /** Each component. A deduction (a coupon) is shown positive with `is_deduction` true and is taken off the total. */
-            'lines' => array_map(fn (QuoteLine $line) => [
+            'lines' => array_values(array_map(fn (QuoteLine $line) => [
                 'type' => $line->type->value,
                 'label' => $line->label(),
                 'amount' => new MoneyResource($line->amount),
                 'is_deduction' => $line->type->isDeduction(),
-            ], $quote->lines),
+            ], $quote->lines)),
             'subtotal' => new MoneyResource($quote->subtotal()),
             /** What the payer actually pays. */
             'total' => new MoneyResource($quote->total()),

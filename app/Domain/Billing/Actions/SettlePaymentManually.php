@@ -149,7 +149,7 @@ class SettlePaymentManually
             $locked->forceFill([
                 'gateway_reference' => $gatewayReference,
                 'completed_at' => now(),
-                'settled_amount' => $confirmed?->amount ?? $locked->amount,
+                'settled_amount' => $confirmed->amount ?? $locked->amount,
                 'gateway_settlement_reference' => $confirmed?->settlementReference,
                 'gateway_fee' => $confirmed?->fee,
                 'reconciliation_reason' => trim(($locked->reconciliation_reason ?? '')."\n".$note),

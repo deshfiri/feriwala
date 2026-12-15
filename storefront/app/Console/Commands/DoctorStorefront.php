@@ -8,6 +8,7 @@ use Illuminate\Console\Attributes\Description;
 use Illuminate\Console\Attributes\Signature;
 use Illuminate\Console\Command;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Schema;
 use Throwable;
 
 #[Signature('storefront:doctor')]
@@ -29,7 +30,7 @@ class DoctorStorefront extends Command
             DB::select('SELECT 1');
             $this->report(true, 'Database connection');
 
-            $missing = array_filter(['carts', 'checkouts', 'orders', 'sessions'], fn (string $table): bool => ! \Illuminate\Support\Facades\Schema::hasTable($table));
+            $missing = array_filter(['carts', 'checkouts', 'orders', 'sessions'], fn (string $table): bool => ! Schema::hasTable($table));
             $this->report($missing === [], 'Tables migrated', $missing === [] ? '' : 'run: php artisan migrate');
         } catch (Throwable $throwable) {
             $this->report(false, 'Database connection', $throwable->getMessage());

@@ -18,7 +18,7 @@ use Illuminate\Support\Carbon;
  * it could spend now, what it has spent over the last months, and the business
  * at a glance: the web dashboard's own figures, in the same shapes.
  *
- * @property array{account: BusinessAccount, user: User, spend: array<string, mixed>, filters: DashboardFilters, kpis: array<string, array<string, mixed>>, stages: array<string, mixed>|null} $resource
+ * @property array{account: BusinessAccount, user: User, spend: array{total: Money, months: int, series: list<array{key: string, label: string, points: list<array{label: string, formatted: string}>}>, breakdown: list<array{key: string, label: string, formatted: string}>}, filters: DashboardFilters, kpis: array<string, array<string, mixed>>, stages: array<string, mixed>|null} $resource
  */
 class DashboardResource extends JsonResource
 {

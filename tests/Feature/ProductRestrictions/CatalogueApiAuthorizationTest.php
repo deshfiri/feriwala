@@ -24,6 +24,7 @@ use App\Domain\Website\Models\Website;
 use App\Domain\Website\Models\WebsiteProduct;
 use App\Http\Controllers\Admin\BrandController;
 use App\Http\Controllers\Admin\CategoryController;
+use App\Http\Controllers\Admin\LearningCategoryController;
 use App\Http\Controllers\Admin\ProductAttributeController;
 use App\Http\Controllers\Admin\ProductBulkController;
 use App\Http\Controllers\Admin\ProductChannelController;
@@ -150,6 +151,12 @@ function catalogueApiOtherWriteRoutes(): array
         'admin.sourcing-groups.products.destroy' => SourcingGroupController::class,
         // Support ticket categories, not product categories.
         'admin.support.settings.categories.update' => SupportSettingsController::class,
+        // Learning Center categories group learning videos, not products.
+        'admin.learning-center.categories.store' => LearningCategoryController::class,
+        'admin.learning-center.categories.update' => LearningCategoryController::class,
+        'admin.learning-center.categories.destroy' => LearningCategoryController::class,
+        'admin.learning-center.categories.move' => LearningCategoryController::class,
+        'admin.learning-center.categories.toggle' => LearningCategoryController::class,
         // A storefront app's own release package, uploaded for shops to update to.
         'store-releases.store' => StoreReleaseController::class,
         'store-releases.chunk' => StoreReleaseController::class,

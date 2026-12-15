@@ -5,7 +5,7 @@
 
     try {
         window.localStorage.removeItem('theme');
-    } catch (error) {
+    } catch {
         // Storage blocked: nothing was saved, nothing to forget.
     }
 })();
