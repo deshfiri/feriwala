@@ -438,7 +438,7 @@
 
     <h2>Entry points</h2>
     <h3>Admin (platform staff)</h3>
-    <p>All under the <code>admin.</code> name prefix and <code>/admin</code> URL prefix, group middleware <code>auth</code>, <code>noindex</code>, <code>two-factor</code> (<code>routes/web.php</code>). Controllers: <code>Admin\OrderController</code> unless stated. Gates are <code>OrderPolicy</code> abilities.</p>
+    <p>All under the <code>admin.</code> name prefix and <code>/admin</code> URL prefix, group middleware <code>auth</code>, <code>noindex</code>, <code>two-factor</code> (<code>routes/web/admin/orders.php</code> and <code>shipments.php</code>). Controllers: <code>Admin\OrderController</code> unless stated. Gates are <code>OrderPolicy</code> abilities.</p>
     <table>
         <thead><tr><th>Name</th><th>Method</th><th>URL</th><th>Controller@method</th><th>Gate</th></tr></thead>
         <tbody>

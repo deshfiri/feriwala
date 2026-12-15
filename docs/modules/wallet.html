@@ -265,7 +265,7 @@
 
     <h2>Entry points</h2>
     <h3>Web routes</h3>
-    <p>Account side: <code>routes/web.php</code>, inside <code>auth</code> + <code>business.activated</code> (+ <code>noindex</code>). Admin side: <code>auth</code>, <code>noindex</code>, <code>two-factor</code>, prefix <code>/admin</code>, names <code>admin.*</code>. No id of the wallet appears in an account-side URL.</p>
+    <p>Account side: <code>routes/web/partner/wallet.php</code>, inside <code>auth</code> + <code>business.activated</code> (+ <code>noindex</code>). Admin side: <code>routes/web/admin/wallets.php</code>, inside <code>auth</code>, <code>noindex</code>, <code>two-factor</code>, prefix <code>/admin</code>, names <code>admin.*</code>. No id of the wallet appears in an account-side URL.</p>
     <table>
         <thead><tr><th>Name</th><th>Method and URL</th><th>Controller</th><th>Gate</th></tr></thead>
         <tbody>
