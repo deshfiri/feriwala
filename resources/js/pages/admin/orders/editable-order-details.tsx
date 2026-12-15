@@ -1,3 +1,7 @@
+import type {
+    OrderChangeLine,
+    OrderChangeMoney,
+} from '@/components/orders/order-change-details';
 import { useForm } from '@inertiajs/react';
 import { Check, Pencil, X } from 'lucide-react';
 import { useRef, useState, type FormEvent, type KeyboardEvent } from 'react';
@@ -55,6 +59,10 @@ export type OrderRevisionEntry = {
     courier_consequence: string;
     changes: { field: string; before: string | null; after: string | null }[];
     is_current: boolean;
+    /** Who made it: Banij's staff or the business; null before it was recorded (D70). */
+    made_by?: 'staff' | 'partner' | null;
+    lines?: OrderChangeLine[];
+    money?: OrderChangeMoney[];
 };
 
 type Group = 'customer' | 'shipping_address' | 'billing_address' | 'note';

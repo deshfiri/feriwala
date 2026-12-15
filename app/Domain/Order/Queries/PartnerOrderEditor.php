@@ -91,6 +91,7 @@ class PartnerOrderEditor
                 'variant' => $item->variant_label,
                 'quantity' => $item->quantity,
                 'unit_price' => $item->unit_price->toDecimal(),
+                'price' => $item->unit_price->jsonSerialize(),
                 'line_total' => $item->line_total->jsonSerialize(),
                 'image' => $images[(string) $item->public_id] ?? null,
             ])->all()),
@@ -139,6 +140,7 @@ class PartnerOrderEditor
                 'variant' => $item->variant_label,
                 'quantity' => $item->quantity,
                 'unit_price' => $item->unit_price->toDecimal(),
+                'price' => $item->unit_price->jsonSerialize(),
                 'line_total' => $item->line_total->jsonSerialize(),
                 'image' => $images[(string) $item->public_id] ?? null,
             ])->all()),
@@ -158,6 +160,8 @@ class PartnerOrderEditor
                 'save' => route('wholesale.orders.lines', $order->public_id),
                 'products' => route('wholesale.orders.products', $order->public_id),
             ],
+            // How to pay for a change the wallet cannot cover (D70).
+            'payment_options' => app(WholesaleChangePanel::class)->options($order),
         ];
     }
 }

@@ -2,6 +2,7 @@
 
 namespace App\Domain\Order\Queries;
 
+use App\Domain\Account\Models\BusinessAccount;
 use App\Domain\Billing\Enums\PaymentStatus;
 use App\Domain\Order\Actions\AmendWholesaleOrder;
 use App\Domain\Order\Enums\RevisionAdjustmentKind;
@@ -64,6 +65,34 @@ class WholesaleChangePanel
     }
 
     /**
+     * The change a business is adding money for, for the top-up pages to lead
+     * back to: its order, and what the wallet still lacks for it.
+     *
+     * @return array{reference: string, url: string, shortfall: array<string, mixed>|null}|null
+     */
+    public function waitingFor(BusinessAccount $account, User $person): ?array
+    {
+        $change = WholesaleChangeRequest::query()
+            ->where('business_account_id', $account->id)
+            ->where('status', WholesaleChangeStatus::Saved->value)
+            ->with('order')
+            ->latest('id')
+            ->first();
+
+        if ($change === null || $person->cannot('cancel', $change->order)) {
+            return null;
+        }
+
+        $preview = $this->amend->previewForAccount($person, $change->order, $change->amendment());
+
+        return [
+            'reference' => $change->order->reference,
+            'url' => route('wholesale.orders.show', $change->order->public_id),
+            'shortfall' => $preview['settlement']['shortfall'] ?? null,
+        ];
+    }
+
+    /**
      * How a change the wallet cannot cover may be paid for.
      *
      * @return array{store: string, gateways: list<array{name: string, label: string}>}
@@ -96,16 +125,26 @@ class WholesaleChangePanel
             'total_before' => $revision->total_before->jsonSerialize(),
             'total_after' => $revision->total_after->jsonSerialize(),
             'difference' => $revision->total_difference->jsonSerialize(),
-            'lines' => array_values($revision->lines->map(fn (OrderRevisionLine $line) => [
-                'name' => $line->product_name.($line->variant_label === null ? '' : ' — '.$line->variant_label),
-                'sku' => $line->sku,
-                'change' => $line->change->value,
-                'quantity_before' => $line->quantity_before,
-                'quantity_after' => $line->quantity_after,
-                'price_before' => $line->unit_price_before?->jsonSerialize(),
-                'price_after' => $line->unit_price_after?->jsonSerialize(),
-            ])->all()),
+            'lines' => self::lines($revision),
             'money' => self::money($revision),
+        ])->all());
+    }
+
+    /**
+     * What a change did to each product it touched.
+     *
+     * @return list<array<string, mixed>>
+     */
+    public static function lines(OrderRevision $revision): array
+    {
+        return array_values($revision->lines->map(fn (OrderRevisionLine $line) => [
+            'name' => $line->product_name.($line->variant_label === null ? '' : ' — '.$line->variant_label),
+            'sku' => $line->sku,
+            'change' => $line->change->value,
+            'quantity_before' => $line->quantity_before,
+            'quantity_after' => $line->quantity_after,
+            'price_before' => $line->unit_price_before?->jsonSerialize(),
+            'price_after' => $line->unit_price_after?->jsonSerialize(),
         ])->all());
     }
 

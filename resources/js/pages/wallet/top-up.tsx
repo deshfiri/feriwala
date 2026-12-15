@@ -29,6 +29,8 @@ type Props = {
     gateways: { value: string; label: string; fx?: GatewayFx | null }[];
     /** Null unless a method needs a postal address the account lacks (EPS). */
     payer_address?: PayerAddress | null;
+    /** A wholesale change waiting for this money (D70). */
+    change?: { reference: string; url: string; shortfall: Money | null } | null;
 };
 
 const controlClass =
@@ -52,6 +54,7 @@ export default function WalletTopUp({
     suggested,
     gateways,
     payer_address: payerAddress = null,
+    change = null,
 }: Props) {
     const { t } = useTranslation();
     const [gatewayValue, setGatewayValue] = useState(gateways[0]?.value ?? '');
@@ -81,6 +84,26 @@ export default function WalletTopUp({
                         </Button>
                     }
                 />
+
+                {change?.shortfall && (
+                    <Notice
+                        tone="info"
+                        role="status"
+                        title={t('wallet.top_up.for_change_title', {
+                            order: change.reference,
+                        })}
+                    >
+                        {t('wallet.top_up.for_change_body', {
+                            amount: change.shortfall.formatted,
+                        })}{' '}
+                        <Link
+                            href={change.url}
+                            className="text-primary font-medium underline-offset-4 hover:underline"
+                        >
+                            {t('wallet.top_up.back_to_change')}
+                        </Link>
+                    </Notice>
+                )}
 
                 {isPositive(suggested) && (
                     <Notice
@@ -114,9 +137,10 @@ export default function WalletTopUp({
                                     label={t('wallet.top_up.amount')}
                                     required
                                     defaultValue={
-                                        isPositive(suggested)
+                                        change?.shortfall?.amount ??
+                                        (isPositive(suggested)
                                             ? suggested.amount
-                                            : undefined
+                                            : undefined)
                                     }
                                     helpText={t('wallet.top_up.minimum', {
                                         amount: minimum.formatted,

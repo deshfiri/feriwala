@@ -10,6 +10,7 @@ use App\Domain\Billing\Actions\SettlePayment;
 use App\Domain\Billing\Enums\PaymentStatus;
 use App\Domain\Billing\Models\Payment;
 use App\Domain\Billing\Models\PaymentLog;
+use App\Domain\Order\Queries\WholesaleChangePanel;
 use App\Domain\Wallet\Actions\CreditSettledPayment;
 use App\Domain\Wallet\Actions\PlanWalletTopUp;
 use App\Domain\Wallet\Actions\RecordTopUpPayment;
@@ -20,6 +21,7 @@ use App\Integrations\Payment\Exceptions\GatewayUnavailable;
 use App\Integrations\Payment\GatewayNavigation;
 use App\Integrations\Payment\Gateways\GatewayCredentials;
 use App\Integrations\Payment\PaymentGatewayManager;
+use App\Models\User;
 use App\Support\Money\Currency;
 use App\Support\Money\DecimalAmount;
 use App\Support\Money\Rules\DecimalAmountRule;
@@ -74,6 +76,8 @@ class WalletTopUpController extends Controller
              * decide.
              */
             'suggested' => $wallet->obligationShortfall()->jsonSerialize(),
+            // A wholesale change waiting for this money, and what it still needs (D70).
+            'change' => $this->waitingChange($request, $account),
 
             'gateways' => array_map(fn (string $gateway) => [
                 'value' => $gateway,
@@ -196,7 +200,18 @@ class WalletTopUpController extends Controller
                 'paid_at' => $payment->completed_at?->toIso8601String(),
             ],
             'balances' => $this->walletFor($account)->toBalances(),
+            'change' => $this->waitingChange($request, $account),
         ]);
+    }
+
+    /**
+     * @return array{reference: string, url: string, shortfall: array<string, mixed>|null}|null
+     */
+    protected function waitingChange(Request $request, BusinessAccount $account): ?array
+    {
+        $person = $request->user();
+
+        return $person instanceof User ? app(WholesaleChangePanel::class)->waitingFor($account, $person) : null;
     }
 
     /**

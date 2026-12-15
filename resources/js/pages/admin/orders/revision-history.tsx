@@ -1,5 +1,9 @@
 import { CreditCard, Truck, type LucideIcon } from 'lucide-react';
 import SectionCard from '@/components/section-card';
+import {
+    OrderChangeLines,
+    OrderChangeMoneyList,
+} from '@/components/orders/order-change-details';
 import StatusPill from '@/components/status-pill';
 import { useTranslation } from '@/hooks/use-translation';
 import { cn } from '@/lib/utils';
@@ -91,6 +95,9 @@ export default function RevisionHistory({
                                     {entry.actor
                                         ? ` · ${t('orders.revision.by', { name: entry.actor })}`
                                         : ''}
+                                    {entry.made_by
+                                        ? ` (${t(`orders.revision.made_by.${entry.made_by}`)})`
+                                        : ''}
                                 </span>
                             </div>
 
@@ -172,6 +179,18 @@ export default function RevisionHistory({
                                             ))}
                                         </tbody>
                                     </table>
+                                </div>
+                            )}
+
+                            {/* Each product it touched, and where its money went. */}
+                            {entry.lines && entry.lines.length > 0 && (
+                                <div className="mt-3">
+                                    <OrderChangeLines lines={entry.lines} />
+                                </div>
+                            )}
+                            {entry.money && entry.money.length > 0 && (
+                                <div className="mt-3">
+                                    <OrderChangeMoneyList money={entry.money} />
                                 </div>
                             )}
 
