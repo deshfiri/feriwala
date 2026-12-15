@@ -354,6 +354,11 @@ function CartLineRow({ line }: { line: CartLine }) {
                                 aria-label={t('wholesale.cart.remove', {
                                     name: line.product.name,
                                 })}
+                                confirm={{
+                                    confirmLabel: t(
+                                        'wholesale.cart.remove_confirm',
+                                    ),
+                                }}
                             >
                                 <Trash2 className="size-4" aria-hidden="true" />
                             </ConfirmButton>
