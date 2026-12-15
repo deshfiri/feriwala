@@ -143,7 +143,7 @@ class SourcingGroupController extends Controller
             ->map(fn (StockItem $item) => [
                 'id' => $item->public_id,
                 'warehouse' => $item->warehouse->name,
-                'product' => $item->product->name,
+                'product' => $item->productName(),
                 'variant' => $item->variant === null ? null : $this->variantLabel($item->variant),
                 'available' => (int) $item->available,
             ])->values();

@@ -39,6 +39,10 @@ class SearchAllocationSources
      */
     public function search(OrderItem $line, ?AllocationSourceType $type, string $query, int $page): LengthAwarePaginator
     {
+        if ($line->product_id === null) {
+            return new LengthAwarePaginator([], 0, self::PER_PAGE, $page);
+        }
+
         $query = trim($query);
         $currency = Currency::from($line->currency_code);
 
@@ -77,15 +81,22 @@ class SearchAllocationSources
             ->limit(500)
             ->get();
 
-        return $items->map(function (StockItem $item) use ($line, $linkedStockItemIds) {
+        return $items->flatMap(function (StockItem $item) use ($line, $linkedStockItemIds): array {
+            $product = $item->product;
+
+            // Stock of a permanently deleted product is no source for anything.
+            if ($product === null) {
+                return [];
+            }
+
             $isExactMatch = $item->product_id === $line->product_id && $item->product_variant_id === $line->product_variant_id;
             $variant = $item->product_variant_id === null ? null : $item->variant;
-            $cost = $variant === null ? $item->product->base_cost : ($variant->base_cost ?? $item->product->base_cost);
+            $cost = $variant === null ? $product->base_cost : ($variant->base_cost ?? $product->base_cost);
             $quantity = (int) $line->quantity;
             $atp = (int) $item->available;
             $isEligible = $atp >= $quantity;
 
-            return new AllocationCandidate(
+            return [new AllocationCandidate(
                 sourceType: AllocationSourceType::Warehouse,
                 sourceId: $isExactMatch ? $item->warehouse->public_id : $item->public_id,
                 sourceLabel: $item->warehouse->name,
@@ -101,9 +112,9 @@ class SearchAllocationSources
                 isRelated: $isExactMatch || in_array($item->id, $linkedStockItemIds, true),
                 sourceProductId: $item->product_id,
                 sourceProductVariantId: $item->product_variant_id,
-                sourceProductName: $item->product->name,
+                sourceProductName: $product->name,
                 sourceProductSku: $item->sku(),
-            );
+            )];
         });
     }
 

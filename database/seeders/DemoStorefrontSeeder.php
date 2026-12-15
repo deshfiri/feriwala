@@ -84,9 +84,13 @@ class DemoStorefrontSeeder extends Seeder
 
         $this->call(CategorySeeder::class);
 
-        $products = collect(self::PRODUCTS)->mapWithKeys(fn (array $row) => [$row[0] => $this->product($row)]);
+        $products = [];
 
-        $this->buyStock($account, $owner, $products->all());
+        foreach (self::PRODUCTS as $row) {
+            $products[$row[0]] = $this->product($row);
+        }
+
+        $this->buyStock($account, $owner, $products);
 
         $published = 0;
 
@@ -184,7 +188,7 @@ class DemoStorefrontSeeder extends Seeder
             ]);
         }
 
-        app(ReceivePartnerPurchase::class)->handle($order->fresh());
+        app(ReceivePartnerPurchase::class)->handle($order->refresh());
     }
 
     /**

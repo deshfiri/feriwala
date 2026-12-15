@@ -120,6 +120,17 @@ describe('force deleting a product with history', function () {
             ->and($audit->reason)->toBe('Unwanted test product.');
     });
 
+    it('still records a stock correction on the item it leaves behind', function () {
+        $product = forceDeleteTestProduct($this);
+        app(ForceDeleteProduct::class)->handle($this->superAdmin, $product, 'Unwanted test product.', 'FW-OLD-1');
+
+        $item = StockItem::query()->firstOrFail();
+        app(AdjustStock::class)->handle($this->superAdmin, $item, StockAdjustmentKind::Receive, 3, 'Found on the shelf afterwards.');
+
+        expect($item->refresh()->product_id)->toBeNull()
+            ->and($item->available)->toBe(3);
+    });
+
     it('keeps preserved history immutable after the product is gone', function () {
         $product = forceDeleteTestProduct($this);
         app(ForceDeleteProduct::class)->handle($this->superAdmin, $product, 'Unwanted test product.', 'FW-OLD-1');

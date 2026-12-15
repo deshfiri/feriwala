@@ -24,7 +24,7 @@ use Illuminate\Http\Resources\Json\JsonResource;
 class CatalogProductDetailResource extends JsonResource
 {
     /**
-     * @param  array{channel: string, wholesale: bool, partner_selling: bool, available: array<string, int>, tiers: list<array{min_quantity: int, unit_price: Money}>, variant_tiers: array<string, list<array{min_quantity: int, unit_price: Money}>>, stock_enforced: bool, purchased: bool, can_publish: bool, websites: list<array{id: string, name: string, selected: bool}>, media: list<array{type: string, url: string, alt: string|null}>, content: list<array{id: string, title: string, body: string|null, published_at: string, attachment: array{url: string, mime_type: string, is_image: bool}|null}>, library_content: list<array{id: string, title: string, published_at: string, blocks: mixed}>, related: list<Product>}  $context
+     * @param  array{channel: string, wholesale: bool, partner_selling: bool, available: array<string, int>, tiers: list<array{min_quantity: int, unit_price: Money}>, variant_tiers: array<string, list<array{min_quantity: int, unit_price: Money}>>, stock_enforced: bool, purchased: bool, can_publish: bool, websites: list<array{id: string, name: string, selected: bool}>, media: list<array{type: string, url: string, alt: string|null}>, content: list<array{id: string, title: string, body: string|null, published_at: string, attachment: array{url: string|null, mime_type: string, is_image: bool}|null}>, library_content: list<array{id: string, title: string, published_at: string, blocks: mixed}>, related: list<Product>}  $context
      */
     public function __construct(Product $resource, protected array $context)
     {

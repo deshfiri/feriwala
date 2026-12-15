@@ -121,8 +121,11 @@ class StockLedger
                 // has fallen to its low-stock threshold (P3-29).
                 $sellable = [StockBucket::Available, StockBucket::Allocated];
 
-                if (in_array($from, $sellable, true) || in_array($to, $sellable, true)) {
-                    $productId = $locked->product_id;
+                $productId = $locked->product_id;
+
+                // A permanently deleted product keeps its stock record, but there
+                // is nothing left to take off sale or put back on.
+                if ($productId !== null && (in_array($from, $sellable, true) || in_array($to, $sellable, true))) {
                     $itemId = $locked->id;
 
                     $this->database->connection()->afterCommit(

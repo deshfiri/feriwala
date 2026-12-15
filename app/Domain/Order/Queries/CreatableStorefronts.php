@@ -20,14 +20,13 @@ class CreatableStorefronts
      */
     public function for(User $user, int $accountId): array
     {
-        return Website::query()
+        return array_values(Website::query()
             ->where('business_account_id', $accountId)
             ->orderBy('name')
             ->get()
             ->filter(fn (Website $website) => $website->status->isLive() && Gate::forUser($user)->allows('manage', $website))
             ->map(fn (Website $website) => ['value' => $website->public_id, 'label' => $website->name])
-            ->values()
-            ->all();
+            ->all());
     }
 
     /**

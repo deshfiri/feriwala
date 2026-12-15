@@ -7,7 +7,6 @@ use App\Http\Controllers\Api\Mobile\V1\MobileController;
 use App\Http\Requests\Mobile\Account\ProfileUpdateRequest;
 use App\Http\Resources\Mobile\Account\ProfileResource;
 use App\Models\User;
-use Illuminate\Contracts\Auth\MustVerifyEmail;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 
@@ -35,7 +34,8 @@ class ProfileController extends MobileController
 
         return new JsonResponse([
             'data' => new ProfileResource($user),
-            'must_verify_email' => $user instanceof MustVerifyEmail,
+            // Every login must confirm its email (User implements MustVerifyEmail).
+            'must_verify_email' => true,
             'deletion_request' => $deletion->for($user),
         ]);
     }
