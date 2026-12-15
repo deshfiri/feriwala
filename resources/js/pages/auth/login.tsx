@@ -1,6 +1,5 @@
 import { Form, Head, setLayoutProps } from '@inertiajs/react';
 import InputError from '@/components/input-error';
-import LanguageSwitcher from '@/components/language-switcher';
 import PasskeyVerify from '@/components/passkey-verify';
 import PasswordInput from '@/components/password-input';
 import StaffInvitationAlert from '@/components/staff-invitation-alert';
@@ -178,10 +177,6 @@ export default function Login({
                     </>
                 )}
             </Form>
-
-            <div className="flex justify-center border-t pt-6">
-                <LanguageSwitcher />
-            </div>
         </>
     );
 }
