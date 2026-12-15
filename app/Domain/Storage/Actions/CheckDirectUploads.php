@@ -4,28 +4,52 @@ namespace App\Domain\Storage\Actions;
 
 use App\Domain\Settings\Enums\SettingType;
 use App\Domain\Settings\SettingsRepository;
+use App\Domain\Storage\Data\DirectUpload;
 use App\Domain\Storage\DirectUploads;
+use App\Domain\Storage\Exceptions\DirectUploadRefused;
 use App\Domain\Storage\ManagedStorage;
 use App\Domain\Storage\R2StorageSettings;
 use App\Integrations\Storage\R2Manager;
+use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Http\Client\Factory as Http;
+use Illuminate\Http\Client\Response;
+use Illuminate\Support\Str;
+use RuntimeException;
 use Throwable;
 
 /**
  * Finds out whether a browser on this site can send a file straight to the R2
  * bucket, and remembers the answer (D71).
  *
- * R2 takes a file from a web page only when the bucket says that page's site
- * may send one (its CORS policy). So this does what a browser would: asks for
- * leave, then sends a small file to a signed address, and looks for R2's
- * permission in both answers. When it is missing, the policy is added for the
- * person, where Banij's R2 key is allowed to; where it is not, the Storage
- * settings page shows the rule to paste into Cloudflare.
+ * By doing it, from end to end, with a file of its own: ask for an address, ask
+ * R2's leave as a browser does, send the file, read it back, give it a place and
+ * take it away again. And by doing it wrong: R2 has to refuse another type or
+ * another length than the address was signed for, and a file that changed after
+ * it was read. Nothing is taken from what R2 is said to support.
+ *
+ * R2 takes a file from a web page only when the bucket says that page's site may
+ * send one (its CORS policy). When that is what is missing, the rule is added,
+ * where Banij's R2 key may; where it may not, Storage settings shows the rule to
+ * paste into Cloudflare.
  *
  * Until the answer is yes nothing is refused: files reach R2 through the server.
  */
 class CheckDirectUploads
 {
+    private const OK = 'ok';
+
+    /** The bucket does not let this site's pages send files. */
+    private const NOT_ALLOWED = 'not_allowed';
+
+    /** R2 did not do one of the things straight uploads rest on. */
+    private const NOT_ACCEPTED = 'not_accepted';
+
+    /** R2 could not be asked, which says nothing about the bucket. */
+    private const UNREACHABLE = 'unreachable';
+
+    /** The smallest PNG there is: a file like those people send. */
+    private const PICTURE = 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==';
+
     public function __construct(
         protected DirectUploads $uploads,
         protected ManagedStorage $storage,
@@ -36,7 +60,7 @@ class CheckDirectUploads
     ) {}
 
     /**
-     * @param  int  $waitSeconds  between tries after the policy was added: R2 takes a moment to follow it
+     * @param  int  $waitSeconds  between tries after the rule was added: R2 takes a moment to follow it
      * @return array{ok: bool, reason: string|null, rule_added: bool}
      */
     public function handle(int $waitSeconds = 3): array
@@ -46,83 +70,157 @@ class CheckDirectUploads
         }
 
         $origin = DirectUploads::origin();
-        $reason = $this->refusal($origin);
+        [$outcome, $sized] = $this->look($origin);
         $added = false;
 
-        if ($reason !== null) {
+        if ($outcome === self::NOT_ALLOWED) {
             $added = $this->r2->allowUploadsFrom($this->r2Settings->toR2ManagerCredentials(), $origin);
 
-            for ($try = 0; $added && $reason !== null && $try < 5; $try++) {
+            for ($try = 0; $added && $outcome !== self::OK && $try < 5; $try++) {
                 if ($waitSeconds > 0) {
                     sleep($waitSeconds);
                 }
 
-                $reason = $this->refusal($origin);
+                [$outcome, $sized] = $this->look($origin);
             }
         }
 
-        $this->settings->define(
-            DirectUploads::SETTING,
-            'storage',
-            SettingType::Json,
-            label: 'Files go from the browser straight to R2',
-        );
-        $this->settings->set(DirectUploads::SETTING, [
-            'for' => $this->uploads->subject(),
-            'ok' => $reason === null,
-            'reason' => $reason,
-            'checked_at' => now()->toIso8601String(),
-        ]);
+        $reason = $outcome === self::OK ? null : $this->say($outcome);
 
-        return ['ok' => $reason === null, 'reason' => $reason, 'rule_added' => $added];
+        // R2 could not be asked just now: what was seen of this bucket stands.
+        if ($outcome !== self::UNREACHABLE || ! $this->uploads->isReady()) {
+            $this->settings->define(DirectUploads::SETTING, 'storage', SettingType::Json, label: 'Files go from the browser straight to R2');
+            $this->settings->set(DirectUploads::SETTING, [
+                'for' => $this->uploads->subject(),
+                'ok' => $outcome === self::OK,
+                'sized' => $sized,
+                'reason' => $reason,
+                'checked_at' => now()->toIso8601String(),
+            ]);
+        }
+
+        return ['ok' => $this->uploads->isReady(), 'reason' => $reason, 'rule_added' => $added];
     }
 
-    /** Why a browser could not send a file, or null when it can. */
-    protected function refusal(string $origin): ?string
+    /**
+     * With the file's length in the signature, and only if R2 will not have that,
+     * without it: the length is checked again when the file is read back.
+     *
+     * @return array{0: string, 1: bool}
+     */
+    protected function look(string $origin): array
     {
-        $key = DirectUploads::folder().'/check-'.bin2hex(random_bytes(8)).'.txt';
-        $type = 'text/plain';
+        $outcome = $this->rehearse($origin, sized: true);
+
+        return $outcome === self::NOT_ACCEPTED
+            ? [$this->rehearse($origin, sized: false), false]
+            : [$outcome, true];
+    }
+
+    protected function rehearse(string $origin, bool $sized): string
+    {
+        $bytes = (string) base64_decode(self::PICTURE);
+        $session = Str::random(40);
+        $received = null;
+        $kept = DirectUploads::folder().'/check-'.Str::random(16).'.png';
+        $waiting = [];
 
         try {
-            $address = $this->uploads->addressFor($key, $type);
+            $address = $this->uploads->accept('check.png', 'image/png', strlen($bytes), $session, $sized);
+            $waiting[] = $this->uploads->describe($address['receipt'])['key'] ?? null;
 
-            $asked = $this->http->timeout(15)->withHeaders([
+            // What a browser asks first.
+            $leave = $this->http->timeout(15)->withHeaders([
                 'Origin' => $origin,
                 'Access-Control-Request-Method' => 'PUT',
-                'Access-Control-Request-Headers' => 'content-type',
-            ])->send('OPTIONS', $address);
+                'Access-Control-Request-Headers' => implode(',', array_map(strtolower(...), array_keys($address['headers']))),
+            ])->send('OPTIONS', $address['url']);
 
-            if (! $asked->successful() || ! $this->permits((string) $asked->header('Access-Control-Allow-Origin'), $origin)) {
-                return $this->say('not_allowed');
+            if ($leave->serverError()) {
+                return self::UNREACHABLE;
             }
 
-            $sent = $this->http->timeout(15)
-                ->withHeaders(['Origin' => $origin])
-                ->withBody('Banij checks that files can be sent here.', $type)
-                ->put($address);
+            if (! $leave->successful() || ! $this->permits($leave, $origin)) {
+                return self::NOT_ALLOWED;
+            }
+
+            // Another type, and another length, than it was signed for.
+            $wrong = [$this->send($address['url'], [...$address['headers'], 'Content-Type' => 'text/html'], $bytes, $origin)];
+
+            if ($sized) {
+                $wrong[] = $this->send($address['url'], $address['headers'], $bytes.'and more', $origin);
+            }
+
+            foreach ($wrong as $answer) {
+                if ($answer->serverError()) {
+                    return self::UNREACHABLE;
+                }
+
+                if ($answer->successful()) {
+                    return self::NOT_ACCEPTED;
+                }
+            }
+
+            $sent = $this->send($address['url'], $address['headers'], $bytes, $origin);
 
             if (! $sent->successful()) {
-                return $this->say('not_accepted', ['status' => $sent->status()]);
+                return $sent->serverError() ? self::UNREACHABLE : self::NOT_ACCEPTED;
             }
 
-            $this->storage->resolveNamedDisk('r2')->delete($key);
+            if (! $this->permits($sent, $origin)) {
+                return self::NOT_ALLOWED;
+            }
 
-            return $this->permits((string) $sent->header('Access-Control-Allow-Origin'), $origin) ? null : $this->say('not_allowed');
+            $received = $this->uploads->receive($address['receipt'], $session);
+            $changed = new DirectUpload($received->getPathname(), 'check.png', 'image/png', $received->key, '"00000000000000000000000000000000"');
+            $waiting[] = $kept;
+
+            return ! $this->storage->moveWithin($changed, $kept) && $this->storage->moveWithin($received, $kept) && $this->storage->resolveNamedDisk('r2')->get($kept) === $bytes
+                ? self::OK
+                : self::NOT_ACCEPTED;
+        } catch (DirectUploadRefused) {
+            return self::NOT_ACCEPTED;
+        } catch (ConnectionException $exception) {
+            $this->note($exception);
+
+            return self::UNREACHABLE;
         } catch (Throwable $exception) {
-            report($exception);
+            $this->note($exception);
 
-            return $this->say('unreachable');
+            return self::NOT_ACCEPTED;
+        } finally {
+            if ($received !== null) {
+                @unlink($received->getPathname());
+            }
+
+            rescue(fn () => $this->storage->resolveNamedDisk('r2')->delete(array_filter($waiting)), report: false);
         }
     }
 
-    /** @param  array<string, int|string>  $replace */
-    protected function say(string $reason, array $replace = []): string
+    /** @param  array<string, string>  $headers */
+    protected function send(string $url, array $headers, string $bytes, string $origin): Response
     {
-        return trans_choice("uploads.check.{$reason}", 1, $replace);
+        return $this->http->timeout(15)
+            ->withHeaders([...$headers, 'Origin' => $origin])
+            ->withBody($bytes, $headers['Content-Type'])
+            ->put($url);
     }
 
-    protected function permits(string $allowed, string $origin): bool
+    protected function permits(Response $answer, string $origin): bool
     {
+        $allowed = (string) $answer->header('Access-Control-Allow-Origin');
+
         return $allowed === '*' || rtrim($allowed, '/') === $origin;
+    }
+
+    /** Logged without the signed address, which holds the R2 key's ID. */
+    protected function note(Throwable $exception): void
+    {
+        report(new RuntimeException('Checking straight uploads to R2 failed: '.class_basename($exception).': '.Str::limit(Str::before($exception->getMessage(), '?'), 300)));
+    }
+
+    protected function say(string $reason): string
+    {
+        return trans_choice("uploads.check.{$reason}", 1);
     }
 }

@@ -11,6 +11,7 @@ use App\Domain\Storage\ManagedStorage;
 use App\Domain\Supplier\Actions\DecideSupplierListingLot;
 use App\Domain\Supplier\Actions\MatchSupplierListingItemToVariant;
 use App\Domain\Supplier\Enums\LotStatus;
+use App\Domain\Supplier\Models\SupplierListingMedia;
 use App\Domain\Supplier\Models\SupplierProductListing;
 use App\Domain\Supplier\Models\SupplierProductListingItem;
 use App\Domain\Supplier\Models\SupplierProductListingLot;
@@ -28,6 +29,7 @@ use Illuminate\Validation\ValidationException;
 use Inertia\Inertia;
 use Inertia\Response;
 use InvalidArgumentException;
+use Symfony\Component\HttpFoundation\Response as SymfonyResponse;
 
 /**
  * Staff review of a Supplier's listing lot (Supplier Bulk Product Listing
@@ -112,7 +114,9 @@ class SupplierListingLotReviewController extends Controller
                     'connected_product_summary' => $entry->connectedProduct === null
                         ? null
                         : app(ProductLinkSummaries::class)->one($entry->connectedProduct),
-                    'primary_media_url' => $this->pictureOf($entry),
+                    'primary_media_url' => $entry->primaryMedia() !== null
+                        ? route('admin.supplier-listing-lots.picture', $entry->primaryMedia()->public_id)
+                        : null,
                     'items' => $entry->items->map(fn (SupplierProductListingItem $item) => [
                         'id' => $item->public_id,
                         'variant_label' => $item->variant_label,
@@ -246,14 +250,19 @@ class SupplierListingLotReviewController extends Controller
     }
 
     /**
-     * The vendor's main picture, opened from R2 through a signed link (D71). The
-     * vendor's own address for it asks for the vendor, so staff saw no picture.
+     * A vendor's picture, for the staff who review the listing. The vendor's own
+     * address for it asks for the vendor, so staff saw no picture at all.
      */
-    protected function pictureOf(SupplierProductListing $entry): ?string
+    public function picture(string $media, ManagedStorage $storage): SymfonyResponse
     {
-        $media = $entry->primaryMedia();
+        Gate::authorize('viewAny', SupplierProductListingLot::class);
 
-        return $media === null ? null : app(ManagedStorage::class)->signedLink($media->disk, $media->path, $media->mime_type, basename($media->path))
-            ?? route('supplier.listings.media.download', $media->public_id);
+        $picture = SupplierListingMedia::query()->where('public_id', $media)->firstOrFail();
+
+        return $storage->resolveNamedDisk($picture->disk)->response($picture->path, null, [
+            'Content-Type' => $picture->mime_type,
+            'Cache-Control' => 'private, max-age=300',
+            'X-Content-Type-Options' => 'nosniff',
+        ]);
     }
 }

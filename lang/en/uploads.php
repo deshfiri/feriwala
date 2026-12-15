@@ -10,7 +10,7 @@ return [
     'check' => [
         'r2_off' => 'Cloudflare R2 is switched off.',
         'not_allowed' => 'The bucket does not let browsers on this site send files to it yet.',
-        'not_accepted' => 'The bucket refused a test file (:status).',
+        'not_accepted' => 'The bucket did not handle a test file as it should.',
         'unreachable' => 'Cloudflare R2 could not be reached.',
     ],
 

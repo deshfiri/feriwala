@@ -6,10 +6,16 @@ use App\Domain\Settings\SettingsRepository;
 use App\Domain\Storage\Actions\CheckDirectUploads;
 use App\Domain\Storage\Data\DirectUpload;
 use App\Domain\Storage\Exceptions\DirectUploadRefused;
+use App\Integrations\Storage\R2Manager;
+use App\Integrations\Storage\UploadSignature;
 use Carbon\CarbonImmutable;
+use Illuminate\Cache\RateLimiter;
 use Illuminate\Contracts\Encryption\DecryptException;
 use Illuminate\Contracts\Encryption\Encrypter;
 use Illuminate\Contracts\Filesystem\Filesystem;
+use Illuminate\Filesystem\AwsS3V3Adapter;
+use Illuminate\Filesystem\FilesystemAdapter;
+use League\Flysystem\StorageAttributes;
 use Throwable;
 
 /**
@@ -19,14 +25,17 @@ use Throwable;
  * file there; and the form then carries a **receipt** in the file's place. The
  * bytes are never posted to the server.
  *
- * Nothing in the bucket is believed on the browser's word. When the form
- * arrives, each file is read back from R2 and judged by its own bytes, exactly
- * as a posted file is ({@see receive()}), and only then given a place of its
- * own. Until then it waits in a folder of its own, and one no form ever names
- * is swept away ({@see sweep()}).
+ * Nothing in the bucket is believed on the browser's word. The address takes
+ * one file of the type and length that was said, kept as a download
+ * ({@see UploadSignature}). When the form arrives the file is read back from R2
+ * and judged by its own bytes, exactly as a posted file is ({@see receive()}),
+ * and only the version that was judged is given a place of its own. Until then
+ * it waits in a folder of its own, and one no form ever names is swept away
+ * ({@see sweep()}).
  *
- * A receipt is sealed, so it cannot be made up or altered, and it names the
- * session it was given to, so one person's receipt is no use to another.
+ * A receipt is sealed, so it cannot be made up or altered; it names the session
+ * it was given to, so one person's is no use to another; and it can be handed in
+ * only a few times, so one file is not fetched for ever.
  */
 class DirectUploads
 {
@@ -36,44 +45,52 @@ class DirectUploads
     /** The outcome of the last check, and which bucket and site it was for. */
     public const SETTING = 'storage.r2.direct_uploads';
 
+    /** Changes with the way files are sent, so a check of the old way does not count. */
+    private const WAY = '1';
+
     public function __construct(
         protected ManagedStorage $storage,
         protected R2StorageSettings $r2,
+        protected R2Manager $manager,
         protected SettingsRepository $settings,
         protected Encrypter $encrypter,
+        protected RateLimiter $limiter,
     ) {}
 
     /**
      * Whether browsers can send files to the bucket today: R2 is on, and it was
-     * seen to accept them from this site ({@see CheckDirectUploads}). Until
-     * then files come through the server, on their way to R2.
+     * seen to take them from this site ({@see CheckDirectUploads}). Until then
+     * files come through the server, on their way to R2.
      */
     public function isReady(): bool
     {
-        $check = $this->lastCheck();
-
-        return $this->r2->isAvailable() && $check !== null && $check['ok'];
+        return $this->r2->isAvailable() && ($this->lastCheck()['ok'] ?? false);
     }
 
     /**
      * What the last check found, or null when there has been none for this
      * bucket and this site: a check of another bucket says nothing about this one.
      *
-     * @return array{ok: bool, reason: string|null, checked_at: string}|null
+     * @return array{ok: bool, sized: bool, reason: string|null, checked_at: string}|null
      */
     public function lastCheck(): ?array
     {
         $check = $this->settings->get(self::SETTING);
 
         return is_array($check) && ($check['for'] ?? null) === $this->subject()
-            ? ['ok' => (bool) ($check['ok'] ?? false), 'reason' => $check['reason'] ?? null, 'checked_at' => (string) ($check['checked_at'] ?? '')]
+            ? [
+                'ok' => (bool) ($check['ok'] ?? false),
+                'sized' => (bool) ($check['sized'] ?? false),
+                'reason' => $check['reason'] ?? null,
+                'checked_at' => (string) ($check['checked_at'] ?? ''),
+            ]
             : null;
     }
 
-    /** The bucket and the site a check holds for. */
+    /** The bucket, the key and the site a check holds for. */
     public function subject(): string
     {
-        return hash('sha256', implode('|', [$this->r2->endpoint(), $this->r2->bucket(), $this->r2->accessKeyId(), self::origin()]));
+        return hash('sha256', implode('|', [self::WAY, $this->r2->endpoint(), $this->r2->bucket(), $this->r2->accessKeyId(), self::origin()]));
     }
 
     /** This site as a browser names it when it sends a file elsewhere. */
@@ -84,17 +101,32 @@ class DirectUploads
         return ($url['scheme'] ?? 'https').'://'.($url['host'] ?? 'localhost').(isset($url['port']) ? ':'.$url['port'] : '');
     }
 
+    /** Whether a file of this type may wait in the bucket. */
+    public static function takes(string $type): bool
+    {
+        return in_array(strtolower($type), (array) config('uploads.direct.types'), true);
+    }
+
     /**
      * An address to send one file to, and the receipt the form carries for it.
      *
-     * @return array{url: string, receipt: string}
+     * @param  bool|null  $sized  whether the address takes that length only; by default as the last check found R2 able to
+     * @return array{url: string, headers: array<string, string>, receipt: string}
      */
-    public function accept(string $name, string $type, int $size, string $session): array
+    public function accept(string $name, string $type, int $size, string $session, ?bool $sized = null): array
     {
-        $key = $this->newKey();
+        $key = self::folder().'/'.now()->format('Ymd').'/'.bin2hex(random_bytes(20));
+
+        $address = $this->manager->uploadAddress(
+            $this->r2->toR2ManagerCredentials(),
+            $key,
+            $type,
+            ($sized ?? $this->lastCheck()['sized'] ?? true) ? $size : null,
+            now()->addMinutes((int) config('uploads.direct.address_minutes')),
+        );
 
         return [
-            'url' => $this->addressFor($key, $type),
+            ...$address,
             'receipt' => self::PREFIX.$this->encrypter->encryptString((string) json_encode([
                 'key' => $key,
                 'name' => mb_substr($name, 0, 200),
@@ -104,21 +136,6 @@ class DirectUploads
                 'until' => now()->addHours((int) config('uploads.direct.claim_hours'))->getTimestamp(),
             ])),
         ];
-    }
-
-    /** A signed address that takes one file, for a short while. */
-    public function addressFor(string $key, string $type): string
-    {
-        return $this->bucket()->temporaryUploadUrl(
-            $key,
-            now()->addMinutes((int) config('uploads.direct.address_minutes')),
-            ['ContentType' => $type],
-        )['url'];
-    }
-
-    public function newKey(): string
-    {
-        return self::folder().'/'.now()->format('Ymd').'/'.bin2hex(random_bytes(20));
     }
 
     /**
@@ -137,36 +154,49 @@ class DirectUploads
         if ($ticket === null
             || ! hash_equals($ticket['session'], $session)
             || $ticket['until'] < now()->getTimestamp()
-            || $ticket['size'] > $mostBytes) {
+            || $ticket['size'] > $mostBytes
+            || ! $this->limiter->attempt('r2-upload:'.$ticket['key'], (int) config('uploads.direct.claims'), fn () => true, 3600 * (int) config('uploads.direct.claim_hours'))) {
             throw new DirectUploadRefused;
         }
 
         $path = (string) tempnam(sys_get_temp_dir(), 'banij-r2-');
-        $from = null;
-        $to = fopen($path, 'wb');
+
+        // Also when PHP stops the request itself, past its time or its memory,
+        // where nothing after this line would run.
+        register_shutdown_function(static function () use ($path): void {
+            if (is_file($path)) {
+                @unlink($path);
+            }
+        });
 
         try {
-            $from = $this->bucket()->readStream($ticket['key']);
-
-            // One byte more than was promised is enough to know it is not the file.
-            $read = is_resource($from) && is_resource($to) ? stream_copy_to_stream($from, $to, $ticket['size'] + 1) : false;
+            $version = $this->read($ticket['key'], $path, $ticket['size']);
         } catch (Throwable) {
-            $read = false;
-        } finally {
-            foreach ([$from, $to] as $stream) {
-                if (is_resource($stream)) {
-                    fclose($stream);
-                }
-            }
+            $version = null;
         }
 
-        if ($read !== $ticket['size']) {
+        clearstatcache(true, $path);
+
+        if ($version === null || filesize($path) !== $ticket['size']) {
             @unlink($path);
 
             throw new DirectUploadRefused;
         }
 
-        return new DirectUpload($path, $ticket['name'], $ticket['type'], $ticket['key']);
+        return new DirectUpload($path, $ticket['name'], $ticket['type'], $ticket['key'], $version);
+    }
+
+    /**
+     * What a receipt says of its file, without fetching it; null when it is no
+     * receipt of Banij's.
+     *
+     * @return array{key: string, size: int}|null
+     */
+    public function describe(string $receipt): ?array
+    {
+        $ticket = $this->open($receipt);
+
+        return $ticket === null ? null : ['key' => $ticket['key'], 'size' => $ticket['size']];
     }
 
     /** The waiting copy of a file that now has a place of its own. */
@@ -193,8 +223,13 @@ class DirectUploads
         $before = CarbonImmutable::now()->subHours((int) config('uploads.direct.keep_hours'))->getTimestamp();
         $swept = 0;
 
-        foreach ($bucket->allFiles(self::folder()) as $key) {
-            if ($bucket->lastModified($key) < $before && $bucket->delete($key)) {
+        if (! $bucket instanceof FilesystemAdapter) {
+            return 0;
+        }
+
+        /** @var StorageAttributes $object */
+        foreach ($bucket->getDriver()->listContents(self::folder(), true) as $object) {
+            if ($object->isFile() && (int) $object->lastModified() < $before && $bucket->delete($object->path())) {
                 $swept++;
             }
         }
@@ -205,6 +240,33 @@ class DirectUploads
     public static function folder(): string
     {
         return trim((string) config('uploads.direct.folder'), '/');
+    }
+
+    /**
+     * Reads a waiting file into a file here, never more than a byte past the
+     * length it should have, and says which version of it was read.
+     */
+    protected function read(string $key, string $path, int $size): string
+    {
+        $bucket = $this->bucket();
+
+        if ($bucket instanceof AwsS3V3Adapter) {
+            return $this->manager->readInto($this->r2->toR2ManagerCredentials(), $key, $path, $size);
+        }
+
+        // A folder standing in for the bucket, on a machine without R2.
+        $from = $bucket->readStream($key);
+        $to = fopen($path, 'wb');
+
+        if (! is_resource($from) || ! is_resource($to)) {
+            throw new DirectUploadRefused;
+        }
+
+        stream_copy_to_stream($from, $to, $size + 1);
+        fclose($from);
+        fclose($to);
+
+        return (string) md5_file($path);
     }
 
     /**

@@ -1,3 +1,4 @@
+import { HttpCancelledError } from '@inertiajs/core';
 import { createInertiaApp, http, router } from '@inertiajs/react';
 import { ConfirmProvider } from '@/components/confirm/confirm-provider';
 import ErrorDialogHost from '@/components/errors/error-dialog-host';
@@ -11,7 +12,11 @@ import SettingsLayout from '@/layouts/settings/layout';
 import SupplierLayout from '@/layouts/supplier-layout';
 import { authHeading } from '@/lib/auth-heading';
 import type { AuthPageProps } from '@/lib/auth-heading';
-import { forgetSentFiles, sendFilesStraight } from '@/lib/direct-upload';
+import {
+    forgetSentFiles,
+    sendFilesStraight,
+    stopIfLeft,
+} from '@/lib/direct-upload';
 import { compressFormData } from '@/lib/image-compression';
 import { syncDocumentLocale } from '@/lib/sync-document-locale';
 
@@ -39,12 +44,9 @@ http.onRequest(async (config) => {
         return config;
     }
 
-    const form = await compressFormData(config.data);
-
-    return {
-        ...config,
-        data: await sendFilesStraight(
-            form,
+    try {
+        const form = await sendFilesStraight(
+            await compressFormData(config.data),
             { url: config.url, method: config.method },
             {
                 onProgress: (loaded, total) =>
@@ -57,8 +59,16 @@ http.onRequest(async (config) => {
                 signal: config.signal,
                 reuse: true,
             },
-        ),
-    };
+        );
+
+        stopIfLeft(config.signal);
+
+        return { ...config, data: form };
+    } catch (failure) {
+        // Leaving the page while files are on their way is no fault: the form
+        // is not sent, and nothing is said over the page they went to.
+        throw config.signal?.aborted ? new HttpCancelledError() : failure;
+    }
 });
 
 /**

@@ -7,13 +7,10 @@ use App\Domain\Storage\Enums\StorageVisibility;
 use App\Domain\Storage\Exceptions\FileStorageNotReady;
 use App\Domain\Storage\Models\StoredFile;
 use App\Integrations\Storage\R2Manager;
-use Aws\S3\S3Client;
 use Illuminate\Contracts\Filesystem\Factory as FilesystemFactory;
 use Illuminate\Contracts\Filesystem\Filesystem;
 use Illuminate\Filesystem\AwsS3V3Adapter;
 use Illuminate\Http\UploadedFile;
-use Illuminate\Support\Str;
-use Symfony\Component\HttpFoundation\HeaderUtils;
 use Throwable;
 
 /**
@@ -87,11 +84,9 @@ class ManagedStorage
      */
     public function keep(UploadedFile|string $file, string $path, string $localDisk): string
     {
-        if (! $this->r2Settings->isAvailable()) {
-            if ((bool) config('uploads.r2_only')) {
-                throw new FileStorageNotReady;
-            }
+        $this->ensureCanKeep();
 
+        if (! $this->r2Settings->isAvailable()) {
             $this->filesystem->disk($localDisk)->put($path, $this->bytesOf($file));
 
             return $localDisk;
@@ -99,7 +94,7 @@ class ManagedStorage
 
         $r2 = $this->resolveNamedDisk('r2');
 
-        if (! ($file instanceof DirectUpload && $this->movedWithin($r2, $file, $path))) {
+        if (! ($file instanceof DirectUpload && $this->moveWithin($file, $path))) {
             $r2->put($path, $this->bytesOf($file));
         }
 
@@ -107,30 +102,33 @@ class ManagedStorage
     }
 
     /**
-     * Copy a file the browser put in the bucket to where it is kept. False when
-     * R2 would not, and the file is then written from the copy it was checked by.
+     * Refuse now, before anything is changed for a file there is nowhere to keep.
+     *
+     * @throws FileStorageNotReady
      */
-    protected function movedWithin(Filesystem $r2, DirectUpload $file, string $path): bool
+    public function ensureCanKeep(): void
     {
+        if (! $this->r2Settings->isAvailable() && (bool) config('uploads.r2_only')) {
+            throw new FileStorageNotReady;
+        }
+    }
+
+    /**
+     * Copy a file the browser put in the bucket to where it is kept: the version
+     * that was checked, and no other. False when it has been replaced since, or R2
+     * would not, and the bytes that were checked are then written instead.
+     */
+    public function moveWithin(DirectUpload $file, string $path): bool
+    {
+        $r2 = $this->resolveNamedDisk('r2');
+
+        // A folder standing in for the bucket, on a machine without R2.
+        if (! $r2 instanceof AwsS3V3Adapter) {
+            return $file->version === md5((string) $r2->get($file->key)) && (bool) $r2->copy($file->key, $path);
+        }
+
         try {
-            if (! $r2 instanceof AwsS3V3Adapter) {
-                return (bool) $r2->copy($file->key, $path);
-            }
-
-            // Asked of R2 itself: the adapter's own copy first reads the file's
-            // access list, which R2 does not have.
-            $bucket = (string) $this->r2Settings->bucket();
-
-            $r2->getClient()->copyObject([
-                'Bucket' => $bucket,
-                'Key' => $path,
-                'CopySource' => $bucket.'/'.S3Client::encodeKey($file->key),
-                // The type its bytes are, not the one the browser said.
-                'MetadataDirective' => 'REPLACE',
-                'ContentType' => (string) $file->getMimeType(),
-            ]);
-
-            return true;
+            return $this->r2->copyVersion($this->r2Settings->toR2ManagerCredentials(), $file->key, $file->version, $path, (string) $file->getMimeType());
         } catch (Throwable $exception) {
             report($exception);
 
@@ -141,44 +139,6 @@ class ManagedStorage
     protected function bytesOf(UploadedFile|string $file): string
     {
         return is_string($file) ? $file : (string) file_get_contents((string) $file->getRealPath());
-    }
-
-    /**
-     * A link that opens one private file straight from R2, under the name and
-     * type given, for as long as Storage settings let a signed link live.
-     *
-     * Whoever asks has already been allowed to see the file. Null when the file
-     * is not on R2, or R2 will not sign: stream it instead.
-     */
-    public function signedLink(string $diskName, string $path, string $mimeType, string $name, bool $download = false): ?string
-    {
-        if ($diskName !== 'r2') {
-            return null;
-        }
-
-        // A header cannot carry these, and the plain name is only for old browsers.
-        $name = str_replace(['/', '\\', '%'], '-', $name);
-        $plain = trim((string) preg_replace('/[^\x20-\x7e]+/', '', Str::ascii($name)));
-
-        try {
-            return $this->resolveNamedDisk('r2')->temporaryUrl(
-                $path,
-                now()->addMinutes($this->r2Settings->signedUrlExpiryMinutes()),
-                [
-                    'ResponseContentType' => $mimeType,
-                    'ResponseContentDisposition' => HeaderUtils::makeDisposition(
-                        $download ? HeaderUtils::DISPOSITION_ATTACHMENT : HeaderUtils::DISPOSITION_INLINE,
-                        $name === '' ? 'file' : $name,
-                        $plain === '' ? 'file' : $plain,
-                    ),
-                    'ResponseCacheControl' => 'private, no-store',
-                ],
-            );
-        } catch (Throwable $exception) {
-            report($exception);
-
-            return null;
-        }
     }
 
     /**
@@ -280,6 +240,28 @@ class ManagedStorage
 
         try {
             return $this->diskForFile($file)->url($file->path);
+        } catch (Throwable) {
+            return null;
+        }
+    }
+
+    /**
+     * A time-limited link to a private file, when the disk it lives on can
+     * make one (R2 and other S3-compatible disks can; the local `private`
+     * disk cannot, and returns null -- stream it through a controller
+     * instead).
+     */
+    public function temporaryUrl(StoredFile $file): ?string
+    {
+        if ($file->visibility !== StorageVisibility::Private) {
+            return null;
+        }
+
+        try {
+            return $this->diskForFile($file)->temporaryUrl(
+                $file->path,
+                now()->addMinutes($this->r2Settings->signedUrlExpiryMinutes()),
+            );
         } catch (Throwable) {
             return null;
         }

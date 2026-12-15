@@ -23,7 +23,7 @@ Route::get('content-library/create', [ContentLibraryController::class, 'create']
 Route::post('content-library', [ContentLibraryController::class, 'store'])
     ->name('content-library.store');
 Route::post('content-library/uploads', [ContentLibraryController::class, 'upload'])
-    ->middleware('direct-uploads:200')
+    ->middleware('direct-uploads:200,1,file')
     ->name('content-library.uploads.store');
 Route::get('content-library/products', [ContentLibraryController::class, 'products'])
     ->name('content-library.products');
@@ -43,9 +43,9 @@ Route::delete('content-library/{item}', [ContentLibraryController::class, 'destr
 Route::get('learning-center/videos', [LearningVideoController::class, 'index'])->name('learning-center.videos.index');
 Route::get('learning-center/videos/create', [LearningVideoController::class, 'create'])->name('learning-center.videos.create');
 Route::get('learning-center/videos/metadata', [LearningVideoController::class, 'metadata'])->name('learning-center.videos.metadata');
-Route::post('learning-center/videos', [LearningVideoController::class, 'store'])->middleware('direct-uploads:5')->name('learning-center.videos.store');
+Route::post('learning-center/videos', [LearningVideoController::class, 'store'])->middleware('direct-uploads:5,1,thumbnail')->name('learning-center.videos.store');
 Route::get('learning-center/videos/{video}/edit', [LearningVideoController::class, 'edit'])->name('learning-center.videos.edit');
-Route::patch('learning-center/videos/{video}', [LearningVideoController::class, 'update'])->middleware('direct-uploads:5')->name('learning-center.videos.update');
+Route::patch('learning-center/videos/{video}', [LearningVideoController::class, 'update'])->middleware('direct-uploads:5,1,thumbnail')->name('learning-center.videos.update');
 Route::post('learning-center/videos/{video}/status', [LearningVideoController::class, 'status'])->name('learning-center.videos.status');
 Route::delete('learning-center/videos/{video}', [LearningVideoController::class, 'destroy'])->name('learning-center.videos.destroy');
 Route::get('learning-center/categories', [LearningCategoryController::class, 'index'])->name('learning-center.categories.index');

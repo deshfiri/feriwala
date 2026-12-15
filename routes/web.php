@@ -113,7 +113,7 @@ Route::middleware(['auth', 'noindex'])->group(function () {
      * the case again. Attaching and taking back a draft are a Partner's.
      */
     Route::post('cases/evidence', [CaseEvidenceController::class, 'store'])
-        ->middleware(['throttle:store-actions', 'direct-uploads:10'])
+        ->middleware(['throttle:store-actions', 'direct-uploads:10,1,file'])
         ->name('cases.evidence.store');
     Route::delete('cases/evidence/{evidence}', [CaseEvidenceController::class, 'destroy'])
         ->name('cases.evidence.destroy');
@@ -133,7 +133,7 @@ Route::middleware(['auth', 'noindex'])->group(function () {
  * vendors' too; the form's own route decides what it takes, and checks the file.
  */
 Route::post('uploads', DirectUploadController::class)
-    ->middleware(['auth:web,supplier', 'throttle:120,1'])
+    ->middleware(['auth:web,supplier', 'throttle:60,1,uploads'])
     ->name('uploads.store');
 
 /*
@@ -144,9 +144,9 @@ Route::post('uploads', DirectUploadController::class)
 Route::middleware(['auth', 'business.activated'])->prefix('support')->name('support.')->group(function () {
     Route::get('/', [PartnerSupportTicketController::class, 'index'])->name('index');
     Route::get('create', [PartnerSupportTicketController::class, 'create'])->name('create');
-    Route::post('/', [PartnerSupportTicketController::class, 'store'])->middleware(['throttle:10,1', 'direct-uploads:25'])->name('store');
+    Route::post('/', [PartnerSupportTicketController::class, 'store'])->middleware(['throttle:10,1', 'direct-uploads:25,5,attachments'])->name('store');
     Route::get('{ticket}', [PartnerSupportTicketController::class, 'show'])->name('show');
-    Route::post('{ticket}/replies', [PartnerSupportTicketController::class, 'reply'])->middleware(['throttle:20,1', 'direct-uploads:25'])->name('replies.store');
+    Route::post('{ticket}/replies', [PartnerSupportTicketController::class, 'reply'])->middleware(['throttle:20,1', 'direct-uploads:25,5,attachments'])->name('replies.store');
     Route::post('{ticket}/close', [PartnerSupportTicketController::class, 'close'])->name('close');
     Route::post('{ticket}/reopen', [PartnerSupportTicketController::class, 'reopen'])->name('reopen');
     Route::post('{ticket}/rating', [PartnerSupportTicketController::class, 'rate'])->name('rating.store');

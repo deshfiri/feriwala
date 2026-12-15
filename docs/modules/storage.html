@@ -34,7 +34,7 @@
             <tr><td><code>lang/{en,bn}/storage_settings.php</code></td><td>Strings</td></tr>
             <tr><td><code>config/filesystems.php</code></td><td>Local disks: <code>local</code>, <code>kyc</code>, <code>supplier-media</code>, <code>public</code>, <code>private</code>, <code>s3</code></td></tr>
             <tr><td><code>database/migrations/2026_10_25_100000_create_stored_files.php</code>, <code>2026_10_25_110000_unlock_stored_files_disk_column.php</code></td><td>Schema and trigger</td></tr>
-            <tr><td><code>tests/Feature/Storage/</code></td><td><code>ManagedStorageTest</code>, <code>StorageSettingsControllerTest</code>, <code>MigrateManagedFilesToR2Test</code></td></tr>
+            <tr><td><code>tests/Feature/Storage/</code></td><td><code>ManagedStorageTest</code>, <code>StorageSettingsControllerTest</code>, <code>MigrateManagedFilesToR2Test</code>, <code>DirectUploadsTest</code></td></tr>
         </tbody>
     </table>
 
@@ -87,6 +87,9 @@
             <tr><td><code>diskForFile(StoredFile)</code>, <code>resolveNamedDisk(string)</code></td><td>The disk a stored row actually lives on. <strong>Every caller resolving a disk by a stored name must use these</strong>, never <code>Storage::disk()</code>, because <code>r2</code> is not a configured disk.</td></tr>
             <tr><td><code>diskForPath() / urlForPath() / existsForPath()</code></td><td>For a bare path string with no <code>disk</code> column: looks up a <code>StoredFile</code> by <code>path</code> first, falls back to the disk the visibility resolves to today.</td></tr>
             <tr><td><code>url(StoredFile)</code>, <code>temporaryUrl(StoredFile)</code></td><td><code>url</code> is null for private files; <code>temporaryUrl</code> is null for public ones and for disks that cannot sign (local private). Expiry from <code>storage.r2.signed_url_expiry_minutes</code>. Both swallow exceptions and return null.</td></tr>
+            <tr><td><code>ManagedStorage::keep(file, path, localDisk)</code></td><td><strong>The only way a file is written.</strong> Puts it on R2 and returns the disk name, or on the local disk of a machine without R2. With <code>uploads.r2_only</code> (the live site) and R2 off it throws <code>FileStorageNotReady</code>. A file the browser already put in the bucket is moved inside it, not sent twice.</td></tr>
+            <tr><td><code>ManagedStorage::ensureCanKeep()</code></td><td>The same refusal, before anything is changed. Call it first when the old file or row goes before the new one is written.</td></tr>
+            <tr><td><code>DirectUploads</code>, <code>CheckDirectUploads</code></td><td>Files sent by the browser straight to R2, and finding out whether the bucket lets it (below).</td></tr>
             <tr><td><code>StoreManagedFile</code></td><td>Validate and write one upload.</td></tr>
             <tr><td><code>DeleteManagedFile</code></td><td>Delete bytes and row; refuses while retained; <code>forPath()</code> for the replace-then-cleanup pattern.</td></tr>
             <tr><td><code>ConfigureR2Storage</code></td><td><code>handle()</code> saves credentials; <code>setEnabled()</code> toggles.</td></tr>
@@ -99,8 +102,8 @@
     <ol>
         <li>The caller passes the upload, a <code>purpose</code>, a <code>StorageVisibility</code>, its own MIME allow-list and <code>$maxBytes</code> (no defaults), optionally <code>encrypt</code>, a <code>fileable</code> owner, <code>createdBy</code>, <code>retainUntil</code> and an extension-by-MIME override.</li>
         <li>The MIME type is read from the file's own bytes via <code>$file->getMimeType()</code>; one outside the allow-list throws <code>UnacceptableFile::mimeNotAccepted</code>; a larger size throws <code>tooLarge</code>. Callers catch it and raise their own domain refusal (e.g. <code>WebsiteRefused</code>).</li>
-        <li>SHA-256 is computed over the plaintext; the path is <code>{purpose}/{random 32 hex}.{ext}</code>; <code>$disk-&gt;put()</code> stores the bytes (or <code>encrypt($bytes)</code>).</li>
-        <li>A <code>StoredFile</code> is created recording the disk name actually used (<code>diskNameFor</code>), visibility, size (<code>strlen($bytes)</code>), checksum and flags.</li>
+        <li>SHA-256 is computed over the plaintext; the path is <code>{purpose}/{random 32 hex}.{ext}</code>; <code>ManagedStorage::keep()</code> stores the bytes (or <code>encrypt($bytes)</code>).</li>
+        <li>A <code>StoredFile</code> is created recording the disk name <code>keep()</code> returned, visibility, size (<code>strlen($bytes)</code>), checksum and flags.</li>
     </ol>
     <p>Callers I found using <code>StoreManagedFile</code>: platform branding (<code>Settings\Actions\ManageBranding</code>), website logo/banner (<code>Website\WebsiteImageStore</code>), brand/category images (<code>Catalog\CatalogImageStore</code>), product content attachments (<code>Catalog\Actions\PublishProductContent</code>), content library (<code>ContentLibrary\Actions\UploadContentLibraryFile</code>), case evidence (<code>Cases\Actions\StoreCaseEvidence</code>, private).</p>
 
@@ -108,13 +111,25 @@
     <table>
         <thead><tr><th>Surface</th><th>Writes with</th><th>Disk when R2 off</th><th>Visibility</th></tr></thead>
         <tbody>
-            <tr><td>Product media (<code>Catalog\ProductMediaStore</code>)</td><td><code>diskFor(Public)</code> + <code>diskNameFor(Public)</code></td><td><code>public</code></td><td>Public; path <code>catalog/products/{product public_id}/{random}.{ext}</code></td></tr>
-            <tr><td>Supplier listing media (<code>Supplier\SupplierListingMediaStore</code>, <code>DISK = 'supplier-media'</code>)</td><td><code>diskForLocal('supplier-media')</code></td><td><code>supplier-media</code> (private, <code>serve</code> off)</td><td>Private; streamed by <code>Supplier\ListingMediaDownloadController</code> and its mobile twin via <code>resolveNamedDisk($model-&gt;disk)</code></td></tr>
-            <tr><td>KYC documents (<code>Kyc\KycDocumentStore</code>, <code>DISK = 'kyc'</code>)</td><td><code>diskForLocal('kyc')</code>, app-level <code>encrypt()</code></td><td><code>kyc</code> (private, <code>serve</code> off, <code>throw</code> on)</td><td>Private, read only through the permission-checked controller</td></tr>
+            <tr><td>Product media (<code>Catalog\ProductMediaStore</code>)</td><td><code>keep(&hellip;, 'public')</code></td><td><code>public</code></td><td>Public; path <code>catalog/products/{product public_id}/{random}.{ext}</code></td></tr>
+            <tr><td>Supplier listing media (<code>Supplier\SupplierListingMediaStore</code>, <code>DISK = 'supplier-media'</code>)</td><td><code>keep(&hellip;, 'supplier-media')</code></td><td><code>supplier-media</code> (private, <code>serve</code> off)</td><td>Private; streamed by <code>Supplier\ListingMediaDownloadController</code>, its mobile twin, and <code>Admin\SupplierListingLotReviewController@picture</code> for staff, via <code>resolveNamedDisk($model-&gt;disk)</code></td></tr>
+            <tr><td>KYC documents (<code>Kyc\KycDocumentStore</code>, <code>DISK = 'kyc'</code>)</td><td><code>keep(encrypt(bytes), &hellip;, 'kyc')</code></td><td><code>kyc</code> (private, <code>serve</code> off, <code>throw</code> on)</td><td>Private, read only through the permission-checked controller</td></tr>
             <tr><td>Supplier KYC (<code>Supplier\SupplierKycDocumentStore</code>)</td><td>same as above</td><td><code>kyc</code></td><td>Private</td></tr>
         </tbody>
     </table>
     <p><code>Account\Actions\EraseAccount</code> deletes files via <code>resolveNamedDisk($file['disk'])</code>.</p>
+
+    <h3>From the browser straight to R2 (D71)</h3>
+    <p>A form's files do not pass through the server. One hook in <code>resources/js/app.tsx</code> does this for every form; <code>evidence-draft-uploader.tsx</code> and the content library's <code>block-editor.tsx</code>, which send a file on their own, call the same <code>sendFilesStraight()</code>.</p>
+    <ol>
+        <li>The browser posts the form's address and method and each file's name, type and size to <code>uploads.store</code>. <code>DirectUploadController</code> finds the route the form goes to and reads its <code>direct-uploads:&lt;MB&gt;,&lt;most files&gt;,&lt;field&gt;&hellip;</code> middleware. No such words, another panel's form, a type not in <code>config/uploads.php</code> or a check that has not passed yet: <code>direct: false</code>, and the form is posted the old way.</li>
+        <li>Otherwise <code>DirectUploads::accept()</code> returns, for each file, an address signed for one file of that type and length (<code>Integrations\Storage\UploadSignature</code>), the headers to send, and a <strong>receipt</strong>: the object's key, name, type, size, the session and an end time, encrypted.</li>
+        <li>The browser <code>PUT</code>s the file to R2 under <code>incoming/{date}/{random}</code> and posts the form with the receipt in the file's place.</li>
+        <li>The <code>ReceiveDirectUploads</code> middleware reads only the fields it names, refuses more files or bytes than the route takes before fetching anything, reads each file back into a temporary file (<code>receive()</code>) and puts it in the request as a <code>DirectUpload</code>, which is an <code>UploadedFile</code>. Controllers, form requests and their rules are the same as for a posted file.</li>
+        <li><code>keep()</code> copies the version that was read (<code>CopySourceIfMatch</code> on its ETag) to its own place. When the form succeeds the waiting copy is deleted; after a refusal it stays, so the corrected form can name it again. The temporary file always goes.</li>
+    </ol>
+    <p><code>storage:direct-uploads</code> (<code>CheckDirectUploads</code>) proves all of this against the real bucket with a file of its own, adds the CORS rule where the R2 key may, and stores the outcome in <code>storage.r2.direct_uploads</code> for that bucket, key and site. Settings &rarr; Storage shows it, with the rule to paste when Cloudflare has to be told by hand.</p>
+    <p>Not sent this way: KYC documents and contact proofs (Banij encrypts them first), and the mobile API. They pass through the server and are kept on R2.</p>
 
     <h3>Configuring R2</h3>
     <ol>
@@ -163,7 +178,12 @@ php artisan storage:migrate-to-r2 --mode=verify</code></pre>
             <tr><td><code>admin.storage-settings.update</code></td><td>PATCH <code>/admin/storage-settings</code></td><td><code>@update</code>; <code>RequirePassword</code>; <code>canManage</code>; <code>reason</code> required</td></tr>
             <tr><td><code>admin.storage-settings.enable</code></td><td>PUT <code>/admin/storage-settings/enabled</code></td><td><code>@enable</code>; <code>RequirePassword</code>; <code>canManage</code></td></tr>
             <tr><td><code>admin.storage-settings.test-connection</code></td><td>POST <code>/admin/storage-settings/test-connection</code></td><td><code>@testConnection</code>; JSON; <code>canManage</code></td></tr>
+            <tr><td><code>admin.storage-settings.direct-uploads</code></td><td>POST <code>/admin/storage-settings/direct-uploads</code></td><td>"Check again"; JSON; <code>canManage</code></td></tr>
+            <tr><td><code>uploads.store</code></td><td>POST <code>/uploads</code></td><td><code>DirectUploadController</code>; <code>auth:web,supplier</code>; <code>throttle:60,1,uploads</code>; JSON</td></tr>
+            <tr><td><code>admin.supplier-listing-lots.picture</code></td><td>GET, one picture of a vendor's batch</td><td><code>SupplierListingLotReviewController@picture</code>; the same permission as the batch</td></tr>
             <tr><td>Console</td><td><code>storage:migrate-to-r2</code></td><td><code>MigrateManagedFilesToR2Command</code>; not scheduled</td></tr>
+            <tr><td>Console</td><td><code>storage:direct-uploads</code></td><td><code>CheckDirectUploadsCommand</code>; run by every deploy, and hourly while browsers cannot send files straight to R2</td></tr>
+            <tr><td>Schedule</td><td>hourly</td><td><code>DirectUploads::sweep()</code> deletes waiting files no form ever named</td></tr>
         </tbody>
     </table>
 
@@ -184,6 +204,8 @@ php artisan storage:migrate-to-r2 --mode=verify</code></pre>
             <tr><td><code>storage.r2.public_domain</code></td><td>Base URL for public files (the disk <code>url</code>)</td></tr>
             <tr><td><code>storage.r2.default_visibility</code></td><td><code>public</code> or <code>private</code>; anything else becomes <code>private</code></td></tr>
             <tr><td><code>storage.r2.signed_url_expiry_minutes</code></td><td>Integer, default 15; validated 1&ndash;10080 on save</td></tr>
+            <tr><td><code>storage.r2.direct_uploads</code></td><td>What the last check found, and for which bucket, key and site. Written by <code>CheckDirectUploads</code> only</td></tr>
+            <tr><td><code>config/uploads.php</code>, env <code>UPLOADS_R2_ONLY</code></td><td><code>r2_only</code>: on in production, where a file is kept on R2 or not at all. <code>direct.*</code>: folder, how long an address, a receipt and an unclaimed file last, how many megabytes one form may bring, and the types that may wait in the bucket</td></tr>
             <tr><td>Env <code>FILESYSTEM_DISK</code></td><td>Laravel default disk (<code>local</code> in <code>.env.example</code>)</td></tr>
             <tr><td>Env <code>KYC_DISK_DRIVER</code>, <code>SUPPLIER_MEDIA_DISK_DRIVER</code>, <code>PRIVATE_DISK_DRIVER</code></td><td>Driver of the <code>kyc</code>, <code>supplier-media</code>, <code>private</code> disks (each defaults to <code>local</code>)</td></tr>
             <tr><td>Env <code>APP_URL</code></td><td>Base of the <code>public</code> disk URL: <code>{APP_URL}/storage</code></td></tr>
@@ -212,6 +234,8 @@ php artisan storage:migrate-to-r2 --mode=verify</code></pre>
         <li><strong>When R2 is available it takes over every managed surface</strong>, including the private ones (<code>kyc</code>, <code>supplier-media</code>, <code>private</code>). <code>diskFor()</code> returns the same R2 disk regardless of visibility, so confidentiality for private files on R2 depends on the app never exposing a direct URL (<code>url()</code> returns null for private files) and on the bucket's own configuration, not on a separate private bucket in code.</li>
         <li>Public URLs on R2 come from <code>storage.r2.public_domain</code>; if it is unset, <code>url()</code> on the R2 disk has no base. <code>ManagedStorage::url()</code> and <code>urlForPath()</code> swallow the exception and return null.</li>
         <li><strong>Bare path surfaces</strong> (<code>diskForPath</code>) find their disk by <code>stored_files.path</code>. Because <code>path</code> is unique and random, collisions are not a concern, but a file with no tracked row always resolves to whatever disk today's visibility maps to.</li>
+        <li><strong>Never give a browser a link to a private file on R2</strong>, not even a signed one. The bucket has a public domain that serves any object whose key is known, and the link shows the key: whoever saw it once could open the file for good. Stream private files through a controller. (<code>temporaryUrl()</code> is still used for private learning videos.)</li>
+        <li><strong>What may wait in the bucket</strong> is limited for the same reason: only the types in <code>config/uploads.php</code>, each signed for, and always served as a download. Never add a type a browser runs or shows as a page (HTML, SVG, XML).</li>
         <li><strong>Secrets.</strong> Never print or log R2 values, never add a prop that returns them, and never write them in an audit payload. Follow the existing "report presence, never the value" pattern.</li>
         <li><strong>One-way, verified, non-destructive migration.</strong> The command never deletes the local copy. Cleanup of local files is manual and out of scope.</li>
         <li><strong>Encrypted files</strong>: the checksum is over plaintext, but <code>MigrateManagedFileToR2</code> compares ciphertext bytes it copied, so migration verification is self-consistent while <code>verify</code> on an encrypted <code>stored_files</code> row would compare <code>size_bytes</code> (plaintext length) against ciphertext length. See the report: not verified whether any <code>stored_files</code> row is created with <code>encrypt: true</code> today.</li>
@@ -222,7 +246,8 @@ php artisan storage:migrate-to-r2 --mode=verify</code></pre>
     <ol>
         <li>Inject <code>StoreManagedFile</code>; call <code>handle()</code> with your own MIME allow-list and size cap, a <code>purpose</code> and a <code>StorageVisibility</code>. Pass <code>fileable</code> and <code>createdBy</code> where there is an owner.</li>
         <li>Catch <code>UnacceptableFile</code> and raise your module's own refusal.</li>
-        <li>For public files render with <code>ManagedStorage::url($storedFile)</code>; for private files stream through a controller that checks permission (<code>diskForFile()</code> + <code>response()</code>), or use <code>temporaryUrl()</code> when it returns non-null.</li>
+        <li>For public files render with <code>ManagedStorage::url($storedFile)</code>; for private files stream through a controller that checks permission (<code>diskForFile()</code> + <code>response()</code>).</li>
+        <li>Give the form's route <code>-&gt;middleware('direct-uploads:&lt;MB&gt;,&lt;most files&gt;,&lt;field&gt;')</code> with the same limits as its rules, so its files go straight to R2. Without it they come through the server. Leave it out when Banij must encrypt the file first. <code>DirectUploadsTest</code> checks the words on every route that has it.</li>
         <li>Delete with <code>DeleteManagedFile::handle()</code> (or <code>forPath()</code> on replace).</li>
     </ol>
     <h3>Add a table to the R2 migration</h3>
