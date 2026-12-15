@@ -1,8 +1,10 @@
 <?php
 
 use App\Domain\Access\Enums\PlatformRole;
-use App\Models\User;
+use App\Domain\Account\Enums\UserStatus;
+use App\Domain\Supplier\Models\Supplier;
 use Database\Seeders\RolesAndPermissionsSeeder;
+use Illuminate\Http\Request;
 use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\Facades\Route;
 use Laravel\Sanctum\Sanctum;
@@ -22,9 +24,9 @@ beforeEach(function () {
         ->name('mobile.v1.admin.')
         ->group(function () {
             Route::get('_gates/read', fn () => ['ok' => true])->name('gates.read');
-            Route::post('_gates/reason', fn (Illuminate\Http\Request $request) => ['reason' => $request->input('reason')])
+            Route::post('_gates/reason', fn (Request $request) => ['reason' => $request->input('reason')])
                 ->name('gates.reason');
-            Route::post('roles/_probe', fn (Illuminate\Http\Request $request) => ['reason' => $request->input('reason')])
+            Route::post('roles/_probe', fn (Request $request) => ['reason' => $request->input('reason')])
                 ->name('roles.probe');
             Route::delete('_gates/sensitive', fn () => ['done' => true])
                 ->middleware('mobile.password')
@@ -103,7 +105,7 @@ test('guessing the password through a sensitive action is limited', function () 
 });
 
 test('a supplier token cannot reach the admin panel', function () {
-    Sanctum::actingAs(App\Domain\Supplier\Models\Supplier::factory()->create());
+    Sanctum::actingAs(Supplier::factory()->create());
 
     $this->getJson('api/mobile/v1/admin/_gates/read')
         ->assertForbidden()
@@ -112,7 +114,7 @@ test('a supplier token cannot reach the admin panel', function () {
 
 test('a suspended staff login is turned away', function () {
     $staff = testPlatformStaff(PlatformRole::SuperAdmin);
-    $staff->forceFill(['identity_status' => App\Domain\Account\Enums\UserStatus::Suspended])->save();
+    $staff->forceFill(['identity_status' => UserStatus::Suspended])->save();
     Sanctum::actingAs($staff);
 
     $this->getJson('api/mobile/v1/admin/_gates/read')

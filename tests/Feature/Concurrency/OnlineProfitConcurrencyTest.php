@@ -18,7 +18,6 @@ use App\Domain\Order\Models\Order;
 use App\Domain\Order\Models\OrderProceedsSettlement;
 use App\Domain\Wallet\Actions\OpenWallet;
 use App\Domain\Wallet\Actions\VerifyLedgerIntegrity;
-use App\Domain\Wallet\Enums\BalanceType;
 use App\Domain\Wallet\Models\LedgerEntry;
 use App\Domain\Wallet\Models\Wallet;
 use App\Domain\Website\Models\Website;

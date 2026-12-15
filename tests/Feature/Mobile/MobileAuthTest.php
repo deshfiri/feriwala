@@ -1,12 +1,15 @@
 <?php
 
+use App\Domain\Account\Enums\AccountStatus;
+use App\Domain\Account\Enums\UserStatus;
 use App\Models\User;
 use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\Facades\Route;
+use Illuminate\Testing\TestResponse;
 use Laravel\Fortify\Contracts\TwoFactorAuthenticationProvider;
 use Laravel\Sanctum\Sanctum;
 
-function mobileLogin(User $user, array $overrides = []): Illuminate\Testing\TestResponse
+function mobileLogin(User $user, array $overrides = []): TestResponse
 {
     return test()->postJson(route('mobile.v1.auth.login'), [
         'email' => $user->email,
@@ -67,7 +70,7 @@ test('suspending a person revokes the token they already hold', function () {
     $user = User::factory()->create();
     $token = mobileLogin($user)->json('token');
 
-    $user->forceFill(['identity_status' => App\Domain\Account\Enums\UserStatus::Suspended])->save();
+    $user->forceFill(['identity_status' => UserStatus::Suspended])->save();
 
     $this->withToken($token)
         ->getJson(route('mobile.v1.auth.me'))
@@ -205,7 +208,7 @@ test('the response follows Accept-Language', function () {
 });
 
 test('a business account that is not activated is told so in JSON', function () {
-    $account = testBusinessAccount(App\Domain\Account\Enums\AccountStatus::PaymentVerificationPending);
+    $account = testBusinessAccount(AccountStatus::PaymentVerificationPending);
 
     Route::middleware(['auth:sanctum', 'mobile.access', 'mobile.activated'])
         ->get('api/mobile/v1/_probe', fn () => ['ok' => true]);

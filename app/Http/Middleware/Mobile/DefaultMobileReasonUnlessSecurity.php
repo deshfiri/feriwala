@@ -2,13 +2,14 @@
 
 namespace App\Http\Middleware\Mobile;
 
+use App\Http\Middleware\DefaultReasonUnlessSecurity;
 use Closure;
 use Illuminate\Http\Request;
 use Illuminate\Support\Str;
 use Symfony\Component\HttpFoundation\Response;
 
 /**
- * The mobile counterpart of {@see \App\Http\Middleware\DefaultReasonUnlessSecurity}.
+ * The mobile counterpart of {@see DefaultReasonUnlessSecurity}.
  *
  * Same policy, same `config/reasons.php` lists: a reason is demanded only where
  * it is a security matter, and "No reason given." stands in everywhere else on

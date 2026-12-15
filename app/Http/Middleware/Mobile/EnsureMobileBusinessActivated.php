@@ -2,6 +2,7 @@
 
 namespace App\Http\Middleware\Mobile;
 
+use App\Http\Middleware\EnsureBusinessAccountIsActivated;
 use App\Models\User;
 use Closure;
 use Illuminate\Http\JsonResponse;
@@ -9,7 +10,7 @@ use Illuminate\Http\Request;
 use Symfony\Component\HttpFoundation\Response;
 
 /**
- * The mobile counterpart of {@see \App\Http\Middleware\EnsureBusinessAccountIsActivated}
+ * The mobile counterpart of {@see EnsureBusinessAccountIsActivated}
  * (§5.4, D23).
  *
  * The web gate is an allow-list keyed on route names and answers with a

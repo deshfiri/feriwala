@@ -33,6 +33,7 @@ use App\Support\Money\Money;
 use Illuminate\Contracts\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Builder as EloquentBuilder;
 use Illuminate\Http\Resources\Json\AnonymousResourceCollection;
+use Illuminate\Pagination\LengthAwarePaginator;
 use Illuminate\Support\Collection;
 
 /**
@@ -229,7 +230,7 @@ class CatalogController extends MobileController
      * Filter, order and page a query of eligible products.
      *
      * @param  EloquentBuilder<Product>  $query
-     * @return array{0: \Illuminate\Pagination\LengthAwarePaginator<int, Product>, 1: array<string, string|null>}
+     * @return array{0: LengthAwarePaginator<int, Product>, 1: array<string, string|null>}
      */
     protected function page(CatalogBrowseRequest $request, BusinessAccount $account, EloquentBuilder $query, bool $wholesaleFilters): array
     {

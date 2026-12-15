@@ -2,6 +2,7 @@
 
 namespace App\Http\Middleware\Mobile;
 
+use App\Http\Middleware\RequireTwoFactorForSensitiveRoles;
 use App\Models\User;
 use Closure;
 use Illuminate\Http\JsonResponse;
@@ -9,7 +10,7 @@ use Illuminate\Http\Request;
 use Symfony\Component\HttpFoundation\Response;
 
 /**
- * The mobile counterpart of {@see \App\Http\Middleware\RequireTwoFactorForSensitiveRoles}
+ * The mobile counterpart of {@see RequireTwoFactorForSensitiveRoles}
  * (§36, §32.2): a second factor before the administration panel.
  *
  * The web answers with a redirect to the enrolment screen; a mobile client
