@@ -93,6 +93,20 @@ return [
 
     /*
     |--------------------------------------------------------------------------
+    | Refused Sign-ins
+    |--------------------------------------------------------------------------
+    |
+    | The least time a refused sign-in takes, in microseconds, on every sign-in
+    | page and in the mobile app. It has to be longer than one password check (about 0.2 s at 12
+    | rounds), so how long the answer took never tells an address that has an
+    | account from one that has none. A sign-in that succeeds does not wait.
+    |
+    */
+
+    'timebox_duration' => (int) env('AUTH_TIMEBOX_DURATION', 500_000),
+
+    /*
+    |--------------------------------------------------------------------------
     | Resetting Passwords
     |--------------------------------------------------------------------------
     |

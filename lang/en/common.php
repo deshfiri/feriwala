@@ -174,6 +174,7 @@ return [
             'photo_help' => 'JPG, PNG or WebP, up to 2 MB. A square picture looks best.',
             'photo_saved' => 'Profile photo updated.',
             'photo_removed' => 'Profile photo removed.',
+            'email_during_visit' => 'You are viewing this account as staff. Change its email address from the admin panel instead.',
             'photo_invalid' => 'Choose a JPG, PNG or WebP image of up to 2 MB.',
             'title' => 'Profile',
             'description' => 'Update your name and email address',

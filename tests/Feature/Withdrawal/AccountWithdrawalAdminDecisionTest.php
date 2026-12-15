@@ -154,9 +154,9 @@ describe('guard and self-scope isolation', function () {
         $supplier = Supplier::factory()->create();
         supplierTestSignIn($supplier);
 
-        $this->get(route('admin.account-withdrawals.index'))->assertRedirect(route('login'));
-        $this->get(route('admin.account-withdrawals.show', $this->withdrawal->public_id))->assertRedirect(route('login'));
-        $this->post(route('admin.account-withdrawals.approve', $this->withdrawal->public_id))->assertRedirect(route('login'));
+        $this->get(route('admin.account-withdrawals.index'))->assertRedirect(route('admin.login'));
+        $this->get(route('admin.account-withdrawals.show', $this->withdrawal->public_id))->assertRedirect(route('admin.login'));
+        $this->post(route('admin.account-withdrawals.approve', $this->withdrawal->public_id))->assertRedirect(route('admin.login'));
     });
 
     it('lets a Client/Partner reach only its own withdrawal through the Erp self-service route', function () {

@@ -237,8 +237,8 @@ test('supplier decisions are refused to staff without the permission', function 
 test('a supplier session can never reach the staff supplier screens', function () {
     $supplier = supplierKycTestApplicant();
 
-    $this->get(route('admin.suppliers.index'))->assertRedirect(route('login'));
-    $this->get(route('admin.suppliers.show', $supplier))->assertRedirect(route('login'));
+    $this->get(route('admin.suppliers.index'))->assertRedirect(route('admin.login'));
+    $this->get(route('admin.suppliers.show', $supplier))->assertRedirect(route('admin.login'));
 });
 
 test('staff cannot open a document through another supplier', function () {

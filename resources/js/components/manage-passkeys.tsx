@@ -4,12 +4,15 @@ import { destroy } from '@/actions/Laravel/Passkeys/Http/Controllers/PasskeyRegi
 import Heading from '@/components/heading';
 import PasskeyItem from '@/components/passkey-item';
 import PasskeyRegistration from '@/components/passkey-register';
+import type { PasskeyRegistrationRoutes } from '@/components/passkey-register';
 import { useTranslation } from '@/hooks/use-translation';
 import type { Passkey } from '@/types/auth';
 
 export type Props = {
     canManagePasskeys?: boolean;
     passkeys?: Passkey[];
+    /** Where a vendor's own are kept; everybody else's is the default. */
+    routes?: PasskeyRegistrationRoutes & { destroy: (id: number) => string };
 };
 
 function EmptyState() {
@@ -33,7 +36,7 @@ export default function ManagePasskeys(props: Props) {
     const passkeys = props.passkeys ?? [];
 
     const handleDelete = (id: number, onError: () => void) => {
-        router.delete(destroy.url(id), {
+        router.delete(props.routes?.destroy(id) ?? destroy.url(id), {
             preserveScroll: true,
             onError,
         });
@@ -69,7 +72,10 @@ export default function ManagePasskeys(props: Props) {
                 )}
             </div>
 
-            <PasskeyRegistration onSuccess={handleRegisterSuccess} />
+            <PasskeyRegistration
+                routes={props.routes}
+                onSuccess={handleRegisterSuccess}
+            />
         </div>
     );
 }

@@ -141,7 +141,7 @@ php artisan db:seed --class=DemoSeeder</code></pre>
     <div class="callout callout-warn"><p><strong>Gotcha.</strong> Online-payment settlement, SMS and website webhooks are queued on named queues. To exercise them locally run a worker for those queues in a spare terminal: <code>php artisan queue:work --queue=payments,default,sms,webhooks</code>. See <a href="operations.html">Operations</a> for the queue list.</p></div>
 
     <h2>Log in</h2>
-    <p>Open <code>http://127.0.0.1:8000</code>. After <code>DemoSeeder</code> these logins exist (all verified, all sharing one password defined as <code>DemoSeeder::PASSWORD</code>, a development-only value):</p>
+    <p>Each kind of account signs in on its own page (D69): Partners at <code>/login</code> (where <code>http://127.0.0.1:8000</code> leads), Banij's staff at <code>/admin/login</code>, Vendors at <code>/vendor/login</code>. The wrong page answers as it does for a wrong password. The first three logins below are staff. After <code>DemoSeeder</code> these logins exist (all verified, all sharing one password defined as <code>DemoSeeder::PASSWORD</code>, a development-only value):</p>
     <table>
         <thead><tr><th>Login</th><th>Who</th></tr></thead>
         <tbody>

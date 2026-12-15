@@ -2,6 +2,7 @@
 
 namespace App\Notifications\Account;
 
+use App\Support\Security\SignInPortal;
 use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Notifications\Messages\MailMessage;
@@ -31,7 +32,7 @@ class IdentityUnlocked extends Notification implements ShouldQueue
         return (new MailMessage)
             ->subject(__('Your Banij sign-in has been restored'))
             ->line(__('Your sign-in has been restored and you can use Banij again.'))
-            ->action(__('Sign in'), route('login'));
+            ->action(__('Sign in'), route(SignInPortal::forNotifiable($notifiable)->loginRoute()));
     }
 
     /**

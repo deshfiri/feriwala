@@ -67,7 +67,6 @@ use App\Domain\Order\Queries\OrderDeliveryPanel;
 use App\Domain\Order\Queries\OrderLineReservation;
 use App\Domain\Order\Queries\OrderRevisionEligibility;
 use App\Domain\Order\Queries\OrderSteps;
-use App\Domain\Order\Queries\SearchAllocationSources;
 use App\Domain\Order\Queries\StorefrontProductOptions;
 use App\Domain\Order\Queries\StorefrontProfitSummary;
 use App\Domain\Order\Queries\StoreOrderTimeline;
@@ -132,7 +131,6 @@ class OrderController extends Controller
         protected CodConfirmationState $confirmations,
         protected AllocationSourceCandidates $candidates,
         protected AllocateOrderLineSource $allocate,
-        protected SearchAllocationSources $search,
         protected AdvanceSupplierFulfilmentCommitment $advanceCommitment,
         protected AdvanceOrderFulfilmentStatus $advanceFulfilment,
         protected AdvanceOrderDeliveryStatus $advanceDelivery,

@@ -11,17 +11,15 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Spinner } from '@/components/ui/spinner';
 import { useTranslation } from '@/hooks/use-translation';
+import { signInPortals } from '@/lib/sign-in-portal';
+import type { SignInPortal } from '@/lib/sign-in-portal';
 import { register } from '@/routes';
-import { store } from '@/routes/login';
-import { request } from '@/routes/password';
-import { store as supplierStore } from '@/routes/supplier/login';
-import { request as supplierRequest } from '@/routes/supplier/password';
 
 type Props = {
     status?: string;
     canResetPassword: boolean;
     staffInvitation?: StaffInvitationContext | null;
-    portal?: 'supplier';
+    portal?: SignInPortal;
 };
 
 /**
@@ -29,43 +27,54 @@ type Props = {
  * link and a link to registration, inside the default auth layout. Passkey
  * sign-in and a staff invitation notice sit alongside it.
  *
- * `/vendor/login` renders this same page with `portal="supplier"` (D25): the
- * form posts to the Supplier guard and the reset link uses the Supplier
- * broker. Passkeys and self-registration belong to the Client/Partner guard
- * only — Supplier accounts are opened by Admin — so neither is offered there.
+ * Partners (`/login`), Banij's staff (`/admin/login`) and vendors
+ * (`/vendor/login`) all see this same page; `portal` says whose it is, and the
+ * heading says so to them. Each admits only its own accounts. Only a Partner
+ * opens an account alone, so the others are told who opens theirs.
  */
 export default function Login({
     status,
     canResetPassword,
     staffInvitation,
-    portal,
+    portal = 'partner',
 }: Props) {
     const { t } = useTranslation();
-    const isSupplierPortal = portal === 'supplier';
+    const pages = signInPortals[portal];
+    // A vendor may type the mobile number on the account instead, which the
+    // browser would refuse in an email box.
+    const takesMobile = portal === 'supplier';
 
     setLayoutProps({
-        title: t('auth.login.heading'),
+        title: t(`auth.login.heading.${portal}`),
         description: t('auth.login.intro'),
     });
 
     return (
         <>
-            <Head title={t('auth.login.title')} />
+            <Head title={t(`auth.login.heading.${portal}`)} />
 
             {staffInvitation && (
                 <StaffInvitationAlert invitation={staffInvitation} />
             )}
 
             {status && (
-                <div className="text-center text-sm font-medium text-green-600">
+                <div
+                    className="text-center text-sm font-medium text-green-600"
+                    role="status"
+                >
                     {status}
                 </div>
             )}
 
-            {!isSupplierPortal && <PasskeyVerify />}
+            <PasskeyVerify
+                routes={pages.passkey}
+                label={t('auth.login.passkey')}
+                loadingLabel={t('auth.login.passkey_loading')}
+                separator={t('auth.login.separator')}
+            />
 
             <Form
-                {...(isSupplierPortal ? supplierStore.form() : store.form())}
+                {...pages.submit()}
                 resetOnSuccess={['password']}
                 className="flex flex-col gap-6"
             >
@@ -74,29 +83,25 @@ export default function Login({
                         <div className="grid gap-6">
                             <div className="grid gap-2">
                                 <Label htmlFor="email">
-                                    {isSupplierPortal
-                                        ? t('supplier.auth.login_identifier')
-                                        : t('auth.login.email')}
+                                    {t('auth.login.email')}
                                 </Label>
-                                {/* A Supplier signs in with the email or the
-                                    mobile number on the account. */}
                                 <Input
                                     id="email"
-                                    type={isSupplierPortal ? 'text' : 'email'}
+                                    type={takesMobile ? 'text' : 'email'}
+                                    inputMode="email"
+                                    autoCapitalize="none"
+                                    autoCorrect="off"
+                                    spellCheck={false}
                                     name="email"
                                     required
                                     autoFocus
                                     tabIndex={1}
                                     autoComplete={
-                                        isSupplierPortal ? 'username' : 'email'
+                                        takesMobile ? 'username' : 'email'
                                     }
-                                    placeholder={
-                                        isSupplierPortal
-                                            ? t(
-                                                  'supplier.auth.login_identifier_placeholder',
-                                              )
-                                            : t('auth.login.email_placeholder')
-                                    }
+                                    placeholder={t(
+                                        'auth.login.email_placeholder',
+                                    )}
                                 />
                                 <InputError message={errors.email} />
                             </div>
@@ -108,11 +113,7 @@ export default function Login({
                                     </Label>
                                     {canResetPassword && (
                                         <TextLink
-                                            href={
-                                                isSupplierPortal
-                                                    ? supplierRequest()
-                                                    : request()
-                                            }
+                                            href={pages.forgotPassword()}
                                             className="ml-auto text-sm"
                                             tabIndex={5}
                                         >
@@ -158,22 +159,28 @@ export default function Login({
                             </Button>
                         </div>
 
-                        {!isSupplierPortal && (
-                            <div className="text-muted-foreground text-center text-sm">
-                                {t('auth.login.new_here')}{' '}
-                                <TextLink
-                                    href={register({
-                                        query: {
-                                            invitation: staffInvitation?.token,
-                                        },
-                                    })}
-                                    tabIndex={6}
-                                    data-test="register-link"
-                                >
-                                    {t('auth.login.create_account')}
-                                </TextLink>
-                            </div>
-                        )}
+                        <div className="text-muted-foreground text-center text-sm">
+                            {portal === 'admin' && t('auth.login.admin_access')}
+                            {portal === 'supplier' &&
+                                t('auth.login.supplier_access')}
+                            {portal === 'partner' && (
+                                <>
+                                    {t('auth.login.new_here')}{' '}
+                                    <TextLink
+                                        href={register({
+                                            query: {
+                                                invitation:
+                                                    staffInvitation?.token,
+                                            },
+                                        })}
+                                        tabIndex={6}
+                                        data-test="register-link"
+                                    >
+                                        {t('auth.login.create_account')}
+                                    </TextLink>
+                                </>
+                            )}
+                        </div>
                     </>
                 )}
             </Form>

@@ -19,10 +19,14 @@ use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Attributes\Hidden;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
+use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
+use Laravel\Passkeys\Contracts\PasskeyUser;
+use Laravel\Passkeys\Passkey;
+use Laravel\Passkeys\PasskeyAuthenticatable;
 use Laravel\Sanctum\HasApiTokens;
 use RuntimeException;
 
@@ -96,10 +100,10 @@ use RuntimeException;
     'alternative_mobile', 'identity_document_type', 'identity_document_number', 'personal_address',
 ])]
 #[Hidden(['password', 'remember_token', 'payout_details', 'identity_document_number'])]
-class Supplier extends Authenticatable implements MustVerifyEmail
+class Supplier extends Authenticatable implements MustVerifyEmail, PasskeyUser
 {
     /** @use HasFactory<SupplierFactory> */
-    use HasApiTokens, HasFactory, HasPublicId, HasReference, HasStateMachine, Notifiable, RecordsStatusHistory;
+    use HasApiTokens, HasFactory, HasPublicId, HasReference, HasStateMachine, Notifiable, PasskeyAuthenticatable, RecordsStatusHistory;
 
     protected $guarded = [];
 
@@ -181,6 +185,34 @@ class Supplier extends Authenticatable implements MustVerifyEmail
     public function createdBy(): BelongsTo
     {
         return $this->belongsTo(User::class, 'created_by');
+    }
+
+    /**
+     * Their own, on their own table (D69): never a Partner's or staff's.
+     *
+     * @return HasMany<Passkey, Model>
+     */
+    public function passkeys(): HasMany
+    {
+        /** @var HasMany<Passkey, Model> $passkeys */
+        $passkeys = $this->hasMany(SupplierPasskey::class);
+
+        return $passkeys;
+    }
+
+    /**
+     * The names a phone or a browser lists the passkey under. Somebody may keep
+     * one for a Partner account with the same email on the same device, and a
+     * sign-in page is offered both.
+     */
+    public function getPasskeyDisplayName(): string
+    {
+        return $this->business_name;
+    }
+
+    public function getPasskeyUsername(): string
+    {
+        return $this->email.' (Vendor)';
     }
 
     /**

@@ -186,7 +186,7 @@ describe('access', function () {
 
         $this
             ->get($route === 'index' ? route('admin.sourcing-groups.index') : route('admin.sourcing-groups.show', $group))
-            ->assertRedirect(route('login'));
+            ->assertRedirect(route('admin.login'));
     })->with(['the list' => 'index', 'one group' => 'show']);
 
     it('keeps a Client/Partner session out', function () {

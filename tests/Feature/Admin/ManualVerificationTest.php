@@ -169,7 +169,7 @@ describe('a Supplier', function () {
         $supplier = Supplier::factory()->verificationPending()->create();
         supplierTestSignIn($supplier);
 
-        $this->post(route('admin.suppliers.verify-contact', $supplier), ['channel' => 'email', 'reason' => 'x'])->assertRedirect(route('login'));
+        $this->post(route('admin.suppliers.verify-contact', $supplier), ['channel' => 'email', 'reason' => 'x'])->assertRedirect(route('admin.login'));
 
         expect($supplier->fresh()->email_verified_at)->toBeNull();
     });

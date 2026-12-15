@@ -6,15 +6,17 @@ import InputError from '@/components/input-error';
 import { Button } from '@/components/ui/button';
 import { Separator } from '@/components/ui/separator';
 import { Spinner } from '@/components/ui/spinner';
+import { useTranslation } from '@/hooks/use-translation';
+import { passkeyErrorMessage } from '@/lib/passkey-error';
 
 type Props = {
-    routes?: {
+    routes: {
         options: UrlMethodPair;
         submit: UrlMethodPair;
     };
-    label?: string;
-    loadingLabel?: string;
-    separator?: string;
+    label: string;
+    loadingLabel: string;
+    separator: string;
 };
 
 export default function PasskeyVerify({
@@ -22,14 +24,13 @@ export default function PasskeyVerify({
     label,
     loadingLabel,
     separator,
-}: Props = {}) {
-    const { verify, isLoading, error, isSupported } = usePasskeyVerify({
-        ...(routes && {
-            routes: {
-                options: routes.options.url,
-                submit: routes.submit.url,
-            },
-        }),
+}: Props) {
+    const { t } = useTranslation();
+    const { verify, isLoading, errorInstance, isSupported } = usePasskeyVerify({
+        routes: {
+            options: routes.options.url,
+            submit: routes.submit.url,
+        },
         onSuccess: (response) => {
             router.visit(response.redirect ?? '/dashboard');
         },
@@ -38,6 +39,8 @@ export default function PasskeyVerify({
     if (!isSupported) {
         return null;
     }
+
+    const error = passkeyErrorMessage(errorInstance, t);
 
     return (
         <>
@@ -50,9 +53,7 @@ export default function PasskeyVerify({
                     disabled={isLoading}
                 >
                     {isLoading ? <Spinner /> : <KeyRound className="h-4 w-4" />}
-                    {isLoading
-                        ? (loadingLabel ?? 'Authenticating...')
-                        : (label ?? 'Sign in with a passkey')}
+                    {isLoading ? loadingLabel : label}
                 </Button>
                 {error && (
                     <InputError message={error} className="text-center" />
@@ -65,7 +66,7 @@ export default function PasskeyVerify({
                 </div>
                 <div className="relative flex justify-center text-xs uppercase">
                     <span className="bg-background text-muted-foreground px-2">
-                        {separator ?? 'Or continue with email'}
+                        {separator}
                     </span>
                 </div>
             </div>

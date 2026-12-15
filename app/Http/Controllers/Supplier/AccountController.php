@@ -5,13 +5,16 @@ namespace App\Http\Controllers\Supplier;
 use App\Domain\Notification\Actions\MarkNotificationsRead;
 use App\Domain\Supplier\Models\Supplier;
 use App\Http\Controllers\Controller;
+use App\Http\Middleware\RequireSupplierPassword;
 use App\Http\Middleware\SetLocale;
 use App\Notifications\Supplier\SupplierLifecycleNotification;
+use App\Support\Security\PasskeyList;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rules\Password;
 use Inertia\Inertia;
 use Inertia\Response;
+use Laravel\Fortify\Features;
 
 /**
  * A Supplier's own notifications, profile and password (D25). Everything is
@@ -117,9 +120,13 @@ class AccountController extends Controller
         /** @var Supplier $supplier */
         $supplier = $request->user('supplier');
 
+        // A password staff set for the first sign-in must be replaced first.
+        $managesPasskeys = Features::canManagePasskeys() && ! $supplier->must_change_password;
+
         return Inertia::render('supplier/security', [
-            // A password staff set for the first sign-in must be replaced first.
             'must_change_password' => $supplier->must_change_password,
+            'canManagePasskeys' => $managesPasskeys,
+            'passkeys' => $managesPasskeys ? PasskeyList::for($supplier) : [],
         ]);
     }
 
@@ -141,6 +148,8 @@ class AccountController extends Controller
             'must_change_password' => false,
             'password_changed_at' => now(),
         ])->save();
+
+        RequireSupplierPassword::confirm($request, $supplier);
 
         // After the change a first sign-in asked for, carry on to the panel.
         return ($wasRequired ? redirect()->route('supplier.dashboard') : back())
