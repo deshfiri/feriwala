@@ -55,19 +55,23 @@ it('has its words for every bulk action, in both languages', function (string $w
         $toast = BulkActionToast::make(
             $words,
             $changed,
-            // A payable is settled or it is not: none is "already" so.
-            str_ends_with($words, 'bulk_settled') ? 0 : $unchanged,
+            // A batch waits for a decision or it is closed: no entry is "already" decided.
+            str_ends_with($words, 'listing_lots.decided') ? 0 : $unchanged,
             array_fill(0, $refused, bulkToastRefusal('ORD-1')),
             ['step' => 'Packed', 'outcome' => 'Delivered'],
         );
 
         // A missing line would come back as its own key.
-        expect($toast['message'])->not->toContain($words)->not->toContain('|')->not->toContain(':');
+        expect($toast['message'])->not->toContain($words)->not->toContain('|')->not->toContain(':')
+            // One kind of digit in a sentence: the count's own, never typed into the words.
+            ->and(preg_match('/[০-৯]/u', $toast['message']))->toBe(0);
     }
 })->with([
     'orders.admin.bulk.moved',
+    'orders.admin.bulk.moved_on',
     'orders.admin.bulk.booked',
     'delivery_outcome.bulk.recorded',
     'catalog.products.bulk.changed',
     'supplier.admin.payables.bulk_settled',
+    'supplier.admin.listing_lots.decided',
 ])->with(['en', 'bn']);

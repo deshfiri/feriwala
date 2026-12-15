@@ -971,9 +971,15 @@ return [
             'booking_refused' => 'Not booked with the courier: :reason',
             'label_not_made' => 'Booked with the courier, but the label could not be made yet. Open the order to see why.',
             'move_next_count' => ':count orders',
-            'the_next_step' => 'the next step',
             'moved' => [
                 'done' => '{0} No orders moved|{1} 1 order moved to :step|[2,*] :count orders moved to :step',
+                'unchanged' => ':count already there',
+                'refused' => ':count not moved',
+                'none' => '{1} 1 order not moved|[2,*] :count orders not moved',
+            ],
+            // Several at once, each to the step that comes next for it.
+            'moved_on' => [
+                'done' => '{0} No orders moved|{1} 1 order moved to its next step|[2,*] :count orders moved to their next step',
                 'unchanged' => ':count already there',
                 'refused' => ':count not moved',
                 'none' => '{1} 1 order not moved|[2,*] :count orders not moved',

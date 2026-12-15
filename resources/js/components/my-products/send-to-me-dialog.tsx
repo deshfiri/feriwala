@@ -302,7 +302,9 @@ export default function SendToMeDialog({
                         <Part
                             title={words('address')}
                             action={
-                                send.addresses.length > 0 && (
+                                // Never a way out while the order is being placed.
+                                send.addresses.length > 0 &&
+                                !busy && (
                                     <Button
                                         asChild
                                         variant="ghost"
@@ -413,7 +415,7 @@ export default function SendToMeDialog({
                                     />
                                 ))}
                             </fieldset>
-                            {walletShort && (
+                            {walletShort && !busy && (
                                 <Button asChild variant="outline" size="sm">
                                     <Link
                                         href={topUp()}
