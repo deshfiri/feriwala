@@ -5,6 +5,8 @@ namespace App\Http\Controllers\Supplier\Auth;
 use App\Domain\Supplier\Enums\SupplierStatus;
 use App\Domain\Supplier\SupplierLogin;
 use App\Http\Controllers\Controller;
+use App\Http\Middleware\RequireSupplierPassword;
+use App\Support\Security\SteadyRefusal;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -44,7 +46,7 @@ class AuthenticatedSupplierSessionController extends Controller
      * account. Failures are throttled exactly as the main sign-in is, and a
      * deactivated account is refused even with the right password.
      */
-    public function store(Request $request, SupplierLogin $logins, LoginRateLimiter $throttle): RedirectResponse
+    public function store(Request $request, SupplierLogin $logins, LoginRateLimiter $throttle, SteadyRefusal $steady): RedirectResponse
     {
         $validated = $request->validate([
             'email' => ['required', 'string', 'max:255'],
@@ -57,13 +59,17 @@ class AuthenticatedSupplierSessionController extends Controller
             ]);
         }
 
-        $supplier = $logins->find($validated['email']);
+        $supplier = $steady->run(function () use ($request, $validated, $logins, $throttle) {
+            $supplier = $logins->find($validated['email']);
 
-        if ($supplier === null || ! Hash::check($validated['password'], $supplier->password)) {
-            $throttle->increment($request);
+            if ($supplier === null || ! Hash::check($validated['password'], $supplier->password)) {
+                $throttle->increment($request);
 
-            throw ValidationException::withMessages(['email' => __('auth.failed')]);
-        }
+                throw ValidationException::withMessages(['email' => __('auth.failed')]);
+            }
+
+            return $supplier;
+        });
 
         if ($supplier->status === SupplierStatus::Closed) {
             throw ValidationException::withMessages(['email' => __('supplier.auth.deactivated')]);
@@ -75,7 +81,21 @@ class AuthenticatedSupplierSessionController extends Controller
 
         $request->session()->regenerate();
 
-        return redirect()->intended(route('supplier.dashboard'));
+        RequireSupplierPassword::confirm($request, $supplier);
+
+        return redirect()->to(self::landing($request));
+    }
+
+    /**
+     * Where a Vendor who has just signed in goes: back to the page that asked
+     * them to, when it was one of theirs. Somebody who tried a Partner's page
+     * first would be sent back to it, and asked to sign in all over again.
+     */
+    public static function landing(Request $request): string
+    {
+        $intended = (string) $request->session()->pull('url.intended');
+
+        return str_starts_with($intended, url('vendor').'/') ? $intended : route('supplier.dashboard');
     }
 
     public function destroy(Request $request): RedirectResponse

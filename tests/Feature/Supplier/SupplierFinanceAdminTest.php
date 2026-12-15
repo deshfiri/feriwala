@@ -300,9 +300,9 @@ describe('guard and self-scope isolation', function () {
     it('never lets a Supplier session reach any staff Supplier finance route', function () {
         supplierTestSignIn($this->supplier);
 
-        $this->get(route('admin.supplier-wallets.index'))->assertRedirect(route('login'));
-        $this->get(route('admin.supplier-withdrawals.index'))->assertRedirect(route('login'));
+        $this->get(route('admin.supplier-wallets.index'))->assertRedirect(route('admin.login'));
+        $this->get(route('admin.supplier-withdrawals.index'))->assertRedirect(route('admin.login'));
         $this->post(route('admin.supplier-payables.bulk-settle'), ['payables' => []])
-            ->assertRedirect(route('login'));
+            ->assertRedirect(route('admin.login'));
     });
 });

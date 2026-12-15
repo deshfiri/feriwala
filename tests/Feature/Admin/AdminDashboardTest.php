@@ -21,7 +21,7 @@ beforeEach(function () {
  * invariant the navigation tests cover for the sidebar.
  */
 it('redirects a guest to the login page', function () {
-    $this->get(route('admin.dashboard'))->assertRedirect(route('login'));
+    $this->get(route('admin.dashboard'))->assertRedirect(route('admin.login'));
 });
 
 it('counts only the KYC submissions still awaiting a decision, and mirrors it in the attention total and breakdown', function () {

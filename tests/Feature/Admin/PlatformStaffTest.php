@@ -4,6 +4,7 @@ use App\Domain\Access\Actions\ManageCustomRole;
 use App\Domain\Access\Enums\PlatformRole;
 use App\Domain\Access\Models\StaffChangeRequest;
 use App\Domain\Account\Enums\AccountRole;
+use App\Domain\Account\Models\AuthenticatedSession;
 use App\Domain\Audit\Models\AuditLog;
 use App\Models\User;
 use App\Notifications\Access\PlatformStaffInvited;
@@ -26,12 +27,27 @@ beforeEach(function () {
     $this->actor = testPlatformStaff(PlatformRole::SystemAdministrator);
 });
 
+/**
+ * A browser somebody is signed in on.
+ */
+function platformStaffSession(User $user): AuthenticatedSession
+{
+    return AuthenticatedSession::query()->create([
+        'user_id' => $user->id,
+        'session_key' => AuthenticatedSession::keyFor($id = fake()->unique()->uuid()),
+        'session_id' => $id,
+        'device_label' => 'Chrome on Windows',
+        'device_fingerprint' => 'test',
+        'last_active_at' => now(),
+    ]);
+}
+
 it('redirects a guest to the login page', function () {
     $subject = testPlatformStaff(PlatformRole::SmsManager);
 
-    $this->get(route('admin.staff.index'))->assertRedirect(route('login'));
-    $this->get(route('admin.staff.create'))->assertRedirect(route('login'));
-    $this->get(route('admin.staff.show', $subject->public_id))->assertRedirect(route('login'));
+    $this->get(route('admin.staff.index'))->assertRedirect(route('admin.login'));
+    $this->get(route('admin.staff.create'))->assertRedirect(route('admin.login'));
+    $this->get(route('admin.staff.show', $subject->public_id))->assertRedirect(route('admin.login'));
 });
 
 it('is closed to staff without access.view', function () {
@@ -213,7 +229,7 @@ describe('creating a staff member with a password the admin sets', function () {
                 'password_confirmation' => 'Correct-Horse-42',
             ])
             ->assertRedirect()
-            ->assertSessionHas('success', __('access.staff.created_with_password'));
+            ->assertSessionHas('success', __('access.staff.created_with_password', ['address' => route('admin.login')]));
 
         $user = User::query()->where('email', 'karim5@example.test')->firstOrFail();
 
@@ -312,6 +328,40 @@ describe('assigning roles', function () {
                 ->where('actor_id', $this->actor->id)
                 ->where('reason', 'Reassigned to the SEO team.')
                 ->exists())->toBeTrue();
+    });
+
+    it('signs somebody out of everywhere when they get their first role', function () {
+        // They signed in on the Partner's page. A browser still remembered from
+        // then would open the admin panel without ever using its own page (D69).
+        $joiner = User::factory()->create(['remember_token' => 'from-the-partner-page']);
+        $session = platformStaffSession($joiner);
+
+        $this->actingAs(testPlatformStaff(PlatformRole::SuperAdmin))
+            ->withSession(['auth.password_confirmed_at' => time()])
+            ->put(route('admin.staff.roles.update', $joiner->public_id), [
+                'roles' => [PlatformRole::CustomerSupport->value],
+                'reason' => 'Joining the support team.',
+            ])
+            ->assertSessionHasNoErrors()
+            ->assertSessionHas('success', __('access.staff.first_role', ['address' => route('admin.login')]));
+
+        expect($joiner->refresh()->remember_token)->not->toBe('from-the-partner-page')
+            ->and($session->refresh()->ended_at)->not->toBeNull();
+    });
+
+    it('leaves the sessions of somebody who was staff already', function () {
+        $colleague = testPlatformStaff(PlatformRole::CustomerSupport);
+        $session = platformStaffSession($colleague);
+
+        $this->actingAs(testPlatformStaff(PlatformRole::SuperAdmin))
+            ->withSession(['auth.password_confirmed_at' => time()])
+            ->put(route('admin.staff.roles.update', $colleague->public_id), [
+                'roles' => [PlatformRole::ContentManager->value],
+                'reason' => 'Moving to content.',
+            ])
+            ->assertSessionHas('success', __('access.staff.roles_updated'));
+
+        expect($session->refresh()->ended_at)->toBeNull();
     });
 
     it('assigns a custom, database-backed role alongside the fixed twenty-one', function () {

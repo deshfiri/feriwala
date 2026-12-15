@@ -16,6 +16,10 @@ return [
 
     'confirmed' => ':attribute দুবার একই রকম হয়নি।',
 
+    'required' => ':attribute দিতে হবে।',
+
+    'email' => ':attribute সঠিকভাবে লিখুন।',
+
     'current_password' => 'পাসওয়ার্ডটি সঠিক নয়।',
 
     'password' => [
@@ -27,6 +31,7 @@ return [
     ],
 
     'attributes' => [
+        'email' => 'ইমেইল ঠিকানা',
         'password' => 'পাসওয়ার্ড',
         'current_password' => 'বর্তমান পাসওয়ার্ড',
         'password_confirmation' => 'পাসওয়ার্ড নিশ্চিতকরণ',
