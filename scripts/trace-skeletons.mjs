@@ -102,6 +102,9 @@ const routes = JSON.parse(
         maxBuffer: 1 << 26,
     }),
 )
+    // `/admin/{path}` only sends old bookmarks on. Kept, it would claim every page
+    // added since the last run as its own.
+    .filter(({ name }) => !name?.startsWith('legacy.'))
     .map(({ uri }) => `/${uri}`.replace(/^\/\/$/, '/'))
     .filter((uri) => !/^\/(api|_|storage|up$|horizon|docs)/.test(uri))
     .map((uri) => uri.replace(/\{(\w+)\??\}/g, ':$1'));
