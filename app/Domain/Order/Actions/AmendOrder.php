@@ -458,7 +458,8 @@ class AmendOrder
                 }
 
                 $seen[$line['id']] = true;
-                $selection = $item->website_product_id === null ? null : WebsiteProduct::query()->find($item->website_product_id);
+                // Deleted from the website since, it is still what this line was sold from.
+                $selection = $item->website_product_id === null ? null : WebsiteProduct::withTrashed()->find($item->website_product_id);
 
                 if ($selection === null || $item->product === null) {
                     throw OrderRevisionRefused::because('line_unknown', 'lines');

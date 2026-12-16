@@ -106,6 +106,8 @@ class PartnerStockSummary
                     return [
                         'id' => $website->public_id,
                         'name' => $website->name,
+                        // What to delete it from this storefront by; null while it is not there.
+                        'selection' => $selection?->public_id,
                         'state' => match (true) {
                             $selection === null => 'not_selected',
                             $selection->status === WebsiteProductStatus::Published => 'published',

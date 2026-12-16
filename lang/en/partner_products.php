@@ -149,6 +149,7 @@ return [
         'edit_price' => 'Edit price',
         'edit_price_title' => 'Edit price on :name',
         'edit_price_help' => 'Customers of this website pay the new price from now on.',
+        'delete_title' => 'Delete this product from :name?',
         'put_on_sale_title' => 'Put on sale on :name',
         'put_on_sale_help' => 'Check your selling price, then put it on sale.',
         'selling_price' => 'Selling price',

@@ -1,5 +1,5 @@
-import { Form, Head, Link, setLayoutProps } from '@inertiajs/react';
-import { PackageSearch } from 'lucide-react';
+import { Form, Head, Link, router, setLayoutProps } from '@inertiajs/react';
+import { PackageSearch, Trash2 } from 'lucide-react';
 import { useState } from 'react';
 import ConfirmButton from '@/components/confirm/confirm-button';
 import DataTable from '@/components/data-table/data-table';
@@ -186,7 +186,7 @@ export default function WebsiteProducts({
     // The same actions in the table and in the phone's card layout: without
     // them in the card, a phone could neither publish nor edit.
     const rowActions = (row: WebsiteSelection) => (
-        <div className="flex items-center gap-1">
+        <div className="flex flex-wrap items-center gap-1 min-[1400px]:min-w-44">
             <Form
                 {...api.updatePublication.form({
                     website: website.id,
@@ -246,6 +246,35 @@ export default function WebsiteProducts({
             >
                 {t('website_home.ui.assign.button')}
             </Button>
+            {/* Off sale first, then gone: one on sale is unpublished before it
+                can be deleted. */}
+            {row.status !== 'published' && (
+                <ConfirmButton
+                    size="sm"
+                    variant="ghost"
+                    className="text-danger"
+                    confirm={{
+                        title: t('website.products.delete_title', {
+                            name: row.product.name,
+                        }),
+                        description: t('website.products.delete_body'),
+                        confirmLabel: t('common.actions.delete'),
+                    }}
+                    onClick={() =>
+                        router.delete(
+                            api.destroy.url({
+                                website: website.id,
+                                selection: row.id,
+                            }),
+                            { preserveScroll: true },
+                        )
+                    }
+                    data-test="delete-product"
+                >
+                    <Trash2 aria-hidden="true" />
+                    {t('common.actions.delete')}
+                </ConfirmButton>
+            )}
         </div>
     );
 
@@ -254,8 +283,9 @@ export default function WebsiteProducts({
             key: 'product',
             header: t('website.products.columns.product'),
             cell: (row) => (
-                <div className="min-w-0">
-                    <div className="truncate text-sm font-medium">
+                // A long name wraps rather than pushing the actions out of sight.
+                <div className="max-w-64 min-w-36 whitespace-normal">
+                    <div className="text-sm font-medium wrap-break-word">
                         {row.product.name}
                     </div>
                     <div className="text-muted-foreground truncate font-mono text-xs">

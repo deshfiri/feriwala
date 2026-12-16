@@ -96,16 +96,27 @@ class SyncWebsiteCatalogue
      * off by something other than the partner's own click — a data correction —
      * is marked pending and reaches the storefront here.
      *
+     * One deleted from the website is announced like any other, unless the
+     * product was chosen again and is back on sale: the storefront is not told
+     * that something it sells has gone.
+     *
      * @return int the number of products announced
      */
     protected function withdrawn(Website $website): int
     {
         $announced = 0;
 
-        WebsiteProduct::query()
+        WebsiteProduct::withTrashed()
             ->where('website_id', $website->id)
             ->where('status', WebsiteProductStatus::Unpublished->value)
             ->where('sync_status', WebsiteSyncStatus::Pending->value)
+            ->whereNotExists(fn (QueryBuilder $again) => $again
+                ->selectRaw('1')
+                ->from('website_products as chosen_again')
+                ->whereColumn('chosen_again.website_id', 'website_products.website_id')
+                ->whereColumn('chosen_again.product_id', 'website_products.product_id')
+                ->where('chosen_again.status', WebsiteProductStatus::Published->value)
+                ->whereNull('chosen_again.deleted_at'))
             ->whereNotExists(fn (QueryBuilder $delivery) => $delivery
                 ->selectRaw('1')
                 ->from('webhook_deliveries')

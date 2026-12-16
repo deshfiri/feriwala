@@ -1,18 +1,27 @@
 // @vitest-environment jsdom
 
-import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import {
+    act,
+    cleanup,
+    fireEvent,
+    render,
+    screen,
+    waitFor,
+} from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { PartnerOwnership } from '@/types';
 
 const put = vi.hoisted(() => vi.fn());
+const destroy = vi.hoisted(() => vi.fn());
+const answer = vi.hoisted(() => ({ yes: true }));
 
 vi.mock('@inertiajs/react', () => ({
-    router: { put },
+    router: { put, delete: destroy },
     usePage: () => ({ props: { translations: {} } }),
 }));
 
 vi.mock('@/hooks/use-confirm', () => ({
-    useConfirm: () => vi.fn(async () => true),
+    useConfirm: () => vi.fn(async () => answer.yes),
 }));
 
 const { default: StorefrontRow } = await import('./storefront-row');
@@ -22,7 +31,11 @@ const { default: StorefrontRow } = await import('./storefront-row');
 ).IS_REACT_ACT_ENVIRONMENT = true;
 
 afterEach(() => cleanup());
-beforeEach(() => put.mockReset());
+beforeEach(() => {
+    put.mockReset();
+    destroy.mockReset();
+    answer.yes = true;
+});
 
 const money = (amount: string) => ({
     amount,
@@ -36,6 +49,7 @@ const shop = (overrides: Partial<Shop> = {}): Shop => ({
     id: 'shop-1',
     name: 'Rahim Fashion',
     state: 'published',
+    selection: 'selection-1',
     price: money('1500.00'),
     terms: {
         allows_user_pricing: true,
@@ -92,7 +106,9 @@ describe('a storefront of a product on My Products', () => {
     });
 
     it('asks for the price before putting a product on sale, starting from the suggested one', () => {
-        renderRow(shop({ state: 'not_selected', price: null }));
+        renderRow(
+            shop({ state: 'not_selected', selection: null, price: null }),
+        );
 
         expect(byTest('selling-price')).toHaveTextContent(
             'partner_products.ownership.suggested',
@@ -144,5 +160,42 @@ describe('a storefront of a product on My Products', () => {
             { published: true },
             expect.anything(),
         );
+    });
+
+    it('deletes it from the storefront once it is off sale, after asking', async () => {
+        renderRow(shop({ state: 'selected' }));
+
+        fireEvent.click(byTest('delete-from-storefront')!);
+
+        await waitFor(() =>
+            expect(destroy).toHaveBeenCalledWith(
+                expect.stringContaining(
+                    '/websites/shop-1/products/selection-1',
+                ),
+                expect.anything(),
+            ),
+        );
+        expect(put).not.toHaveBeenCalled();
+    });
+
+    it('deletes nothing when the answer is no', async () => {
+        answer.yes = false;
+        renderRow(shop({ state: 'selected' }));
+
+        fireEvent.click(byTest('delete-from-storefront')!);
+        await act(async () => {});
+
+        expect(destroy).not.toHaveBeenCalled();
+    });
+
+    it('offers no delete while it is on sale, or where it was never chosen', () => {
+        renderRow(shop());
+        expect(byTest('delete-from-storefront')).toBeNull();
+        cleanup();
+
+        renderRow(
+            shop({ state: 'not_selected', selection: null, price: null }),
+        );
+        expect(byTest('delete-from-storefront')).toBeNull();
     });
 });

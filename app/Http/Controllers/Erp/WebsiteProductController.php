@@ -9,6 +9,7 @@ use App\Domain\Catalog\Models\Product;
 use App\Domain\Catalog\ProductEligibility;
 use App\Domain\Package\Entitlements;
 use App\Domain\Package\Enums\PackageFeature;
+use App\Domain\Website\Actions\DeleteProductFromWebsite;
 use App\Domain\Website\Actions\SelectProductForWebsite;
 use App\Domain\Website\Actions\SetWebsiteProductPublication;
 use App\Domain\Website\Actions\UpdateWebsiteProduct;
@@ -53,7 +54,7 @@ class WebsiteProductController extends Controller
         protected ProductEligibility $eligibility,
     ) {}
 
-    public function index(Request $request, string $website): Response
+    public function index(Request $request, string $website): Response|RedirectResponse
     {
         $record = $this->websiteFor($request, $website);
 
@@ -67,6 +68,12 @@ class WebsiteProductController extends Controller
 
         $package = $this->entitlements->activePackage($record->businessAccount)?->package;
         $selections = $this->catalogue->selections($record, $filters);
+
+        // The last product of the last page was deleted: the page before it,
+        // rather than an empty one saying the website sells nothing.
+        if ($selections->isEmpty() && $selections->currentPage() > $selections->lastPage()) {
+            return redirect($selections->url($selections->lastPage()));
+        }
 
         $published = WebsiteProduct::query()
             ->forAccount($record->businessAccount)
@@ -224,15 +231,16 @@ class WebsiteProductController extends Controller
     }
 
     /**
-     * Stop selling it here. The catalogue product is untouched.
+     * Delete it from this website (§15). The catalogue product, the owner's
+     * stock and the orders already placed are untouched.
      */
-    public function destroy(Request $request, string $website, string $selection): RedirectResponse
+    public function destroy(Request $request, string $website, string $selection, DeleteProductFromWebsite $delete): RedirectResponse
     {
         $record = $this->websiteFor($request, $website);
 
         Gate::authorize('manage', $record);
 
-        $this->selectionFor($record, $selection)->delete();
+        $delete->handle($this->selectionFor($record, $selection), $this->person($request));
 
         Inertia::flash('toast', ['type' => 'success', 'message' => __('website.flash.product_removed')]);
 

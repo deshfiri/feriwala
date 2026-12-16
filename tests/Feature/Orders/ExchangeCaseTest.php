@@ -104,6 +104,7 @@ use App\Domain\Settings\Enums\SettingType;
 use App\Domain\Settings\SettingsRepository;
 use App\Domain\Wallet\Enums\LedgerTransactionType;
 use App\Domain\Wallet\Models\LedgerEntry;
+use App\Domain\Website\Actions\DeleteProductFromWebsite;
 use App\Domain\Website\CodTerms;
 use App\Domain\Website\Data\WebsiteCustomerDetails;
 use App\Domain\Website\Enums\CredentialScope;
@@ -342,6 +343,15 @@ describe('asking for an exchange', function () {
         // The original order and its line are exactly as they were.
         expect($order->refresh()->items()->sole()->only(['sku', 'quantity', 'unit_price', 'line_total']))->toEqual($itemBefore)
             ->and($order->status)->toBe(OrderStatus::Delivered);
+    });
+
+    it('is offered for a product deleted from the website since it was sold', function () {
+        $order = exDeliveredOrder();
+        app(DeleteProductFromWebsite::class)->handle($this->selection, $this->account->owner);
+
+        $exchange = exAsk($order)->exchangeOrder;
+
+        expect($exchange->items()->sole()->website_product_id)->toBe($this->selection->id);
     });
 
     it('moves no stock and posts no money until the goods are approved', function () {
