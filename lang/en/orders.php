@@ -981,6 +981,7 @@ return [
             'release_title' => 'Release the hold?',
             'release_description' => 'The order goes back to the step it was held at.',
             'cancel_title' => 'Cancel this order?',
+            'cancel_description_booked' => 'Its stock is released and its money goes back. Its parcel cannot be booked again, so this cannot be undone.',
             'cancel_description' => 'Its stock is released. A paid order goes to a refund. An unpaid order can be brought back later with Undo cancellation.',
             'reinstate_title' => 'Undo this cancellation?',
             'reinstate_description' => 'The order goes back to the step it was cancelled at, its stock is set aside again and its payment opens again. Only for an order nobody paid for.',

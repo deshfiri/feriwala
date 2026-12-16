@@ -147,7 +147,9 @@ function ConfirmAction({
                         {t(`orders.admin.order_actions.${kind}_title`)}
                     </DialogTitle>
                     <DialogDescription>
-                        {t(`orders.admin.order_actions.${kind}_description`)}
+                        {t(
+                            `orders.admin.order_actions.${kind}_description${parcel ? '_booked' : ''}`,
+                        )}
                     </DialogDescription>
                 </DialogHeader>
                 <CancelParcelFields
