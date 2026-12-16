@@ -8,6 +8,7 @@ import type { WebsiteDetail } from '@/types/website';
 /** The part of the page that is open, as the address names it. */
 let section = '';
 
+vi.mock('@/hooks/use-opening-path', () => ({ useOpeningPath: () => null }));
 vi.mock('@inertiajs/react', async () => {
     const { createElement } = await import('react');
 

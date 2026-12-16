@@ -35,6 +35,7 @@ import {
     DropdownMenuSeparator,
     DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
+import { useOpeningPath } from '@/hooks/use-opening-path';
 import { useTranslation } from '@/hooks/use-translation';
 import { websiteStatusTone } from '@/lib/website';
 import { titleCase } from '@/lib/title-case';
@@ -145,6 +146,13 @@ export default function WebsiteWorkspace({
         placeUrl[current]?.(id) ??
         show.url(id);
 
+    // The entry that was pressed is lit at once, not when its page has arrived.
+    const opening = useOpeningPath();
+    const lit =
+        groups
+            .flatMap((group) => group.items)
+            .find((item) => item.href === opening)?.place ?? current;
+
     const nav = groups.map((group) => (
         <div key={group.key}>
             <p className="text-muted-foreground mb-1 px-2.5 text-xs font-semibold">
@@ -155,14 +163,12 @@ export default function WebsiteWorkspace({
                     <li key={place}>
                         <Link
                             href={href}
-                            aria-current={
-                                place === current ? 'page' : undefined
-                            }
+                            aria-current={place === lit ? 'page' : undefined}
                             // Drawn as the main sidebar draws its lines: the
                             // page open now in the solid brand fill.
                             className={cn(
                                 'hover:bg-muted [&>svg]:text-muted-foreground flex min-h-10 items-center gap-2.5 rounded-lg px-2.5 py-1.5 text-sm font-medium transition-colors lg:min-h-9',
-                                place === current &&
+                                place === lit &&
                                     'bg-nav-active text-nav-active-foreground hover:bg-nav-active hover:text-nav-active-foreground [&>svg]:text-nav-active-foreground font-semibold',
                             )}
                         >
@@ -189,7 +195,10 @@ export default function WebsiteWorkspace({
     return (
         <PageContainer>
             {!standalone && (
-                <div className="bg-card flex flex-wrap items-center gap-x-4 gap-y-3 rounded-xl border p-4">
+                <div
+                    data-stays="website-heading"
+                    className="bg-card flex flex-wrap items-center gap-x-4 gap-y-3 rounded-xl border p-4"
+                >
                     {website.logo_url ? (
                         <span className="grid h-11 max-w-28 shrink-0 place-items-center overflow-hidden rounded-lg border bg-white p-1.5">
                             <img
@@ -258,6 +267,7 @@ export default function WebsiteWorkspace({
                     <div
                         className="bg-card flex flex-wrap items-center gap-x-3 gap-y-2 rounded-xl border px-4 py-2.5"
                         data-test="website-bar"
+                        data-stays="website-bar"
                     >
                         {website.logo_url ? (
                             <span className="grid h-9 max-w-24 shrink-0 place-items-center overflow-hidden rounded-md border bg-white px-1.5">
@@ -346,6 +356,7 @@ export default function WebsiteWorkspace({
                     </details>
 
                     <nav
+                        data-stays="website-menu"
                         aria-label={t('website.menu.label')}
                         className="bg-card sticky top-20 hidden max-h-[calc(100vh-6rem)] space-y-4 overflow-y-auto rounded-xl border p-3 lg:block"
                     >

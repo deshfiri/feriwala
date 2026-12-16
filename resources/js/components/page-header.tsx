@@ -33,6 +33,7 @@ export default function PageHeader({
     actions,
     back,
     className,
+    stays,
 }: {
     title: string;
     description?: string;
@@ -40,9 +41,11 @@ export default function PageHeader({
     actions?: ReactNode;
     back?: { href: ComponentProps<typeof Link>['href']; label: string };
     className?: string;
+    /** A name shared by pages this heading is the same on, so moving between them leaves it be. */
+    stays?: string;
 }) {
     return (
-        <div className={cn('space-y-3', className)}>
+        <div data-stays={stays} className={cn('space-y-3', className)}>
             {back && (
                 <Link
                     href={back.href}
