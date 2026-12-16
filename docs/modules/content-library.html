@@ -86,7 +86,7 @@
     <h2>Rules, invariants &amp; gotchas</h2>
     <ul>
         <li><strong>Content is data, never HTML.</strong> Never render a block as markup; add new block types to <code>ContentBlocks::TYPES</code>, <code>SaveContentLibraryItem::clean()</code> and <code>present()</code> together.</li>
-        <li>There is deliberately no limit on blocks, text length or file size in the app (<code>ContentBlocks::NO_LIMIT</code>).</li>
+        <li>There is deliberately no limit on blocks or text length. One file may be up to 1 GB (<code>ContentBlocks::FILE_MAX_BYTES</code>, the same number as the upload route's <code>direct-uploads</code> middleware); a longer video is better linked.</li>
         <li>No draft step: an accidental save is public immediately.</li>
         <li>Public files: uploaded images/videos are public; do not put private material in the library.</li>
         <li>An item must always target at least one existing product.</li>

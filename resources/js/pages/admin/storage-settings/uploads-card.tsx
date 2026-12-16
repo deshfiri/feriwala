@@ -14,7 +14,9 @@ export type UploadsStatus = {
     /** Whether browsers send files straight to the bucket today. */
     straight: boolean;
     /** The last look at this bucket; null when there has been none. */
-    check: { ok: boolean; reason: string | null; checked_at: string } | null;
+    check: { reason: string | null; checked_at: string } | null;
+    /** Whether pasting the rule into Cloudflare is what is left to do. */
+    needs_rule: boolean;
     /** The bucket's rule that allows it, ready to paste into Cloudflare. */
     rule: string;
 };
@@ -37,6 +39,7 @@ export default function UploadsCard({
     const [checking, setChecking] = useState(false);
     const [copiedText, copy] = useClipboard();
     const copied = copiedText === uploads.rule;
+    const pasteRule = uploads.needs_rule;
 
     const check = () =>
         router.post(
@@ -76,7 +79,7 @@ export default function UploadsCard({
                     </span>
                 </p>
 
-                {!uploads.straight && canManage && (
+                {!uploads.straight && canManage && pasteRule && (
                     <Notice
                         tone="warning"
                         inset
@@ -91,7 +94,16 @@ export default function UploadsCard({
                     </Notice>
                 )}
 
-                {!uploads.straight && canManage && (
+                {!uploads.straight &&
+                    canManage &&
+                    !pasteRule &&
+                    uploads.check?.reason && (
+                        <Notice tone="warning" inset>
+                            {uploads.check.reason}
+                        </Notice>
+                    )}
+
+                {!uploads.straight && canManage && pasteRule && (
                     <div className="bg-muted/40 relative rounded-lg border">
                         <pre
                             className="overflow-x-auto p-4 pr-14 font-mono text-xs leading-relaxed"

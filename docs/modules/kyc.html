@@ -223,7 +223,7 @@
         <tr><td><code>kyc.deadline_days</code> (integer setting)</td><td>Days an applicant has per round. Unset or non-positive = no deadlines at all. <code>SafeSeeder</code> defines it as 30 and the warning as 7.</td></tr>
         <tr><td><code>kyc.deadline_warning_days</code></td><td>Days before the deadline to warn; null disables warnings.</td></tr>
         <tr><td><code>kyc.overdue_restricts_active_account</code> (boolean, default false)</td><td>Whether an overdue update moves an active account to <code>temporarily_restricted</code>.</td></tr>
-        <tr><td>Disk <code>kyc</code> (<code>KycDocumentStore::DISK</code>)</td><td>Private disk. Resolved through <code>ManagedStorage::diskForLocal()</code>: moves to Cloudflare R2 when configured but stays on the dedicated <code>kyc</code> disk otherwise. The row records its own disk so reads follow it. Bytes are always app-encrypted (<code>encrypt()</code>); R2's encryption is never a substitute.</td></tr>
+        <tr><td>Disk <code>kyc</code> (<code>KycDocumentStore::DISK</code>)</td><td>Private disk. Kept through <code>ManagedStorage::keep()</code>: on Cloudflare R2 when configured. While it is not, on the dedicated <code>kyc</code> disk on a developer's machine, and refused on the live site (<code>uploads.r2_only</code>, D71). The row records its own disk so reads follow it. Bytes are always app-encrypted (<code>encrypt()</code>); R2's encryption is never a substitute.</td></tr>
         </tbody>
     </table>
     <p>Where the settings are edited in the admin UI was not verified.</p>

@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Domain\Storage\DirectUploads;
+use App\Domain\Storage\Exceptions\DirectUploadRefused;
 use App\Domain\Supplier\Models\Supplier;
 use App\Http\Middleware\ReceiveDirectUploads;
 use Illuminate\Http\JsonResponse;
@@ -20,9 +21,12 @@ use Symfony\Component\HttpKernel\Exception\HttpExceptionInterface;
  * The browser says which form it is sending. Only a form whose route takes such
  * files (`direct-uploads`), in a panel the person is signed in to, is given
  * addresses: as many as it takes files, each for one file of the type and length
- * the browser said, and only the kinds of file the forms take. Anything else is
- * answered `direct: false`, and the browser sends the form as it always did: the
- * form's own route still decides who may send it, and judges the file.
+ * the browser said, and only the kinds of file the forms take.
+ *
+ * A file that form would refuse is not sent at all: the form carries the reason
+ * in its place. A form whose files go another way, and every form until the
+ * bucket takes files from browsers, is answered `direct: false` and sent as it
+ * always was: its own route still decides who may send it, and judges the file.
  */
 class DirectUploadController extends Controller
 {
@@ -40,29 +44,63 @@ class DirectUploadController extends Controller
         $form = $this->formAt($router, $validated['for'], $validated['method']);
         [$mostBytes, $most] = $form !== null && $this->mayUse($request, $form) ? $this->takes($form) : [0, 0];
 
-        $fits = count($validated['files']) <= $most;
-        $together = 0;
-
-        foreach ($validated['files'] as $file) {
-            $together += (int) $file['size'];
-            $fits = $fits && (int) $file['size'] <= $mostBytes && DirectUploads::takes((string) ($file['type'] ?? ''));
-        }
-
-        $fits = $fits && $together <= (int) config('uploads.direct.most_megabytes_together') * 1024 * 1024;
-
-        if (! $fits || ! $uploads->isReady()) {
+        // Its files go another way, or the bucket does not take them from a browser yet.
+        if ($form === null || $most === 0 || ! $uploads->isReady()) {
             return response()->json(['direct' => false]);
         }
 
+        $refusals = $this->refusals($form, $validated['files'], $mostBytes, $most);
+
+        if (array_filter($refusals) !== []) {
+            return response()->json(['direct' => false, 'refused' => array_map($uploads->refuse(...), $refusals)]);
+        }
+
         $session = ReceiveDirectUploads::sessionOf($request);
+        $staff = $this->isStaffs($form);
 
         return response()->json([
             'direct' => true,
             'uploads' => array_map(
-                fn (array $file) => $uploads->accept((string) $file['name'], strtolower((string) $file['type']), (int) $file['size'], $session),
+                fn (array $file) => $uploads->accept(
+                    (string) $file['name'],
+                    (string) DirectUploads::typeOf((string) $file['name'], (string) ($file['type'] ?? ''), $staff),
+                    (int) $file['size'],
+                    $session,
+                ),
                 $validated['files'],
             ),
         ]);
+    }
+
+    /**
+     * Which of a form's files it would refuse, and why, so that they are not sent
+     * anywhere only to be turned away.
+     *
+     * @param  list<array<string, mixed>>  $files
+     * @return list<DirectUploadRefused|null> one for each file
+     */
+    protected function refusals(Route $form, array $files, int $mostBytes, int $most): array
+    {
+        $together = 0;
+        $mostTogether = DirectUploads::mostTogether($mostBytes);
+        $staff = $this->isStaffs($form);
+
+        return array_map(function (array $file, int $place) use (&$together, $mostTogether, $staff, $mostBytes, $most): ?DirectUploadRefused {
+            $together += (int) $file['size'];
+
+            return match (true) {
+                DirectUploads::typeOf((string) $file['name'], (string) ($file['type'] ?? ''), $staff) === null => new DirectUploadRefused(DirectUploadRefused::WRONG_TYPE),
+                (int) $file['size'] > $mostBytes => new DirectUploadRefused(DirectUploadRefused::TOO_LARGE, intdiv($mostBytes, 1024 * 1024)),
+                $place >= $most => new DirectUploadRefused(DirectUploadRefused::TOO_MANY, $most),
+                $together > $mostTogether => new DirectUploadRefused(DirectUploadRefused::TOO_MUCH, intdiv($mostTogether, 1024 * 1024)),
+                default => null,
+            };
+        }, $files, array_keys($files));
+    }
+
+    protected function isStaffs(Route $form): bool
+    {
+        return str_starts_with((string) $form->getName(), 'admin.');
     }
 
     /**

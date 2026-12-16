@@ -6,9 +6,11 @@ use App\Domain\Storage\Data\R2ConnectionTestResult;
 use Aws\S3\Exception\S3Exception;
 use Aws\S3\S3Client;
 use DateTimeInterface;
+use GuzzleHttp\Psr7\Utils;
 use Illuminate\Contracts\Filesystem\Filesystem;
 use Illuminate\Filesystem\AwsS3V3Adapter;
 use Illuminate\Support\Facades\Storage;
+use RuntimeException;
 use Throwable;
 
 /**
@@ -137,19 +139,55 @@ class R2Manager
 
     /**
      * Reads one object into a file here, and never more than a byte past the
-     * length it should have, however large somebody made it. Says which version
-     * of the object was read.
+     * length it should have, however large somebody made it, also when it unpacks
+     * to more than was sent. Says which version of the object was read, and only
+     * when what was read is that version, byte for byte: a file in the bucket may
+     * say of itself that it is packed, and would otherwise be judged unpacked and
+     * kept packed.
      *
      * @param  array{account_id: ?string, access_key_id: ?string, secret_access_key: ?string, bucket: ?string, endpoint: ?string, region: string, public_domain: ?string, default_visibility: string}  $credentials
+     *
+     * @throws RuntimeException
      */
     public function readInto(array $credentials, string $key, string $path, int $bytes): string
     {
-        return (string) $this->client($credentials)->getObject([
-            'Bucket' => (string) $credentials['bucket'],
-            'Key' => $key,
-            'Range' => "bytes=0-{$bytes}",
-            'SaveAs' => $path,
-        ])->get('ETag');
+        // Tried again from the start here, not by the library, which would write
+        // the second try behind what the first one left.
+        $client = $this->client($credentials, ['retries' => 0]);
+
+        for ($try = 1; ; $try++) {
+            $into = new CappedStream(Utils::streamFor(Utils::tryFopen($path, 'w+')), $bytes + 1);
+
+            try {
+                $version = (string) $client->getObject([
+                    'Bucket' => (string) $credentials['bucket'],
+                    'Key' => $key,
+                    'Range' => "bytes=0-{$bytes}",
+                    'SaveAs' => $into,
+                    '@http' => ['decode_content' => false],
+                ])->get('ETag');
+
+                break;
+            } catch (S3Exception $failure) {
+                $status = (int) $failure->getStatusCode();
+
+                // Too large, or refused: it would be the same again.
+                if ($try === 3 || $into->isFull() || ($status >= 400 && $status < 500)) {
+                    throw $failure;
+                }
+
+                usleep(200_000);
+            } finally {
+                $into->close();
+            }
+        }
+
+        // For a file sent in one piece R2's version is the MD5 of its bytes.
+        if (trim(preg_replace('#^W/#', '', $version) ?? '', '"') !== md5_file($path)) {
+            throw new RuntimeException('What was read from R2 is not what is kept there.');
+        }
+
+        return $version;
     }
 
     /**
@@ -200,7 +238,7 @@ class R2Manager
     }
 
     /**
-     * Adds {@see uploadRule()} to the bucket's policy, beside whatever rules it
+     * Adds {@see uploadRule()} to the bucket's policy, before whatever rules it
      * has. False when there was nothing to add, or the key may not read or change
      * the policy (an R2 key for objects only may not): nothing is changed then,
      * because a policy that cannot be read would be overwritten unseen.
@@ -225,19 +263,25 @@ class R2Manager
             return false;
         }
 
-        foreach ($rules as $rule) {
+        $covers = function (array $rule) use ($ours): bool {
             $has = fn (string $part): array => array_map(strtolower(...), array_filter((array) ($rule[$part] ?? []), is_string(...)));
 
-            // Already there: a second copy would change nothing.
-            if (array_diff(array_map(strtolower(...), $ours['AllowedOrigins']), $has('AllowedOrigins')) === []
+            return array_diff(array_map(strtolower(...), $ours['AllowedOrigins']), $has('AllowedOrigins')) === []
                 && array_diff(array_map(strtolower(...), $ours['AllowedMethods']), $has('AllowedMethods')) === []
-                && array_diff($ours['AllowedHeaders'], $has('AllowedHeaders')) === []) {
-                return false;
-            }
+                && array_diff($ours['AllowedHeaders'], $has('AllowedHeaders')) === [];
+        };
+
+        // In its place already: a second copy would change nothing.
+        if ($rules !== [] && $covers($rules[0])) {
+            return false;
         }
 
+        // Before the others, because the first rule that fits is the one that
+        // counts: a looser one for the same site would hide it.
+        $others = array_values(array_filter($rules, fn (array $rule): bool => array_diff_key($rule, ['ID' => true]) != $ours));
+
         try {
-            $client->putBucketCors([...$bucket, 'CORSConfiguration' => ['CORSRules' => [...$rules, $ours]]]);
+            $client->putBucketCors([...$bucket, 'CORSConfiguration' => ['CORSRules' => [$ours, ...$others]]]);
 
             return true;
         } catch (Throwable) {

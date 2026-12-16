@@ -27,12 +27,13 @@ class ContentBlocks
     public const TYPES = ['text', 'image', 'video', 'link'];
 
     /**
-     * No cap on how many blocks, how long a text, or how big a file: nothing in
-     * the library is limited by this application. (The web server's own upload
-     * ceiling still applies to a single file.) Only what a browser may be handed
-     * safely is restricted: SVG is left out because it can carry script.
+     * No cap on how many blocks or how long a text. One file may be up to 1 GB:
+     * it goes to Cloudflare R2 in one piece and is read back once to be checked
+     * (D71), and the route says the same (`direct-uploads:1024,1,file`). Only what
+     * a browser may be handed safely is taken: SVG is left out because it can
+     * carry script.
      */
-    public const NO_LIMIT = PHP_INT_MAX;
+    public const FILE_MAX_BYTES = 1024 * 1024 * 1024;
 
     /** @var list<string> */
     public const IMAGE_TYPES = ['image/jpeg', 'image/png', 'image/webp', 'image/gif', 'image/avif'];
