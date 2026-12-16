@@ -22,7 +22,7 @@ class WhereFilesAre
     public function __construct(protected ClearServerCopies $copies) {}
 
     /**
-     * @return array{kinds: list<array{kind: string, on_r2: int, on_server: int}>, on_r2: int, on_server: int, copies: array{left: int, checked_at: string}|null}
+     * @return array{kinds: list<array{kind: string, on_r2: int, on_server: int}>, on_r2: int, on_server: int, copies: array{left: int, checked_at: string}|null, leaves_itself: bool}
      */
     public function handle(): array
     {
@@ -58,6 +58,7 @@ class WhereFilesAre
                 'left' => array_sum(array_diff_key($last['counts'], ['removed' => 0])),
                 'checked_at' => $last['at'],
             ],
+            'leaves_itself' => $this->copies->applies(),
         ];
     }
 

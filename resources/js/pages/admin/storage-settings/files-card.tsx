@@ -9,27 +9,26 @@ export type FilesKept = Counted & {
     kinds: (Counted & { kind: string })[];
     /** Copies of moved files the last hourly look left on this server. */
     copies: { left: number; checked_at: string } | null;
+    /** Whether this machine keeps no uploads, so what is here leaves by itself. */
+    leaves_itself: boolean;
 };
 
 /**
  * Where uploaded files are today, so nobody has to take it on trust: a private
  * file opens at Banij's own address, which looks like the server keeping it.
  */
-export default function FilesCard({
-    files,
-    onR2Only,
-}: {
-    files: FilesKept;
-    /** Whether Cloudflare R2 is switched on, so files leave this server. */
-    onR2Only: boolean;
-}) {
+export default function FilesCard({ files }: { files: FilesKept }) {
     const { t, locale } = useTranslation();
     const words = ({ on_r2, on_server }: Counted) =>
         [
-            `${on_r2.toLocaleString(locale)} ${t('storage_settings.files.on_r2')}`,
+            t('storage_settings.files.on_r2', {
+                count: on_r2.toLocaleString(locale),
+            }),
             ...(on_server > 0
                 ? [
-                      `${on_server.toLocaleString(locale)} ${t('storage_settings.files.on_server')}`,
+                      t('storage_settings.files.on_server', {
+                          count: on_server.toLocaleString(locale),
+                      }),
                   ]
                 : []),
         ].join(' · ');
@@ -64,7 +63,7 @@ export default function FilesCard({
                     <strong>{words(files)}</strong>
                 </DetailItem>
             </DetailList>
-            {onR2Only && (
+            {files.leaves_itself && (
                 <p className="text-muted-foreground mt-4 text-sm">
                     {t('storage_settings.files.moves_itself')}
                     {files.copies &&

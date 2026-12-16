@@ -60,9 +60,8 @@ return [
         'description' => 'Counted from every uploaded file\'s own record. A private file, such as a photo on a support ticket, always opens at Banij\'s own address, wherever it is kept: Banij checks who is asking, then passes it on from Cloudflare R2.',
         'all_on_r2' => 'All on Cloudflare R2',
         'some_on_server' => ':count still on this server',
-        'kind' => 'Files',
-        'on_r2' => 'On Cloudflare R2',
-        'on_server' => 'On this server',
+        'on_r2' => ':count on Cloudflare R2',
+        'on_server' => ':count on this server',
         'total' => 'All files',
         'kinds' => [
             'product_media' => 'Product pictures',

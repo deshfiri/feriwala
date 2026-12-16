@@ -220,7 +220,7 @@ export default function StorageSettingsIndex({ settings, files, can }: Props) {
                     )}
                 </SectionCard>
 
-                <FilesCard files={files} onR2Only={settings.enabled} />
+                <FilesCard files={files} />
 
                 {settings.enabled && (
                     <UploadsCard
