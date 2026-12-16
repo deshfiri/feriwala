@@ -26,6 +26,9 @@ use Illuminate\Database\DatabaseManager;
  * Units set aside for a business stay set aside for it, at the new warehouse. A
  * warehouse since switched off is still where its units are, so they are counted
  * there, and it sells nothing.
+ *
+ * They stay at the first warehouse, as before, where the other one's record of
+ * the product was deleted: bringing it back would count again what staff removed.
  */
 class MoveReturnedStock
 {
@@ -36,67 +39,65 @@ class MoveReturnedStock
 
     /**
      * Lock every stock row the units will leave or enter, across all the lines of
-     * an order, before any of them moves: always in one order, so two
+     * an order, before any of them moves: begun and locked in one order, so two
      * cancellations moving units opposite ways never wait on each other.
      *
-     * @param  list<array{returned: list<StockReservation>, kept: array<int, int>}>  $lines
+     * @param  list<array{returned: list<StockReservation>, moved: list<array{from: int, to: int, units: int}>}>  $lines
      */
     public function lock(array $lines): void
     {
+        $moves = [];
         $rows = [];
 
         foreach ($lines as $line) {
-            $moves = $this->plan($line['returned'], $line['kept']);
-
-            foreach ($moves as $move) {
-                $rows[] = $this->rowIn($move['to'], $move['from'])->id;
-            }
+            array_push($moves, ...$this->plan($line['returned'], $line['moved']));
 
             foreach ($line['returned'] as $reservation) {
                 $rows[] = $reservation->stock_item_id;
             }
         }
 
-        StockItem::query()->whereIn('id', array_unique($rows))->orderBy('id')->lockForUpdate()->get(['id']);
+        usort($moves, fn (array $a, array $b) => [$a['from']->product_id, $a['from']->product_variant_id, $a['to']] <=> [$b['from']->product_id, $b['from']->product_variant_id, $b['to']]);
+
+        foreach ($moves as $move) {
+            $rows[] = $this->rowIn($move['to'], $move['from'])?->id;
+        }
+
+        StockItem::query()->whereIn('id', array_unique(array_filter($rows)))->orderBy('id')->lockForUpdate()->get(['id']);
     }
 
     /**
      * @param  list<StockReservation>  $returned  one line's holds on central stock, whose units are back
-     * @param  array<int, int>  $kept  where the line's units are known to be: how many, by warehouse
+     * @param  list<array{from: int, to: int, units: int}>  $moved  the line's units staff had moved, by warehouse
      */
-    public function handle(array $returned, array $kept, string $reason, ?int $actorId = null): void
+    public function handle(array $returned, array $moved, string $reason, ?int $actorId = null): void
     {
-        $this->database->transaction(function () use ($returned, $kept, $reason, $actorId) {
-            foreach ($this->plan($returned, $kept) as $move) {
-                $this->move($move['reservation'], $move['from'], $this->rowIn($move['to'], $move['from']), $move['units'], $reason, $actorId);
+        $this->database->transaction(function () use ($returned, $moved, $reason, $actorId) {
+            foreach ($this->plan($returned, $moved) as $move) {
+                $to = $this->rowIn($move['to'], $move['from']);
+
+                if ($to !== null) {
+                    $this->move($move['reservation'], $move['from'], $to, $move['units'], $reason, $actorId);
+                }
             }
         });
     }
 
     /**
-     * Which units to count elsewhere: those known to be in a warehouse other than
-     * the one they went back to. Units in no known warehouse stay where they are.
+     * Which units to count elsewhere: those that went back to the warehouse staff
+     * moved them out of, never more than went back there.
      *
      * @param  list<StockReservation>  $returned
-     * @param  array<int, int>  $kept
+     * @param  list<array{from: int, to: int, units: int}>  $moved
      * @return list<array{reservation: StockReservation, from: StockItem, to: int, units: int}>
      */
-    protected function plan(array $returned, array $kept): array
+    protected function plan(array $returned, array $moved): array
     {
-        $left = [];
-
-        foreach ($returned as $index => $reservation) {
-            $home = (int) $reservation->item?->warehouse_id;
-            $stay = min($kept[$home] ?? 0, $reservation->quantity);
-            $left[$index] = $reservation->quantity - $stay;
-            $kept[$home] = ($kept[$home] ?? 0) - $stay;
-        }
-
-        ksort($kept);
         $moves = [];
 
-        foreach ($returned as $index => $reservation) {
+        foreach ($returned as $reservation) {
             $from = $reservation->item;
+            $left = $reservation->quantity;
 
             // A Product deleted for good leaves a row that names none, so there is
             // nothing to find in the other warehouse.
@@ -104,22 +105,28 @@ class MoveReturnedStock
                 continue;
             }
 
-            foreach ($kept as $warehouseId => $units) {
-                $take = min($units, $left[$index]);
+            $byWarehouse = [];
 
-                if ($take > 0 && $warehouseId !== $from->warehouse_id) {
-                    $moves[] = ['reservation' => $reservation, 'from' => $from, 'to' => $warehouseId, 'units' => $take];
-                    $kept[$warehouseId] -= $take;
-                    $left[$index] -= $take;
+            foreach ($moved as $index => $units) {
+                $take = $units['from'] === $from->warehouse_id ? min($units['units'], $left) : 0;
+
+                if ($take > 0) {
+                    $byWarehouse[$units['to']] = ($byWarehouse[$units['to']] ?? 0) + $take;
+                    $moved[$index]['units'] -= $take;
+                    $left -= $take;
                 }
+            }
+
+            foreach ($byWarehouse as $warehouseId => $units) {
+                $moves[] = ['reservation' => $reservation, 'from' => $from, 'to' => $warehouseId, 'units' => $units];
             }
         }
 
         return $moves;
     }
 
-    /** The same product's row in the other warehouse, begun or brought back where there is none. */
-    protected function rowIn(int $warehouseId, StockItem $from): StockItem
+    /** The same product's row in the other warehouse, begun where there is none; null when it was deleted. */
+    protected function rowIn(int $warehouseId, StockItem $from): ?StockItem
     {
         $row = StockItem::query()->withTrashed()->firstOrCreate([
             'warehouse_id' => $warehouseId,
@@ -127,11 +134,7 @@ class MoveReturnedStock
             'product_variant_id' => $from->product_variant_id,
         ]);
 
-        if ($row->trashed()) {
-            $row->restore();
-        }
-
-        return $row;
+        return $row->trashed() ? null : $row;
     }
 
     protected function move(StockReservation $reservation, StockItem $from, StockItem $to, int $units, string $reason, ?int $actorId): void
