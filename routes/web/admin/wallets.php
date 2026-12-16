@@ -115,6 +115,8 @@ Route::get('refunds', [RefundController::class, 'index'])->name('refunds.index')
 Route::get('refunds/{refund}', [RefundController::class, 'show'])->name('refunds.show');
 Route::post('refunds/{refund}/decision', [RefundController::class, 'decide'])->name('refunds.decide');
 
+Route::post('refunds/{refund}/reopening', [RefundController::class, 'reopen'])->name('refunds.reopen');
+
 // Given back outside Banij, and recorded (D75): the same guard as sending it.
 Route::post('refunds/{refund}/record', [RefundController::class, 'record'])
     ->middleware(RequirePassword::class)

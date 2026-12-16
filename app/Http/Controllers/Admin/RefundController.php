@@ -11,6 +11,7 @@ use App\Domain\Billing\Actions\ProcessRefund;
 use App\Domain\Billing\Enums\RefundStatus;
 use App\Domain\Billing\Exceptions\RefundRefused;
 use App\Domain\Billing\Models\RefundRequest;
+use App\Domain\Order\Actions\RequestCancelledOrderRefund;
 use App\Domain\Order\Queries\RefundBook;
 use App\Http\Controllers\Controller;
 use App\Models\User;
@@ -73,6 +74,9 @@ class RefundController extends Controller
             'can' => [
                 'approve' => $record->isOpen() && $actor->can(PermissionCatalogue::name(PermissionModule::Payment, PermissionAction::Approve)),
                 'reject' => $record->canBeRejected() && $actor->can(PermissionCatalogue::name(PermissionModule::Payment, PermissionAction::Reject)),
+                'reopen' => $record->status === RefundStatus::Rejected
+                    && $actor->can(PermissionCatalogue::name(PermissionModule::Payment, PermissionAction::Approve))
+                    && $this->book->cancelledOrderOf($record) !== null,
                 'send' => $mayGiveBack && $detail['sends_itself'],
                 'record' => $mayGiveBack && (! $detail['sends_itself'] || $record->status === RefundStatus::Failed),
             ],
@@ -86,8 +90,9 @@ class RefundController extends Controller
     public function decide(Request $request, string $refund): RedirectResponse
     {
         $validated = $request->validate([
-            'decision' => ['required', 'in:approve,reject'],
-            'note' => ['nullable', 'required_if:decision,reject', 'string', 'max:1000', $request->input('decision') === 'reject' ? 'min:'.self::MINIMUM_REASON : 'min:0'],
+            // Withdrawn: an approval taken back before any money has moved.
+            'decision' => ['required', 'in:approve,reject,withdraw'],
+            'note' => ['nullable', 'required_unless:decision,approve', 'string', 'max:1000', $request->input('decision') === 'approve' ? 'min:0' : 'min:'.self::MINIMUM_REASON],
         ]);
 
         $approve = $validated['decision'] === 'approve';
@@ -97,10 +102,10 @@ class RefundController extends Controller
         try {
             $approve
                 ? $this->decisions->approve($record, $actor, $validated['note'] ?? null)
-                : $this->decisions->reject($record, $actor, (string) $validated['note']);
+                : $this->decisions->reject($record, $actor, (string) $validated['note'], withdrawing: $validated['decision'] === 'withdraw');
         } catch (InvalidArgumentException $refused) {
             // Decided by somebody else meanwhile: the form is gone with it, so it is said on top.
-            return $record->refresh()->canBeRejected()
+            return $record->refresh()->isOpen() === ($validated['decision'] !== 'withdraw')
                 ? back()->withErrors(['note' => $refused->getMessage()])
                 : back()->with('error', $refused->getMessage());
         }
@@ -108,6 +113,25 @@ class RefundController extends Controller
         Inertia::flash('toast', ['type' => 'success', 'message' => __($approve ? 'refunds.flash.approved' : 'refunds.flash.rejected')]);
 
         return back();
+    }
+
+    /**
+     * A cancelled order's refund was refused, and is owed after all: a new request is
+     * opened for what is left, to be decided like any other.
+     */
+    public function reopen(Request $request, string $refund, RequestCancelledOrderRefund $cancelled): RedirectResponse
+    {
+        $actor = $this->require($request, PermissionAction::Approve);
+        $order = $this->book->cancelledOrderOf($this->find($refund));
+        $opened = $order === null ? null : $cancelled->handle($order, $actor, (string) ($order->cancellation_reason ?? ''));
+
+        if ($opened === null) {
+            return back()->with('error', __('refunds.refused.nothing_to_reopen'));
+        }
+
+        Inertia::flash('toast', ['type' => 'success', 'message' => __('refunds.flash.reopened')]);
+
+        return redirect()->route('admin.refunds.show', $opened->public_id);
     }
 
     /** Given back outside Banij, and recorded by whoever did it. */

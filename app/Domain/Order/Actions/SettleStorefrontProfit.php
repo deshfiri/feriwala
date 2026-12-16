@@ -1057,7 +1057,8 @@ class SettleStorefrontProfit
 
         if ($order->payment_id !== null && RefundRequest::query()
             ->where('payment_id', $order->payment_id)
-            ->whereIn('status', [RefundStatus::Requested->value, RefundStatus::Approved->value])
+            // One the gateway turned down can still be given back, so it is not over (D75).
+            ->whereIn('status', [RefundStatus::Requested->value, RefundStatus::Approved->value, RefundStatus::Failed->value])
             ->exists()) {
             return 'refund_open';
         }

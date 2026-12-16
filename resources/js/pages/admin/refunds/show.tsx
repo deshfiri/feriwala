@@ -6,6 +6,7 @@ import PageHeader from '@/components/page-header';
 import {
     DecideRefundCard,
     GiveBackCard,
+    ReopenRefundCard,
     type RefundAbilities,
     type RefundSecurity,
 } from '@/components/refunds/refund-actions';
@@ -52,6 +53,8 @@ export default function AdminRefund({
                 {(can.approve || can.reject) && (
                     <DecideRefundCard refund={refund} can={can} />
                 )}
+
+                {can.reopen && <ReopenRefundCard refund={refund} />}
 
                 <GiveBackCard refund={refund} can={can} security={security} />
 

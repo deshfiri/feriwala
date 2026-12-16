@@ -725,7 +725,7 @@ class SettleExchangeShare
 
         if ($payment !== null && RefundRequest::query()
             ->where('payment_id', $payment->id)
-            ->whereIn('status', [RefundStatus::Requested->value, RefundStatus::Approved->value])
+            ->whereIn('status', [RefundStatus::Requested->value, RefundStatus::Approved->value, RefundStatus::Failed->value])
             ->exists()) {
             return 'refund_open';
         }

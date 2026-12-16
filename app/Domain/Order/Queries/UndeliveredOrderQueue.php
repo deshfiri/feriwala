@@ -31,6 +31,9 @@ use Illuminate\Support\Facades\DB;
  */
 class UndeliveredOrderQueue
 {
+    /** A refund not finished yet: one the gateway turned down can still be given back (D75). */
+    protected const REFUND_OPEN = [UndeliveredRefundStatus::Requested->value, UndeliveredRefundStatus::Failed->value];
+
     public const STATES = ['open', 'awaiting', 'resent', 'refund_requested', 'refunded'];
 
     public const PER_PAGE = 25;
@@ -124,7 +127,7 @@ class UndeliveredOrderQueue
             ->whereNotExists(fn ($exists) => $exists
                 ->from('order_undelivered_refunds')
                 ->whereColumn('order_undelivered_refunds.order_id', 'orders.id')
-                ->where('order_undelivered_refunds.status', UndeliveredRefundStatus::Requested->value));
+                ->whereIn('order_undelivered_refunds.status', self::REFUND_OPEN));
     }
 
     /**
@@ -151,7 +154,7 @@ class UndeliveredOrderQueue
         $query->whereExists(fn ($exists) => $exists
             ->from('order_undelivered_refunds')
             ->whereColumn('order_undelivered_refunds.order_id', 'orders.id')
-            ->where('order_undelivered_refunds.status', UndeliveredRefundStatus::Requested->value));
+            ->whereIn('order_undelivered_refunds.status', self::REFUND_OPEN));
     }
 
     /**
@@ -192,7 +195,7 @@ class UndeliveredOrderQueue
     {
         return match (true) {
             $order->delivery_status === OrderDeliveryStatus::Refunded => 'refunded',
-            $refund?->status === UndeliveredRefundStatus::Requested => 'refund_requested',
+            $refund !== null && in_array($refund->status->value, self::REFUND_OPEN, true) => 'refund_requested',
             in_array($order->delivery_status, self::ON_THE_ROAD, true) => 'resent',
             default => 'awaiting',
         };

@@ -14,6 +14,7 @@ use App\Domain\Billing\Queries\RefundableAmount;
 use App\Domain\Notification\Enums\StaffQueue;
 use App\Domain\Order\Enums\OrderDeliveryStatus;
 use App\Domain\Order\Enums\OrderSource;
+use App\Domain\Order\Enums\OrderStatus;
 use App\Domain\Order\Models\Order;
 use App\Domain\Order\Models\OrderReturn;
 use App\Domain\Order\Models\OrderRevisionAdjustment;
@@ -172,6 +173,42 @@ class RefundBook
     }
 
     /**
+     * The cancelled storefront order a refused refund left unpaid: its customer was told
+     * they would be refunded, and nothing is open for it now. Null for any other refund.
+     */
+    public function cancelledOrderOf(RefundRequest $refund): ?Order
+    {
+        if ($refund->status !== RefundStatus::Rejected) {
+            return null;
+        }
+
+        /** @var Order|null $order */
+        $order = Order::query()
+            ->where('payment_id', $refund->payment_id)
+            ->where('source', OrderSource::Website->value)
+            ->where('status', OrderStatus::RefundPending->value)
+            ->whereNotNull('cancelled_at')
+            ->first();
+
+        return $order !== null && $this->waitingFor($order)->doesntExist() && $this->refundable->handle($refund->payment)->isPositive()
+            ? $order
+            : null;
+    }
+
+    /**
+     * @return Builder<RefundRequest>
+     */
+    protected function waitingFor(Order $order): Builder
+    {
+        return RefundRequest::query()
+            ->whereIn('payment_id', Payment::query()
+                ->where(fn (Builder $query) => $query->whereKey($order->payment_id)
+                    ->orWhere(fn (Builder $change) => $change->where('payable_type', $order->getMorphClass())->where('payable_id', $order->id)))
+                ->select('id'))
+            ->whereIn('status', [RefundStatus::Requested->value, RefundStatus::Approved->value, RefundStatus::Failed->value]);
+    }
+
+    /**
      * An order's refunds that still wait for somebody, for its own page and its case's:
      * how much, where it stands, and the way to it for those who may open it.
      *
@@ -181,12 +218,7 @@ class RefundBook
     {
         $url = $this->may($reader, PermissionModule::Payment);
 
-        return array_values(RefundRequest::query()
-            ->whereIn('payment_id', Payment::query()
-                ->where(fn (Builder $query) => $query->whereKey($order->payment_id)
-                    ->orWhere(fn (Builder $change) => $change->where('payable_type', $order->getMorphClass())->where('payable_id', $order->id)))
-                ->select('id'))
-            ->whereIn('status', [RefundStatus::Requested->value, RefundStatus::Approved->value, RefundStatus::Failed->value])
+        return array_values($this->waitingFor($order)
             ->orderBy('id')
             ->get()
             ->map(fn (RefundRequest $refund) => [
