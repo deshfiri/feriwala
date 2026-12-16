@@ -188,4 +188,8 @@ fi
 # rule for it when Banij's R2 key may, and says what to paste when it may not.
 timeout 120 php artisan storage:direct-uploads 2>&1 | tail -30 || true
 
+# Private learning videos from before 16 December 2026 get names nobody can know
+# (D73). One already moved is skipped, so this does its work once.
+timeout 900 php artisan learning:hide-private-videos 2>&1 | tail -10 || true
+
 printf '\nDEPLOY OK: %s (%s)\n' "$(git rev-parse --short HEAD)" "$(git log -1 --format=%s)"

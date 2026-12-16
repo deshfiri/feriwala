@@ -15,15 +15,25 @@ use App\Domain\Learning\Models\LearningVideoProgress;
 use App\Domain\Learning\Models\LearningVideoView;
 use App\Domain\Learning\PrivateR2Videos;
 use App\Domain\Notification\Queries\RecentNotifications;
+use App\Domain\Settings\Enums\SettingType;
+use App\Domain\Settings\SettingsRepository;
+use App\Domain\Storage\R2StorageSettings;
+use App\Integrations\Storage\R2Manager;
 use App\Notifications\Learning\LearningVideoPublished;
+use Aws\Command;
+use Aws\S3\Exception\S3Exception;
 use Carbon\CarbonImmutable;
 use Database\Seeders\RolesAndPermissionsSeeder;
+use GuzzleHttp\Psr7\Response as PsrResponse;
 use Illuminate\Console\Scheduling\Schedule;
+use Illuminate\Contracts\Filesystem\Filesystem;
 use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\Exceptions;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Queue;
 use Illuminate\Support\Facades\Storage;
 use Inertia\Testing\AssertableInertia as Assert;
+use Symfony\Component\HttpFoundation\StreamedResponse;
 
 /*
  * The Learning Center (decided 2026-12-14): staff publish learning videos;
@@ -76,8 +86,77 @@ function learningVideo(array $attributes = []): LearningVideo
         'keywords' => [],
         'status' => LearningVideoStatus::Published,
         'published_at' => now()->subHour(),
+        // A file link has no provider.
+        ...(isset($attributes['source']) ? ['provider_id' => null, 'thumbnail_url' => null] : []),
         ...$attributes,
     ]);
+}
+
+/**
+ * R2 connected, with a folder on this machine in the bucket's place that answers
+ * as R2 does. @param  array<string, string>  $files
+ */
+function learningR2(array $files, bool $copies = true): Filesystem
+{
+    $bucket = Storage::fake('r2_learning');
+    array_walk($files, fn (string $bytes, string $key) => $bucket->put($key, $bytes));
+    $settings = app(SettingsRepository::class);
+
+    foreach ([
+        [R2StorageSettings::ENABLED, SettingType::Boolean, true, false],
+        [R2StorageSettings::ACCOUNT_ID, SettingType::String, 'acct-1', false],
+        [R2StorageSettings::ACCESS_KEY_ID, SettingType::String, 'key-1', true],
+        [R2StorageSettings::SECRET_ACCESS_KEY, SettingType::String, 'secret-1', true],
+        [R2StorageSettings::BUCKET, SettingType::String, 'banij-media', false],
+        [R2StorageSettings::ENDPOINT, SettingType::String, 'https://example.r2.cloudflarestorage.com', false],
+    ] as [$key, $type, $value, $encrypted]) {
+        $settings->define($key, 'storage', $type, isEncrypted: $encrypted);
+        $settings->set($key, $value);
+    }
+
+    app()->instance(R2Manager::class, new class($bucket, $copies) extends R2Manager
+    {
+        public function __construct(private readonly Filesystem $bucket, private readonly bool $copies) {}
+
+        public function disk(array $credentials): Filesystem
+        {
+            return $this->bucket;
+        }
+
+        public function about(array $credentials, string $key): array
+        {
+            $bytes = $this->bucket->get($key) ?? throw new RuntimeException("404 Not Found: {$key}");
+
+            return ['version' => md5($bytes), 'bytes' => strlen($bytes), 'type' => 'application/octet-stream'];
+        }
+
+        public function copyVersion(array $credentials, string $from, string $version, string $to, string $type): bool
+        {
+            if (! $this->copies) {
+                throw new RuntimeException("R2 would not copy {$from}");
+            }
+
+            return $this->bucket->put($to, $this->bucket->get($from));
+        }
+
+        public function part(array $credentials, string $key, string $range): array
+        {
+            $bytes = $this->bucket->get($key) ?? throw new RuntimeException("404 Not Found: {$key}");
+            $total = strlen($bytes);
+            preg_match('/^bytes=(\d*)-(\d*)$/', $range, $match);
+            [$from, $to] = $match[1] === '' ? [max(0, $total - (int) $match[2]), $total - 1] : [(int) $match[1], min((int) $match[2], $total - 1)];
+
+            if ($from >= $total) {
+                throw new S3Exception('InvalidRange', new Command('GetObject'), ['code' => 'InvalidRange', 'response' => new PsrResponse(416)]);
+            }
+
+            return ['from' => $from, 'to' => $to, 'total' => $total, 'type' => 'application/octet-stream', 'send' => function () use ($bytes, $from, $to): void {
+                echo substr($bytes, $from, $to - $from + 1);
+            }];
+        }
+    });
+
+    return $bucket;
 }
 
 describe('managing videos', function () {
@@ -260,62 +339,160 @@ describe('video sources', function () {
     ]);
 
     it('takes a private R2 link only into the connected bucket, to a file that is there, never a playlist', function () use ($privateR2) {
-        $this->mock(PrivateR2Videos::class, function ($mock) {
-            $mock->shouldReceive('canSign')->with('banij-media')->andReturnTrue();
-            $mock->shouldReceive('exists')->with('lessons/missing.mp4')->andReturnFalse();
-        });
+        $bucket = learningR2(['lessons/intro/index.m3u8' => '#EXTM3U']);
 
-        $this->actingAs($this->staff)
-            ->post(route('admin.learning-center.videos.store'), learningPayload(['source' => 'r2', 'url' => str_replace('intro', 'missing', $privateR2)]))
-            ->assertSessionHasErrors(['url' => __('learning.admin.errors.link.r2_missing')]);
+        foreach (['intro' => 'missing', 'intro.mp4' => 'intro/index.m3u8'] as $from => $to) {
+            $this->actingAs($this->staff)
+                ->post(route('admin.learning-center.videos.store'), learningPayload(['source' => 'r2', 'url' => str_replace($from, $to, $privateR2)]))
+                ->assertSessionHasErrors(['url' => __('learning.admin.errors.link.'.($to === 'missing' ? 'r2_missing' : 'r2_private_hls'))]);
+        }
 
-        $this->actingAs($this->staff)
-            ->post(route('admin.learning-center.videos.store'), learningPayload(['source' => 'r2', 'url' => str_replace('intro.mp4', 'intro/index.m3u8', $privateR2)]))
-            ->assertSessionHasErrors(['url' => __('learning.admin.errors.link.r2_private_hls')]);
-
-        expect(LearningVideo::query()->count())->toBe(0);
+        expect(LearningVideo::query()->count())->toBe(0)->and($bucket->allFiles())->toBe(['lessons/intro/index.m3u8']);
     });
 
-    it('plays a private R2 video only through a link signed for the signed-in Partner at that moment', function () use ($privateR2) {
-        $this->mock(PrivateR2Videos::class, function ($mock) {
-            $mock->shouldReceive('canSign')->with('banij-media')->andReturnTrue();
-            $mock->shouldReceive('exists')->with('lessons/intro.mp4')->andReturnTrue();
-            $mock->shouldReceive('signedUrl')->with('lessons/intro.mp4', 245)->andReturn('https://signed.example/intro.mp4?X-Amz-Signature=abc');
-        });
+    it('moves a private R2 video to a name nobody can know, and never says it', function () use ($privateR2) {
+        $bucket = learningR2(['lessons/intro.mp4' => $film = random_bytes(5000)]);
 
         $this->actingAs($this->staff)
             ->post(route('admin.learning-center.videos.store'), learningPayload(['source' => 'r2', 'url' => $privateR2]))
             ->assertSessionHasNoErrors();
 
         $video = LearningVideo::query()->sole();
-        expect($video->storage_key)->toBe('lessons/intro.mp4');
 
-        // The page never holds the signed link, only Banij's own address for it.
-        $this->actingAs($this->partner)
-            ->get(route('learning.show', $video->public_id))
-            ->assertOk()
-            ->assertInertia(fn (Assert $page) => $page
-                ->where('video.player.source', 'r2')
+        expect($video->storage_key)->toMatch('#^learning-private/[0-9a-f]{40}\.mp4$#')
+            ->and($bucket->allFiles())->toBe([$video->storage_key])
+            ->and($bucket->get($video->storage_key))->toBe($film)
+            // Staff still see the link they gave.
+            ->and($video->url)->toBe($privateR2);
+
+        $pages = [
+            $this->get(route('admin.learning-center.videos.index')),
+            $this->get(route('admin.learning-center.videos.edit', $video->public_id)),
+            $this->getJson(route('admin.learning-center.videos.metadata', ['url' => $privateR2]))
+                ->assertJsonPath('data.read_url', route('admin.learning-center.videos.file', $video->public_id)),
+            $this->get(route('admin.learning-center.videos.file', $video->public_id))->assertStatus(206),
+            $this->actingAs($this->partner)->get(route('learning.show', $video->public_id))->assertInertia(fn (Assert $page) => $page
                 ->where('video.player.private', true)
-                ->where('video.player.src', route('learning.stream', $video->public_id)));
+                ->where('video.player.src', route('learning.stream', $video->public_id))),
+            $this->get(route('learning.stream', $video->public_id))->assertStatus(206),
+        ];
 
-        $this->actingAs($this->partner)
-            ->get(route('learning.stream', $video->public_id))
-            ->assertRedirect('https://signed.example/intro.mp4?X-Amz-Signature=abc')
-            ->assertHeader('Cache-Control', 'no-store, private');
-
-        // Signed out, or a video that is not live: nothing is signed.
-        auth()->logout();
-        $this->get(route('learning.stream', $video->public_id))->assertRedirect();
-
-        $video->update(['status' => LearningVideoStatus::Unpublished]);
-        $this->actingAs($this->partner)->get(route('learning.stream', $video->public_id))->assertNotFound();
+        foreach ($pages as $page) {
+            expect($page->baseResponse instanceof StreamedResponse ? '' : (string) $page->getContent())->not->toContain(basename($video->storage_key))
+                ->and((string) $page->headers)->not->toContain('learning-private')->not->toContain('cloudflarestorage');
+        }
     });
 
-    it('signs nothing for a video that is not a private R2 one', function () {
-        $video = learningVideo();
+    it('keeps its place when the video is saved again, or its link is used for another', function () use ($privateR2) {
+        $bucket = learningR2(['lessons/intro.mp4' => 'film']);
+        $save = fn (array $with = []) => learningPayload(['source' => 'r2', 'url' => $privateR2, ...$with]);
 
-        $this->actingAs($this->partner)->get(route('learning.stream', $video->public_id))->assertNotFound();
+        $this->actingAs($this->staff)->post(route('admin.learning-center.videos.store'), $save())->assertSessionHasNoErrors();
+        $video = LearningVideo::query()->sole();
+        $key = $video->storage_key;
+
+        $this->patch(route('admin.learning-center.videos.update', $video->public_id), $save(['title' => 'A better title']))->assertSessionHasNoErrors();
+        $this->post(route('admin.learning-center.videos.store'), $save(['title' => 'The same film again']))->assertSessionHasNoErrors();
+
+        expect(LearningVideo::query()->pluck('storage_key')->unique()->all())->toBe([$key])
+            ->and($bucket->allFiles())->toBe([$key]);
+    });
+
+    it('saves nothing, and loses nothing, when R2 will not move it', function () use ($privateR2) {
+        $bucket = learningR2(['lessons/intro.mp4' => 'film'], copies: false);
+
+        $this->actingAs($this->staff)
+            ->post(route('admin.learning-center.videos.store'), learningPayload(['source' => 'r2', 'url' => $privateR2]))
+            ->assertSessionHasErrors(['url' => __('learning.admin.errors.link.r2_not_moved')]);
+
+        expect(LearningVideo::query()->count())->toBe(0)->and($bucket->allFiles())->toBe(['lessons/intro.mp4']);
+    });
+
+    it('leaves a file Banij shows somewhere else where it is', function () use ($privateR2) {
+        $bucket = learningR2(['lessons/intro.mp4' => 'film']);
+        learningVideo(['source' => 'url', 'url' => 'https://media.example/lessons/intro.mp4']);
+
+        $this->actingAs($this->staff)
+            ->post(route('admin.learning-center.videos.store'), learningPayload(['source' => 'r2', 'url' => $privateR2]))
+            ->assertSessionHasNoErrors();
+
+        expect($bucket->allFiles())->toHaveCount(2)->toContain('lessons/intro.mp4');
+    });
+
+    it('plays a private video through Banij, a part at a time, to signed-in Partners only', function () {
+        $film = random_bytes(PrivateR2Videos::PART_BYTES + 1000);
+        learningR2(['learning-private/abc.mp4' => $film]);
+        $video = learningVideo(['source' => 'r2', 'url' => 'https://x.test/a.mp4', 'storage_key' => 'learning-private/abc.mp4']);
+        $total = strlen($film);
+        $part = fn (?string $range) => $this->actingAs($this->partner)->get(route('learning.stream', $video->public_id), $range === null ? [] : ['Range' => $range]);
+        $most = PrivateR2Videos::PART_BYTES;
+
+        foreach ([
+            // Safari first asks for two bytes, to see that parts can be had.
+            'bytes=0-1' => [0, 1],
+            // Chrome and Firefox ask for all of it, and go on by themselves.
+            'bytes=0-' => [0, $most - 1],
+            'bytes='.$most.'-' => [$most, $total - 1],
+            'bytes=0-'.($total - 1) => [0, $most - 1],
+            'bytes=100-199' => [100, 199],
+            // The index some films have at their end.
+            'bytes=-500' => [$total - 500, $total - 1],
+            'bytes=1-2,5-9' => [1, 2],
+            'lines=1-2' => [0, $most - 1],
+        ] as $range => [$from, $to]) {
+            $answer = $part($range)->assertStatus(206)
+                ->assertHeader('Content-Range', "bytes {$from}-{$to}/{$total}")
+                ->assertHeader('Content-Length', (string) ($to - $from + 1))
+                ->assertHeader('Content-Type', 'video/mp4')
+                ->assertHeader('Cache-Control', 'no-store, private')
+                ->assertHeader('Accept-Ranges', 'bytes');
+
+            expect($answer->streamedContent() === substr($film, $from, $to - $from + 1))->toBeTrue();
+        }
+
+        $part("bytes={$total}-")->assertStatus(416);
+
+        // A video that is not live, somebody signed out, and staff's own address.
+        $this->get(route('admin.learning-center.videos.file', $video->public_id))->assertForbidden();
+        $video->update(['status' => LearningVideoStatus::Unpublished]);
+        $part(null)->assertNotFound();
+        $video->update(['status' => LearningVideoStatus::Published]);
+        auth()->logout();
+        $this->get(route('learning.stream', $video->public_id))->assertRedirect();
+    });
+
+    it('is not for a video that is not a private R2 one, and says little when R2 is away', function () {
+        $this->actingAs($this->partner)->get(route('learning.stream', learningVideo()->public_id))->assertNotFound();
+
+        Exceptions::fake();
+        learningR2([]);
+        $video = learningVideo(['source' => 'r2', 'url' => 'https://x.test/a.mp4', 'storage_key' => 'learning-private/gone.mp4']);
+
+        $this->get(route('learning.stream', $video->public_id))->assertStatus(503);
+        Exceptions::assertReported(fn (RuntimeException $said) => ! str_contains($said->getMessage(), 'gone') && $said->getPrevious() === null);
+    });
+
+    it('moves the private videos from before to names nobody can know, once', function () {
+        $bucket = learningR2(['lessons/one.mp4' => 'one', 'lessons/two.mp4' => 'two', 'learning-private/done.mp4' => 'done']);
+        $one = learningVideo(['source' => 'r2', 'url' => 'https://x.test/one.mp4', 'storage_key' => 'lessons/one.mp4']);
+        $same = learningVideo(['source' => 'r2', 'url' => 'https://x.test/one.mp4', 'storage_key' => 'lessons/one.mp4']);
+        $lost = learningVideo(['source' => 'r2', 'url' => 'https://x.test/lost.mp4', 'storage_key' => 'lessons/lost.mp4']);
+        $done = learningVideo(['source' => 'r2', 'url' => 'https://x.test/done.mp4', 'storage_key' => 'learning-private/done.mp4']);
+
+        // One is not there: said, left as it is, and the others go on.
+        $this->artisan('learning:hide-private-videos')->assertFailed()->doesntExpectOutputToContain('one.mp4')->doesntExpectOutputToContain('lost.mp4');
+
+        expect($one->refresh()->storage_key)->toStartWith('learning-private/')->toBe($same->refresh()->storage_key)
+            ->and($lost->refresh()->storage_key)->toBe('lessons/lost.mp4')
+            ->and($done->refresh()->storage_key)->toBe('learning-private/done.mp4')
+            ->and($bucket->get($one->storage_key))->toBe('one')
+            // Nobody asked for the other file in that folder to be touched.
+            ->and($bucket->exists('lessons/one.mp4'))->toBeFalse()->and($bucket->exists('lessons/two.mp4'))->toBeTrue();
+
+        $lost->delete();
+        $key = $one->storage_key;
+        $this->artisan('learning:hide-private-videos')->assertSuccessful();
+        expect($one->refresh()->storage_key)->toBe($key);
     });
 
     it('tells the admin form which source a link is, with a picture where the provider has one', function () {

@@ -11,8 +11,10 @@ use App\Domain\Learning\Enums\LearningVideoStatus;
 use App\Domain\Learning\Models\LearningCategory;
 use App\Domain\Learning\Models\LearningVideo;
 use App\Domain\Learning\Policies\LearningCenterPolicy;
+use App\Domain\Learning\PrivateR2Videos;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Learning\SaveLearningVideoRequest;
+use App\Http\Responses\PrivateVideo;
 use App\Models\User;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\JsonResponse;
@@ -21,6 +23,7 @@ use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
 use Inertia\Inertia;
 use Inertia\Response;
+use Symfony\Component\HttpFoundation\Response as StreamResponse;
 
 /**
  * The Learning Center's videos in the admin panel (decided 2026-12-14): add,
@@ -142,6 +145,17 @@ class LearningVideoController extends Controller
         $validated = $request->validate(['url' => ['required', 'string', 'max:2048', 'url:https']]);
 
         return new JsonResponse(['data' => $fetch->handle($validated['url'])]);
+    }
+
+    /** A saved private video, for the form to read its length and a picture from. */
+    public function file(Request $request, string $video, PrivateR2Videos $r2): StreamResponse
+    {
+        LearningCenterPolicy::authorize(LearningCenterPolicy::canView($this->actor($request)));
+        $found = LearningVideo::query()->where('public_id', $video)->firstOrFail();
+
+        abort_if($found->storage_key === null, 404);
+
+        return PrivateVideo::play($request, $r2, $found->storage_key);
     }
 
     protected function form(User $actor, ?LearningVideo $video): Response

@@ -44,6 +44,7 @@ Route::get('learning-center/videos', [LearningVideoController::class, 'index'])-
 Route::get('learning-center/videos/create', [LearningVideoController::class, 'create'])->name('learning-center.videos.create');
 Route::get('learning-center/videos/metadata', [LearningVideoController::class, 'metadata'])->name('learning-center.videos.metadata');
 Route::post('learning-center/videos', [LearningVideoController::class, 'store'])->middleware('direct-uploads:5,1,thumbnail')->name('learning-center.videos.store');
+Route::get('learning-center/videos/{video}/file', [LearningVideoController::class, 'file'])->name('learning-center.videos.file');
 Route::get('learning-center/videos/{video}/edit', [LearningVideoController::class, 'edit'])->name('learning-center.videos.edit');
 Route::patch('learning-center/videos/{video}', [LearningVideoController::class, 'update'])->middleware('direct-uploads:5,1,thumbnail')->name('learning-center.videos.update');
 Route::post('learning-center/videos/{video}/status', [LearningVideoController::class, 'status'])->name('learning-center.videos.status');

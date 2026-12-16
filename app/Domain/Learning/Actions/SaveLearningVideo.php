@@ -19,6 +19,7 @@ use Carbon\CarbonImmutable;
 use Illuminate\Database\DatabaseManager;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
+use RuntimeException;
 
 /**
  * Add or change a learning video (decided 2026-12-14).
@@ -129,6 +130,13 @@ class SaveLearningVideo
 
         $this->cache->bump();
 
+        // A private video plays from its own place now, so the name in its link may go.
+        $named = $saved->storage_key === null ? null : VideoLinks::privateR2($saved->url);
+
+        if ($named !== null) {
+            DB::afterCommit(fn () => app(PrivateR2Videos::class)->forget($named['key']));
+        }
+
         if ($saved->status === LearningVideoStatus::Published && ! $wasLive) {
             DB::afterCommit(fn () => $this->notify->handle($saved));
         }
@@ -188,18 +196,12 @@ class SaveLearningVideo
 
                 $private = VideoLinks::privateR2($url);
 
-                if ($private !== null) {
-                    $r2 = app(PrivateR2Videos::class);
-
-                    match (true) {
-                        VideoLinks::isHls($url) => $this->refuse('r2_private_hls'),
-                        ! $r2->canSign($private['bucket']) => $this->refuse('r2_not_connected'),
-                        ! $r2->exists($private['key']) => $this->refuse('r2_missing'),
-                        default => null,
-                    };
-                }
-
-                return ['url' => $url, 'provider_id' => null, 'storage_key' => $private['key'] ?? null, 'thumbnail_url' => null];
+                return [
+                    'url' => $url,
+                    'provider_id' => null,
+                    'storage_key' => $private === null ? null : $this->privatePlace($url, $private),
+                    'thumbnail_url' => null,
+                ];
 
             case LearningVideoSource::Url:
                 if (! VideoLinks::isFileLink($url)) {
@@ -211,6 +213,45 @@ class SaveLearningVideo
                 }
 
                 return ['url' => $url, 'provider_id' => null, 'storage_key' => null, 'thumbnail_url' => null];
+        }
+    }
+
+    /**
+     * Where a private R2 file is kept: under a name nobody can know, which it is
+     * given the first time it is saved ({@see PrivateR2Videos}).
+     *
+     * @param  array{bucket: string, key: string}  $private
+     *
+     * @throws ValidationException
+     */
+    protected function privatePlace(string $url, array $private): string
+    {
+        // Saved before, by this video or another: it no longer has the name in the link.
+        $saved = LearningVideo::query()->where('url', $url)->whereNotNull('storage_key')->value('storage_key');
+
+        if (is_string($saved) && PrivateR2Videos::isHidden($saved)) {
+            return $saved;
+        }
+
+        $r2 = app(PrivateR2Videos::class);
+
+        match (true) {
+            VideoLinks::isHls($url) => $this->refuse('r2_private_hls'),
+            ! $r2->isConnected($private['bucket']) => $this->refuse('r2_not_connected'),
+            ! $r2->exists($private['key']) => $this->refuse('r2_missing'),
+            default => null,
+        };
+
+        // A link to a file Banij has hidden already: it stays where it is.
+        if (PrivateR2Videos::isHidden($private['key'])) {
+            return $private['key'];
+        }
+
+        try {
+            return $r2->hide($private['key']);
+        } catch (RuntimeException $exception) {
+            report($exception);
+            $this->refuse('r2_not_moved');
         }
     }
 
