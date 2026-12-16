@@ -113,6 +113,8 @@ class DashboardController extends Controller
             'attention' => array_sum(array_column($cards, 'value')),
             'cards' => $cards,
             'trend' => $trend === [] ? null : $trend,
+            // Whether the charts below will bring a sales trend to stand in for it.
+            'has_sales_trend' => $this->may($user, PermissionModule::Report),
             'breakdown' => $this->breakdown($cards),
 
             // The business overview: one set of filters every widget obeys, and

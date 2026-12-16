@@ -1,6 +1,7 @@
 import { Form } from '@inertiajs/react';
 import { Eye, EyeOff, LockKeyhole, RefreshCw } from 'lucide-react';
 import { useCallback, useEffect, useRef, useState } from 'react';
+import Bar from '@/components/skeleton/bar';
 import AlertError from '@/components/alert-error';
 import ConfirmButton from '@/components/confirm/confirm-button';
 import { Button } from '@/components/ui/button';
@@ -129,35 +130,26 @@ export default function TwoFactorRecoveryCodes({
                                         'security.two_factor.recovery_codes.list_label',
                                     )}
                                 >
-                                    {recoveryCodesList.length ? (
-                                        recoveryCodesList.map((code, index) => (
-                                            <div
-                                                key={index}
-                                                role="listitem"
-                                                className="select-text"
-                                            >
-                                                {code}
-                                            </div>
-                                        ))
-                                    ) : (
-                                        <div
-                                            className="space-y-2"
-                                            aria-label={t(
-                                                'security.two_factor.recovery_codes.loading',
-                                            )}
-                                        >
-                                            {Array.from(
-                                                { length: 8 },
-                                                (_, index) => (
-                                                    <div
-                                                        key={index}
-                                                        className="bg-muted-foreground/20 h-4 animate-pulse rounded"
-                                                        aria-hidden="true"
-                                                    />
-                                                ),
-                                            )}
-                                        </div>
-                                    )}
+                                    {recoveryCodesList.length
+                                        ? recoveryCodesList.map(
+                                              (code, index) => (
+                                                  <div
+                                                      key={index}
+                                                      role="listitem"
+                                                      className="select-text"
+                                                  >
+                                                      {code}
+                                                  </div>
+                                              ),
+                                          )
+                                        : Array.from(
+                                              { length: 8 },
+                                              (_, index) => (
+                                                  <div key={index}>
+                                                      <Bar words={[12.6]} />
+                                                  </div>
+                                              ),
+                                          )}
                                 </div>
 
                                 <div className="text-muted-foreground text-xs select-none">

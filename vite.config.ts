@@ -154,6 +154,8 @@ export default defineConfig(({ isSsrBuild }) => ({
             'bd-locations.json',
             // Written by scripts/build-phone-rules.php.
             'resources/data/phone-rules.json',
+            // Written by scripts/trace-skeletons.mjs.
+            'resources/js/skeletons/**',
             // Built by the storefront's `npm run build:css`.
             'storefront/public/assets/css/tailwind.css',
             // Tooling files owned by their generators, not by our style config.

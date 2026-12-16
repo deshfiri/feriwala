@@ -1,6 +1,9 @@
 import { Link, router, usePage } from '@inertiajs/react';
 import { ExternalLink, ImageOff } from 'lucide-react';
 import { useEffect, useState, type ReactNode } from 'react';
+import Bar from '@/components/skeleton/bar';
+import FetchedSection from '@/components/skeleton/fetched-section';
+import type { Shape } from '@/components/skeleton/section-skeleton';
 import MoneyAmount from '@/components/money-amount';
 import PartnerCancelOrder from '@/components/orders/partner-cancel-order';
 import PartnerEditOrderDialog, {
@@ -17,13 +20,13 @@ import {
     SheetHeader,
     SheetTitle,
 } from '@/components/ui/sheet';
-import { Spinner } from '@/components/ui/spinner';
 import { useTranslation } from '@/hooks/use-translation';
 import type { Money } from '@/lib/money';
 import type { StatusTone } from '@/lib/status';
 import OrderFraudCheck from '@/pages/admin/orders/order-fraud-check';
 import { quickView } from '@/routes/orders';
 import { show as showCustomerHistory } from '@/routes/orders/customer-history';
+import partnerOrderQuickViewShape from '@/skeletons/partner-order-quick-view.json';
 
 export type PartnerOrderKind = 'website' | 'wholesale' | 'external';
 
@@ -170,11 +173,15 @@ export default function PartnerOrderQuickView({
                 <SheetHeader className="border-b">
                     <SheetTitle className="flex flex-wrap items-center gap-2">
                         <span className="font-mono">
-                            {data
-                                ? t('orders.partner_view.title', {
-                                      reference: data.number,
-                                  })
-                                : '—'}
+                            {data ? (
+                                t('orders.partner_view.title', {
+                                    reference: data.number,
+                                })
+                            ) : failed ? (
+                                '—'
+                            ) : (
+                                <Bar words={[11.4]} />
+                            )}
                         </span>
                         {data && (
                             <StatusPill
@@ -184,24 +191,19 @@ export default function PartnerOrderQuickView({
                         )}
                     </SheetTitle>
                     <SheetDescription>
-                        {data
-                            ? [data.kind_label, data.store, data.status_detail]
-                                  .filter(Boolean)
-                                  .join(' · ')
-                            : failed
-                              ? '—'
-                              : t('orders.partner_view.loading')}
+                        {data ? (
+                            [data.kind_label, data.store, data.status_detail]
+                                .filter(Boolean)
+                                .join(' · ')
+                        ) : failed ? (
+                            '—'
+                        ) : (
+                            <Bar words={[5, 6, 4]} />
+                        )}
                     </SheetDescription>
                 </SheetHeader>
 
-                <div className="flex-1 space-y-6 overflow-y-auto p-4 sm:p-6">
-                    {data === null && !failed && (
-                        <div className="text-muted-foreground flex items-center gap-2 text-sm">
-                            <Spinner />
-                            {t('orders.partner_view.loading')}
-                        </div>
-                    )}
-
+                <div className="flex-1 overflow-y-auto p-4 sm:p-6">
                     {failed && (
                         <div className="space-y-3 text-sm">
                             <p className="text-danger">
@@ -217,237 +219,280 @@ export default function PartnerOrderQuickView({
                         </div>
                     )}
 
-                    {data && (
-                        <>
-                            <div className="flex flex-wrap items-center gap-2">
-                                <Button asChild size="sm">
-                                    <Link href={data.href}>
-                                        <ExternalLink aria-hidden="true" />
-                                        {t('orders.partner_view.open_page')}
-                                    </Link>
-                                </Button>
-                                {data.editor?.can_edit && (
-                                    <PartnerEditOrderDialog
-                                        key={`${data.id}-${data.editor.number}`}
-                                        editor={data.editor}
-                                        reference={data.number}
-                                        size="sm"
-                                    />
-                                )}
-                                {data.cancel_url && (
-                                    <PartnerCancelOrder
-                                        key={`cancel-${data.id}`}
-                                        url={data.cancel_url}
-                                        help={data.cancel_help ?? undefined}
-                                        reasons={
-                                            data.kind === 'wholesale'
-                                                ? 'wholesale'
-                                                : 'store'
-                                        }
-                                    />
-                                )}
-                            </div>
+                    {!failed && (
+                        <FetchedSection
+                            name="partner-order-quick-view"
+                            shape={partnerOrderQuickViewShape as Shape}
+                            content={data}
+                            className="space-y-6"
+                        >
+                            {data && (
+                                <>
+                                    <div className="flex flex-wrap items-center gap-2">
+                                        <Button asChild size="sm">
+                                            <Link href={data.href}>
+                                                <ExternalLink aria-hidden="true" />
+                                                {t(
+                                                    'orders.partner_view.open_page',
+                                                )}
+                                            </Link>
+                                        </Button>
+                                        {data.editor?.can_edit && (
+                                            <PartnerEditOrderDialog
+                                                key={`${data.id}-${data.editor.number}`}
+                                                editor={data.editor}
+                                                reference={data.number}
+                                                size="sm"
+                                            />
+                                        )}
+                                        {data.cancel_url && (
+                                            <PartnerCancelOrder
+                                                key={`cancel-${data.id}`}
+                                                url={data.cancel_url}
+                                                help={
+                                                    data.cancel_help ??
+                                                    undefined
+                                                }
+                                                reasons={
+                                                    data.kind === 'wholesale'
+                                                        ? 'wholesale'
+                                                        : 'store'
+                                                }
+                                            />
+                                        )}
+                                    </div>
 
-                            {data.editor &&
-                                !data.editor.can_edit &&
-                                data.editor.closed_message && (
-                                    <p
-                                        className="text-muted-foreground text-xs"
-                                        data-test="edit-closed"
-                                    >
-                                        {data.editor.closed_message}
-                                    </p>
-                                )}
+                                    {data.editor &&
+                                        !data.editor.can_edit &&
+                                        data.editor.closed_message && (
+                                            <p
+                                                className="text-muted-foreground text-xs"
+                                                data-test="edit-closed"
+                                            >
+                                                {data.editor.closed_message}
+                                            </p>
+                                        )}
 
-                            <dl className="grid gap-3 text-sm sm:grid-cols-2">
-                                <Fact label={t('orders.partner_view.placed')}>
-                                    {placed(data.placed_at)}
-                                </Fact>
-                                {data.secondary_number && (
-                                    <Fact
-                                        label={t(
-                                            'orders.admin.quick_view.shop_reference',
+                                    <dl className="grid gap-3 text-sm sm:grid-cols-2">
+                                        <Fact
+                                            label={t(
+                                                'orders.partner_view.placed',
+                                            )}
+                                        >
+                                            {placed(data.placed_at)}
+                                        </Fact>
+                                        {data.secondary_number && (
+                                            <Fact
+                                                label={t(
+                                                    'orders.admin.quick_view.shop_reference',
+                                                )}
+                                            >
+                                                <span className="font-mono text-xs">
+                                                    {data.secondary_number}
+                                                </span>
+                                            </Fact>
+                                        )}
+                                    </dl>
+
+                                    {/* Its progress, as on the admin drawer and the order's own page. */}
+                                    {data.timeline && (
+                                        <Block
+                                            title={t('store_orders.timeline')}
+                                        >
+                                            <div className="rounded-lg border p-3">
+                                                <StoreOrderTimeline
+                                                    timeline={data.timeline}
+                                                />
+                                            </div>
+                                        </Block>
+                                    )}
+
+                                    <Block
+                                        title={t(
+                                            'orders.partner_view.customer',
                                         )}
                                     >
-                                        <span className="font-mono text-xs">
-                                            {data.secondary_number}
-                                        </span>
-                                    </Fact>
-                                )}
-                            </dl>
-
-                            {/* Its progress, as on the admin drawer and the order's own page. */}
-                            {data.timeline && (
-                                <Block title={t('store_orders.timeline')}>
-                                    <div className="rounded-lg border p-3">
-                                        <StoreOrderTimeline
-                                            timeline={data.timeline}
-                                        />
-                                    </div>
-                                </Block>
-                            )}
-
-                            <Block title={t('orders.partner_view.customer')}>
-                                <div className="space-y-0.5 text-sm">
-                                    <p className="font-medium">
-                                        {data.customer.name ?? '—'}
-                                    </p>
-                                    {data.customer.phone && (
-                                        <p className="font-mono">
-                                            {data.customer.phone}
-                                        </p>
-                                    )}
-                                    {data.customer.email && (
-                                        <p className="text-muted-foreground">
-                                            {data.customer.email}
-                                        </p>
-                                    )}
-                                    {data.address.length > 0 ? (
-                                        <div className="pt-2">
-                                            {data.address.map((line) => (
-                                                <p key={line}>{line}</p>
-                                            ))}
-                                        </div>
-                                    ) : (
-                                        <p className="text-muted-foreground pt-2">
-                                            {t(
-                                                'orders.partner_view.no_address',
+                                        <div className="space-y-0.5 text-sm">
+                                            <p className="font-medium">
+                                                {data.customer.name ?? '—'}
+                                            </p>
+                                            {data.customer.phone && (
+                                                <p className="font-mono">
+                                                    {data.customer.phone}
+                                                </p>
                                             )}
-                                        </p>
-                                    )}
-                                    {data.note && (
-                                        <p className="text-muted-foreground pt-2 whitespace-pre-line">
-                                            <span className="text-foreground font-medium">
-                                                {t(
-                                                    'orders.partner_view.customer_note',
-                                                )}
-                                                :{' '}
-                                            </span>
-                                            {data.note}
-                                        </p>
-                                    )}
-                                </div>
-                            </Block>
-
-                            {/* The customer's record, as in the admin drawer: courier success rate and risk (D47). */}
-                            {(kind === 'website' || kind === 'external') &&
-                                id !== null &&
-                                customerHistory !== false && (
-                                    <div
-                                        className="bg-card overflow-hidden rounded-xl border shadow-xs"
-                                        data-test="partner-customer-history"
-                                    >
-                                        <OrderFraudCheck
-                                            url={showCustomerHistory.url([
-                                                kind,
-                                                id,
-                                            ])}
-                                        />
-                                    </div>
-                                )}
-
-                            <Block title={t('orders.partner_view.items')}>
-                                <ul className="divide-y rounded-lg border">
-                                    {data.lines.map((line, index) => (
-                                        <li
-                                            key={`${line.sku}-${index}`}
-                                            className="flex items-start gap-3 px-3 py-2.5 text-sm"
-                                            data-test="partner-view-line"
-                                        >
-                                            {/* As the admin drawer shows it: the picture, the whole name, the price. */}
-                                            <div className="bg-muted flex size-12 shrink-0 items-center justify-center overflow-hidden rounded-md border">
-                                                {line.image_url ? (
-                                                    <img
-                                                        src={line.image_url}
-                                                        alt=""
-                                                        loading="lazy"
-                                                        className="size-full object-cover"
-                                                    />
-                                                ) : (
-                                                    <ImageOff
-                                                        className="text-muted-foreground size-4"
-                                                        aria-hidden="true"
-                                                    />
-                                                )}
-                                            </div>
-                                            <div className="min-w-0 flex-1">
-                                                <p className="font-medium break-words">
-                                                    {line.name}
+                                            {data.customer.email && (
+                                                <p className="text-muted-foreground">
+                                                    {data.customer.email}
                                                 </p>
-                                                {(line.sku || line.variant) && (
-                                                    <p className="text-muted-foreground font-mono text-xs break-words">
-                                                        {line.sku}
-                                                        {line.sku &&
-                                                            line.variant &&
-                                                            ' · '}
-                                                        {line.variant}
-                                                    </p>
-                                                )}
-                                                <p className="text-muted-foreground flex items-center gap-1 text-xs">
+                                            )}
+                                            {data.address.length > 0 ? (
+                                                <div className="pt-2">
+                                                    {data.address.map(
+                                                        (line) => (
+                                                            <p key={line}>
+                                                                {line}
+                                                            </p>
+                                                        ),
+                                                    )}
+                                                </div>
+                                            ) : (
+                                                <p className="text-muted-foreground pt-2">
                                                     {t(
-                                                        'orders.partner_view.quantity',
-                                                        {
-                                                            quantity:
-                                                                line.quantity,
-                                                        },
-                                                    )}
-                                                    {line.unit_price && (
-                                                        <>
-                                                            <span aria-hidden="true">
-                                                                ×
-                                                            </span>
-                                                            <MoneyAmount
-                                                                amount={
-                                                                    line.unit_price
-                                                                }
-                                                                size="small"
-                                                            />
-                                                        </>
+                                                        'orders.partner_view.no_address',
                                                     )}
                                                 </p>
-                                            </div>
-                                            <MoneyAmount amount={line.total} />
-                                        </li>
-                                    ))}
-                                </ul>
-                            </Block>
-
-                            <Block title={t('orders.partner_view.totals')}>
-                                <dl className="divide-y rounded-lg border text-sm">
-                                    {data.totals.map((total) => (
-                                        <div
-                                            key={total.label}
-                                            className={
-                                                total.grand
-                                                    ? 'bg-muted flex items-center justify-between gap-3 px-3 py-2.5 font-semibold'
-                                                    : 'flex items-center justify-between gap-3 px-3 py-2'
-                                            }
-                                        >
-                                            <dt>{total.label}</dt>
-                                            <dd>
-                                                <MoneyAmount
-                                                    amount={total.amount}
-                                                />
-                                            </dd>
+                                            )}
+                                            {data.note && (
+                                                <p className="text-muted-foreground pt-2 whitespace-pre-line">
+                                                    <span className="text-foreground font-medium">
+                                                        {t(
+                                                            'orders.partner_view.customer_note',
+                                                        )}
+                                                        :{' '}
+                                                    </span>
+                                                    {data.note}
+                                                </p>
+                                            )}
                                         </div>
-                                    ))}
-                                </dl>
-                            </Block>
+                                    </Block>
 
-                            <Block title={t('orders.partner_view.payment')}>
-                                {data.payment ? (
-                                    <p className="text-sm">
-                                        {data.payment.label}
-                                        {data.payment.method &&
-                                            ` · ${data.payment.method}`}
-                                    </p>
-                                ) : (
-                                    <p className="text-muted-foreground text-sm">
-                                        {t('orders.partner_view.no_payment')}
-                                    </p>
-                                )}
-                            </Block>
-                        </>
+                                    {/* The customer's record, as in the admin drawer: courier success rate and risk (D47). */}
+                                    {(kind === 'website' ||
+                                        kind === 'external') &&
+                                        id !== null &&
+                                        customerHistory !== false && (
+                                            <div
+                                                className="bg-card overflow-hidden rounded-xl border shadow-xs"
+                                                data-test="partner-customer-history"
+                                            >
+                                                <OrderFraudCheck
+                                                    url={showCustomerHistory.url(
+                                                        [kind, id],
+                                                    )}
+                                                />
+                                            </div>
+                                        )}
+
+                                    <Block
+                                        title={t('orders.partner_view.items')}
+                                    >
+                                        <ul className="divide-y rounded-lg border">
+                                            {data.lines.map((line, index) => (
+                                                <li
+                                                    key={`${line.sku}-${index}`}
+                                                    className="flex items-start gap-3 px-3 py-2.5 text-sm"
+                                                    data-test="partner-view-line"
+                                                >
+                                                    {/* As the admin drawer shows it: the picture, the whole name, the price. */}
+                                                    <div className="bg-muted flex size-12 shrink-0 items-center justify-center overflow-hidden rounded-md border">
+                                                        {line.image_url ? (
+                                                            <img
+                                                                src={
+                                                                    line.image_url
+                                                                }
+                                                                alt=""
+                                                                loading="lazy"
+                                                                className="size-full object-cover"
+                                                            />
+                                                        ) : (
+                                                            <ImageOff
+                                                                className="text-muted-foreground size-4"
+                                                                aria-hidden="true"
+                                                            />
+                                                        )}
+                                                    </div>
+                                                    <div className="min-w-0 flex-1">
+                                                        <p className="font-medium break-words">
+                                                            {line.name}
+                                                        </p>
+                                                        {(line.sku ||
+                                                            line.variant) && (
+                                                            <p className="text-muted-foreground font-mono text-xs break-words">
+                                                                {line.sku}
+                                                                {line.sku &&
+                                                                    line.variant &&
+                                                                    ' · '}
+                                                                {line.variant}
+                                                            </p>
+                                                        )}
+                                                        <p className="text-muted-foreground flex items-center gap-1 text-xs">
+                                                            {t(
+                                                                'orders.partner_view.quantity',
+                                                                {
+                                                                    quantity:
+                                                                        line.quantity,
+                                                                },
+                                                            )}
+                                                            {line.unit_price && (
+                                                                <>
+                                                                    <span aria-hidden="true">
+                                                                        ×
+                                                                    </span>
+                                                                    <MoneyAmount
+                                                                        amount={
+                                                                            line.unit_price
+                                                                        }
+                                                                        size="small"
+                                                                    />
+                                                                </>
+                                                            )}
+                                                        </p>
+                                                    </div>
+                                                    <MoneyAmount
+                                                        amount={line.total}
+                                                    />
+                                                </li>
+                                            ))}
+                                        </ul>
+                                    </Block>
+
+                                    <Block
+                                        title={t('orders.partner_view.totals')}
+                                    >
+                                        <dl className="divide-y rounded-lg border text-sm">
+                                            {data.totals.map((total) => (
+                                                <div
+                                                    key={total.label}
+                                                    className={
+                                                        total.grand
+                                                            ? 'bg-muted flex items-center justify-between gap-3 px-3 py-2.5 font-semibold'
+                                                            : 'flex items-center justify-between gap-3 px-3 py-2'
+                                                    }
+                                                >
+                                                    <dt>{total.label}</dt>
+                                                    <dd>
+                                                        <MoneyAmount
+                                                            amount={
+                                                                total.amount
+                                                            }
+                                                        />
+                                                    </dd>
+                                                </div>
+                                            ))}
+                                        </dl>
+                                    </Block>
+
+                                    <Block
+                                        title={t('orders.partner_view.payment')}
+                                    >
+                                        {data.payment ? (
+                                            <p className="text-sm">
+                                                {data.payment.label}
+                                                {data.payment.method &&
+                                                    ` · ${data.payment.method}`}
+                                            </p>
+                                        ) : (
+                                            <p className="text-muted-foreground text-sm">
+                                                {t(
+                                                    'orders.partner_view.no_payment',
+                                                )}
+                                            </p>
+                                        )}
+                                    </Block>
+                                </>
+                            )}
+                        </FetchedSection>
                     )}
                 </div>
             </SheetContent>

@@ -69,6 +69,7 @@ export default function RadialBreakdown({
                  */}
                 <svg
                     aria-hidden="true"
+                    data-chart="rings"
                     width={size}
                     height={size}
                     className="shrink-0"
