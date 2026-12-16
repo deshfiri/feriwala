@@ -92,7 +92,10 @@ export function useOpeningScreen(
                             from: here,
                         });
 
-                    if (shown.current && keepsSomething(trace, shown.current)) {
+                    if (
+                        shown.current &&
+                        keepsSomething(trace, shown.current, visit.url.pathname)
+                    ) {
                         timer = setTimeout(
                             show,
                             PATIENCE_BESIDE_A_MENU_MS - PATIENCE_MS,

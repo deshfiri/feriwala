@@ -14,14 +14,20 @@ use App\Domain\Courier\Enums\CourierProviderCode;
 use App\Domain\Courier\Enums\ShipmentStatusChangeSource;
 use App\Domain\Courier\Models\CourierBookingAttempt;
 use App\Domain\Courier\Models\CourierProvider;
+use App\Domain\Courier\Models\Shipment;
 use App\Domain\Inventory\Actions\ReversePartnerPurchase;
 use App\Domain\Inventory\Data\MovementContext;
 use App\Domain\Inventory\Enums\ReservationKind;
+use App\Domain\Inventory\Enums\StockReservationStatus;
 use App\Domain\Inventory\Models\PartnerStockItem;
+use App\Domain\Inventory\Models\StockReservation;
 use App\Domain\Inventory\PartnerStock;
 use App\Domain\Inventory\StockReservations;
+use App\Domain\Order\Actions\AdvanceOrderDeliveryStatus;
 use App\Domain\Order\Actions\CancelPaidWholesaleOrder;
 use App\Domain\Order\Actions\CancelStoreOrder;
+use App\Domain\Order\Actions\CommitPartnerStockAtDispatch;
+use App\Domain\Order\Actions\GiveBackOrderStock;
 use App\Domain\Order\Actions\PlaceWebsiteOrder;
 use App\Domain\Order\Actions\ReceiveCourierReturn;
 use App\Domain\Order\Actions\ReinstateCancelledOrder;
@@ -651,3 +657,107 @@ it('ends a storefront order being picked, or given to a courier, by way of On ho
     bookedExpectCancelled($order, 'a storefront order, cash on delivery');
     expect($order->hold_resume)->toBe(['track' => 'status', 'value' => $at->value]);
 })->with([OrderStatus::Picking, OrderStatus::CourierAssigned]);
+
+/*
+ * Found by the review of this change (2026-12-17): the unusual ways in.
+ */
+describe('the unusual ways in', function () {
+    it('is still not the customer\'s or the Partner\'s once the courier has cancelled the parcel', function () {
+        $order = bookedOrder('a storefront order, cash on delivery', processing: false);
+        bookedCourierCancels($order);
+        $return = CourierReturn::query()->sole();
+        $shelf = bookedShelf();
+
+        expect(CancelStoreOrder::mayBeCancelledByPartner($order))->toBeFalse()
+            ->and(fn () => app(CancelStoreOrder::class)->byStorefront($order))->toThrow(StoreOrderRefused::class)
+            ->and(fn () => app(CancelStoreOrder::class)->handle($order, $this->account->owner, 'Changed our mind.', asPartner: true))->toThrow(StoreOrderRefused::class)
+            ->and($order->refresh()->cancelled_at)->toBeNull()
+            // Only staff know where the goods are: they are still expected back.
+            ->and($return->refresh()->status)->toBe(CourierReturnStatus::WaitingForParcel)
+            ->and(bookedShelf())->toBe($shelf);
+    });
+
+    it('is not cancelled after it went out and came to nothing, whatever the courier calls it then', function (bool $byCourier) {
+        $order = bookedOrder('a wholesale order paid online');
+        bookedStep($order, 'mark_packed');
+        bookedStep($order, 'dispatch');
+        app(AdvanceOrderDeliveryStatus::class)->handle($order->refresh(), OrderDeliveryStatus::FailedDelivery, $this->staff, 'Nobody at the address.');
+        // Steadfast has no "collected", so its parcel still reads as booked.
+        expect($order->shipments()->sole()->status)->toBe(OrderCourierStatus::Assigned);
+
+        if ($byCourier) {
+            bookedCourierCancels($order);
+        }
+
+        bookedCancel($order, ['parcel_cancelled' => true])->assertSessionHasErrors();
+
+        // Its money goes back through the undelivered refund (D56), once the parcel is back.
+        expect($order->refresh()->cancelled_at)->toBeNull()
+            ->and(CancelPaidWholesaleOrder::cancellableByStaff($order))->toBeFalse()
+            ->and(Wallet::query()->where('business_account_id', $this->account->id)->sole()->total->toDecimal())->toBe('0.00')
+            ->and(RefundRequest::query()->count())->toBe(0);
+    })->with(['the courier cancels it' => true, 'staff say they did' => false]);
+
+    it('puts units back once for an order whose first cancellation was undone', function (string $then) {
+        websiteTestWallet($this->account, '0.00');
+        $order = bookedStorefrontOrder('cod');
+        bookedStep($order, 'confirm');
+        bookedCancel($order)->assertSessionHasNoErrors();
+        app(ReinstateCancelledOrder::class)->handle($order->refresh(), $this->staff, 'The customer wants it after all.');
+        // Taken again by a second hold.
+        foreach ($order->refresh()->items as $item) {
+            $again = StockReservation::query()->where('reference', 'like', $order->reference.'-L%-R%')->sole();
+            $again->status === StockReservationStatus::Active && app(StockReservations::class)->commit($again);
+        }
+        expect(bookedShelf()['banij'])->toBe([48, 0, 2, 0]);
+        $this->actingAs($this->staff)->post(route('admin.orders.courier-booking.store', $order->public_id))->assertSessionHasNoErrors();
+        bookedCourierCancels($order);
+        $return = CourierReturn::query()->sole();
+        $receive = fn () => app(ReceiveCourierReturn::class)->handle($this->staff, $return, [$return->items()->sole()->public_id => ['restock' => 2]]);
+        // Another order's units, never to be mistaken for these.
+        wholesaleOpsPayOnline(wholesaleOpsOrder($this->account, $this->stock, 4));
+
+        match ($then) {
+            'received first' => [$receive(), bookedCancel($order)->assertSessionHasNoErrors()],
+            'cancelled first' => bookedCancel($order)->assertSessionHasNoErrors(),
+            'cancelled, received later' => [bookedCancel($order, ['goods_with_courier' => true])->assertSessionHasNoErrors(), $receive()],
+        };
+
+        expect($order->refresh()->cancelled_at)->not->toBeNull()
+            ->and(bookedShelf()['banij'])->toBe([46, 0, 4, 0]);
+    })->with(['received first', 'cancelled first', 'cancelled, received later']);
+
+    it('leaves a Partner\'s own units that went with the parcel to its return', function () {
+        $order = bookedOrder('a storefront order of the Partner\'s own stock');
+        app(CommitPartnerStockAtDispatch::class)->handle($order->refresh());
+        bookedCourierCancels($order);
+        $return = CourierReturn::query()->sole();
+        expect(bookedShelf()['partner'])->toBe([3, 0, 2, 0]);
+
+        app(GiveBackOrderStock::class)->handle($order, $this->staff, BOOKED_REASON);
+
+        expect($return->refresh()->status)->toBe(CourierReturnStatus::WaitingForParcel);
+        app(ReceiveCourierReturn::class)->handle($this->staff, $return, [$return->items()->sole()->public_id => ['restock' => 2]]);
+        expect(bookedShelf()['partner'])->toBe([5, 0, 0, 0]);
+    });
+
+    it('believes staff about the goods of an unpaid order, too', function (bool $withCourier) {
+        $order = wholesaleOpsOrder($this->account, $this->stock, 2);
+        app(StockReservations::class)->commit($order->items()->with('stockReservation')->sole()->stockReservation);
+        // From before a wholesale order had to be paid to be booked (D34): written as it was then.
+        Shipment::create([
+            'order_id' => $order->id, 'courier_provider_id' => CourierProvider::query()->where('code', CourierProviderCode::Manual->value)->value('id'),
+            'warehouse_id' => $this->stock->warehouse_id, 'status' => OrderCourierStatus::Assigned, 'tracking_number' => 'OLD-1',
+            'currency_code' => 'BDT', 'delivery_charge' => Money::fromDecimal('80.00', Currency::BDT),
+        ]);
+        $order->moveDeliveryTo(OrderDeliveryStatus::CourierAssigned, new StatusChange(reason: 'Booked by the test.'), OrderStatusChangeSource::Staff);
+        $order->moveCourierTo(OrderCourierStatus::Assigned, new StatusChange(reason: 'Booked by the test.'), OrderStatusChangeSource::Staff);
+        $order->refresh();
+
+        bookedCancel($order, ['parcel_cancelled' => true, 'goods_with_courier' => $withCourier])->assertSessionHasNoErrors();
+
+        expect($order->refresh()->status)->toBe(OrderStatus::Cancelled)
+            ->and(CourierReturn::query()->sole()->status)->toBe($withCourier ? CourierReturnStatus::WaitingForParcel : CourierReturnStatus::Cancelled)
+            ->and(bookedShelf()['banij'])->toBe($withCourier ? [48, 0, 2, 0] : [50, 0, 0, 0]);
+    })->with(['still with the courier' => true, 'in the warehouse' => false]);
+});

@@ -25,6 +25,7 @@ use App\Domain\Order\Exceptions\OrderRefused;
 use App\Domain\Order\Exceptions\StoreOrderRefused;
 use App\Domain\Order\Exceptions\WebsiteOrderRefused;
 use App\Domain\Order\Models\Order;
+use App\Domain\Order\Queries\OrderRevisionEligibility;
 use App\Domain\Order\Queries\WebsiteOrderPayload;
 use App\Domain\Risk\Data\ClientSignals;
 use App\Domain\Website\Api\StorefrontError;
@@ -306,7 +307,10 @@ class OrderController extends StorefrontController
                 $request,
                 409,
                 'order_not_cancellable',
-                'This order can no longer be cancelled: it has been dispatched. It follows the return process instead.',
+                // Booked, and still in the warehouse: the shop's staff can stop it, the customer cannot (D77).
+                OrderRevisionEligibility::wasEverBooked($record) && ! OrderRevisionEligibility::everHandedOver($record)
+                    ? 'This order can no longer be cancelled here: its parcel is already booked with the courier. Please contact us.'
+                    : 'This order can no longer be cancelled: it has been dispatched. It follows the return process instead.',
             );
         }
 

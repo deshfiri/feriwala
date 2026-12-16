@@ -1127,7 +1127,7 @@ class OrderController extends Controller
                     return $refunds;
                 }
 
-                $this->cancel->handle($actor, $record, $validated['reason']);
+                $this->cancel->handle($actor, $record, $validated['reason'], $request->boolean('goods_with_courier'));
 
                 return null;
             });

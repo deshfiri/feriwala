@@ -210,6 +210,37 @@ describe('nothing is removed on trust', function () {
             ->and(serverCopiesLeft())->toBe([$file->path]);
     });
 
+    it('never calls a copy gone that the server would not let go of', function () {
+        $file = serverCopiesOld();
+        Storage::disk('r2_test')->put($file->path, Storage::disk('private')->get($file->path));
+        $file->forceFill(['disk' => 'r2'])->save();
+        $folder = Storage::disk('private')->path(dirname($file->path));
+        chmod($folder, 0555);
+
+        try {
+            $tally = app(ClearServerCopies::class)->handle();
+        } finally {
+            chmod($folder, 0755);
+        }
+
+        expect($tally)->toMatchArray(['removed' => 0, 'left_for_later' => 1])
+            ->and(serverCopiesLeft())->toBe([$file->path]);
+    });
+
+    it('never lets one file that cannot be moved keep the others here', function () {
+        $stuck = serverCopiesOld();
+        $fine = serverCopiesOld();
+        $r2 = Storage::disk('r2_test');
+        $this->mock(R2Manager::class, fn ($mock) => $mock->shouldReceive('disk')->andReturn(Mockery::mock($r2, fn ($disk) => $disk
+            ->shouldReceive('put')->withArgs(fn (string $path) => $path === $stuck->path)->andThrow(new RuntimeException('R2 would not take it')))->makePartial()));
+
+        serverCopiesHourly();
+
+        expect($stuck->refresh()->disk)->toBe('private')
+            ->and($fine->refresh()->disk)->toBe('r2')
+            ->and(serverCopiesLeft())->toBe([$stuck->path]);
+    });
+
     it('never touches a machine that keeps its own files, or the files Banij came with', function () {
         $file = serverCopiesOld();
         Storage::disk('public')->put('.gitignore', '*');

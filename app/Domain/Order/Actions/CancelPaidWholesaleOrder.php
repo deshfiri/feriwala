@@ -104,7 +104,7 @@ class CancelPaidWholesaleOrder
             && self::notStarted($order)
             && $order->payment?->status->isSettled() === true
             // First the parcel, then the order, and only staff cancel a parcel (2026-12-17).
-            && ! OrderRevisionEligibility::hasLiveCourierBooking($order);
+            && ! OrderRevisionEligibility::wasEverBooked($order);
     }
 
     /**
@@ -134,7 +134,7 @@ class CancelPaidWholesaleOrder
     {
         return $order->source === OrderSource::ErpWholesale
             && $order->canTransitionTo(OrderStatus::RefundPending)
-            && ! OrderStage::everLeft($order)
+            && ! OrderRevisionEligibility::everHandedOver($order)
             && $order->payment !== null
             && self::wasPaid($order->payment);
     }
@@ -337,14 +337,14 @@ class CancelPaidWholesaleOrder
             }
 
             // Booked while still Confirmed: the courier comes for it all the same.
-            if (OrderRevisionEligibility::hasLiveCourierBooking($order)) {
+            if (OrderRevisionEligibility::wasEverBooked($order)) {
                 throw new OrderRefused(__('orders.wholesale_cancel.courier_booked_business'), 'order');
             }
 
             return;
         }
 
-        if (! $order->canTransitionTo(OrderStatus::RefundPending) || OrderStage::everLeft($order)) {
+        if (! $order->canTransitionTo(OrderStatus::RefundPending) || OrderRevisionEligibility::everHandedOver($order)) {
             throw new OrderRefused(__('orders.wholesale_cancel.already_left'), 'order');
         }
 

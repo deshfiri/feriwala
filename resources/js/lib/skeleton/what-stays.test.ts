@@ -32,13 +32,20 @@ describe('what is the same on the next screen', () => {
             keepsSomething(
                 traceWith('nav class="x" data-stays="settings-menu"'),
                 page,
+                '/settings/appearance',
             ),
         ).toBe(true);
         // Another menu altogether, or none.
         expect(
-            keepsSomething(traceWith('nav data-stays="website-menu"'), page),
+            keepsSomething(
+                traceWith('nav data-stays="website-menu"'),
+                page,
+                '/websites/1',
+            ),
         ).toBe(false);
-        expect(keepsSomething(traceWith('nav class="x"'), page)).toBe(false);
+        expect(
+            keepsSomething(traceWith('nav class="x"'), page, '/settings'),
+        ).toBe(false);
     });
 
     it('is the real thing in the skeleton, and the rest is still bars', () => {
@@ -71,5 +78,26 @@ describe('what is the same on the next screen', () => {
 
         expect(skeleton.querySelectorAll('[id]')).toHaveLength(0);
         expect(document.querySelectorAll('#menu')).toHaveLength(1);
+    });
+
+    it('goes when the next screen is about something else of the same kind', () => {
+        page.innerHTML =
+            '<p data-stays="website-heading" data-stays-for="SHOP-A">Shop A</p>';
+        skeleton.innerHTML =
+            '<p data-stays="website-heading" class="bars"></p>';
+        const trace = traceWith(
+            'p data-stays="website-heading" data-stays-for=""',
+        );
+
+        // Another website's page: Shop A's name is not shown over it.
+        putBackWhatStays(skeleton, page, '/websites/SHOP-B/marketing');
+        expect(skeleton.textContent).toBe('');
+        expect(keepsSomething(trace, page, '/websites/SHOP-B')).toBe(false);
+
+        putBackWhatStays(skeleton, page, '/websites/SHOP-A/marketing');
+        expect(skeleton.textContent).toBe('Shop A');
+        expect(keepsSomething(trace, page, '/websites/SHOP-A/marketing')).toBe(
+            true,
+        );
     });
 });
