@@ -13,6 +13,7 @@ use App\Domain\Order\Enums\OrderStatus;
 use App\Domain\Order\Enums\OrderStatusChangeSource;
 use App\Domain\Order\Exceptions\OrderRefused;
 use App\Domain\Order\Models\Order;
+use App\Models\User;
 use App\Support\StatusHistory\StatusChange;
 use Illuminate\Database\DatabaseManager;
 
@@ -27,6 +28,7 @@ use Illuminate\Database\DatabaseManager;
  * the way a purchase stored by choice ends ({@see StoreWholesalePurchase}):
  * Banij's own stock records the units as sold to the Partner, and the order is
  * Stored -- complete, with nothing to ship, and out of every fulfilment list.
+ * Staff do it from the order page, also for one on hold (2026-12-16).
  *
  * Only for an order nothing has left: paid, not cancelled, never booked with a
  * courier or shipped, nothing fulfilled, and every line's units in the
@@ -47,9 +49,9 @@ class KeepLegacyPurchaseStored
      *
      * @throws OrderRefused when the order is not a never-shipped purchase from before the choice
      */
-    public function handle(Order $order, string $reason): bool
+    public function handle(Order $order, string $reason, ?User $actor = null): bool
     {
-        return $this->database->transaction(function () use ($order, $reason): bool {
+        return $this->database->transaction(function () use ($order, $reason, $actor): bool {
             /** @var Order $locked */
             $locked = Order::query()->lockForUpdate()->findOrFail($order->id);
 
@@ -59,16 +61,20 @@ class KeepLegacyPurchaseStored
 
             $this->refuseUnlessEligible($locked);
 
+            // A hold ends with it: there is nothing left to let go on.
+            $locked->forceFill(['held_at' => null, 'hold_reason' => null, 'hold_resume' => null]);
+
             $this->store->markStored(
                 $locked,
-                new StatusChange(reason: $reason, publicNote: 'orders.notes.stored'),
-                OrderStatusChangeSource::System,
+                new StatusChange(actorId: $actor?->id, reason: $reason, publicNote: 'orders.notes.stored'),
+                $actor === null ? OrderStatusChangeSource::System : OrderStatusChangeSource::Staff,
             );
 
             $this->audit->handle(new AuditEntry(
                 action: 'orders.legacy_purchase_kept_stored',
-                actorType: 'system',
-                actorLabel: 'partner-stock:keep-as-stored',
+                actorId: $actor?->id,
+                actorType: $actor === null ? 'system' : 'user',
+                actorLabel: $actor === null ? 'partner-stock:keep-as-stored' : null,
                 auditableType: Order::class,
                 auditableId: $locked->id,
                 before: ['status' => OrderStatus::Paid->value, 'fulfillment_status' => $locked->fulfillment_status->value],
@@ -81,6 +87,18 @@ class KeepLegacyPurchaseStored
 
             return true;
         });
+    }
+
+    /** Whether it can be kept, for the order page. */
+    public function may(Order $order): bool
+    {
+        try {
+            $this->refuseUnlessEligible($order);
+        } catch (OrderRefused) {
+            return false;
+        }
+
+        return true;
     }
 
     /**
