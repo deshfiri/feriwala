@@ -32,6 +32,7 @@ import type {
 } from '@/types/admin-dashboard';
 import partnerChartsShape from '@/skeletons/partner-charts.json';
 import partnerKpisShape from '@/skeletons/partner-kpis.json';
+import partnerKpisComparedShape from '@/skeletons/partner-kpis-compared.json';
 import partnerListsShape from '@/skeletons/partner-lists.json';
 
 export type PartnerKpis = {
@@ -105,8 +106,14 @@ export default function PartnerOverview({
                 />
 
                 <LateSection
-                    name={withComparison('partner-kpis', filters)}
-                    shape={partnerKpisShape as Shape}
+                    {...withComparison(
+                        'partner-kpis',
+                        {
+                            plain: partnerKpisShape,
+                            compared: partnerKpisComparedShape,
+                        },
+                        filters,
+                    )}
                     data="kpis"
                 >
                     <Headline kpis={kpis} walletUsable={walletUsable} />

@@ -68,6 +68,7 @@ import type {
 import adminAreasShape from '@/skeletons/admin-areas.json';
 import adminChartsShape from '@/skeletons/admin-charts.json';
 import adminKpisShape from '@/skeletons/admin-kpis.json';
+import adminKpisComparedShape from '@/skeletons/admin-kpis-compared.json';
 import adminListsShape from '@/skeletons/admin-lists.json';
 
 type Props = {
@@ -269,8 +270,14 @@ export default function AdminDashboard({
                     />
 
                     <LateSection
-                        name={withComparison('admin-kpis', filters)}
-                        shape={adminKpisShape as Shape}
+                        {...withComparison(
+                            'admin-kpis',
+                            {
+                                plain: adminKpisShape,
+                                compared: adminKpisComparedShape,
+                            },
+                            filters,
+                        )}
                         data="kpis"
                     >
                         <Kpis kpis={kpis} />

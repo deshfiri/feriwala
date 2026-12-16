@@ -59,18 +59,22 @@ const SIZES = { table: [1440, 900], cards: [390, 844] };
 const DRAWN_TWICE = new Set(['admin-charts', 'partner-charts']);
 
 /**
- * What opens the windows and side panels that fetch something of their own, so
- * that they are traced too: a kind of screen, and what to press on it in turn --
- * the words on a button, or a selector. Tried on the first few screens of that
- * kind, for not every order has a line to allocate.
+ * What opens the windows and side panels that fetch something of their own, or
+ * shows a section in its second look, so that they are traced too: a kind of
+ * screen, and what to press on it in turn -- the words on a button, or a
+ * selector. Tried on the first few screens of that kind, for not every order has
+ * a line to allocate. A page shown in another look is put back last, as it is
+ * the last look that ships.
  */
 const OPENED = {
     partner: [
+        ['/dashboard', ['30 days', 'All time']],
         ['/orders', ['[aria-label^="Quick view of"]']],
         ['/orders/storefront/:order', ['[data-test=customer-history]']],
         ['/my-products', ['History']],
     ],
     admin: [
+        ['/admin/dashboard', ['30 days', 'All time']],
         ['/admin/orders', ['[aria-label^="Quick view of"]']],
         ['/admin/orders/:order', ['[data-test=customer-history]']],
         ['/admin/orders/:order', ['Assign source']],
@@ -459,8 +463,7 @@ for (const [panel, { owns }] of Object.entries(PANELS)) {
         if (key.startsWith('section:')) {
             const name = key.slice('section:'.length);
 
-            // Only what is imported somewhere: some sections have a second look
-            // that is learned in use.
+            // Only what is imported somewhere.
             if (!existsSync(`${OUT}${name}.json`)) {
                 continue;
             }
