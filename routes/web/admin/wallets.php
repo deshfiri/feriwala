@@ -5,6 +5,7 @@ use App\Http\Controllers\Admin\DepositRuleController;
 use App\Http\Controllers\Admin\PartnerPayableController;
 use App\Http\Controllers\Admin\PaymentManualSettlementController;
 use App\Http\Controllers\Admin\PaymentRefundController;
+use App\Http\Controllers\Admin\RefundController;
 use App\Http\Controllers\Admin\SupplierWalletAdjustmentController;
 use App\Http\Controllers\Admin\WalletAdjustmentController;
 use App\Http\Controllers\Admin\WalletController as AdminWalletController;
@@ -110,6 +111,15 @@ Route::post('payments/{payment}/manual-settlement', [PaymentManualSettlementCont
  * Behind the reversal permission rather than the payment one, because
  * looking at a payment and undoing it are different jobs.
  */
+Route::get('refunds', [RefundController::class, 'index'])->name('refunds.index');
+Route::get('refunds/{refund}', [RefundController::class, 'show'])->name('refunds.show');
+Route::post('refunds/{refund}/decision', [RefundController::class, 'decide'])->name('refunds.decide');
+
+// Given back outside Banij, and recorded (D75): the same guard as sending it.
+Route::post('refunds/{refund}/record', [RefundController::class, 'record'])
+    ->middleware(RequirePassword::class)
+    ->name('refunds.record');
+
 Route::post('refunds/{refund}/process', [PaymentRefundController::class, 'store'])
     ->middleware(RequirePassword::class)
     ->name('refunds.process');

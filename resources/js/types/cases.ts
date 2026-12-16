@@ -1,3 +1,4 @@
+import type { WaitingRefund } from '@/components/refunds/types';
 import type { StatusTone } from '@/lib/status';
 import type { Money } from '@/lib/money';
 import type { OrderPaymentPanel } from '@/components/store-order-form/order-payment-card';
@@ -286,6 +287,8 @@ export type AdminCaseProps = {
         max_per_case: number;
         mime_types: string[];
     };
+    /** The order's refunds that wait to be decided or given back (D75). */
+    waiting_refunds?: WaitingRefund[];
     warnings: { key: string; text: string }[];
 };
 

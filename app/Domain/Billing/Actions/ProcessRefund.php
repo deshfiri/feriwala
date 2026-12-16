@@ -24,6 +24,7 @@ use App\Integrations\Payment\Data\RefundResult;
 use App\Integrations\Payment\Exceptions\GatewayUnavailable;
 use App\Integrations\Payment\PaymentGatewayManager;
 use App\Models\User;
+use App\Support\Money\Money;
 use Illuminate\Database\DatabaseManager;
 use Illuminate\Log\LogManager;
 
@@ -96,19 +97,104 @@ class ProcessRefund
             twoFactorEnabled: $twoFactorEnabled,
         ));
 
-        $prepared = $this->claim($request);
+        $prepared = $this->claim($request, $actor);
 
         return $this->submit($prepared);
     }
 
     /**
+     * Record an approved refund that was given back outside Banij (D75): in the
+     * gateway's own panel, by a transfer, however the person says. For a payment
+     * whose gateway cannot be told to refund, or one whose refund it turned down.
+     *
+     * The same checks as sending it, and the same consequences once recorded. What
+     * Banij can truthfully know is who says so and how, so that is what is kept.
+     *
+     * @throws RefundRefused when it must not be recorded
+     */
+    public function recordByHand(
+        RefundRequest $request,
+        User $actor,
+        string $how,
+        ?string $reference,
+        bool $passwordConfirmed,
+        bool $twoFactorEnabled,
+    ): RefundRequest {
+        $how = trim($how);
+
+        $this->guard->authorize($actor, new SensitiveActionRequest(
+            module: PermissionModule::Payment,
+            action: PermissionAction::ReverseTransaction,
+            reason: $how,
+            passwordConfirmed: $passwordConfirmed,
+            twoFactorEnabled: $twoFactorEnabled,
+        ));
+
+        $reference = trim((string) $reference);
+
+        if ($reference !== '' && RefundRequest::query()->where('gateway_refund_reference', $reference)->whereKeyNot($request->id)->exists()) {
+            throw RefundRefused::referenceUsed();
+        }
+
+        $prepared = $this->claim($request, $actor, $how);
+
+        /** @var Payment $payment */
+        $payment = $prepared->payment()->firstOrFail();
+
+        $processed = $this->apply($payment, $prepared, RefundResult::succeeded(
+            gatewayRefundReference: $reference !== '' ? $reference : 'by-hand-'.$prepared->public_id,
+            amount: $prepared->amount,
+            raw: ['recorded_by_hand' => true],
+        ));
+
+        $this->audit->handle(new AuditEntry(
+            action: 'billing.refund_recorded_by_hand',
+            actorId: $actor->id,
+            auditableType: RefundRequest::class,
+            auditableId: $processed->id,
+            after: [
+                'payment' => $payment->reference,
+                'amount' => $processed->amount->jsonSerialize(),
+                'gateway' => $processed->gateway,
+                'reference' => $reference === '' ? null : $reference,
+            ],
+            reason: $how,
+            accountId: $processed->business_account_id,
+            module: 'billing',
+            isSensitive: true,
+        ));
+
+        return $processed;
+    }
+
+    /**
+     * Whether the way the payment was made can give this much back by itself: the
+     * wallet always, a gateway when it takes refund instructions.
+     */
+    public function canSend(Payment $payment, Money $amount): bool
+    {
+        $gateway = (string) $payment->gateway;
+
+        return WalletPaymentMethod::is($gateway)
+            || ($gateway !== '' && $this->gateways->isImplemented($gateway)
+                && $this->gateways->driver($gateway)->supports($this->capabilityFor($payment, $amount)));
+    }
+
+    protected function capabilityFor(Payment $payment, Money $amount): GatewayCapability
+    {
+        return $amount->equals($payment->amount) ? GatewayCapability::RefundFull : GatewayCapability::RefundPartial;
+    }
+
+    /**
      * Lock the request, check everything, and write the idempotency key.
+     *
+     * @param  string|null  $how  how it was given back, when it is recorded rather than sent
      *
      * @throws RefundRefused
      */
-    protected function claim(RefundRequest $request): RefundRequest
+    protected function claim(RefundRequest $request, User $actor, ?string $how = null): RefundRequest
     {
-        return $this->database->transaction(function () use ($request) {
+        return $this->database->transaction(function () use ($request, $actor, $how) {
             /** @var RefundRequest $locked */
             $locked = RefundRequest::query()->lockForUpdate()->findOrFail($request->id);
 
@@ -141,15 +227,25 @@ class ProcessRefund
                 throw RefundRefused::noGateway();
             }
 
+            // With the gateway already, and not answered: another way would pay twice.
+            if ($how !== null && $locked->isInFlight()) {
+                throw RefundRefused::stillWithGateway();
+            }
+
+            // By hand only where it cannot be sent, or was sent and turned down.
+            if ($how !== null && $locked->status !== RefundStatus::Failed && $this->canSend($payment, $locked->amount)) {
+                throw RefundRefused::sendItInstead();
+            }
+
             // A payment taken from the wallet goes back to the wallet: nothing to
             // ask of a provider, so no driver and no gateway capability.
             $viaWallet = WalletPaymentMethod::is($gateway);
 
-            if (! $viaWallet && ! $this->gateways->isImplemented($gateway)) {
+            if ($how === null && ! $viaWallet && ! $this->gateways->isImplemented($gateway)) {
                 throw RefundRefused::gatewayRemoved($gateway);
             }
 
-            $driver = $viaWallet ? null : $this->gateways->driver($gateway);
+            $driver = $how !== null || $viaWallet ? null : $this->gateways->driver($gateway);
 
             /*
              * What is left, read inside the lock. Approved refunds count, so
@@ -165,9 +261,7 @@ class ProcessRefund
                 throw RefundRefused::exceedsRemaining($locked->amount, $remaining);
             }
 
-            $capability = $locked->amount->equals($payment->amount)
-                ? GatewayCapability::RefundFull
-                : GatewayCapability::RefundPartial;
+            $capability = $this->capabilityFor($payment, $locked->amount);
 
             if ($driver !== null && ! $driver->supports($capability)) {
                 throw RefundRefused::unsupported($gateway, $capability);
@@ -194,6 +288,8 @@ class ProcessRefund
                  */
                 'idempotency_key' => $locked->idempotency_key ?? 'refund:'.$locked->public_id,
                 'submitted_at' => now(),
+                'sent_by' => $actor->id,
+                'hand_note' => $how,
             ])->save();
 
             return $locked;

@@ -11,11 +11,13 @@ use App\Domain\Billing\Enums\RefundStatus;
 use App\Domain\Billing\Models\Payment;
 use App\Domain\Billing\Models\RefundRequest;
 use App\Domain\Billing\Queries\RefundableAmount;
+use App\Domain\Notification\Enums\StaffQueue;
 use App\Domain\Order\Enums\OrderSource;
 use App\Domain\Order\Models\Order;
 use App\Domain\Order\Queries\WholesaleOrderPayments;
 use App\Models\User;
 use App\Support\Money\Money;
+use Illuminate\Support\Facades\DB;
 
 /**
  * Open the refund a partial delivery of an online-paid order owes its
@@ -104,6 +106,8 @@ class RequestPartialDeliveryRefund
             ],
             module: 'order',
         ));
+
+        DB::afterCommit(fn () => StaffQueue::RefundRequest->announce($refund));
 
         return $refund;
     }
