@@ -3176,3 +3176,18 @@ Files were kept on R2 already (D66), but each one travelled through the server t
 **The bucket has to allow it.** R2 takes a file from a web page only when the bucket's CORS policy names that site. `storage:direct-uploads` finds out by sending a small picture of its own the whole way, and by trying what R2 must refuse (another type, another length, a file changed after it was read). It judges the bucket's answer as a browser does. It runs after every deploy, whenever Storage settings are saved, every hour until it succeeds and daily after that. It adds the rule before the rules the bucket has, where Banij's R2 key may. Where it may not, **Settings → Storage** shows the rule to paste into Cloudflare. Until the bucket allows it, or when a network blocks it, files reach R2 through the server as before, and are not kept there.
 
 **Also put right:** staff reviewing a vendor's batch now see its pictures. They were given an address only the vendor could open.
+
+## D74 — A partial delivery earns nothing until what was kept is recorded (2026-12-16) — **amends D50, D65 and D67**
+
+**Project Owner:** "check the partial delivery profit issue and fix it". A courier can report that part of a parcel was kept, but never how much. Such an order was then treated as delivered in full, and its Partner was paid the profit on every item 24 hours later. Staff could not put it right: a delivery is updated only while it is shipped, and the courier's word had already ended that.
+
+- **No count, no profit.** While nobody has recorded how many units the customer kept, the profit waits for staff and no figure is shown to the Partner as earned. So does the Partner's share of an exchange whose replacement was partly kept (D35). This holds whoever said it was partly delivered: a courier, or staff who moved the status by hand.
+- **Staff record it afterwards.** The order page asks for it in a notice, with one button. It is the only thing that may be recorded on such an order, and only once. The customer may have kept:
+    - **some items:** as D65 and D67 say;
+    - **nothing:** no sale and no profit. On cash on delivery staff enter what was paid for the delivery, and whoever they choose bears the rest (D55). Paid online, the goods are refunded and the delivery charge stays paid;
+    - **everything**, in full or for less money with a reason: nothing comes back, so there is no return charge.
+- **The order stays partly delivered**, whatever the count. The 24 hours still run from the delivery, so a profit recorded later than that is paid at once.
+- **The parcel may come back first.** Units already received back cannot be counted as kept, and the return charge is then due at once.
+- **Paid before anybody counted.** Nothing is taken back by itself. When staff record what was kept, what the Partner was paid beyond it is taken back as for a return: from the wallet, or owed until it can be. The notice says so first. `orders:partial-deliveries` lists these orders and what was paid on them, and writes nothing.
+- **In bulk** such an order is refused, with the reason: what was kept is counted item by item.
+- D65's "recorded without kept quantities" keeps its meaning for the delivery and return charges only. The order page no longer saves a partial delivery without them.
