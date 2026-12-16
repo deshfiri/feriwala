@@ -88,8 +88,8 @@ beforeEach(function () {
         'maximum_selling_price' => Money::fromDecimal('2000.00', Currency::BDT),
         'suggested_selling_price' => Money::fromDecimal('1300.00', Currency::BDT),
     ]);
-    $warehouse = Warehouse::create(['code' => 'DHK', 'name' => 'Dhaka', 'is_default' => true]);
-    StockItem::create(['warehouse_id' => $warehouse->id, 'product_id' => $this->product->id, 'available' => 50]);
+    $this->warehouse = Warehouse::create(['code' => 'DHK', 'name' => 'Dhaka', 'is_default' => true]);
+    $this->shelf = StockItem::create(['warehouse_id' => $this->warehouse->id, 'product_id' => $this->product->id, 'available' => 50]);
 
     $this->orders = testPlatformStaff(PlatformRole::OrderManager);
     $this->manager = testPlatformStaff(PlatformRole::PaymentManager);
@@ -160,7 +160,7 @@ function refundScreenOrder(string $gateway = 'eps', bool $dispatched = true): Or
         Shipment::create([
             'order_id' => $order->id,
             'courier_provider_id' => CourierProvider::query()->where('code', CourierProviderCode::Manual->value)->firstOrFail()->id,
-            'warehouse_id' => Warehouse::query()->sole()->id,
+            'warehouse_id' => test()->warehouse->id,
             'status' => OrderCourierStatus::Assigned,
             'tracking_number' => 'RF-'.Str::upper(Str::random(8)),
             'currency_code' => 'BDT',
@@ -433,7 +433,7 @@ describe('from asked for to given back', function () {
 
         expect($return->refresh()->status->value)->toBe('received')
             ->and($order->refresh()->delivery_status)->toBe(OrderDeliveryStatus::Refunded)
-            ->and(StockItem::query()->sole()->available)->toBe(50)
+            ->and($this->shelf->refresh()->available)->toBe(50)
             ->and(OrderDeliveryCharge::query()->where('order_id', $order->id)->where('kind', 'return_charge')->count())->toBe(1);
     });
 
