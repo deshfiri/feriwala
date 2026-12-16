@@ -212,7 +212,7 @@ class CancelPaidWholesaleOrder
             }
 
             $this->assertStepAllows($locked, $byStaff);
-            $this->letWaitingChangeGo($locked);
+            $waiting = $this->letWaitingChangeGo($locked);
 
             /** @var Payment|null $found */
             $found = $locked->payment()->lockForUpdate()->first();
@@ -254,6 +254,10 @@ class CancelPaidWholesaleOrder
                 new StatusChange(actorId: $actor?->id, reason: $reason, publicNote: $byStaff ? 'orders.wholesale_cancel.note_cancelled_by_staff' : 'orders.wholesale_cancel.note_cancelled'),
                 $source,
             );
+
+            foreach ($waiting as $change) {
+                $this->changes->releaseClaim($change);
+            }
 
             $refunds = $this->refund->handle(
                 $locked,
@@ -379,16 +383,23 @@ class CancelPaidWholesaleOrder
     /**
      * A change waiting to be paid for goes with the order, what its wallet set
      * aside given back — unless the gateway is confirming its payment, whose
-     * answer comes first (D71).
+     * answer comes first (D71). The wallet's part is given back by the caller,
+     * after the stock: the wallet is locked last.
+     *
+     * @return list<WholesaleChangeRequest>
      *
      * @throws OrderRefused
      */
-    protected function letWaitingChangeGo(Order $order): void
+    protected function letWaitingChangeGo(Order $order): array
     {
+        $gone = [];
+
         try {
             foreach (WholesaleChangeRequest::query()->open()->where('order_id', $order->id)->lockForUpdate()->get() as $change) {
-                $this->changes->replace($change, 'The order was cancelled.');
+                $gone[] = $this->changes->replace($change, 'The order was cancelled.', release: false);
             }
+
+            return $gone;
         } catch (OrderRevisionRefused $refused) {
             throw new OrderRefused($refused->getMessage(), 'order');
         }

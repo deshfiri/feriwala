@@ -65,6 +65,8 @@ export default function PartnerEditOrderDialog({
 
     return (
         <OrderEditorDialog
+            // A saved change is a new version of the order: the editor starts again from it.
+            key={editor.number}
             reference={reference}
             details={editor}
             amend={amend}

@@ -28,6 +28,7 @@ use App\Integrations\Payment\PaymentGatewayManager;
 use App\Models\User;
 use App\Support\Concurrency\DistributedLock;
 use App\Support\Concurrency\Exceptions\LockTimeout;
+use App\Support\Money\DecimalAmount;
 use App\Support\Money\Money;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\DatabaseManager;
@@ -127,7 +128,7 @@ class OpenWholesaleChange
             ->get();
         $same = $earlier->last();
 
-        if ($same !== null && in_array($same->status->value, WholesaleChangeStatus::open(), true) && $same->asksFor($request)) {
+        if ($same !== null && in_array($same->status->value, WholesaleChangeStatus::open(), true) && $same->asksFor($request) && $this->payableWith($same, $method, $gateway)) {
             return $same;
         }
 
@@ -137,6 +138,10 @@ class OpenWholesaleChange
 
         // Refused here for the same reasons saving it would be.
         $funding = $this->amend->fundingForAccount($actor, $order, $request);
+
+        if ($request->expectedTotal !== null && ! DecimalAmount::parse($request->expectedTotal, $funding->quote->total->currency)->equals($funding->quote->total)) {
+            throw OrderRevisionRefused::because('change_repriced', 'lines');
+        }
 
         if (! $funding->due->isPositive()) {
             throw OrderRevisionRefused::because('change_needs_no_payment', 'wallet');
@@ -190,7 +195,9 @@ class OpenWholesaleChange
             if ($method->usesGateway()) {
                 $payment = $this->payments->handle(
                     account: $order->businessAccount,
-                    quote: WholesaleChangePaymentQuote::between($funding->quote, $online),
+                    quote: $fromWallet->isPositive()
+                        ? WholesaleChangePaymentQuote::shared($funding->quote, $online, $fromWallet)['online']
+                        : WholesaleChangePaymentQuote::between($funding->quote, $online),
                     purpose: PaymentPurpose::WholesaleAdjustment,
                     idempotencyKey: 'wholesale-change-payment:'.$change->public_id,
                     payable: $order,
@@ -206,6 +213,14 @@ class OpenWholesaleChange
 
             return $change->load('payment');
         });
+    }
+
+    /** Whether the payment made for it is the one asked for now, and can still be paid. */
+    protected function payableWith(WholesaleChangeRequest $change, WholesaleChangeMethod $method, ?string $gateway): bool
+    {
+        return ! $method->usesGateway() || ($change->payment !== null
+            && $change->payment->gateway === $gateway
+            && in_array($change->payment->status, [PaymentStatus::Draft, PaymentStatus::Initiated], true));
     }
 
     /**

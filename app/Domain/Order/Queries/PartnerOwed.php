@@ -80,6 +80,15 @@ class PartnerOwed
     }
 
     /**
+     * How much to add for something else the wallet should then pay, such as a
+     * change to an order: whatever is owed is taken from the money first.
+     */
+    public function topUpWith(BusinessAccount $account, Wallet $wallet, Money $more): Money
+    {
+        return $this->topUpFor($wallet, $this->total($account->id, Currency::from($wallet->currency_code))->plus($more));
+    }
+
+    /**
      * How much to add so the wallet can pay all of it: what it cannot cover, what
      * its own deposit is short of first, and never less than a top-up may be.
      */

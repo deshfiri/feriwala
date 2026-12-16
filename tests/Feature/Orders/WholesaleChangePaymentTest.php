@@ -2,14 +2,17 @@
 
 use App\Domain\Access\Enums\PlatformRole;
 use App\Domain\Billing\Actions\SettlePayment;
+use App\Domain\Billing\Enums\AllocationType;
 use App\Domain\Billing\Enums\PaymentPurpose;
 use App\Domain\Billing\Enums\PaymentStatus;
+use App\Domain\Billing\Models\Invoice;
 use App\Domain\Billing\Models\Payment;
 use App\Domain\Billing\Models\RefundRequest;
 use App\Domain\Order\Actions\AmendWholesaleOrder;
 use App\Domain\Order\Actions\CancelPaidWholesaleOrder;
 use App\Domain\Order\Actions\CloseWholesaleChange;
 use App\Domain\Order\Actions\FinishWholesaleChange;
+use App\Domain\Order\Actions\PartnerPayables;
 use App\Domain\Order\Data\OrderAmendment;
 use App\Domain\Order\Data\OrderDetailsRevision;
 use App\Domain\Order\Enums\RevisionPaymentConsequence;
@@ -21,6 +24,8 @@ use App\Domain\Order\Models\WholesaleChangeRequest;
 use App\Domain\Package\Enums\PackageFeature;
 use App\Domain\Settings\Enums\SettingType;
 use App\Domain\Settings\SettingsRepository;
+use App\Domain\Tax\Models\TaxRate;
+use App\Domain\Tax\Models\TaxRule;
 use App\Domain\Wallet\Actions\VerifyLedgerIntegrity;
 use App\Domain\Wallet\Data\PostingContext;
 use App\Domain\Wallet\Enums\LedgerTransactionType;
@@ -89,6 +94,10 @@ function wholesalePayAsk(string $method, array $with = [], int $quantity = 15): 
     $line = test()->order->refresh()->items()->firstOrFail();
 
     return test()->post(route('wholesale.orders.changes.store', test()->order->public_id), [
+        'expected_total' => app(AmendWholesaleOrder::class)->previewForAccount(test()->account->owner, test()->order, new OrderAmendment(
+            details: new OrderDetailsRevision([], [], [], null, false, WHOLESALE_PAY_REASON, null, test()->order->revision_number, 'look'),
+            lines: [['id' => $line->public_id, 'sku' => null, 'quantity' => $quantity, 'unit_price' => null]], discount: null, delivery: null,
+        ))['totals']['total']['amount'] ?? '1.00',
         'method' => $method, 'gateway' => $method === 'top_up' ? null : 'sslcommerz',
         'base_revision' => test()->order->revision_number, 'idempotency_key' => 'ask-'.str_replace('_', '-', $method).'-'.$quantity, 'reason' => WHOLESALE_PAY_REASON,
         'lines' => [['id' => $line->public_id, 'sku' => null, 'quantity' => $quantity, 'unit_price' => null]],
@@ -468,5 +477,76 @@ describe('around it', function () {
             ->where('changes.0.lines.0.quantity_after', 9)
             ->where('changes.0.money.0.kind', 'wallet_credit'));
         expect(json_encode($page->viewData('page')))->not->toContain('STAFF-ONLY');
+    });
+});
+
+describe('what a wider review found', function () {
+    it('invoices what was paid online once the change is made, and not before', function () {
+        wholesalePayAsk('online');
+        $payment = wholesalePayChange()->payment;
+        expect(Invoice::query()->where('payment_id', $payment->id)->exists())->toBeFalse();
+
+        wholesalePayConfirm();
+        expect(Invoice::query()->where('payment_id', $payment->id)->sole()->total->toDecimal())->toBe('2500.00');
+    });
+
+    it('records one change once, its tax too, when it is paid in two parts', function () {
+        TaxRate::factory()->percent(15.0)->create();
+        TaxRule::factory()->create();
+        wholesalePayAsk('wallet_online')->assertSessionHasNoErrors();
+        $online = wholesalePayChange()->payment;
+        wholesalePayConfirm();
+
+        $payments = Payment::query()->where('purpose', PaymentPurpose::WholesaleAdjustment->value)->with('allocations')->orderBy('id')->get();
+        $sum = fn (AllocationType $type) => $payments->flatMap->allocations->where('type', $type)->reduce(fn (string $carry, $line) => bcadd($carry, $line->amount->toDecimal(), 2), '0.00');
+        $tax = bcsub($this->order->refresh()->total->toDecimal(), '7600.00', 2);
+
+        expect($payments)->toHaveCount(2)
+            ->and($payments[0]->id)->toBe($online->id)
+            ->and($tax)->not->toBe('0.00')
+            ->and($sum(AllocationType::WholesaleGoods))->toBe('2500.00')
+            ->and($sum(AllocationType::Tax))->toBe($tax)
+            ->and($sum(AllocationType::Discount))->toBe('0.00')
+            ->and(bcadd($payments[0]->amount->toDecimal(), $payments[1]->amount->toDecimal(), 2))->toBe(bcadd('2500.00', $tax, 2))
+            ->and(Invoice::query()->whereIn('payment_id', $payments->pluck('id'))->count())->toBe(2);
+    });
+
+    it('lets the change go when the card is declined, and frees the wallet at once', function () {
+        wholesalePayAsk('wallet_online')->assertSessionHasNoErrors();
+        expect(wholesalePayWallet()->usableBalance()->toDecimal())->toBe('0.00');
+
+        $this->gateway['status'] = 'FAILED';
+        app(SettlePayment::class)->handle(wholesalePayChange()->payment, 'VAL-declined');
+
+        expect(wholesalePayChange()->status)->toBe(WholesaleChangeStatus::Cancelled)
+            ->and(wholesalePayWallet()->usableBalance()->toDecimal())->toBe('1000.00')
+            ->and($this->order->refresh()->revision_number)->toBe(0);
+    });
+
+    it('counts what a waiting change set aside for the change that takes its place', function () {
+        wholesalePayAsk('wallet_online')->assertSessionHasNoErrors();
+        $line = $this->order->refresh()->items()->firstOrFail();
+        $two = ['base_revision' => 0, 'idempotency_key' => 'smaller-instead', 'reason' => WHOLESALE_PAY_REASON, 'lines' => [['id' => $line->public_id, 'sku' => null, 'quantity' => 12, 'unit_price' => null]]];
+
+        // Two units cost ৳1,000: exactly what the first one holds.
+        $this->postJson(route('wholesale.orders.lines.preview', $this->order->public_id), $two)->assertJsonPath('data.settlement.wallet_available.amount', '1000.00')->assertJsonPath('data.settlement.shortfall', null);
+        expect(wholesalePayChange()->status)->toBe(WholesaleChangeStatus::AwaitingPayment);
+
+        $this->post(route('wholesale.orders.lines', $this->order->public_id), [...$two, 'expected_total' => '6100.00'])->assertSessionHasNoErrors();
+        expect(wholesalePayChange()->status)->toBe(WholesaleChangeStatus::Cancelled)
+            ->and(wholesalePayWallet()->total->toDecimal())->toBe('0.00')
+            ->and(wholesalePayWallet()->reserved->toDecimal())->toBe('0.00')
+            ->and(app(VerifyLedgerIntegrity::class)->problemsFor(wholesalePayWallet()))->toBe([]);
+    });
+
+    it('asks to add enough for what is owed as well as the change', function () {
+        DB::transaction(fn () => app(PartnerPayables::class)->raise($this->order, Money::fromDecimal('1200.00'), ['lines' => []]));
+        wholesalePayAsk('top_up')->assertSessionHasNoErrors();
+
+        // ৳1,000 went to what is owed: ৳200 of that and ৳2,500 for the change are still needed.
+        $this->get(route('wallet.top-up.create'))->assertInertia(fn (Assert $page) => $page
+            ->where('change.shortfall.amount', '2500.00')
+            ->where('change.with_owed', true)
+            ->where('change.top_up.amount', '2700.00'));
     });
 });

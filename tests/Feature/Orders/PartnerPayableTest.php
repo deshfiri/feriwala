@@ -22,6 +22,7 @@ use App\Domain\Order\Enums\OrderStatusChangeSource;
 use App\Domain\Order\Enums\PartnerPayableStatus;
 use App\Domain\Order\Enums\StorefrontProfitStatus;
 use App\Domain\Order\Models\Order;
+use App\Domain\Order\Models\OrderRevision;
 use App\Domain\Order\Models\PartnerPayable;
 use App\Domain\Order\Models\PartnerPayableEntry;
 use App\Domain\Order\Models\PartnerStorefrontProfit;
@@ -354,6 +355,81 @@ describe('raising what is owed', function () {
             ->and(PartnerStorefrontProfit::query()->where('order_id', $order->id)->sole()->status)->toBe(StorefrontProfitStatus::ReviewRequired)
             ->and(payableWallet()->total->toDecimal())->toBe('900.00');
     });
+
+    it('charges nothing for a price raised after the 24 hours were over', function () {
+        payableFund('900.00');
+        $order = payableSale();
+        payableWholesalePrice('500.00');
+        payableDeliver($order);
+        payableHoldEnds();
+        expect(PartnerStorefrontProfit::query()->where('order_id', $order->id)->sole()->status_reason)->toBe('zero_profit');
+
+        // Months later the price goes up: the sale covered its cost when it counted.
+        payableWholesalePrice('600.00');
+        app(SettleStorefrontProfit::class)->recalculate($order->refresh());
+        payableHoldEnds(24 * 60);
+
+        expect(PartnerPayable::query()->count())->toBe(0)
+            ->and(PartnerStorefrontProfit::query()->where('order_id', $order->id)->sole()->status)->toBe(StorefrontProfitStatus::ReviewRequired)
+            ->and(payableWallet()->total->toDecimal())->toBe('900.00');
+    });
+
+    it('charges what was short when the hold ended, when a case kept it waiting longer', function () {
+        $order = payableSale();
+        payableWholesalePrice('550.00');
+        payableDeliver($order);
+        $return = payableReturn($order, 1, 'requested');
+        app(SettleStorefrontProfit::class)->sync($order->refresh());
+
+        // The case outlasts the hold, and the price rises again meanwhile.
+        payableHoldEnds(72);
+        payableWholesalePrice('800.00');
+        app(SettleStorefrontProfit::class)->recalculate($order->refresh());
+        DB::table('order_returns')->where('id', $return)->update(['status' => 'rejected', 'decided_at' => now(), 'decision_note' => 'Not covered.']);
+        app(SettleStorefrontProfit::class)->sync($order->refresh());
+        payableHoldEnds(73);
+
+        expect(payableOf($order)->original_amount->toDecimal())->toBe('50.00')
+            ->and(payableOf($order)->details['lines'][0]['wholesale_unit_price'])->toBe('550.00');
+    });
+
+    it('leaves a parcel the courier says was partly kept with a person, until somebody records how much', function () {
+        $order = payableSale(2, 'cod');
+        payableWholesalePrice('550.00');
+        $this->travelTo($this->delivered);
+
+        foreach ([OrderDeliveryStatus::CourierAssigned, OrderDeliveryStatus::Shipped, OrderDeliveryStatus::OutForDelivery, OrderDeliveryStatus::PartiallyDelivered] as $step) {
+            $order->refresh()->moveDeliveryTo($step, new StatusChange(reason: 'courier', at: $this->delivered), OrderStatusChangeSource::Staff);
+        }
+
+        app(SettleStorefrontProfit::class)->sync($order->refresh());
+        payableHoldEnds();
+
+        expect(PartnerPayable::query()->count())->toBe(0)
+            ->and(PartnerStorefrontProfit::query()->where('order_id', $order->id)->sole()->status)->toBe(StorefrontProfitStatus::ReviewRequired);
+    });
+
+    it('leaves a price or discount staff typed on the order with a person, and a line they replaced out of it', function (array $asked, string $madeBy, int $payables) {
+        $order = payableSale();
+        $revision = OrderRevision::query()->create([
+            'order_id' => $order->id, 'revision_number' => 1, 'status' => 'applied', 'sections' => ['pricing'], 'made_by' => $madeBy,
+            'requested_by' => $this->account->owner->id, 'applied_by' => $this->account->owner->id, 'reason' => 'The price was changed on the order.',
+            'before_snapshot' => [], 'requested_snapshot' => $asked, 'final_snapshot' => [], 'currency_code' => 'BDT', 'total_before' => $order->total, 'total_after' => $order->total,
+            'total_difference' => Money::zero(Currency::BDT), 'stock_difference' => [], 'payment_consequence' => 'none', 'courier_consequence' => 'none',
+            'fingerprint' => Str::random(64), 'idempotency_key' => 'test-'.Str::random(8), 'requested_at' => now(), 'applied_at' => now(),
+        ]);
+        expect($revision->exists)->toBeTrue();
+        payableWholesalePrice('550.00');
+        payableDeliver($order);
+        payableHoldEnds();
+
+        expect(PartnerPayable::query()->count())->toBe($payables);
+    })->with([
+        'a price by staff' => [['lines' => [['id' => 'x', 'sku' => null, 'quantity' => 1, 'unit_price' => '500.00']], 'discount' => null], 'staff', 0],
+        'a discount by staff' => [['lines' => null, 'discount' => '10.00'], 'staff', 0],
+        'only a quantity by staff' => [['lines' => [['id' => 'x', 'sku' => null, 'quantity' => 1, 'unit_price' => null]], 'discount' => null], 'staff', 1],
+        'a price by the business' => [['lines' => [['id' => 'x', 'sku' => null, 'quantity' => 1, 'unit_price' => '500.00']], 'discount' => null], 'partner', 1],
+    ]);
 
     it('charges nothing when the sale still made a profit', function () {
         $order = payableSale();

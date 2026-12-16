@@ -7,6 +7,7 @@ use App\Domain\Inventory\Enums\StockBucket;
 use App\Domain\Inventory\Enums\StockMovementType;
 use App\Domain\Inventory\Enums\StockReservationStatus;
 use App\Domain\Inventory\Exceptions\InventoryRefused;
+use App\Domain\Inventory\Models\StockAllocation;
 use App\Domain\Inventory\Models\StockItem;
 use App\Domain\Inventory\Models\StockMovement;
 use App\Domain\Inventory\Models\StockReservation;
@@ -173,12 +174,19 @@ class GiveBackOrderStock
         }
 
         /** @var StockItem $stock */
-        $stock = StockItem::query()->findOrFail($reservation->stock_item_id);
+        $stock = StockItem::query()->lockForUpdate()->findOrFail($reservation->stock_item_id);
+        $returned = self::wasReturned($reservation);
+
+        // Units drawn from what staff set aside for this business go back to it,
+        // never to everyone — the same lock order as a hold let go.
+        $setAside = $reservation->stock_allocation_id === null
+            ? null
+            : StockAllocation::query()->lockForUpdate()->findOrFail($reservation->stock_allocation_id);
 
         $this->ledger->move(
             $stock,
             $order->status === OrderStatus::Stored ? StockBucket::Sold : StockBucket::Processing,
-            StockBucket::Available,
+            $setAside === null ? StockBucket::Available : StockBucket::Allocated,
             $reservation->quantity,
             StockMovementType::Adjustment,
             new MovementContext(
@@ -188,6 +196,10 @@ class GiveBackOrderStock
                 idempotencyKey: self::key($reservation),
             ),
         );
+
+        if ($setAside !== null && ! $returned) {
+            $setAside->forceFill(['quantity' => $setAside->quantity + $reservation->quantity])->save();
+        }
     }
 
     protected static function key(StockReservation $reservation): string

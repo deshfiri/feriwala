@@ -41,6 +41,7 @@ use App\Domain\Supplier\Actions\AllocateSupplierOrderLine;
 use App\Domain\Supplier\Actions\CancelSupplierPayable;
 use App\Domain\Supplier\Actions\QualifySupplierPayablePayment;
 use App\Domain\Supplier\Data\SupplierAllocation;
+use App\Domain\Supplier\Enums\PayableStatus;
 use App\Domain\Supplier\Exceptions\SupplierAllocationRefused;
 use App\Domain\Supplier\Models\SupplierPayable;
 use App\Models\User;
@@ -99,6 +100,7 @@ class AmendWholesaleOrder
         protected ReviseOrderDetails $details,
         protected PriceWholesaleChange $pricer,
         protected SettleWholesaleChange $money,
+        protected CloseWholesaleChange $close,
         protected GiveBackOrderStock $stock,
         protected StockReservations $reservations,
         protected StockEnforcement $enforcement,
@@ -143,7 +145,7 @@ class AmendWholesaleOrder
      */
     public function makeWaitingChange(User $actor, Order $order, OrderAmendment $request, Money $agreed, ?Payment $paidOnline = null, ?Closure $beforeMoney = null): OrderRevision
     {
-        return $this->apply($actor, $order, $request, preview: false, byAccount: true, paidOnline: $paidOnline, agreed: $agreed, beforeMoney: $beforeMoney)[0];
+        return $this->apply($actor, $order, $request, preview: false, byAccount: true, paidOnline: $paidOnline, agreed: $agreed, making: true, beforeMoney: $beforeMoney)[0];
     }
 
     /**
@@ -288,7 +290,7 @@ class AmendWholesaleOrder
     /**
      * @return array{0: OrderRevision, 1: WholesaleOrderMoney, 2: WholesaleChangeQuote|null} the revision, how the order's money stood before it, and what it was priced at
      */
-    protected function apply(User $actor, Order $order, OrderAmendment $request, bool $preview, bool $byAccount, ?Payment $paidOnline = null, ?Money $agreed = null, ?Closure $beforeMoney = null): array
+    protected function apply(User $actor, Order $order, OrderAmendment $request, bool $preview, bool $byAccount, ?Payment $paidOnline = null, ?Money $agreed = null, bool $making = false, ?Closure $beforeMoney = null): array
     {
         /** @var Order $locked */
         $locked = Order::query()->whereKey($order->id)->lockForUpdate()->firstOrFail();
@@ -297,13 +299,11 @@ class AmendWholesaleOrder
             throw OrderRevisionRefused::because('items_unsupported', 'lines');
         }
 
-        $standing = $this->money->standing($locked, $paidOnline);
-
         if (! $preview) {
             $existing = OrderRevision::query()->where('idempotency_key', $this->key($locked, $request))->first();
 
             if ($existing !== null) {
-                return [$existing, $standing, null];
+                return [$existing, $this->money->standing($locked, $paidOnline), null];
             }
         }
 
@@ -321,6 +321,10 @@ class AmendWholesaleOrder
             $this->assertAccountMay($locked, $request);
         }
 
+        // One still waiting for money was for the order as it is now. Looking at
+        // what a change would do lets it go too, and takes that back with the rest.
+        $madeWay = $making ? [] : $this->close->makeWay($locked);
+        $standing = $this->money->standing($locked, $paidOnline);
         $quote = null;
 
         if ($request->changesMoney()) {
@@ -331,6 +335,13 @@ class AmendWholesaleOrder
             }
 
             $quote = $this->pricer->handle($locked, $request, $byAccount);
+
+            // An order that comes to nothing has no payment left to send, change or
+            // cancel it by: giving everything back is what cancelling is for.
+            if (! $quote->total->isPositive()) {
+                throw OrderRevisionRefused::because('change_to_nothing', 'lines');
+            }
+
             $agreed ??= $preview ? null : $this->amount($request->expectedTotal, $quote->total->currency, 'lines');
 
             // A price moved since the person was shown what this comes to: they are
@@ -354,7 +365,7 @@ class AmendWholesaleOrder
             throw OrderRevisionRefused::nothingChanged();
         }
 
-        $sections = $this->sections($changed, $noteChanged, $lineChanges, $before, $after);
+        $sections = $this->sections($changed, $noteChanged, $lineChanges, $before, $after, $request->lines);
 
         // The business's own change is held by assertAccountMay(), not staff permissions.
         if (! $byAccount) {
@@ -365,6 +376,10 @@ class AmendWholesaleOrder
 
         if ($quote !== null && $lineChanges !== []) {
             $this->replaceLines($locked, $revision, $quote, $actor);
+        }
+
+        foreach ($madeWay as $gone) {
+            $this->close->releaseClaim($gone);
         }
 
         if ($quote !== null && ! $preview) {
@@ -480,6 +495,10 @@ class AmendWholesaleOrder
         $changed = array_values(array_filter($quote->entries, fn (array $entry) => $entry['change'] !== null));
         $why = 'changed by revision '.$revision->revision_number;
 
+        foreach ($changed as $entry) {
+            $this->assertSourceMayMove($entry);
+        }
+
         // Everything goes back before anything is taken, so units one line gives
         // up are there for another line of the same product.
         foreach ($changed as $entry) {
@@ -491,10 +510,11 @@ class AmendWholesaleOrder
 
             $this->stock->line($order, $item->load(['stockReservation', 'activeAllocations']), $actor, $why);
 
-            $payable = SupplierPayable::query()->where('order_item_id', $item->id)->first();
-
-            if ($payable !== null && $this->cancelPayable->cancelOne($payable, $order->reference.': '.$why, $actor->id)) {
-                $this->adjust($revision, RevisionAdjustmentKind::SupplierPayableCancelled, null, null, $payable, ['sku' => $entry['sku']]);
+            // The checkout's, and any a source staff chose raised: none is owed for units no longer here.
+            foreach (SupplierPayable::query()->where('order_item_id', $item->id)->orderBy('id')->get() as $payable) {
+                if ($this->cancelPayable->cancelOne($payable, $order->reference.': '.$why, $actor->id)) {
+                    $this->adjust($revision, RevisionAdjustmentKind::SupplierPayableCancelled, null, null, $payable, ['sku' => $entry['sku']]);
+                }
             }
 
             $this->adjust($revision, RevisionAdjustmentKind::StockReleased, null, null, $item->stockReservation, ['sku' => $entry['sku'], 'quantity' => $item->quantity]);
@@ -507,7 +527,7 @@ class AmendWholesaleOrder
 
         foreach ($introduced as $entry) {
             $lineNumber++;
-            [$reservation, $allocation] = $this->hold($order, $entry['line'], $lineNumber);
+            [$reservation, $allocation] = $this->hold($order, $entry['line'], $lineNumber, hadStock: $entry['item']?->stock_reservation_id !== null);
             $item = $this->write($order, $revision, $entry['line'], $entry['item'], $lineNumber, $reservation, $allocation);
 
             if ($reservation !== null) {
@@ -536,15 +556,43 @@ class AmendWholesaleOrder
     }
 
     /**
+     * A price or a discount moves no units. Where a Vendor supplies the line, or
+     * staff chose where it comes from, changing only what it costs would undo
+     * that arrangement, and the Vendor's agreed rate with it: refused, and said.
+     *
+     * @param  array{item: OrderItem|null, line: WholesaleChangeLine|null, change: RevisionLineChange|null, sku: string}  $entry
+     *
+     * @throws OrderRevisionRefused
+     */
+    protected function assertSourceMayMove(array $entry): void
+    {
+        $item = $entry['item'];
+
+        if ($item === null || $entry['line'] === null || $item->quantity !== $entry['line']->quantity) {
+            return;
+        }
+
+        $arranged = $item->activeAllocations()->exists() || SupplierPayable::query()
+            ->where('order_item_id', $item->id)
+            ->where('status', '<>', PayableStatus::Cancelled->value)
+            ->exists();
+
+        if ($arranged) {
+            throw new OrderRevisionRefused('line_source_arranged', __('orders.revision.refused.line_source_arranged', ['sku' => $item->sku]), 'lines');
+        }
+    }
+
+    /**
      * Hold a new line's stock as placing the order does — a Vendor's offer where
      * the product has one, Banij's own otherwise — and commit it, as its payment
      * did for the rest.
      *
+     * @param  bool  $hadStock  whether the line it replaces held units: they were just given back, so it never goes on with none
      * @return array{0: StockReservation|null, 1: SupplierAllocation|null}
      *
      * @throws OrderRevisionRefused
      */
-    protected function hold(Order $order, WholesaleChangeLine $line, int $lineNumber): array
+    protected function hold(Order $order, WholesaleChangeLine $line, int $lineNumber, bool $hadStock): array
     {
         try {
             [$reservation, $allocation] = $this->allocate->handle(
@@ -560,7 +608,7 @@ class AmendWholesaleOrder
             return [$this->reservations->commit($reservation), $allocation];
         } catch (SupplierAllocationRefused|InventoryRefused) {
             // With stock not blocking orders, the line goes on with nothing held, as at checkout.
-            if (! $this->enforcement->enforced()) {
+            if (! $hadStock && ! $this->enforcement->enforced()) {
                 return [null, null];
             }
 
@@ -615,12 +663,13 @@ class AmendWholesaleOrder
             $this->adjust($revision, RevisionAdjustmentKind::BalanceDuePayment, $paidOnline->amount, OrderRevisionAdjustment::DIRECTION_IN, $paidOnline, [
                 'payment' => $paidOnline->reference, 'method' => $paidOnline->gateway, 'gateway_reference' => $paidOnline->gateway_reference,
             ]);
+            $this->money->invoice($paidOnline);
         }
 
         $due = $standing->dueFor($quote->total);
 
         if ($due->isPositive()) {
-            $payment = $this->money->charge($order, $revision, $quote, $due, $actor);
+            $payment = $this->money->charge($order, $revision, $quote, $due, $actor, $paidOnline);
             $this->adjust($revision, RevisionAdjustmentKind::WalletDebit, $due, OrderRevisionAdjustment::DIRECTION_IN, $payment, [
                 'payment' => $payment->reference, 'method' => 'wallet', 'wallet_reference' => $payment->gateway_reference,
             ]);

@@ -147,6 +147,8 @@ class PartnerOrderEditor
             'discount' => $order->discount->toDecimal(),
             'delivery' => $order->delivery->toDecimal(),
             'extra_charge' => null,
+            // Paid already: what a save adds or takes off moves the moment it is made.
+            'settles_at_once' => true,
             'totals' => [
                 'subtotal' => $order->subtotal->jsonSerialize(),
                 'discount' => $order->discount->jsonSerialize(),

@@ -443,7 +443,10 @@ class PriceWholesaleChange
             return;
         }
 
-        if (! $this->eligibility->isEligible($item->product, $order->businessAccount, SalesChannel::Wholesale) || $item->variant?->is_active === false) {
+        // A line still reads its product from the Trash; nobody buys more of it there.
+        if ($item->product->trashed()
+            || ! $this->eligibility->isEligible($item->product, $order->businessAccount, SalesChannel::Wholesale)
+            || $item->variant?->is_active === false) {
             throw $this->refused('wholesale_not_sold', ['sku' => $item->sku]);
         }
 

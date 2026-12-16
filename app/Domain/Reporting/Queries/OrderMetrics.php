@@ -176,6 +176,7 @@ class OrderMetrics
         return array_values($this->placed($filters, $filters->start, $filters->end)
             ->join('order_items', 'order_items.order_id', '=', 'orders.id')
             ->whereNotIn('orders.stage', ['cancelled'])
+            ->whereNull('order_items.superseded_by_revision_id')
             ->selectRaw('order_items.product_id, max(order_items.product_name) as name, max(order_items.sku) as sku, sum(order_items.quantity) as quantity, coalesce(sum(order_items.line_subtotal - order_items.discount - order_items.tax_included), 0)::text as sales')
             ->groupBy('order_items.product_id')
             ->orderByDesc('quantity')

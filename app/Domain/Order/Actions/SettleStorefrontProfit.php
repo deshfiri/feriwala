@@ -28,6 +28,7 @@ use App\Domain\Order\Models\OrderDeliveryStatusChange;
 use App\Domain\Order\Models\OrderItem;
 use App\Domain\Order\Models\OrderProceedsSettlement;
 use App\Domain\Order\Models\OrderReturn;
+use App\Domain\Order\Models\OrderRevision;
 use App\Domain\Order\Models\PartnerPayable;
 use App\Domain\Order\Models\PartnerStorefrontProfit;
 use App\Domain\Order\Models\PartnerStorefrontProfitLine;
@@ -51,6 +52,7 @@ use Carbon\CarbonImmutable;
 use Illuminate\Database\DatabaseManager;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Log\LogManager;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Notification;
 use InvalidArgumentException;
@@ -496,7 +498,6 @@ class SettleStorefrontProfit
         $this->readFacts($profit, $order);
 
         $lines = $this->calculator->lines($order);
-        $this->writeLines($profit, $lines);
         // Not yet credited: the current formula and COD fee. Credited: the ones
         // it was credited under, so a later recalculation never takes back what
         // it was not under, and a later change of the fee never rewrites it
@@ -504,6 +505,25 @@ class SettleStorefrontProfit
         $fixed = $profit->figuresAreFixed();
         $formula = $fixed ? (int) $profit->formula_version : StorefrontProfitCalculator::CURRENT_FORMULA;
         $totals = $this->calculator->totals($order, $lines, $formula);
+        $holdEnded = $this->holdEndsAt($profit)?->lessThanOrEqualTo($now ?? CarbonImmutable::now()) === true;
+        $becameALossLater = false;
+
+        // A loss is judged on the price its hold ended on (D72): what the price did
+        // afterwards never makes a Partner owe, nor owe more.
+        if ($holdEnded && ! $fixed && $totals['profit']?->isNegative() === true) {
+            $prices = $this->pricesAtHoldEnd($profit, $lines);
+            $then = $prices === null ? null : $this->calculator->lines($order, unitPrices: $prices);
+            $thenTotals = $then === null ? null : $this->calculator->totals($order, $then, $formula);
+
+            // It covered its cost when it counted, or nothing says it did not.
+            $becameALossLater = $thenTotals === null || $thenTotals['profit']?->isNegative() !== true;
+
+            if (! $becameALossLater && $thenTotals['profit']->greaterThan($totals['profit'])) {
+                [$lines, $totals] = [$then, $thenTotals];
+            }
+        }
+
+        $this->writeLines($profit, $lines, holdRunning: ! $holdEnded);
 
         $profit->forceFill([
             'selling_amount' => $totals['selling'],
@@ -532,7 +552,7 @@ class SettleStorefrontProfit
             return $profit;
         }
 
-        [$status, $reason] = $this->decide($profit, $order);
+        [$status, $reason] = $this->decide($profit, $order, $becameALossLater);
 
         // A technical failure stays failed until staff retry it — unless the
         // order's own facts have since ruled the credit out.
@@ -546,9 +566,7 @@ class SettleStorefrontProfit
         // not move it.
         $profit->forceFill([
             'status_reason' => $reason,
-            'release_at' => $profit->delivered_at !== null && $profit->collected_at !== null
-                ? $profit->delivered_at->max($profit->collected_at)->addHours(PartnerStorefrontProfit::HOLD_HOURS)
-                : null,
+            'release_at' => $this->holdEndsAt($profit),
         ]);
 
         if ($status !== $before) {
@@ -714,7 +732,7 @@ class SettleStorefrontProfit
     /**
      * @param  list<array{item: OrderItem, basis: string, quantity: int, returned: int, selling: Money, cost: Money|null, profit: Money|null, unproven: string|null, unit_cost: Money|null}>  $lines
      */
-    protected function writeLines(PartnerStorefrontProfit $profit, array $lines): void
+    protected function writeLines(PartnerStorefrontProfit $profit, array $lines, bool $holdRunning): void
     {
         foreach ($lines as $line) {
             PartnerStorefrontProfitLine::query()->updateOrCreate(
@@ -728,6 +746,7 @@ class SettleStorefrontProfit
                     'selling_amount' => $line['selling'],
                     'cost_amount' => $line['cost'],
                     'wholesale_unit_price' => $line['unit_cost'],
+                    ...($holdRunning ? ['hold_end_unit_price' => $line['unit_cost']] : []),
                     'profit_amount' => $line['profit'],
                     'unproven_reason' => $line['unproven'],
                 ],
@@ -738,7 +757,7 @@ class SettleStorefrontProfit
     /**
      * @return array{0: StorefrontProfitStatus, 1: string|null}
      */
-    protected function decide(PartnerStorefrontProfit $profit, Order $order): array
+    protected function decide(PartnerStorefrontProfit $profit, Order $order, bool $becameALossLater = false): array
     {
         if ($order->cancelled_at !== null) {
             return [StorefrontProfitStatus::Cancelled, 'order_cancelled'];
@@ -796,7 +815,7 @@ class SettleStorefrontProfit
             $charged = PartnerPayable::query()->where('order_id', $order->id)->where('status', '<>', PartnerPayableStatus::Reversed->value)->exists();
 
             if (! $adjusted || $charged) {
-                return $this->decideWholesaleShortfall($profit, $order);
+                return $this->decideWholesaleShortfall($profit, $order, $becameALossLater);
             }
 
             // The adjustment took the profit below zero: the Partner owes the
@@ -821,11 +840,13 @@ class SettleStorefrontProfit
      * at the moment a profit would have been paid. Any other loss, and every sale
      * delivered before the rule started, waits for a person as before — and so
      * does one worked out on a price or a cost that staff typed in: a slip there
-     * is never taken from a Partner.
+     * is never taken from a Partner. Nor is one that only a price raised after the
+     * hold ended made, or one on a parcel the courier says was partly kept while
+     * nobody has recorded how many units were.
      *
      * @return array{0: StorefrontProfitStatus, 1: string}
      */
-    protected function decideWholesaleShortfall(PartnerStorefrontProfit $profit, Order $order): array
+    protected function decideWholesaleShortfall(PartnerStorefrontProfit $profit, Order $order, bool $becameALossLater): array
     {
         $payable = PartnerPayable::query()->where('order_id', $order->id)->first();
 
@@ -835,20 +856,73 @@ class SettleStorefrontProfit
                 : [StorefrontProfitStatus::NoProfit, 'wholesale_shortfall'];
         }
 
-        $belowWholesale = PartnerStorefrontProfitLine::query()
-            ->where('partner_storefront_profit_id', $profit->id)
-            ->where('cost_basis', PartnerStorefrontProfitLine::BASIS_WHOLESALE_PRICE)
-            ->where('profit_amount', '<', 0)
-            ->exists();
-        $typedIn = PartnerStorefrontProfitLine::query()
-            ->where('partner_storefront_profit_id', $profit->id)
-            ->where('cost_basis', PartnerStorefrontProfitLine::BASIS_FINANCE_CORRECTION)
-            ->exists()
-            || DB::table('order_item_wholesale_backfills')->whereIn('order_item_id', $order->items()->select('id'))->exists();
+        // The order as it stands: a line an edit replaced keeps its figures as history.
+        $lines = PartnerStorefrontProfitLine::query()
+            ->whereIn('order_item_id', $order->items()->select('id'))
+            ->get(['cost_basis', 'profit_amount', 'currency_code']);
+        $belowWholesale = $lines->contains(fn (PartnerStorefrontProfitLine $line) => $line->cost_basis === PartnerStorefrontProfitLine::BASIS_WHOLESALE_PRICE && $line->profit_amount?->isNegative() === true);
+        $outcome = $order->delivery_status === OrderDeliveryStatus::PartiallyDelivered ? OrderDeliveryOutcome::currentFor($order) : null;
+        $keptUnknown = $order->delivery_status === OrderDeliveryStatus::PartiallyDelivered && ($outcome === null || $outcome->kept_quantities === null);
 
-        return $belowWholesale && ! $typedIn && $profit->legacy_credited_amount->isZero() && PartnerPayableRule::covers($profit->delivered_at)
+        return $belowWholesale && ! $becameALossLater && ! $keptUnknown && ! $this->pricedByHand($order, $lines) && $profit->legacy_credited_amount->isZero() && PartnerPayableRule::covers($profit->delivered_at)
             ? [StorefrontProfitStatus::Holding, 'wholesale_shortfall']
             : [StorefrontProfitStatus::ReviewRequired, 'negative_profit'];
+    }
+
+    /**
+     * Whether staff typed in any price or cost this sale is worked out on: a cost
+     * finance set, a wholesale price backfilled, or a selling price or discount
+     * saved from Edit order. What the business itself sets there is held to its
+     * own limits, and never below what it pays.
+     *
+     * @param  Collection<int, PartnerStorefrontProfitLine>  $lines
+     */
+    protected function pricedByHand(Order $order, Collection $lines): bool
+    {
+        return $lines->contains('cost_basis', PartnerStorefrontProfitLine::BASIS_FINANCE_CORRECTION)
+            || DB::table('order_item_wholesale_backfills')->whereIn('order_item_id', $order->items()->select('id'))->exists()
+            || OrderRevision::query()
+                ->where('order_id', $order->id)
+                ->where(fn ($query) => $query->whereNull('made_by')->orWhere('made_by', '<>', AmendWholesaleOrder::BY_PARTNER))
+                ->get(['id', 'requested_snapshot'])
+                ->contains(function (OrderRevision $revision): bool {
+                    $asked = $revision->requested_snapshot ?? [];
+                    $lines = is_array($asked['lines'] ?? null) ? $asked['lines'] : [];
+
+                    return ($asked['discount'] ?? null) !== null
+                        || array_filter($lines, fn (mixed $line): bool => is_array($line) && ($line['unit_price'] ?? null) !== null) !== [];
+                });
+    }
+
+    /** When the 24 hours end: from the later of the delivery and the collection. */
+    protected function holdEndsAt(PartnerStorefrontProfit $profit): ?CarbonImmutable
+    {
+        return $profit->delivered_at !== null && $profit->collected_at !== null
+            ? $profit->delivered_at->max($profit->collected_at)->addHours(PartnerStorefrontProfit::HOLD_HOURS)
+            : null;
+    }
+
+    /**
+     * The wholesale prices in force when the hold ended, by order line; null when
+     * one of Banij's own lines has none on record.
+     *
+     * @param  list<array{item: OrderItem, basis: string, quantity: int, returned: int, selling: Money, cost: Money|null, profit: Money|null, unproven: string|null, unit_cost: Money|null}>  $lines
+     * @return Collection<int, Money|null>|null
+     */
+    protected function pricesAtHoldEnd(PartnerStorefrontProfit $profit, array $lines): ?Collection
+    {
+        $prices = PartnerStorefrontProfitLine::query()
+            ->where('partner_storefront_profit_id', $profit->id)
+            ->get(['order_item_id', 'hold_end_unit_price', 'currency_code'])
+            ->mapWithKeys(fn (PartnerStorefrontProfitLine $line) => [$line->order_item_id => $line->hold_end_unit_price]);
+
+        foreach ($lines as $line) {
+            if ($line['unit_cost'] !== null && $prices->get($line['item']->id) === null) {
+                return null;
+            }
+        }
+
+        return $prices;
     }
 
     /**
@@ -992,7 +1066,12 @@ class SettleStorefrontProfit
         $below = Money::zero($amount->currency);
         $details = [];
 
-        foreach ($this->calculator->lines($order) as $line) {
+        $prices = PartnerStorefrontProfitLine::query()
+            ->where('partner_storefront_profit_id', $profit->id)
+            ->get(['order_item_id', 'wholesale_unit_price', 'currency_code'])
+            ->mapWithKeys(fn (PartnerStorefrontProfitLine $line) => [$line->order_item_id => $line->wholesale_unit_price]);
+
+        foreach ($this->calculator->lines($order, unitPrices: $prices) as $line) {
             if ($line['basis'] !== PartnerStorefrontProfitLine::BASIS_WHOLESALE_PRICE || $line['cost'] === null || $line['profit']?->isNegative() !== true) {
                 continue;
             }

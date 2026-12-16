@@ -118,6 +118,10 @@ class OrderRevisionController extends Controller
         [$actor, $record] = $this->authorizeEditor($request, $order);
         $amendment = $this->orderAmendment($request, $actor, requireReason: true);
 
+        if ($record->source === OrderSource::ErpWholesale) {
+            $this->assertTotalWasSeen($amendment);
+        }
+
         try {
             $revision = ($record->source === OrderSource::ErpWholesale ? $wholesale : $amend)->handle($actor, $record, $amendment);
         } catch (OrderRevisionRefused $refused) {
