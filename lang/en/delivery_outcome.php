@@ -130,7 +130,12 @@ return [
         'undelivered_note' => 'Recorded as nothing collected from the customer. If the customer paid the courier the delivery charge, update that order on its own.',
         'other_note' => 'No money moves with this update.',
         'apply' => 'Update :count orders',
-        'summary' => ':outcome — :changed recorded, :unchanged already there, :refused refused.',
+        'recorded' => [
+            'done' => '{0} No orders updated|{1} 1 order updated to :outcome|[2,*] :count orders updated to :outcome',
+            'unchanged' => ':count already there',
+            'refused' => ':count not updated',
+            'none' => '{1} 1 order not updated|[2,*] :count orders not updated',
+        ],
         'outcome_not_offered' => 'This outcome is recorded on each order on its own.',
         'no_shared' => 'A shared split is worked out on each order on its own.',
         'heading' => 'Update delivery',

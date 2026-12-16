@@ -16,7 +16,7 @@ const districtsUrl = districts.url();
 const areasUrl = (district: string) => areas.url({ query: { district } });
 
 /** The first of these keys the saved value uses, else the shop's own. */
-const keyOf = (values: Fields, keys: string[]): string =>
+export const keyOf = (values: Fields, keys: string[]): string =>
     keys.find((key) => key in values) ?? keys[0];
 
 /**

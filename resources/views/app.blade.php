@@ -107,6 +107,15 @@
             }
         </style>
 
+        {{--
+            The logo is all that says "Banij" on a sign-in page, so it is asked
+            for before the scripts. Behind them it came last, seconds after the
+            form on a slow connection.
+        --}}
+        @if (str_starts_with($page['component'] ?? '', 'auth/'))
+            <link rel="preload" as="image" href="{{ $page['props']['branding']['logo_url'] ?? '/logo.png' }}" fetchpriority="high">
+        @endif
+
         <link rel="apple-touch-icon" href="/apple-touch-icon.png">
 
         @fonts

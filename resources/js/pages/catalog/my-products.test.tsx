@@ -102,8 +102,12 @@ const send = {
     addresses: [
         {
             id: '01ADDRESS',
-            label: 'Karim · House 12, Dhaka',
             is_default: true,
+            contact_name: 'Karim',
+            contact_mobile: '01712345678',
+            line: 'House 12',
+            place: 'Dhanmondi, Dhaka',
+            has_postcode: true,
             has_area: true,
         },
     ],

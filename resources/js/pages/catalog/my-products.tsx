@@ -1,11 +1,13 @@
-import { Head, Link, router, useHttp } from '@inertiajs/react';
+import { Head, Link, router } from '@inertiajs/react';
 import { History, ImageOff, PackagePlus, Search, Truck } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import WholesaleCartController from '@/actions/App/Http/Controllers/Erp/WholesaleCartController';
 import TablePagination from '@/components/data-table/table-pagination';
-import ChoiceGroup from '@/components/forms/choice-group';
 import NativeSelect from '@/components/forms/native-select';
 import QuantityStepper from '@/components/forms/quantity-stepper';
+import SendToMeDialog, {
+    type SendOptions,
+} from '@/components/my-products/send-to-me-dialog';
 import StorefrontRow from '@/components/my-products/storefront-row';
 import PageContainer from '@/components/page-container';
 import PageHeader from '@/components/page-header';
@@ -26,12 +28,7 @@ import { useTableQuery } from '@/hooks/use-table-query';
 import { useTranslation } from '@/hooks/use-translation';
 import type { Money } from '@/lib/money';
 import { index as catalogIndex, show as productShow } from '@/routes/catalog';
-import { index as addressesIndex } from '@/routes/addresses';
-import {
-    history as historyRoute,
-    send as sendRoute,
-} from '@/routes/catalog/mine';
-import { quote as sendQuoteRoute } from '@/routes/catalog/mine/send';
+import { history as historyRoute } from '@/routes/catalog/mine';
 import type { Paginator, PartnerOwnership } from '@/types';
 
 type Figures = {
@@ -75,32 +72,10 @@ type HistoryRow = {
     unit_price: Money | null;
 };
 
-export type SendOptions = {
-    addresses: {
-        id: string;
-        label: string;
-        is_default: boolean;
-        has_area: boolean;
-    }[];
-    payment_methods: { name: string; label: string }[];
-};
-
 type Props = {
     products: Paginator<MyProductCard>;
     filters: { search: string };
     send: SendOptions;
-};
-
-type SendPayload = {
-    lines: { product: string; variant: string | null; quantity: number }[];
-    address: string;
-};
-
-type SendQuote = {
-    delivery: Money;
-    tax: Money;
-    total: Money;
-    wallet: { balance: Money | null; sufficient: boolean };
 };
 
 const FIGURES: (keyof Figures)[] = [
@@ -755,299 +730,6 @@ function HistoryDialog({
                         </Button>
                     </DialogFooter>
                 )}
-            </DialogContent>
-        </Dialog>
-    );
-}
-
-/**
- * Send my stock to me (2026-12-15): units of the Partner's own stock to one of
- * their saved addresses, paid for the delivery charge only. The charge, and
- * whether the wallet covers it, come back from the server as the choices change.
- */
-function SendToMeDialog({
-    product,
-    send,
-    onClose,
-}: {
-    product: MyProductCard;
-    send: SendOptions;
-    onClose: () => void;
-}) {
-    const { t } = useTranslation();
-    const units = product.units.filter((unit) => unit.available > 0);
-    const [quantities, setQuantities] = useState<Record<string, string>>(() =>
-        Object.fromEntries(
-            units.map((unit, index) => [unit.bpc, index === 0 ? '1' : '0']),
-        ),
-    );
-    const [address, setAddress] = useState(
-        send.addresses.find((entry) => entry.is_default)?.id ??
-            send.addresses[0]?.id ??
-            '',
-    );
-    const [method, setMethod] = useState(
-        send.payment_methods[send.payment_methods.length - 1]?.name ?? '',
-    );
-    const [quote, setQuote] = useState<SendQuote | null>(null);
-    const [quoteError, setQuoteError] = useState<string | null>(null);
-    const [busy, setBusy] = useState(false);
-    const [error, setError] = useState<string | null>(null);
-    const [key] = useState(() => crypto.randomUUID());
-    const http = useHttp<SendPayload, { data: SendQuote }>({
-        lines: [],
-        address: '',
-    });
-
-    const lines = units
-        .map((unit) => ({
-            product: product.slug,
-            variant: unit.variant_sku,
-            quantity: Number(quantities[unit.bpc] || 0),
-        }))
-        .filter((line) => line.quantity > 0);
-    const linesKey = JSON.stringify(lines);
-
-    useEffect(() => {
-        setQuote(null);
-        setQuoteError(null);
-
-        if (address === '' || lines.length === 0) {
-            return;
-        }
-
-        const timer = window.setTimeout(() => {
-            http.transform(() => ({ lines, address }));
-            http.submit(sendQuoteRoute())
-                .then((answer) => setQuote(answer.data))
-                .catch(() =>
-                    setQuoteError(
-                        Object.values(http.errors)[0] ??
-                            t('partner_products.my_products.send.quote_failed'),
-                    ),
-                );
-        }, 300);
-
-        return () => window.clearTimeout(timer);
-        // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, [linesKey, address]);
-
-    const walletShort =
-        method === 'wallet' && quote !== null && !quote.wallet.sufficient;
-
-    const submit = () => {
-        router.post(
-            sendRoute.url(),
-            { lines, address, payment_method: method, key },
-            {
-                onStart: () => setBusy(true),
-                onFinish: () => setBusy(false),
-                onError: (errors) =>
-                    setError(
-                        errors.lines ??
-                            errors.address ??
-                            errors.payment_method ??
-                            errors.order ??
-                            null,
-                    ),
-            },
-        );
-    };
-
-    return (
-        <Dialog open onOpenChange={(open) => !open && !busy && onClose()}>
-            <DialogContent className="flex max-h-[90vh] flex-col sm:max-w-lg">
-                <DialogHeader>
-                    <DialogTitle>
-                        {t('partner_products.my_products.send.title', {
-                            name: product.name,
-                        })}
-                    </DialogTitle>
-                    <DialogDescription>
-                        {t('partner_products.my_products.send.help')}
-                    </DialogDescription>
-                </DialogHeader>
-
-                <div className="min-h-0 flex-1 space-y-5 overflow-y-auto">
-                    <ul className="divide-border divide-y rounded-lg border">
-                        {units.map((unit) => (
-                            <li
-                                key={unit.bpc}
-                                className="flex items-center gap-3 px-3 py-2.5 text-sm"
-                            >
-                                <span className="min-w-0 flex-1">
-                                    <span className="block font-medium">
-                                        {unit.variant ?? product.name}
-                                    </span>
-                                    <span className="text-muted-foreground text-xs">
-                                        {t(
-                                            'partner_products.my_products.send.available',
-                                            { count: String(unit.available) },
-                                        )}
-                                    </span>
-                                </span>
-                                <QuantityStepper
-                                    className="shrink-0"
-                                    name={`send-${unit.bpc}`}
-                                    min={0}
-                                    max={unit.available}
-                                    label={t(
-                                        'partner_products.my_products.quantity',
-                                    )}
-                                    value={quantities[unit.bpc] ?? '0'}
-                                    onValueChange={(text) =>
-                                        setQuantities((all) => ({
-                                            ...all,
-                                            [unit.bpc]: text,
-                                        }))
-                                    }
-                                />
-                            </li>
-                        ))}
-                    </ul>
-
-                    <div className="grid gap-2">
-                        <label
-                            htmlFor="send-address"
-                            className="text-sm font-medium"
-                        >
-                            {t('partner_products.my_products.send.address')}
-                        </label>
-                        {send.addresses.length === 0 ? (
-                            <p className="text-muted-foreground text-sm">
-                                {t(
-                                    'partner_products.my_products.send.no_address',
-                                )}{' '}
-                                <Link
-                                    href={addressesIndex()}
-                                    className="text-primary underline"
-                                >
-                                    {t(
-                                        'partner_products.my_products.send.add_address',
-                                    )}
-                                </Link>
-                            </p>
-                        ) : (
-                            <NativeSelect
-                                id="send-address"
-                                value={address}
-                                onChange={(event) =>
-                                    setAddress(event.target.value)
-                                }
-                            >
-                                {send.addresses.map((entry) => (
-                                    <option key={entry.id} value={entry.id}>
-                                        {entry.label}
-                                    </option>
-                                ))}
-                            </NativeSelect>
-                        )}
-                    </div>
-
-                    <ChoiceGroup
-                        name="send-payment"
-                        label={t('partner_products.my_products.send.pay_with')}
-                        columns={1}
-                        value={method}
-                        onChange={setMethod}
-                        choices={send.payment_methods.map((option) => ({
-                            value: option.name,
-                            label: option.label,
-                        }))}
-                    />
-
-                    <div
-                        className="bg-muted/40 space-y-1 rounded-lg p-3 text-sm"
-                        data-test="send-quote"
-                        aria-live="polite"
-                    >
-                        {quoteError ? (
-                            <p className="text-danger" role="alert">
-                                {quoteError}
-                            </p>
-                        ) : quote === null ? (
-                            <p className="text-muted-foreground">
-                                {lines.length === 0
-                                    ? t(
-                                          'partner_products.my_products.send.choose_units',
-                                      )
-                                    : t(
-                                          'partner_products.my_products.send.working_out',
-                                      )}
-                            </p>
-                        ) : (
-                            <>
-                                <p className="flex justify-between">
-                                    <span>
-                                        {t(
-                                            'partner_products.my_products.send.delivery',
-                                        )}
-                                    </span>
-                                    <span className="tabular-nums">
-                                        {quote.delivery.formatted}
-                                    </span>
-                                </p>
-                                {quote.tax.amount !== '0.00' && (
-                                    <p className="flex justify-between">
-                                        <span>
-                                            {t(
-                                                'partner_products.my_products.send.tax',
-                                            )}
-                                        </span>
-                                        <span className="tabular-nums">
-                                            {quote.tax.formatted}
-                                        </span>
-                                    </p>
-                                )}
-                                <p className="flex justify-between font-semibold">
-                                    <span>
-                                        {t(
-                                            'partner_products.my_products.send.total',
-                                        )}
-                                    </span>
-                                    <span className="tabular-nums">
-                                        {quote.total.formatted}
-                                    </span>
-                                </p>
-                                {walletShort && (
-                                    <p className="text-danger text-xs">
-                                        {t(
-                                            'partner_products.my_products.send.wallet_short',
-                                        )}
-                                    </p>
-                                )}
-                            </>
-                        )}
-                    </div>
-
-                    {error && (
-                        <p className="text-danger text-sm" role="alert">
-                            {error}
-                        </p>
-                    )}
-                </div>
-
-                <DialogFooter>
-                    <Button variant="outline" onClick={onClose} disabled={busy}>
-                        {t('common.actions.cancel')}
-                    </Button>
-                    <Button
-                        onClick={submit}
-                        disabled={
-                            busy ||
-                            quote === null ||
-                            walletShort ||
-                            method === '' ||
-                            address === ''
-                        }
-                        data-test="send-to-me-pay"
-                    >
-                        {busy && <Spinner />}
-                        {method === 'wallet'
-                            ? t('partner_products.my_products.send.pay_wallet')
-                            : t('partner_products.my_products.send.pay_online')}
-                    </Button>
-                </DialogFooter>
             </DialogContent>
         </Dialog>
     );

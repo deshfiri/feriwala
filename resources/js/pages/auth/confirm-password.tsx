@@ -1,4 +1,4 @@
-import { Form, Head, setLayoutProps } from '@inertiajs/react';
+import { Form, Head } from '@inertiajs/react';
 import InputError from '@/components/input-error';
 import PasswordInput from '@/components/password-input';
 import { Button } from '@/components/ui/button';
@@ -16,11 +16,6 @@ export default function ConfirmPassword({
 }) {
     const { t } = useTranslation();
     const pages = signInPortals[portal];
-
-    setLayoutProps({
-        title: t('auth.confirm.title'),
-        description: t('auth.confirm.description'),
-    });
 
     return (
         <>

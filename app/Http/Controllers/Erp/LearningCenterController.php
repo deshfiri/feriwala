@@ -9,6 +9,7 @@ use App\Domain\Learning\Models\LearningVideo;
 use App\Domain\Learning\PrivateR2Videos;
 use App\Domain\Learning\Queries\LearningLibrary;
 use App\Http\Controllers\Controller;
+use App\Http\Responses\SignedLink;
 use App\Models\User;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
@@ -149,10 +150,7 @@ class LearningCenterController extends Controller
 
         abort_if($url === null, 503);
 
-        return redirect()->away($url)->withHeaders([
-            'Cache-Control' => 'no-store, private',
-            'Referrer-Policy' => 'no-referrer',
-        ]);
+        return SignedLink::open($url);
     }
 
     protected function visible(string $video): LearningVideo

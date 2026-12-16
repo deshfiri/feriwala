@@ -34,7 +34,7 @@ export default function GatewayName({
             <span className="inline-flex items-center gap-2 font-medium">
                 <span
                     aria-hidden="true"
-                    className="bg-brand-subtle text-brand flex size-7 items-center justify-center rounded-md"
+                    className="bg-brand-subtle text-brand ring-brand/20 flex size-7 items-center justify-center rounded-md ring-1"
                     data-test="wallet-icon"
                 >
                     <Wallet className="size-4" />

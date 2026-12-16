@@ -56,6 +56,27 @@ it('has a line for every key the sign-in, registration and recovery pages ask fo
     expect(array_diff_key(authScreenTranslationKeysUsed(), $lines))->toBe([]);
 });
 
+it('has the name and first line of every page under auth in both languages', function (string $locale) {
+    $headings = (string) file_get_contents(dirname(__DIR__, 2).'/resources/js/lib/auth-heading.ts');
+    preg_match_all("/'((?:auth|common|contact_verification)\\.[a-z_.]+)'/", $headings, $keys);
+
+    $wanted = [
+        ...$keys[1],
+        // Built from the way the contact is checked.
+        'contact_verification.page.email_title',
+        'contact_verification.page.mobile_title',
+    ];
+
+    $lines = array_merge(...array_map(
+        fn (string $file) => authScreenTranslationLines($locale, $file),
+        ['auth', 'common', 'contact_verification'],
+    ));
+
+    expect($wanted)->toHaveCount(count(array_unique($wanted)))
+        ->and(count($wanted))->toBeGreaterThan(12)
+        ->and(array_values(array_filter($wanted, fn (string $key) => blank($lines[$key] ?? null))))->toBe([]);
+})->with(['en', 'bn']);
+
 it('names the sign-in page of every panel in both languages', function () {
     $screen = (string) file_get_contents(dirname(__DIR__, 2).'/resources/js/lib/sign-in-portal.ts');
     preg_match('/SignInPortal = ([^;]+);/', $screen, $type);

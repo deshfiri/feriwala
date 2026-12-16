@@ -31,7 +31,6 @@ import type {
     Column,
     Paginator,
     ProductBulkOptions,
-    ProductBulkResult,
     ProductListFilters,
     ProductRow,
     SalesChannelName,
@@ -92,7 +91,6 @@ export default function AdminProducts({
     );
     const [choice, setChoice] = useState('');
     const [confirming, setConfirming] = useState(false);
-    const [result, setResult] = useState<ProductBulkResult | null>(null);
 
     const offersBulk =
         bulk.transitions.length > 0 ||
@@ -239,27 +237,6 @@ export default function AdminProducts({
                         </>
                     }
                 />
-
-                {result && result.refused.length > 0 && (
-                    <div className="space-y-2">
-                        <AlertError
-                            title={t('catalog.products.bulk.result_title')}
-                            errors={result.refused.map((refusal) =>
-                                refusal.name === null
-                                    ? refusal.reason
-                                    : `${refusal.name} (${refusal.sku}) — ${refusal.reason}`,
-                            )}
-                        />
-                        <Button
-                            variant="ghost"
-                            size="sm"
-                            onClick={() => setResult(null)}
-                        >
-                            <X className="size-4" aria-hidden="true" />
-                            {t('catalog.products.bulk.dismiss')}
-                        </Button>
-                    </div>
-                )}
 
                 <DataTable
                     columns={columns}
@@ -615,8 +592,7 @@ export default function AdminProducts({
                     ids={Array.from(selected).map(String)}
                     max={bulk.max}
                     onClose={() => setConfirming(false)}
-                    onDone={(done) => {
-                        setResult(done);
+                    onDone={() => {
                         setSelected(new Set());
                         setChoice('');
                         setConfirming(false);
@@ -747,8 +723,8 @@ function BulkOptions({ bulk }: { bulk: ProductBulkOptions }) {
 /**
  * Confirms a bulk action and sends it.
  *
- * The result arrives as flash data and is handed back product by product, so
- * the list can say exactly which products were left alone and why.
+ * The server answers with one notification: how many changed, and each product
+ * that was left alone with the reason.
  */
 function BulkConfirmDialog({
     choice,
@@ -766,7 +742,7 @@ function BulkConfirmDialog({
     ids: string[];
     max: number;
     onClose: () => void;
-    onDone: (result: ProductBulkResult | null) => void;
+    onDone: () => void;
 }) {
     const { t } = useTranslation();
     const [reason, setReason] = useState('');
@@ -775,8 +751,6 @@ function BulkConfirmDialog({
     const [processing, setProcessing] = useState(false);
 
     const submit = () => {
-        let received: ProductBulkResult | null = null;
-
         router.post(
             ProductBulkController.url(),
             {
@@ -801,13 +775,8 @@ function BulkConfirmDialog({
                 preserveScroll: true,
                 onStart: () => setProcessing(true),
                 onFinish: () => setProcessing(false),
-                onFlash: (flash) => {
-                    received =
-                        (flash.bulk_result as ProductBulkResult | undefined) ??
-                        null;
-                },
                 onError: (failed) => setErrors(failed),
-                onSuccess: () => onDone(received),
+                onSuccess: onDone,
             },
         );
     };
