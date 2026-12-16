@@ -335,11 +335,13 @@ describe('deciding', function () {
 describe('the status machine', function () {
     it('keeps approval and payment apart', function () {
         expect(RefundStatus::Approved->transitionsTo())
-            ->toBe([RefundStatus::Processed, RefundStatus::Failed]);
+            // Or taken back, until the money is sent (D75).
+            ->toBe([RefundStatus::Processed, RefundStatus::Failed, RefundStatus::Rejected]);
     });
 
     it('lets a failed refund be retried without being decided again', function () {
-        expect(RefundStatus::Failed->transitionsTo())->toBe([RefundStatus::Processed]);
+        // Sent again it reads as approved, so it is followed up; or it is given up (D75).
+        expect(RefundStatus::Failed->transitionsTo())->toBe([RefundStatus::Approved, RefundStatus::Processed, RefundStatus::Rejected]);
     });
 
     it('closes a rejected or processed refund', function (RefundStatus $status) {

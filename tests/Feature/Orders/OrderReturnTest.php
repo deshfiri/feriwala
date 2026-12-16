@@ -490,6 +490,25 @@ describe('the money', function () {
             ->and(WebhookDelivery::query()->where('event_type', WebhookEvent::RefundCompleted->value)->count())->toBe(1);
     });
 
+    it('says who gave the money back when it was not the gateway (D75)', function () {
+        $return = returnTestAsk(returnTestDeliveredOrder(), 1);
+        app(DecideOrderReturn::class)->approve($this->manager, $return, [], 'As the customer describes it.');
+        app(ReceiveReturnedItems::class)->handle($this->warehouseLead, $return, [new ReturnedLine(returnTestLine($return), 1, ReturnDisposition::Restock)], $this->warehouse);
+        app(RefundOrderReturn::class)->handle($this->manager, $return);
+
+        $refund = RefundRequest::query()->sole();
+        $refund->transitionTo(RefundStatus::Approved);
+        $refund->forceFill(['decided_by' => $this->manager->id])->save();
+        $refund->forceFill(['sent_by' => $this->warehouseLead->id, 'hand_note' => 'Sent by bKash to the customer.'])->save();
+        $refund->transitionTo(RefundStatus::Processed)->save();
+
+        $last = $return->refresh()->statusHistory()->get()->last();
+        expect($return->status)->toBe(ReturnStatus::Refunded)
+            ->and($last->changed_by)->toBe($this->warehouseLead->id)
+            ->and($last->source)->toBe(OrderStatusChangeSource::Staff)
+            ->and($last->internal_note)->toBe('Sent by bKash to the customer.');
+    });
+
     it('never loses a poisha when a line comes back in pieces', function () {
         // A poisha of discount makes three units cost 7,799.99 taka, which no
         // unit price divides into — the case rounding has to get right.

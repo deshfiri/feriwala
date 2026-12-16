@@ -111,4 +111,14 @@ enum AllocationType: string
             default => false,
         };
     }
+
+    /**
+     * What a customer paid for an order, rather than a fee of Banij's: a refund of
+     * it is owed by what happened to the order (D35, D56, D67), not by the rule on
+     * whether a fee may ever be given back (D17).
+     */
+    public function isOrderMoney(): bool
+    {
+        return in_array($this, [self::WebsiteGoods, self::WholesaleGoods, self::DeliveryCharge], true);
+    }
 }

@@ -15,6 +15,7 @@ use App\Domain\Billing\Enums\RefundStatus;
 use App\Domain\Billing\Exceptions\RefundRefused;
 use App\Domain\Billing\Models\Payment;
 use App\Domain\Billing\Models\RefundRequest;
+use App\Domain\Notification\Enums\StaffQueue;
 use App\Domain\Order\Enums\ReturnRefundState;
 use App\Domain\Order\Enums\ReturnStatus;
 use App\Domain\Order\Exceptions\ReturnRefused;
@@ -27,6 +28,7 @@ use Carbon\CarbonImmutable;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Database\DatabaseManager;
 use Illuminate\Database\UniqueConstraintViolationException;
+use Illuminate\Support\Facades\DB;
 
 /**
  * Start the money going back for goods that have come back (§26.3, §28, D17,
@@ -285,6 +287,8 @@ class RefundOrderReturn
             ),
             'requested_by' => $actor->id,
         ]);
+
+        DB::afterCommit(fn () => StaffQueue::RefundRequest->announce($refund));
 
         return $refund;
     }
