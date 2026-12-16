@@ -186,7 +186,7 @@ return [
 
         'orders.storefront_profit_reversed' => [
             'title' => 'Storefront profit taken back',
-            'description' => 'Goods came back on an order whose profit was already credited, so the difference was taken back.',
+            'description' => 'An order earned less than the profit already credited for it, so the difference was taken back.',
         ],
 
         'orders.storefront_profit_review' => [

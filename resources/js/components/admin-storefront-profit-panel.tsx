@@ -126,7 +126,8 @@ function CodCollectedBox({
             <div data-test="cod-collected">
                 {cod.collected === null ? (
                     <p className="text-muted-foreground text-sm">
-                        {t('storefront_profit.cod.not_yet')}
+                        {cod.locked_reason ??
+                            t('storefront_profit.cod.not_yet')}
                     </p>
                 ) : (
                     // Laid out as the Storefront profit card is: a tag and the
