@@ -2,6 +2,7 @@
 
 namespace App\Domain\Order\Actions;
 
+use App\Domain\Inventory\Actions\MoveReturnedStock;
 use App\Domain\Inventory\Data\MovementContext;
 use App\Domain\Inventory\Enums\StockBucket;
 use App\Domain\Inventory\Enums\StockMovementType;
@@ -36,7 +37,9 @@ use App\Models\User;
  *   - units still reserved are released to where they came from;
  *   - units a paid or confirmed order had moved into processing return to
  *     available, through the stock ledger that moved them, under a key. A
- *     purchase kept at Banij Warehouse had recorded them as sold to the Partner.
+ *     purchase kept at Banij Warehouse had recorded them as sold to the Partner,
+ *     and staff may have moved them since: they are then counted at the warehouse
+ *     that has them ({@see MoveReturnedStock}).
  *
  * The line's own reservation and any set aside for it since (a hold let go on,
  * a cancellation taken back) are both looked at, so none is left behind. A
@@ -54,13 +57,52 @@ class GiveBackOrderStock
         protected SupplierStockLedger $vendorLedger,
         protected AdvanceSupplierFulfilmentCommitment $commitments,
         protected CancelSupplierPayable $payables,
+        protected MoveReturnedStock $elsewhere,
     ) {}
 
-    public function handle(Order $order, ?User $actor, string $reason): void
+    /**
+     * @param  array<int, list<array{from: int, to: int, units: int}>>  $moved  the units of each line staff had moved
+     *                                                                          to another warehouse while they were a
+     *                                                                          Partner's
+     */
+    public function handle(Order $order, ?User $actor, string $reason, array $moved = []): void
     {
-        foreach ($order->items()->with(['stockReservation', 'activeAllocations'])->get() as $item) {
-            $this->line($order, $item, $actor, $reason);
+        $items = $order->items()->with(['stockReservation', 'activeAllocations.reservation'])->get();
+        $returning = [];
+
+        foreach ($items as $item) {
+            if (isset($moved[$item->id])) {
+                $returning[$item->id] = ['returned' => $this->returningToBanij($item), 'moved' => $moved[$item->id]];
+            }
         }
+
+        $this->elsewhere->lock(array_values($returning));
+
+        foreach ($items as $item) {
+            $this->line($order, $item, $actor, $reason);
+
+            if (isset($returning[$item->id])) {
+                $this->elsewhere->handle($returning[$item->id]['returned'], $returning[$item->id]['moved'], $order->reference.': '.$reason, $actor?->id);
+            }
+        }
+    }
+
+    /**
+     * The holds on Banij's own stock this line still has, whose units go back.
+     *
+     * @return list<StockReservation>
+     */
+    protected function returningToBanij(OrderItem $item): array
+    {
+        $returning = [];
+
+        foreach ([...$this->reservationsOf($item), ...$item->activeAllocations->map->reservation->filter()] as $reservation) {
+            if ($reservation->stock_item_id !== null && $reservation->status === StockReservationStatus::Committed && ! self::wasReturned($reservation)) {
+                $returning[$reservation->id] = $reservation;
+            }
+        }
+
+        return array_values($returning);
     }
 
     /** One line's, for a change to the order that replaces or removes it (D71). */

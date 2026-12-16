@@ -247,7 +247,8 @@ class CancelPaidWholesaleOrder
                 throw new OrderRefused($byStaff ? app(PurchaseUnitsInUse::class)->sentence($locked) : __('orders.wholesale_cancel.stock_in_use'), 'order');
             }
 
-            $this->stock->handle($locked, $actor, $reason);
+            // Back on sale in the warehouse that has them, wherever staff moved them.
+            $this->stock->handle($locked, $actor, $reason, $this->partnerPurchases->movedUnits($locked));
 
             if ($byStaff || $locked->shipsPartnerStock()) {
                 $this->stopFulfilment($locked, $actor, $reason, $byStaff);
