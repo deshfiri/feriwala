@@ -576,7 +576,7 @@ describe('the learning video embed', () => {
             expect(body(0)).toMatchObject({ event: 'play', position: 30 });
         });
 
-        it('asks for a fresh signed link when a private R2 one runs out, carrying on where it was', async () => {
+        it('asks again when a part of a private R2 video does not arrive, carrying on where it was', async () => {
             render(
                 <VideoPlayer
                     video={privateR2Video}
@@ -596,7 +596,7 @@ describe('the learning video embed', () => {
             );
             expect(screen.queryByText('learning.show.unavailable')).toBeNull();
 
-            // A link that keeps failing is given up on.
+            // One that keeps failing is given up on.
             fireEvent.error(element);
             fireEvent.error(element);
             fireEvent.error(element);

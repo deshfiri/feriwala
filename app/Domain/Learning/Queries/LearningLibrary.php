@@ -221,7 +221,7 @@ class LearningLibrary
      * How the page plays it (decided 2026-12-15): in the provider's own player
      * by its id (and, for Bunny and Cloudflare Stream, its embed link), or in
      * the browser's from a file link. A private R2 file plays through Banij's
-     * own address, which signs a fresh link each time it is asked.
+     * own address, which never says where the file is.
      *
      * @return array{source: string, provider_id: string|null, embed_url: string|null, src: string|null, hls: bool, private: bool}
      */

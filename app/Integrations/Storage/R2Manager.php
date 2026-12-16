@@ -191,6 +191,57 @@ class R2Manager
     }
 
     /**
+     * Which version of an object is in the bucket, how long it is and what it is
+     * said to be.
+     *
+     * @param  array{account_id: ?string, access_key_id: ?string, secret_access_key: ?string, bucket: ?string, endpoint: ?string, region: string, public_domain: ?string, default_visibility: string}  $credentials
+     * @return array{version: string, bytes: int, type: string}
+     */
+    public function about(array $credentials, string $key): array
+    {
+        $file = $this->client($credentials)->headObject(['Bucket' => (string) $credentials['bucket'], 'Key' => $key]);
+
+        return ['version' => (string) $file->get('ETag'), 'bytes' => (int) $file->get('ContentLength'), 'type' => (string) $file->get('ContentType')];
+    }
+
+    /**
+     * One range of an object, passed on as it arrives and never held whole.
+     *
+     * @param  array{account_id: ?string, access_key_id: ?string, secret_access_key: ?string, bucket: ?string, endpoint: ?string, region: string, public_domain: ?string, default_visibility: string}  $credentials
+     * @return array{from: int, to: int, total: int, type: string, send: callable(): void}
+     */
+    public function part(array $credentials, string $key, string $range): array
+    {
+        $answer = $this->client($credentials)->getObject([
+            'Bucket' => (string) $credentials['bucket'],
+            'Key' => $key,
+            'Range' => $range,
+            '@http' => ['stream' => true, 'decode_content' => false],
+        ]);
+
+        if (preg_match('#^bytes (\d+)-(\d+)/(\d+)$#', (string) $answer->get('ContentRange'), $match) !== 1) {
+            throw new RuntimeException('R2 did not say which part it sent.');
+        }
+
+        $body = $answer->get('Body');
+
+        return [
+            'from' => (int) $match[1],
+            'to' => (int) $match[2],
+            'total' => (int) $match[3],
+            'type' => (string) $answer->get('ContentType'),
+            'send' => static function () use ($body): void {
+                while (! $body->eof() && connection_aborted() === 0) {
+                    echo $body->read(64 * 1024);
+                    flush();
+                }
+
+                $body->close();
+            },
+        ];
+    }
+
+    /**
      * Copies an object inside the bucket, only if it is still the version that
      * was read. Asked of R2 itself: the filesystem's own copy first reads the
      * object's access list, which R2 does not have.

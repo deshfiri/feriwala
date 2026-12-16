@@ -3,6 +3,7 @@
 namespace App\Domain\Learning\Actions;
 
 use App\Domain\Learning\Enums\LearningVideoSource;
+use App\Domain\Learning\Models\LearningVideo;
 use App\Domain\Learning\PrivateR2Videos;
 use App\Domain\Learning\VideoLinks;
 use Illuminate\Support\Facades\Http;
@@ -68,12 +69,28 @@ class FetchVideoMetadata
 
             return [
                 ...$this->found($private !== null || str_ends_with((string) parse_url($url, PHP_URL_HOST), '.r2.dev') ? LearningVideoSource::R2 : LearningVideoSource::Url, null),
-                // A private file is read through a link signed for a few minutes.
-                'read_url' => $private !== null && $r2->canSign($private['bucket']) ? $r2->signedUrl($private['key'], null) : $url,
+                'read_url' => $private === null ? $url : $this->privateFile($url, $private, $r2),
             ];
         }
 
         return $this->found(null, null);
+    }
+
+    /**
+     * Where staff's browser reads a private file: one already saved, through
+     * Banij; one not saved yet, through a link signed for a few minutes.
+     *
+     * @param  array{bucket: string, key: string}  $private
+     */
+    protected function privateFile(string $url, array $private, PrivateR2Videos $r2): ?string
+    {
+        $saved = LearningVideo::query()->where('url', $url)->whereNotNull('storage_key')->first();
+
+        return match (true) {
+            $saved !== null => route('admin.learning-center.videos.file', $saved->public_id),
+            $r2->isConnected($private['bucket']) => $r2->linkBeforeSaving($private['key']),
+            default => $url,
+        };
     }
 
     /**

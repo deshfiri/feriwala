@@ -144,7 +144,7 @@ class VideoLinks
 
     /**
      * A link into an R2 bucket through R2's own API address, which is private:
-     * it plays only through a link signed with the bucket's keys. Null for any
+     * it plays only through Banij ({@see PrivateR2Videos}). Null for any
      * other link — a bucket's public r2.dev or custom-domain address plays as
      * it is.
      *
