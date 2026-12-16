@@ -11,7 +11,6 @@ import {
     DropdownMenuGroup,
     DropdownMenuItem,
     DropdownMenuLabel,
-    DropdownMenuSeparator,
     DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
 import {
@@ -73,7 +72,32 @@ const itemClasses = cn(
  * normally where else they appear, and Bangla (which has no case) is untouched.
  */
 const activeItemClasses = cn(
-    'data-[active=true]:bg-nav-active data-[active=true]:text-nav-active-foreground data-[active=true]:[&>svg]:text-nav-active-foreground data-[active=true]:hover:bg-nav-active data-[active=true]:hover:text-nav-active-foreground relative data-[active=true]:font-semibold',
+    'data-[active=true]:bg-nav-active data-[active=true]:text-nav-active-foreground data-[active=true]:[&>svg]:text-nav-active-foreground relative data-[active=true]:font-semibold',
+    // Under the pointer, pressed, and while its section is open, where
+    // `ui/sidebar` has a grey of its own that outranked the fill.
+    'data-[active=true]:hover:bg-nav-active data-[active=true]:hover:text-nav-active-foreground data-[active=true]:hover:[&>svg]:text-nav-active-foreground',
+    'data-[active=true]:active:bg-nav-active data-[active=true]:active:text-nav-active-foreground',
+    'data-[active=true]:data-[state=open]:hover:bg-nav-active data-[active=true]:data-[state=open]:hover:text-nav-active-foreground',
+);
+
+/**
+ * The pages of a section hang from their menu by lines, as replies hang from a
+ * comment on YouTube (Project Owner, 2026-12-17): one runs down from the menu's
+ * icon and a curve turns off it to each page, ending with the last. They replace
+ * the pages' own icons, which only said the same thing again beside every name.
+ *
+ * Drawn by each page for itself, so a section opening inside another keeps the
+ * outer line running past it. The space between rows is inside them, not between
+ * them, so the line never breaks; the curve meets the middle of a 32px row, or
+ * of the slide-out menu's 44px one.
+ */
+const branchClasses = 'mx-0 translate-x-0 gap-0 border-l-0 p-0';
+
+const branchItemClasses = cn(
+    'relative pt-0.5 pl-4',
+    'before:border-sidebar-line before:pointer-events-none before:absolute before:top-0 before:left-0 before:h-[1.125rem] before:w-3 before:rounded-bl-[0.625rem] before:border-b before:border-l',
+    'in-data-[mobile=true]:before:h-6',
+    'not-last:after:border-sidebar-line not-last:after:pointer-events-none not-last:after:absolute not-last:after:inset-y-0 not-last:after:left-0 not-last:after:border-l',
 );
 
 /**
@@ -202,7 +226,10 @@ function NavBranch({
                 </CollapsibleTrigger>
 
                 <CollapsibleContent>
-                    <SidebarMenuSub className="mt-0.5 mr-0 ml-[1.1875rem] gap-0.5 px-2">
+                    {/* The line starts under the middle of the menu's icon. */}
+                    <SidebarMenuSub
+                        className={cn(branchClasses, 'ml-[1.09375rem]')}
+                    >
                         {children.map((child) =>
                             child.items && child.items.length > 0 ? (
                                 <NavSubBranch
@@ -239,7 +266,7 @@ function holdsPage(item: NavItem, isCurrentUrl: IsCurrentUrlFn): boolean {
  * which menu you are in and which page of it.
  */
 const subButtonClasses = cn(
-    'text-sidebar-foreground [&>svg]:text-muted-foreground hover:[&>svg]:text-sidebar-accent-foreground data-[active=true]:bg-nav-active data-[active=true]:text-nav-active-foreground data-[active=true]:[&>svg]:text-nav-active-foreground data-[active=true]:hover:bg-nav-active data-[active=true]:hover:text-nav-active-foreground h-8 rounded-md px-2.5 data-[active=true]:font-semibold',
+    'text-sidebar-foreground data-[active=true]:bg-nav-active data-[active=true]:text-nav-active-foreground data-[active=true]:hover:bg-nav-active data-[active=true]:hover:text-nav-active-foreground data-[active=true]:active:bg-nav-active data-[active=true]:active:text-nav-active-foreground h-8 translate-x-0 rounded-lg px-2.5 data-[active=true]:font-semibold',
     thumbRow,
 );
 
@@ -259,7 +286,7 @@ function NavSubLink({
     const closeOnPick = useCloseOnPick();
 
     return (
-        <SidebarMenuSubItem>
+        <SidebarMenuSubItem className={branchItemClasses}>
             <SidebarMenuSubButton
                 asChild
                 isActive={active}
@@ -271,7 +298,6 @@ function NavSubLink({
                     aria-current={active ? 'page' : undefined}
                     onClick={closeOnPick}
                 >
-                    {item.icon && <item.icon aria-hidden="true" />}
                     <span>{titleCase(item.title)}</span>
                     {item.badge && <NavBadgePill badge={item.badge} />}
                 </Link>
@@ -299,28 +325,27 @@ function NavSubBranch({
             className="group/subcollapsible"
             defaultOpen={holding}
         >
-            <SidebarMenuSubItem>
+            <SidebarMenuSubItem className={branchItemClasses}>
                 <CollapsibleTrigger asChild>
                     <SidebarMenuSubButton
                         asChild
                         className={cn(
-                            'text-sidebar-foreground [&>svg]:text-muted-foreground hover:[&>svg]:text-sidebar-accent-foreground h-8 cursor-pointer rounded-md px-2.5',
+                            'text-sidebar-foreground [&>svg]:text-muted-foreground hover:[&>svg]:text-sidebar-accent-foreground h-8 w-full translate-x-0 cursor-pointer rounded-lg px-2.5',
                             thumbRow,
                             holding && holdingClasses,
                         )}
                     >
                         <button type="button">
-                            {item.icon && <item.icon aria-hidden="true" />}
                             <span>{titleCase(item.title)}</span>
                             <ChevronRight
                                 aria-hidden="true"
-                                className="ml-auto size-3.5 shrink-0 transition-transform duration-200 group-data-[state=open]/subcollapsible:rotate-90"
+                                className="ml-auto size-4 shrink-0 transition-transform duration-200 group-data-[state=open]/subcollapsible:rotate-90"
                             />
                         </button>
                     </SidebarMenuSubButton>
                 </CollapsibleTrigger>
                 <CollapsibleContent>
-                    <SidebarMenuSub className="mx-0 mt-0.5 ml-2.5 gap-0.5 px-2">
+                    <SidebarMenuSub className={cn(branchClasses, 'ml-4')}>
                         {(item.items ?? []).map((child) => (
                             <NavSubLink
                                 key={child.title}
@@ -354,21 +379,24 @@ function NavFlyout({
         const active = child.isActive ?? isCurrentUrl(child.href);
 
         return (
-            <DropdownMenuItem key={child.title} asChild>
-                <Link
-                    href={child.href}
-                    prefetch
-                    aria-current={active ? 'page' : undefined}
+            <div key={child.title} className={branchItemClasses}>
+                <DropdownMenuItem
+                    asChild
                     className={cn(
-                        'cursor-pointer',
+                        'h-8 cursor-pointer px-2.5',
                         active &&
-                            'bg-nav-active text-nav-active-foreground [&>svg]:text-nav-active-foreground font-semibold',
+                            'bg-nav-active text-nav-active-foreground focus:bg-nav-active focus:text-nav-active-foreground font-semibold',
                     )}
                 >
-                    {child.icon && <child.icon aria-hidden="true" />}
-                    <span>{titleCase(child.title)}</span>
-                </Link>
-            </DropdownMenuItem>
+                    <Link
+                        href={child.href}
+                        prefetch
+                        aria-current={active ? 'page' : undefined}
+                    >
+                        <span>{titleCase(child.title)}</span>
+                    </Link>
+                </DropdownMenuItem>
+            </div>
         );
     };
 
@@ -394,19 +422,25 @@ function NavFlyout({
                     <DropdownMenuLabel>
                         {titleCase(item.title)}
                     </DropdownMenuLabel>
-                    <DropdownMenuSeparator />
-                    {(item.items ?? []).map((child) =>
-                        child.items && child.items.length > 0 ? (
-                            <DropdownMenuGroup key={child.title}>
-                                <DropdownMenuLabel className="text-muted-foreground pt-2 text-xs font-semibold">
-                                    {titleCase(child.title)}
-                                </DropdownMenuLabel>
-                                {child.items.map(page)}
-                            </DropdownMenuGroup>
-                        ) : (
-                            page(child)
-                        ),
-                    )}
+                    <div className="ml-4">
+                        {(item.items ?? []).map((child) =>
+                            child.items && child.items.length > 0 ? (
+                                <DropdownMenuGroup
+                                    key={child.title}
+                                    className={branchItemClasses}
+                                >
+                                    <DropdownMenuLabel className="text-muted-foreground flex h-8 items-center px-2.5 text-xs font-semibold">
+                                        {titleCase(child.title)}
+                                    </DropdownMenuLabel>
+                                    <div className="ml-4">
+                                        {child.items.map(page)}
+                                    </div>
+                                </DropdownMenuGroup>
+                            ) : (
+                                page(child)
+                            ),
+                        )}
+                    </div>
                 </DropdownMenuContent>
             </DropdownMenu>
         </SidebarMenuItem>
