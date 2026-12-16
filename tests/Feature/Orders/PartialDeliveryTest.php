@@ -17,6 +17,7 @@ use App\Domain\Inventory\Models\StockItem;
 use App\Domain\Inventory\Models\Warehouse;
 use App\Domain\Inventory\StockReservations;
 use App\Domain\Order\Actions\AdvanceOrderCourierStatus;
+use App\Domain\Order\Actions\AdvanceOrderDeliveryStatus;
 use App\Domain\Order\Actions\ConfirmOrderPayment;
 use App\Domain\Order\Actions\CorrectCodCollection;
 use App\Domain\Order\Actions\PlaceWebsiteOrder;
@@ -24,6 +25,7 @@ use App\Domain\Order\Actions\ReceiveCourierReturn;
 use App\Domain\Order\Actions\RecordDeliveryOutcome;
 use App\Domain\Order\Actions\RecoverOutstandingCharges;
 use App\Domain\Order\Actions\ReleaseDueStorefrontProfits;
+use App\Domain\Order\Actions\ResendUndeliveredOrder;
 use App\Domain\Order\Actions\SettleStorefrontProfit;
 use App\Domain\Order\Data\DeliveryOutcomeSubmission;
 use App\Domain\Order\Data\WebsiteOrderSubmission;
@@ -43,7 +45,9 @@ use App\Domain\Order\Models\CourierReturn;
 use App\Domain\Order\Models\Order;
 use App\Domain\Order\Models\OrderDeliveryCharge;
 use App\Domain\Order\Models\OrderDeliveryOutcome;
+use App\Domain\Order\Models\PartnerPayable;
 use App\Domain\Order\Models\PartnerStorefrontProfit;
+use App\Domain\Order\PartnerPayableRule;
 use App\Domain\Order\Queries\StorefrontProfitSummary;
 use App\Domain\Package\Enums\PackageFeature;
 use App\Domain\Settings\Enums\SettingType;
@@ -455,14 +459,20 @@ describe('a partial delivery paid online (D67)', function () {
 });
 
 describe('a partial delivery nobody has counted', function () {
+    /** Packed and handed over, which a courier's report needs. */
+    function partialDispatch(Order $order): void
+    {
+        foreach ([OrderStatus::Processing, OrderStatus::Packing, OrderStatus::ReadyForPickup, OrderStatus::Shipped] as $step) {
+            $order->refresh()->moveTo($step, new StatusChange(reason: 'Dispatched by the test.'), OrderStatusChangeSource::Staff);
+        }
+    }
+
     /** The courier's own word that part of the parcel was kept: nothing says how much. */
     function partialCourierSays(Order $order): void
     {
         $shipment = Shipment::query()->where('order_id', $order->id)->firstOrFail();
 
-        foreach ([OrderStatus::Processing, OrderStatus::Packing, OrderStatus::ReadyForPickup, OrderStatus::Shipped] as $step) {
-            $order->refresh()->moveTo($step, new StatusChange(reason: 'Dispatched by the test.'), OrderStatusChangeSource::Staff);
-        }
+        partialDispatch($order);
 
         app(AdvanceOrderCourierStatus::class)->handle($order->refresh(), OrderCourierStatus::Assigned, test()->staff, 'Booked by the test.');
 
@@ -502,7 +512,8 @@ describe('a partial delivery nobody has counted', function () {
 
         $shown = app(StorefrontProfitSummary::class)->forOrder($order);
         expect($shown['profit'])->toBeNull()
-            ->and($shown['breakdown']['customer_collection'])->toBeNull()
+            ->and($shown['breakdown'])->toBeNull()
+            ->and($shown['release_at'])->toBeNull()
             ->and($shown['reason'])->toBe(__('storefront_profit.reasons.kept_not_recorded'))
             ->and(app(CorrectCodCollection::class)->refusal($order))->toBe(__('storefront_profit.cod.refused.kept_not_recorded'));
     });
@@ -541,6 +552,11 @@ describe('a partial delivery nobody has counted', function () {
         $order = partialShippedOrder();
         partialCourierSays($order);
 
+        // What they paid for the delivery is said outright, never taken for nothing.
+        expect(fn () => partialCount($order, 0))->toThrow(InvalidArgumentException::class, 'enter what they paid for the delivery')
+            ->and(fn () => partialCount($order, 0, ['collectedCod' => partialTaka('120.00'), 'deliveryChargeCollected' => partialTaka('0.00')]))
+            ->toThrow(InvalidArgumentException::class, 'enter what they paid for the delivery');
+
         $outcome = partialCount($order, 0, ['deliveryChargeCollected' => partialTaka('100.00')]);
 
         // ৳20 of the delivery charge was not paid.
@@ -551,6 +567,11 @@ describe('a partial delivery nobody has counted', function () {
             ->and(partialProfit($order)->profit_amount->toDecimal())->toBe('0.00')
             ->and(partialProfit($order)->collected_amount->toDecimal())->toBe('100.00')
             ->and(app(CorrectCodCollection::class)->refusal($order->refresh()))->toBe(__('storefront_profit.cod.refused.nothing_kept'));
+
+        // ৳100 of the ৳120 delivery was paid, and nothing else was owed at the door.
+        $this->actingAs($this->staff)->get(route('admin.orders.show', $order->public_id))->assertInertia(fn (Assert $page) => $page
+            ->where('order.storefront_profit.cod.collected.amount', '100.00')
+            ->where('order.storefront_profit.cod.short_by.amount', '20.00'));
 
         $return = CourierReturn::query()->where('order_id', $order->id)->sole();
         app(ReceiveCourierReturn::class)->handle($this->staff, $return, [$return->items()->sole()->public_id => ['restock' => 2, 'damaged' => 0]]);
@@ -598,19 +619,23 @@ describe('a partial delivery nobody has counted', function () {
             ->and(partialBalance())->toBe('440.00');
     });
 
-    it('takes back what was paid before anybody counted', function (int $kept, ?string $paid, string $left) {
-        $order = partialShippedOrder();
-        partialCourierSays($order);
-
-        // As it was until 2026-12-16: credited on the whole order.
+    /** As it was until 2026-12-16: credited on the whole order, a day before this. */
+    function partialCreditedEarly(Order $order): void
+    {
         $profit = partialProfit($order);
         $credit = app(WalletService::class)->credit(
-            app(OpenWallet::class)->handle($this->account, Currency::BDT), LedgerTransactionType::SalesCredit, partialTaka('1072.80'),
+            app(OpenWallet::class)->handle(test()->account, Currency::BDT), LedgerTransactionType::SalesCredit, partialTaka('1072.80'),
             new PostingContext(source: 'partner_storefront_profit', description: 'Storefront profit', idempotencyKey: $profit->creditKey()), BalanceType::Withdrawable,
         );
         $profit->transitionTo(StorefrontProfitStatus::Released);
-        $profit->forceFill(['status_reason' => null, 'released_amount' => partialTaka('1072.80'), 'released_at' => now(), 'wallet_transaction_id' => $credit->id])->save();
-        $this->travelTo(now()->addDay());
+        $profit->forceFill(['status_reason' => null, 'released_amount' => partialTaka('1072.80'), 'released_at' => now(), 'wallet_transaction_id' => $credit->id, 'collected_at' => now(), 'collected_amount' => partialTaka('2720.00')])->save();
+        test()->travelTo(now()->addDay());
+    }
+
+    it('takes back what was paid before anybody counted', function (int $kept, ?string $paid, string $left, string $collected) {
+        $order = partialShippedOrder();
+        partialCourierSays($order);
+        partialCreditedEarly($order);
 
         // Brought up to date again without a count, nothing is taken on a guess.
         app(SettleStorefrontProfit::class)->sync($order->refresh());
@@ -622,17 +647,100 @@ describe('a partial delivery nobody has counted', function () {
             'responsibility' => $kept === 2 ? null : ChargeResponsibility::Banij,
             'collectedCod' => $paid === null ? null : partialTaka($paid),
             'adjustmentReason' => $paid === null ? null : 'Paid less at the door.',
+            'deliveryChargeCollected' => $kept === 0 ? partialTaka('120.00') : null,
         ]);
+
+        // The order page says what was really collected, not what was assumed.
+        $this->actingAs($this->staff)->get(route('admin.orders.show', $order->public_id))->assertInertia(fn (Assert $page) => $page
+            ->where('order.storefront_profit.cod.collected.amount', $collected));
 
         expect(partialBalance())->toBe($left)
             ->and(Artisan::call('orders:partial-deliveries'))->toBe(0)
             ->and(Artisan::output())->not->toContain($order->reference);
     })->with([
-        'one kept' => [1, null, '535.80'],
-        'none kept' => [0, null, '0.00'],
-        'all kept, for less' => [2, '2000.00', '360.00'],
-        'all kept, in full' => [2, null, '1072.80'],
+        'one kept' => [1, null, '535.80', '1420.00'],
+        'none kept' => [0, null, '0.00', '120.00'],
+        'all kept, for less' => [2, '2000.00', '360.00', '2000.00'],
+        'all kept, in full' => [2, null, '1072.80', '2720.00'],
     ]);
+
+    it('charges a loss the count finds after the profit was paid, as if it had been counted in time', function () {
+        websiteTestWallet($this->account, '500.00');
+        $order = partialShippedOrder();
+        partialCourierSays($order);
+        partialCreditedEarly($order);
+
+        // ৳800 for one unit: ৳78 short of its wholesale price, the delivery and the COD charge (D65).
+        partialCount($order, 1, ['responsibility' => ChargeResponsibility::Banij, 'collectedCod' => partialTaka('800.00'), 'adjustmentReason' => 'Paid less at the door.']);
+
+        expect(partialCharges($order))->toBe(['cod_shortfall:partner:78.00'])
+            ->and(partialBalance())->toBe('422.00')
+            ->and(partialProfit($order)->status)->toBe(StorefrontProfitStatus::Reversed);
+
+        app(SettleStorefrontProfit::class)->sync($order->refresh());
+        expect(partialBalance())->toBe('422.00');
+    });
+
+    it('still receives the parcel after all of a paid profit was taken back', function () {
+        $order = partialShippedOrder();
+        partialCourierSays($order);
+        partialCreditedEarly($order);
+        partialCount($order, 0, ['deliveryChargeCollected' => partialTaka('120.00')]);
+        expect(partialProfit($order)->status)->toBe(StorefrontProfitStatus::Reversed);
+
+        $return = CourierReturn::query()->where('order_id', $order->id)->sole();
+        app(ReceiveCourierReturn::class)->handle($this->staff, $return, [$return->items()->sole()->public_id => ['restock' => 2, 'damaged' => 0]]);
+
+        expect($return->refresh()->status)->toBe(CourierReturnStatus::Received)
+            ->and($this->shelf->refresh()->available)->toBe(50)
+            ->and(partialCharges($order))->toBe(['return_charge:partner:60.00']);
+    });
+
+    it('never holds a price raised after the 24 hours against the Partner', function (?string $paid, array $charges) {
+        PartnerPayableRule::startAt(now()->toImmutable());
+        websiteTestWallet($this->account, '1000.00');
+        $order = partialShippedOrder();
+        partialCourierSays($order);
+
+        $this->travelTo(now()->addDays(3));
+        $this->product->refresh()->forceFill(['wholesale_price' => partialTaka('1400.00')])->save();
+        $this->travelTo(now()->addDay());
+        partialCount($order, 1, [
+            'responsibility' => ChargeResponsibility::Banij,
+            'collectedCod' => $paid === null ? null : partialTaka($paid),
+            'adjustmentReason' => $paid === null ? null : 'Paid less at the door.',
+        ]);
+        partialAfterHold($order);
+
+        expect(PartnerPayable::query()->count())->toBe(0)
+            ->and(partialCharges($order))->toBe($charges);
+    })->with([
+        'paid in full: nothing owed' => [null, []],
+        'paid less: what it was short by then' => ['800.00', ['cod_shortfall:partner:78.00']],
+    ]);
+
+    it('receives a parcel sent a second time before it is counted', function () {
+        websiteTestWallet($this->account, '1000.00');
+        $order = partialShippedOrder();
+        app(RecordDeliveryOutcome::class)->handle($this->staff, $order, new DeliveryOutcomeSubmission(
+            outcome: DeliveryOutcome::FailedDelivery,
+            deliveryChargeCollected: partialTaka('120.00'),
+            responsibility: ChargeResponsibility::Partner,
+        ));
+        partialDispatch($order);
+        app(ResendUndeliveredOrder::class)->handle($this->staff, $order->refresh(), partialTaka('0.00'), null, [], 'The customer asked for it again.');
+
+        foreach ([OrderDeliveryStatus::Shipped, OrderDeliveryStatus::OutForDelivery, OrderDeliveryStatus::PartiallyDelivered] as $step) {
+            app(AdvanceOrderDeliveryStatus::class)->handle($order->refresh(), $step, null, 'The courier says so.');
+        }
+
+        $return = CourierReturn::query()->where('order_id', $order->id)->where('status', CourierReturnStatus::WaitingForParcel->value)->sole();
+        app(ReceiveCourierReturn::class)->handle($this->staff, $return, [$return->items()->sole()->public_id => ['restock' => 1, 'damaged' => 0]], 'One was kept.');
+
+        expect($return->refresh()->status)->toBe(CourierReturnStatus::Received)
+            ->and(partialCount($order, 1)->return_status)->toBe(ReturnProgress::Confirmed)
+            ->and(partialCharges($order))->toBe(['return_charge:partner:60.00']);
+    });
 
     it('asks for it on the order page, and takes nothing else there', function () {
         $order = partialShippedOrder();
@@ -665,6 +773,11 @@ describe('a partial delivery nobody has counted', function () {
 
         $save(['outcome' => 'partially_delivered', 'kept' => [$line->public_id => 2]])->assertSessionHasNoErrors();
 
+        // Somebody who opened the page before it was saved is refused too, under the lock.
+        expect(fn () => app(RecordDeliveryOutcome::class)->handle($this->staff, $order->refresh(), new DeliveryOutcomeSubmission(
+            outcome: DeliveryOutcome::PartiallyDelivered, responsibility: ChargeResponsibility::Partner, keptQuantities: [$line->public_id => 1],
+        ), updating: true))->toThrow(InvalidArgumentException::class, __('delivery_outcome.refused.settled'));
+
         // Recorded once; after that there is nothing left to ask.
         $page()->assertInertia(fn (Assert $shown) => $shown
             ->where('delivery_settlement.awaits_count', false)
@@ -684,12 +797,27 @@ describe('a partial delivery paid online that nobody has counted', function () {
         }
         app(SettleStorefrontProfit::class)->sync($order->refresh());
 
-        expect(partialAfterHold($order))->toBe(['review_required', 'kept_not_recorded', '0.00']);
+        expect(partialAfterHold($order))->toBe(['review_required', 'kept_not_recorded', '0.00'])
+            // Nothing is paid on the day it would have been, so no day is shown.
+            ->and(app(StorefrontProfitSummary::class)->forOrder($order)['release_at'])->toBeNull();
 
         partialCount($order, $kept);
 
         // The delivery charge they paid stays paid.
-        expect(RefundRequest::query()->where('payment_id', $order->payment_id)->sole()->amount->toDecimal())->toBe($refunded)
+        $refund = RefundRequest::query()->where('payment_id', $order->payment_id)->sole();
+        expect($refund->amount->toDecimal())->toBe($refunded)
             ->and(partialAfterHold($order)[2])->toBe('0.00');
+
+        // Sent back, and the same count confirmed as its parcel arrives: nothing more is refunded.
+        $refund->transitionTo(RefundStatus::Approved)->save();
+        $refund->transitionTo(RefundStatus::Processed)->save();
+        app(RecordDeliveryOutcome::class)->handle($this->staff, $order->refresh(), new DeliveryOutcomeSubmission(
+            outcome: DeliveryOutcome::PartiallyDelivered,
+            returnStatus: ReturnProgress::Confirmed,
+            responsibility: ChargeResponsibility::Partner,
+            keptQuantities: [$order->items()->sole()->public_id => $kept],
+        ));
+
+        expect(RefundRequest::query()->where('payment_id', $order->payment_id)->count())->toBe(1);
     })->with(['one kept' => [1, '1300.00'], 'none kept' => [0, '2600.00']]);
 });

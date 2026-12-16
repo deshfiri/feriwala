@@ -200,15 +200,31 @@ export default function DeliveryOutcomeDialog({
     // Counted after the courier's word (D74), it may also be nothing, or everything.
     const countedNothing =
         counting && (partialKind === 'none' || partialKind === 'paid_delivery');
-    const countedAll = counting && partialKind === 'all';
     // A partial delivery (D65): the customer kept some units and paid for them.
-    const keptSome = partial && !countedNothing && !countedAll;
+    const asksItems =
+        partial && !countedNothing && !(counting && partialKind === 'all');
     const paysForGoods = delivered || (partial && !countedNothing);
     const lines = panel.lines ?? [];
+    const keptOf = (line: { id: string }) => form.data.kept[line.id] ?? '';
+    const itemsAnswered =
+        lines.length > 0 && lines.every((line) => keptOf(line) !== '');
+    // Counted item by item it may still come to everything. Nothing is an answer of
+    // its own: it asks what was paid for the delivery instead.
+    const countedAll =
+        counting &&
+        (partialKind === 'all' ||
+            (asksItems &&
+                itemsAnswered &&
+                lines.every((line) => Number(keptOf(line)) >= line.quantity)));
+    const countedZero =
+        counting &&
+        asksItems &&
+        itemsAnswered &&
+        lines.every((line) => Number(keptOf(line)) === 0);
     // Every line answered before a partial delivery can be confirmed.
     const keptAnswered =
-        !keptSome ||
-        lines.every((line) => (form.data.kept[line.id] ?? '') !== '');
+        !asksItems ||
+        (!countedZero && lines.every((line) => keptOf(line) !== ''));
     const notKept = NOT_KEPT.includes(outcome) && !countedAll;
     const asksDeliveryCharge = notKept && (!partial || countedNothing) && cod;
     // A failed delivery always waits for the parcel to come back; Receive
@@ -272,7 +288,9 @@ export default function DeliveryOutcomeDialog({
 
     // Ask the server what confirming would do, a moment after the last change.
     useEffect(() => {
-        if (!open || outcome === '') {
+        // What was kept comes first: until it is answered there is nothing to work out.
+        if (!open || outcome === '' || (counting && !keptAnswered)) {
+            sequence.current += 1;
             setPreview(null);
 
             return;
@@ -282,9 +300,19 @@ export default function DeliveryOutcomeDialog({
         const timer = window.setTimeout(() => {
             setPreviewing(true);
             http.transform(() => payload);
-            http.submit(OrderDeliveryOutcomeController.preview(orderId))
-                .then((answer) => {
+            http.submit(OrderDeliveryOutcomeController.preview(orderId), {
+                // Refused before it was worked out: say why, as for any other refusal.
+                onError: (refused) => {
                     if (ticket === sequence.current) {
+                        setPreview({
+                            valid: false,
+                            message: String(Object.values(refused)[0] ?? ''),
+                        });
+                    }
+                },
+            })
+                .then((answer) => {
+                    if (ticket === sequence.current && answer) {
                         setPreview(answer);
                     }
                 })
@@ -302,7 +330,7 @@ export default function DeliveryOutcomeDialog({
 
         return () => window.clearTimeout(timer);
         // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, [payload, open, orderId]);
+    }, [payload, open, orderId, counting, keptAnswered]);
 
     const close = () => {
         if (form.processing) {
@@ -515,7 +543,7 @@ export default function DeliveryOutcomeDialog({
                                     </Notice>
                                 )}
 
-                                {keptSome && lines.length > 0 && (
+                                {asksItems && lines.length > 0 && (
                                     <div
                                         className="min-w-0 space-y-2"
                                         data-test="partial-kept"
@@ -580,6 +608,16 @@ export default function DeliveryOutcomeDialog({
                                                 </li>
                                             ))}
                                         </ul>
+                                        {countedZero && (
+                                            <p
+                                                role="status"
+                                                className="text-warning text-sm"
+                                            >
+                                                {t(
+                                                    'delivery_outcome.ui.count_none_hint',
+                                                )}
+                                            </p>
+                                        )}
                                         <InputError message={errors.kept} />
                                     </div>
                                 )}
@@ -771,9 +809,14 @@ export default function DeliveryOutcomeDialog({
                                     {previewing && <Spinner />}
                                 </h3>
 
-                                {outcome === '' && (
+                                {(outcome === '' ||
+                                    (counting && !keptAnswered)) && (
                                     <p className="text-muted-foreground">
-                                        {t('delivery_outcome.ui.preview_empty')}
+                                        {t(
+                                            counting
+                                                ? 'delivery_outcome.ui.count_preview_empty'
+                                                : 'delivery_outcome.ui.preview_empty',
+                                        )}
                                     </p>
                                 )}
 

@@ -3,11 +3,11 @@
 namespace App\Console\Commands;
 
 use App\Domain\Order\Enums\OrderDeliveryStatus;
-use App\Domain\Order\Enums\StorefrontProfitStatus;
 use App\Domain\Order\Models\Order;
 use App\Domain\Order\Models\OrderDeliveryOutcome;
 use App\Domain\Order\Models\OrderDeliveryStatusChange;
 use App\Domain\Order\Models\PartnerStorefrontProfit;
+use App\Domain\Order\Queries\PaidBeforeCount;
 use App\Support\Money\Money;
 use Illuminate\Console\Command;
 
@@ -27,7 +27,7 @@ class PartialDeliveriesCommand extends Command
 
     protected $description = 'List partly delivered orders with nothing recorded about what was kept, and any profit already paid on them (read-only)';
 
-    public function handle(): int
+    public function handle(PaidBeforeCount $paidBeforeCount): int
     {
         $rows = [];
         $paidOrders = 0;
@@ -37,16 +37,16 @@ class PartialDeliveriesCommand extends Command
             ->where('delivery_status', OrderDeliveryStatus::PartiallyDelivered->value)
             ->whereNull('cancelled_at')
             ->with('businessAccount:id,name')
-            ->chunkById(200, function ($orders) use (&$rows, &$paidOrders, &$paid): void {
+            ->chunkById(200, function ($orders) use ($paidBeforeCount, &$rows, &$paidOrders, &$paid): void {
                 foreach ($orders as $order) {
                     if (! OrderDeliveryOutcome::awaitsCount($order)) {
                         continue;
                     }
 
                     $profit = PartnerStorefrontProfit::query()->where('order_id', $order->id)->first();
-                    $credited = $profit?->status === StorefrontProfitStatus::Released ? $profit->netCredited() : null;
+                    $credited = $paidBeforeCount->for($order);
 
-                    if ($credited?->isPositive() === true) {
+                    if ($credited !== null) {
                         $paidOrders++;
                         $paid = $paid->plus($credited);
                     }

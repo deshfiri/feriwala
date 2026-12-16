@@ -285,7 +285,7 @@ return [
             ],
             'failed' => 'Could not be posted yet; it is tried again automatically',
             'credited' => 'Credited to the Partner\'s wallet',
-            'taken_back' => 'The replacement came back, like a normal return: taken back from the Partner for those units.',
+            'taken_back' => 'Taken back from the Partner for the part of the replacement the customer did not keep, or did not pay for.',
             'given_back' => 'The replacement came back: the charge on the Partner was given back.',
             'charged' => 'Deducted from the Partner\'s wallet',
             'owed' => 'Owed: the wallet could not cover it. It is taken when the wallet can',
@@ -469,6 +469,7 @@ return [
 
     'exchange_share' => [
 
+        'counted_reason' => 'The customer did not keep, or pay for, all of the replacement on exchange :reference: the exchange share stands only for the rest.',
         'taken_back_reason' => 'The replacement on exchange :reference came back: the exchange share no longer stands for those units.',
 
         'given_back_reason' => 'The replacement on exchange :reference came back: the exchange charge no longer stands.',

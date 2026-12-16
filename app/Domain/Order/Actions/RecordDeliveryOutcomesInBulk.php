@@ -123,7 +123,7 @@ class RecordDeliveryOutcomesInBulk
             }
 
             try {
-                $this->record->handle($actor, $order, $submission);
+                $this->record->handle($actor, $order, $submission, updating: true);
                 $result['changed']++;
             } catch (InvalidArgumentException|IllegalStateTransition $refused) {
                 $result['refused'][] = ['id' => $id, 'reference' => $order->reference, 'reason' => $refused->getMessage()];

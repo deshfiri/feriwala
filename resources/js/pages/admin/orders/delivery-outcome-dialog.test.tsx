@@ -8,6 +8,8 @@ import type { DeliveryPanel } from './delivery-outcome-dialog';
 const sent = {
     preview: null as Record<string, unknown> | null,
     saved: null as Record<string, unknown> | null,
+    /** Set to have the server refuse the preview before working it out. */
+    refusal: null as Record<string, string> | null,
 };
 
 vi.mock('@inertiajs/react', async () => {
@@ -41,8 +43,19 @@ vi.mock('@inertiajs/react', async () => {
                 transform: (callback: () => unknown) => {
                     shape = callback;
                 },
-                submit: () => {
+                submit: (
+                    _route: unknown,
+                    options?: {
+                        onError?: (errors: Record<string, string>) => void;
+                    },
+                ) => {
                     sent.preview = shape() as Record<string, unknown>;
+
+                    if (sent.refusal) {
+                        options?.onError?.(sent.refusal);
+
+                        return Promise.resolve(undefined);
+                    }
 
                     return Promise.resolve({
                         valid: true,
@@ -120,6 +133,7 @@ beforeEach(() => {
     vi.useFakeTimers();
     sent.preview = null;
     sent.saved = null;
+    sent.refusal = null;
 });
 afterEach(() => vi.useRealTimers());
 
@@ -191,6 +205,71 @@ describe('recording what the customer kept after the courier reported it (D74)',
             kept: { L1: '2', L2: '1' },
             return_status: '',
         });
+    });
+
+    const answer = (shirt: string, cap: string) => {
+        const inputs = screen.getAllByLabelText(
+            /delivery_outcome\.ui\.kept_label/,
+            { selector: 'input' },
+        );
+        fireEvent.change(inputs[0], { target: { value: shirt } });
+        fireEvent.change(inputs[1], { target: { value: cap } });
+    };
+
+    it('asks the server for nothing until what was kept is answered', async () => {
+        await openCount();
+
+        expect(sent.preview).toBeNull();
+        expect(screen.queryByRole('alert')).toBeNull();
+        expect(
+            screen.getByText('delivery_outcome.ui.count_preview_empty'),
+        ).toBeInTheDocument();
+    });
+
+    it('takes every unit entered as everything kept: nobody is asked to pay for a return', async () => {
+        await openCount();
+        answer('2', '1');
+        await settle();
+
+        expect(screen.queryByLabelText('Partner')).toBeNull();
+        expect(save()).toBeEnabled();
+    });
+
+    it('never saves all zeros as some items: what was paid for the delivery is asked instead', async () => {
+        await openCount();
+        answer('0', '0');
+        fireEvent.click(screen.getByLabelText('Partner'));
+        await settle();
+
+        expect(
+            screen.getByText('delivery_outcome.ui.count_none_hint'),
+        ).toBeInTheDocument();
+        expect(sent.preview).toBeNull();
+        expect(save()).toBeDisabled();
+
+        // Chosen as the answer it is, it asks for the delivery charge paid.
+        fireEvent.click(
+            screen.getByLabelText('delivery_outcome.bulk.kept_none_paid_less'),
+        );
+        await settle();
+        expect(
+            document.querySelector('#delivery_charge_collected'),
+        ).not.toBeNull();
+        expect(document.querySelector('#collected_cod')).toBeNull();
+    });
+
+    it('says why when the server refuses before working it out', async () => {
+        sent.refusal = { outcome: 'Somebody recorded it already.' };
+        await openCount();
+        fireEvent.click(
+            screen.getByLabelText('delivery_outcome.ui.count_everything'),
+        );
+        await settle();
+
+        expect(screen.getByRole('alert')).toHaveTextContent(
+            'Somebody recorded it already.',
+        );
+        expect(save()).toBeDisabled();
     });
 
     it('asks nothing about money at the door on an order paid online', async () => {
