@@ -255,11 +255,11 @@ describe('what the package allows (§8.1, §10)', function () {
 
 describe('who reaches the business catalogue', function () {
     it('turns platform staff away, since they have no business account', function () {
-        // The funnel gate sends somebody without a business account to their
-        // own home before the catalogue is reached; nothing is rendered.
+        // The funnel gate refuses staff, who have no business account, before the
+        // catalogue is reached (D76); nothing of it is rendered.
         $this->actingAs(testPlatformStaff(PlatformRole::ProductManager))
             ->get(route('catalog.wholesale.index'))
-            ->assertRedirect();
+            ->assertForbidden();
     });
 
     it('turns an account that is not yet activated back to onboarding', function () {

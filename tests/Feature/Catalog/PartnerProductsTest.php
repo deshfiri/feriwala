@@ -201,7 +201,7 @@ describe('the unified Products page', function () {
         $this->get(route('catalog.index'))->assertRedirect();
 
         $this->actingAs(testPlatformStaff(PlatformRole::ProductManager))
-            ->get(route('catalog.index'))->assertRedirect();
+            ->get(route('catalog.index'))->assertForbidden();
     });
 });
 
