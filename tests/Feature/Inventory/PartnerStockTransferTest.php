@@ -24,10 +24,12 @@ use App\Domain\Inventory\Queries\MyProductsOverview;
 use App\Domain\Inventory\StockAllocations;
 use App\Domain\Inventory\StockLedger;
 use App\Domain\Inventory\StockReservations;
+use App\Domain\Order\Actions\AllocateOrderLineSource;
 use App\Domain\Order\Actions\CancelPaidWholesaleOrder;
 use App\Domain\Order\Actions\ConfirmOrderPayment;
 use App\Domain\Order\Actions\PlaceWebsiteOrder;
 use App\Domain\Order\Data\WebsiteOrderSubmission;
+use App\Domain\Order\Enums\AllocationSourceType;
 use App\Domain\Order\Enums\OrderSource;
 use App\Domain\Order\Enums\OrderStatus;
 use App\Domain\Order\Enums\WholesaleDestination;
@@ -91,7 +93,7 @@ beforeEach(function () {
  * The Partner buys `$units` wholesale to keep at Banij Warehouse, reserved and
  * paid through the real actions: the lot lands in Tejgaon, which filled it.
  */
-function partnerTransferBuy(int $units, string $unitPrice = '1500.00'): Order
+function partnerTransferBuy(int $units, string $unitPrice = '1500.00', ?Closure $beforePayment = null): Order
 {
     $order = Order::factory()->create(['business_account_id' => test()->account->id, 'source' => OrderSource::ErpWholesale, 'wholesale_destination' => WholesaleDestination::Warehouse]);
     $unit = Money::fromDecimal($unitPrice, Currency::BDT);
@@ -106,6 +108,10 @@ function partnerTransferBuy(int $units, string $unitPrice = '1500.00'): Order
         'unit_price' => $unit, 'line_subtotal' => $unit->multipliedBy($units), 'line_total' => $unit->multipliedBy($units),
         'stock_reservation_id' => $reservation->id,
     ]);
+
+    if ($beforePayment !== null) {
+        $beforePayment($order);
+    }
 
     $payment = $order->payment;
     $payment->transitionTo(PaymentStatus::Initiated)->save();
@@ -409,6 +415,36 @@ describe('a cancelled purchase whose units were moved', function () {
         expect(partnerTransferCentral($this->tejgaon)['available'])->toBe(45)
             ->and(partnerTransferCentral($this->mirpur)['available'])->toBe(5)
             ->and(app(StockReservations::class)->canReserve($this->product, null, 46))->toBeFalse();
+    });
+
+    it('goes back to where Banij\'s stock left when staff picked another source and nobody moved the units', function () {
+        $mirpur = StockItem::create(['warehouse_id' => $this->mirpur->id, 'product_id' => $this->product->id]);
+        app(StockLedger::class)->move($mirpur, null, StockBucket::Available, 10, StockMovementType::Adjustment);
+        $purchase = partnerTransferBuy(5, beforePayment: fn (Order $order) => app(AllocateOrderLineSource::class)->handle(
+            $order->items()->sole(), AllocationSourceType::Warehouse, test()->mirpur->public_id, testPlatformStaff(PlatformRole::SuperAdmin), 'Mirpur has more of these.',
+        ));
+        expect(PartnerStockCostLot::query()->sole()->warehouse_id)->toBe($this->mirpur->id)
+            ->and(partnerTransferCentral($this->tejgaon)['sold'])->toBe(5);
+
+        partnerTransferCancel($purchase);
+
+        expect(partnerTransferCentral($this->tejgaon)['available'])->toBe(50)
+            ->and(partnerTransferCentral($this->mirpur)['available'])->toBe(10);
+    });
+
+    it('stays at the first warehouse when the other one\'s record of the product was deleted', function () {
+        $mirpur = StockItem::create(['warehouse_id' => $this->mirpur->id, 'product_id' => $this->product->id]);
+        app(StockLedger::class)->move($mirpur, null, StockBucket::Available, 10, StockMovementType::Adjustment);
+        $purchase = partnerTransferBuy(5);
+        partnerTransferPost(['quantity' => 3])->assertSessionHasNoErrors();
+        $mirpur->refresh()->delete();
+
+        partnerTransferCancel($purchase);
+
+        // What staff removed with it is not counted again.
+        expect(partnerTransferCentral($this->tejgaon)['available'])->toBe(50)
+            ->and($mirpur->refresh()->trashed())->toBeTrue()
+            ->and($mirpur->available)->toBe(10);
     });
 
     it('goes back where its units are when it is from before lots existed too', function () {
