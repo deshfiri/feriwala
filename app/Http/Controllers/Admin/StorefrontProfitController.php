@@ -48,7 +48,7 @@ use InvalidArgumentException;
 class StorefrontProfitController extends Controller
 {
     /** @var list<string> what a person settles by hand, filterable on the list */
-    public const QUEUE_REASONS = ['awaiting_collection', 'possible_duplicate', 'delivered_time_unproven', 'cost_unproven', 'negative_profit', 'collection_mismatch'];
+    public const QUEUE_REASONS = ['awaiting_collection', 'kept_not_recorded', 'possible_duplicate', 'delivered_time_unproven', 'cost_unproven', 'negative_profit', 'collection_mismatch'];
 
     /**
      * Exchanges whose original sale had its profit taken back before the sale

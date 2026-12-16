@@ -10,6 +10,7 @@ use App\Domain\Order\Enums\ChargeResponsibility;
 use App\Domain\Order\Enums\DeliveryOutcome;
 use App\Domain\Order\Enums\ReturnProgress;
 use App\Domain\Order\Models\Order;
+use App\Domain\Order\Models\OrderDeliveryOutcome;
 use App\Domain\Order\Queries\DeliveryOutcomeSettlement;
 use App\Models\User;
 use App\Support\Money\Currency;
@@ -103,6 +104,13 @@ class RecordDeliveryOutcomesInBulk
             // A partial delivery carries the amount paid, so it is recorded even then.
             if ($order->delivery_status === $submission->outcome->deliveryStatus() && $outcome !== DeliveryOutcome::PartiallyDelivered) {
                 $result['unchanged']++;
+
+                continue;
+            }
+
+            // What the customer kept is counted item by item, on the order itself (D74).
+            if (OrderDeliveryOutcome::awaitsCount($order)) {
+                $result['refused'][] = ['id' => $id, 'reference' => $order->reference, 'reason' => __('delivery_outcome.refused.count_on_order')];
 
                 continue;
             }

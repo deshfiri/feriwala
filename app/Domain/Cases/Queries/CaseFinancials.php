@@ -146,7 +146,7 @@ class CaseFinancials
         $note = match ($status) {
             SettleExchangeShare::HOLDING => $share?->isNegative() === true ? 'cases.financials.share.holding_charge' : 'cases.financials.share.holding',
             SettleExchangeShare::REVIEW => 'cases.financials.share.review',
-            SettleExchangeShare::BLOCKED => 'cases.financials.share.blocked.'.(in_array($case->exchange_share_reason, ['delivery_reversed', 'return_open', 'damage_open', 'refund_open', 'awaiting_payment'], true) ? $case->exchange_share_reason : 'other'),
+            SettleExchangeShare::BLOCKED => 'cases.financials.share.blocked.'.(in_array($case->exchange_share_reason, ['delivery_reversed', 'return_open', 'damage_open', 'refund_open', 'awaiting_payment', 'kept_not_recorded'], true) ? $case->exchange_share_reason : 'other'),
             SettleExchangeShare::FAILED => 'cases.financials.share.failed',
             SettleExchangeShare::CREDITED => 'cases.financials.share.credited',
             SettleExchangeShare::OWED => $charge?->status === ReturnChargeStatus::Settled ? 'cases.financials.share.owed_collected' : 'cases.financials.share.owed',

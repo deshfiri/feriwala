@@ -1834,6 +1834,35 @@ describe('the Partner\'s share of an exchange (D35, amended 2027-01-16)', functi
             ->and($case->exchange_partner_share->toDecimal())->toBe('296.00');
     });
 
+    it('holds the share of a replacement the courier says was partly kept, until staff record what was (D74)', function () {
+        $wallet = websiteTestWallet($this->account, '0.00');
+        $replacement = exShip($case = exDearerCase(), cod: '800.00');
+
+        foreach ([OrderDeliveryStatus::OutForDelivery, OrderDeliveryStatus::PartiallyDelivered] as $step) {
+            app(AdvanceOrderDeliveryStatus::class)->handle($replacement->refresh(), $step, null, 'The courier says so.');
+        }
+
+        app(SettleExchangeShare::class)->releaseDue(now()->addHours(25)->toImmutable());
+
+        expect($case->refresh()->exchange_share_status)->toBe(SettleExchangeShare::BLOCKED)
+            ->and($case->exchange_share_reason)->toBe('kept_not_recorded')
+            ->and(exMoneyRows($case)['exchange_partner_share']['note'])->toBe(__('cases.financials.share.blocked.kept_not_recorded'))
+            ->and($wallet->refresh()->total->toDecimal())->toBe('0.00');
+
+        app(RecordDeliveryOutcome::class)->handle($this->manager, $replacement->refresh(), new DeliveryOutcomeSubmission(
+            outcome: DeliveryOutcome::PartiallyDelivered,
+            returnStatus: ReturnProgress::Pending,
+            keptQuantities: [$replacement->items()->sole()->public_id => 1],
+        ));
+
+        expect($case->refresh()->exchange_share_status)->toBe(SettleExchangeShare::HOLDING);
+
+        app(SettleExchangeShare::class)->releaseDue(now()->addHours(25)->toImmutable());
+
+        expect($case->refresh()->exchange_partner_share->toDecimal())->toBe('296.00')
+            ->and($wallet->refresh()->total->toDecimal())->toBe('296.00');
+    });
+
     it('credits an online payment\'s share less the gateway fee the Partner covers', function () {
         exGatewayOn();
         $wallet = websiteTestWallet($this->account, '0.00');

@@ -29,6 +29,12 @@ type Option = { value: string; label: string };
 
 export type DeliveryPanel = {
     can_record: boolean;
+    /** Partly delivered, and nobody has recorded what the customer kept (D74). */
+    awaits_count?: boolean;
+    /** Whether a Partner earns a profit on the order. */
+    earns_profit?: boolean;
+    /** What was credited for it before anybody counted. */
+    paid_profit?: Money | null;
     delivery_status: Option;
     payment_method: 'cod' | 'online';
     original_cod: Money;
@@ -46,6 +52,9 @@ export type DeliveryPanel = {
         quantity: number;
     }[];
 };
+
+/** What the customer kept of a partial delivery, as it is asked. */
+type PartialKind = 'paid_delivery' | 'none' | 'all' | 'some';
 
 type PreviewCharge = {
     kind: string;
@@ -107,6 +116,10 @@ const PREVIEW_ROWS = [
  * Update delivery status (D55): staff confirm what happened to a shipped order
  * and what it cost, and see the whole settlement before confirming.
  *
+ * An order already partly delivered whose kept units nobody has recorded (D74)
+ * opens it to ask only that: no status is chosen, and the customer may turn out
+ * to have kept nothing, or everything.
+ *
  * Only the fields that apply to the chosen status are shown. Every figure in
  * the preview comes from the server, which works the settlement out again when
  * it is saved: the browser never computes money.
@@ -167,12 +180,12 @@ export default function DeliveryOutcomeDialog({
     // the outcome it is (D55, amended 2026-12-14): the customer kept nothing
     // and paid the delivery charge or less (a failed delivery); kept it all
     // and paid less (delivered, with what was collected); or kept some items.
-    const [partialKind, setPartialKind] = useState<
-        'paid_delivery' | 'none' | 'all' | 'some'
-    >('paid_delivery');
-    const chosen = form.data.outcome;
+    const counting = panel.awaits_count === true;
+    const firstKind = counting ? 'some' : 'paid_delivery';
+    const [partialKind, setPartialKind] = useState<PartialKind>(firstKind);
+    const chosen = counting ? 'partially_delivered' : form.data.outcome;
     const outcome =
-        chosen === 'partially_delivered'
+        chosen === 'partially_delivered' && !counting
             ? partialKind === 'none' || partialKind === 'paid_delivery'
                 ? 'failed_delivery'
                 : partialKind === 'all'
@@ -183,14 +196,21 @@ export default function DeliveryOutcomeDialog({
     const paidDelivery =
         chosen === 'partially_delivered' && partialKind === 'paid_delivery';
     const delivered = outcome === 'delivered';
-    // A partial delivery (D65): the customer kept some units and paid for them.
     const partial = outcome === 'partially_delivered';
+    // Counted after the courier's word (D74), it may also be nothing, or everything.
+    const countedNothing =
+        counting && (partialKind === 'none' || partialKind === 'paid_delivery');
+    const countedAll = counting && partialKind === 'all';
+    // A partial delivery (D65): the customer kept some units and paid for them.
+    const keptSome = partial && !countedNothing && !countedAll;
+    const paysForGoods = delivered || (partial && !countedNothing);
     const lines = panel.lines ?? [];
     // Every line answered before a partial delivery can be confirmed.
     const keptAnswered =
-        !partial ||
+        !keptSome ||
         lines.every((line) => (form.data.kept[line.id] ?? '') !== '');
-    const notKept = NOT_KEPT.includes(outcome);
+    const notKept = NOT_KEPT.includes(outcome) && !countedAll;
+    const asksDeliveryCharge = notKept && (!partial || countedNothing) && cod;
     // A failed delivery always waits for the parcel to come back; Receive
     // return then records its condition (D55, amended 2026-12-14).
     const fixedReturn =
@@ -206,37 +226,45 @@ export default function DeliveryOutcomeDialog({
 
         return {
             outcome,
-            collected_cod:
-                (delivered || partial) && cod ? data.collected_cod : '',
-            adjustment_reason:
-                delivered || partial ? data.adjustment_reason : '',
-            delivery_charge_collected:
-                notKept && !partial && cod
-                    ? paidDelivery
-                        ? panel.original_delivery.amount
-                        : data.delivery_charge_collected
-                    : '',
+            collected_cod: paysForGoods && cod ? data.collected_cod : '',
+            adjustment_reason: paysForGoods ? data.adjustment_reason : '',
+            delivery_charge_collected: asksDeliveryCharge
+                ? paidDelivery
+                    ? panel.original_delivery.amount
+                    : data.delivery_charge_collected
+                : '',
             return_status: notKept ? (fixedReturn ?? data.return_status) : '',
             responsibility: data.responsibility,
             split: data.responsibility === 'shared' ? data.split : {},
             courier_reference: data.courier_reference,
             remarks: data.remarks,
             // Only the lines answered so far; the server says what is missing.
-            kept: partial
-                ? Object.fromEntries(
-                      Object.entries(data.kept).filter(
-                          ([, value]) => value !== '',
-                      ),
-                  )
-                : {},
+            kept: !partial
+                ? {}
+                : countedNothing || countedAll
+                  ? Object.fromEntries(
+                        (panel.lines ?? []).map((line) => [
+                            line.id,
+                            countedAll ? String(line.quantity) : '0',
+                        ]),
+                    )
+                  : Object.fromEntries(
+                        Object.entries(data.kept).filter(
+                            ([, value]) => value !== '',
+                        ),
+                    ),
         };
     }, [
         form.data,
         outcome,
         paidDelivery,
         panel.original_delivery.amount,
-        delivered,
+        panel.lines,
+        paysForGoods,
+        asksDeliveryCharge,
         partial,
+        countedNothing,
+        countedAll,
         notKept,
         cod,
         fixedReturn,
@@ -283,7 +311,7 @@ export default function DeliveryOutcomeDialog({
 
         setOpen(false);
         form.reset();
-        setPartialKind('paid_delivery');
+        setPartialKind(firstKind);
         form.clearErrors();
         setPreview(null);
     };
@@ -299,6 +327,28 @@ export default function DeliveryOutcomeDialog({
     };
 
     const errors = form.errors as Record<string, string | undefined>;
+    // Paid online, the delivery charge was paid with the order: nothing to tell apart.
+    const countChoices: { value: PartialKind; label: string }[] = [
+        { value: 'some', label: t('delivery_outcome.ui.kept_some') },
+        ...(cod
+            ? ([
+                  {
+                      value: 'paid_delivery',
+                      label: t('delivery_outcome.bulk.kept_none_paid_delivery'),
+                  },
+                  {
+                      value: 'none',
+                      label: t('delivery_outcome.bulk.kept_none_paid_less'),
+                  },
+              ] as const)
+            : ([
+                  {
+                      value: 'none',
+                      label: t('delivery_outcome.bulk.kept_none'),
+                  },
+              ] as const)),
+        { value: 'all', label: t('delivery_outcome.ui.count_everything') },
+    ];
     const charges = preview?.charges ?? [];
 
     return (
@@ -309,7 +359,11 @@ export default function DeliveryOutcomeDialog({
                 onClick={() => setOpen(true)}
             >
                 <Truck aria-hidden />
-                {t('delivery_outcome.ui.open')}
+                {t(
+                    counting
+                        ? 'delivery_outcome.ui.count_open'
+                        : 'delivery_outcome.ui.open',
+                )}
             </Button>
 
             <Dialog
@@ -319,12 +373,18 @@ export default function DeliveryOutcomeDialog({
                 <DialogContent className="flex max-h-[92vh] w-[calc(100vw-1rem)] flex-col gap-0 overflow-hidden p-0 sm:max-w-4xl">
                     <DialogHeader className="border-b px-4 py-4 sm:px-6">
                         <DialogTitle>
-                            {t('delivery_outcome.ui.title')}
+                            {t(
+                                counting
+                                    ? 'delivery_outcome.ui.count_open'
+                                    : 'delivery_outcome.ui.title',
+                            )}
                         </DialogTitle>
                         <DialogDescription>
-                            {t('delivery_outcome.ui.current', {
-                                status: panel.delivery_status.label,
-                            })}
+                            {counting
+                                ? t('delivery_outcome.ui.count_description')
+                                : t('delivery_outcome.ui.current', {
+                                      status: panel.delivery_status.label,
+                                  })}
                         </DialogDescription>
                     </DialogHeader>
 
@@ -334,118 +394,128 @@ export default function DeliveryOutcomeDialog({
                     >
                         <div className="grid min-h-0 flex-1 overflow-y-auto lg:grid-cols-[minmax(0,1fr)_18rem] lg:overflow-hidden">
                             <div className="min-w-0 space-y-4 p-4 sm:space-y-6 sm:px-6 sm:py-5 lg:overflow-y-auto">
-                                <div className="grid gap-4 sm:grid-cols-2">
-                                    <FormField
-                                        label={t(
-                                            'delivery_outcome.ui.new_status',
-                                        )}
-                                        error={errors.outcome}
-                                        required
-                                    >
-                                        {(field) => (
-                                            <NativeSelect
-                                                {...field}
-                                                value={chosen}
-                                                onChange={(event) =>
-                                                    form.setData(
-                                                        'outcome',
-                                                        event.target.value,
-                                                    )
-                                                }
-                                            >
-                                                <option value="">
-                                                    {t(
-                                                        'delivery_outcome.ui.choose',
-                                                    )}
-                                                </option>
-                                                {panel.outcomes.map(
-                                                    (option) => (
-                                                        <option
-                                                            key={option.value}
-                                                            value={option.value}
-                                                        >
-                                                            {option.label}
-                                                        </option>
-                                                    ),
-                                                )}
-                                            </NativeSelect>
-                                        )}
-                                    </FormField>
+                                {counting && (
+                                    <InputError message={errors.outcome} />
+                                )}
 
-                                    <FormField
-                                        label={t(
-                                            'delivery_outcome.ui.courier_reference',
-                                        )}
-                                        error={errors.courier_reference}
-                                    >
-                                        {(field) => (
-                                            <Input
-                                                {...field}
-                                                value={
-                                                    form.data.courier_reference
-                                                }
-                                                onChange={(event) =>
-                                                    form.setData(
-                                                        'courier_reference',
-                                                        event.target.value,
-                                                    )
-                                                }
-                                            />
-                                        )}
-                                    </FormField>
-                                </div>
+                                {!counting && (
+                                    <div className="grid gap-4 sm:grid-cols-2">
+                                        <FormField
+                                            label={t(
+                                                'delivery_outcome.ui.new_status',
+                                            )}
+                                            error={errors.outcome}
+                                            required
+                                        >
+                                            {(field) => (
+                                                <NativeSelect
+                                                    {...field}
+                                                    value={chosen}
+                                                    onChange={(event) =>
+                                                        form.setData(
+                                                            'outcome',
+                                                            event.target.value,
+                                                        )
+                                                    }
+                                                >
+                                                    <option value="">
+                                                        {t(
+                                                            'delivery_outcome.ui.choose',
+                                                        )}
+                                                    </option>
+                                                    {panel.outcomes.map(
+                                                        (option) => (
+                                                            <option
+                                                                key={
+                                                                    option.value
+                                                                }
+                                                                value={
+                                                                    option.value
+                                                                }
+                                                            >
+                                                                {option.label}
+                                                            </option>
+                                                        ),
+                                                    )}
+                                                </NativeSelect>
+                                            )}
+                                        </FormField>
+
+                                        <FormField
+                                            label={t(
+                                                'delivery_outcome.ui.courier_reference',
+                                            )}
+                                            error={errors.courier_reference}
+                                        >
+                                            {(field) => (
+                                                <Input
+                                                    {...field}
+                                                    value={
+                                                        form.data
+                                                            .courier_reference
+                                                    }
+                                                    onChange={(event) =>
+                                                        form.setData(
+                                                            'courier_reference',
+                                                            event.target.value,
+                                                        )
+                                                    }
+                                                />
+                                            )}
+                                        </FormField>
+                                    </div>
+                                )}
 
                                 {chosen === 'partially_delivered' && (
-                                    <ChoiceGroup<
-                                        | 'paid_delivery'
-                                        | 'none'
-                                        | 'all'
-                                        | 'some'
-                                    >
+                                    <ChoiceGroup<PartialKind>
                                         name="partial_kind"
                                         label={t('delivery_outcome.bulk.kept')}
                                         value={partialKind}
                                         onChange={setPartialKind}
-                                        choices={[
-                                            {
-                                                value: 'paid_delivery',
-                                                label: t(
-                                                    'delivery_outcome.bulk.kept_none_paid_delivery',
-                                                ),
-                                            },
-                                            {
-                                                value: 'none',
-                                                label: t(
-                                                    'delivery_outcome.bulk.kept_none_paid_less',
-                                                ),
-                                            },
-                                            {
-                                                value: 'all',
-                                                label: t(
-                                                    'delivery_outcome.bulk.kept_all',
-                                                ),
-                                            },
-                                            {
-                                                value: 'some',
-                                                label: t(
-                                                    'delivery_outcome.ui.kept_some',
-                                                ),
-                                            },
-                                        ]}
+                                        choices={
+                                            counting
+                                                ? countChoices
+                                                : [
+                                                      {
+                                                          value: 'paid_delivery',
+                                                          label: t(
+                                                              'delivery_outcome.bulk.kept_none_paid_delivery',
+                                                          ),
+                                                      },
+                                                      {
+                                                          value: 'none',
+                                                          label: t(
+                                                              'delivery_outcome.bulk.kept_none_paid_less',
+                                                          ),
+                                                      },
+                                                      {
+                                                          value: 'all',
+                                                          label: t(
+                                                              'delivery_outcome.bulk.kept_all',
+                                                          ),
+                                                      },
+                                                      {
+                                                          value: 'some',
+                                                          label: t(
+                                                              'delivery_outcome.ui.kept_some',
+                                                          ),
+                                                      },
+                                                  ]
+                                        }
                                     />
                                 )}
 
                                 {!cod && outcome !== '' && (
                                     <Notice tone="info" inset>
                                         {t(
-                                            partial
+                                            partial && !countedAll
                                                 ? 'delivery_outcome.ui.partial_online_refund'
                                                 : 'delivery_outcome.ui.online_note',
                                         )}
                                     </Notice>
                                 )}
 
-                                {partial && lines.length > 0 && (
+                                {keptSome && lines.length > 0 && (
                                     <div
                                         className="min-w-0 space-y-2"
                                         data-test="partial-kept"
@@ -514,7 +584,7 @@ export default function DeliveryOutcomeDialog({
                                     </div>
                                 )}
 
-                                {(delivered || partial) && cod && (
+                                {paysForGoods && cod && (
                                     <div className="grid gap-4 sm:grid-cols-2">
                                         <MoneyInput
                                             id="collected_cod"
@@ -567,37 +637,38 @@ export default function DeliveryOutcomeDialog({
 
                                 {notKept && (
                                     <div className="space-y-4">
-                                        {cod && !partial && !paidDelivery && (
-                                            <MoneyInput
-                                                id="delivery_charge_collected"
-                                                name="delivery_charge_collected"
-                                                label={t(
-                                                    'delivery_outcome.ui.delivery_collected',
-                                                )}
-                                                value={
-                                                    form.data
-                                                        .delivery_charge_collected
-                                                }
-                                                onChange={(value) =>
-                                                    form.setData(
-                                                        'delivery_charge_collected',
-                                                        value,
-                                                    )
-                                                }
-                                                helpText={t(
-                                                    'delivery_outcome.ui.delivery_of',
-                                                    {
-                                                        amount: panel
-                                                            .original_delivery
-                                                            .formatted,
-                                                    },
-                                                )}
-                                                error={
-                                                    errors.delivery_charge_collected
-                                                }
-                                                className="sm:max-w-[calc(50%-0.5rem)]"
-                                            />
-                                        )}
+                                        {asksDeliveryCharge &&
+                                            !paidDelivery && (
+                                                <MoneyInput
+                                                    id="delivery_charge_collected"
+                                                    name="delivery_charge_collected"
+                                                    label={t(
+                                                        'delivery_outcome.ui.delivery_collected',
+                                                    )}
+                                                    value={
+                                                        form.data
+                                                            .delivery_charge_collected
+                                                    }
+                                                    onChange={(value) =>
+                                                        form.setData(
+                                                            'delivery_charge_collected',
+                                                            value,
+                                                        )
+                                                    }
+                                                    helpText={t(
+                                                        'delivery_outcome.ui.delivery_of',
+                                                        {
+                                                            amount: panel
+                                                                .original_delivery
+                                                                .formatted,
+                                                        },
+                                                    )}
+                                                    error={
+                                                        errors.delivery_charge_collected
+                                                    }
+                                                    className="sm:max-w-[calc(50%-0.5rem)]"
+                                                />
+                                            )}
 
                                         <div className="grid gap-1.5">
                                             <ChoiceGroup
@@ -816,7 +887,11 @@ export default function DeliveryOutcomeDialog({
                                 }
                             >
                                 {form.processing && <Spinner />}
-                                {t('delivery_outcome.ui.confirm')}
+                                {t(
+                                    counting
+                                        ? 'delivery_outcome.ui.count_save'
+                                        : 'delivery_outcome.ui.confirm',
+                                )}
                             </Button>
                         </DialogFooter>
                     </form>

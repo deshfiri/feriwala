@@ -280,6 +280,7 @@ return [
                 'damage_open' => 'Held back: a damage on the replacement is open',
                 'refund_open' => 'Held back: a refund of the exchange payment is open',
                 'awaiting_payment' => 'Held back: the customer has not paid online yet',
+                'kept_not_recorded' => 'Held back: partly delivered, and what the customer kept is not recorded yet',
                 'other' => 'Held back until the replacement is delivered and kept',
             ],
             'failed' => 'Could not be posted yet; it is tried again automatically',

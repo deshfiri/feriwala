@@ -907,15 +907,21 @@ class OrderController extends Controller
         $profit = PartnerStorefrontProfit::query()->where('order_id', $record->id)->first();
         $outcome = OrderDeliveryOutcome::currentFor($record);
         $refusal = app(CorrectCodCollection::class)->refusal($record);
-        $collected = $profit?->collected_amount;
+        // Partly delivered: nothing is known to be collected until what was kept is
+        // recorded (D74), and then it is short only of what the kept units come to.
+        $uncounted = OrderDeliveryOutcome::awaitsCount($record);
+        $collected = $uncounted ? null : $profit?->collected_amount;
+        $short = $outcome?->outcome === DeliveryOutcome::PartiallyDelivered
+            ? $outcome->cod_adjustment_amount
+            : ($collected === null ? null : $record->total->minus($collected));
 
         return [
             'collected' => $collected?->jsonSerialize(),
-            'short_by' => $collected !== null && $collected->lessThan($record->total) ? $record->total->minus($collected)->jsonSerialize() : null,
+            'short_by' => $collected !== null && $short?->isPositive() === true ? $short->jsonSerialize() : null,
             'confirmed_by' => $profit?->cod_confirmed_by !== null ? User::query()->whereKey($profit->cod_confirmed_by)->value('name') : null,
             'reason' => $outcome?->hasApprovedCodAdjustment() ? $outcome->adjustment_reason : null,
             'can_edit' => $mayRecord && $refusal === null,
-            'locked_reason' => $collected !== null ? $refusal : null,
+            'locked_reason' => $collected !== null || $uncounted ? $refusal : null,
         ];
     }
 

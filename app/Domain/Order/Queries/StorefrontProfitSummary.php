@@ -59,6 +59,14 @@ class StorefrontProfitSummary
             default => null,
         };
 
+        // Partly delivered and not counted yet (D74): the figures are still the whole
+        // order's, so none of them is shown as if it were what the sale earned.
+        $uncounted = $profit->status_reason === 'kept_not_recorded';
+
+        if ($uncounted) {
+            $breakdown = array_intersect_key($breakdown, ['payment_method' => true]);
+        }
+
         return [
             'id' => $profit->public_id,
             'order' => ['id' => $order->public_id, 'reference' => $order->reference],
@@ -68,7 +76,7 @@ class StorefrontProfitSummary
             'settlement' => $settlement,
             'description' => $settlement !== null ? (string) __('storefront_profit.partner.settlement.'.$settlement.'_help') : null,
             'reason' => $profit->status_reason === null ? null : $this->reason($profit->status_reason),
-            'profit' => $profit->profit_amount?->jsonSerialize(),
+            'profit' => $uncounted ? null : $profit->profit_amount?->jsonSerialize(),
             'credited' => $profit->netCredited()->jsonSerialize(),
             'reversed' => $profit->reversed_amount->jsonSerialize(),
             'delivered_at' => $profit->delivered_at?->toIso8601String(),

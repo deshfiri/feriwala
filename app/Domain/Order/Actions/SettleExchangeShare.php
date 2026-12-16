@@ -722,6 +722,8 @@ class SettleExchangeShare
         [$status, $reason] = match (true) {
             $figures['share']?->isZero() === true && $figures['awaiting'] === null => [self::NONE, $figures['breakdown']['legacy'] ? 'before_shares' : null],
             $blocker !== null => [self::BLOCKED, $blocker],
+            // The courier says part of it was kept, and nobody has recorded which (D74).
+            OrderDeliveryOutcome::awaitsCount($replacement) => [self::BLOCKED, 'kept_not_recorded'],
             $figures['awaiting'] !== null => [self::BLOCKED, $figures['awaiting']],
             $figures['share'] === null => [self::REVIEW, $figures['unproven']],
             default => [self::HOLDING, null],

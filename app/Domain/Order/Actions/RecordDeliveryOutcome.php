@@ -9,6 +9,8 @@ use App\Domain\Order\Data\DeliveryOutcomeSubmission;
 use App\Domain\Order\Enums\ChargeParty;
 use App\Domain\Order\Enums\DeliveryChargeKind;
 use App\Domain\Order\Enums\OrderDeliveryStatus;
+use App\Domain\Order\Enums\OrderSource;
+use App\Domain\Order\Models\CourierReturn;
 use App\Domain\Order\Models\Order;
 use App\Domain\Order\Models\OrderDeliveryCharge;
 use App\Domain\Order\Models\OrderDeliveryOutcome;
@@ -61,6 +63,7 @@ class RecordDeliveryOutcome
         protected TrackCourierReturn $courierReturns,
         protected MarkPartnerStockSold $partnerStockSold,
         protected RequestPartialDeliveryRefund $partialRefunds,
+        protected SettleExchangeShare $exchangeShares,
     ) {}
 
     public function handle(User $actor, Order $order, DeliveryOutcomeSubmission $submission): OrderDeliveryOutcome
@@ -71,6 +74,13 @@ class RecordDeliveryOutcome
         $outcome = $this->database->transaction(function () use ($actor, $order, $submission) {
             /** @var Order $locked */
             $locked = Order::query()->lockForUpdate()->findOrFail($order->id);
+
+            // Counted after the courier's word (D74): whether its parcel is back yet
+            // decides the return charge, so nobody may receive it meanwhile.
+            if ($locked->delivery_status === OrderDeliveryStatus::PartiallyDelivered) {
+                CourierReturn::query()->where('order_id', $locked->id)->lockForUpdate()->get(['id']);
+            }
+
             $plan = $this->settlement->plan($locked, $submission);
             $before = $locked->delivery_status;
             $reason = trim((string) ($submission->remarks ?? '')) ?: $plan['outcome']->label();
@@ -166,6 +176,12 @@ class RecordDeliveryOutcome
         });
 
         $this->profits->sync($order->refresh());
+
+        // An exchange's share waits for the count too (D74): recorded without a
+        // delivery move, nothing else would tell it.
+        if ($order->source === OrderSource::Exchange && $order->exchange_return_id !== null) {
+            $this->exchangeShares->settle($order->exchange_return_id);
+        }
 
         return $outcome;
     }
