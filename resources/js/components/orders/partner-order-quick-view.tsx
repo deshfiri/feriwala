@@ -198,7 +198,10 @@ export default function PartnerOrderQuickView({
                         ) : failed ? (
                             '—'
                         ) : (
-                            <Bar words={[5, 6, 4]} />
+                            <Bar
+                                words={[5, 6, 4]}
+                                label={t('orders.partner_view.loading')}
+                            />
                         )}
                     </SheetDescription>
                 </SheetHeader>

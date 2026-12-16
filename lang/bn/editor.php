@@ -5,7 +5,6 @@
  */
 return [
     'toolbar' => 'ফরম্যাটিং',
-    'loading' => 'এডিটর লোড হচ্ছে…',
     'paragraph' => 'সাধারণ লেখা',
     'heading' => 'শিরোনাম :level',
     'bold' => 'বোল্ড',
