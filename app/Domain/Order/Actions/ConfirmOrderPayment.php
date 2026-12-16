@@ -173,8 +173,7 @@ class ConfirmOrderPayment
                 throw new OrderStockUnconfirmable(sprintf('Line %d has no stock reservation.', $item->line_number));
             }
 
-            if ($reservation->reference !== $locked->reference.'-L'.$item->line_number
-                || $reservation->quantity !== $item->quantity) {
+            if (! $item->tookReservation($reservation, $locked)) {
                 throw new OrderStockUnconfirmable(sprintf('Line %d\'s reservation %s does not match the line.', $item->line_number, $reservation->reference));
             }
 

@@ -14,12 +14,14 @@ use App\Domain\Inventory\Enums\StockReservationStatus;
 use App\Domain\Inventory\Models\StockItem;
 use App\Domain\Inventory\Models\Warehouse;
 use App\Domain\Order\Actions\AmendOrder;
+use App\Domain\Order\Actions\ConfirmOrderPayment;
 use App\Domain\Order\Actions\PlaceWebsiteOrder;
 use App\Domain\Order\Actions\SettleStorefrontProfit;
 use App\Domain\Order\Data\OrderAmendment;
 use App\Domain\Order\Data\OrderDetailsRevision;
 use App\Domain\Order\Data\WebsiteOrderSubmission;
 use App\Domain\Order\Enums\OrderDeliveryStatus;
+use App\Domain\Order\Enums\OrderStatus;
 use App\Domain\Order\Enums\OrderStatusChangeSource;
 use App\Domain\Order\Enums\RevisionAdjustmentKind;
 use App\Domain\Order\Enums\RevisionLineChange;
@@ -342,6 +344,21 @@ describe('prices and money', function () {
                     ->and($changes->keys())->not->toContain('delivery_fee_rule_id')
                     ->and($changes->keys())->not->toContain('delivery_district_id');
             });
+    });
+
+    it('confirms an order the customer pays for after staff changed its products', function () {
+        $order = amendOrderPlace(2, 'online');
+        amendOrderApply($order, amendOrderRequest($order, [amendOrderLine($order, 3)]));
+
+        $payment = $order->refresh()->payment;
+        $payment->transitionTo(PaymentStatus::Initiated)->save();
+        $payment->transitionTo(PaymentStatus::Paid);
+        $payment->forceFill(['completed_at' => now(), 'gateway_reference' => 'am-'.Str::random(6)])->save();
+        app(ConfirmOrderPayment::class)->handle($payment->refresh());
+
+        $stock = StockItem::query()->where('product_id', $this->product->id)->sole();
+        expect($order->refresh()->status)->toBe(OrderStatus::Paid)
+            ->and([$stock->available, $stock->reserved, $stock->processing])->toBe([47, 0, 3]);
     });
 
     it('requests a refund of exactly the difference on a paid order, and never lets a paid total grow', function () {
