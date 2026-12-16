@@ -1,10 +1,13 @@
-import { Deferred, Link } from '@inertiajs/react';
+import { Link } from '@inertiajs/react';
 import Panel from '@/components/dashboard/panel';
 import Notice from '@/components/notice';
+import LateSection from '@/components/skeleton/late-section';
+import type { Shape } from '@/components/skeleton/section-skeleton';
 import { Button } from '@/components/ui/button';
 import { useTranslation } from '@/hooks/use-translation';
 import type { LearningDashboard } from '@/types/learning';
-import VideoCard, { VideoGrid, VideoGridSkeleton } from './video-card';
+import VideoCard, { VideoGrid } from './video-card';
+import partnerLearningShape from '@/skeletons/partner-learning.json';
 
 /**
  * The bottom of the Partner dashboard: the Learning Center's newest videos
@@ -19,7 +22,11 @@ export default function LearningDashboardSection({
     const { t } = useTranslation();
 
     return (
-        <Deferred data="learning" fallback={<LearningPanelSkeleton />}>
+        <LateSection
+            name="partner-learning"
+            shape={partnerLearningShape as Shape}
+            data="learning"
+        >
             {learning?.error ? (
                 <Notice tone="danger">{t('learning.dashboard.error')}</Notice>
             ) : learning?.videos && learning.videos.length > 0 ? (
@@ -43,16 +50,6 @@ export default function LearningDashboardSection({
                     </VideoGrid>
                 </Panel>
             ) : null}
-        </Deferred>
-    );
-}
-
-function LearningPanelSkeleton() {
-    const { t } = useTranslation();
-
-    return (
-        <Panel title={t('learning.dashboard.title')}>
-            <VideoGridSkeleton />
-        </Panel>
+        </LateSection>
     );
 }

@@ -1,6 +1,7 @@
 import { Link, router, useHttp } from '@inertiajs/react';
 import { RotateCcw, Wallet } from 'lucide-react';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
+import Bar from '@/components/skeleton/bar';
 import AddressChoice, {
     type AddressCard,
 } from '@/components/address-book/address-choice';
@@ -22,7 +23,6 @@ import {
     DialogHeader,
     DialogTitle,
 } from '@/components/ui/dialog';
-import { Skeleton } from '@/components/ui/skeleton';
 import { Spinner } from '@/components/ui/spinner';
 import { useTranslation } from '@/hooks/use-translation';
 import { isPositive, type Money } from '@/lib/money';
@@ -573,7 +573,14 @@ function Row({ label, children }: { label: string; children: ReactNode }) {
 /** An amount, or its place while the server works it out. */
 function Figure({ amount, large }: { amount?: Money; large?: boolean }) {
     if (!amount) {
-        return <Skeleton className={cn('w-16', large ? 'h-7 w-24' : 'h-4')} />;
+        return (
+            <Bar
+                words={[4.6]}
+                className={
+                    large ? 'text-2xl font-semibold max-sm:text-lg' : 'text-sm'
+                }
+            />
+        );
     }
 
     return <MoneyAmount amount={amount} size={large ? 'large' : 'default'} />;

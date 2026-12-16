@@ -2,6 +2,8 @@ import { Form } from '@inertiajs/react';
 import { Search } from 'lucide-react';
 import { useEffect, useMemo, useState } from 'react';
 import OrderController from '@/actions/App/Http/Controllers/Admin/OrderController';
+import FetchedSection from '@/components/skeleton/fetched-section';
+import type { Shape } from '@/components/skeleton/section-skeleton';
 import QuantityStepper from '@/components/forms/quantity-stepper';
 import NativeSelect from '@/components/forms/native-select';
 import InputError from '@/components/input-error';
@@ -30,6 +32,7 @@ import { Spinner } from '@/components/ui/spinner';
 import { useTranslation } from '@/hooks/use-translation';
 import type { Money } from '@/lib/money';
 import ReasonTextarea from '@/components/forms/reason-textarea';
+import allocationCandidatesShape from '@/skeletons/allocation-candidates.json';
 
 type Candidate = {
     source_type: 'warehouse' | 'supplier_offer';
@@ -426,12 +429,6 @@ export default function AllocationPanel({
                                     {t('orders.admin.allocation.eligible_only')}
                                 </label>
 
-                                {recommended === null && (
-                                    <div className="flex justify-center py-8">
-                                        <Spinner />
-                                    </div>
-                                )}
-
                                 {recommended !== null &&
                                     filteredRecommended.length === 0 && (
                                         <p className="text-muted-foreground text-sm">
@@ -445,7 +442,13 @@ export default function AllocationPanel({
                                         </p>
                                     )}
 
-                                <ul className="space-y-2 pb-4">
+                                <FetchedSection
+                                    as="ul"
+                                    name="allocation-candidates"
+                                    shape={allocationCandidatesShape as Shape}
+                                    content={recommended}
+                                    className="space-y-2 pb-4"
+                                >
                                     {filteredRecommended.map((candidate) => (
                                         <CandidateCard
                                             key={`${candidate.source_type}:${candidate.source_id}`}
@@ -455,7 +458,7 @@ export default function AllocationPanel({
                                             }
                                         />
                                     ))}
-                                </ul>
+                                </FetchedSection>
                             </>
                         )}
                     </div>

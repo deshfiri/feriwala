@@ -1,10 +1,13 @@
 import { useHttp } from '@inertiajs/react';
 import { useEffect, useRef, useState } from 'react';
 import SupplierKycPreviewController from '@/actions/App/Http/Controllers/Admin/SupplierKycPreviewController';
+import FetchedSection from '@/components/skeleton/fetched-section';
+import type { Shape } from '@/components/skeleton/section-skeleton';
 import SectionCard from '@/components/section-card';
 import StatusPill from '@/components/status-pill';
 import { Spinner } from '@/components/ui/spinner';
 import { useTranslation } from '@/hooks/use-translation';
+import vendorKycPreviewShape from '@/skeletons/vendor-kyc-preview.json';
 
 export type SupplierKycTargeting = {
     business_type: string;
@@ -76,7 +79,7 @@ export default function SupplierKycPreview({
         <SectionCard
             title={t('supplier.kyc_preview.title')}
             description={t('supplier.kyc_preview.description')}
-            actions={loading ? <Spinner /> : undefined}
+            actions={loading && preview ? <Spinner /> : undefined}
         >
             <div aria-live="polite" data-test="supplier-kyc-preview">
                 {failed && (
@@ -91,85 +94,108 @@ export default function SupplierKycPreview({
                     </p>
                 )}
 
-                {!failed && preview?.batch && (
-                    <div className="space-y-4">
-                        <div className="flex flex-wrap items-center gap-2">
-                            <p className="text-sm font-medium">
-                                {preview.batch.name}
-                            </p>
-                            <StatusPill
-                                tone="neutral"
-                                label={t(
-                                    preview.source === 'rule'
-                                        ? 'supplier.kyc_preview.by_rule'
-                                        : 'supplier.kyc_preview.by_default',
-                                )}
-                            />
-                        </div>
-
-                        <div className="grid gap-3 sm:grid-cols-2">
-                            {preview.groups.map((group) => (
-                                <div
-                                    key={group.name}
-                                    className="bg-surface-subtle space-y-2 rounded-lg border p-3"
-                                >
-                                    <div className="flex flex-wrap items-center justify-between gap-2">
-                                        <p className="text-sm font-medium">
-                                            {group.name}
-                                        </p>
-                                        <StatusPill
-                                            tone={
-                                                group.required
-                                                    ? 'info'
-                                                    : 'neutral'
-                                            }
-                                            label={t(
-                                                group.required
-                                                    ? 'kyc.batch_form.required'
-                                                    : 'kyc.batch_form.optional',
-                                            )}
-                                        />
-                                    </div>
-                                    <p className="text-muted-foreground text-xs">
-                                        {group.rule === 'any'
-                                            ? t('supplier.kyc_preview.any')
-                                            : group.rule === 'min'
-                                              ? t('supplier.kyc_preview.min', {
-                                                    count: group.minimum ?? 1,
-                                                })
-                                              : t('supplier.kyc_preview.all')}
+                {!failed && (preview === null || preview.batch !== null) && (
+                    <FetchedSection
+                        name="vendor-kyc-preview"
+                        shape={vendorKycPreviewShape as Shape}
+                        content={preview}
+                        className="space-y-4"
+                    >
+                        {preview?.batch && (
+                            <>
+                                <div className="flex flex-wrap items-center gap-2">
+                                    <p className="text-sm font-medium">
+                                        {preview.batch.name}
                                     </p>
-                                    <ul className="space-y-1 text-sm">
-                                        {group.requirements.map(
-                                            (requirement) => (
-                                                <li
-                                                    key={requirement.name}
-                                                    className="flex items-center justify-between gap-2"
-                                                >
-                                                    <span>
-                                                        {requirement.name}
-                                                    </span>
-                                                    {group.rule === 'all' && (
-                                                        <span className="text-muted-foreground text-xs">
-                                                            {t(
-                                                                requirement.required
-                                                                    ? 'kyc.batch_form.required'
-                                                                    : 'kyc.batch_form.optional',
-                                                            )}
-                                                        </span>
-                                                    )}
-                                                </li>
-                                            ),
+                                    <StatusPill
+                                        tone="neutral"
+                                        label={t(
+                                            preview.source === 'rule'
+                                                ? 'supplier.kyc_preview.by_rule'
+                                                : 'supplier.kyc_preview.by_default',
                                         )}
-                                    </ul>
+                                    />
                                 </div>
-                            ))}
-                        </div>
 
-                        <p className="text-muted-foreground text-xs">
-                            {t('supplier.kyc_preview.next_steps')}
-                        </p>
-                    </div>
+                                <div className="grid gap-3 sm:grid-cols-2">
+                                    {preview.groups.map((group) => (
+                                        <div
+                                            key={group.name}
+                                            className="bg-surface-subtle space-y-2 rounded-lg border p-3"
+                                        >
+                                            <div className="flex flex-wrap items-center justify-between gap-2">
+                                                <p className="text-sm font-medium">
+                                                    {group.name}
+                                                </p>
+                                                <StatusPill
+                                                    tone={
+                                                        group.required
+                                                            ? 'info'
+                                                            : 'neutral'
+                                                    }
+                                                    label={t(
+                                                        group.required
+                                                            ? 'kyc.batch_form.required'
+                                                            : 'kyc.batch_form.optional',
+                                                    )}
+                                                />
+                                            </div>
+                                            <p className="text-muted-foreground text-xs">
+                                                {group.rule === 'any'
+                                                    ? t(
+                                                          'supplier.kyc_preview.any',
+                                                      )
+                                                    : group.rule === 'min'
+                                                      ? t(
+                                                            'supplier.kyc_preview.min',
+                                                            {
+                                                                count:
+                                                                    group.minimum ??
+                                                                    1,
+                                                            },
+                                                        )
+                                                      : t(
+                                                            'supplier.kyc_preview.all',
+                                                        )}
+                                            </p>
+                                            <ul className="space-y-1 text-sm">
+                                                {group.requirements.map(
+                                                    (requirement) => (
+                                                        <li
+                                                            key={
+                                                                requirement.name
+                                                            }
+                                                            className="flex items-center justify-between gap-2"
+                                                        >
+                                                            <span>
+                                                                {
+                                                                    requirement.name
+                                                                }
+                                                            </span>
+                                                            {group.rule ===
+                                                                'all' && (
+                                                                <span className="text-muted-foreground text-xs">
+                                                                    {t(
+                                                                        requirement.required
+                                                                            ? 'kyc.batch_form.required'
+                                                                            : 'kyc.batch_form.optional',
+                                                                    )}
+                                                                </span>
+                                                            )}
+                                                        </li>
+                                                    ),
+                                                )}
+                                            </ul>
+                                        </div>
+                                    ))}
+                                </div>
+
+                                <p className="text-muted-foreground text-xs">
+                                    {t('supplier.kyc_preview.next_steps')}
+                                </p>
+                            </>
+                        )}
+                    </FetchedSection>
                 )}
             </div>
         </SectionCard>

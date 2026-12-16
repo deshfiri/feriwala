@@ -1,4 +1,4 @@
-import { Deferred, Head, Link } from '@inertiajs/react';
+import { Head, Link } from '@inertiajs/react';
 import {
     AlertTriangle,
     Banknote,
@@ -32,17 +32,17 @@ import DashboardFilterBar from '@/components/admin-dashboard/dashboard-filter-ba
 import MetricCard from '@/components/admin-dashboard/metric-card';
 import {
     DashboardSection,
-    KpiSkeleton,
-    PanelsSkeleton,
+    withComparison,
     SalesCharts,
     SimpleList,
 } from '@/components/admin-dashboard/overview-blocks';
 import AreaTrend from '@/components/charts/area-trend';
 import RadialBreakdown from '@/components/charts/radial-breakdown';
-import ChartSkeleton from '@/components/dashboard/chart-skeleton';
 import Panel from '@/components/dashboard/panel';
 import Notice from '@/components/notice';
 import PageContainer from '@/components/page-container';
+import LateSection from '@/components/skeleton/late-section';
+import type { Shape } from '@/components/skeleton/section-skeleton';
 import StatCard, {
     StatCardGrid,
     type StatCardTone,
@@ -65,6 +65,10 @@ import type {
     DashboardPanels,
     MetricValue,
 } from '@/types/admin-dashboard';
+import adminAreasShape from '@/skeletons/admin-areas.json';
+import adminChartsShape from '@/skeletons/admin-charts.json';
+import adminKpisShape from '@/skeletons/admin-kpis.json';
+import adminListsShape from '@/skeletons/admin-lists.json';
 
 type Props = {
     greeting: DashboardGreeting;
@@ -72,6 +76,8 @@ type Props = {
     cards: AdminDashboardCard[];
     /** Null when this viewer holds no permission the trend would be shown under. */
     trend: ChartSeries[] | null;
+    /** Whether the charts, when they come, bring a sales trend. */
+    has_sales_trend: boolean;
     breakdown: ChartSlice[];
     filters: DashboardFilterState;
     filterOptions: { partners: DashboardOption[]; websites: DashboardOption[] };
@@ -152,6 +158,7 @@ export default function AdminDashboard({
     attention,
     cards,
     trend,
+    has_sales_trend,
     breakdown,
     filters,
     filterOptions,
@@ -161,6 +168,11 @@ export default function AdminDashboard({
     lists,
 }: Props) {
     const { t } = useTranslation();
+
+    // The sales trend stands in for the plain one above it. The page knows from
+    // the start whether it will, so the plain one is not drawn only to be taken
+    // away when the charts come.
+    const salesTrend = charts ? Boolean(charts.trend) : has_sales_trend;
 
     return (
         <>
@@ -206,7 +218,7 @@ export default function AdminDashboard({
                             </StatCardGrid>
 
                             <div className="grid grid-cols-1 gap-4 md:gap-6 lg:grid-cols-3">
-                                {trend && !charts?.trend && (
+                                {trend && !salesTrend && (
                                     <Panel
                                         className="lg:col-span-2"
                                         title={t('dashboard.admin.trend.title')}
@@ -227,7 +239,7 @@ export default function AdminDashboard({
 
                                 <Panel
                                     className={
-                                        trend && !charts?.trend
+                                        trend && !salesTrend
                                             ? undefined
                                             : 'lg:col-span-3'
                                     }
@@ -256,26 +268,28 @@ export default function AdminDashboard({
                         websites={filterOptions.websites}
                     />
 
-                    <Deferred data="kpis" fallback={<KpiSkeleton />}>
+                    <LateSection
+                        name={withComparison('admin-kpis', filters)}
+                        shape={adminKpisShape as Shape}
+                        data="kpis"
+                    >
                         <Kpis kpis={kpis} />
-                    </Deferred>
+                    </LateSection>
 
-                    <Deferred
+                    <LateSection
+                        name="admin-charts"
+                        shape={adminChartsShape as Shape}
                         data="charts"
-                        fallback={
-                            <div className="grid grid-cols-1 gap-4 md:gap-6 lg:grid-cols-3">
-                                <div className="lg:col-span-2">
-                                    <ChartSkeleton height={300} />
-                                </div>
-                                <ChartSkeleton height={300} />
-                            </div>
-                        }
                     >
                         <SalesCharts charts={charts} />
-                    </Deferred>
+                    </LateSection>
                 </DashboardSection>
 
-                <Deferred data="panels" fallback={<PanelsSkeleton />}>
+                <LateSection
+                    name="admin-areas"
+                    shape={adminAreasShape as Shape}
+                    data="panels"
+                >
                     {panels && Object.keys(panels).length > 0 ? (
                         <DashboardSection
                             title={t('dashboard.admin.areas')}
@@ -284,19 +298,15 @@ export default function AdminDashboard({
                             <AreaPanels panels={panels} />
                         </DashboardSection>
                     ) : null}
-                </Deferred>
+                </LateSection>
 
-                <Deferred
+                <LateSection
+                    name="admin-lists"
+                    shape={adminListsShape as Shape}
                     data="lists"
-                    fallback={
-                        <div className="grid grid-cols-1 gap-4 md:grid-cols-2 md:gap-6">
-                            <ChartSkeleton height={220} />
-                            <ChartSkeleton height={220} />
-                        </div>
-                    }
                 >
                     <Lists lists={lists} />
-                </Deferred>
+                </LateSection>
             </PageContainer>
         </>
     );

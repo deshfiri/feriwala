@@ -1,6 +1,8 @@
 import { router } from '@inertiajs/react';
 import { useEffect, useState } from 'react';
 import ProductTrashController from '@/actions/App/Http/Controllers/Admin/ProductTrashController';
+import FetchedSection from '@/components/skeleton/fetched-section';
+import type { Shape } from '@/components/skeleton/section-skeleton';
 import AlertError from '@/components/alert-error';
 import FormField from '@/components/forms/form-field';
 import { Button } from '@/components/ui/button';
@@ -16,6 +18,7 @@ import { Input } from '@/components/ui/input';
 import { useTranslation } from '@/hooks/use-translation';
 import type { TrashedProductRow } from '@/types';
 import ReasonTextarea from '@/components/forms/reason-textarea';
+import forceDeleteImpactShape from '@/skeletons/force-delete-impact.json';
 
 type ImpactGroup = 'removed' | 'deactivated' | 'preserved';
 
@@ -142,51 +145,48 @@ export default function ForceDeleteDialog({ row, open, onOpenChange }: Props) {
                     />
                 )}
 
-                {data === null && !loadError && (
-                    <p
-                        className="text-muted-foreground animate-pulse text-sm"
-                        role="status"
+                {!loadError && (
+                    <FetchedSection
+                        name="force-delete-impact"
+                        shape={forceDeleteImpactShape as Shape}
+                        content={data}
+                        className="space-y-3 text-sm"
                     >
-                        {t('catalog.products.force_delete.loading')}
-                    </p>
-                )}
-
-                {data !== null && (
-                    <div className="space-y-3 text-sm">
                         {blockers.length > 0 && (
                             <AlertError errors={blockers} />
                         )}
 
-                        {GROUPS.map((group) => {
-                            const lines = Object.entries(
-                                data.impact[group],
-                            ).filter(([, count]) => count > 0);
+                        {data &&
+                            GROUPS.map((group) => {
+                                const lines = Object.entries(
+                                    data.impact[group],
+                                ).filter(([, count]) => count > 0);
 
-                            if (lines.length === 0) {
-                                return null;
-                            }
+                                if (lines.length === 0) {
+                                    return null;
+                                }
 
-                            return (
-                                <section key={group}>
-                                    <h3 className="font-medium">
-                                        {t(
-                                            `catalog.products.force_delete.groups.${group}`,
-                                        )}
-                                    </h3>
-                                    <ul className="text-muted-foreground list-disc space-y-0.5 pl-5">
-                                        {lines.map(([key, count]) => (
-                                            <li key={key}>
-                                                {t(
-                                                    `catalog.products.force_delete.items.${group}.${key}`,
-                                                    { count },
-                                                )}
-                                            </li>
-                                        ))}
-                                    </ul>
-                                </section>
-                            );
-                        })}
-                    </div>
+                                return (
+                                    <section key={group}>
+                                        <h3 className="font-medium">
+                                            {t(
+                                                `catalog.products.force_delete.groups.${group}`,
+                                            )}
+                                        </h3>
+                                        <ul className="text-muted-foreground list-disc space-y-0.5 pl-5">
+                                            {lines.map(([key, count]) => (
+                                                <li key={key}>
+                                                    {t(
+                                                        `catalog.products.force_delete.items.${group}.${key}`,
+                                                        { count },
+                                                    )}
+                                                </li>
+                                            ))}
+                                        </ul>
+                                    </section>
+                                );
+                            })}
+                    </FetchedSection>
                 )}
 
                 {errors.length > 0 && <AlertError errors={errors} />}

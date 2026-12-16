@@ -1,0 +1,349 @@
+import type { Trace } from '@/lib/skeleton/trace';
+
+/**
+ * Remembers what each screen looks like, to draw it while it loads.
+ *
+ * A screen is traced after it has rendered ({@see useTraceScreens}) and kept in
+ * this browser, by the kind of screen it is (`/admin/orders/:id`) and by how wide
+ * the window was: a table is a list of cards on a phone. A screen this browser
+ * has not shown yet comes from the traces shipped with Banij, one file a panel,
+ * fetched when the browser has nothing else to do.
+ *
+ * A trace holds sizes and class names only, so nothing of anybody's is kept.
+ */
+
+const DATABASE = 'banij-skeletons';
+const STORE = 'traces';
+/** Changed when the way a trace is written changes: the old ones are dropped. */
+const VERSION = 1;
+const KEPT_AT_HAND = 80;
+
+const WIDTHS = [640, 768, 1024, 1280, 1536];
+
+/** The width the window is at, as the stylesheet counts them: 0 to 5. */
+export function widthStep(width = window.innerWidth): number {
+    return WIDTHS.filter((from) => width >= from).length;
+}
+
+/** Below this step a table is a list of cards, so the two never stand in for each other. */
+const TABLES_FROM = 2;
+
+const ID_SEGMENT = /^([0-9A-Za-z]{26}|\d+|[0-9a-f]{8}-[0-9a-f-]{27})$/;
+
+/** The panels' addresses, from the shipped traces: `/catalog/:product`, in parts. */
+let routes: string[][] = [];
+
+/** The most exact ones first, so `/catalog/mine` is never taken for a product. */
+export function knowRoutes(written: string[]): void {
+    const open = (route: string[]) =>
+        route.filter((part) => part.startsWith(':')).length;
+
+    routes = written
+        .map((route) => route.split('/'))
+        .sort((one, other) => open(one) - open(other));
+}
+
+/** The route an address belongs to, as it is written, where it is known. */
+function routeOf(pathname: string): string | null {
+    const parts = pathname.split('/');
+    const route = routes.find(
+        (wanted) =>
+            wanted.length === parts.length &&
+            wanted.every(
+                (part, index) => part.startsWith(':') || part === parts[index],
+            ),
+    );
+
+    return route ? route.join('/') : null;
+}
+
+/**
+ * The kind of screen at an address: "/admin/orders/01J…/edit" and
+ * "/catalog/soft-pillow" are "/admin/orders/:id/edit" and "/catalog/:id". A name
+ * is told from a page by the routes, which may not be here yet; an id always.
+ */
+export function patternOf(pathname: string): string {
+    const path = pathname.length > 1 ? pathname.replace(/\/$/, '') : pathname;
+
+    return (routeOf(path) ?? path)
+        .split('/')
+        .map((part) =>
+            part.startsWith(':') || ID_SEGMENT.test(part) ? ':id' : part,
+        )
+        .join('/');
+}
+
+const atHand = new Map<string, Trace>();
+
+function keepAtHand(key: string, trace: Trace): void {
+    atHand.delete(key);
+    atHand.set(key, trace);
+
+    if (atHand.size > KEPT_AT_HAND) {
+        atHand.delete(atHand.keys().next().value as string);
+    }
+}
+
+let opened: Promise<IDBDatabase | null> | undefined;
+
+function database(): Promise<IDBDatabase | null> {
+    opened ??= new Promise((resolve) => {
+        if (typeof indexedDB === 'undefined') {
+            resolve(null);
+
+            return;
+        }
+
+        try {
+            const request = indexedDB.open(DATABASE, VERSION);
+
+            request.onupgradeneeded = () => {
+                const { result } = request;
+
+                if (result.objectStoreNames.contains(STORE)) {
+                    result.deleteObjectStore(STORE);
+                }
+
+                result.createObjectStore(STORE);
+            };
+            request.onsuccess = () => resolve(request.result);
+            request.onerror = () => resolve(null);
+            request.onblocked = () => resolve(null);
+        } catch {
+            // A private window may refuse: the shipped traces still serve.
+            resolve(null);
+        }
+    });
+
+    return opened;
+}
+
+async function read(key: string): Promise<Trace | null> {
+    const store = await database();
+
+    if (store === null) {
+        return null;
+    }
+
+    return new Promise((resolve) => {
+        try {
+            const request = store
+                .transaction(STORE)
+                .objectStore(STORE)
+                .get(key);
+
+            request.onsuccess = () =>
+                resolve((request.result as Trace | undefined) ?? null);
+            request.onerror = () => resolve(null);
+        } catch {
+            resolve(null);
+        }
+    });
+}
+
+async function write(key: string, trace: Trace): Promise<void> {
+    const store = await database();
+
+    try {
+        store
+            ?.transaction(STORE, 'readwrite')
+            .objectStore(STORE)
+            .put(trace, key);
+    } catch {
+        // Full or refused: it is remembered for this visit only.
+    }
+}
+
+/** The steps a trace may be taken from, the window's own first. */
+function steps(step: number): number[] {
+    return [0, 1, 2, 3, 4, 5]
+        .filter((other) => other < TABLES_FROM === step < TABLES_FROM)
+        .sort((one, other) => Math.abs(one - step) - Math.abs(other - step));
+}
+
+/** A late section is remembered beside the screens, under a name of its own. */
+export const sectionKey = (name: string) => `section:${name}`;
+
+const keyOf = (name: string, step: number) => `${step}|${name}`;
+
+/** Remember how `name` -- a screen's address, or a section -- looks at this width. */
+export function remember(name: string, trace: Trace, lasting = true): void {
+    const key = keyOf(name, widthStep());
+
+    keepAtHand(key, trace);
+
+    if (lasting) {
+        void write(key, trace);
+    }
+}
+
+/** What is known of `name` without waiting. */
+export function recall(name: string): Trace | null {
+    for (const step of steps(widthStep())) {
+        const trace = atHand.get(keyOf(name, step));
+
+        if (trace) {
+            return trace;
+        }
+    }
+
+    return null;
+}
+
+type Shipped = {
+    /** Every address of the panel, written `/admin/orders/:order`. */
+    routes: string[];
+    heads: string[];
+    /**
+     * By route. `cards` is the screen on a phone, where that is drawn
+     * differently rather than only laid out differently.
+     */
+    screens: Record<
+        string,
+        { cards?: Trace['pieces']; table?: Trace['pieces'] }
+    >;
+};
+
+/** As the files hold it: much of a trace repeats, so it is kept a tenth its size. */
+type Packed = { gzip: string };
+type ShippedFile = () => Promise<{ default: Shipped | Packed }>;
+
+async function unpacked(file: Shipped | Packed): Promise<Shipped> {
+    if (!('gzip' in file)) {
+        return file;
+    }
+
+    const bytes = Uint8Array.from(atob(file.gzip), (character) =>
+        character.charCodeAt(0),
+    );
+    const { body } = new Response(bytes);
+    const stream = body!.pipeThrough(new DecompressionStream('gzip'));
+
+    return (await new Response(stream).json()) as Shipped;
+}
+
+const panels: Record<string, ShippedFile> = {};
+
+/** Registered by `./shipped`, so a test never loads them. */
+export function shipWith(files: Record<string, ShippedFile>): void {
+    Object.assign(panels, files);
+}
+
+const arrived = new Map<string, Shipped>();
+
+export function panelOf(pathname: string): string {
+    if (pathname === '/admin' || pathname.startsWith('/admin/')) {
+        return 'admin';
+    }
+
+    return pathname === '/vendor' || pathname.startsWith('/vendor/')
+        ? 'vendor'
+        : 'partner';
+}
+
+/** Fetch the traces shipped for a panel, once. */
+export async function fetchShipped(panel: string): Promise<void> {
+    const load = panels[panel];
+
+    if (arrived.has(panel) || load === undefined) {
+        return;
+    }
+
+    try {
+        const shipped = await unpacked((await load()).default);
+
+        arrived.set(panel, shipped);
+        knowRoutes(Array.from(arrived.values()).flatMap((each) => each.routes));
+    } catch {
+        // Offline, or a browser that cannot unpack it: what it shows itself
+        // is remembered all the same.
+    }
+}
+
+function shippedFor(pathname: string): Trace | null {
+    const shipped = arrived.get(panelOf(pathname));
+    const screen = shipped?.screens[routeOf(pathname) ?? pathname];
+    const pieces =
+        widthStep() < TABLES_FROM
+            ? (screen?.cards ?? screen?.table)
+            : screen?.table;
+
+    return shipped && pieces ? { heads: shipped.heads, pieces } : null;
+}
+
+/**
+ * The trace for the screen at `url`: that very page as it was a moment ago, or
+ * the last one of its kind this browser showed, or the one shipped for it.
+ * Null when nothing is known -- and then nothing is drawn, rather than a guess.
+ */
+export async function traceFor(url: URL): Promise<Trace | null> {
+    const pattern = patternOf(url.pathname);
+    const known = recall(url.pathname + url.search) ?? recall(pattern);
+
+    if (known) {
+        return known;
+    }
+
+    for (const step of steps(widthStep())) {
+        const trace = await read(keyOf(pattern, step));
+
+        if (trace) {
+            keepAtHand(keyOf(pattern, step), trace);
+
+            return trace;
+        }
+    }
+
+    // Already here as a rule; not yet when somebody is quick, or goes from one
+    // panel's pages to a page all of them share.
+    await fetchShipped(panelOf(url.pathname));
+
+    return shippedFor(url.pathname);
+}
+
+/**
+ * Bring every late section this browser knows to hand: a section's skeleton is
+ * drawn in the same breath as its page, with no time left to look it up.
+ */
+export async function bringSectionsToHand(): Promise<void> {
+    const store = await database();
+
+    if (store === null) {
+        return;
+    }
+
+    try {
+        const request = store
+            .transaction(STORE)
+            .objectStore(STORE)
+            .openCursor(
+                IDBKeyRange.bound(
+                    keyOf(sectionKey(''), widthStep()),
+                    keyOf(sectionKey('\uffff'), widthStep()),
+                ),
+            );
+
+        request.onsuccess = () => {
+            const cursor = request.result;
+
+            if (cursor) {
+                const key = cursor.key as string;
+
+                if (!atHand.has(key)) {
+                    keepAtHand(key, cursor.value as Trace);
+                }
+
+                cursor.continue();
+            }
+        };
+    } catch {
+        // They are drawn as shipped.
+    }
+}
+
+/** For tests. */
+export function forgetAll(): void {
+    atHand.clear();
+    arrived.clear();
+    routes = [];
+}
