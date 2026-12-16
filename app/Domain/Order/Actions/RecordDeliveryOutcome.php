@@ -99,7 +99,11 @@ class RecordDeliveryOutcome
             $before = $locked->delivery_status;
             $reason = trim((string) ($submission->remarks ?? '')) ?: $plan['outcome']->label();
 
-            foreach ($this->path($before, $plan['delivery_status']) as $step) {
+            // Refunded while its parcel was still on the way back (D56): that is where the
+            // order ends, and only the return is confirmed.
+            $steps = $before === OrderDeliveryStatus::Refunded && $plan['outcome']->isUndelivered() ? [] : $this->path($before, $plan['delivery_status']);
+
+            foreach ($steps as $step) {
                 $this->advance->handle($locked->refresh(), $step, $actor, $reason);
             }
 

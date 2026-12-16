@@ -4,6 +4,7 @@ import DataTable from '@/components/data-table/data-table';
 import MoneyAmount from '@/components/money-amount';
 import PageContainer from '@/components/page-container';
 import PageHeader from '@/components/page-header';
+import MaybeLink from '@/components/refunds/maybe-link';
 import type {
     RefundFilters,
     RefundRow,
@@ -75,15 +76,10 @@ export default function AdminRefunds({
                 <div className="min-w-0 text-sm">
                     {row.kind_label}
                     <div className="text-muted-foreground text-xs whitespace-nowrap">
-                        {row.order?.url ? (
-                            <Link
-                                href={row.order.url}
-                                className="underline-offset-4 hover:underline"
-                            >
+                        {row.order && (
+                            <MaybeLink href={row.order.url}>
                                 {row.order.reference}
-                            </Link>
-                        ) : (
-                            row.order?.reference
+                            </MaybeLink>
                         )}
                     </div>
                 </div>
@@ -93,12 +89,11 @@ export default function AdminRefunds({
             key: 'business',
             header: t('refunds.fields.business'),
             cell: (row) => (
-                <Link
-                    href={row.business.url}
-                    className="text-sm underline-offset-4 hover:underline"
-                >
-                    {row.business.name}
-                </Link>
+                <span className="text-sm">
+                    <MaybeLink href={row.business.url}>
+                        {row.business.name}
+                    </MaybeLink>
+                </span>
             ),
         },
         {

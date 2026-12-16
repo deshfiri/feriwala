@@ -1,6 +1,8 @@
 <?php
 
 use App\Domain\Access\Enums\PlatformRole;
+use App\Domain\Billing\Actions\ProcessRefund;
+use App\Domain\Billing\Actions\RefundPaymentToWallet;
 use App\Domain\Billing\Enums\PaymentPurpose;
 use App\Domain\Billing\Enums\PaymentStatus;
 use App\Domain\Billing\Enums\RefundStatus;
@@ -27,11 +29,13 @@ use App\Domain\Order\Enums\OrderDeliveryStatus;
 use App\Domain\Order\Enums\OrderStatus;
 use App\Domain\Order\Enums\OrderStatusChangeSource;
 use App\Domain\Order\Enums\RevisionPaymentConsequence;
+use App\Domain\Order\Enums\UndeliveredRefundStatus;
 use App\Domain\Order\Exceptions\AllocationRefused;
 use App\Domain\Order\Exceptions\OrderRevisionRefused;
 use App\Domain\Order\Models\Order;
 use App\Domain\Order\Models\OrderItem;
 use App\Domain\Order\Models\OrderRevision;
+use App\Domain\Order\Models\OrderUndeliveredRefund;
 use App\Domain\Package\Enums\PackageFeature;
 use App\Domain\Reporting\Data\DashboardFilters;
 use App\Domain\Reporting\Queries\OrderMetrics;
@@ -459,6 +463,43 @@ describe('stock', function () {
             ->and($row->refundRequest->payment_id)->toBe($this->order->payment_id)
             ->and(RefundRequest::query()->orderBy('amount')->get()->map(fn (RefundRequest $refund) => $refund->amount->toDecimal())->all())->toBe(['1000.00', '5100.00'])
             ->and(fn () => app(RequestUndeliveredRefund::class)->handle($this->staff, $this->order->refresh(), 'Again.'))->toThrow(InvalidArgumentException::class);
+
+        // The order follows both (D75): the larger one back is not yet all of it.
+        [$change, $first] = RefundRequest::query()->orderBy('amount')->get()->all();
+        $first->transitionTo(RefundStatus::Approved)->save();
+        $first->transitionTo(RefundStatus::Processed)->save();
+
+        expect($row->refresh()->status)->toBe(UndeliveredRefundStatus::Requested)
+            ->and($this->order->refresh()->delivery_status)->toBe(OrderDeliveryStatus::FailedDelivery);
+
+        // The wallet is paid once for one refund, even where the first try stopped half way.
+        $change->transitionTo(RefundStatus::Approved)->save();
+        app(RefundPaymentToWallet::class)->handle($change->payment, $change, $this->order);
+        app(ProcessRefund::class)->handle($change, testPlatformStaff(PlatformRole::SuperAdmin), passwordConfirmed: true, twoFactorEnabled: true);
+
+        expect(wholesaleChangeWallet()->total->toDecimal())->toBe('1000.00')
+            ->and($row->refresh()->status)->toBe(UndeliveredRefundStatus::Completed)
+            ->and($this->order->refresh()->delivery_status)->toBe(OrderDeliveryStatus::Refunded);
+    });
+
+    it('keeps an undelivered order from going out again while part of its money went back (D75)', function () {
+        wholesaleChangeWallet('1000.00');
+        wholesaleChangeByPartner([[wholesaleChangeLine(), 12]]);
+
+        foreach ([OrderDeliveryStatus::CourierAssigned, OrderDeliveryStatus::Shipped, OrderDeliveryStatus::OutForDelivery, OrderDeliveryStatus::FailedDelivery] as $step) {
+            $this->order->refresh()->moveDeliveryTo($step, new StatusChange(reason: 'test'), OrderStatusChangeSource::Staff);
+        }
+
+        $row = app(RequestUndeliveredRefund::class)->handle($this->staff, $this->order->refresh(), 'The business no longer wants it.');
+        [$change, $first] = RefundRequest::query()->orderBy('amount')->get()->all();
+        $first->transitionTo(RefundStatus::Rejected)->save();
+        expect($row->refresh()->status)->toBe(UndeliveredRefundStatus::Requested);
+
+        $change->transitionTo(RefundStatus::Approved)->save();
+        $change->transitionTo(RefundStatus::Processed)->save();
+
+        expect($row->refresh()->status)->toBe(UndeliveredRefundStatus::Completed)
+            ->and(OrderUndeliveredRefund::liveFor($this->order->refresh()))->not->toBeNull();
     });
 });
 

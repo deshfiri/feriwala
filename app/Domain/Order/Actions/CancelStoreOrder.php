@@ -65,6 +65,7 @@ class CancelStoreOrder
         protected DatabaseManager $database,
         protected SettleStorefrontProfit $storefrontProfit,
         protected OrderHolds $holds,
+        protected RequestCancelledOrderRefund $refunds,
     ) {}
 
     /**
@@ -143,6 +144,11 @@ class CancelStoreOrder
                 ),
                 $source,
             );
+
+            // Told it will be refunded, so it is: opened for staff to decide and give back (D75).
+            if ($paid) {
+                $this->refunds->handle($locked, $actor, $reason);
+            }
 
             if ($held) {
                 $this->holds->close($locked, RiskHoldState::Rejected, $actor, $reason);

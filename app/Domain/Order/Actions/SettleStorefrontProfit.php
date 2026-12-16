@@ -20,6 +20,7 @@ use App\Domain\Order\Enums\DeliveryOutcome;
 use App\Domain\Order\Enums\OrderDeliveryStatus;
 use App\Domain\Order\Enums\OrderSource;
 use App\Domain\Order\Enums\PartnerPayableStatus;
+use App\Domain\Order\Enums\RevisionAdjustmentKind;
 use App\Domain\Order\Enums\StorefrontProfitStatus;
 use App\Domain\Order\Models\Order;
 use App\Domain\Order\Models\OrderDeliveryCharge;
@@ -29,6 +30,7 @@ use App\Domain\Order\Models\OrderItem;
 use App\Domain\Order\Models\OrderProceedsSettlement;
 use App\Domain\Order\Models\OrderReturn;
 use App\Domain\Order\Models\OrderRevision;
+use App\Domain\Order\Models\OrderRevisionAdjustment;
 use App\Domain\Order\Models\PartnerPayable;
 use App\Domain\Order\Models\PartnerStorefrontProfit;
 use App\Domain\Order\Models\PartnerStorefrontProfitLine;
@@ -834,10 +836,13 @@ class SettleStorefrontProfit
         $expected = $outcome?->outcome === DeliveryOutcome::PartiallyDelivered && $outcome->kept_quantities !== null && $outcome->payment_method === 'cod'
             ? ($profit->selling_amount ?? $order->total)
             : $order->total;
+        // Paid online, then made smaller by an edit (D38): the difference was the
+        // customer's, refunded or not once that is decided, and never part of this sale.
+        $collected = $order->isCashOnDelivery() ? $profit->collected_amount : $profit->collected_amount?->minus($this->settledChanges($order));
         $adjusted = $outcome !== null && $outcome->hasApprovedCodAdjustment()
             && $profit->collected_amount?->plus($outcome->cod_adjustment_amount)->equals($expected) === true;
 
-        if (! $adjusted && $profit->collected_amount?->equals($expected) !== true) {
+        if (! $adjusted && $collected?->equals($expected) !== true) {
             return [StorefrontProfitStatus::ReviewRequired, 'collection_mismatch'];
         }
 
@@ -932,6 +937,21 @@ class SettleStorefrontProfit
                     return ($asked['discount'] ?? null) !== null
                         || array_filter($lines, fn (mixed $line): bool => is_array($line) && ($line['unit_price'] ?? null) !== null) !== [];
                 });
+    }
+
+    /** What the order's edits left to give back of what was paid, where that has been decided. */
+    protected function settledChanges(Order $order): Money
+    {
+        $total = RefundRequest::query()
+            ->whereIn('status', [RefundStatus::Processed->value, RefundStatus::Rejected->value])
+            ->whereIn('id', OrderRevisionAdjustment::query()
+                ->where('kind', RevisionAdjustmentKind::RefundRequest->value)
+                ->where('subject_type', (new RefundRequest)->getMorphClass())
+                ->whereIn('order_revision_id', OrderRevision::query()->where('order_id', $order->id)->select('id'))
+                ->select('subject_id'))
+            ->sum('amount');
+
+        return Money::fromDecimal((string) $total, Currency::from($order->currency_code));
     }
 
     /** When the 24 hours end: from the later of the delivery and the collection. */

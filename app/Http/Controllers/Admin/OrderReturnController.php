@@ -286,7 +286,8 @@ class OrderReturnController extends Controller
                 ? $this->refundDecisions->approve($refund, $actor, $validated['note'] ?? null)
                 : $this->refundDecisions->reject($refund, $actor, (string) $validated['note']);
         } catch (InvalidArgumentException $refused) {
-            throw ValidationException::withMessages(['refund' => $refused->getMessage()]);
+            // `case` is where the case workspace shows it, `refund` the older page.
+            throw ValidationException::withMessages(['refund' => $refused->getMessage(), 'case' => $refused->getMessage()]);
         }
 
         Inertia::flash('toast', ['type' => 'success', 'message' => __($approve ? 'returns.admin.flash.refund_approved' : 'returns.admin.flash.refund_rejected')]);

@@ -44,11 +44,14 @@ enum RefundStatus: string implements TransitionableState
         return match ($this) {
             self::Requested => [self::Approved, self::Rejected],
 
+            // Until it is sent, an approval can still be taken back (D75).
+            self::Approved => [self::Processed, self::Failed, self::Rejected],
+
             // A failed refund stays approved in principle — the decision was
-            // made and stands — so it can be retried without being decided
-            // again.
-            self::Approved => [self::Processed, self::Failed],
-            self::Failed => [self::Processed],
+            // made and stands — so it can be sent again without being decided
+            // again, and reads as approved while the gateway has it. Or it is
+            // given up.
+            self::Failed => [self::Approved, self::Processed, self::Rejected],
 
             self::Rejected, self::Processed => [],
         };

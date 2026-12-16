@@ -207,7 +207,10 @@ class RecentNotifications
             // an account's own user to their own receipt.
             'decision.refund.approved',
             'decision.refund.rejected' => ($data['audience'] ?? null) === 'staff'
-                ? (is_string($data['refund'] ?? null) ? route('admin.refunds.show', $data['refund']) : route('admin.refunds.index'))
+                // Whoever recorded the delivery may not see payments: told, without a link.
+                ? (($user?->can('payment.view') ?? false)
+                    ? (is_string($data['refund'] ?? null) ? route('admin.refunds.show', $data['refund']) : route('admin.refunds.index'))
+                    : null)
                 : (is_string($data['payment'] ?? null)
                     ? route('subscription.receipts.show', $data['payment'])
                     : null),

@@ -118,7 +118,7 @@ class DecideRefund
 
         $decided = $this->database->transaction(
             fn () => $this->settle(
-                $this->lock($request),
+                $this->lock($request, rejecting: true),
                 RefundStatus::Rejected,
                 $by,
                 $note,
@@ -162,12 +162,13 @@ class DecideRefund
         );
     }
 
-    protected function lock(RefundRequest $request): RefundRequest
+    protected function lock(RefundRequest $request, bool $rejecting = false): RefundRequest
     {
         /** @var RefundRequest $locked */
         $locked = RefundRequest::query()->lockForUpdate()->findOrFail($request->id);
 
-        if (! $locked->isOpen()) {
+        // An approval nobody has sent yet, or that the gateway turned down, can be taken back (D75).
+        if (! ($rejecting ? $locked->canBeRejected() : $locked->isOpen())) {
             // Two administrators deciding at once: one wins, and the loser is
             // told rather than silently overwriting a decision already taken.
             throw new InvalidArgumentException(
