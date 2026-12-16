@@ -6,6 +6,7 @@ use App\Concerns\ResolvesBusinessAccount;
 use App\Domain\Billing\Actions\RecordPaymentLog;
 use App\Domain\Billing\Actions\SettlePayment;
 use App\Domain\Billing\Actions\VerifyGatewayReturn;
+use App\Domain\Billing\Enums\PaymentStatus;
 use App\Domain\Billing\Models\Payment;
 use App\Domain\Billing\Models\PaymentLog;
 use App\Domain\Order\Enums\WholesaleChangeStatus;
@@ -84,6 +85,7 @@ class WholesaleChangePaymentReturnController extends Controller
         [$type, $message] = match ($change->status) {
             WholesaleChangeStatus::Applied => ['success', 'orders.changes.flash.applied'],
             WholesaleChangeStatus::Refunded => ['warning', 'orders.changes.flash.returned'],
+            WholesaleChangeStatus::Cancelled => ['warning', $change->payment?->status === PaymentStatus::Failed ? 'orders.changes.flash.declined' : 'orders.changes.flash.closed'],
             WholesaleChangeStatus::AwaitingPayment => ['info', $backedOut ? 'orders.changes.flash.not_paid' : 'orders.changes.flash.checking'],
             default => ['info', $change->payment?->status->needsReconciliation() === true ? 'orders.flash.reconciling' : 'orders.changes.flash.closed'],
         };

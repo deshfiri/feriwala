@@ -6,6 +6,7 @@ use App\Domain\Billing\Enums\PaymentStatus;
 use App\Domain\Billing\Models\Payment;
 use App\Domain\Order\Enums\WholesaleChangeStatus;
 use App\Domain\Order\Exceptions\OrderRevisionRefused;
+use App\Domain\Order\Models\Order;
 use App\Domain\Order\Models\WholesaleChangeRequest;
 use App\Domain\Wallet\Enums\WalletTransactionStatus;
 use App\Domain\Wallet\Models\WalletTransaction;
@@ -56,9 +57,60 @@ class CloseWholesaleChange
      *
      * @throws OrderRevisionRefused when the gateway is confirming its payment
      */
-    public function replace(WholesaleChangeRequest $locked, string $why = 'Replaced by another change.'): WholesaleChangeRequest
+    public function replace(WholesaleChangeRequest $locked, string $why = 'Replaced by another change.', bool $release = true): WholesaleChangeRequest
     {
-        return $this->close($locked, WholesaleChangeStatus::Cancelled, $why);
+        return $this->close($locked, WholesaleChangeStatus::Cancelled, $why, release: $release);
+    }
+
+    /**
+     * Another change to the order is being saved, so one still waiting for money
+     * was asked for an order that will no longer be: it is let go. Inside the
+     * caller's transaction, with the order locked.
+     *
+     * What its wallet part set aside is the caller's to give back
+     * ({@see releaseClaim()}), once the stock is done: the wallet is locked last.
+     * One the gateway has taken money for, or is deciding, is left to its answer;
+     * its money then goes to the wallet.
+     *
+     * @return list<WholesaleChangeRequest>
+     */
+    public function makeWay(Order $order): array
+    {
+        $gone = [];
+
+        foreach (WholesaleChangeRequest::query()->open()->where('order_id', $order->id)->lockForUpdate()->get() as $change) {
+            $payment = $change->payment;
+
+            if ($payment?->status->isSettled() === true || $payment?->status === PaymentStatus::Pending) {
+                continue;
+            }
+
+            $gone[] = $this->close($change, WholesaleChangeStatus::Cancelled, 'The order was changed another way.', release: false);
+        }
+
+        return $gone;
+    }
+
+    /**
+     * The gateway said no. Nothing can be paid on that attempt any more, so the
+     * change is let go and the wallet's part is spendable again at once. Runs
+     * inside the settlement lock its payment is already under.
+     */
+    public function declined(Payment $payment): void
+    {
+        $change = WholesaleChangeRequest::query()->where('payment_id', $payment->id)->first();
+
+        if ($change === null) {
+            return;
+        }
+
+        $this->database->transaction(function () use ($change): void {
+            $locked = $this->locked($change);
+
+            if (! $locked->status->isTerminal()) {
+                $this->close($locked, WholesaleChangeStatus::Cancelled, 'The payment was declined.');
+            }
+        });
     }
 
     /**
@@ -110,7 +162,7 @@ class CloseWholesaleChange
     /**
      * @throws OrderRevisionRefused
      */
-    protected function close(WholesaleChangeRequest $change, WholesaleChangeStatus $to, string $why, bool $evenIfConfirming = false): WholesaleChangeRequest
+    protected function close(WholesaleChangeRequest $change, WholesaleChangeStatus $to, string $why, bool $evenIfConfirming = false, bool $release = true): WholesaleChangeRequest
     {
         /** @var Payment|null $payment */
         $payment = $change->payment_id === null ? null : Payment::query()->lockForUpdate()->find($change->payment_id);
@@ -125,7 +177,9 @@ class CloseWholesaleChange
             $payment->forceFill(['cancelled_at' => CarbonImmutable::now()])->save();
         }
 
-        $this->releaseClaim($change);
+        if ($release) {
+            $this->releaseClaim($change);
+        }
 
         $change->transitionTo($to);
         $change->forceFill(['closed_at' => CarbonImmutable::now(), 'closed_reason' => $why])->save();

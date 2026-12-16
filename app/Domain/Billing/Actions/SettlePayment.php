@@ -886,5 +886,19 @@ class SettlePayment
                 ]);
             }
         }
+
+        // A change to a paid wholesale order waiting on it is let go, and what the
+        // wallet set aside for it is spendable again (D71). The sweep catches it
+        // if this cannot finish.
+        if ($payment->purpose === PaymentPurpose::WholesaleAdjustment) {
+            try {
+                $this->wholesaleChanges->declined($payment);
+            } catch (Throwable $throwable) {
+                $this->log->channel('payment')->error('Could not let a wholesale change go after its payment failed', [
+                    'payment' => $payment->reference,
+                    'error' => $throwable->getMessage(),
+                ]);
+            }
+        }
     }
 }

@@ -31,7 +31,14 @@ type Props = {
     /** Null unless a method needs a postal address the account lacks (EPS). */
     payer_address?: PayerAddress | null;
     /** A wholesale change waiting for this money (D71). */
-    change?: { reference: string; url: string; shortfall: Money | null } | null;
+    change?: {
+        reference: string;
+        url: string;
+        shortfall: Money | null;
+        /** How much to add for it, with anything owed, which is taken first (D72). */
+        top_up: Money | null;
+        with_owed: boolean;
+    } | null;
     /** What is owed, taken from this money as it arrives (D72). */
     owed?: WalletOwed | null;
 };
@@ -97,9 +104,15 @@ export default function WalletTopUp({
                             order: change.reference,
                         })}
                     >
-                        {t('wallet.top_up.for_change_body', {
-                            amount: change.shortfall.formatted,
-                        })}{' '}
+                        {t(
+                            change.with_owed
+                                ? 'wallet.top_up.for_change_body_owed'
+                                : 'wallet.top_up.for_change_body',
+                            {
+                                amount: (change.top_up ?? change.shortfall)
+                                    .formatted,
+                            },
+                        )}{' '}
                         <Link
                             href={change.url}
                             className="text-primary font-medium underline-offset-4 hover:underline"
@@ -164,6 +177,7 @@ export default function WalletTopUp({
                                     label={t('wallet.top_up.amount')}
                                     required
                                     defaultValue={
+                                        change?.top_up?.amount ??
                                         change?.shortfall?.amount ??
                                         owed?.top_up.amount ??
                                         (isPositive(suggested)

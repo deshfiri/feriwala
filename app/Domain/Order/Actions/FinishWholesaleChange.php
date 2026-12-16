@@ -123,6 +123,12 @@ class FinishWholesaleChange
         }
     }
 
+    /** The gateway declined the payment a change was waiting for. */
+    public function declined(Payment $payment): void
+    {
+        $this->close->declined($payment);
+    }
+
     /**
      * Changes whose payment arrived and whose settlement stopped before them.
      *

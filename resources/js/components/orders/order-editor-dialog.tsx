@@ -22,6 +22,7 @@ import {
     SettlementSummary,
     type ChangePaymentMethod,
     type ChangePaymentOptions,
+    type PayerAddressInput,
     type ChangeSettlement,
 } from '@/components/orders/change-settlement';
 import OrderAddressFields, {
@@ -97,6 +98,8 @@ export type OrderEditorAmend = {
     /** A wholesale order's one additional charge; null where there is none to set (D71). */
     extra_charge?: { amount: string; label: string | null } | null;
     totals: Totals;
+    /** Saving moves money at once, so it waits for the total to be shown (D71). */
+    settles_at_once?: boolean;
     /** How a business may pay for a change its wallet cannot cover (D71). */
     payment_options?: ChangePaymentOptions | null;
     payment?: {
@@ -308,6 +311,10 @@ export default function OrderEditorDialog({
     const [round, setRound] = useState(0);
     const [preview, setPreview] = useState<Preview | null>(null);
     const [previewing, setPreviewing] = useState(false);
+    // What the preview on screen was worked out for, and whether the last one failed.
+    const [previewedFor, setPreviewedFor] = useState<unknown>(null);
+    const [previewFailed, setPreviewFailed] = useState(false);
+    const [attempt, setAttempt] = useState(0);
     const sequence = useRef(0);
     const submitting = useRef(false);
     const form = useForm({
@@ -507,6 +514,7 @@ export default function OrderEditorDialog({
         }
 
         const ticket = ++sequence.current;
+        setPreviewFailed(false);
         const timer = window.setTimeout(() => {
             setPreviewing(true);
             http.transform(() => payload as { base_revision: number });
@@ -519,11 +527,13 @@ export default function OrderEditorDialog({
                                 ? answer.data
                                 : (answer as Preview),
                         );
+                        setPreviewedFor(payload);
                     }
                 })
                 .catch(() => {
                     if (ticket === sequence.current) {
                         setPreview(null);
+                        setPreviewFailed(true);
                     }
                 })
                 .finally(() => {
@@ -535,7 +545,7 @@ export default function OrderEditorDialog({
 
         return () => window.clearTimeout(timer);
         // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, [payload, open, dirty, urls.preview?.url]);
+    }, [payload, open, dirty, urls.preview?.url, attempt]);
 
     const close = async () => {
         if (form.processing) {
@@ -560,13 +570,19 @@ export default function OrderEditorDialog({
 
     // What the change takes or gives back, on a paid wholesale order (D71).
     const settlement = preview?.ok ? (preview.settlement ?? null) : null;
+    // Money is never moved on a total nobody has seen: what is on screen must be
+    // for exactly what would be sent.
+    const unseen =
+        amend?.settles_at_once === true &&
+        (linesChanged || changes.pricing) &&
+        (preview === null || previewedFor !== payload);
     const short = settlement !== null && settlement.shortfall !== null;
     // The business pays for such a change another way: that button takes Save's place.
     const paysInstead = !staff && short && amend?.payment_options != null;
 
     const send = (
         url: EditorRequest,
-        more: Record<string, string | null> = {},
+        more: Record<string, string | null | PayerAddressInput> = {},
     ) => {
         submitting.current = true;
         form.transform((data) => ({
@@ -609,7 +625,13 @@ export default function OrderEditorDialog({
     const save = async (event: FormEvent) => {
         event.preventDefault();
 
-        if (submitting.current || form.processing || !dirty || short) {
+        if (
+            submitting.current ||
+            form.processing ||
+            !dirty ||
+            short ||
+            unseen
+        ) {
             return;
         }
 
@@ -655,11 +677,18 @@ export default function OrderEditorDialog({
     };
 
     // A business whose wallet is short pays another way; nothing changes until then.
-    const payFor = (method: ChangePaymentMethod, gateway: string | null) => {
+    const payFor = (
+        method: ChangePaymentMethod,
+        gateway: string | null,
+        address: PayerAddressInput | null,
+    ) => {
         const options = amend?.payment_options;
 
-        if (options && !submitting.current && !form.processing) {
-            send({ url: options.store, method: 'post' }, { method, gateway });
+        if (options && !submitting.current && !form.processing && !unseen) {
+            send(
+                { url: options.store, method: 'post' },
+                { method, gateway, ...(address ? { address } : {}) },
+            );
         }
     };
 
@@ -1358,7 +1387,9 @@ export default function OrderEditorDialog({
                                         options={amend.payment_options}
                                         processing={form.processing}
                                         disabled={
-                                            reasonShort || requiredMissing
+                                            reasonShort ||
+                                            requiredMissing ||
+                                            unseen
                                         }
                                         errors={errors}
                                         onChoose={payFor}
@@ -1376,11 +1407,40 @@ export default function OrderEditorDialog({
                                     </p>
                                 ) : (
                                     dirty &&
-                                    reasonShort && (
+                                    (reasonShort ? (
                                         <p className="text-muted-foreground text-xs sm:me-auto">
                                             {t('orders.amend.reason_needed')}
                                         </p>
-                                    )
+                                    ) : unseen && previewFailed ? (
+                                        <p
+                                            className="text-danger flex items-center gap-2 text-xs sm:me-auto"
+                                            role="alert"
+                                        >
+                                            {t('orders.amend.preview_failed')}
+                                            <Button
+                                                type="button"
+                                                variant="outline"
+                                                size="sm"
+                                                onClick={() =>
+                                                    setAttempt(
+                                                        (value) => value + 1,
+                                                    )
+                                                }
+                                            >
+                                                {t(
+                                                    'orders.amend.preview_again',
+                                                )}
+                                            </Button>
+                                        </p>
+                                    ) : (
+                                        unseen && (
+                                            <p className="text-muted-foreground text-xs sm:me-auto">
+                                                {t(
+                                                    'orders.amend.preview_needed',
+                                                )}
+                                            </p>
+                                        )
+                                    ))
                                 )}
                                 <Button
                                     type="button"
@@ -1400,6 +1460,7 @@ export default function OrderEditorDialog({
                                             reasonShort ||
                                             requiredMissing ||
                                             short ||
+                                            unseen ||
                                             (preview !== null && !preview.ok)
                                         }
                                     >

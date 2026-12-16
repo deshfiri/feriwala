@@ -492,9 +492,11 @@ class WholesaleOrderController extends Controller
     public function amendLines(Request $request, string $order, AmendWholesaleOrder $amend): RedirectResponse
     {
         [$actor, $record] = $this->mayChange($request, $order);
+        $amendment = $this->orderAmendment($request, $actor, requireReason: true, byAccount: true);
+        $this->assertTotalWasSeen($amendment);
 
         try {
-            $revision = $amend->handleForAccount($actor, $record, $this->orderAmendment($request, $actor, requireReason: true, byAccount: true));
+            $revision = $amend->handleForAccount($actor, $record, $amendment);
         } catch (OrderRevisionRefused $refused) {
             throw ValidationException::withMessages([$refused->field => $refused->getMessage()]);
         }
@@ -521,11 +523,14 @@ class WholesaleOrderController extends Controller
             $payerAddress->requireFrom($record->businessAccount, $request);
         }
 
+        $amendment = $this->orderAmendment($request, $actor, requireReason: true, byAccount: true);
+        $this->assertTotalWasSeen($amendment);
+
         try {
             $opened = $open->handle(
                 $actor,
                 $record,
-                $this->orderAmendment($request, $actor, requireReason: true, byAccount: true),
+                $amendment,
                 $method,
                 $request->string('gateway')->toString() ?: null,
             );

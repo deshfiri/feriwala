@@ -86,7 +86,7 @@ const MONEY_COLUMN_INVENTORY = [
     // A Partner's Storefront profit (D40): the order, its lines, any corrections,
     // reversals and top-ups to the formula of 2026-11-28.
     'partner_storefront_profit_corrections' => ['cost_amount'],
-    'partner_storefront_profit_lines' => ['selling_amount', 'cost_amount', 'profit_amount', 'wholesale_unit_price'],
+    'partner_storefront_profit_lines' => ['selling_amount', 'cost_amount', 'profit_amount', 'wholesale_unit_price', 'hold_end_unit_price'],
     'partner_storefront_profit_reversals' => ['amount'],
     'partner_storefront_profit_top_ups' => ['amount'],
     // What a sale below its wholesale price left owing, and every recovery of it (D72).

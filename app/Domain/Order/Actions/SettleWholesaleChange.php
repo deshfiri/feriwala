@@ -72,9 +72,11 @@ class SettleWholesaleChange
     /**
      * Take what the change adds from the wallet.
      *
+     * @param  Payment|null  $paidOnline  what was already paid online for the same change
+     *
      * @throws OrderRevisionRefused when the wallet cannot cover all of it
      */
-    public function charge(Order $order, OrderRevision $revision, WholesaleChangeQuote $change, Money $due, User $actor): Payment
+    public function charge(Order $order, OrderRevision $revision, WholesaleChangeQuote $change, Money $due, User $actor, ?Payment $paidOnline = null): Payment
     {
         $wallet = WalletPaymentMethod::walletFor($order->businessAccount);
         $available = $this->spendable($order);
@@ -85,7 +87,9 @@ class SettleWholesaleChange
 
         $payment = $this->record->handle(
             account: $order->businessAccount,
-            quote: WholesaleChangePaymentQuote::between($change, $due),
+            quote: $paidOnline === null
+                ? WholesaleChangePaymentQuote::between($change, $due)
+                : WholesaleChangePaymentQuote::shared($change, $paidOnline->amount, $due)['wallet'],
             purpose: PaymentPurpose::WholesaleAdjustment,
             idempotencyKey: 'wholesale-change:'.$revision->public_id,
             payable: $order,
@@ -102,7 +106,8 @@ class SettleWholesaleChange
                     description: __('wallet.pay.change_description', ['order' => $order->reference, 'number' => $revision->revision_number]),
                     // The key a refund of this payment looks its debit up by.
                     idempotencyKey: 'order-wallet-payment:'.$payment->reference,
-                    reason: $revision->reason,
+                    // Shown on the business's own wallet: never what staff wrote for themselves.
+                    reason: $revision->made_by === AmendWholesaleOrder::BY_PARTNER ? $revision->reason : null,
                     paymentId: $payment->id,
                     userId: $actor->id,
                 ),
@@ -125,6 +130,12 @@ class SettleWholesaleChange
         $this->invoices->handle($payment);
 
         return $payment;
+    }
+
+    /** The invoice of what was paid online, now that the change it paid for is made. */
+    public function invoice(Payment $payment): void
+    {
+        $this->invoices->handle($payment);
     }
 
     /**

@@ -300,7 +300,7 @@ class AmendOrder
             throw OrderRevisionRefused::nothingChanged();
         }
 
-        $sections = $this->sections($changed, $noteChanged, $lineChanges, $before, $after);
+        $sections = $this->sections($changed, $noteChanged, $lineChanges, $before, $after, $request->lines);
 
         // The account's own change is held by assertAccountMay(), not staff permissions.
         if (! $byAccount) {
@@ -320,6 +320,7 @@ class AmendOrder
             'sections' => array_map(fn (OrderRevisionSection $section) => $section->value, $sections),
             'requested_by' => $actor->id,
             'applied_by' => $actor->id,
+            'made_by' => $byAccount ? AmendWholesaleOrder::BY_PARTNER : AmendWholesaleOrder::BY_STAFF,
             'reason' => $preview && mb_strlen(trim($details->reason)) < ReviseOrderDetails::MINIMUM_REASON ? 'Preview of an amendment' : trim($details->reason),
             'internal_note' => $this->details->clean($details->internalNote),
             'before_snapshot' => ['order' => $before, 'customer_note' => $noteBefore, 'lines' => $this->lineSnapshot($locked)],

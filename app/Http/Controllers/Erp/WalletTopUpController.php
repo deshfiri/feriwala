@@ -209,13 +209,30 @@ class WalletTopUpController extends Controller
     }
 
     /**
-     * @return array{reference: string, url: string, shortfall: array<string, mixed>|null}|null
+     * The wholesale change waiting for this money, with how much to add for it:
+     * what is owed is taken first, so it is counted in (D71, D72).
+     *
+     * @return array{reference: string, url: string, shortfall: array<string, mixed>|null, top_up: array<string, mixed>|null, with_owed: bool}|null
      */
     protected function waitingChange(Request $request, BusinessAccount $account): ?array
     {
         $person = $request->user();
+        $waiting = $person instanceof User ? app(WholesaleChangePanel::class)->waitingFor($account, $person) : null;
 
-        return $person instanceof User ? app(WholesaleChangePanel::class)->waitingFor($account, $person) : null;
+        if ($waiting === null) {
+            return null;
+        }
+
+        $owed = app(PartnerOwed::class);
+        $wallet = $this->walletFor($account);
+
+        return [
+            'reference' => $waiting['reference'],
+            'url' => $waiting['url'],
+            'shortfall' => $waiting['shortfall'],
+            'top_up' => $waiting['due'] === null || $waiting['shortfall'] === null ? null : $owed->topUpWith($account, $wallet, $waiting['due'])->jsonSerialize(),
+            'with_owed' => $owed->total($account->id, Currency::from($wallet->currency_code))->isPositive(),
+        ];
     }
 
     /**

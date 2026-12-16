@@ -118,6 +118,20 @@ trait ReadsOrderAmendment
     }
 
     /**
+     * Saving a change to a paid wholesale order moves money at once (D71), so it
+     * is only taken with the total the person was shown: one sent before the
+     * preview answered is refused, and nothing moves.
+     *
+     * @throws ValidationException
+     */
+    protected function assertTotalWasSeen(OrderAmendment $amendment): void
+    {
+        if ($amendment->changesMoney() && $amendment->expectedTotal === null) {
+            throw ValidationException::withMessages(['lines' => __('orders.revision.refused.change_unseen')]);
+        }
+    }
+
+    /**
      * @param  array<string, mixed>  $values
      * @return array<string, string|null>
      */

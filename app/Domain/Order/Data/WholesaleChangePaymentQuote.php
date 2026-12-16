@@ -6,17 +6,26 @@ use App\Domain\Billing\Data\PaymentQuote;
 use App\Domain\Billing\Data\QuoteLine;
 use App\Domain\Billing\Enums\AllocationType;
 use App\Domain\Tax\Data\TaxBreakdown;
+use App\Domain\Wholesale\DiscountShares;
 use App\Support\Money\Currency;
 use App\Support\Money\Money;
+use Illuminate\Support\Str;
 
 /**
  * What a change added to a paid wholesale order, as the payment and the invoice
  * for the difference carry it (D71): a line for each thing that went up, and
  * everything that went down in the same change taken off in one. It always
  * comes to exactly what is being paid.
+ *
+ * Paid partly from the wallet and partly online, the same lines are shared
+ * between the two payments ({@see shared()}): together they carry the change,
+ * its tax and its discount once, to the paisa.
  */
 final readonly class WholesaleChangePaymentQuote implements PaymentQuote
 {
+    /** What an invoice line can hold. */
+    private const LABEL = 191;
+
     /**
      * @param  list<QuoteLine>  $lines
      */
@@ -25,7 +34,51 @@ final readonly class WholesaleChangePaymentQuote implements PaymentQuote
         private Currency $currency,
     ) {}
 
+    /** All of what the change adds, in one payment. */
     public static function between(WholesaleChangeQuote $change, Money $due): self
+    {
+        return new self(self::linesFor($change, $due), $due->currency);
+    }
+
+    /**
+     * One change paid in two: what the gateway takes, and the rest from the
+     * wallet. The online part takes its share of every line; the wallet's is
+     * exactly what that leaves.
+     *
+     * @return array{online: self, wallet: self}
+     */
+    public static function shared(WholesaleChangeQuote $change, Money $online, Money $wallet): array
+    {
+        $due = $online->plus($wallet);
+        $lines = self::linesFor($change, $due);
+        $takenOff = array_reduce($lines, fn (Money $sum, QuoteLine $line) => $line->type === AllocationType::Discount ? $sum->plus($line->amount) : $sum, Money::zero($due->currency));
+        $offOnline = DiscountShares::of($takenOff, [$online, $wallet])[0];
+
+        $added = array_values(array_filter($lines, fn (QuoteLine $line) => $line->type !== AllocationType::Discount));
+        $shares = DiscountShares::of($online->plus($offOnline), array_map(fn (QuoteLine $line) => $line->amount, $added));
+        $parts = ['online' => [], 'wallet' => []];
+
+        foreach ($added as $index => $line) {
+            $parts['online'][] = new QuoteLine($line->type, $shares[$index], $line->description);
+            $parts['wallet'][] = new QuoteLine($line->type, $line->amount->minus($shares[$index]), $line->description);
+        }
+
+        foreach ($lines as $line) {
+            if ($line->type === AllocationType::Discount) {
+                $parts['online'][] = new QuoteLine($line->type, $offOnline, $line->description);
+                $parts['wallet'][] = new QuoteLine($line->type, $line->amount->minus($offOnline), $line->description);
+            }
+        }
+
+        $kept = fn (array $lines): array => array_values(array_filter($lines, fn (QuoteLine $line) => $line->amount->isPositive()));
+
+        return ['online' => new self($kept($parts['online']), $due->currency), 'wallet' => new self($kept($parts['wallet']), $due->currency)];
+    }
+
+    /**
+     * @return list<QuoteLine>
+     */
+    private static function linesFor(WholesaleChangeQuote $change, Money $due): array
     {
         $currency = $due->currency;
         $lines = [];
@@ -46,15 +99,11 @@ final readonly class WholesaleChangePaymentQuote implements PaymentQuote
 
             $before = $entry['item'] === null ? $zero : $entry['item']->line_subtotal->minus($entry['item']->discount);
             $after = $entry['line'] === null ? $zero : $entry['line']->subtotal->minus($entry['line']->discount);
-            $name = $entry['line']->product->name ?? $entry['item']->product_name ?? $entry['sku'];
+            $name = (string) ($entry['line']->product->name ?? $entry['item']->product_name ?? $entry['sku']);
+            $what = sprintf(' (%s): %d → %d', $entry['sku'], $entry['item']->quantity ?? 0, $entry['line']->quantity ?? 0);
 
-            $add(AllocationType::WholesaleGoods, $before, $after, sprintf(
-                '%s (%s): %d → %d',
-                $name,
-                $entry['sku'],
-                $entry['item']->quantity ?? 0,
-                $entry['line']->quantity ?? 0,
-            ));
+            // The name gives way, never the code or the quantities.
+            $add(AllocationType::WholesaleGoods, $before, $after, Str::limit($name, self::LABEL - mb_strlen($what) - 1, '…').$what);
         }
 
         $add(AllocationType::DeliveryCharge, $change->before->delivery, $change->delivery, null);
@@ -70,7 +119,7 @@ final readonly class WholesaleChangePaymentQuote implements PaymentQuote
             $lines[] = new QuoteLine(AllocationType::WholesaleGoods, $due->minus($sum), 'Already due on the order');
         }
 
-        return new self($lines, $currency);
+        return $lines;
     }
 
     /**

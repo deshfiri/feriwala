@@ -90,11 +90,14 @@ class BanijRevenueMetrics
                 ->value('total')),
             'supplier_margin' => Metric::decimal(DB::table('order_items')
                 ->joinSub($delivered->select('orders.id'), 'delivered', 'delivered.id', '=', 'order_items.order_id')
+                // A line a change replaced is history, not a sale.
+                ->whereNull('order_items.superseded_by_revision_id')
                 ->whereNotNull('order_items.platform_margin')
                 ->selectRaw('coalesce(sum(order_items.platform_margin * coalesce(order_items.supplier_allocated_quantity, order_items.quantity)), 0)::numeric(19,2)::text as total')
                 ->value('total')),
             'central_stock' => Metric::decimal(DB::table('order_items')
                 ->joinSub($this->orders->deliveredIn($filters, $from, $to)->select('orders.id'), 'delivered', 'delivered.id', '=', 'order_items.order_id')
+                ->whereNull('order_items.superseded_by_revision_id')
                 ->whereNotNull('order_items.platform_retained_amount')
                 ->selectRaw('coalesce(sum(order_items.platform_retained_amount), 0)::text as total')
                 ->value('total')),

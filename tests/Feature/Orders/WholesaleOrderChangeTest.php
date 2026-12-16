@@ -9,34 +9,46 @@ use App\Domain\Billing\Models\Payment;
 use App\Domain\Billing\Models\RefundRequest;
 use App\Domain\Catalog\Models\Product;
 use App\Domain\Catalog\Models\ProductPriceTier;
+use App\Domain\Inventory\Models\StockAllocation;
 use App\Domain\Inventory\Models\StockItem;
+use App\Domain\Inventory\StockAllocations;
+use App\Domain\Inventory\StockEnforcement;
+use App\Domain\Order\Actions\AllocateOrderLineSource;
 use App\Domain\Order\Actions\AmendWholesaleOrder;
+use App\Domain\Order\Actions\CancelHeldOrder;
 use App\Domain\Order\Actions\CancelPaidWholesaleOrder;
 use App\Domain\Order\Actions\HoldOrder;
+use App\Domain\Order\Actions\RequestPartialDeliveryRefund;
 use App\Domain\Order\Actions\RequestUndeliveredRefund;
 use App\Domain\Order\Data\OrderAmendment;
 use App\Domain\Order\Data\OrderDetailsRevision;
+use App\Domain\Order\Enums\AllocationSourceType;
 use App\Domain\Order\Enums\OrderDeliveryStatus;
 use App\Domain\Order\Enums\OrderStatus;
 use App\Domain\Order\Enums\OrderStatusChangeSource;
 use App\Domain\Order\Enums\RevisionPaymentConsequence;
+use App\Domain\Order\Exceptions\AllocationRefused;
 use App\Domain\Order\Exceptions\OrderRevisionRefused;
 use App\Domain\Order\Models\Order;
 use App\Domain\Order\Models\OrderItem;
 use App\Domain\Order\Models\OrderRevision;
 use App\Domain\Package\Enums\PackageFeature;
+use App\Domain\Reporting\Data\DashboardFilters;
+use App\Domain\Reporting\Queries\OrderMetrics;
 use App\Domain\Wallet\Actions\VerifyLedgerIntegrity;
 use App\Domain\Wallet\Data\PostingContext;
 use App\Domain\Wallet\Enums\LedgerTransactionType;
 use App\Domain\Wallet\Models\Wallet;
 use App\Domain\Wallet\Models\WalletTransaction;
 use App\Domain\Wallet\WalletService;
+use App\Models\User;
 use App\Notifications\Orders\WholesaleOrderChanged;
 use App\Support\Money\Money;
 use App\Support\StatusHistory\StatusChange;
 use Database\Seeders\RolesAndPermissionsSeeder;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Database\QueryException;
+use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Notification;
@@ -586,18 +598,150 @@ describe('the screens', function () {
         $this->postJson(route('wholesale.orders.lines.preview', $this->order->public_id), $body)->assertOk()
             ->assertJsonPath('data.settlement.additional.amount', '600.00')
             ->assertJsonPath('data.settlement.shortfall', null);
-        $this->post(route('wholesale.orders.lines', $this->order->public_id), $body)->assertSessionHasNoErrors();
+
+        // Sent before the new total was on screen: nothing moves, for the business or staff.
+        $this->post(route('wholesale.orders.lines', $this->order->public_id), $body)->assertSessionHasErrors('lines');
+        $this->actingAs($this->staff)->post(route('admin.orders.revisions.amend', $this->order->public_id), $body)->assertSessionHasErrors('lines');
+        expect($this->order->refresh()->revision_number)->toBe(0);
+
+        $this->actingAs($this->account->owner)->post(route('wholesale.orders.lines', $this->order->public_id), [...$body, 'expected_total' => '5700.00'])->assertSessionHasNoErrors();
 
         expect($this->order->refresh()->total->toDecimal())->toBe('5700.00')
             ->and(wholesaleChangeWallet()->total->toDecimal())->toBe('4400.00');
     });
 
     it('puts the shortfall under the wallet when it is saved anyway', function () {
-        $body = ['base_revision' => 0, 'idempotency_key' => 'short-1', 'reason' => WHOLESALE_CHANGE_REASON, 'lines' => [
+        $body = ['base_revision' => 0, 'expected_total' => '5600.00', 'idempotency_key' => 'short-1', 'reason' => WHOLESALE_CHANGE_REASON, 'lines' => [
             ['id' => wholesaleChangeLine()->public_id, 'sku' => null, 'quantity' => 11, 'unit_price' => null],
         ]];
 
         $this->actingAs($this->account->owner)->post(route('wholesale.orders.lines', $this->order->public_id), $body)->assertSessionHasErrors('wallet');
         $this->actingAs($this->staff)->post(route('admin.orders.revisions.amend', $this->order->public_id), $body)->assertSessionHasErrors('wallet');
+    });
+});
+
+describe('what a wider review found', function () {
+    it('refuses to bring an order to nothing: that is a cancellation', function () {
+        $before = wholesaleChangeState();
+
+        expect(fn () => wholesaleChangeByStaff(null, ['discount' => '5000.00', 'delivery' => '0']))
+            ->toThrow(fn (OrderRevisionRefused $refused) => expect($refused->refusal)->toBe('change_to_nothing'))
+            ->and(wholesaleChangeState())->toBe($before);
+    });
+
+    it('lets only those who may set prices rename the additional charge', function () {
+        wholesaleChangeWallet('500.00');
+        wholesaleChangeByStaff(null, ['extra' => '50.00', 'extra_label' => 'Packing']);
+        $revision = wholesaleChangeByStaff(null, ['extra' => '50.00', 'extra_label' => 'Special packing']);
+
+        expect($revision->sections)->toBe(['pricing'])
+            ->and($this->order->refresh()->extra_charge_label)->toBe('Special packing')
+            ->and(wholesaleChangeWallet()->total->toDecimal())->toBe('450.00');
+    });
+
+    it('holds a price typed on an added product to the permission, the password and two-factor', function () {
+        $before = wholesaleChangeState();
+        $clerk = User::factory()->staff()->withTwoFactor()->create();
+        $clerk->givePermissionTo('order.view', 'order.revise_items');
+        // The same product again at ৳1, and the line already paid for left out.
+        $request = fn (bool $confirmed) => new OrderAmendment(
+            details: wholesaleChangeRequest(null)->details,
+            lines: [['id' => null, 'sku' => $this->stock->product->sku, 'quantity' => 10, 'unit_price' => '1.00']],
+            discount: null, delivery: null, passwordConfirmed: $confirmed, twoFactorEnabled: true,
+        );
+
+        expect(fn () => app(AmendWholesaleOrder::class)->handle($clerk, $this->order->refresh(), $request(true)))->toThrow(AuthorizationException::class)
+            ->and(fn () => app(AmendWholesaleOrder::class)->handle($this->staff, $this->order->refresh(), $request(false)))
+            ->toThrow(fn (OrderRevisionRefused $refused) => expect($refused->refusal)->toBe('confirmation_required'))
+            ->and(wholesaleChangeState())->toBe($before);
+    });
+
+    it('never shows the business what staff wrote as their reason', function () {
+        wholesaleChangeWallet('2000.00');
+        wholesaleChangeByStaff([[wholesaleChangeLine(), 11]]);
+        wholesaleChangeByPartner([[wholesaleChangeLine(), 12]]);
+
+        $debits = WalletTransaction::query()->where('type', LedgerTransactionType::WholesaleOrderDebit->value)->orderBy('id')->get();
+        expect($debits->pluck('reason')->all())->toBe([null, WHOLESALE_CHANGE_REASON]);
+        $this->actingAs($this->account->owner)->get(route('wallet.transactions.show', $debits[0]->public_id))->assertInertia(fn (Assert $page) => $page->where('transaction.reason', null));
+    });
+
+    it('sells no more of a product that is in the Trash', function () {
+        wholesaleChangeWallet('5000.00');
+        $this->stock->product->delete();
+
+        expect(fn () => wholesaleChangeByPartner([[wholesaleChangeLine(), 12]]))->toThrow(fn (OrderRevisionRefused $refused) => expect($refused->refusal)->toBe('wholesale_not_sold'))
+            // What was bought may still be reduced.
+            ->and(wholesaleChangeByPartner([[wholesaleChangeLine(), 8]])->total_difference->toDecimal())->toBe('-1000.00');
+    });
+
+    it('invoices a product with the longest of names', function () {
+        wholesaleChangeWallet('1000.00');
+        $this->stock->product->forceFill(['name' => str_repeat('Long name ', 16)])->save();
+        $revision = wholesaleChangeByPartner([[wholesaleChangeLine(), 11]]);
+
+        $label = DB::table('invoice_lines')->orderByDesc('id')->value('label');
+        expect($revision->revision_number)->toBe(1)->and(mb_strlen($label))->toBeLessThanOrEqual(191)->and($label)->toEndWith('10 → 11');
+    });
+
+    it('never gives up held units for none, even when stock does not block orders', function () {
+        app(StockEnforcement::class)->switchTo(false, $this->staff, 'Partners must always be able to order.');
+        wholesaleChangeWallet('90000.00');
+        $this->stock->refresh()->forceFill(['available' => 1])->save();
+        $before = wholesaleChangeState();
+
+        expect(fn () => wholesaleChangeByPartner([[wholesaleChangeLine(), 15]]))->toThrow(fn (OrderRevisionRefused $refused) => expect($refused->refusal)->toBe('insufficient_stock'))
+            ->and(wholesaleChangeState())->toBe($before);
+    });
+
+    it('gives units set aside for the business back to it, not to everyone', function () {
+        app(StockAllocations::class)->allocate($this->stock->refresh(), $this->account, 20);
+        $order = wholesaleOpsPayOnline(wholesaleOpsOrder($this->account, $this->stock->refresh(), 5));
+        $set = fn () => [StockAllocation::query()->sole()->quantity, $this->stock->refresh()->allocated, $this->stock->available];
+        expect($set())->toBe([15, 15, 20]);
+
+        $this->order = $order;
+        wholesaleChangeWallet('1000.00');
+        wholesaleChangeByPartner([[wholesaleChangeLine(), 7]]);
+        expect($set())->toBe([13, 13, 20]);
+
+        app(CancelPaidWholesaleOrder::class)->handle($this->order->refresh(), $this->account->owner, 'We no longer need it.');
+        expect($set())->toBe([20, 20, 20]);
+    });
+
+    it('takes no source for a line that was changed away, and keeps an arranged one when only the price changes', function () {
+        $old = wholesaleChangeLine();
+        wholesaleChangeByPartner([[$old, 8]]);
+        $warehouse = $this->stock->warehouse->public_id;
+        $allocate = fn (OrderItem $line) => app(AllocateOrderLineSource::class)->handle($line, AllocationSourceType::Warehouse, $warehouse, $this->staff, 'Chosen by staff.');
+
+        expect(fn () => $allocate($old))->toThrow(AllocationRefused::class, 'no longer on the order');
+
+        $allocate(wholesaleChangeLine());
+        expect(fn () => wholesaleChangeByStaff(null, ['discount' => '100.00']))->toThrow(fn (OrderRevisionRefused $refused) => expect($refused->refusal)->toBe('line_source_arranged'))
+            ->and(wholesaleChangeByPartner([[wholesaleChangeLine(), 7]])->revision_number)->toBe(2);
+    });
+
+    it('asks for the undelivered part back out of every payment', function () {
+        wholesaleChangeWallet('5000.00');
+        wholesaleChangeByPartner([[wholesaleChangeLine(), 20]]);
+
+        // ৳5,100 online when it was placed, ৳5,000 from the wallet for the change.
+        $last = app(RequestPartialDeliveryRefund::class)->handle($this->staff, $this->order->refresh(), Money::fromDecimal('7000.00'));
+
+        expect(RefundRequest::query()->orderBy('id')->get()->map(fn (RefundRequest $refund) => $refund->amount->toDecimal())->all())->toBe(['5000.00', '2000.00'])
+            ->and($last?->payment_id)->toBe($this->order->payment_id)
+            ->and(app(RequestPartialDeliveryRefund::class)->handle($this->staff, $this->order->refresh(), Money::fromDecimal('7000.00')))->toBeNull();
+    });
+
+    it('tells staff everything a cancellation gives back, and counts only the lines still on the order', function () {
+        wholesaleChangeWallet('3000.00');
+        wholesaleChangeByPartner([[wholesaleChangeLine(), 14]]);
+
+        $this->actingAs($this->staff)->get(route('admin.orders.show', $this->order->public_id))->assertInertia(fn (Assert $page) => $page->where('can.cancel_refund.amount', '7100.00'));
+        $sold = collect(app(OrderMetrics::class)->bestSellers(DashboardFilters::fromRequest(Request::create('/admin/dashboard', 'GET', ['period' => 'last_7_days']))))->firstWhere('sku', $this->stock->product->sku);
+
+        expect($sold['quantity'])->toBe(14)
+            ->and(app(CancelHeldOrder::class)->check($this->order->refresh())->refund?->toDecimal())->toBe('7100.00');
     });
 });

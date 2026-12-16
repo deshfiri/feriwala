@@ -1,7 +1,10 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import InputError from '@/components/input-error';
 import MoneyAmount from '@/components/money-amount';
 import Notice from '@/components/notice';
+import PayerAddressFields, {
+    type PayerAddress,
+} from '@/components/payer-address-fields';
 import PaymentMethodOption from '@/components/payment-method-option';
 import { Button } from '@/components/ui/button';
 import { Label } from '@/components/ui/label';
@@ -28,7 +31,11 @@ export type ChangeSettlement = {
 export type ChangePaymentOptions = {
     store: string;
     gateways: { name: string; label: string }[];
+    /** Asked for here when the business has no complete billing address on file. */
+    payer_address?: PayerAddress | null;
 };
+
+export type PayerAddressInput = { line_1: string; area_id: string };
 
 export type ChangePaymentMethod = 'top_up' | 'online' | 'wallet_online';
 
@@ -135,7 +142,11 @@ export function ChangePaymentChoices({
     /** The reason is still missing, say. */
     disabled: boolean;
     errors: Record<string, string | undefined>;
-    onChoose: (method: ChangePaymentMethod, gateway: string | null) => void;
+    onChoose: (
+        method: ChangePaymentMethod,
+        gateway: string | null,
+        address: PayerAddressInput | null,
+    ) => void;
 }) {
     const { t } = useTranslation();
     const { additional, shortfall, wallet_available: wallet } = settlement;
@@ -146,10 +157,24 @@ export function ChangePaymentChoices({
         split ? 'wallet_online' : online ? 'online' : 'top_up',
     );
     const [gateway, setGateway] = useState(options.gateways[0]?.name ?? '');
+    const addressFields = useRef<HTMLDivElement>(null);
 
     if (additional === null || shortfall === null) {
         return null;
     }
+
+    // The address inputs keep their own values; they are read when Pay is pressed.
+    const readAddress = (): PayerAddressInput | null => {
+        const value = (name: string) =>
+            addressFields.current?.querySelector<
+                HTMLInputElement | HTMLSelectElement
+            >(`[name="address[${name}]"]`)?.value;
+        const [line, area] = [value('line_1'), value('area_id')];
+
+        return line === undefined && area === undefined
+            ? null
+            : { line_1: line ?? '', area_id: area ?? '' };
+    };
 
     const choices: {
         key: ChangePaymentMethod;
@@ -240,15 +265,31 @@ export function ChangePaymentChoices({
                     </div>
                 </div>
             )}
+            {method !== 'top_up' && (
+                <div ref={addressFields}>
+                    <PayerAddressFields
+                        payerAddress={options.payer_address}
+                        gateway={gateway}
+                        errors={errors}
+                    />
+                </div>
+            )}
             <InputError
-                message={errors.gateway ?? errors.wallet ?? errors.method}
+                message={
+                    errors.gateway ??
+                    errors.wallet ??
+                    errors.method ??
+                    errors.address
+                }
             />
             <div className="flex justify-end">
                 <Button
                     type="button"
                     disabled={processing || disabled}
                     onClick={() =>
-                        onChoose(method, method === 'top_up' ? null : gateway)
+                        method === 'top_up'
+                            ? onChoose(method, null, null)
+                            : onChoose(method, gateway, readAddress())
                     }
                     className="max-sm:w-full"
                     data-test="pay-for-change"

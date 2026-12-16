@@ -7,7 +7,6 @@ use App\Domain\Access\Enums\PermissionModule;
 use App\Domain\Access\PermissionCatalogue;
 use App\Domain\Billing\Enums\DeliveryArea;
 use App\Domain\Billing\Enums\PaymentStatus;
-use App\Domain\Billing\Queries\RefundableAmount;
 use App\Domain\Cases\Queries\AdminOrderCases;
 use App\Domain\Cases\Queries\CaseLinks;
 use App\Domain\Catalog\Policies\CatalogPolicy;
@@ -72,6 +71,7 @@ use App\Domain\Order\Queries\StorefrontProductOptions;
 use App\Domain\Order\Queries\StorefrontProfitSummary;
 use App\Domain\Order\Queries\StoreOrderTimeline;
 use App\Domain\Order\Queries\WholesaleChangePanel;
+use App\Domain\Order\Queries\WholesaleOrderPayments;
 use App\Domain\Order\StuckOrderThresholds;
 use App\Domain\Risk\Queries\CustomerSuccessRates;
 use App\Domain\Supplier\Actions\AdvanceSupplierFulfilmentCommitment;
@@ -672,7 +672,7 @@ class OrderController extends Controller
                         || CancelPaidWholesaleOrder::cancellableByStaff($record)),
                 // Cancelling refunds: the dialog says how much goes back to the wallet.
                 'cancel_refund' => $payment !== null && CancelPaidWholesaleOrder::cancellableByStaff($record)
-                    ? app(RefundableAmount::class)->handle($payment)->jsonSerialize()
+                    ? app(WholesaleOrderPayments::class)->money($record)->held()->jsonSerialize()
                     : null,
                 'override_fulfilment_state' => $canOverrideFulfilmentState,
                 'manage_shipments' => $canManageShipments,
@@ -817,6 +817,8 @@ class OrderController extends Controller
             'discount' => $record->discount->toDecimal(),
             'delivery' => $record->delivery->toDecimal(),
             // One additional charge, on a wholesale order only (D71).
+            // A paid wholesale order's money moves the moment a change is saved (D71).
+            'settles_at_once' => $wholesale,
             'extra_charge' => $wholesale ? ['amount' => $record->extra_charge?->toDecimal() ?? '0.00', 'label' => $record->extra_charge_label] : null,
             'totals' => [
                 'subtotal' => $record->subtotal->jsonSerialize(),
@@ -1083,7 +1085,7 @@ class OrderController extends Controller
         // A paid wholesale order, on hold or not: cancelled and refunded to the
         // business's wallet at once, the same action the business cancels it with.
         $refunds = CancelPaidWholesaleOrder::cancellableByStaff($record) && $record->payment !== null
-            ? app(RefundableAmount::class)->handle($record->payment)
+            ? app(WholesaleOrderPayments::class)->money($record)->held()
             : null;
 
         try {

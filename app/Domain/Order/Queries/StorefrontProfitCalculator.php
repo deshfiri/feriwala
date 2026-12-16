@@ -280,9 +280,10 @@ class StorefrontProfitCalculator
 
     /**
      * @param  array<int, int>|null  $returned  units not kept, by order line id; null: as the order's records say
+     * @param  Collection<int, Money|null>|null  $unitPrices  wholesale unit prices to work Banij's own lines out on, by order line id, instead of today's (D72)
      * @return list<array{item: OrderItem, basis: string, quantity: int, returned: int, selling: Money, cost: Money|null, profit: Money|null, unproven: string|null, unit_cost: Money|null}>
      */
-    public function lines(Order $order, ?array $returned = null): array
+    public function lines(Order $order, ?array $returned = null, ?Collection $unitPrices = null): array
     {
         $order->loadMissing(['items.stockReservation', 'items.product', 'items.variant']);
         $returned ??= $this->returnedQuantities($order);
@@ -295,7 +296,7 @@ class StorefrontProfitCalculator
             $kept = $item->quantity - $back;
 
             $selling = $this->lots->share($this->netSelling($item), $item->quantity, 0, $kept);
-            [$basis, $cost, $unproven, $unit] = $this->cost($order, $item, $back, $kept, $creditedPrices->get($item->id)?->wholesale_unit_price, live: ! $credited);
+            [$basis, $cost, $unproven, $unit] = $this->cost($order, $item, $back, $kept, $creditedPrices->get($item->id)->wholesale_unit_price ?? $unitPrices?->get($item->id), live: ! $credited);
 
             $lines[] = [
                 'item' => $item,

@@ -216,6 +216,7 @@ return [
             'package_upgrade' => 'Package upgrade',
             'package_downgrade' => 'Package downgrade',
             'wholesale_order' => 'Wholesale order',
+            'wholesale_adjustment' => 'Change to a wholesale order',
             'website_order' => 'Website order',
             'wallet_deposit' => 'Wallet deposit',
             'wallet_top_up' => 'Wallet top-up',

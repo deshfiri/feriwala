@@ -3,6 +3,7 @@
 namespace App\Domain\Order\Queries;
 
 use App\Domain\Account\Models\BusinessAccount;
+use App\Domain\Billing\Actions\CollectPayerAddress;
 use App\Domain\Billing\Enums\PaymentStatus;
 use App\Domain\Order\Actions\AmendWholesaleOrder;
 use App\Domain\Order\Enums\RevisionAdjustmentKind;
@@ -14,6 +15,7 @@ use App\Domain\Order\Models\OrderRevisionLine;
 use App\Domain\Order\Models\WholesaleChangeRequest;
 use App\Integrations\Payment\PaymentGatewayManager;
 use App\Models\User;
+use App\Support\Money\Money;
 
 /**
  * What a wholesale order's page shows its business about changes to it (D71):
@@ -27,6 +29,7 @@ class WholesaleChangePanel
     public function __construct(
         protected AmendWholesaleOrder $amend,
         protected PaymentGatewayManager $gateways,
+        protected CollectPayerAddress $payerAddress,
     ) {}
 
     /**
@@ -43,6 +46,7 @@ class WholesaleChangePanel
         $payment = $change->payment;
         $confirming = $payment !== null && ($payment->status === PaymentStatus::Pending || $payment->status->isSettled());
         $saved = $change->status === WholesaleChangeStatus::Saved;
+        $payable = $payment !== null && in_array($payment->status, [PaymentStatus::Draft, PaymentStatus::Initiated], true) && $payment->expires_at?->isFuture() === true;
 
         return [
             'id' => $change->public_id,
@@ -57,7 +61,7 @@ class WholesaleChangePanel
             'preview' => $saved ? $this->amend->previewForAccount($person, $order, $change->amendment()) : null,
             'urls' => [
                 'finish' => $saved ? route('wholesale.orders.changes.finish', [$order->public_id, $change->public_id]) : null,
-                'pay' => ! $saved && ! $confirming ? route('wholesale.orders.changes.pay', [$order->public_id, $change->public_id]) : null,
+                'pay' => ! $saved && $payable ? route('wholesale.orders.changes.pay', [$order->public_id, $change->public_id]) : null,
                 'cancel' => $confirming ? null : route('wholesale.orders.changes.cancel', [$order->public_id, $change->public_id]),
                 'top_up' => $saved ? route('wallet.top-up.create') : null,
             ],
@@ -68,7 +72,7 @@ class WholesaleChangePanel
      * The change a business is adding money for, for the top-up pages to lead
      * back to: its order, and what the wallet still lacks for it.
      *
-     * @return array{reference: string, url: string, shortfall: array<string, mixed>|null}|null
+     * @return array{reference: string, url: string, shortfall: array<string, mixed>|null, due: Money|null}|null
      */
     public function waitingFor(BusinessAccount $account, User $person): ?array
     {
@@ -89,22 +93,27 @@ class WholesaleChangePanel
             'reference' => $change->order->reference,
             'url' => route('wholesale.orders.show', $change->order->public_id),
             'shortfall' => $preview['settlement']['shortfall'] ?? null,
+            'due' => ($preview['ok'] ?? false) === true ? $change->amount_due : null,
         ];
     }
 
     /**
      * How a change the wallet cannot cover may be paid for.
      *
-     * @return array{store: string, gateways: list<array{name: string, label: string}>}
+     * @return array{store: string, gateways: list<array{name: string, label: string}>, payer_address: array<string, mixed>|null}
      */
     public function options(Order $order): array
     {
+        $gateways = array_values($this->gateways->availableFor($order->total->currency));
+
         return [
             'store' => route('wholesale.orders.changes.store', $order->public_id),
-            'gateways' => array_values(array_map(fn (string $gateway) => [
+            'gateways' => array_map(fn (string $gateway) => [
                 'name' => $gateway,
                 'label' => is_string($label = config("payment.gateways.{$gateway}.label")) && $label !== '' ? $label : $gateway,
-            ], $this->gateways->availableFor($order->total->currency))),
+            ], $gateways),
+            // Every online payment needs a complete billing address: asked for here when none is on file.
+            'payer_address' => $this->payerAddress->forCheckout($order->businessAccount, $gateways),
         ];
     }
 

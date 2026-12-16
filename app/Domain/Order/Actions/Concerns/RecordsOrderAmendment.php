@@ -90,9 +90,10 @@ trait RecordsOrderAmendment
      * @param  list<array{item: OrderItem|null, line: AmendedLine|null, change: RevisionLineChange|null, sku: string}>  $lineChanges
      * @param  array<string, mixed>  $before
      * @param  array<string, mixed>  $after
+     * @param  list<array{id: string|null, sku: string|null, quantity: int, unit_price: string|null}>|null  $requested  the lines as they were sent
      * @return list<OrderRevisionSection>
      */
-    protected function sections(array $changed, bool $noteChanged, array $lineChanges, array $before, array $after): array
+    protected function sections(array $changed, bool $noteChanged, array $lineChanges, array $before, array $after, ?array $requested): array
     {
         $sections = [];
 
@@ -112,9 +113,14 @@ trait RecordsOrderAmendment
 
         $repriced = array_filter($lineChanges, fn (array $entry) => $entry['item'] !== null && $entry['line'] !== null && ! $entry['item']->unit_price->equals($entry['line']->unitPrice));
 
+        // A price typed on a product being added is a price set by hand too.
+        $typed = array_filter($requested ?? [], fn (array $line) => $line['id'] === null && $line['unit_price'] !== null);
+
         if ($repriced !== []
+            || $typed !== []
             || ($before['discount'] ?? null) !== ($after['discount'] ?? null)
-            || ($before['extra_charge'] ?? null) !== ($after['extra_charge'] ?? null)) {
+            || ($before['extra_charge'] ?? null) !== ($after['extra_charge'] ?? null)
+            || ($before['extra_charge_label'] ?? null) !== ($after['extra_charge_label'] ?? null)) {
             $sections[] = OrderRevisionSection::Pricing;
         }
 
