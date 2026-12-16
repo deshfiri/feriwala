@@ -275,9 +275,9 @@ class AmendWholesaleOrder
         $connection->beginTransaction();
 
         try {
-            [$revision, $standing] = $this->apply($actor, $order, $request, preview: true, byAccount: $byAccount);
+            [$revision, $standing, $quote] = $this->apply($actor, $order, $request, preview: true, byAccount: $byAccount);
 
-            return ['ok' => true, ...$this->summary($revision, Order::query()->findOrFail($order->id), $standing, $byAccount)];
+            return ['ok' => true, ...$this->summary($revision, Order::query()->findOrFail($order->id), $standing, $byAccount, movesMoney: $quote !== null)];
         } catch (OrderRevisionRefused $refused) {
             return ['ok' => false, 'refusal' => $refused->refusal, 'field' => $refused->field, 'message' => $refused->getMessage()];
         } catch (AuthorizationException) {
@@ -499,6 +499,9 @@ class AmendWholesaleOrder
             $this->assertSourceMayMove($entry);
         }
 
+        // Which lines hold units now, in their own name or through a source staff chose.
+        $held = [];
+
         // Everything goes back before anything is taken, so units one line gives
         // up are there for another line of the same product.
         foreach ($changed as $entry) {
@@ -507,6 +510,8 @@ class AmendWholesaleOrder
             if ($item === null) {
                 continue;
             }
+
+            $held[$item->id] = $item->stock_reservation_id !== null || $item->activeAllocations()->exists();
 
             $this->stock->line($order, $item->load(['stockReservation', 'activeAllocations']), $actor, $why);
 
@@ -527,7 +532,7 @@ class AmendWholesaleOrder
 
         foreach ($introduced as $entry) {
             $lineNumber++;
-            [$reservation, $allocation] = $this->hold($order, $entry['line'], $lineNumber, hadStock: $entry['item']?->stock_reservation_id !== null);
+            [$reservation, $allocation] = $this->hold($order, $entry['line'], $lineNumber, hadStock: $held[$entry['item']->id ?? 0] ?? false);
             $item = $this->write($order, $revision, $entry['line'], $entry['item'], $lineNumber, $reservation, $allocation);
 
             if ($reservation !== null) {
@@ -771,10 +776,12 @@ class AmendWholesaleOrder
      *
      * @return array<string, mixed>
      */
-    protected function summary(OrderRevision $revision, Order $order, WholesaleOrderMoney $standing, bool $byAccount): array
+    protected function summary(OrderRevision $revision, Order $order, WholesaleOrderMoney $standing, bool $byAccount, bool $movesMoney): array
     {
-        $due = $standing->dueFor($order->total);
-        $refund = $standing->refundFor($order->total);
+        // Correcting an address asks for nothing, even on an order not paid for yet.
+        $none = Money::zero($order->total->currency);
+        $due = $movesMoney ? $standing->dueFor($order->total) : $none;
+        $refund = $movesMoney ? $standing->refundFor($order->total) : $none;
         $available = $this->money->spendable($order);
         $short = $due->greaterThan($available) ? $due->minus($available) : Money::zero($due->currency);
         $extra = $order->extra_charge ?? Money::zero($due->currency);

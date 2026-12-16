@@ -533,10 +533,26 @@ describe('what a wider review found', function () {
         expect(wholesalePayChange()->status)->toBe(WholesaleChangeStatus::AwaitingPayment);
 
         $this->post(route('wholesale.orders.lines', $this->order->public_id), [...$two, 'expected_total' => '6100.00'])->assertSessionHasNoErrors();
-        expect(wholesalePayChange()->status)->toBe(WholesaleChangeStatus::Cancelled)
-            ->and(wholesalePayWallet()->total->toDecimal())->toBe('0.00')
-            ->and(wholesalePayWallet()->reserved->toDecimal())->toBe('0.00')
+        expect(wholesalePayWallet()->total->toDecimal())->toBe('0.00')
+            ->and(wholesalePayWallet()->reserved->toDecimal())->toBe('0.00');
+
+        // Its payment page was open all along: nobody is sent there again, and what
+        // was paid on it goes to the wallet by itself.
+        $this->get(route('wholesale.orders.show', $this->order->public_id))->assertInertia(fn (Assert $page) => $page->where('change.urls.pay', null));
+        wholesalePayConfirm();
+        expect(wholesalePayChange()->status)->toBe(WholesaleChangeStatus::Refunded)
+            ->and(wholesalePayWallet()->total->toDecimal())->toBe('1500.00')
+            ->and($this->order->refresh()->total->toDecimal())->toBe('6100.00')
             ->and(app(VerifyLedgerIntegrity::class)->problemsFor(wholesalePayWallet()))->toBe([]);
+    });
+
+    it('asks for what the change costs now, not what it cost when it was saved', function () {
+        wholesalePayAsk('top_up')->assertSessionHasNoErrors();
+        $this->stock->product->refresh()->forceFill(['wholesale_price' => Money::fromDecimal('650.00')])->save();
+
+        $this->get(route('wallet.top-up.create'))->assertInertia(fn (Assert $page) => $page
+            ->where('change.shortfall.amount', '2250.00')
+            ->where('change.top_up.amount', '2250.00'));
     });
 
     it('asks to add enough for what is owed as well as the change', function () {

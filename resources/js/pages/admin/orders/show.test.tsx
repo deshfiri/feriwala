@@ -29,6 +29,7 @@ vi.mock('@inertiajs/react', async () => {
             transform: vi.fn(),
             post: vi.fn(),
             reset: vi.fn(),
+            clearErrors: vi.fn(),
             processing: false,
             errors: {},
         }),

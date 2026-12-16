@@ -19,14 +19,11 @@ use App\Domain\Catalog\WholesalePriceResolver;
 use App\Domain\Inventory\Data\MovementContext;
 use App\Domain\Inventory\Enums\ReservationKind;
 use App\Domain\Inventory\Enums\StockBucket;
-use App\Domain\Inventory\Enums\StockMovementType;
 use App\Domain\Inventory\Enums\StockReservationStatus;
 use App\Domain\Inventory\Exceptions\InventoryRefused;
-use App\Domain\Inventory\Models\StockItem;
 use App\Domain\Inventory\Models\StockReservation;
 use App\Domain\Inventory\PartnerLotWarehouseScope;
 use App\Domain\Inventory\Queries\PartnerStockSingleWarehouse;
-use App\Domain\Inventory\StockLedger;
 use App\Domain\Inventory\StockReservations;
 use App\Domain\Order\Actions\Concerns\RecordsOrderAmendment;
 use App\Domain\Order\Data\OrderAmendment;
@@ -124,7 +121,7 @@ class AmendOrder
         protected SettleStorefrontProfit $settle,
         protected StorefrontProfitCalculator $calculator,
         protected SensitiveActionGuard $guard,
-        protected StockLedger $ledger,
+        protected GiveBackOrderStock $stock,
         protected AccountTypeRules $accountTypes,
     ) {}
 
@@ -568,29 +565,19 @@ class AmendOrder
             if ($reservation->status === StockReservationStatus::Committed) {
                 // Central units the confirmed order moved into processing, not
                 // yet dispatched (the state rules guarantee that): they go back
-                // to sale through the stock ledger, once, under a key. A
+                // through the stock ledger, once, under a key. A
                 // Partner's units are only committed at dispatch, so a
                 // committed Partner hold means something left already.
                 if ($reservation->isPartnerSourced() || $reservation->stock_item_id === null) {
                     throw OrderRevisionRefused::because('stock_committed', 'lines');
                 }
 
-                /** @var StockItem $stockItem */
-                $stockItem = StockItem::query()->findOrFail($reservation->stock_item_id);
-
-                $this->ledger->move(
-                    $stockItem,
-                    StockBucket::Processing,
-                    StockBucket::Available,
-                    $reservation->quantity,
-                    StockMovementType::Adjustment,
-                    new MovementContext(
-                        reason: $order->reference.' revision '.$revision->revision_number.': line amended before dispatch',
-                        sourceType: 'stock_reservation',
-                        sourceId: $reservation->id,
-                        idempotencyKey: 'order-revision:'.$revision->public_id.':returned:'.$reservation->id,
-                    ),
-                );
+                $this->stock->toItsOwner($reservation, StockBucket::Processing, new MovementContext(
+                    reason: $order->reference.' revision '.$revision->revision_number.': line amended before dispatch',
+                    sourceType: 'stock_reservation',
+                    sourceId: $reservation->id,
+                    idempotencyKey: 'order-revision:'.$revision->public_id.':returned:'.$reservation->id,
+                ));
 
                 $this->adjust($revision, RevisionAdjustmentKind::StockReturnedFromProcessing, null, null, $reservation, ['sku' => $entry['sku'], 'quantity' => $reservation->quantity]);
 

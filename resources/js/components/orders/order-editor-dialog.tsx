@@ -3,6 +3,7 @@ import { useForm, useHttp } from '@inertiajs/react';
 import { Pencil, Trash2, Undo2 } from 'lucide-react';
 import {
     useEffect,
+    useLayoutEffect,
     useMemo,
     useRef,
     useState,
@@ -357,6 +358,19 @@ export default function OrderEditorDialog({
         form.clearErrors();
     };
 
+    // It starts from the order as it stands each time it opens, so a save before
+    // never comes back. While it is open nothing typed is touched: if somebody
+    // else changes the order meanwhile, saving is refused and says so here.
+    const wasOpen = useRef(open);
+    useLayoutEffect(() => {
+        if (open && !wasOpen.current) {
+            reset();
+        }
+
+        wasOpen.current = open;
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [open]);
+
     const linesChanged = useMemo(() => {
         const start = initialLines(amend);
 
@@ -599,11 +613,14 @@ export default function OrderEditorDialog({
         }));
         form.submit(url, {
             preserveScroll: true,
-            onSuccess: () => {
-                setOpen(false);
-                reset();
-            },
+            onSuccess: () => setOpen(false),
             onError: (failed: Record<string, string>) => {
+                // The figures on screen are no longer the server's: ask again.
+                if (amend?.settles_at_once === true) {
+                    setPreview(null);
+                    setAttempt((value) => value + 1);
+                }
+
                 if (
                     failed.password ||
                     failed.discount ||

@@ -109,7 +109,9 @@ class OpenWholesaleChange
 
         if ($change->status !== WholesaleChangeStatus::AwaitingPayment || $payment === null
             || ! in_array($payment->status, [PaymentStatus::Draft, PaymentStatus::Initiated], true)
-            || $payment->expires_at?->isFuture() !== true) {
+            || $payment->expires_at?->isFuture() !== true
+            // The order has changed since: it can no longer be made, so nobody is sent to pay for it.
+            || $change->base_revision !== $change->order->revision_number) {
             throw OrderRevisionRefused::because('change_not_open');
         }
 

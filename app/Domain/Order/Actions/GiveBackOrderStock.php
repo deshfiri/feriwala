@@ -173,31 +173,39 @@ class GiveBackOrderStock
             return;
         }
 
+        $this->toItsOwner($reservation, $order->status === OrderStatus::Stored ? StockBucket::Sold : StockBucket::Processing, new MovementContext(
+            reason: $why,
+            sourceType: 'stock_reservation',
+            sourceId: $reservation->id,
+            idempotencyKey: self::key($reservation),
+        ));
+    }
+
+    /**
+     * Banij's own units a committed hold took go back on sale — or, where the hold
+     * drew on what staff set aside for this business, back to what is set aside:
+     * never to everyone. Once, under the movement's key. The stock is locked
+     * before what is set aside of it, as when a hold is let go.
+     */
+    public function toItsOwner(StockReservation $reservation, StockBucket $from, MovementContext $context): void
+    {
         /** @var StockItem $stock */
         $stock = StockItem::query()->lockForUpdate()->findOrFail($reservation->stock_item_id);
-        $returned = self::wasReturned($reservation);
-
-        // Units drawn from what staff set aside for this business go back to it,
-        // never to everyone — the same lock order as a hold let go.
+        $already = $context->idempotencyKey !== null && StockMovement::query()->where('idempotency_key', $context->idempotencyKey)->exists();
         $setAside = $reservation->stock_allocation_id === null
             ? null
             : StockAllocation::query()->lockForUpdate()->findOrFail($reservation->stock_allocation_id);
 
         $this->ledger->move(
             $stock,
-            $order->status === OrderStatus::Stored ? StockBucket::Sold : StockBucket::Processing,
+            $from,
             $setAside === null ? StockBucket::Available : StockBucket::Allocated,
             $reservation->quantity,
             StockMovementType::Adjustment,
-            new MovementContext(
-                reason: $why,
-                sourceType: 'stock_reservation',
-                sourceId: $reservation->id,
-                idempotencyKey: self::key($reservation),
-            ),
+            $context,
         );
 
-        if ($setAside !== null && ! $returned) {
+        if ($setAside !== null && ! $already) {
             $setAside->forceFill(['quantity' => $setAside->quantity + $reservation->quantity])->save();
         }
     }

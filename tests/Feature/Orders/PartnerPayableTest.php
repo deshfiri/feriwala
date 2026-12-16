@@ -393,6 +393,42 @@ describe('raising what is owed', function () {
             ->and(payableOf($order)->details['lines'][0]['wholesale_unit_price'])->toBe('550.00');
     });
 
+    it('keeps a loss of fees alone with a person, whatever the price does afterwards', function () {
+        $order = payableSale(method: 'cod');
+        payableWholesalePrice('500.00');
+        payableDeliver($order);
+        payableHoldEnds();
+        $profit = fn () => PartnerStorefrontProfit::query()->where('order_id', $order->id)->sole();
+        expect($profit()->profit_amount->toDecimal())->toBe('-5.00')->and($profit()->status)->toBe(StorefrontProfitStatus::ReviewRequired);
+
+        // Nothing was below its wholesale price when the hold ended.
+        foreach (['495.00', '502.00'] as $later) {
+            payableWholesalePrice($later);
+            app(SettleStorefrontProfit::class)->recalculate($order->refresh());
+            payableHoldEnds(24 * 40);
+        }
+
+        expect(PartnerPayable::query()->count())->toBe(0);
+    });
+
+    it('never charges a reduced collection for a loss only a later price made', function () {
+        $order = payableSale(method: 'cod');
+        payableWholesalePrice('450.00');
+        payableDeliver($order);
+        app(CorrectCodCollection::class)->handle(testPlatformStaff(PlatformRole::SuperAdmin), $order->refresh(), Money::fromDecimal('480.00', Currency::BDT), 'The customer was let off twenty taka.');
+        $return = payableReturn($order, 1, 'requested');
+        app(SettleStorefrontProfit::class)->sync($order->refresh());
+        payableHoldEnds(72);
+        payableWholesalePrice('600.00');
+        app(SettleStorefrontProfit::class)->recalculate($order->refresh());
+        DB::table('order_returns')->where('id', $return)->update(['status' => 'rejected', 'decided_at' => now(), 'decision_note' => 'Not covered.']);
+        app(SettleStorefrontProfit::class)->sync($order->refresh());
+        payableHoldEnds(73);
+
+        expect(DB::table('order_delivery_charges')->where('order_id', $order->id)->where('kind', 'cod_shortfall')->count())->toBe(0)
+            ->and(PartnerStorefrontProfit::query()->where('order_id', $order->id)->sole()->status)->toBe(StorefrontProfitStatus::ReviewRequired);
+    });
+
     it('leaves a parcel the courier says was partly kept with a person, until somebody records how much', function () {
         $order = payableSale(2, 'cod');
         payableWholesalePrice('550.00');
