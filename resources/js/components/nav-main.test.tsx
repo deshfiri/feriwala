@@ -1,7 +1,8 @@
 // @vitest-environment jsdom
 
-import { fireEvent, render, screen } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { Receipt } from 'lucide-react';
+import { renderToString } from 'react-dom/server';
 import { describe, expect, it, vi } from 'vitest';
 import { TooltipProvider } from '@/components/ui/tooltip';
 import type { NavGroup } from '@/types';
@@ -15,7 +16,7 @@ window.matchMedia = vi.fn().mockReturnValue({
     removeEventListener: vi.fn(),
 });
 
-const { SidebarMenu, SidebarProvider } =
+const { SidebarMenu, SidebarProvider, SidebarTrigger } =
     await import('@/components/ui/sidebar');
 const { NavMain } = await import('./nav-main');
 
@@ -178,34 +179,49 @@ describe('NavMain nested sections', () => {
 });
 
 describe('NavMain sub-item icons', () => {
-    it('draws a sub-item’s icon beside its name, hidden from screen readers', () => {
-        currentUrl = '/payables';
-        renderNav([
-            {
-                label: 'Administration',
-                items: [
-                    {
-                        title: 'Finance',
-                        href: '/payables',
-                        items: [
-                            {
-                                title: 'Payables',
-                                href: '/payables',
-                                icon: Receipt,
-                            },
-                        ],
-                    },
-                ],
-            },
-        ]);
+    const withIcons: NavGroup[] = [
+        {
+            label: 'Administration',
+            items: [
+                {
+                    title: 'Finance',
+                    href: '/payables',
+                    icon: Receipt,
+                    items: [
+                        { title: 'Payables', href: '/payables', icon: Receipt },
+                    ],
+                },
+            ],
+        },
+    ];
 
-        const link = screen.getByRole('link', {
-            name: 'Payables',
-            current: 'page',
-        });
-        const icon = link.querySelector('svg');
-        expect(icon).not.toBeNull();
+    it('draws the menu’s icon and none beside its pages, which hang from it by lines', () => {
+        currentUrl = '/payables';
+        renderNav(withIcons);
+
+        const icon = screen
+            .getByRole('button', { name: 'Finance' })
+            .querySelector('svg');
         expect(icon).toHaveAttribute('aria-hidden', 'true');
+        expect(
+            screen
+                .getByRole('link', { name: 'Payables', current: 'page' })
+                .querySelector('svg'),
+        ).toBeNull();
+    });
+
+    it('draws none in the menu that opens beside the collapsed rail either', () => {
+        currentUrl = '/payables';
+        renderNav(withIcons, { collapsed: true });
+        fireEvent.keyDown(screen.getByRole('button', { name: 'Finance' }), {
+            key: 'Enter',
+        });
+
+        expect(
+            screen
+                .getByRole('menuitem', { name: 'Payables' })
+                .querySelector('svg'),
+        ).toBeNull();
     });
 });
 
@@ -284,5 +300,139 @@ describe('NavMain nested selection', () => {
         expect(document.querySelectorAll('[aria-current="page"]')).toHaveLength(
             1,
         );
+    });
+});
+
+describe('NavMain sections staying as they were left', () => {
+    const sections: NavGroup[] = [
+        {
+            label: 'Administration',
+            items: [
+                {
+                    title: 'Orders',
+                    href: '/orders',
+                    items: [{ title: 'All Orders', href: '/orders' }],
+                },
+                {
+                    title: 'Finance',
+                    href: '/payments',
+                    items: [{ title: 'Wallets', href: '/wallets' }],
+                },
+            ],
+        },
+    ];
+    const tree = () => (
+        <TooltipProvider>
+            <SidebarProvider>
+                <SidebarTrigger />
+                <SidebarMenu>
+                    <NavMain groups={sections} />
+                </SidebarMenu>
+            </SidebarProvider>
+        </TooltipProvider>
+    );
+    const row = (name: string) => screen.getByRole('button', { name });
+
+    it('keeps the same row and an opened section while the rail collapses and opens again', () => {
+        currentUrl = '/wallets';
+        render(tree());
+        fireEvent.click(row('Orders'));
+        const orders = row('Orders');
+        const toggle = document.querySelector<HTMLElement>(
+            '[data-sidebar="trigger"]',
+        )!;
+
+        fireEvent.click(toggle);
+        // Drawn again it would jump to its small size instead of moving to it.
+        expect(row('Orders')).toBe(orders);
+        expect(orders).toHaveAttribute('aria-haspopup', 'menu');
+        expect(orders).toHaveAttribute('aria-expanded', 'false');
+
+        fireEvent.click(toggle);
+        expect(row('Orders')).toHaveAttribute('aria-expanded', 'true');
+        expect(row('Orders')).not.toHaveAttribute('aria-haspopup');
+        expect(
+            screen.getByRole('link', { name: 'All Orders' }),
+        ).toBeInTheDocument();
+    });
+
+    it('opens the section of a page reached from elsewhere, and shuts none', () => {
+        currentUrl = '/wallets';
+        const { rerender } = render(tree());
+        expect(row('Orders')).toHaveAttribute('aria-expanded', 'false');
+
+        currentUrl = '/orders';
+        rerender(tree());
+
+        expect(row('Orders')).toHaveAttribute('aria-expanded', 'true');
+        expect(row('Finance')).toHaveAttribute('aria-expanded', 'true');
+    });
+
+    it('is drawn by the server with the open section in full, not about to slide', () => {
+        currentUrl = '/wallets';
+        const html = renderToString(tree());
+
+        expect(html).toContain('Wallets');
+        expect(html).not.toContain('animate-collapsible-down');
+    });
+
+    it('does not bring a pop-out back after the rail was opened over it', () => {
+        currentUrl = '/wallets';
+        render(tree());
+        const toggle = document.querySelector<HTMLElement>(
+            '[data-sidebar="trigger"]',
+        )!;
+
+        fireEvent.click(toggle);
+        fireEvent.keyDown(row('Orders'), { key: 'Enter' });
+        expect(screen.getByRole('menu')).toBeInTheDocument();
+
+        fireEvent.keyDown(window, { key: 'b', ctrlKey: true });
+        fireEvent.keyDown(window, { key: 'b', ctrlKey: true });
+        expect(screen.queryByRole('menu')).not.toBeInTheDocument();
+    });
+
+    it('finds a section inside another as it was left', () => {
+        currentUrl = '/wallets';
+        renderNav([
+            {
+                label: 'Administration',
+                items: [
+                    {
+                        title: 'Finance',
+                        href: '/payments',
+                        items: [
+                            {
+                                title: 'Partner Finance',
+                                href: '/wallets',
+                                items: [{ title: 'Wallets', href: '/wallets' }],
+                            },
+                        ],
+                    },
+                ],
+            },
+        ]);
+
+        fireEvent.click(row('Partner Finance'));
+        fireEvent.click(row('Finance'));
+        expect(
+            screen.queryByRole('button', { name: 'Partner Finance' }),
+        ).not.toBeInTheDocument();
+        fireEvent.click(row('Finance'));
+
+        expect(row('Partner Finance')).toHaveAttribute(
+            'aria-expanded',
+            'false',
+        );
+    });
+
+    it('gives the focus back to the row when the menu beside the rail closes', async () => {
+        currentUrl = '/wallets';
+        renderNav(sections, { collapsed: true });
+        fireEvent.keyDown(row('Orders'), { key: 'Enter' });
+        fireEvent.keyDown(screen.getByRole('menu'), { key: 'Escape' });
+
+        expect(screen.queryByRole('menu')).not.toBeInTheDocument();
+        await waitFor(() => expect(row('Orders')).toHaveFocus());
     });
 });
