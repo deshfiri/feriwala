@@ -42,7 +42,7 @@ return new class extends Migration
     public function up(): void
     {
         Schema::table('orders', function (Blueprint $table): void {
-            $table->decimal('extra_charge', 19, 2)->default(0)->after('payment_fee');
+            $table->decimal('extra_charge', 19, 2)->default('0.00')->after('payment_fee');
             $table->string('extra_charge_label', 80)->nullable()->after('extra_charge');
         });
 
@@ -67,8 +67,8 @@ return new class extends Migration
             $table->decimal('total_after', 19, 2);
             $table->decimal('amount_due', 19, 2);
             // How it is being paid: part from the wallet, the rest online.
-            $table->decimal('wallet_amount', 19, 2)->default(0);
-            $table->decimal('online_amount', 19, 2)->default(0);
+            $table->decimal('wallet_amount', 19, 2)->default('0.00');
+            $table->decimal('online_amount', 19, 2)->default('0.00');
 
             $table->string('method', 16);
             $table->string('status', 24);
