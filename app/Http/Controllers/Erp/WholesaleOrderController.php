@@ -7,6 +7,7 @@ use App\Domain\Account\Enums\AccountPermission;
 use App\Domain\Billing\Enums\PaymentStatus;
 use App\Domain\Catalog\Enums\SalesChannel;
 use App\Domain\Catalog\ProductEligibility;
+use App\Domain\Courier\Queries\StoreOrderCourierPanel;
 use App\Domain\Order\Actions\CancelPaidWholesaleOrder;
 use App\Domain\Order\Actions\CancelUnpaidOrder;
 use App\Domain\Order\Actions\ChangeOrderPaymentMethod;
@@ -93,7 +94,7 @@ class WholesaleOrderController extends Controller
         ]);
     }
 
-    public function show(Request $request, string $order, StoreOrderTimeline $timeline, PartnerOrderEditor $editor): Response
+    public function show(Request $request, string $order, StoreOrderTimeline $timeline, PartnerOrderEditor $editor, StoreOrderCourierPanel $courier): Response
     {
         $record = $this->orderFor($request, $order);
 
@@ -101,6 +102,8 @@ class WholesaleOrderController extends Controller
             'order' => $this->tracking->detail($record),
             // The same step-by-step progress a storefront order's page shows.
             'timeline' => ['next_action' => null] + $timeline->forPartner($record),
+            // Where its parcel is, once a courier has it: the same customer-safe card.
+            'courier' => $courier->forPartner($record),
             // Correcting where it goes and the note until packing starts, as on a storefront order.
             'editor' => $editor->for($record, $this->mayRevise($request, $record), route('wholesale.orders.details', $record->public_id)),
             // What the buyer can switch to while the order still waits for payment.

@@ -263,7 +263,7 @@ enum OrderStage: string
      * the delivery or courier track past booking, or an order status from
      * dispatch on.
      */
-    protected static function everLeft(Order $order): bool
+    public static function everLeft(Order $order): bool
     {
         return ! in_array($order->delivery_status, [OrderDeliveryStatus::NotShipped, OrderDeliveryStatus::CourierAssigned, OrderDeliveryStatus::OnHold, OrderDeliveryStatus::Cancelled], true)
             || ! in_array($order->courier_status, [OrderCourierStatus::Unassigned, OrderCourierStatus::Assigned, OrderCourierStatus::PickupRequested, OrderCourierStatus::Cancelled], true)

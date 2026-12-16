@@ -3,7 +3,6 @@
 namespace App\Domain\Courier\Queries;
 
 use App\Domain\Courier\Exceptions\CourierBookingRefused;
-use App\Domain\Order\Enums\OrderSource;
 use App\Domain\Order\Models\Order;
 use App\Integrations\Courier\Steadfast\SteadfastOrderRequest;
 use App\Support\Localization\MobileNumber;
@@ -11,9 +10,10 @@ use App\Support\Money\Currency;
 use App\Support\Money\Money;
 
 /**
- * The booking request for a Store Order, built **only** from what the order
- * froze at placement: its reference, the customer snapshot, the shipping
- * address snapshot and what it owes on delivery. Nothing is read from a live
+ * The booking request for an order, built **only** from what the order froze at
+ * placement: its reference, who receives it ({@see ParcelRecipient}), the
+ * shipping address snapshot and what it owes on delivery -- nothing, for a
+ * wholesale order, which is paid before it is sent. Nothing is read from a live
  * customer or address record, so editing one later cannot change what a
  * booking says.
  *
@@ -31,19 +31,17 @@ class SteadfastOrderRequestBuilder
      */
     public function handle(Order $order): SteadfastOrderRequest
     {
-        if ($order->source !== OrderSource::Website) {
-            throw CourierBookingRefused::because('not_store_order');
+        if (! CourierBookability::ships($order)) {
+            throw CourierBookingRefused::because('not_bookable_kind');
         }
 
         if ($order->currency_code !== Currency::BDT->value) {
             throw CourierBookingRefused::because('unsupported_currency');
         }
 
-        $customer = $order->customer;
         $address = $order->shipping_address ?? [];
-
-        $name = $this->first([$customer['name'] ?? null, $customer['contact_name'] ?? null, $address['contact_name'] ?? null]);
-        $mobile = $this->first([$customer['mobile'] ?? null, $address['contact_mobile'] ?? null]);
+        $name = ParcelRecipient::name($order);
+        $mobile = ParcelRecipient::mobile($order);
 
         if ($name === null) {
             throw CourierBookingRefused::because('missing_recipient');

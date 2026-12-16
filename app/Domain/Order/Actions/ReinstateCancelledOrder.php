@@ -21,6 +21,7 @@ use App\Domain\Order\Queries\OrderLineReservation;
 use App\Models\User;
 use App\Support\Concurrency\Exceptions\LockTimeout;
 use App\Support\StatusHistory\StatusChange;
+use Carbon\CarbonImmutable;
 use Illuminate\Database\DatabaseManager;
 
 /**
@@ -145,7 +146,10 @@ class ReinstateCancelledOrder
         $current = OrderLineReservation::current($item);
 
         // A line placed with nothing set aside, or one still holding stock: nothing to do.
-        if ($current === null || in_array($current->status, [StockReservationStatus::Active, StockReservationStatus::Committed], true)) {
+        // A committed one whose units the cancellation put back on sale holds nothing.
+        if ($current === null
+            || $current->status === StockReservationStatus::Active
+            || ($current->status === StockReservationStatus::Committed && ! GiveBackOrderStock::wasReturned($current))) {
             return;
         }
 
@@ -176,11 +180,17 @@ class ReinstateCancelledOrder
             'sequence' => $sequence,
         ]);
 
+        // Cancelled while on hold: it goes back to being held, so what matters is
+        // the step that hold stopped it at.
+        $step = $back === OrderStatus::OnHold
+            ? OrderStatus::tryFrom((string) ($order->hold_resume['value'] ?? '')) ?? OrderStatus::Confirmed
+            : $back;
+
         // Back at a confirmed step or later: held as confirming holds it, not on the
         // short window a new order waits on, so the hold does not lapse before
         // dispatch (2026-12-14). The Partner's own units stay held until dispatch
         // consumes them; Banij's are committed.
-        if (in_array($back, self::CONFIRMED_OR_LATER, true)) {
+        if (in_array($step, self::CONFIRMED_OR_LATER, true)) {
             try {
                 $reservation->isPartnerSourced()
                     ? $this->reservations->holdUntilDispatch($reservation)
@@ -188,6 +198,9 @@ class ReinstateCancelledOrder
             } catch (InventoryRefused) {
                 throw new StoreOrderRefused(__('orders.reinstate.stock_gone', ['sku' => $item->sku]));
             }
+        } elseif ($back === OrderStatus::OnHold) {
+            // What a held order sets aside waits with it (D50).
+            $this->reservations->extend($reservation, CarbonImmutable::now()->addYear());
         }
     }
 
