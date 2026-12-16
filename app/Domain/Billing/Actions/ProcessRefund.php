@@ -57,6 +57,9 @@ use Illuminate\Log\LogManager;
  */
 class ProcessRefund
 {
+    /** How long a refund just sent is left alone while the gateway is being asked. */
+    protected const ASKING_SECONDS = 120;
+
     public function __construct(
         protected PaymentGatewayManager $gateways,
         protected RefundableAmount $refundable,
@@ -136,16 +139,20 @@ class ProcessRefund
             throw RefundRefused::referenceUsed();
         }
 
-        $prepared = $this->claim($request, $actor, $how);
+        // Claimed and completed as one: nobody sends or records it in between, and the
+        // second of two people is told rather than thanked.
+        [$payment, $processed] = $this->database->transaction(function () use ($request, $actor, $how, $reference) {
+            $prepared = $this->claim($request, $actor, $how);
 
-        /** @var Payment $payment */
-        $payment = $prepared->payment()->firstOrFail();
+            /** @var Payment $payment */
+            $payment = $prepared->payment()->firstOrFail();
 
-        $processed = $this->apply($payment, $prepared, RefundResult::succeeded(
-            gatewayRefundReference: $reference !== '' ? $reference : 'by-hand-'.$prepared->public_id,
-            amount: $prepared->amount,
-            raw: ['recorded_by_hand' => true],
-        ));
+            return [$payment, $this->apply($payment, $prepared, RefundResult::succeeded(
+                gatewayRefundReference: $reference !== '' ? $reference : 'by-hand-'.$prepared->public_id,
+                amount: $prepared->amount,
+                raw: ['recorded_by_hand' => true],
+            ))];
+        });
 
         $this->audit->handle(new AuditEntry(
             action: 'billing.refund_recorded_by_hand',
@@ -227,9 +234,16 @@ class ProcessRefund
                 throw RefundRefused::noGateway();
             }
 
-            // With the gateway already, and not answered: another way would pay twice.
-            if ($how !== null && $locked->isInFlight()) {
+            // With the gateway already, and not confirmed: sending it again, or giving it
+            // back another way, could pay twice.
+            if ($locked->isInFlight()) {
                 throw RefundRefused::stillWithGateway();
+            }
+
+            // Sent a moment ago by somebody else, whose answer is still on its way.
+            if ($locked->status === RefundStatus::Approved && $locked->failure_reason === null
+                && $locked->submitted_at?->greaterThan(now()->subSeconds(self::ASKING_SECONDS)) === true) {
+                throw RefundRefused::beingSent();
             }
 
             // By hand only where it cannot be sent, or was sent and turned down.
@@ -276,8 +290,16 @@ class ProcessRefund
              */
             $this->reversal->assertPossible($payment, $locked->amount);
 
+            // Sent again after it was turned down: approved once more, so its amount is
+            // claimed and it is followed up like any other that the gateway has.
+            if ($how === null && $locked->status === RefundStatus::Failed) {
+                $locked->transitionTo(RefundStatus::Approved);
+            }
+
             $locked->forceFill([
                 'gateway' => $gateway,
+                'gateway_refund_reference' => null,
+                'failure_reason' => null,
 
                 /*
                  * Decided before the provider is contacted, so the guard exists
@@ -354,6 +376,9 @@ class ProcessRefund
 
             $this->record($payment, $request, 'unavailable', ['error' => $exception->getMessage()]);
 
+            // Asked, and never answered: it may be sent again at once, under the same key.
+            $request->forceFill(['failure_reason' => 'The gateway did not answer.'])->save();
+
             return $request;
         }
 
@@ -393,6 +418,12 @@ class ProcessRefund
         return $this->database->transaction(function () use ($request, $result) {
             /** @var RefundRequest $locked */
             $locked = RefundRequest::query()->lockForUpdate()->findOrFail($request->id);
+
+            // The gateway has it under a reference this answer is not about: what it
+            // says of that one decides, never a second instruction it turned down.
+            if ($locked->isInFlight() && $result->gatewayRefundReference !== $locked->gateway_refund_reference) {
+                return $locked;
+            }
 
             if ($locked->canTransitionTo(RefundStatus::Failed)) {
                 $locked->transitionTo(RefundStatus::Failed);

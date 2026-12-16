@@ -7,6 +7,7 @@ use App\Domain\Audit\Models\AuditLog;
 use App\Domain\Billing\DeliveryChargeSettings;
 use App\Domain\Billing\Enums\FeeType;
 use App\Domain\Billing\Enums\PaymentStatus;
+use App\Domain\Billing\Enums\RefundStatus;
 use App\Domain\Billing\Models\RefundRequest;
 use App\Domain\Catalog\Models\Product;
 use App\Domain\Inventory\Actions\ReceivePartnerPurchase;
@@ -397,6 +398,31 @@ describe('prices and money', function () {
             ->and($payment->refresh()->amount->toDecimal())->toBe('5200.00')
             ->and($order->refresh()->total->toDecimal())->toBe('2600.00');
     });
+
+    it('pays the Partner for what is left of the order once the difference is decided (D75)', function (RefundStatus $decided) {
+        $order = amendOrderPlace(2, 'online');
+        $payment = $order->payment;
+        $payment->transitionTo(PaymentStatus::Initiated)->save();
+        $payment->transitionTo(PaymentStatus::Paid);
+        $payment->forceFill(['completed_at' => now(), 'gateway_reference' => 'am-'.Str::random(6)])->save();
+        amendOrderApply($order, amendOrderRequest($order, [amendOrderLine($order, 1)]));
+
+        foreach ([OrderDeliveryStatus::CourierAssigned, OrderDeliveryStatus::Shipped, OrderDeliveryStatus::OutForDelivery, OrderDeliveryStatus::Delivered] as $step) {
+            $order->refresh()->moveDeliveryTo($step, new StatusChange(reason: 'test'), OrderStatusChangeSource::Staff);
+        }
+
+        $profit = fn () => app(SettleStorefrontProfit::class)->sync($order->refresh());
+        expect($profit()->status_reason)->toBe('refund_open');
+
+        $refund = RefundRequest::query()->where('payment_id', $payment->id)->sole();
+        if ($decided === RefundStatus::Processed) {
+            $refund->transitionTo(RefundStatus::Approved)->save();
+        }
+        $refund->transitionTo($decided)->save();
+
+        // Never "the amount collected does not match": the difference was never part of the sale.
+        expect($profit()->status_reason)->not->toBe('collection_mismatch')->not->toBe('refund_open');
+    })->with(['given back' => RefundStatus::Processed, 'refused' => RefundStatus::Rejected]);
 });
 
 describe('the rules around it', function () {

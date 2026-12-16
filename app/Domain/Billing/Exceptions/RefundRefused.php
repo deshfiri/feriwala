@@ -93,6 +93,12 @@ class RefundRefused extends RuntimeException
         return new self(__('refunds.refused.send_instead'));
     }
 
+    /** Somebody pressed Send a moment ago, and the gateway is being asked. */
+    public static function beingSent(): self
+    {
+        return new self(__('refunds.refused.being_sent'));
+    }
+
     /** One reference belongs to one refund, so the same one twice is a slip. */
     public static function referenceUsed(): self
     {

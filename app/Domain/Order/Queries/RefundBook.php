@@ -25,7 +25,6 @@ use App\Support\Money\Money;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Collection;
-use Illuminate\Support\Facades\Gate;
 
 /**
  * Every refund asked for, and where it stands (D75): what staff decide, send and
@@ -79,7 +78,7 @@ class RefundBook
 
         $about = $this->about(collect($page->items()), $reader);
 
-        return $page->through(fn (RefundRequest $refund) => $this->row($refund, $about[$refund->id]));
+        return $page->through(fn (RefundRequest $refund) => $this->row($refund, $about[$refund->id], $reader));
     }
 
     /**
@@ -89,8 +88,8 @@ class RefundBook
      */
     public function totals(): array
     {
-        $sum = function (array $statuses): array {
-            $row = RefundRequest::query()->toBase()->whereIn('status', $statuses)
+        $sum = function (Builder $waiting): array {
+            $row = $waiting->toBase()
                 ->where('currency_code', Currency::base()->value)
                 ->selectRaw('COUNT(*) AS waiting, COALESCE(SUM(amount), 0)::text AS amount')
                 ->first();
@@ -102,8 +101,8 @@ class RefundBook
         };
 
         return [
-            'requested' => $sum([RefundStatus::Requested->value]),
-            'to_send' => $sum([RefundStatus::Approved->value, RefundStatus::Failed->value]),
+            'requested' => $sum(RefundRequest::query()->where('status', RefundStatus::Requested->value)),
+            'to_send' => $sum($this->toSend(RefundRequest::query())),
         ];
     }
 
@@ -133,7 +132,7 @@ class RefundBook
         $about = $this->about(collect([$refund]), $reader)[$refund->id];
 
         return [
-            ...$this->row($refund, $about),
+            ...$this->row($refund, $about, $reader),
             'reason' => $refund->reason,
             'component' => $refund->allocation_type->label(),
             'customer' => $about['customer'],
@@ -155,7 +154,7 @@ class RefundBook
             'to_wallet' => WalletPaymentMethod::is((string) $payment->gateway),
             'in_flight' => $refund->isInFlight(),
             // Asked once and never answered: it may have gone through.
-            'unanswered' => $refund->status === RefundStatus::Approved && $refund->submitted_at !== null && ! $refund->isInFlight() && $refund->hand_note === null,
+            'unanswered' => $refund->status === RefundStatus::Approved && $refund->submitted_at !== null && ! $refund->isInFlight(),
             'steps' => array_values(array_filter([
                 ['key' => 'requested', 'by' => $refund->requestedBy?->name, 'at' => $refund->created_at?->toIso8601String()],
                 $refund->decided_at === null ? null : [
@@ -180,7 +179,7 @@ class RefundBook
      */
     public function waitingOn(Order $order, User $reader): array
     {
-        $url = $reader->can(PermissionCatalogue::name(PermissionModule::Payment, PermissionAction::View));
+        $url = $this->may($reader, PermissionModule::Payment);
 
         return array_values(RefundRequest::query()
             ->whereIn('payment_id', Payment::query()
@@ -204,7 +203,7 @@ class RefundBook
      * @param  array{kind: string, order: array<string, mixed>|null, case: array<string, mixed>|null, customer: array<string, mixed>|null}  $about
      * @return array<string, mixed>
      */
-    protected function row(RefundRequest $refund, array $about): array
+    protected function row(RefundRequest $refund, array $about, User $reader): array
     {
         return [
             'id' => $refund->public_id,
@@ -217,7 +216,7 @@ class RefundBook
             'amount' => $refund->amount->jsonSerialize(),
             'business' => [
                 'name' => $refund->businessAccount->name,
-                'url' => route('admin.accounts.show', $refund->businessAccount->public_id),
+                'url' => $this->may($reader, PermissionModule::Account) ? route('admin.accounts.show', $refund->businessAccount->public_id) : null,
             ],
             'order' => $about['order'],
             'case' => $about['case'],
@@ -253,11 +252,14 @@ class RefundBook
     protected function about(Collection $refunds, User $reader): array
     {
         $ids = $refunds->pluck('id');
+        $seesOrders = $this->may($reader, PermissionModule::Order);
+        // Whoever gives the money back has to know whom to.
+        $seesCustomer = $seesOrders || $this->may($reader, PermissionModule::Payment, PermissionAction::ReverseTransaction);
         $payments = $refunds->pluck('payment')->unique('id');
         $orderType = (new Order)->getMorphClass();
 
         $cases = OrderReturn::query()->whereIn('refund_request_id', $ids)->get()->keyBy('refund_request_id');
-        $undelivered = OrderUndeliveredRefund::query()->whereIn('refund_request_id', $ids)->pluck('order_id', 'refund_request_id');
+        $undelivered = OrderUndeliveredRefund::ordersFor($ids);
         $changed = OrderRevisionAdjustment::query()->where('subject_type', (new RefundRequest)->getMorphClass())->whereIn('subject_id', $ids)->pluck('subject_id')->flip();
 
         // A payment an order was placed with, or one made for a change to it (D71).
@@ -287,19 +289,28 @@ class RefundBook
                     $undelivered->has($refund->id) => 'undelivered',
                     $changed->has($refund->id) => 'order_changed',
                     $order === null => 'fee',
+                    $order->cancelled_at !== null && $refund->created_at?->greaterThanOrEqualTo($order->cancelled_at) === true => 'cancelled',
                     $order->delivery_status === OrderDeliveryStatus::PartiallyDelivered => 'partial_delivery',
                     default => 'order',
                 },
                 'order' => $order === null ? null : [
                     'reference' => $order->reference,
-                    'url' => Gate::forUser($reader)->allows('viewAny', Order::class) ? route('admin.orders.show', $order->public_id) : null,
+                    'url' => $seesOrders ? route('admin.orders.show', $order->public_id) : null,
                 ],
-                'case' => $case === null ? null : ['reference' => $case->reference, 'url' => route('admin.returns.show', $case->public_id)],
-                'customer' => $order === null || ! Gate::forUser($reader)->allows('viewAny', Order::class) ? null : $this->customer($order),
+                'case' => $case === null ? null : [
+                    'reference' => $case->reference,
+                    'url' => $this->may($reader, $case->isExchange() ? PermissionModule::Exchange : PermissionModule::ReturnCase) ? route('admin.returns.show', $case->public_id) : null,
+                ],
+                'customer' => $order !== null && $seesCustomer ? $this->customer($order) : null,
             ];
         }
 
         return $about;
+    }
+
+    protected function may(User $reader, PermissionModule $module, PermissionAction $action = PermissionAction::View): bool
+    {
+        return $reader->can(PermissionCatalogue::name($module, $action));
     }
 
     /**
@@ -323,6 +334,19 @@ class RefundBook
     }
 
     /**
+     * Approved, and nobody has given the money back: not those the gateway has.
+     *
+     * @param  Builder<RefundRequest>  $query
+     * @return Builder<RefundRequest>
+     */
+    protected function toSend(Builder $query): Builder
+    {
+        return $query->where(fn (Builder $any) => $any
+            ->where('status', RefundStatus::Failed->value)
+            ->orWhere(fn (Builder $approved) => $approved->where('status', RefundStatus::Approved->value)->whereNull('gateway_refund_reference')));
+    }
+
+    /**
      * @param  array{search: string|null, status: string|null}  $filters
      * @return Builder<RefundRequest>
      */
@@ -334,7 +358,7 @@ class RefundBook
         $orderType = (new Order)->getMorphClass();
 
         return RefundRequest::query()
-            ->when($filters['status'] === self::TO_SEND, fn (Builder $query) => $query->whereIn('status', [RefundStatus::Approved->value, RefundStatus::Failed->value]))
+            ->when($filters['status'] === self::TO_SEND, fn (Builder $query) => $this->toSend($query))
             ->when($filters['status'] !== null && $filters['status'] !== self::TO_SEND, fn (Builder $query) => $query->where('status', $filters['status']))
             ->when($like !== null, fn (Builder $query) => $query->where(fn (Builder $any) => $any
                 ->where('public_id', 'ilike', $tail)

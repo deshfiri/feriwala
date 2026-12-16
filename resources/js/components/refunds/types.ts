@@ -10,9 +10,9 @@ export type RefundRow = {
     kind: string;
     kind_label: string;
     amount: Money;
-    business: { name: string; url: string };
+    business: { name: string; url: string | null };
     order: { reference: string; url: string | null } | null;
-    case: { reference: string; url: string } | null;
+    case: { reference: string; url: string | null } | null;
     method: string | null;
     requested_by: string | null;
     requested_at: string | null;

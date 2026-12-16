@@ -17,8 +17,8 @@ import { useTranslation } from '@/hooks/use-translation';
 import type { Money } from '@/lib/money';
 import type { StatusTone } from '@/lib/status';
 import OrderReturnController from '@/actions/App/Http/Controllers/Admin/OrderReturnController';
-import PaymentRefundController from '@/actions/App/Http/Controllers/Admin/PaymentRefundController';
 import { show as orderShow } from '@/routes/admin/orders';
+import { show as showRefund } from '@/routes/admin/refunds';
 import { index } from '@/routes/admin/returns';
 import ReasonTextarea from '@/components/forms/reason-textarea';
 
@@ -869,59 +869,23 @@ export default function AdminReturn({
                                         ),
                                     )}
 
+                                {/* Sent, or recorded as given back, on the refund's own page (D75). */}
                                 {can.send_refund &&
                                     orderReturn.refund.request && (
-                                        <Form
-                                            {...PaymentRefundController.store.form(
-                                                orderReturn.refund.request.id,
-                                            )}
-                                            options={{ preserveScroll: true }}
-                                            className="space-y-2"
+                                        <Button
+                                            variant="outline"
+                                            size="sm"
+                                            asChild
                                         >
-                                            {({ processing, errors }) => (
-                                                <>
-                                                    <p className="text-muted-foreground text-xs">
-                                                        {t(
-                                                            'returns.admin.send_refund_help',
-                                                        )}
-                                                    </p>
-                                                    {orderReturn.refund.request
-                                                        ?.failure_reason && (
-                                                        <p className="text-danger text-xs break-words">
-                                                            {
-                                                                orderReturn
-                                                                    .refund
-                                                                    .request
-                                                                    .failure_reason
-                                                            }
-                                                        </p>
-                                                    )}
-                                                    <ConfirmButton
-                                                        type="submit"
-                                                        size="sm"
-                                                        className="w-full sm:w-auto"
-                                                        disabled={processing}
-                                                        confirm={{
-                                                            description:
-                                                                refundConfirmDescription,
-                                                            confirmLabel: t(
-                                                                'returns.admin.send_refund',
-                                                            ),
-                                                        }}
-                                                    >
-                                                        {processing && (
-                                                            <Spinner />
-                                                        )}
-                                                        {t(
-                                                            'returns.admin.send_refund',
-                                                        )}
-                                                    </ConfirmButton>
-                                                    <InputError
-                                                        message={errors.refund}
-                                                    />
-                                                </>
-                                            )}
-                                        </Form>
+                                            <Link
+                                                href={showRefund(
+                                                    orderReturn.refund.request
+                                                        .id,
+                                                )}
+                                            >
+                                                {t('refunds.waiting.open')}
+                                            </Link>
+                                        </Button>
                                     )}
 
                                 {can.settle_manually && (

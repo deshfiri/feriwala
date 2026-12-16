@@ -9,6 +9,7 @@ import {
     type RefundAbilities,
     type RefundSecurity,
 } from '@/components/refunds/refund-actions';
+import MaybeLink from '@/components/refunds/maybe-link';
 import type { RefundDetail } from '@/components/refunds/types';
 import SectionCard from '@/components/section-card';
 import StatusPill from '@/components/status-pill';
@@ -64,29 +65,22 @@ export default function AdminRefund({
                         </DetailItem>
                         {refund.order && (
                             <DetailItem label={t('refunds.fields.order')}>
-                                {refund.order.url ? (
-                                    <Link
-                                        href={refund.order.url}
-                                        className={link}
-                                    >
-                                        {refund.order.reference}
-                                    </Link>
-                                ) : (
-                                    refund.order.reference
-                                )}
+                                <MaybeLink href={refund.order.url}>
+                                    {refund.order.reference}
+                                </MaybeLink>
                             </DetailItem>
                         )}
                         {refund.case && (
                             <DetailItem label={t('refunds.fields.case')}>
-                                <Link href={refund.case.url} className={link}>
+                                <MaybeLink href={refund.case.url}>
                                     {refund.case.reference}
-                                </Link>
+                                </MaybeLink>
                             </DetailItem>
                         )}
                         <DetailItem label={t('refunds.fields.business')}>
-                            <Link href={refund.business.url} className={link}>
+                            <MaybeLink href={refund.business.url}>
                                 {refund.business.name}
-                            </Link>
+                            </MaybeLink>
                         </DetailItem>
                         {refund.customer?.name && (
                             <DetailItem label={t('refunds.fields.customer')}>

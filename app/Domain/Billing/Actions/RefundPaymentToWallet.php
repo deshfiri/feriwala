@@ -53,6 +53,9 @@ class RefundPaymentToWallet
             ->where('wallet_id', $wallet->id)
             ->where('payment_id', $payment->id)
             ->where('type', LedgerTransactionType::OrderRefundCredit)
+            // Not what this same refund returned a moment ago: worked out again, the
+            // split must come to the same, so its keys make it post once.
+            ->where(fn ($query) => $query->whereNull('idempotency_key')->orWhere('idempotency_key', 'not like', 'order-refund:'.$request->public_id.':%'))
             ->get()
             ->reduce(fn (Money $sum, WalletTransaction $credit) => $sum->plus($credit->platform_credit_amount ?? $zero), $zero);
 

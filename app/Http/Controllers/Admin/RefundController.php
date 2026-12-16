@@ -16,7 +16,6 @@ use App\Http\Controllers\Controller;
 use App\Models\User;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
-use Illuminate\Validation\ValidationException;
 use Inertia\Inertia;
 use Inertia\Response;
 use InvalidArgumentException;
@@ -58,9 +57,7 @@ class RefundController extends Controller
         $record = $this->find($refund);
         $detail = $this->book->detail($record, $actor);
 
-        $waiting = $record->status === RefundStatus::Requested;
-        $mayGiveBack = in_array($record->status, [RefundStatus::Approved, RefundStatus::Failed], true)
-            && ! $record->isInFlight()
+        $mayGiveBack = ! self::movedOn($record)
             && $actor->can(PermissionCatalogue::name(PermissionModule::Payment, PermissionAction::ReverseTransaction));
 
         $passwordConfirmed = time() - (int) $request->session()->get('auth.password_confirmed_at', 0) < (int) config('auth.password_timeout', 10800);
@@ -74,8 +71,8 @@ class RefundController extends Controller
         return Inertia::render('admin/refunds/show', [
             'refund' => $detail,
             'can' => [
-                'approve' => $waiting && $actor->can(PermissionCatalogue::name(PermissionModule::Payment, PermissionAction::Approve)),
-                'reject' => $waiting && $actor->can(PermissionCatalogue::name(PermissionModule::Payment, PermissionAction::Reject)),
+                'approve' => $record->isOpen() && $actor->can(PermissionCatalogue::name(PermissionModule::Payment, PermissionAction::Approve)),
+                'reject' => $record->canBeRejected() && $actor->can(PermissionCatalogue::name(PermissionModule::Payment, PermissionAction::Reject)),
                 'send' => $mayGiveBack && $detail['sends_itself'],
                 'record' => $mayGiveBack && (! $detail['sends_itself'] || $record->status === RefundStatus::Failed),
             ],
@@ -102,7 +99,10 @@ class RefundController extends Controller
                 ? $this->decisions->approve($record, $actor, $validated['note'] ?? null)
                 : $this->decisions->reject($record, $actor, (string) $validated['note']);
         } catch (InvalidArgumentException $refused) {
-            throw ValidationException::withMessages(['note' => $refused->getMessage()]);
+            // Decided by somebody else meanwhile: the form is gone with it, so it is said on top.
+            return $record->refresh()->canBeRejected()
+                ? back()->withErrors(['note' => $refused->getMessage()])
+                : back()->with('error', $refused->getMessage());
         }
 
         Inertia::flash('toast', ['type' => 'success', 'message' => __($approve ? 'refunds.flash.approved' : 'refunds.flash.rejected')]);
@@ -132,12 +132,20 @@ class RefundController extends Controller
                 twoFactorEnabled: $actor->hasEnabledTwoFactorAuthentication(),
             );
         } catch (RefundRefused|SensitiveActionRefused $refused) {
-            throw ValidationException::withMessages(['how' => $refused->getMessage()]);
+            return self::movedOn($record->refresh())
+                ? back()->with('error', $refused->getMessage())
+                : back()->withErrors(['how' => $refused->getMessage()]);
         }
 
         Inertia::flash('toast', ['type' => 'success', 'message' => __('refunds.flash.recorded')]);
 
         return back();
+    }
+
+    /** Whether the refund is no longer one to send or record: done, refused, or with the gateway. */
+    public static function movedOn(RefundRequest $refund): bool
+    {
+        return ! in_array($refund->status, [RefundStatus::Approved, RefundStatus::Failed], true) || $refund->isInFlight();
     }
 
     protected function require(Request $request, PermissionAction $action): User

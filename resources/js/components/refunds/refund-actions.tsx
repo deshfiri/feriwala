@@ -66,7 +66,11 @@ export function DecideRefundCard({
     return (
         <SectionCard
             title={t('refunds.sections.decide')}
-            description={t('refunds.decide.help')}
+            description={t(
+                can.approve
+                    ? 'refunds.decide.help'
+                    : 'refunds.decide.withdraw_help',
+            )}
         >
             <div className="flex flex-wrap items-start gap-2">
                 {can.approve && (

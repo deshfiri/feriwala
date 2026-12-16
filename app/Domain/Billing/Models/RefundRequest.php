@@ -146,6 +146,16 @@ class RefundRequest extends Model
         return $this->status === RefundStatus::Approved && ($this->gateway_refund_reference ?? '') !== '';
     }
 
+    /**
+     * Whether it can still be refused: no money can have moved for it yet. One sent
+     * and not answered may have.
+     */
+    public function canBeRejected(): bool
+    {
+        return in_array($this->status, [RefundStatus::Requested, RefundStatus::Failed], true)
+            || ($this->status === RefundStatus::Approved && $this->submitted_at === null);
+    }
+
     public function isOpen(): bool
     {
         return $this->status === RefundStatus::Requested;

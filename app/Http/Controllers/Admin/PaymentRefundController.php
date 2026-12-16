@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Admin;
 
 use App\Domain\Access\Exceptions\SensitiveActionRefused;
 use App\Domain\Billing\Actions\ProcessRefund;
+use App\Domain\Billing\Enums\RefundStatus;
 use App\Domain\Billing\Exceptions\RefundRefused;
 use App\Domain\Billing\Models\RefundRequest;
 use App\Http\Controllers\Controller;
@@ -66,15 +67,23 @@ class PaymentRefundController extends Controller
         } catch (RefundRefused $refused) {
             // An answer to what was asked — "only ৳2,000 is still refundable" —
             // rather than a failure of the request.
-            return back()->withErrors(['confirm' => $refused->getMessage()]);
+            // Moved on since the page was opened: its form is gone, so it is said on top.
+            return RefundController::movedOn($record->refresh())
+                ? back()->with('error', $refused->getMessage())
+                : back()->withErrors(['confirm' => $refused->getMessage()]);
         } catch (SensitiveActionRefused $refused) {
             return back()->withErrors(['confirm' => $refused->getMessage()]);
         }
 
-        return back()->with('success', __('payment.refund.recorded', [
-            'reference' => $processed->public_id,
-            'status' => $processed->status->label(),
-        ]));
+        // Said as it is: turned down and unanswered are not sent.
+        [$type, $message] = match (true) {
+            $processed->status === RefundStatus::Processed => ['success', __('refunds.flash.sent')],
+            $processed->isInFlight() => ['success', __('refunds.flash.with_gateway')],
+            $processed->status === RefundStatus::Failed => ['error', __('refunds.send.failed', ['reason' => $processed->failure_reason ?? $processed->status->label()])],
+            default => ['warning', __('refunds.flash.unanswered')],
+        };
+
+        return back()->with($type, $message);
     }
 
     protected function refund(string $publicId): RefundRequest

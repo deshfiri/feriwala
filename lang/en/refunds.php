@@ -49,6 +49,7 @@ return [
         'return' => 'Returned goods',
         'order_changed' => 'Order changed',
         'order' => 'Order',
+        'cancelled' => 'Cancelled order',
         'fee' => 'Fee or top-up',
     ],
 
@@ -70,7 +71,8 @@ return [
     ],
 
     'decide' => [
-        'help' => 'Approving moves no money yet: it is given back in the next step. A decision cannot be changed.',
+        'help' => 'Approving moves no money yet: it is given back in the next step. Until then it can still be rejected.',
+        'withdraw_help' => 'Not to be given back after all? It can still be rejected, because no money has moved.',
         'approve' => 'Approve',
         'reject' => 'Reject',
         'approve_title' => 'Approve this refund?',
@@ -116,13 +118,21 @@ return [
         'open' => 'Open refund',
     ],
 
+    'cancelled_instead' => 'Closed: the order was cancelled, and all of it is refunded instead.',
+    'cancelled_reason' => 'Order :order was cancelled: :reason',
+    'order_refunded' => 'All of the customer\'s money was given back.',
+
     'refused' => [
+        'being_sent' => 'Somebody sent this refund a moment ago. Wait for the gateway\'s answer.',
         'send_instead' => 'This refund can be sent from here. Send it instead of recording it.',
         'in_flight' => 'The gateway already has this refund and has not answered yet. Recording it by hand could pay the customer twice.',
         'reference_used' => 'This transaction number is already on another refund. Check it.',
     ],
 
     'flash' => [
+        'sent' => 'Refund sent: the money is back.',
+        'with_gateway' => 'Refund sent. The gateway confirms it later.',
+        'unanswered' => 'The gateway did not answer, so the refund may not have gone. You can send it again.',
         'approved' => 'Refund approved. Give the money back next.',
         'rejected' => 'Refund rejected.',
         'recorded' => 'Refund recorded as given back.',

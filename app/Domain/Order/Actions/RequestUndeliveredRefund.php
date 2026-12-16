@@ -98,6 +98,7 @@ class RequestUndeliveredRefund
                 'status' => UndeliveredRefundStatus::Requested,
                 'actor_id' => $actor->id,
             ]);
+            $row->requests()->attach(array_map(fn (RefundRequest $opened): int => $opened->id, $refunds));
 
             $this->audit->handle(new AuditEntry(
                 action: 'order.undelivered_refund_requested',
@@ -141,11 +142,24 @@ class RequestUndeliveredRefund
             return __('undelivered.refused.not_undelivered');
         }
 
-        if (OrderUndeliveredRefund::liveFor($order) !== null) {
+        if (OrderUndeliveredRefund::liveFor($order) !== null || $this->anotherIsOpen($order)) {
             return __('undelivered.refused.refund_open');
         }
 
         return null;
+    }
+
+    /** A refund of any of the order's payments that is not finished: this one would count its money twice. */
+    protected function anotherIsOpen(Order $order): bool
+    {
+        $payments = $order->source === OrderSource::ErpWholesale
+            ? $this->wholesalePayments->settled($order)->pluck('id')->all()
+            : [$order->payment_id];
+
+        return RefundRequest::query()
+            ->whereIn('payment_id', $payments)
+            ->whereIn('status', [RefundStatus::Requested->value, RefundStatus::Approved->value, RefundStatus::Failed->value])
+            ->exists();
     }
 
     protected function open(User $actor, Order $order, Payment $payment, Money $amount, string $reason): RefundRequest
