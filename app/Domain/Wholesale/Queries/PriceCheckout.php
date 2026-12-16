@@ -17,6 +17,7 @@ use App\Domain\Tax\TaxEngine;
 use App\Domain\Wholesale\Data\CartLineQuote;
 use App\Domain\Wholesale\Data\CheckoutLineCharge;
 use App\Domain\Wholesale\Data\CheckoutQuote;
+use App\Domain\Wholesale\DiscountShares;
 use App\Domain\Wholesale\Models\Cart;
 use App\Support\Money\Money;
 use Carbon\CarbonImmutable;
@@ -40,12 +41,6 @@ use Carbon\CarbonImmutable;
  */
 class PriceCheckout
 {
-    /**
-     * The finest weighting the discount is shared out at when the exact line
-     * totals are too large to multiply safely.
-     */
-    protected const SHARE_PARTS = 1_000_000;
-
     public function __construct(
         protected PriceCart $pricing,
         protected CouponValidator $coupons,
@@ -88,7 +83,7 @@ class PriceCheckout
 
         $charges = [];
         $lineCharges = [];
-        $shares = $this->shareDiscount($discount, array_map(fn (array $line) => $line[1], $sold));
+        $shares = DiscountShares::of($discount, array_map(fn (array $line) => $line[1], $sold));
 
         foreach ($sold as $index => [$line, $lineTotal]) {
             $product = $line->item->product;
@@ -131,48 +126,6 @@ class PriceCheckout
             deliveryTax: $deliveryTax,
             destination: $destination,
         );
-    }
-
-    /**
-     * The discount shared across the lines in proportion to what each costs,
-     * without losing or inventing a smallest unit — so tax is charged on what
-     * each line actually sells for.
-     *
-     * @param  array<int, Money>  $lineTotals
-     * @return array<int, Money>
-     */
-    protected function shareDiscount(Money $discount, array $lineTotals): array
-    {
-        if ($lineTotals === [] || ! $discount->isPositive()) {
-            return array_map(fn (Money $total) => Money::zero($total->currency), $lineTotals);
-        }
-
-        $weights = array_map(fn (Money $total) => $this->smallestUnitCount($total), $lineTotals);
-        $sum = array_sum($weights);
-
-        if ($sum <= 0) {
-            return array_map(fn (Money $total) => Money::zero($total->currency), $lineTotals);
-        }
-
-        // Money::allocate multiplies the amount by each weight. Past what an
-        // integer holds, weigh in millionths of the subtotal instead.
-        if ($this->smallestUnitCount($discount) > intdiv(PHP_INT_MAX, max(1, $sum))) {
-            $step = intdiv($sum, self::SHARE_PARTS) + 1;
-            $weights = array_map(fn (int $weight) => intdiv($weight, $step), $weights);
-        }
-
-        return array_values($discount->allocate($weights));
-    }
-
-    /**
-     * The exact count of this amount's own smallest currency units, for use
-     * as an integer allocation ratio into {@see Money::allocate()} — never a
-     * bare ×100, since a currency's scale is its own to state through
-     * {@see Currency::smallestUnit()} (D26).
-     */
-    protected function smallestUnitCount(Money $amount): int
-    {
-        return (int) bcdiv($amount->toDecimal(), $amount->currency->smallestUnit(), 0);
     }
 
     /**

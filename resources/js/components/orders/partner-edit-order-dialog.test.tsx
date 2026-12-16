@@ -163,6 +163,81 @@ describe("the business's Edit order", () => {
         vi.useRealTimers();
     });
 
+    it('starts again from the order as it was saved, not from what it was opened on', () => {
+        const before = editor();
+        const { rerender } = render(
+            <PartnerEditOrderDialog editor={before} reference="ORD-1" />,
+        );
+
+        // Saved with five units: the page has the new version of the order.
+        const after = editor();
+        after.number = 3;
+        after.form.customer = { name: 'Rahim Uddin', mobile: '+8801812201201' };
+
+        if (after.amend) {
+            after.amend.lines[0] = {
+                ...after.amend.lines[0],
+                id: 'LINE2',
+                quantity: 5,
+            };
+        }
+
+        rerender(<PartnerEditOrderDialog editor={after} reference="ORD-1" />);
+        fireEvent.click(
+            screen.getByRole('button', { name: 'orders.amend.open' }),
+        );
+
+        expect(screen.getByDisplayValue('Rahim Uddin')).toBeInTheDocument();
+        expect(screen.queryByDisplayValue('Khalid Walid')).toBeNull();
+    });
+
+    it('never saves over what somebody else changed while it was open', async () => {
+        const { rerender } = render(
+            <PartnerEditOrderDialog editor={editor()} reference="ORD-1" />,
+        );
+        fireEvent.click(
+            screen.getByRole('button', { name: 'orders.amend.open' }),
+        );
+        fireEvent.change(screen.getByDisplayValue('Khalid Walid'), {
+            target: { value: 'Karim Receiver' },
+        });
+        writeReason('The customer gave another name.');
+
+        // Meanwhile: another address, another discount and another product.
+        const newer = editor();
+        newer.number = 3;
+        newer.form.shipping_address = { line1: 'Uttara 7' };
+
+        if (newer.amend) {
+            newer.amend.discount = '50.00';
+            newer.amend.lines.push({
+                ...newer.amend.lines[0],
+                id: 'LINE2',
+                sku: 'FW-2',
+            });
+        }
+
+        rerender(<PartnerEditOrderDialog editor={newer} reference="ORD-1" />);
+
+        // Still open with what was typed, and saved against the order it was typed on:
+        // the server refuses that, the second time as the first.
+        expect(screen.getByDisplayValue('Karim Receiver')).toBeInTheDocument();
+        await act(async () => {
+            await vi.advanceTimersByTimeAsync(1000);
+        });
+        await act(async () => {
+            fireEvent.click(screen.getByText('orders.amend.save'));
+        });
+
+        expect(transformed).toMatchObject({
+            base_revision: 2,
+            customer: { name: 'Karim Receiver' },
+        });
+        expect(transformed).not.toHaveProperty('shipping_address');
+        expect(transformed).not.toHaveProperty('discount');
+        expect(transformed).not.toHaveProperty('lines');
+    });
+
     it("is Banij staff's editor without the staff-only parts", () => {
         render(<PartnerEditOrderDialog editor={editor()} reference="ORD-1" />);
         fireEvent.click(

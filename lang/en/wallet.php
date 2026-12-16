@@ -138,6 +138,8 @@ return [
         'no_wallet' => 'Your wallet is not open yet.',
         'paid' => 'Paid from your wallet.',
         'description' => 'Wholesale order :order',
+        'change_description' => 'Change :number to wholesale order :order',
+        'change_hold_description' => 'Set aside for a change to wholesale order :order',
         'refund_description' => 'Refund for wholesale order :order',
     ],
 
@@ -146,6 +148,10 @@ return [
     ],
 
     'top_up' => [
+        'for_change_title' => 'For your change to order :order',
+        'for_change_body' => 'It still needs :amount. Your order changes once you finish it there.',
+        'for_change_body_owed' => 'Add :amount. It pays what you already owe first, then your change. Your order changes once you finish it there.',
+        'back_to_change' => 'Finish the change',
         'gateway_fee_line' => 'Payment gateway fee (:percent%)',
         'title' => 'Top up your wallet',
         'description' => 'Add money to your wallet. Your account keeps what it is required to hold; the rest is yours to spend.',

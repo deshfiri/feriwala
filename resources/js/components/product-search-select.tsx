@@ -17,6 +17,8 @@ export type ProductOption = {
     image?: string | null;
     /** Units left to sell, as the storefront's inventory answers; null when unknown. */
     stock?: number | null;
+    /** The least it is sold in, on a wholesale order. */
+    minimum?: number;
 };
 
 /**

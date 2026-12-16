@@ -7,7 +7,6 @@ use App\Domain\Access\Enums\PermissionModule;
 use App\Domain\Access\PermissionCatalogue;
 use App\Domain\Billing\Enums\DeliveryArea;
 use App\Domain\Billing\Enums\PaymentStatus;
-use App\Domain\Billing\Queries\RefundableAmount;
 use App\Domain\Cases\Queries\AdminOrderCases;
 use App\Domain\Cases\Queries\CaseLinks;
 use App\Domain\Catalog\Policies\CatalogPolicy;
@@ -20,6 +19,7 @@ use App\Domain\Order\Actions\AdvanceOrderDeliveryStatus;
 use App\Domain\Order\Actions\AdvanceOrderFulfilmentStatus;
 use App\Domain\Order\Actions\AdvanceOrderStep;
 use App\Domain\Order\Actions\AllocateOrderLineSource;
+use App\Domain\Order\Actions\AmendWholesaleOrder;
 use App\Domain\Order\Actions\CancelPaidWholesaleOrder;
 use App\Domain\Order\Actions\CancelUnpaidOrderByStaff;
 use App\Domain\Order\Actions\CorrectCodCollection;
@@ -71,6 +71,8 @@ use App\Domain\Order\Queries\OrderSteps;
 use App\Domain\Order\Queries\StorefrontProductOptions;
 use App\Domain\Order\Queries\StorefrontProfitSummary;
 use App\Domain\Order\Queries\StoreOrderTimeline;
+use App\Domain\Order\Queries\WholesaleChangePanel;
+use App\Domain\Order\Queries\WholesaleOrderPayments;
 use App\Domain\Order\StuckOrderThresholds;
 use App\Domain\Risk\Queries\CustomerSuccessRates;
 use App\Domain\Supplier\Actions\AdvanceSupplierFulfilmentCommitment;
@@ -301,6 +303,7 @@ class OrderController extends Controller
                     'delivery_area' => $record->delivery_area?->label(),
                     'tax' => $record->tax->isPositive() ? $record->tax->jsonSerialize() : null,
                     'cod_fee' => $record->cod_fee->isPositive() ? $record->cod_fee->jsonSerialize() : null,
+                    'extra_charge' => $record->extra_charge?->isPositive() === true ? ['amount' => $record->extra_charge->jsonSerialize(), 'label' => $record->extra_charge_label] : null,
                     'total' => $record->total->jsonSerialize(),
                 ],
                 'lines' => $record->items->map(function (OrderItem $item) use ($mediaStore, $allocation): array {
@@ -445,7 +448,7 @@ class OrderController extends Controller
                 // The Partner's Storefront profit on this order, and whether
                 // staff may confirm its cash on delivery (once, for the order).
                 'storefront_profit' => $record->source === OrderSource::Website ? [
-                    'summary' => app(StorefrontProfitSummary::class)->forOrder($record),
+                    'summary' => app(StorefrontProfitSummary::class)->forOrder($record, forStaff: true),
                     'id' => PartnerStorefrontProfit::query()->where('order_id', $record->id)->value('public_id'),
                     // The cash collected on delivery: read-only, with an Edit that
                     // stays open until the profit is credited (D55).
@@ -525,6 +528,7 @@ class OrderController extends Controller
                     'tax' => $record->tax->isPositive() ? $record->tax->jsonSerialize() : null,
                     'tax_included' => $record->tax_included->jsonSerialize(),
                     'cod_fee' => $record->cod_fee->isPositive() ? $record->cod_fee->jsonSerialize() : null,
+                    'extra_charge' => $record->extra_charge?->isPositive() === true ? ['amount' => $record->extra_charge->jsonSerialize(), 'label' => $record->extra_charge_label] : null,
                     'total' => $record->total->jsonSerialize(),
                 ],
                 'lines' => $record->items->map(fn (OrderItem $item) => [
@@ -669,7 +673,7 @@ class OrderController extends Controller
                         || CancelPaidWholesaleOrder::cancellableByStaff($record)),
                 // Cancelling refunds: the dialog says how much goes back to the wallet.
                 'cancel_refund' => $payment !== null && CancelPaidWholesaleOrder::cancellableByStaff($record)
-                    ? app(RefundableAmount::class)->handle($payment)->jsonSerialize()
+                    ? app(WholesaleOrderPayments::class)->money($record)->held()->jsonSerialize()
                     : null,
                 'override_fulfilment_state' => $canOverrideFulfilmentState,
                 'manage_shipments' => $canManageShipments,
@@ -717,7 +721,7 @@ class OrderController extends Controller
             array_flip(array_values(array_intersect($fields, array_keys($values)))),
         );
 
-        $record->load('revisions.appliedBy:id,name');
+        $record->load(['revisions.appliedBy:id,name', 'revisions.lines', 'revisions.adjustments']);
 
         return [
             'number' => $record->revision_number,
@@ -757,6 +761,10 @@ class OrderController extends Controller
                 'total_difference' => $revision->total_difference->jsonSerialize(),
                 'changes' => $this->revisionChanges($revision, $record->currency_code),
                 'is_current' => $revision->revision_number === $record->revision_number,
+                // Who it was made by, each product it touched, and where its money went (D71).
+                'made_by' => $revision->made_by,
+                'lines' => WholesaleChangePanel::lines($revision),
+                'money' => WholesaleChangePanel::money($revision),
             ])->all(),
         ];
     }
@@ -784,7 +792,11 @@ class OrderController extends Controller
     protected function amendPanel(Order $record): array
     {
         $payment = $record->payment;
-        $editableLines = $record->source === OrderSource::Website && $record->website_id !== null;
+        $wholesale = $record->source === OrderSource::ErpWholesale;
+        // A paid wholesale order's, until it is sent (D71); a storefront order's as before.
+        $editableLines = $wholesale
+            ? app(AmendWholesaleOrder::class)->moneyBlocker($record) === null
+            : $record->source === OrderSource::Website && $record->website_id !== null;
 
         $items = $record->items()->get();
         $images = app(StorefrontProductOptions::class)->lineImages($items);
@@ -799,11 +811,16 @@ class OrderController extends Controller
                 'variant' => $item->variant_label,
                 'quantity' => $item->quantity,
                 'unit_price' => $item->unit_price->toDecimal(),
+                'price' => $item->unit_price->jsonSerialize(),
                 'line_total' => $item->line_total->jsonSerialize(),
                 'image' => $images[(string) $item->public_id] ?? null,
             ])->values()->all(),
             'discount' => $record->discount->toDecimal(),
             'delivery' => $record->delivery->toDecimal(),
+            // One additional charge, on a wholesale order only (D71).
+            // A paid wholesale order's money moves the moment a change is saved (D71).
+            'settles_at_once' => $wholesale,
+            'extra_charge' => $wholesale ? ['amount' => $record->extra_charge?->toDecimal() ?? '0.00', 'label' => $record->extra_charge_label] : null,
             'totals' => [
                 'subtotal' => $record->subtotal->jsonSerialize(),
                 'discount' => $record->discount->jsonSerialize(),
@@ -912,7 +929,7 @@ class OrderController extends Controller
             return null;
         }
 
-        if (in_array($column, ['subtotal', 'discount', 'delivery', 'delivery_tax', 'tax', 'tax_included', 'cod_fee', 'total'], true)) {
+        if (in_array($column, ['subtotal', 'discount', 'delivery', 'delivery_tax', 'tax', 'tax_included', 'cod_fee', 'extra_charge', 'total'], true)) {
             return Money::fromDecimal((string) $value, Currency::from($currency))->format();
         }
 
@@ -1070,7 +1087,7 @@ class OrderController extends Controller
         // A paid wholesale order, on hold or not: cancelled and refunded to the
         // business's wallet at once, the same action the business cancels it with.
         $refunds = CancelPaidWholesaleOrder::cancellableByStaff($record) && $record->payment !== null
-            ? app(RefundableAmount::class)->handle($record->payment)
+            ? app(WholesaleOrderPayments::class)->money($record)->held()
             : null;
 
         try {

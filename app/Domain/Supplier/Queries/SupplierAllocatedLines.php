@@ -41,6 +41,8 @@ class SupplierAllocatedLines
     public function paginate(Supplier $supplier): LengthAwarePaginator
     {
         return $this->query($supplier, withReversals: false)
+            // As the order stands: a line a change replaced is nothing to supply (D71).
+            ->whereNull('superseded_by_revision_id')
             ->orderByDesc('id')
             ->paginate(self::PER_PAGE)
             ->withQueryString()

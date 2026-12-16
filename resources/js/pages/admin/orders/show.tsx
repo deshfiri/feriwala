@@ -128,6 +128,7 @@ export type AdminOrderDetail = {
         delivery_area: string | null;
         tax: Money | null;
         cod_fee: Money | null;
+        extra_charge?: { amount: Money; label: string } | null;
         total: Money;
     };
     lines: {

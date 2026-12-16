@@ -2,6 +2,7 @@ import { Head, Link } from '@inertiajs/react';
 import Notice from '@/components/notice';
 import PageContainer from '@/components/page-container';
 import PageHeader from '@/components/page-header';
+import type { WalletOwed } from '@/components/partner-payables/types';
 import SectionCard from '@/components/section-card';
 import StatusPill from '@/components/status-pill';
 import {
@@ -35,6 +36,8 @@ type Props = {
     /** Storefront profit on its way to the withdrawable balance — not in the wallet yet. */
     pending_storefront_profit?: PendingStorefrontProfit;
     storefront_profits?: Paginator<StorefrontProfitSummary>;
+    /** What is owed for sales below their wholesale price (D72); null when nothing is. */
+    owed?: WalletOwed | null;
 };
 
 /**
@@ -56,6 +59,7 @@ export default function WalletShow({
     restrictions,
     pending_storefront_profit,
     storefront_profits,
+    owed = null,
 }: Props) {
     const { t, locale } = useTranslation();
 
@@ -126,6 +130,25 @@ export default function WalletShow({
                                       date: when(balances.grace_ends_at),
                                   })}
                         </p>
+                    </Notice>
+                )}
+
+                {owed && (
+                    <Notice
+                        tone="warning"
+                        role="status"
+                        title={t('payables.wallet_notice.title', {
+                            amount: owed.payables.formatted,
+                        })}
+                        action={
+                            <Button variant="secondary" size="sm" asChild>
+                                <Link href={owed.url}>
+                                    {t('payables.wallet_notice.view')}
+                                </Link>
+                            </Button>
+                        }
+                    >
+                        {t('payables.wallet_notice.body')}
                     </Notice>
                 )}
 

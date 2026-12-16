@@ -111,6 +111,7 @@ class RefreshWebsiteBestSellers
                 JOIN order_items oi ON oi.order_id = e.id
                 LEFT JOIN returned rt ON rt.order_item_id = oi.id
                 WHERE oi.product_id IS NOT NULL
+                    AND oi.superseded_by_revision_id IS NULL
             ),
             per_product AS (
                 SELECT website_id, product_id,
