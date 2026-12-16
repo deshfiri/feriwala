@@ -4,6 +4,7 @@ import AreaTrend from '@/components/charts/area-trend';
 import RadialBreakdown from '@/components/charts/radial-breakdown';
 import Panel from '@/components/dashboard/panel';
 import Notice from '@/components/notice';
+import type { Shape } from '@/components/skeleton/section-skeleton';
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group';
 import { useTranslation } from '@/hooks/use-translation';
 import type {
@@ -53,12 +54,16 @@ export function DashboardSection({
 /**
  * The headline figures are a line taller in a period that is compared with the
  * one before it, so each way of showing them is a section of its own to their
- * skeleton.
+ * skeleton, with a shape of its own.
  */
 export const withComparison = (
     section: string,
+    { plain, compared }: Record<'plain' | 'compared', unknown>,
     { previous_from }: DashboardFilterState,
-) => (previous_from ? `${section}-compared` : section);
+) =>
+    previous_from
+        ? { name: `${section}-compared`, shape: compared as Shape }
+        : { name: section, shape: plain as Shape };
 
 export function SalesCharts({ charts }: { charts?: DashboardCharts }) {
     const { t } = useTranslation();
