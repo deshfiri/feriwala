@@ -434,6 +434,10 @@ class OrderController extends Controller
         $canRecordCodCollection = Gate::forUser($actor)->allows('recordCodCollection', $record);
         $canOpenProducts = CatalogPolicy::canViewAny($actor);
         $lineImages = app(StorefrontProductOptions::class)->lineImages($record->items);
+        // What cancelling a paid wholesale order gives back; null when it is not that.
+        $refundOnCancel = CancelPaidWholesaleOrder::cancellableByStaff($record)
+            ? app(WholesaleOrderPayments::class)->money($record)->held()
+            : null;
 
         return Inertia::render('admin/orders/show', [
             'order' => [
@@ -673,9 +677,9 @@ class OrderController extends Controller
                         && ! $payment->status->isSettled())
                         || CancelPaidWholesaleOrder::cancellableByStaff($record)),
                 // Cancelling refunds: the dialog says how much goes back to the wallet.
-                'cancel_refund' => $payment !== null && CancelPaidWholesaleOrder::cancellableByStaff($record)
-                    ? app(WholesaleOrderPayments::class)->money($record)->held()->jsonSerialize()
-                    : null,
+                'cancel_refund' => $refundOnCancel?->isPositive() === true ? $refundOnCancel->jsonSerialize() : null,
+                // Paid for, with nothing to give back: cancelling moves no money.
+                'cancel_without_refund' => $refundOnCancel !== null && ! $refundOnCancel->isPositive(),
                 'override_fulfilment_state' => $canOverrideFulfilmentState,
                 'manage_shipments' => $canManageShipments,
                 'record_cod_collection' => $canRecordCodCollection,
@@ -1114,7 +1118,7 @@ class OrderController extends Controller
             throw ValidationException::withMessages(['reason' => __('orders.refused.busy')]);
         }
 
-        Inertia::flash('toast', ['type' => 'success', 'message' => $refunds !== null
+        Inertia::flash('toast', ['type' => 'success', 'message' => $refunds?->isPositive() === true
             ? __('orders.admin.cancelled_refunded', ['reference' => $record->reference, 'amount' => $refunds->format()])
             : __('orders.admin.cancelled', ['reference' => $record->reference])]);
 

@@ -138,8 +138,9 @@ enum OrderStatus: string implements TransitionableState
             ],
             self::Refunded => [],
 
-            // Cancelled and refunded while none of its units are used.
-            self::Stored => [self::RefundPending],
+            // Cancelled while none of its units are used: refunded, or simply ended
+            // when nobody had paid for it (an order from before D34).
+            self::Stored => [self::RefundPending, self::Cancelled],
         };
     }
 

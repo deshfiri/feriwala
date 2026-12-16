@@ -17,6 +17,7 @@ use App\Domain\Order\Models\Order;
 use App\Domain\Order\Queries\WholesaleOrderPayments;
 use App\Models\User;
 use App\Support\Concurrency\Exceptions\LockTimeout;
+use App\Support\Money\Money;
 use Illuminate\Database\Eloquent\Builder;
 
 /**
@@ -66,8 +67,8 @@ class CancelHeldOrder
     public function check(Order $order): HeldOrderCheck
     {
         $payment = $order->payment;
-        $settled = $payment?->status->isSettled() === true;
         $storefront = $order->source === OrderSource::Website;
+        $settled = $payment?->status->isSettled() === true || (! $storefront && $payment?->status === PaymentStatus::Refunded);
 
         $blocker = match (true) {
             $storefront => CancelStoreOrder::heldOverPartnerPayment($order) ? __('store_orders.refused.held_partner_payment') : null,
@@ -83,12 +84,20 @@ class CancelHeldOrder
             refund: match (true) {
                 ! $settled || $payment->isPartnerOwned() => null,
                 // Everything it holds, across its first payment and every later change's (D71).
-                $order->source === OrderSource::ErpWholesale => $this->wholesalePayments->money($order)->held(),
+                // Null where nobody paid: an order from before D34 could come to nothing.
+                $order->source === OrderSource::ErpWholesale => $this->wholesaleRefund($order),
                 default => $this->refundable->handle($payment),
             },
             refundByStaff: $storefront,
             units: $this->stock->unitsHeld($order),
         );
+    }
+
+    protected function wholesaleRefund(Order $order): ?Money
+    {
+        $money = $this->wholesalePayments->money($order);
+
+        return $money->paid->isZero() ? null : $money->held();
     }
 
     /**
@@ -109,7 +118,7 @@ class CancelHeldOrder
 
         if ($order->source === OrderSource::Website) {
             [, $cancelled] = $this->store->handle($order, $actor, $reason);
-        } elseif ($order->payment?->status->isSettled() === true) {
+        } elseif ($order->payment?->status->isSettled() === true || $order->payment?->status === PaymentStatus::Refunded) {
             [, $cancelled] = $this->paid->handleByStaff($order, $actor, $reason);
         } else {
             $before = $order->status;
