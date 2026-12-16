@@ -29,6 +29,7 @@ use App\Domain\Order\Models\CourierReturnItem;
 use App\Domain\Order\Models\Order;
 use App\Domain\Order\Models\OrderDeliveryOutcome;
 use App\Domain\Order\Models\OrderItem;
+use App\Domain\Order\Queries\OrderLineReservation;
 use App\Domain\Supplier\SupplierStockLedger;
 use App\Models\User;
 use App\Support\Money\Money;
@@ -287,7 +288,7 @@ class ReceiveCourierReturn
         }
 
         $orderItem = $item->orderItem;
-        $reservation = $orderItem->stockReservation;
+        $reservation = OrderLineReservation::current($orderItem);
         $reason = 'Back from the courier on '.$return->reference.': '.($to === StockBucket::Damaged ? 'damaged' : 'back in stock').'.';
         $key = 'courier-return-item:'.$item->public_id.':'.$to->value;
 

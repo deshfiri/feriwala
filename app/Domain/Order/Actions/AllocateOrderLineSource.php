@@ -7,6 +7,7 @@ use App\Domain\Audit\Actions\RecordAuditLog;
 use App\Domain\Audit\Data\AuditEntry;
 use App\Domain\Inventory\Enums\ReservationKind;
 use App\Domain\Inventory\Enums\StockReservationStatus;
+use App\Domain\Inventory\Exceptions\InventoryRefused;
 use App\Domain\Inventory\Models\StockItem;
 use App\Domain\Inventory\Models\StockReservation;
 use App\Domain\Inventory\Models\Warehouse;
@@ -17,8 +18,10 @@ use App\Domain\Order\Enums\AllocationStatus;
 use App\Domain\Order\Enums\OrderDeliveryStatus;
 use App\Domain\Order\Enums\OrderFulfillmentStatus;
 use App\Domain\Order\Enums\OrderSource;
+use App\Domain\Order\Enums\OrderStatus;
 use App\Domain\Order\Exceptions\AllocationRefused;
 use App\Domain\Order\Models\Order;
+use App\Domain\Order\Models\OrderHoldReservation;
 use App\Domain\Order\Models\OrderItem;
 use App\Domain\Order\Models\OrderItemAllocation;
 use App\Domain\Order\Policies\OrderPolicy;
@@ -79,6 +82,17 @@ use Illuminate\Support\Str;
  * unique index allows one `active` allocation per line, and one live payable
  * per line.
  *
+ * ### The line's own hold
+ *
+ * A wholesale line usually has Banij's stock set aside for it already, in the
+ * warehouse checkout found first. Picking a Banij warehouse for the whole line
+ * moves that hold there: the first is given back and the units are set aside in
+ * the picked warehouse, for as long, and committed if the first was. So the line
+ * never holds its units twice, and what is sold is counted where it leaves from
+ * (found 2026-12-17: the pick took a second hold, in any warehouse, and payment
+ * still sold the units of the first). A source for part of a line, or a Vendor's,
+ * leaves the line's own hold as it is.
+ *
  * Idempotent. Re-confirming the source a line already holds returns the
  * existing allocation and touches nothing, so a double-clicked confirmation or
  * a retried request cannot reserve twice or owe twice.
@@ -95,6 +109,7 @@ class AllocateOrderLineSource
         protected RecordAuditLog $audit,
         protected DatabaseManager $database,
         protected DistributedLock $lock,
+        protected GiveBackOrderStock $stock,
     ) {}
 
     /**
@@ -171,6 +186,11 @@ class AllocateOrderLineSource
                 throw AllocationRefused::because('This order line already has its stock set aside, so no other source can be allocated to it.');
             }
 
+            // Its units are the Partner's own by now, and move as such.
+            if ($order->status === OrderStatus::Stored && $sourceType === AllocationSourceType::Warehouse && $this->isBanijHold($held)) {
+                throw AllocationRefused::because('This purchase is already kept at Banij Warehouse as the Partner\'s own stock. To move its units, use Partner stock.');
+            }
+
             $activeAllocations = OrderItemAllocation::query()
                 ->where('order_item_id', $locked->id)
                 ->where('status', AllocationStatus::Active)
@@ -236,10 +256,16 @@ class AllocateOrderLineSource
             }
 
             if ($replacing !== null) {
-                $this->standDown($replacing, $actor, $reason);
+                $this->standDown($replacing, $held, $actor, $reason);
             }
 
-            return $this->commitTo($locked, $candidate, $replacing, $actor, $reason, $overrideUsed, $requestedQuantity);
+            $moving = $order->source === OrderSource::ErpWholesale
+                && $sourceType === AllocationSourceType::Warehouse
+                && $requestedQuantity === (int) $locked->quantity
+                && $this->isBanijHold($held)
+                && $this->canReallocate($order) ? $held : null;
+
+            return $this->commitTo($locked, $candidate, $replacing, $actor, $reason, $overrideUsed, $requestedQuantity, $moving);
         });
     }
 
@@ -249,12 +275,15 @@ class AllocateOrderLineSource
      * Reservation released and payable cancelled together — a released
      * reservation with a live payable would owe a Supplier for stock nobody is
      * holding, and the reverse would hold stock nobody is paying for.
+     *
+     * The line's own hold is not this source's to give up: it moves with the next
+     * pick, or stays with the line.
      */
-    protected function standDown(OrderItemAllocation $current, User $actor, string $reason): void
+    protected function standDown(OrderItemAllocation $current, ?StockReservation $held, User $actor, string $reason): void
     {
         $reservation = $current->reservation;
 
-        if ($reservation !== null && $reservation->status === StockReservationStatus::Active) {
+        if ($reservation !== null && $reservation->id !== $held?->id && $reservation->status === StockReservationStatus::Active) {
             $this->reservations->release($reservation, 'Reallocated: '.$reason, $actor->id);
         }
 
@@ -294,6 +323,7 @@ class AllocateOrderLineSource
         string $reason,
         bool $overrideUsed,
         int $quantity,
+        ?StockReservation $moving,
     ): OrderItemAllocation {
         $currency = Currency::from($line->currency_code);
         $key = 'order-line-allocation:'.$line->public_id.':'.Str::lower((string) Str::ulid());
@@ -331,7 +361,11 @@ class AllocateOrderLineSource
         // (corrections 5/6). Their capacity is enforced separately, below,
         // once the allocation itself exists.
         $isNonReadyStockOffer = $offer !== null && $offer->supply_mode !== SupplyMode::ReadyStock;
-        $reservation = $isNonReadyStockOffer ? null : $this->reserve($line, $candidate, $offer, $linkedStockItem, $quantity, $key);
+        $reservation = match (true) {
+            $isNonReadyStockOffer => null,
+            $moving !== null && $warehouse !== null => $this->moveHold($line, $moving, $warehouse, $linkedStockItem, $actor, $reason),
+            default => $this->reserve($line, $offer, $warehouse, $linkedStockItem, $quantity, ReservationKind::OnlinePayment, $key),
+        };
 
         try {
             $allocation = OrderItemAllocation::create([
@@ -428,19 +462,67 @@ class AllocateOrderLineSource
         return $allocation;
     }
 
+    /** Whether a hold still has Banij's own units set aside, or committed, for its line. */
+    protected function isBanijHold(?StockReservation $held): bool
+    {
+        return $held !== null
+            && $held->stock_item_id !== null
+            && ($held->status === StockReservationStatus::Active
+                || ($held->status === StockReservationStatus::Committed && ! GiveBackOrderStock::wasReturned($held)));
+    }
+
+    /**
+     * Set the line's units aside in the warehouse staff picked instead of where
+     * they are held now. Given back first, so units it needs are never its own in
+     * the way; all in the caller's transaction, so a line is never left with none.
+     *
+     * @throws AllocationRefused
+     */
+    protected function moveHold(OrderItem $line, StockReservation $held, Warehouse $warehouse, ?StockItem $linkedStockItem, User $actor, string $reason): StockReservation
+    {
+        $order = $line->order;
+        $there = $linkedStockItem === null
+            ? $held->item?->warehouse_id === $warehouse->id && $held->item->product_id === $line->product_id && $held->item->product_variant_id === $line->product_variant_id
+            : $held->stock_item_id === $linkedStockItem->id;
+
+        // Picked where its units are already: nothing moves.
+        if ($there) {
+            return $held;
+        }
+
+        $wasCommitted = $held->status === StockReservationStatus::Committed;
+        $this->stock->giveBack($held, $order, $order->reference.': taken from '.$warehouse->name.' instead. '.$reason);
+
+        $sequence = OrderHoldReservation::query()->where('order_item_id', $line->id)->count() + 1;
+        $reservation = $this->reserve($line, null, $warehouse, $linkedStockItem, (int) $line->quantity, $held->kind, $order->reference.'-L'.$line->line_number.'-S'.$sequence);
+
+        OrderHoldReservation::query()->create([
+            'order_receivable_collection_id' => null,
+            'order_item_id' => $line->id,
+            'stock_reservation_id' => $reservation->id,
+            'purpose' => OrderHoldReservation::SOURCE_PICKED,
+            'sequence' => $sequence,
+        ]);
+
+        // As long as the first would have held, however long the customer still has to pay.
+        $this->reservations->extend($reservation, $held->expires_at);
+
+        return $wasCommitted ? $this->reservations->commit($reservation) : $reservation;
+    }
+
     /**
      * @throws AllocationRefused
      */
     protected function reserve(
         OrderItem $line,
-        AllocationCandidate $candidate,
         ?SupplierOffer $offer,
+        ?Warehouse $warehouse,
         ?StockItem $linkedStockItem,
         int $quantity,
+        ReservationKind $kind,
         string $reference,
     ): StockReservation {
         $account = $line->order->businessAccount;
-        $kind = ReservationKind::OnlinePayment;
 
         if ($offer !== null) {
             return $this->reservations->reserveFromSupplier($offer, $quantity, $kind, $reference, $account);
@@ -448,9 +530,8 @@ class AllocateOrderLineSource
 
         // A confirmed cross-catalogue link reserves against the *linked*
         // product/variation, never the order line's own — that is the whole
-        // point of the link. Best-effort against any active warehouse
-        // holding it, the same "any warehouse in priority order" mechanism
-        // the exact-match path below already relies on.
+        // point of the link. Either way in the warehouse staff picked, and no
+        // other: a pick that another warehouse filled was not the pick.
         $product = $linkedStockItem !== null ? $linkedStockItem->product : $line->product;
         $variant = $linkedStockItem !== null
             ? ($linkedStockItem->product_variant_id === null ? null : $linkedStockItem->variant)
@@ -461,7 +542,11 @@ class AllocateOrderLineSource
             throw AllocationRefused::because('This line\'s product is no longer in the catalogue, so no stock can be set aside for it.');
         }
 
-        return $this->reservations->reserve($product, $variant, $quantity, $kind, $reference, $account);
+        try {
+            return $this->reservations->reserve($product, $variant, $quantity, $kind, $reference, $account, $warehouse?->id);
+        } catch (InventoryRefused $refused) {
+            throw AllocationRefused::because($refused->getMessage());
+        }
     }
 
     /**
