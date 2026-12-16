@@ -4,6 +4,7 @@ namespace App\Domain\Order\Actions;
 
 use App\Domain\Audit\Actions\RecordAuditLog;
 use App\Domain\Audit\Data\AuditEntry;
+use App\Domain\Billing\Enums\PaymentStatus;
 use App\Domain\Billing\Enums\RefundStatus;
 use App\Domain\Billing\Models\Payment;
 use App\Domain\Billing\Models\RefundRequest;
@@ -60,6 +61,11 @@ use Illuminate\Database\DatabaseManager;
  *
  * Banij's staff cancel through here too ({@see handleByStaff()}), with the same
  * money and stock rules, for the orders the business is sent to them with.
+ *
+ * Staff may also close one with nothing left to give back (found 2026-12-16): an
+ * order from before D34 whose payment came to nothing, or one whose money has all
+ * gone back already. No money moves then, and one nobody paid for ends Cancelled,
+ * never Refunded.
  *
  * Idempotent: an order already cancelled or refunded is answered as it is, and
  * every credit and stock movement carries a key, so a repeat moves nothing.
@@ -126,7 +132,14 @@ class CancelPaidWholesaleOrder
         return $order->source === OrderSource::ErpWholesale
             && $order->canTransitionTo(OrderStatus::RefundPending)
             && ! OrderStage::everLeft($order)
-            && $order->payment?->status->isSettled() === true;
+            && $order->payment !== null
+            && self::wasPaid($order->payment);
+    }
+
+    /** Its payment was completed, whatever has gone back of it since. */
+    protected static function wasPaid(Payment $payment): bool
+    {
+        return $payment->status->isSettled() || $payment->status === PaymentStatus::Refunded;
     }
 
     /**
@@ -138,7 +151,7 @@ class CancelPaidWholesaleOrder
     {
         try {
             $this->assertStepAllows($order, byStaff: true);
-            $this->settledPayment($order->payment);
+            $this->settledPayment($order->payment, byStaff: true);
             $this->amountToRefund($order, byStaff: true);
             $this->assertStockIsHere($order, byStaff: true);
         } catch (OrderRefused $refused) {
@@ -217,7 +230,7 @@ class CancelPaidWholesaleOrder
 
             /** @var Payment|null $found */
             $found = $locked->payment()->lockForUpdate()->first();
-            $payment = $this->settledPayment($found);
+            $payment = $this->settledPayment($found, $byStaff);
             $amount = $this->amountToRefund($locked, $byStaff);
 
             if (! $byStaff && Wallet::query()->where('business_account_id', $locked->business_account_id)->doesntExist()) {
@@ -250,17 +263,25 @@ class CancelPaidWholesaleOrder
                 'cancelled_at' => $now,
                 'cancellation_reason' => $reason,
             ]);
-            $locked->moveTo(
-                OrderStatus::RefundPending,
-                new StatusChange(actorId: $actor?->id, reason: $reason, publicNote: $byStaff ? 'orders.wholesale_cancel.note_cancelled_by_staff' : 'orders.wholesale_cancel.note_cancelled'),
-                $source,
-            );
+            $neverPaid = $this->payments->money($locked)->paid->isZero();
+            $cancelled = new StatusChange(actorId: $actor?->id, reason: $reason, publicNote: $byStaff ? 'orders.wholesale_cancel.note_cancelled_by_staff' : 'orders.wholesale_cancel.note_cancelled');
+
+            // Nobody paid for it, so it is cancelled and nothing more. From Paid that
+            // goes by way of On hold, the one step an order may be ended from.
+            if ($neverPaid && ! $locked->canTransitionTo(OrderStatus::Cancelled) && $locked->canTransitionTo(OrderStatus::OnHold)) {
+                $locked->forceFill(['held_at' => $now, 'hold_reason' => $reason]);
+                $locked->moveTo(OrderStatus::OnHold, new StatusChange(actorId: $actor?->id, reason: $reason), $source);
+                $locked->forceFill(['held_at' => null, 'hold_reason' => null]);
+            }
+
+            $ended = $neverPaid && $locked->canTransitionTo(OrderStatus::Cancelled);
+            $locked->moveTo($ended ? OrderStatus::Cancelled : OrderStatus::RefundPending, $cancelled, $source);
 
             foreach ($waiting as $change) {
                 $this->changes->releaseClaim($change);
             }
 
-            $refunds = $this->refund->handle(
+            $refunds = $amount->isZero() ? [] : $this->refund->handle(
                 $locked,
                 $amount,
                 $reason,
@@ -271,11 +292,13 @@ class CancelPaidWholesaleOrder
                 $actor,
             );
 
-            $locked->refresh()->moveTo(
-                OrderStatus::Refunded,
-                new StatusChange(actorId: $actor?->id, reason: $reason, publicNote: 'orders.wholesale_cancel.note_refunded'),
-                $source,
-            );
+            if (! $ended) {
+                $locked->refresh()->moveTo(
+                    OrderStatus::Refunded,
+                    new StatusChange(actorId: $actor?->id, reason: $reason, publicNote: $amount->isZero() ? null : 'orders.wholesale_cancel.note_refunded'),
+                    $source,
+                );
+            }
 
             $this->audit->handle(new AuditEntry(
                 action: $byStaff ? 'order.wholesale_cancelled_by_staff' : 'order.wholesale_cancelled_by_account',
@@ -322,10 +345,10 @@ class CancelPaidWholesaleOrder
     /**
      * @throws OrderRefused
      */
-    protected function settledPayment(?Payment $payment): Payment
+    protected function settledPayment(?Payment $payment, bool $byStaff): Payment
     {
         if ($payment === null || $payment->isPartnerOwned()
-            || ! $payment->status->isSettled()) {
+            || ! ($byStaff ? self::wasPaid($payment) : $payment->status->isSettled())) {
             throw new OrderRefused(__('orders.wholesale_cancel.not_paid'), 'order');
         }
 
@@ -336,7 +359,9 @@ class CancelPaidWholesaleOrder
      * What goes back: everything the order still holds, across its first payment
      * and every later change's (D71). For the business that must be the whole of
      * what it comes to; staff may cancel one some of whose money already went
-     * back. Never while a refund of it waits for a decision.
+     * back, or all of it, or whose payment came to nothing: nothing goes back then.
+     * Never while a refund of it is not finished: decided, sent, or turned down by
+     * the gateway and still payable (D75).
      *
      * @throws OrderRefused
      */
@@ -345,11 +370,15 @@ class CancelPaidWholesaleOrder
         $money = $this->payments->money($order);
         $waiting = RefundRequest::query()
             ->whereIn('payment_id', $this->payments->settled($order)->pluck('id'))
-            ->whereIn('status', [RefundStatus::Requested->value, RefundStatus::Approved->value])
+            ->whereIn('status', [RefundStatus::Requested->value, RefundStatus::Approved->value, RefundStatus::Failed->value])
             ->exists();
 
-        if ($waiting || ! $money->held()->isPositive()) {
+        if ($waiting || (! $byStaff && ! $money->held()->isPositive())) {
             throw new OrderRefused(__($byStaff ? 'orders.wholesale_cancel.refund_open' : 'orders.wholesale_cancel.needs_support'), 'order');
+        }
+
+        if (! $money->held()->isPositive()) {
+            return Money::zero($order->total->currency);
         }
 
         if (! $byStaff && ! $money->held()->equals($order->total)) {
