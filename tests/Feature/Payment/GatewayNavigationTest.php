@@ -145,10 +145,8 @@ describe('one way out, for every payment purpose', function () {
             // which is never an Inertia request.
             // So does the payment hub's /pay/{token} link (D41): a plain browser
             // GET from the storefront, never an Inertia request.
-            // And a learning video's signed link, which its player asks for: no payment.
             if (str_contains($contents, 'redirect()->away(') && ! str_contains($file->getFilename(), 'GatewayReturnController')
-                && ! str_contains($file->getFilename(), 'PaymentLinkController')
-                && ! str_contains($file->getFilename(), 'LearningCenterController')) {
+                && ! str_contains($file->getFilename(), 'PaymentLinkController')) {
                 $offenders[] = $file->getFilename();
             }
         }
