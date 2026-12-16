@@ -16,6 +16,7 @@ type Listener = (event: {
 
 const listeners: Record<string, Listener[]> = {};
 const visit = vi.fn();
+const reload = vi.fn();
 
 vi.mock('@inertiajs/react', () => ({
     router: {
@@ -27,7 +28,7 @@ vi.mock('@inertiajs/react', () => ({
             };
         },
         visit: (href: string) => visit(href),
-        reload: vi.fn(),
+        reload: () => reload(),
     },
 }));
 
@@ -53,6 +54,7 @@ const labels = {
 
 beforeEach(() => {
     visit.mockReset();
+    reload.mockReset();
 });
 
 afterEach(() => cleanup());
@@ -142,12 +144,78 @@ describe('the error pop-up', () => {
     it('tells the person when the connection dropped', () => {
         render(<ErrorDialogHost />);
 
-        const prevented = fire('networkError', {});
+        const prevented = fire('networkError', {
+            error: new Error('Network error'),
+        });
 
         expect(prevented).toHaveBeenCalled();
         expect(screen.getByText('No connection')).toBeInTheDocument();
         expect(
             screen.getByRole('button', { name: 'Try again' }),
         ).toBeInTheDocument();
+    });
+
+    const asking = (href: string) => ({
+        visit: {
+            id: href,
+            url: new URL(href),
+            method: 'get',
+            async: false,
+            prefetch: false,
+        },
+    });
+
+    it('tries again with the page that was asked for, not the one behind it', () => {
+        render(<ErrorDialogHost />);
+
+        fire('before', asking('http://localhost/support'));
+        fire('networkError', { error: new Error('Network error') });
+        fireEvent.click(screen.getByRole('button', { name: 'Try again' }));
+
+        expect(visit).toHaveBeenCalledWith('http://localhost/support');
+        expect(reload).not.toHaveBeenCalled();
+    });
+
+    it('does so after a fault on our side too', () => {
+        render(<ErrorDialogHost />);
+
+        fire('before', asking('http://localhost/support'));
+        fire('httpException', {
+            response: {
+                status: 500,
+                data: {
+                    banijError: {
+                        kind: 'server',
+                        status: 500,
+                        tone: 'server',
+                        title: 'Something went wrong',
+                        reason: 'We hit an unexpected problem on our side.',
+                        solution: 'Please try again.',
+                        action: {
+                            key: 'retry',
+                            label: 'Try again',
+                            href: null,
+                        },
+                        support: null,
+                        retry: true,
+                        reference: null,
+                        labels,
+                    },
+                },
+            },
+        });
+        fireEvent.click(screen.getByRole('button', { name: 'Try again' }));
+
+        expect(visit).toHaveBeenCalledWith('http://localhost/support');
+    });
+
+    it('refreshes this page when it was this page that failed', () => {
+        render(<ErrorDialogHost />);
+
+        fire('networkError', { error: new Error('Network error') });
+        fireEvent.click(screen.getByRole('button', { name: 'Try again' }));
+
+        expect(reload).toHaveBeenCalledOnce();
+        expect(visit).not.toHaveBeenCalled();
     });
 });

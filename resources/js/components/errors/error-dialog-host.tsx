@@ -9,6 +9,7 @@ import {
     DialogHeader,
     DialogTitle,
 } from '@/components/ui/dialog';
+import { openAgain, watchPageLoads, type FailedLoad } from '@/lib/page-loads';
 import { cn } from '@/lib/utils';
 import type { BanijError } from '@/types/errors';
 
@@ -150,13 +151,23 @@ function parse(data: unknown): BanijError | null {
  * Mounted once beside the toaster (app.tsx). The explanation comes from the
  * server (App\Support\Errors\ErrorPresenter); only a dropped connection, or
  * an answer that did not come from Banij, is worded here.
+ *
+ * "Try again" opens the page that was asked for ({@see watchPageLoads}), not the
+ * one still showing behind the pop-up.
  */
 export default function ErrorDialogHost() {
     const [error, setError] = useState<BanijError | null>(null);
     const [copied, setCopied] = useState(false);
+    const [failed, setFailed] = useState<FailedLoad | null>(null);
 
     useEffect(() => {
         rememberInitialPage();
+
+        const loads = watchPageLoads((failure) => {
+            setCopied(false);
+            setFailed(failure);
+            setError(localError('network', 0));
+        });
 
         const offNavigate = router.on('navigate', (event) =>
             remember(event.detail.page.props as Record<string, unknown>),
@@ -176,19 +187,14 @@ export default function ErrorDialogHost() {
 
             event.preventDefault();
             setCopied(false);
+            setFailed({ page: loads.asked(), fileMissing: false });
             setError(explained ?? localError('server', response.status));
-        });
-
-        const offNetwork = router.on('networkError', (event) => {
-            event.preventDefault();
-            setCopied(false);
-            setError(localError('network', 0));
         });
 
         return () => {
             offNavigate();
             offHttp();
-            offNetwork();
+            loads.stop();
         };
     }, []);
 
@@ -213,7 +219,7 @@ export default function ErrorDialogHost() {
         if (action.key === 'reload') {
             window.location.reload();
         } else {
-            router.reload();
+            openAgain(failed ?? { page: null, fileMissing: false });
         }
     };
 
