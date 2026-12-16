@@ -34,12 +34,18 @@ class PurchaseUnitsInUse
     {
         $lines = array_filter($this->purchases->lines($order), fn (array $line) => ! $line['reversed']);
         $references = $this->orders($lines);
+        $bought = array_sum(array_column($lines, 'credited'));
+        $unused = array_sum(array_column($lines, 'unused'));
+        $short = array_filter($lines, fn (array $line) => $line['unused'] < $line['credited']);
+
+        // Bought before lots existed, and no order is known to have taken them:
+        // say what can be shown, rather than that customers have them.
+        $unproven = $references->isEmpty() && array_filter($short, fn (array $line) => $line['before_lots']) !== [];
 
         return implode(' ', array_filter([
-            (string) __('orders.wholesale_cancel.stock_in_use_staff', [
-                'used' => array_sum(array_map(fn (array $line) => $line['credited'] - $line['unused'], $lines)),
-                'bought' => array_sum(array_column($lines, 'credited')),
-            ]),
+            $unproven
+                ? (string) __('orders.wholesale_cancel.stock_in_use_unproven', ['unused' => $unused, 'bought' => $bought])
+                : (string) __('orders.wholesale_cancel.stock_in_use_staff', ['used' => $bought - $unused, 'bought' => $bought]),
             $references->isEmpty() ? null : (string) trans_choice('orders.wholesale_cancel.stock_in_use_by', $references->count() > self::NAMED ? 2 : 1, [
                 'orders' => $references->take(self::NAMED)->implode(', '),
                 'more' => $references->count() - self::NAMED,
@@ -52,7 +58,7 @@ class PurchaseUnitsInUse
      * The orders whose units came out of these purchases' own lots; for units from
      * before lots were kept, the ones holding units of the same stock.
      *
-     * @param  array<array-key, array{item: OrderItem, row: int, credited: int, unused: int, reversed: bool}>  $lines
+     * @param  array<array-key, array{item: OrderItem, row: int, credited: int, unused: int, before_lots: bool, reversed: bool}>  $lines
      * @return Collection<int, string>
      */
     protected function orders(array $lines): Collection

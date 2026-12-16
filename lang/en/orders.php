@@ -1457,6 +1457,7 @@ return [
         'not_paid' => 'Only a paid order is refunded when cancelled.',
         'needs_support' => 'This order needs Banij support to cancel it. Contact support and they will refund it.',
         'stock_in_use_staff' => 'This order cannot be cancelled: the business\'s own customers already have :used of its :bought units, held or sold. Cancelling would refund goods that are gone.',
+        'stock_in_use_unproven' => 'This order cannot be cancelled: only :unused of its :bought units can be shown to be still unused. It is from before Banij recorded which units each sale took, so check the business\'s units in Partner stock.',
         'stock_in_use_by' => 'They are in :orders.|They are in :orders and :more more.',
         'stock_in_use_keep' => 'To finish this order, use Keep as Warehoused instead.',
         'already_left' => 'This order has already left the warehouse, so it cannot be cancelled. Use the return process once the parcel is back.',

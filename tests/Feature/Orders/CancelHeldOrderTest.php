@@ -12,6 +12,7 @@ use App\Domain\Courier\Actions\RecordManualCourierStatusUpdate;
 use App\Domain\Inventory\Actions\ReversePartnerPurchase;
 use App\Domain\Inventory\Data\MovementContext;
 use App\Domain\Inventory\Enums\ReservationKind;
+use App\Domain\Inventory\Models\PartnerStockCostLot;
 use App\Domain\Inventory\Models\PartnerStockItem;
 use App\Domain\Inventory\PartnerStock;
 use App\Domain\Inventory\StockReservations;
@@ -66,6 +67,7 @@ use Inertia\Testing\AssertableInertia as Assert;
 
 require_once __DIR__.'/WholesaleOpsFixtures.php';
 require_once __DIR__.'/../Courier/ShipmentLabelFixtures.php';
+require_once __DIR__.'/../Inventory/PartnerStockLotFixtures.php';
 
 const CANCEL_HELD_REASON = 'The business asked us to cancel it.';
 
@@ -313,6 +315,36 @@ describe('a paid wholesale order on hold', function () {
         expect(Artisan::output())->not->toContain($order->reference);
         $this->artisan('orders:held', ['--apply' => true, '--order' => [$order->reference], '--reason' => CANCEL_HELD_REASON])->assertFailed();
         expect(cancelHeldShelf()['available'])->toBe(50);
+    });
+
+    it('is closed when it is from before the Partner\'s stock kept lots and its units are still on the shelf', function () {
+        websiteTestWallet($this->account, '0.00');
+        $order = cancelHeldLegacy(free: true);
+        cancelHeldPacked($order);
+        app(RecordManualCourierStatusUpdate::class)->handle($order->shipments()->sole(), OrderCourierStatus::Cancelled, $this->staff, 'Cancelled with the courier.');
+        partnerStockFromBeforeLots();
+
+        // As ORD-261026-7E25NJVW stood on 2026-12-17: its unit was free, and the report said a customer had it.
+        Artisan::call('orders:held');
+        expect(Artisan::output())->toContain($order->reference)->toContain('nothing paid')->toContain('can be cancelled');
+
+        $this->artisan('orders:held', ['--apply' => true, '--order' => [$order->reference], '--reason' => CANCEL_HELD_REASON])->assertSuccessful();
+
+        expect($order->refresh()->status)->toBe(OrderStatus::Cancelled)
+            ->and(cancelHeldShelf())->toBe(['available' => 50, 'reserved' => 0, 'processing' => 0, 'sold' => 0])
+            ->and(PartnerStockItem::query()->sole()->available)->toBe(0)
+            ->and((int) PartnerStockCostLot::query()->sum('remaining_quantity'))->toBe(0)
+            ->and(cancelHeldWallet()->total->toDecimal())->toBe('0.00')
+            ->and(RefundRequest::query()->count())->toBe(0);
+    });
+
+    it('says what can be shown, not that customers have them, when units from before lots are gone', function () {
+        $order = cancelHeldPut(cancelHeldLegacy());
+        app(StockReservations::class)->reserveFromPartner($this->account, $this->stock->product, null, 1, ReservationKind::CashOnDelivery, 'HELD-BEFORE-LOTS');
+        partnerStockFromBeforeLots();
+
+        cancelHeldByStaff($order)->assertSessionHasErrors(['reason' => __('orders.wholesale_cancel.stock_in_use_unproven', ['unused' => 1, 'bought' => 2]).' '.__('orders.wholesale_cancel.stock_in_use_keep')]);
+        expect($order->refresh()->stage)->toBe(OrderStage::OnHold);
     });
 
     it('ends Cancelled, not Refunded, when it was kept at the warehouse and nobody had paid for it', function () {

@@ -4,11 +4,13 @@ use App\Domain\Account\Models\BusinessAccount;
 use App\Domain\Catalog\Models\Product;
 use App\Domain\Inventory\Actions\OpenPartnerStockCostLots;
 use App\Domain\Inventory\Actions\ReceivePartnerPurchase;
+use App\Domain\Inventory\Actions\ReversePartnerPurchase;
 use App\Domain\Inventory\Data\MovementContext;
 use App\Domain\Inventory\Enums\PartnerStockMovementType;
 use App\Domain\Inventory\Enums\ReservationKind;
 use App\Domain\Inventory\Enums\StockBucket;
 use App\Domain\Inventory\Enums\StockReservationStatus;
+use App\Domain\Inventory\Exceptions\InventoryRefused;
 use App\Domain\Inventory\Models\PartnerStockCostLot;
 use App\Domain\Inventory\Models\PartnerStockItem;
 use App\Domain\Inventory\Models\PartnerStockLotMovement;
@@ -23,6 +25,8 @@ use App\Support\Money\Money;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
+
+require_once __DIR__.'/PartnerStockLotFixtures.php';
 
 /*
  * What each unit of a Partner's own stock cost them, first in, first out.
@@ -195,4 +199,84 @@ it('opens lots for stock bought before lots existed: one known cost only when ev
         ->and($mixedOpening->remaining_quantity)->toBe(2)
         ->and($mixedOpening->cost_is_known)->toBeFalse()
         ->and(PartnerStockCostLot::query()->where('provenance', 'purchase')->where('remaining_quantity', 0)->count())->toBe(4);
+});
+
+/** How many of a purchase's units are known to be still unused. */
+function costLotsUnused(Order $order): int
+{
+    return app(ReversePartnerPurchase::class)->lines($order)[0]['unused'];
+}
+
+/** @return array<string, int> units left, by what wrote the lot */
+function costLotsLeft(): array
+{
+    return PartnerStockCostLot::query()->where('remaining_quantity', '>', 0)->orderBy('id')->pluck('remaining_quantity', 'provenance')->all();
+}
+
+describe('a purchase from before lots existed', function () {
+    it('is unused while its units are still on the shelf, and is taken back from those units', function () {
+        $old = costLotsPurchase($this->account, $this->product, 2, '1000.00');
+        partnerStockFromBeforeLots();
+        $new = costLotsPurchase($this->account, $this->product, 3, '1200.00');
+
+        expect(costLotsUnused($old))->toBe(2)
+            ->and(costLotsUnused($new))->toBe(3)
+            ->and(app(ReversePartnerPurchase::class)->handle($old, null, 'Cancelled.'))->toBe(2)
+            // The later purchase keeps its own units, at what they cost.
+            ->and(costLotsLeft())->toBe(['purchase' => 3])
+            ->and(costLotsItem($this->account, $this->product)->available)->toBe(3)
+            ->and(costLotsUnused($new))->toBe(3)
+            // Once: a repeat moves nothing.
+            ->and(app(ReversePartnerPurchase::class)->handle($old, null, 'Cancelled.'))->toBe(0);
+    });
+
+    it('is never said to be unused for the units a later purchase gave', function () {
+        $old = costLotsPurchase($this->account, $this->product, 1, '1000.00');
+        costLotsHold($this->account, $this->product, 1);
+        partnerStockFromBeforeLots();
+        costLotsPurchase($this->account, $this->product, 1, '1200.00');
+
+        expect(costLotsItem($this->account, $this->product)->available)->toBe(1)
+            ->and(costLotsUnused($old))->toBe(0)
+            ->and(fn () => app(ReversePartnerPurchase::class)->handle($old, null, 'Cancelled.'))->toThrow(InventoryRefused::class)
+            ->and(costLotsLeft())->toBe(['purchase' => 1]);
+    });
+
+    it('counts only what is certain when some units are gone and nothing says from which purchase', function () {
+        $first = costLotsPurchase($this->account, $this->product, 2, '1000.00');
+        $second = costLotsPurchase($this->account, $this->product, 3, '1000.00');
+        costLotsHold($this->account, $this->product, 1);
+        partnerStockFromBeforeLots();
+
+        // Four of five are left: one of the first two, at least, and two of the other three.
+        expect(costLotsUnused($first))->toBe(1)
+            ->and(costLotsUnused($second))->toBe(2)
+            ->and(fn () => app(ReversePartnerPurchase::class)->handle($first, null, 'Cancelled.'))->toThrow(InventoryRefused::class);
+    });
+
+    it('is unused again once the units a customer was holding are given back, and leaves a later purchase alone', function () {
+        $old = costLotsPurchase($this->account, $this->product, 1, '1000.00');
+        $hold = costLotsHold($this->account, $this->product, 1);
+        partnerStockFromBeforeLots();
+        $new = costLotsPurchase($this->account, $this->product, 1, '1200.00', paidAt: CarbonImmutable::now()->subDay());
+        app(PartnerStockReservations::class)->end(StockReservation::query()->findOrFail($hold), StockReservationStatus::Released, 'customer cancelled');
+
+        expect(costLotsUnused($old))->toBe(1)
+            ->and(app(ReversePartnerPurchase::class)->handle($old, null, 'Cancelled.'))->toBe(1)
+            ->and(costLotsLeft())->toBe(['purchase' => 1])
+            ->and(costLotsUnused($new))->toBe(1);
+    });
+
+    it('can be taken back after another one was', function () {
+        $first = costLotsPurchase($this->account, $this->product, 2, '1000.00');
+        $second = costLotsPurchase($this->account, $this->product, 3, '1200.00');
+        partnerStockFromBeforeLots();
+
+        app(ReversePartnerPurchase::class)->handle($first, null, 'Cancelled.');
+
+        expect(costLotsUnused($second))->toBe(3)
+            ->and(app(ReversePartnerPurchase::class)->handle($second, null, 'Cancelled.'))->toBe(3)
+            ->and(costLotsItem($this->account, $this->product)->available)->toBe(0)
+            ->and(costLotsLeft())->toBe([]);
+    });
 });
