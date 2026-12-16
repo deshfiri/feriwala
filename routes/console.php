@@ -26,6 +26,8 @@ use App\Domain\Package\Actions\SweepSubscriptionLifecycle;
 use App\Domain\Referral\Actions\ReleaseDueReferralCommissions;
 use App\Domain\Risk\Actions\ForgetOldRiskData;
 use App\Domain\Storage\Actions\CheckDirectUploads;
+use App\Domain\Storage\Actions\ClearServerCopies;
+use App\Domain\Storage\Actions\RunStorageMigration;
 use App\Domain\Storage\DirectUploads;
 use App\Domain\Storage\R2StorageSettings;
 use App\Domain\StoreUpdate\Actions\AdvanceStoreRollout;
@@ -649,6 +651,20 @@ Schedule::call(fn () => app(CheckDirectUploads::class)->handle())
     ->onOneServer()
     ->withoutOverlapping()
     ->description('See whether browsers can send files straight to Cloudflare R2 (D73)');
+
+// Uploads live on R2 and nowhere else (D73; Project Owner, 2026-12-17). A file that is
+// on this server all the same -- kept while R2 was off, or the original of one moved
+// since -- goes to R2 by itself, and its copy here once R2 is proved to hold the same.
+Schedule::call(function (): void {
+    app(RunStorageMigration::class)->handle('migrate');
+    app(ClearServerCopies::class)->handle();
+})
+    ->name('uploads:leave-the-server')
+    ->hourlyAt(50)
+    ->when(fn () => app(ClearServerCopies::class)->applies())
+    ->onOneServer()
+    ->withoutOverlapping()
+    ->description('Move files still on this server to Cloudflare R2 and remove the copies (D73)');
 
 // Error reports are kept 90 days: long enough to answer anyone quoting a reference.
 Schedule::command('model:prune', ['--model' => [ErrorReport::class]])
