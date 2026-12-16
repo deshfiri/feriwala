@@ -6,6 +6,7 @@ use App\Domain\Inventory\Data\MovementContext;
 use App\Domain\Inventory\Exceptions\InventoryRefused;
 use App\Domain\Inventory\Models\PartnerStockCostLot;
 use App\Domain\Inventory\Models\PartnerStockItem;
+use App\Domain\Inventory\Models\PartnerStockLotMovement;
 use App\Domain\Inventory\Models\PartnerStockMovement;
 use App\Domain\Inventory\PartnerStock;
 use App\Domain\Inventory\PartnerStockCostLots;
@@ -138,6 +139,40 @@ class ReversePartnerPurchase
 
             return $taken;
         });
+    }
+
+    /**
+     * Which of the units {@see handle()} took back staff had moved: for each line,
+     * how many left which warehouse and where they are now. Reads only.
+     *
+     * Only a recorded move counts, never a lot's warehouse alone: that can be one
+     * staff picked as the line's source while Banij's stock left another.
+     *
+     * @return array<int, list<array{from: int, to: int, units: int}>>
+     */
+    public function movedUnits(Order $order): array
+    {
+        $moved = [];
+
+        foreach ($order->items()->get() as $item) {
+            $taken = PartnerStockLotMovement::query()
+                ->with('lot')
+                ->where('type', PartnerStockLotMovement::TYPE_REVERSED)
+                ->whereIn('partner_stock_movement_id', PartnerStockMovement::query()->where('idempotency_key', self::reversalKey($item))->select('id'))
+                ->orderBy('id')
+                ->get();
+
+            foreach ($taken as $movement) {
+                $lot = $movement->lot;
+                $from = $lot->origin_lot_id === null ? null : PartnerStockCostLot::query()->find($lot->origin_lot_id)?->warehouse_id;
+
+                if ($from !== null && $lot->warehouse_id !== null && $lot->warehouse_id !== $from) {
+                    $moved[$item->id][] = ['from' => $from, 'to' => $lot->warehouse_id, 'units' => -$movement->quantity];
+                }
+            }
+        }
+
+        return $moved;
     }
 
     /** The key {@see ReceivePartnerPurchase} credits a line under. */
