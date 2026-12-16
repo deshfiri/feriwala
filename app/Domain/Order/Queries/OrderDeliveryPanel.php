@@ -8,12 +8,15 @@ use App\Domain\Order\DeliveryAttemptLimit;
 use App\Domain\Order\Enums\ChargeResponsibility;
 use App\Domain\Order\Enums\DeliveryOutcome;
 use App\Domain\Order\Enums\OrderDeliveryStatus;
+use App\Domain\Order\Enums\OrderSource;
+use App\Domain\Order\Enums\StorefrontProfitStatus;
 use App\Domain\Order\Models\Order;
 use App\Domain\Order\Models\OrderDeliveryCharge;
 use App\Domain\Order\Models\OrderDeliveryOutcome;
 use App\Domain\Order\Models\OrderItem;
 use App\Domain\Order\Models\OrderRedelivery;
 use App\Domain\Order\Models\OrderUndeliveredRefund;
+use App\Domain\Order\Models\PartnerStorefrontProfit;
 use App\Domain\Order\ReturnChargeRate;
 use App\Models\User;
 use Illuminate\Support\Facades\Gate;
@@ -41,12 +44,18 @@ class OrderDeliveryPanel
         $online = $order->payment?->gateway !== null;
         $outcomes = OrderDeliveryOutcome::query()->where('order_id', $order->id)->with('actor:id,name')->orderByDesc('revision')->get();
         $charges = OrderDeliveryCharge::query()->where('order_id', $order->id)->orderBy('id')->get();
+        $uncounted = OrderDeliveryOutcome::awaitsCount($order);
 
         return [
             'can_record' => $withControls
                 && $actor !== null
-                && DeliveryOutcomeSettlement::isOpen($order)
+                && ($uncounted || DeliveryOutcomeSettlement::isOpen($order))
                 && Gate::forUser($actor)->allows('transition', $order),
+            // Partly delivered, and nobody has recorded what the customer kept (D74):
+            // that is all the dialog asks then.
+            'awaits_count' => $uncounted,
+            'earns_profit' => $order->source === OrderSource::Website,
+            'paid_profit' => $withControls && $uncounted ? $this->paidProfit($order) : null,
             'delivery_status' => ['value' => $order->delivery_status->value, 'label' => $order->delivery_status->label()],
             'payment_method' => $online ? 'online' : 'cod',
             'original_cod' => ($online ? $order->total->minus($order->total) : $order->total)->jsonSerialize(),
@@ -102,6 +111,19 @@ class OrderDeliveryPanel
             ])->values()->all(),
             'undelivered' => $this->undelivered($order, $actor, $withControls, $online),
         ];
+    }
+
+    /**
+     * What the Partner was credited for the order before anybody counted what its
+     * customer kept (D74); null when nothing was.
+     *
+     * @return array<string, mixed>|null
+     */
+    protected function paidProfit(Order $order): ?array
+    {
+        $profit = PartnerStorefrontProfit::query()->where('order_id', $order->id)->first();
+
+        return $profit?->status === StorefrontProfitStatus::Released ? $profit->netCredited()->jsonSerialize() : null;
     }
 
     /**

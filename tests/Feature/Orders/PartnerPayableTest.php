@@ -13,10 +13,14 @@ use App\Domain\Order\Actions\ConfirmOrderPayment;
 use App\Domain\Order\Actions\CorrectCodCollection;
 use App\Domain\Order\Actions\PartnerPayables;
 use App\Domain\Order\Actions\PlaceWebsiteOrder;
+use App\Domain\Order\Actions\RecordDeliveryOutcome;
 use App\Domain\Order\Actions\RecoverOutstandingCharges;
 use App\Domain\Order\Actions\ReleaseDueStorefrontProfits;
 use App\Domain\Order\Actions\SettleStorefrontProfit;
+use App\Domain\Order\Data\DeliveryOutcomeSubmission;
 use App\Domain\Order\Data\WebsiteOrderSubmission;
+use App\Domain\Order\Enums\ChargeResponsibility;
+use App\Domain\Order\Enums\DeliveryOutcome;
 use App\Domain\Order\Enums\OrderDeliveryStatus;
 use App\Domain\Order\Enums\OrderStatusChangeSource;
 use App\Domain\Order\Enums\PartnerPayableStatus;
@@ -441,8 +445,21 @@ describe('raising what is owed', function () {
         app(SettleStorefrontProfit::class)->sync($order->refresh());
         payableHoldEnds();
 
+        $profit = fn () => PartnerStorefrontProfit::query()->where('order_id', $order->id)->sole();
         expect(PartnerPayable::query()->count())->toBe(0)
-            ->and(PartnerStorefrontProfit::query()->where('order_id', $order->id)->sole()->status)->toBe(StorefrontProfitStatus::ReviewRequired);
+            ->and($profit()->status)->toBe(StorefrontProfitStatus::ReviewRequired)
+            ->and($profit()->status_reason)->toBe('kept_not_recorded');
+
+        // One of the two was kept: only its loss is owed, once that is recorded (D74).
+        app(RecordDeliveryOutcome::class)->handle(testPlatformStaff(PlatformRole::SuperAdmin), $order->refresh(), new DeliveryOutcomeSubmission(
+            outcome: DeliveryOutcome::PartiallyDelivered,
+            responsibility: ChargeResponsibility::Banij,
+            keptQuantities: [$order->items()->sole()->public_id => 1],
+        ));
+        payableHoldEnds();
+
+        expect(PartnerPayable::query()->where('order_id', $order->id)->sole()->amount->toDecimal())->toBe($profit()->profit_amount->negated()->toDecimal())
+            ->and($profit()->status_reason)->toBe('wholesale_shortfall');
     });
 
     it('leaves a price or discount staff typed on the order with a person, and a line they replaced out of it', function (array $asked, string $madeBy, int $payables) {

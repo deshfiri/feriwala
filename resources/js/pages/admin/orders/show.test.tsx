@@ -23,8 +23,8 @@ vi.mock('@inertiajs/react', async () => {
                 children as never,
             ),
         Form: () => null,
-        useForm: () => ({
-            data: { status: '', reason: '' },
+        useForm: (initial?: object) => ({
+            data: { status: '', reason: '', ...initial },
             setData: vi.fn(),
             transform: vi.fn(),
             post: vi.fn(),
@@ -494,6 +494,67 @@ describe('admin order page', () => {
         expect(
             screen.getByText('orders.admin.fields.guest'),
         ).toBeInTheDocument();
+    });
+
+    it('asks what the customer kept of a partly delivered order, in one place (D74)', () => {
+        const panel = {
+            can_record: true,
+            awaits_count: true,
+            earns_profit: true,
+            paid_profit: null,
+            delivery_status: {
+                value: 'partially_delivered',
+                label: 'Partially delivered',
+            },
+            payment_method: 'cod' as const,
+            original_cod: money('2720.00'),
+            original_delivery: money('120.00'),
+            return_percent: '50',
+            outcomes: [],
+            responsibilities: [],
+            lines: [],
+        };
+        const page = (settlement: object) => (
+            <AdminOrder
+                order={order()}
+                can={{
+                    cancel: false,
+                    manage_shipments: false,
+                    record_cod_collection: false,
+                }}
+                delivery_settlement={settlement as never}
+            />
+        );
+        const { rerender } = render(page(panel));
+
+        expect(
+            screen.getByText('delivery_outcome.ui.count_notice'),
+        ).toBeInTheDocument();
+        expect(
+            screen.getAllByRole('button', {
+                name: 'delivery_outcome.ui.count_open',
+            }),
+        ).toHaveLength(1);
+        expect(
+            screen.queryByRole('button', { name: 'delivery_outcome.ui.open' }),
+        ).toBeNull();
+
+        // Paid before anybody counted: the notice says what saving will do.
+        rerender(page({ ...panel, paid_profit: money('1072.80') }));
+        expect(
+            screen.getByText('delivery_outcome.ui.count_paid_profit'),
+        ).toBeInTheDocument();
+
+        // Somebody who may not record it still reads why nothing is paid.
+        rerender(page({ ...panel, can_record: false }));
+        expect(
+            screen.getByText('delivery_outcome.ui.count_notice'),
+        ).toBeInTheDocument();
+        expect(
+            screen.queryByRole('button', {
+                name: 'delivery_outcome.ui.count_open',
+            }),
+        ).toBeNull();
     });
 
     it('says why a payment is under reconciliation', () => {

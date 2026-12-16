@@ -10,6 +10,8 @@ use App\Domain\Order\Enums\DeliveryOutcome;
 use App\Domain\Order\Enums\ProductAcceptance;
 use App\Domain\Order\Enums\ReturnProgress;
 use App\Domain\Order\Models\Order;
+use App\Domain\Order\Models\OrderDeliveryOutcome;
+use App\Domain\Order\Models\OrderItem;
 use App\Domain\Order\Queries\DeliveryOutcomeSettlement;
 use App\Domain\Storage\Actions\StoreManagedFile;
 use App\Domain\Storage\Enums\StorageVisibility;
@@ -107,11 +109,13 @@ class OrderDeliveryOutcomeController extends Controller
         $record = Order::query()->where('public_id', $order)->firstOrFail();
         Gate::forUser($actor)->authorize('transition', $record);
 
-        // Updated only while shipped (2026-12-14): once delivered there is nothing to update.
+        // Updated only while shipped (2026-12-14): once delivered there is nothing to update,
+        // but for what the customer kept of a partial delivery nobody has counted (D74).
         if (($refusal = DeliveryOutcomeSettlement::refusal($record)) !== null) {
             throw ValidationException::withMessages(['outcome' => $refusal]);
         }
 
+        $counting = OrderDeliveryOutcome::awaitsCount($record);
         $money = ['nullable', new DecimalAmountRule];
         $validated = $request->validate([
             // Only what staff choose from now (D55, amended 2026-12-14).
@@ -126,7 +130,9 @@ class OrderDeliveryOutcomeController extends Controller
             // pays it even when the customer paid the whole delivery charge (2026-12-14).
             // Required on saving only: the preview answers a missing choice in words.
             'responsibility' => [
-                Rule::requiredIf($storing && in_array($request->input('outcome'), [DeliveryOutcome::FailedDelivery->value, DeliveryOutcome::PartiallyDelivered->value], true)),
+                Rule::requiredIf($storing
+                    && in_array($request->input('outcome'), [DeliveryOutcome::FailedDelivery->value, DeliveryOutcome::PartiallyDelivered->value], true)
+                    && ! ($counting && $this->everythingKept($request, $record))),
                 'nullable',
                 Rule::enum(ChargeResponsibility::class)->only(ChargeResponsibility::CHOSEN),
             ],
@@ -139,6 +145,15 @@ class OrderDeliveryOutcomeController extends Controller
             'kept.*' => ['integer', 'min:0', 'max:100000'],
             'evidence' => ['nullable', 'file', 'mimes:jpg,jpeg,png,webp,pdf', 'max:5120'],
         ]);
+
+        if ($counting && $validated['outcome'] !== DeliveryOutcome::PartiallyDelivered->value) {
+            throw ValidationException::withMessages(['outcome' => __('delivery_outcome.refused.count_only')]);
+        }
+
+        // A partial delivery is never saved without saying what was kept (D74).
+        if ($storing && $validated['outcome'] === DeliveryOutcome::PartiallyDelivered->value && ($validated['kept'] ?? []) === []) {
+            throw ValidationException::withMessages(['kept' => __('delivery_outcome.refused.partial_kept_required')]);
+        }
 
         $currency = Currency::from($record->currency_code);
         $amount = fn (mixed $value): ?Money => $value === null || $value === '' ? null : DecimalAmount::parse((string) $value, $currency);
@@ -188,5 +203,13 @@ class OrderDeliveryOutcomeController extends Controller
             keptQuantities: array_map('intval', (array) ($validated['kept'] ?? [])),
             evidencePath: $evidence,
         ), $actor];
+    }
+
+    /** Whether the count says the customer kept every unit: nothing comes back, so nobody pays for a return. */
+    protected function everythingKept(Request $request, Order $order): bool
+    {
+        $kept = (array) $request->input('kept', []);
+
+        return $order->items->every(fn (OrderItem $item) => (int) ($kept[$item->public_id] ?? 0) >= $item->quantity);
     }
 }

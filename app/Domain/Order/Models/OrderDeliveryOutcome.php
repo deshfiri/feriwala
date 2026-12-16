@@ -129,6 +129,33 @@ class OrderDeliveryOutcome extends Model
         return array_filter($returned);
     }
 
+    /**
+     * Whether staff counted this partial delivery and the customer kept none of it
+     * (D74): nothing was sold, whatever the courier called it.
+     */
+    public function nothingKept(): bool
+    {
+        return $this->outcome === DeliveryOutcome::PartiallyDelivered
+            && is_array($this->kept_quantities)
+            && array_sum($this->kept_quantities) === 0;
+    }
+
+    /**
+     * Whether the order was partly delivered and nobody has recorded how many
+     * units the customer kept (D74): the courier's word alone, or an outcome saved
+     * without them. Nothing is earned on it until somebody does.
+     */
+    public static function awaitsCount(Order $order): bool
+    {
+        if ($order->delivery_status !== OrderDeliveryStatus::PartiallyDelivered || $order->cancelled_at !== null) {
+            return false;
+        }
+
+        $outcome = self::currentFor($order);
+
+        return $outcome === null || $outcome->outcome !== DeliveryOutcome::PartiallyDelivered || $outcome->kept_quantities === null;
+    }
+
     /** The order's current outcome: its latest revision, if staff recorded one. */
     public static function currentFor(Order $order): ?self
     {

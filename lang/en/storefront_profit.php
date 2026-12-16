@@ -86,6 +86,8 @@ return [
         'damage_open' => 'A damage case is open.',
         'refund_open' => 'A refund is in progress.',
         'collection_mismatch' => 'The amount collected does not match the order total.',
+        'kept_not_recorded' => 'Partly delivered. Waiting for what the customer kept to be recorded.',
+        'nothing_kept' => 'The customer kept nothing, so nothing was sold.',
         'cost_unproven' => 'A product cost cannot be proven.',
         'negative_profit' => 'The profit is below zero.',
         'wholesale_shortfall' => 'Sold for less than the wholesale price. The difference is owed to Banij.',
@@ -176,6 +178,8 @@ return [
         'refused' => [
             'not_cod' => 'Only a cash-on-delivery website order has cash collected to correct.',
             'not_delivered' => 'The cash collected can be corrected once the order is delivered.',
+            'kept_not_recorded' => 'Partly delivered: record what the customer kept, and the cash collected with it.',
+            'nothing_kept' => 'The customer kept nothing, so there is no cash for the goods to correct.',
             'credited' => 'Locked: the partner\'s profit has already been credited.',
             'shortfall_charged' => 'Locked: the shortfall has already been taken from the partner\'s wallet.',
         ],
