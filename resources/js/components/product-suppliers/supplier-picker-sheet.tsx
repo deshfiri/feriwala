@@ -1,5 +1,7 @@
 import { Check, Plus, Search } from 'lucide-react';
 import { useEffect, useState } from 'react';
+import FetchedSection from '@/components/skeleton/fetched-section';
+import type { Shape } from '@/components/skeleton/section-skeleton';
 import StatusPill from '@/components/status-pill';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -14,6 +16,7 @@ import {
 import { Spinner } from '@/components/ui/spinner';
 import { useTranslation } from '@/hooks/use-translation';
 import type { AssignableSupplier } from '@/types';
+import vendorPickerShape from '@/skeletons/vendor-picker.json';
 
 type Props = {
     open: boolean;
@@ -177,20 +180,20 @@ export default function SupplierPickerSheet({
                         </p>
                     )}
 
-                    {!failed && results === null && (
-                        <div className="flex justify-center py-8">
-                            <Spinner />
-                        </div>
-                    )}
-
                     {results !== null && shown.length === 0 && (
                         <p className="text-muted-foreground text-sm">
                             {t('product_suppliers.picker.none')}
                         </p>
                     )}
 
-                    {shown.length > 0 && (
-                        <ul className="divide-border divide-y rounded-md border">
+                    {!failed && (results === null || shown.length > 0) && (
+                        <FetchedSection
+                            as="ul"
+                            name="vendor-picker"
+                            shape={vendorPickerShape as Shape}
+                            content={results}
+                            className="divide-border divide-y rounded-md border"
+                        >
                             {shown.map((supplier) => (
                                 <li
                                     key={supplier.id}
@@ -240,7 +243,7 @@ export default function SupplierPickerSheet({
                                     </Button>
                                 </li>
                             ))}
-                        </ul>
+                        </FetchedSection>
                     )}
 
                     {hasMore && (

@@ -2,18 +2,20 @@ import { Link } from '@inertiajs/react';
 import { useState, type ReactNode } from 'react';
 import AreaTrend from '@/components/charts/area-trend';
 import RadialBreakdown from '@/components/charts/radial-breakdown';
-import ChartSkeleton from '@/components/dashboard/chart-skeleton';
 import Panel from '@/components/dashboard/panel';
 import Notice from '@/components/notice';
-import { Skeleton } from '@/components/ui/skeleton';
+import type { Shape } from '@/components/skeleton/section-skeleton';
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group';
 import { useTranslation } from '@/hooks/use-translation';
-import type { DashboardCharts } from '@/types/admin-dashboard';
+import type {
+    DashboardCharts,
+    DashboardFilterState,
+} from '@/types/admin-dashboard';
 
 /*
  * The building blocks both business dashboards are made of — Banij's and a
  * partner's own — so the two read as one product: the same sections, the same
- * sales trend and stage breakdown, the same lists and the same loading shapes.
+ * sales trend and stage breakdown, and the same lists.
  */
 
 /**
@@ -48,6 +50,20 @@ export function DashboardSection({
         </section>
     );
 }
+
+/**
+ * The headline figures are a line taller in a period that is compared with the
+ * one before it, so each way of showing them is a section of its own to their
+ * skeleton, with a shape of its own.
+ */
+export const withComparison = (
+    section: string,
+    { plain, compared }: Record<'plain' | 'compared', unknown>,
+    { previous_from }: DashboardFilterState,
+) =>
+    previous_from
+        ? { name: `${section}-compared`, shape: compared as Shape }
+        : { name: section, shape: plain as Shape };
 
 export function SalesCharts({ charts }: { charts?: DashboardCharts }) {
     const { t } = useTranslation();
@@ -258,48 +274,5 @@ export function SimpleList({
                 </li>
             ))}
         </ol>
-    );
-}
-
-export function KpiSkeleton() {
-    return (
-        <div aria-hidden="true" className="grid grid-cols-1 gap-4">
-            <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
-                {[0, 1, 2, 3].map((index) => (
-                    <div
-                        key={index}
-                        className="bg-card min-w-0 space-y-3 rounded-xl border p-4 shadow-sm sm:p-5"
-                    >
-                        <Skeleton className="h-4 w-28 max-w-full" />
-                        <Skeleton className="h-7 w-36 max-w-full" />
-                        <Skeleton className="h-3 w-24 max-w-full" />
-                    </div>
-                ))}
-            </div>
-            <div className="grid grid-cols-2 gap-4 lg:grid-cols-4 xl:grid-cols-7">
-                {[0, 1, 2, 3, 4, 5, 6].map((index) => (
-                    <div
-                        key={index}
-                        className="bg-card min-w-0 space-y-2 rounded-xl border p-4 shadow-sm"
-                    >
-                        <Skeleton className="h-3 w-20 max-w-full" />
-                        <Skeleton className="h-5 w-24 max-w-full" />
-                    </div>
-                ))}
-            </div>
-        </div>
-    );
-}
-
-export function PanelsSkeleton() {
-    return (
-        <div
-            aria-hidden="true"
-            className="grid grid-cols-1 gap-4 md:grid-cols-2 md:gap-6 xl:grid-cols-3"
-        >
-            {[0, 1, 2].map((index) => (
-                <ChartSkeleton key={index} height={260} />
-            ))}
-        </div>
     );
 }

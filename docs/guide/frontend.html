@@ -56,8 +56,20 @@
         </tbody>
     </table>
     <p>A page can set its own breadcrumbs with <code>Page.layout = { breadcrumbs: [...] }</code>. Known debt: breadcrumb titles are hard-coded English in 15+ pages (<code>.ai/rules/ui-surfaces.md</code>); do not translate them piecemeal.</p>
-    <p>Skeletons: <code>lib/page-shape.ts</code> learns a screen's shape (list, dashboard, form, detail) after it first renders and remembers it against the URL pattern, so no page hand-draws a skeleton and the next visit is drawn in the right shape.</p>
-    <p>Inertia v3 features are all available (deferred props, prefetching, optimistic updates, <code>useHttp</code>, layout props). When using deferred props, give them an empty state with a pulsing skeleton. Activate the <code>inertia-react-development</code> skill when working on client-side Inertia patterns.</p>
+    <h3>Skeletons</h3>
+    <p>No skeleton is drawn by hand. Each one is <strong>traced from the real screen</strong>: <code>lib/skeleton/trace.ts</code> walks what has rendered and notes the same elements, with the same classes, and how wide each word was. Because the classes are the page's own, the skeleton is laid out by the very rules that lay out the page, at every breakpoint, and cannot drift from it when the design changes. A trace holds class names and sizes only: no text, no names, no links, no pictures.</p>
+    <table>
+        <thead><tr><th>Where</th><th>What to use</th></tr></thead>
+        <tbody>
+        <tr><td>Moving to another screen</td><td>Nothing to do. <code>NavigationSkeleton</code> (in <code>layouts/app/app-frame.tsx</code>) shows the trace of the screen being opened after 150 ms, over the one being left, which stays as it was until the new one is there. A new screen is covered the first time it is opened.</td></tr>
+        <tr><td>A list waiting for other rows (search, filter, sort, page)</td><td>Nothing to do in a <code>DataTable</code>. Elsewhere <code>useWaitingRows</code>, with <code>data-rows</code> on the element that holds the rows. Only the rows turn to bars, after 250 ms; the realtime refresh never does.</td></tr>
+        <tr><td>A deferred prop (<code>Inertia::defer</code>)</td><td><code>&lt;LateSection name data shape&gt;</code> instead of <code>&lt;Deferred fallback&gt;</code>. It keeps the section's height, also on a page loaded afresh.</td></tr>
+        <tr><td>What a window, side panel or card fetches after it opens</td><td><code>&lt;FetchedSection name content shape&gt;</code>, with <code>as="ul"</code> or <code>as="tbody"</code> where only such an element may stand.</td></tr>
+        <tr><td>A word or a figure still on its way</td><td><code>&lt;Bar words={[5, 8]} /&gt;</code>, widths in the size of its letters.</td></tr>
+        </tbody>
+    </table>
+    <p>A trace is kept in the browser (IndexedDB <code>banij-skeletons</code>) by the kind of screen and the width of the window. Until a browser has shown a screen, its skeleton comes from the files in <code>resources/js/skeletons</code>, written by <code>scripts/trace-skeletons.mjs</code>: run it on a copy with demo data after a change of design, and after adding a <code>LateSection</code> or a <code>FetchedSection</code>. A screen nobody has traced gets no skeleton rather than a wrong one. How a piece looks is in <code>resources/css/skeleton.css</code>, one grey and one animation for all of Banij; it stands still for people who ask for less motion.</p>
+    <p>Inertia v3 features are all available (deferred props, prefetching, optimistic updates, <code>useHttp</code>, layout props). Put a deferred prop in a <code>LateSection</code> (see Skeletons above). Activate the <code>inertia-react-development</code> skill when working on client-side Inertia patterns.</p>
 
     <h2>Wayfinder (<code>@/actions</code>, <code>@/routes</code>)</h2>
     <p>Wayfinder generates typed functions from Laravel routes. Never hardcode a URL; import it.</p>
@@ -89,7 +101,7 @@ import WalletTopUpController from '@/actions/App/Http/Controllers/Erp/WalletTopU
         <li><code>lib/money.ts</code> offers only string-pattern predicates (<code>isZero</code>, <code>isNegative</code>, <code>isPositive</code>, <code>directionOf</code>, <code>signed</code>). <strong>Nothing in React parses, multiplies or divides an amount.</strong> A guard test fails the build on <code>.decimal</code> reads, <code>_minor</code> names and <code>minor_units</code> in <code>resources/js</code> (see <a href="conventions.html">Conventions</a>).</li>
     </ul>
     <h3>States</h3>
-    <p>Every important screen needs loading, empty, error and permission-denied states (&sect;33.10). They are in <code>components/states/</code>: <code>EmptyState</code> (nothing yet, an invitation to create), <code>ErrorState</code> (retry), <code>PermissionDeniedState</code>, <code>OfflineState</code>, <code>TableSkeleton</code>, <code>PageSkeleton</code>, with <code>StateShell</code> as the common frame. <code>DataTable</code> already renders them.</p>
+    <p>Every important screen needs loading, empty, error and permission-denied states (&sect;33.10). They are in <code>components/states/</code>: <code>EmptyState</code> (nothing yet, an invitation to create), <code>ErrorState</code> (retry), <code>PermissionDeniedState</code>, <code>OfflineState</code>, with <code>StateShell</code> as the common frame; loading is in <code>components/skeleton/</code>. <code>DataTable</code> already renders them.</p>
     <h3>Surfaces and forms</h3>
     <ul>
         <li><code>PageContainer</code> owns the gutters (16px on a phone, 24px from <code>sm</code>) and vertical rhythm; every authenticated screen opens with it. <code>width="narrow"</code> for forms and detail panels, default <code>full</code> for tables and dashboards. Do not hand-roll <code>space-y-6 p-4</code>.</li>

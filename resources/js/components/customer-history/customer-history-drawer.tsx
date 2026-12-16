@@ -2,6 +2,9 @@ import { Link } from '@inertiajs/react';
 import { Ban, Check, ShieldCheck, TriangleAlert } from 'lucide-react';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
+import Bar from '@/components/skeleton/bar';
+import FetchedSection from '@/components/skeleton/fetched-section';
+import type { Shape } from '@/components/skeleton/section-skeleton';
 import MoneyAmount from '@/components/money-amount';
 import Notice from '@/components/notice';
 import StatusPill from '@/components/status-pill';
@@ -14,13 +17,13 @@ import {
     SheetHeader,
     SheetTitle,
 } from '@/components/ui/sheet';
-import { Spinner } from '@/components/ui/spinner';
 import { useTranslation } from '@/hooks/use-translation';
 import { xsrfToken } from '@/lib/xsrf';
 import CourierHistory from './courier-history';
 import CustomerHistoryActions from './customer-history-actions';
 import { Figures, Section } from './parts';
 import type { CustomerHistory } from './types';
+import customerHistoryShape from '@/skeletons/customer-history.json';
 
 type Props = {
     url: string;
@@ -182,13 +185,18 @@ export default function CustomerHistoryDrawer({
                 <SheetHeader className="border-b">
                     <SheetTitle>{t('fraud.history.title')}</SheetTitle>
                     <SheetDescription>
-                        {history
-                            ? [history.customer.name, history.customer.phone]
-                                  .filter(Boolean)
-                                  .join(' · ') || '—'
-                            : failed
-                              ? '—'
-                              : t('fraud.history.loading')}
+                        {history ? (
+                            [history.customer.name, history.customer.phone]
+                                .filter(Boolean)
+                                .join(' · ') || '—'
+                        ) : failed ? (
+                            '—'
+                        ) : (
+                            <Bar
+                                words={[5, 8]}
+                                label={t('fraud.history.loading')}
+                            />
+                        )}
                     </SheetDescription>
                 </SheetHeader>
 
@@ -196,11 +204,6 @@ export default function CustomerHistoryDrawer({
                     className="min-h-0 flex-1 overflow-y-auto"
                     aria-live="polite"
                 >
-                    {!history && !failed && (
-                        <div className="flex justify-center p-10">
-                            <Spinner />
-                        </div>
-                    )}
                     {failed && (
                         <div className="space-y-3 p-4">
                             <Notice
@@ -216,17 +219,27 @@ export default function CustomerHistoryDrawer({
                             </Button>
                         </div>
                     )}
-                    {history && (
-                        <Body
-                            history={history}
-                            asking={asking}
-                            problems={
-                                checkFailed
-                                    ? [t('fraud.history.failed')]
-                                    : Object.values(history.problems)
-                            }
-                            onCheck={(checkUrl) => void askCouriers(checkUrl)}
-                        />
+                    {!failed && (
+                        <FetchedSection
+                            name="customer-history"
+                            shape={customerHistoryShape as Shape}
+                            content={history}
+                        >
+                            {history && (
+                                <Body
+                                    history={history}
+                                    asking={asking}
+                                    problems={
+                                        checkFailed
+                                            ? [t('fraud.history.failed')]
+                                            : Object.values(history.problems)
+                                    }
+                                    onCheck={(checkUrl) =>
+                                        void askCouriers(checkUrl)
+                                    }
+                                />
+                            )}
+                        </FetchedSection>
                     )}
                 </div>
 

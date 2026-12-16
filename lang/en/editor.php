@@ -5,7 +5,6 @@
  */
 return [
     'toolbar' => 'Formatting',
-    'loading' => 'Loading the editor…',
     'paragraph' => 'Normal text',
     'heading' => 'Heading :level',
     'bold' => 'Bold',

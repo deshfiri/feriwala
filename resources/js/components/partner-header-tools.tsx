@@ -1,6 +1,7 @@
 import { Link } from '@inertiajs/react';
 import { Eye, EyeOff, ShoppingCart, Wallet } from 'lucide-react';
 import { useCallback, useEffect, useRef, useState } from 'react';
+import Bar from '@/components/skeleton/bar';
 import {
     headerBadge,
     headerControl,
@@ -262,9 +263,11 @@ function WalletEye() {
                     </p>
                     <div className="mt-1 min-h-7">
                         {loading && (
-                            <span className="text-muted-foreground text-sm">
-                                {t('header.wallet.loading')}
-                            </span>
+                            <Bar
+                                words={[5]}
+                                label={t('header.wallet.loading')}
+                                className="text-2xl font-semibold max-sm:text-lg"
+                            />
                         )}
                         {failed && (
                             <span className="text-danger text-sm">

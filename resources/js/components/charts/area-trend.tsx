@@ -183,6 +183,7 @@ export default function AreaTrend({
                     height={height}
                     role="img"
                     aria-label={series.map((one) => one.label).join(', ')}
+                    data-chart="trend"
                     // Sideways movement is the chart's; up and down still
                     // scrolls the page.
                     className="touch-pan-y"

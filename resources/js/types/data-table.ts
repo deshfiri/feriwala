@@ -94,4 +94,4 @@ export type Column<T> = {
  * Every table can be in any of these; §33.10 requires all of them to exist
  * rather than only the happy path.
  */
-export type TableState = 'ready' | 'loading' | 'error' | 'forbidden';
+export type TableState = 'ready' | 'error' | 'forbidden';

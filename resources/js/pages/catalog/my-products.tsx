@@ -2,6 +2,8 @@ import { Head, Link, router } from '@inertiajs/react';
 import { History, ImageOff, PackagePlus, Search, Truck } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import WholesaleCartController from '@/actions/App/Http/Controllers/Erp/WholesaleCartController';
+import FetchedSection from '@/components/skeleton/fetched-section';
+import type { Shape } from '@/components/skeleton/section-skeleton';
 import TablePagination from '@/components/data-table/table-pagination';
 import NativeSelect from '@/components/forms/native-select';
 import QuantityStepper from '@/components/forms/quantity-stepper';
@@ -30,6 +32,7 @@ import type { Money } from '@/lib/money';
 import { index as catalogIndex, show as productShow } from '@/routes/catalog';
 import { history as historyRoute } from '@/routes/catalog/mine';
 import type { Paginator, PartnerOwnership } from '@/types';
+import productMovementsShape from '@/skeletons/product-movements.json';
 
 type Figures = {
     bought: number;
@@ -667,7 +670,11 @@ function HistoryDialog({
                             {t('partner_products.my_products.history_empty')}
                         </p>
                     ) : (
-                        <ul
+                        <FetchedSection
+                            as="ul"
+                            name="product-movements"
+                            shape={productMovementsShape as Shape}
+                            content={rows.length > 0 ? rows : null}
                             className="divide-border divide-y"
                             data-test="history-rows"
                         >
@@ -710,9 +717,9 @@ function HistoryDialog({
                                     </span>
                                 </li>
                             ))}
-                        </ul>
+                        </FetchedSection>
                     )}
-                    {loading && (
+                    {loading && rows.length > 0 && (
                         <p className="flex justify-center py-3">
                             <Spinner />
                         </p>

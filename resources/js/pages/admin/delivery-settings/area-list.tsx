@@ -2,6 +2,9 @@ import { router } from '@inertiajs/react';
 import { Check, Pencil, Plus, Search } from 'lucide-react';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import DeliveryZoneController from '@/actions/App/Http/Controllers/Admin/DeliveryZoneController';
+import Bar from '@/components/skeleton/bar';
+import FetchedSection from '@/components/skeleton/fetched-section';
+import type { Shape } from '@/components/skeleton/section-skeleton';
 import NativeSelect from '@/components/forms/native-select';
 import SectionCard from '@/components/section-card';
 import { useKeepInView } from '@/components/section-tabs';
@@ -20,6 +23,7 @@ import {
     type ZoneCode,
     type Zones,
 } from './zones';
+import deliveryAreasShape from '@/skeletons/delivery-areas.json';
 
 export type AreaRow = {
     id: number;
@@ -403,7 +407,13 @@ export default function AreaList({
                             )}
                         </tr>
                     </thead>
-                    <tbody className="divide-border divide-y max-md:block">
+                    <FetchedSection
+                        as="tbody"
+                        name="delivery-areas"
+                        shape={deliveryAreasShape as Shape}
+                        content={page}
+                        className="divide-border divide-y max-md:block"
+                    >
                         {rows.map((row) => (
                             <tr key={row.id} className={phone.row}>
                                 {canEdit && (
@@ -500,7 +510,7 @@ export default function AreaList({
                                 )}
                             </tr>
                         ))}
-                    </tbody>
+                    </FetchedSection>
                 </table>
                 {page !== null && rows.length === 0 && (
                     <p className="text-muted-foreground p-4 text-sm sm:p-5">
@@ -514,20 +524,33 @@ export default function AreaList({
                 )}
             </div>
 
-            {page !== null && page.pages > 1 && (
+            {/* Its place is kept while the first page is on its way. */}
+            {(page === null ? !failed : page.pages > 1) && (
                 <div className="flex items-center justify-between gap-3 border-t px-4 py-3 text-sm sm:px-5">
                     <span className="text-muted-foreground">
-                        {t('delivery_zones.areas.page', {
-                            page: String(page.page),
-                            pages: String(page.pages),
-                            total: String(page.total),
-                        })}
+                        {page === null ? (
+                            <Bar words={[2.4, 1, 1, 2]} />
+                        ) : (
+                            t('delivery_zones.areas.page', {
+                                page: String(page.page),
+                                pages: String(page.pages),
+                                total: String(page.total),
+                            })
+                        )}
                     </span>
                     <span className="flex gap-2">
                         {(
                             [
-                                [-1, 'previous', page.page <= 1],
-                                [1, 'next', page.page >= page.pages],
+                                [
+                                    -1,
+                                    'previous',
+                                    page === null || page.page <= 1,
+                                ],
+                                [
+                                    1,
+                                    'next',
+                                    page === null || page.page >= page.pages,
+                                ],
                             ] as const
                         ).map(([step, key, off]) => (
                             <Button
@@ -537,7 +560,7 @@ export default function AreaList({
                                 variant="outline"
                                 disabled={off}
                                 onClick={() => {
-                                    setPageNumber(page.page + step);
+                                    setPageNumber((page?.page ?? 1) + step);
                                     clear();
                                 }}
                             >

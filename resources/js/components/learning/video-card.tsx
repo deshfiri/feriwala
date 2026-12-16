@@ -1,6 +1,5 @@
 import { Link } from '@inertiajs/react';
 import { CheckCircle2, PlayCircle } from 'lucide-react';
-import { Skeleton } from '@/components/ui/skeleton';
 import { useTranslation } from '@/hooks/use-translation';
 import { cn } from '@/lib/utils';
 import type { LearningVideoCard } from '@/types/learning';
@@ -126,29 +125,13 @@ export default function VideoCard({
  * The grid every list of videos is laid out in: one to a row on a phone, two
  * on a tablet, three and then four on wider screens.
  */
+export const VIDEO_GRID =
+    'grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4';
+
 export function VideoGrid({ children }: { children: React.ReactNode }) {
     return (
-        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
+        <div data-rows="tiles" className={VIDEO_GRID}>
             {children}
         </div>
-    );
-}
-
-/** Placeholders while videos load, in the grid's own shape. */
-export function VideoGridSkeleton({ count = 4 }: { count?: number }) {
-    return (
-        <VideoGrid>
-            {Array.from({ length: count }, (_, index) => (
-                <div
-                    key={index}
-                    className="bg-card space-y-3 rounded-xl border p-3"
-                    aria-hidden="true"
-                >
-                    <Skeleton className="aspect-video w-full rounded-lg" />
-                    <Skeleton className="h-3 w-1/3" />
-                    <Skeleton className="h-4 w-4/5" />
-                </div>
-            ))}
-        </VideoGrid>
     );
 }

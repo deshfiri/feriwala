@@ -1,10 +1,11 @@
 import { Head, Link, router } from '@inertiajs/react';
 import { GraduationCap, Search } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
+import Traced from '@/components/skeleton/traced';
 import NativeSelect from '@/components/forms/native-select';
 import VideoCard, {
     VideoGrid,
-    VideoGridSkeleton,
+    VIDEO_GRID,
     VideoThumbnail,
 } from '@/components/learning/video-card';
 import { timeAgo } from '@/components/learning/format';
@@ -16,6 +17,7 @@ import EmptyState from '@/components/states/empty-state';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { useTranslation } from '@/hooks/use-translation';
+import { useWaitingRows } from '@/hooks/use-waiting-rows';
 import { cn } from '@/lib/utils';
 import { index as learningIndex } from '@/routes/learning';
 import type {
@@ -58,7 +60,8 @@ export default function LearningCenter({
 }: Props) {
     const { t } = useTranslation();
     const [search, setSearch] = useState(filters.search ?? '');
-    const [loading, setLoading] = useState(false);
+    const results = useRef<HTMLElement>(null);
+    const waiting = useWaitingRows(results);
     const [list, setList] = useState(videos);
     const [page, setPage] = useState(pagination.page);
     const [loadingMore, setLoadingMore] = useState(false);
@@ -94,8 +97,6 @@ export default function LearningCenter({
                 preserveScroll: true,
                 replace: true,
                 only: ['videos', 'pagination', 'error', 'featured', 'filters'],
-                onStart: () => setLoading(true),
-                onFinish: () => setLoading(false),
             },
         );
     };
@@ -171,7 +172,7 @@ export default function LearningCenter({
                     description={t('learning.description')}
                 />
 
-                {featured && !loading && <FeaturedVideo video={featured} />}
+                {featured && <FeaturedVideo video={featured} />}
 
                 <div className="space-y-3">
                     <div className="flex flex-col gap-3 lg:flex-row lg:items-center">
@@ -278,8 +279,6 @@ export default function LearningCenter({
                     >
                         {t('learning.error')}
                     </Notice>
-                ) : loading ? (
-                    <VideoGridSkeleton count={8} />
                 ) : list.length === 0 ? (
                     <EmptyState
                         icon={GraduationCap}
@@ -305,20 +304,29 @@ export default function LearningCenter({
                     />
                 ) : (
                     <section
+                        ref={results}
+                        aria-busy={waiting !== null || undefined}
                         aria-label={t('learning.count', {
                             count: pagination.total,
                         })}
                         className="space-y-4"
                     >
-                        <VideoGrid>
-                            {list.map((video, position) => (
-                                <VideoCard
-                                    key={video.id}
-                                    video={video}
-                                    eager={position < 4}
-                                />
-                            ))}
-                        </VideoGrid>
+                        {waiting?.tiles ? (
+                            <Traced
+                                trace={waiting.tiles}
+                                className={VIDEO_GRID}
+                            />
+                        ) : (
+                            <VideoGrid>
+                                {list.map((video, position) => (
+                                    <VideoCard
+                                        key={video.id}
+                                        video={video}
+                                        eager={position < 4}
+                                    />
+                                ))}
+                            </VideoGrid>
+                        )}
 
                         {moreFailed && (
                             <Notice tone="warning" inset>

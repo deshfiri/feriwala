@@ -32,6 +32,8 @@ import {
     Unlink,
 } from 'lucide-react';
 import { useState, type FormEvent, type ReactNode } from 'react';
+import FetchedSection from '@/components/skeleton/fetched-section';
+import type { Shape } from '@/components/skeleton/section-skeleton';
 import { Button } from '@/components/ui/button';
 import {
     Dialog,
@@ -59,6 +61,7 @@ import {
 } from '@/components/ui/tooltip';
 import { useTranslation } from '@/hooks/use-translation';
 import { cn } from '@/lib/utils';
+import editorToolbarShape from '@/skeletons/editor-toolbar.json';
 
 /** Link schemes the server keeps; anything else is refused here first. */
 const LINK_SCHEMES = /^(https?:\/\/|mailto:|tel:)/i;
@@ -119,7 +122,6 @@ export default function DescriptionEditor({
     invalid?: boolean;
     describedBy?: string;
 }) {
-    const { t } = useTranslation();
     const [html, setHtml] = useState(defaultValue ?? '');
 
     const editor = useEditor({
@@ -167,12 +169,16 @@ export default function DescriptionEditor({
             )}
             data-test="rich-text-editor"
         >
-            {editor && <Toolbar editor={editor} />}
+            <FetchedSection
+                name="editor-toolbar"
+                shape={editorToolbarShape as Shape}
+                content={editor}
+            >
+                {editor && <Toolbar editor={editor} />}
+            </FetchedSection>
             <EditorContent editor={editor} />
             {editor === null && (
-                <div className="text-muted-foreground min-h-48 px-3 py-2.5 text-sm">
-                    {t('editor.loading')}
-                </div>
+                <div className="min-h-48 px-3 py-2.5 text-sm" />
             )}
             <input type="hidden" name={name} value={html} />
         </div>

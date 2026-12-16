@@ -85,6 +85,25 @@
         </script>
 
         {{--
+            How tall each section that loads late was the last time this browser
+            showed it (resources/js/lib/skeleton/section-heights.ts): its skeleton
+            takes that height from the first paint, so nothing below it moves
+            when it fills. The widths are the stylesheet's own breakpoints.
+        --}}
+        <script>
+            try {
+                const step = [640, 768, 1024, 1280, 1536].filter((from) => window.innerWidth >= from).length;
+                const heights = (JSON.parse(localStorage.getItem('late-sections:v1')) || {})[step] || {};
+
+                for (const name in heights) {
+                    if (/^[a-z-]+$/.test(name) && Number.isFinite(heights[name])) {
+                        document.documentElement.style.setProperty('--late-' + name, heights[name] + 'px');
+                    }
+                }
+            } catch {}
+        </script>
+
+        {{--
             Painted before the stylesheet loads, so the page never flashes a
             colour it is about to stop being.
 

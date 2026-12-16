@@ -18,6 +18,7 @@ import {
     stopIfLeft,
 } from '@/lib/direct-upload';
 import { compressFormData } from '@/lib/image-compression';
+import '@/lib/skeleton/shipped';
 import { syncDocumentLocale } from '@/lib/sync-document-locale';
 
 const appName = import.meta.env.VITE_APP_NAME || 'Laravel';

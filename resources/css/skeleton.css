@@ -1,0 +1,165 @@
+/*
+ * Skeletons, traced from the real screens (`resources/js/lib/skeleton`).
+ *
+ * The markup carries the page's own classes, so everything about size, place
+ * and corners is already right. All that is decided here is how a piece looks
+ * while it waits: one grey, one slow breath, the same on every screen.
+ */
+
+/* A colour a browser can fade from one to the other, wherever it is painted. */
+@property --sk {
+    syntax: '<color>';
+    inherits: false;
+    initial-value: transparent;
+}
+
+[data-skeleton] {
+    /* Solid, so the parts a bar is painted in meet without a seam; a step away
+       from every ground it may lie on: the page, a card, a grey bar. */
+    --sk-full: color-mix(in oklab, var(--muted-foreground) 19%, var(--card));
+    --sk-low: color-mix(in oklab, var(--muted-foreground) 12%, var(--card));
+    color: transparent !important;
+    cursor: default;
+    pointer-events: none;
+    user-select: none;
+
+    & *,
+    & *::placeholder {
+        color: transparent !important;
+        caret-color: transparent;
+        text-shadow: none !important;
+        text-decoration-color: transparent !important;
+        transition: none !important;
+    }
+
+    & .sk-t,
+    & .sk-b,
+    & .sk-i {
+        --sk: var(--sk-full);
+        animation: skeleton-breath 1.8s ease-in-out infinite;
+    }
+
+    /*
+     * A line of text: one rounded bar per line, as long as the line. It is
+     * painted behind letters of the text's own size, so the spaces between the
+     * words are the line's own; half a circle at each end, and a band between that
+     * runs a pixel into both.
+     */
+    & .sk-t {
+        --sk-half: 0.33em;
+        font-style: normal;
+        -webkit-box-decoration-break: clone;
+        box-decoration-break: clone;
+        background-image:
+            radial-gradient(
+                circle at 100% 50%,
+                var(--sk) var(--sk-half),
+                transparent calc(var(--sk-half) + 0.5px)
+            ),
+            linear-gradient(var(--sk), var(--sk)),
+            radial-gradient(
+                circle at 0 50%,
+                var(--sk) var(--sk-half),
+                transparent calc(var(--sk-half) + 0.5px)
+            );
+        background-position:
+            0 50%,
+            50% 50%,
+            100% 50%;
+        background-repeat: no-repeat;
+        background-size:
+            var(--sk-half) calc(2 * var(--sk-half)),
+            calc(100% - 2 * var(--sk-half) + 2px) calc(2 * var(--sk-half)),
+            var(--sk-half) calc(2 * var(--sk-half));
+    }
+
+    & .sk-t > u {
+        display: inline-block;
+        height: 0;
+    }
+
+    /* A solid piece: a button, a field, a badge, a picture. */
+    & .sk-b {
+        border-color: transparent !important;
+        box-shadow: none !important;
+        background-color: var(--sk);
+        background-image: none !important;
+        outline: none !important;
+
+        & > *,
+        &::before,
+        &::after {
+            visibility: hidden !important;
+        }
+
+        &::file-selector-button,
+        &::-webkit-calendar-picker-indicator {
+            visibility: hidden;
+        }
+    }
+
+    /* A chart keeps its place and its kind, never its figures: rings, a trend. */
+    & .sk-b[data-chart='rings'] {
+        background-color: transparent;
+        background-image: repeating-radial-gradient(
+            closest-side,
+            var(--sk) 0 9%,
+            transparent 9.6% 17%
+        ) !important;
+        border-radius: 999px;
+        mask-image: radial-gradient(closest-side, transparent 33%, #000 34%);
+    }
+
+    & .sk-b[data-chart='trend'] {
+        clip-path: polygon(
+            0 72%,
+            8% 64%,
+            17% 69%,
+            27% 52%,
+            37% 58%,
+            48% 40%,
+            58% 47%,
+            69% 30%,
+            80% 38%,
+            90% 24%,
+            100% 30%,
+            100% 92%,
+            0 92%
+        );
+    }
+
+    & .sk-i {
+        border-radius: 0.25rem;
+        background-color: var(--sk);
+    }
+
+    /* A ground or an edge with a colour of its own is plain until it is known. */
+    & .sk-n {
+        background-color: color-mix(in oklab, var(--muted) 45%, transparent);
+        background-image: none !important;
+    }
+
+    & .sk-e {
+        border-color: var(--border) !important;
+    }
+}
+
+/* The place of a picture is as limited as a picture is, before any class of its own. */
+@layer base {
+    .sk-p {
+        max-width: 100%;
+        height: auto;
+    }
+}
+
+@keyframes skeleton-breath {
+    50% {
+        --sk: var(--sk-low);
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    [data-skeleton] * {
+        animation: none !important;
+    }
+}
