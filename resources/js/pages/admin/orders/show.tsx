@@ -248,6 +248,8 @@ type Props = {
         cancel: boolean;
         /** Cancelling a paid wholesale order refunds this much to the business's wallet. */
         cancel_refund?: Money | null;
+        /** Paid for, with nothing to give back: cancelling moves no money. */
+        cancel_without_refund?: boolean;
         manage_shipments: boolean;
         record_cod_collection: boolean;
     };
@@ -1166,7 +1168,11 @@ export default function AdminOrder({
                                                   .formatted,
                                           },
                                       )
-                                    : t('orders.admin.cancel_description')}
+                                    : t(
+                                          can.cancel_without_refund
+                                              ? 'orders.admin.cancel_no_refund_description'
+                                              : 'orders.admin.cancel_description',
+                                      )}
                             </DialogDescription>
                         </DialogHeader>
 
