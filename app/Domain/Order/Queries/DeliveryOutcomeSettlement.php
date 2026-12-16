@@ -6,6 +6,7 @@ use App\Domain\Order\Actions\SettleExchangeShare;
 use App\Domain\Order\Data\DeliveryOutcomeSubmission;
 use App\Domain\Order\Enums\ChargeParty;
 use App\Domain\Order\Enums\ChargeResponsibility;
+use App\Domain\Order\Enums\CourierReturnStatus;
 use App\Domain\Order\Enums\DeliveryChargeKind;
 use App\Domain\Order\Enums\DeliveryOutcome;
 use App\Domain\Order\Enums\OrderDeliveryStatus;
@@ -13,11 +14,17 @@ use App\Domain\Order\Enums\OrderSource;
 use App\Domain\Order\Enums\OrderStage;
 use App\Domain\Order\Enums\ProductAcceptance;
 use App\Domain\Order\Enums\ReturnProgress;
+use App\Domain\Order\Models\CourierReturn;
+use App\Domain\Order\Models\CourierReturnItem;
 use App\Domain\Order\Models\Order;
+use App\Domain\Order\Models\OrderDeliveryOutcome;
 use App\Domain\Order\Models\OrderDeliveryStatusChange;
+use App\Domain\Order\Models\OrderItem;
+use App\Domain\Order\Models\OrderRedelivery;
 use App\Domain\Order\ReturnChargeRate;
 use App\Support\Money\Currency;
 use App\Support\Money\Money;
+use Illuminate\Database\Eloquent\Builder;
 use InvalidArgumentException;
 
 /**
@@ -39,6 +46,11 @@ use InvalidArgumentException;
  *     units' wholesale cost, the delivery charge and its fees; the rest is the
  *     Partner's profit, a shortfall the Partner's to pay (as for a reduced COD
  *     collection). The units not kept carry the return charge.
+ *   - **Counted after the courier's word** (D74): the courier reported a partial
+ *     delivery, and staff record afterwards what the customer kept. The order
+ *     stays partly delivered, so the count may also be nothing (the delivery
+ *     charge alone, as below; online, the goods are refunded) or everything, for
+ *     less money (nothing comes back, so there is no return charge).
  *   - **Not kept** (delivery charge only, failed, returning, returned): no sales
  *     revenue. The original delivery charge less what the customer paid is a
  *     delivery shortfall. The return charge (the configured share of the
@@ -141,22 +153,40 @@ class DeliveryOutcomeSettlement
          * the Partner's profit, and a shortfall is the Partner's to pay. The
          * units not kept come back and carry the return charge.
          */
-        // Without kept quantities (a bulk update, a courier's word) a partial
-        // delivery keeps its earlier meaning: nothing kept, delivery charge only.
+        // Without kept quantities a partial delivery's charges keep their earlier
+        // meaning: nothing kept, delivery charge only. Its profit waits (D74).
         $partial = $outcome === DeliveryOutcome::PartiallyDelivered && $notKept && $submission->keptQuantities !== [];
         $kept = null;
         $returned = null;
         $customerRefund = null;
 
-        if ($partial && $online) {
+        if ($partial) {
+            [$kept, $returned] = $this->keptQuantities($order, $submission->keptQuantities);
+        }
+
+        // Only an order already partly delivered is counted as nothing, or as everything (D74).
+        $nothingKept = $kept !== null && array_sum($kept) === 0;
+        $everythingKept = $kept !== null && $returned === [];
+
+        // Nothing was sold, so what was paid is for the delivery, and is said outright:
+        // whatever is missing of it is charged, and a count is recorded only once.
+        if ($nothingKept && ! $online && ($submission->deliveryChargeCollected === null || $submission->collectedCod !== null)) {
+            throw new InvalidArgumentException(__('delivery_outcome.refused.count_delivery_paid_required'));
+        }
+
+        if ($nothingKept && $online) {
+            // The goods and their tax; the delivery charge they paid stays paid (D67).
+            $customerRefund = $order->items->reduce(
+                fn (Money $sum, OrderItem $item) => $sum->plus($this->profits->netSelling($item))->plus($item->tax)->plus($item->tax_included),
+                $zero,
+            );
+        } elseif ($partial && $online) {
             // Paid online (D67): nothing is collected at the door. The customer is
             // refunded what they paid for the goods they did not keep; the delivery
             // charge they paid covers delivery, and nothing paid is asked for again.
-            [$kept, $returned] = $this->keptQuantities($order, $submission->keptQuantities);
             $customerRefund = $this->profits->totals($order, $this->profits->lines($order, []), null, $zero)['selling']
                 ->minus($this->profits->totals($order, $this->profits->lines($order, $returned), null, $zero)['selling']);
-        } elseif ($partial) {
-            [$kept, $returned] = $this->keptQuantities($order, $submission->keptQuantities);
+        } elseif ($partial && ! $nothingKept) {
             $keptTotal = $exchangeCod !== null
                 ? (app(SettleExchangeShare::class)->codDue($order, $returned) ?? $zero)
                 : $this->profits->totals($order, $this->profits->lines($order, $returned), null, $zero)['selling'];
@@ -173,6 +203,12 @@ class DeliveryOutcomeSettlement
             }
         }
 
+        // A replacement's delivery is in what its customer owes on the exchange, never on
+        // the order itself (D35).
+        if ($nothingKept && ! $online) {
+            $originalDelivery = $this->deliveryToCollect($order);
+        }
+
         $deliveryCollected = null;
         $shortfall = $zero;
         $returnStatus = ReturnProgress::NotApplicable;
@@ -180,9 +216,10 @@ class DeliveryOutcomeSettlement
         $returnCharge = $zero;
         $payable = false;
 
-        if ($notKept) {
+        // With everything kept nothing comes back: no return, and no charge for one.
+        if ($notKept && ! $everythingKept) {
             // A partial delivery's delivery charge is inside what was collected.
-            if (! $partial) {
+            if (! $partial || $nothingKept) {
                 $deliveryCollected = $online ? $originalDelivery : ($submission->deliveryChargeCollected ?? $zero);
 
                 if ($deliveryCollected->isNegative() || $deliveryCollected->greaterThan($originalDelivery)) {
@@ -199,12 +236,12 @@ class DeliveryOutcomeSettlement
             $returnStatus = match ($outcome) {
                 DeliveryOutcome::Returned => ReturnProgress::Confirmed,
                 DeliveryOutcome::ReturnInProgress => ReturnProgress::Pending,
-                default => $submission->returnStatus === ReturnProgress::Confirmed ? ReturnProgress::Confirmed : ReturnProgress::Pending,
+                default => $submission->returnStatus === ReturnProgress::Confirmed || ($partial && $this->parcelIsBack($order)) ? ReturnProgress::Confirmed : ReturnProgress::Pending,
             };
 
             // A share of the delivery charge, or the fixed amount (D55, amended 2026-12-14).
             $percent = $this->rate->isPercent() ? $this->rate->percent() : null;
-            $returnCharge = $this->rate->chargeFor($originalDelivery);
+            $returnCharge = $this->rate->chargeFor($order->delivery);
             $payable = $returnStatus === ReturnProgress::Confirmed;
         }
 
@@ -243,7 +280,13 @@ class DeliveryOutcomeSettlement
             'original_delivery' => $originalDelivery,
             'delivery_collected' => $deliveryCollected,
             'delivery_shortfall' => $shortfall,
-            'product_acceptance' => $partial ? ProductAcceptance::Partial : ($notKept ? ProductAcceptance::Refused : ($outcome->isDelivered() ? ProductAcceptance::Accepted : null)),
+            'product_acceptance' => match (true) {
+                $everythingKept => ProductAcceptance::Accepted,
+                $partial && ! $nothingKept => ProductAcceptance::Partial,
+                $notKept => ProductAcceptance::Refused,
+                $outcome->isDelivered() => ProductAcceptance::Accepted,
+                default => null,
+            },
             'kept_quantities' => $kept,
             'customer_refund' => $customerRefund,
             'return_status' => $returnStatus,
@@ -252,7 +295,7 @@ class DeliveryOutcomeSettlement
             'return_charge_payable' => $payable,
             // Kept whenever the parcel comes back, even with nothing owed yet: the
             // return charge is billed to this party when the parcel is received.
-            'responsibility' => ($total->isPositive() || $notKept) ? $responsibility : null,
+            'responsibility' => ($total->isPositive() || ($notKept && ! $everythingKept)) ? $responsibility : null,
             'split' => $split,
             'charges' => $charges,
             'preview' => [
@@ -265,7 +308,9 @@ class DeliveryOutcomeSettlement
     /**
      * What a partial delivery kept, line by line, checked against the order:
      * every line answered, none above what was sent, something kept and
-     * something not.
+     * something not — unless the order is partly delivered already (D74), when
+     * the count may be nothing or everything, and never more than is left of
+     * what has come back by then.
      *
      * @param  array<string, int>  $given  by order line public id
      * @return array{0: array<int, int>, 1: array<int, int>} kept by line id, returned by line id
@@ -276,6 +321,8 @@ class DeliveryOutcomeSettlement
         $returned = [];
         $sent = 0;
         $keptTotal = 0;
+        $counting = $order->delivery_status === OrderDeliveryStatus::PartiallyDelivered;
+        $back = $counting ? $this->unitsBackFromCourier($order) : [];
 
         foreach ($order->items as $item) {
             $value = $given[$item->public_id] ?? null;
@@ -288,6 +335,10 @@ class DeliveryOutcomeSettlement
                 throw new InvalidArgumentException(__('delivery_outcome.refused.partial_kept_out_of_range', ['product' => $item->product_name, 'quantity' => $item->quantity]));
             }
 
+            if (($cameBack = $back[$item->id] ?? 0) > 0 && $value > $item->quantity - $cameBack) {
+                throw new InvalidArgumentException(__('delivery_outcome.refused.partial_kept_after_return', ['product' => $item->product_name, 'back' => $cameBack, 'quantity' => max(0, $item->quantity - $cameBack)]));
+            }
+
             $kept[$item->id] = $value;
             $sent += $item->quantity;
             $keptTotal += $value;
@@ -297,15 +348,66 @@ class DeliveryOutcomeSettlement
             }
         }
 
-        if ($keptTotal === 0) {
+        if ($keptTotal === 0 && ! $counting) {
             throw new InvalidArgumentException(__('delivery_outcome.refused.partial_nothing_kept'));
         }
 
-        if ($keptTotal >= $sent) {
+        if ($keptTotal >= $sent && ! $counting) {
             throw new InvalidArgumentException(__('delivery_outcome.refused.partial_everything_kept'));
         }
 
         return [$kept, $returned];
+    }
+
+    /**
+     * What the customer was to pay at the door for the delivery alone, when they keep
+     * nothing: the order's own delivery charge, or on an exchange's replacement the
+     * part of it the customer bears (D35).
+     */
+    public function deliveryToCollect(Order $order): Money
+    {
+        if ($order->source !== OrderSource::Exchange) {
+            return $order->delivery;
+        }
+
+        return app(SettleExchangeShare::class)->codDue($order, $order->items->pluck('quantity', 'id')->all()) ?? $order->delivery;
+    }
+
+    /** Whether a partly delivered parcel was received back before its count was recorded. */
+    protected function parcelIsBack(Order $order): bool
+    {
+        return $order->delivery_status === OrderDeliveryStatus::PartiallyDelivered && $this->receivedBack($order)->exists();
+    }
+
+    /**
+     * What was received back from the courier since the parcel last went out: an
+     * earlier attempt's parcel says nothing about this one (D56).
+     *
+     * @return Builder<CourierReturn>
+     */
+    protected function receivedBack(Order $order): Builder
+    {
+        $lastSent = OrderRedelivery::query()->where('order_id', $order->id)->max('created_at');
+
+        return CourierReturn::query()
+            ->where('order_id', $order->id)
+            ->where('status', CourierReturnStatus::Received->value)
+            ->when($lastSent !== null, fn (Builder $query) => $query->where('opened_at', '>=', $lastSent));
+    }
+
+    /**
+     * Units received back from the courier, good or damaged, by order line id.
+     *
+     * @return array<int, int>
+     */
+    protected function unitsBackFromCourier(Order $order): array
+    {
+        return CourierReturnItem::query()
+            ->whereIn('courier_return_id', $this->receivedBack($order)->select('id'))
+            ->get(['order_item_id', 'restocked_quantity', 'damaged_quantity'])
+            ->groupBy('order_item_id')
+            ->map(fn ($lines) => (int) $lines->sum(fn (CourierReturnItem $line) => $line->restocked_quantity + $line->damaged_quantity))
+            ->all();
     }
 
     /** Whether the order is shipped and on its way, so staff may update its delivery. */
@@ -318,7 +420,9 @@ class DeliveryOutcomeSettlement
      * Why staff may not update this order's delivery now, or null when they may.
      *
      * Anything but Shipped or Out for delivery is refused, on hold included: not
-     * shipped yet before the parcel leaves, and otherwise nothing to update.
+     * shipped yet before the parcel leaves, and otherwise nothing to update. The
+     * one exception is a partial delivery whose kept units nobody has recorded
+     * (D74): the courier's word alone never says how many.
      * Only staff's update is held to this; a COD correction, a return received
      * and a reversal still work the settlement out again through {@see plan()}.
      */
@@ -326,7 +430,7 @@ class DeliveryOutcomeSettlement
     {
         $stage = OrderStage::of($order);
 
-        if (in_array($stage, self::OPEN, true)) {
+        if (in_array($stage, self::OPEN, true) || OrderDeliveryOutcome::awaitsCount($order)) {
             return null;
         }
 

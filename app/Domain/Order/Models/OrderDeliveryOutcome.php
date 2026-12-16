@@ -129,6 +129,54 @@ class OrderDeliveryOutcome extends Model
         return array_filter($returned);
     }
 
+    /**
+     * Whether staff counted this partial delivery and the customer kept none of it
+     * (D74): nothing was sold, whatever the courier called it.
+     */
+    public function nothingKept(): bool
+    {
+        return $this->outcome === DeliveryOutcome::PartiallyDelivered
+            && is_array($this->kept_quantities)
+            && array_sum($this->kept_quantities) === 0;
+    }
+
+    /**
+     * Whether this is a partial delivery's count first saved after the profit was
+     * credited (D74): the credit was for the whole order, and what it says now
+     * decides. A count made in time and only confirmed again since, as when its
+     * parcel arrives, is not.
+     */
+    public function countedAfter(?CarbonImmutable $creditedAt): bool
+    {
+        return $creditedAt !== null
+            && $this->outcome === DeliveryOutcome::PartiallyDelivered
+            && $this->kept_quantities !== null
+            && $this->created_at->greaterThan($creditedAt)
+            && self::query()
+                ->where('order_id', $this->order_id)
+                ->where('attempt', $this->attempt)
+                ->where('outcome', DeliveryOutcome::PartiallyDelivered->value)
+                ->whereNotNull('kept_quantities')
+                ->where('created_at', '<=', $creditedAt)
+                ->doesntExist();
+    }
+
+    /**
+     * Whether the order was partly delivered and nobody has recorded how many
+     * units the customer kept (D74): the courier's word alone, or an outcome saved
+     * without them. Nothing is earned on it until somebody does.
+     */
+    public static function awaitsCount(Order $order): bool
+    {
+        if ($order->delivery_status !== OrderDeliveryStatus::PartiallyDelivered || $order->cancelled_at !== null) {
+            return false;
+        }
+
+        $outcome = self::currentFor($order);
+
+        return $outcome === null || $outcome->outcome !== DeliveryOutcome::PartiallyDelivered || $outcome->kept_quantities === null;
+    }
+
     /** The order's current outcome: its latest revision, if staff recorded one. */
     public static function currentFor(Order $order): ?self
     {

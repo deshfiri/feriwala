@@ -3176,3 +3176,34 @@ Files were kept on R2 already (D66), but each one travelled through the server t
 **The bucket has to allow it.** R2 takes a file from a web page only when the bucket's CORS policy names that site. `storage:direct-uploads` finds out by sending a small picture of its own the whole way, and by trying what R2 must refuse (another type, another length, a file changed after it was read). It judges the bucket's answer as a browser does. It runs after every deploy, whenever Storage settings are saved, every hour until it succeeds and daily after that. It adds the rule before the rules the bucket has, where Banij's R2 key may. Where it may not, **Settings → Storage** shows the rule to paste into Cloudflare. Until the bucket allows it, or when a network blocks it, files reach R2 through the server as before, and are not kept there.
 
 **Also put right:** staff reviewing a vendor's batch now see its pictures. They were given an address only the vendor could open.
+
+## D74 — A partial delivery earns nothing until what was kept is recorded (2026-12-16) — **amends D50, D65 and D67**
+
+**Project Owner:** "check the partial delivery profit issue and fix it". A courier can report that part of a parcel was kept, but never how much. Such an order was then treated as delivered in full, and its Partner was paid the profit on every item 24 hours later. Staff could not put it right: a delivery is updated only while it is shipped, and the courier's word had already ended that.
+
+- **No count, no profit.** While nobody has recorded how many units the customer kept, the profit waits for staff and no figure is shown to the Partner as earned. So does the Partner's share of an exchange whose replacement was partly kept (D35). This holds whoever said it was partly delivered: a courier, or staff who moved the status by hand.
+- **Staff record it afterwards.** The order page asks for it in a notice, with one button. It is the only thing that may be recorded on such an order, and only once. The customer may have kept:
+    - **some items:** as D65 and D67 say;
+    - **nothing:** no sale and no profit. On cash on delivery staff enter what was paid for the delivery, and whoever they choose bears the rest (D55). Paid online, the goods are refunded and the delivery charge stays paid;
+    - **everything**, in full or for less money with a reason: nothing comes back, so there is no return charge.
+- **The order stays partly delivered**, whatever the count. The 24 hours still run from the delivery, so a profit recorded later than that is paid at once, and a wholesale price raised after them never makes the Partner owe (D72).
+- **The parcel may come back first.** Units already received back cannot be counted as kept, and the return charge is then due at once.
+- **Paid before anybody counted.** Nothing is taken back by itself. When staff record what was kept, what the Partner was paid beyond it, a profit or an exchange share, is taken back as for a return: from the wallet, or owed until it can be. If less was paid than the kept items cost, that is owed too, as it would have been in time (D65); if what was kept earned more than the whole order did, the rest is paid. The notice says first what was paid. `orders:partial-deliveries` lists these orders and what was paid on them, and writes nothing.
+- **One refund for one count.** Receiving the parcel confirms the same count again and no longer asks for a second refund (D67).
+- **In bulk** such an order is refused, with the reason: what was kept is counted item by item.
+- D65's "recorded without kept quantities" keeps its meaning for the delivery and return charges only. The order page no longer saves a partial delivery without them.
+
+## D75 — Refunds have a screen: decided, then given back (2026-12-16) — **amends D17, D56 and D67**
+
+**Project Owner:** "yes build the refund approval screen next". A refund opened by a partial delivery, a failed delivery or a change to a paid order could be approved nowhere. The customer was not refunded, and the Partner's profit on what was kept waited for ever. A return's refund could be approved on its case, but then sent from nowhere.
+
+- **Partner Finance → Refunds** lists every refund asked for, with what it is for, the order, the payment and the customer. Staff with `payment.view` read it. Those who may are told when a new one waits, and the order and its return case lead to it.
+- **Two steps.** Approving (`payment.approve`) or rejecting with a reason (`payment.reject`) moves no money. An approval can be taken back until the money is sent, or after the gateway turned it down. Giving it back needs `payment.reverse_transaction`, a fresh password and two-factor, as before.
+- **What a customer paid for an order is not judged by the rule on fees (D17).** That rule says by default that nothing may be refunded, so it refused every one of these. Such a refund is owed because of what happened to the order. Approving checks that the money arrived at Banij and that this much of it is left. Fees and top-ups follow D17 as before.
+- **Sent by whoever took the money**, where they take refund instructions: today SSLCommerz, and the wallet for what was paid from it.
+- **By hand where they do not** (EPS today), or where the gateway turned it down: staff give the money back themselves, then record how, with the transaction number if there is one. One transaction number belongs to one refund. From then on it counts exactly as one the gateway confirmed.
+- **Never twice.** While a gateway has a refund, it can be neither sent again nor recorded by hand. One it turned down and then took is followed up like any other. An answer that refuses the request outright counts as turned down, so it can be given back another way; no answer at all does not. A wallet is credited once for one refund, whatever stopped half way.
+- **A cancelled paid order opens its refund.** Until now a storefront customer was told their payment would be refunded and nothing was opened. The order is Refunded once all of it is back. `refunds:missing` lists the orders cancelled before this; it opens a request only for those named, and moves no money. One refused by mistake can be asked for again from its own page.
+- **An undelivered order paid in several payments** (D71) follows all its refunds, and ends only with the last. While one the gateway turned down can still be paid, the order can be neither sent again nor refunded again. Its parcel can still be received after the refund.
+- **A paid order made smaller** (D38): once the difference is given back or refused, the Partner's profit on the rest is paid. If part of the order comes back while nobody has decided that difference, the two are asked for as one.
+- Who sent or recorded it is kept on the refund, beside who approved it.

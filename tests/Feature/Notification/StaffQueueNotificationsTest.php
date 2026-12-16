@@ -178,7 +178,7 @@ it('links each queue to its own review screen', function () {
             'order_return' => route('admin.cases.index', ['type' => 'return']),
             'exchange_case' => route('admin.cases.index', ['type' => 'exchange']),
             'damage_case' => route('admin.cases.index', ['type' => 'damage']),
-            'refund_request' => route('admin.payments.index'),
+            'refund_request' => route('admin.refunds.index', ['status' => 'requested']),
             'website_request' => route('admin.websites.index'),
             'account_deletion' => route('admin.deletions.index'),
             'supplier_deletion' => route('admin.deletions.index'),

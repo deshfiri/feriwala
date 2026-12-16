@@ -11,6 +11,7 @@ use App\Domain\Billing\Enums\RefundStatus;
 use App\Domain\Billing\Models\Payment;
 use App\Domain\Billing\Models\RefundRequest;
 use App\Domain\Billing\Queries\RefundableAmount;
+use App\Domain\Notification\Enums\StaffQueue;
 use App\Domain\Order\Enums\OrderDeliveryStatus;
 use App\Domain\Order\Enums\OrderSource;
 use App\Domain\Order\Enums\UndeliveredRefundStatus;
@@ -21,6 +22,7 @@ use App\Domain\Order\Queries\WholesaleOrderPayments;
 use App\Models\User;
 use App\Support\Money\Money;
 use Illuminate\Database\DatabaseManager;
+use Illuminate\Support\Facades\DB;
 use InvalidArgumentException;
 
 /**
@@ -96,6 +98,7 @@ class RequestUndeliveredRefund
                 'status' => UndeliveredRefundStatus::Requested,
                 'actor_id' => $actor->id,
             ]);
+            $row->requests()->attach(array_map(fn (RefundRequest $opened): int => $opened->id, $refunds));
 
             $this->audit->handle(new AuditEntry(
                 action: 'order.undelivered_refund_requested',
@@ -139,16 +142,29 @@ class RequestUndeliveredRefund
             return __('undelivered.refused.not_undelivered');
         }
 
-        if (OrderUndeliveredRefund::liveFor($order) !== null) {
+        if (OrderUndeliveredRefund::liveFor($order) !== null || $this->anotherIsOpen($order)) {
             return __('undelivered.refused.refund_open');
         }
 
         return null;
     }
 
+    /** A refund of any of the order's payments that is not finished: this one would count its money twice. */
+    protected function anotherIsOpen(Order $order): bool
+    {
+        $payments = $order->source === OrderSource::ErpWholesale
+            ? $this->wholesalePayments->settled($order)->pluck('id')->all()
+            : [$order->payment_id];
+
+        return RefundRequest::query()
+            ->whereIn('payment_id', $payments)
+            ->whereIn('status', [RefundStatus::Requested->value, RefundStatus::Approved->value, RefundStatus::Failed->value])
+            ->exists();
+    }
+
     protected function open(User $actor, Order $order, Payment $payment, Money $amount, string $reason): RefundRequest
     {
-        return RefundRequest::create([
+        $refund = RefundRequest::create([
             'payment_id' => $payment->id,
             'business_account_id' => $payment->business_account_id,
             // "Send my stock to me" paid only its delivery charge (2026-12-15).
@@ -164,6 +180,10 @@ class RequestUndeliveredRefund
             'reason' => __('undelivered.refund_reason', ['order' => $order->reference, 'reason' => $reason]),
             'requested_by' => $actor->id,
         ]);
+
+        DB::afterCommit(fn () => StaffQueue::RefundRequest->announce($refund));
+
+        return $refund;
     }
 
     /**

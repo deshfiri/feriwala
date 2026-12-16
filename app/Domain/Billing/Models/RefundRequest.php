@@ -46,6 +46,8 @@ use RuntimeException;
  * @property string|null $failure_reason
  * @property int|null $wallet_transaction_id
  * @property array<array-key, mixed>|null $evidence
+ * @property int|null $sent_by who sent it, or recorded that it was given back
+ * @property string|null $hand_note how it was given back, when no gateway sent it (D75)
  * @property-read Payment $payment
  * @property-read BusinessAccount $businessAccount
  */
@@ -128,6 +130,30 @@ class RefundRequest extends Model
     public function decidedBy(): BelongsTo
     {
         return $this->belongsTo(User::class, 'decided_by');
+    }
+
+    /**
+     * @return BelongsTo<User, $this>
+     */
+    public function sentBy(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'sent_by');
+    }
+
+    /** The gateway took it and has not said yet whether the money went back. */
+    public function isInFlight(): bool
+    {
+        return $this->status === RefundStatus::Approved && ($this->gateway_refund_reference ?? '') !== '';
+    }
+
+    /**
+     * Whether it can still be refused: no money can have moved for it yet. One sent
+     * and not answered may have.
+     */
+    public function canBeRejected(): bool
+    {
+        return in_array($this->status, [RefundStatus::Requested, RefundStatus::Failed], true)
+            || ($this->status === RefundStatus::Approved && $this->submitted_at === null);
     }
 
     public function isOpen(): bool

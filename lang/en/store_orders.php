@@ -277,6 +277,7 @@ return [
         'dispatch' => 'Your order has been dispatched.',
         'cancelled' => 'Your order was cancelled.',
         'cancelled_refund' => 'Your order was cancelled. Your payment will be refunded.',
+        'refunded' => 'Your payment was refunded.',
     ],
     'axes' => collect([
         ...array_map(fn ($c) => $c->value, OrderFulfillmentStatus::cases()),

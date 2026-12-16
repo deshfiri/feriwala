@@ -276,6 +276,7 @@ return [
         'dispatch' => 'আপনার অর্ডার পাঠানো হয়েছে।',
         'cancelled' => 'আপনার অর্ডার বাতিল হয়েছে।',
         'cancelled_refund' => 'আপনার অর্ডার বাতিল হয়েছে। আপনার পেমেন্ট ফেরত দেওয়া হবে।',
+        'refunded' => 'আপনার পেমেন্ট ফেরত দেওয়া হয়েছে।',
     ],
     'axes' => collect([
         ...array_map(fn ($c) => $c->value, OrderFulfillmentStatus::cases()),

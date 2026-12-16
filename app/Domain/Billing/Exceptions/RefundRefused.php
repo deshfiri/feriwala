@@ -87,6 +87,30 @@ class RefundRefused extends RuntimeException
         ));
     }
 
+    /** The gateway can send it itself, so nobody needs to do it by hand (D75). */
+    public static function sendItInstead(): self
+    {
+        return new self(__('refunds.refused.send_instead'));
+    }
+
+    /** Somebody pressed Send a moment ago, and the gateway is being asked. */
+    public static function beingSent(): self
+    {
+        return new self(__('refunds.refused.being_sent'));
+    }
+
+    /** One reference belongs to one refund, so the same one twice is a slip. */
+    public static function referenceUsed(): self
+    {
+        return new self(__('refunds.refused.reference_used'));
+    }
+
+    /** The gateway took it and has not answered: doing it by hand could pay twice. */
+    public static function stillWithGateway(): self
+    {
+        return new self(__('refunds.refused.in_flight'));
+    }
+
     public static function alreadyInProgress(): self
     {
         return new self('A refund for this payment was already being recorded. Check it before trying again.');

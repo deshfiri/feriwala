@@ -59,6 +59,10 @@ class StorefrontProfitSummary
             default => null,
         };
 
+        // Partly delivered and not counted yet (D74): the figures are still the whole
+        // order's, so none of them is shown as if it were what the sale earned.
+        $uncounted = $profit->status_reason === 'kept_not_recorded';
+
         return [
             'id' => $profit->public_id,
             'order' => ['id' => $order->public_id, 'reference' => $order->reference],
@@ -68,11 +72,11 @@ class StorefrontProfitSummary
             'settlement' => $settlement,
             'description' => $settlement !== null ? (string) __('storefront_profit.partner.settlement.'.$settlement.'_help') : null,
             'reason' => $profit->status_reason === null ? null : $this->reason($profit->status_reason),
-            'profit' => $profit->profit_amount?->jsonSerialize(),
+            'profit' => $uncounted ? null : $profit->profit_amount?->jsonSerialize(),
             'credited' => $profit->netCredited()->jsonSerialize(),
             'reversed' => $profit->reversed_amount->jsonSerialize(),
             'delivered_at' => $profit->delivered_at?->toIso8601String(),
-            'release_at' => $profit->release_at?->toIso8601String(),
+            'release_at' => $uncounted ? null : $profit->release_at?->toIso8601String(),
             'released_at' => $profit->released_at?->toIso8601String(),
             // What the sale left owing, when it came to less than its wholesale price (D72).
             'payable' => $profit->payable === null ? null : [
@@ -90,7 +94,7 @@ class StorefrontProfitSummary
             ],
             'reported_only' => $profit->status === StorefrontProfitStatus::ReportedOnly,
             'payment_method' => $breakdown['payment_method'] ?? ($order->isCashOnDelivery() ? 'cod' : 'online'),
-            'breakdown' => [
+            'breakdown' => $uncounted ? null : [
                 'selling' => $money($breakdown['net_product_selling'] ?? null),
                 'delivery' => $money($breakdown['delivery_charge'] ?? null),
                 'customer_collection' => $money($breakdown['customer_collection'] ?? null),
