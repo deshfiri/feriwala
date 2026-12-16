@@ -247,8 +247,8 @@ it('turns platform staff away, since they have no business account', function ()
     $order = trackingOrder($this->karim);
     $staff = testPlatformStaff(PlatformRole::OrderManager);
 
-    $this->actingAs($staff)->get(route('wholesale.orders.index'))->assertRedirect();
-    $this->actingAs($staff)->get(route('wholesale.orders.show', $order->public_id))->assertRedirect();
+    $this->actingAs($staff)->get(route('wholesale.orders.index'))->assertForbidden();
+    $this->actingAs($staff)->get(route('wholesale.orders.show', $order->public_id))->assertForbidden();
 });
 
 it('opens the orders door once the account has an order, and keeps the orders readable without wholesale', function () {
