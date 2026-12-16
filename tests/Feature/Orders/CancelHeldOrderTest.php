@@ -32,6 +32,7 @@ use App\Domain\Order\Enums\OrderStatusChangeSource;
 use App\Domain\Order\Exceptions\OrderRefused;
 use App\Domain\Order\Exceptions\StoreOrderRefused;
 use App\Domain\Order\Models\Order;
+use App\Domain\Order\Queries\WholesaleOrderTracking;
 use App\Domain\Package\Enums\PackageFeature;
 use App\Domain\Settings\Enums\SettingType;
 use App\Domain\Settings\SettingsRepository;
@@ -102,9 +103,16 @@ function cancelHeldShelf(): array
 }
 
 /** A paid purchase from before 2026-12-14, when every one credited the Partner's stock and was also due to ship. */
-function cancelHeldLegacy(): Order
+function cancelHeldLegacy(bool $free = false): Order
 {
-    $order = wholesaleOpsPayOnline(wholesaleOpsOrder(test()->account, test()->stock, 2, ['wholesale_destination' => null]));
+    $order = wholesaleOpsOrder(test()->account, test()->stock, 2, ['wholesale_destination' => null, ...($free ? ['wholesale_payment_model' => null] : [])]);
+
+    // Before D34 only the delivery was paid for when it was placed, and that could be free.
+    if ($free) {
+        $order->payment->forceFill(['amount' => Money::fromDecimal('0.00')])->save();
+    }
+
+    $order = wholesaleOpsPayOnline($order->refresh());
     $line = $order->items()->sole();
 
     app(PartnerStock::class)->receive(test()->account, $line->product_id, null, 2, new MovementContext(
@@ -244,6 +252,81 @@ describe('a paid wholesale order on hold', function () {
 
         expect(cancelHeldWallet()->total->toDecimal())->toBe('800.00')
             ->and($order->refresh()->payment->status)->toBe(PaymentStatus::Refunded);
+    });
+
+    it('waits for a refund that is approved or was turned down, and closes once all of it went back', function (RefundStatus $unfinished) {
+        websiteTestWallet($this->account, '0.00');
+        $order = cancelHeldPut(wholesaleOpsPayOnline(wholesaleOpsOrder($this->account, $this->stock, 2)));
+        $refund = RefundRequest::query()->create([
+            'payment_id' => $order->payment_id, 'business_account_id' => $this->account->id, 'allocation_type' => 'wholesale_goods',
+            'amount' => Money::fromDecimal('1100.00'), 'currency_code' => 'BDT', 'refundability' => Refundability::Always,
+            'status' => $unfinished, 'reason' => 'The business no longer wants it.',
+        ]);
+
+        cancelHeldByStaff($order)->assertSessionHasErrors(['reason' => __('orders.wholesale_cancel.refund_open')]);
+        expect($order->refresh()->stage)->toBe(OrderStage::OnHold)->and(cancelHeldShelf()['processing'])->toBe(2);
+
+        $refund->forceFill(['status' => RefundStatus::Processed, 'processed_at' => now()])->save();
+        $order->payment->transitionTo(PaymentStatus::Refunded)->save();
+
+        $this->actingAs($this->staff)->get(route('admin.orders.show', $order->public_id))
+            ->assertInertia(fn (Assert $page) => $page->where('can.cancel', true)->where('can.cancel_refund', null)->where('can.cancel_without_refund', true));
+        cancelHeldByStaff($order)->assertSessionHasNoErrors();
+
+        // Given back once, where it already was: the wallet gets nothing more.
+        expect($order->refresh()->status)->toBe(OrderStatus::Refunded)
+            ->and(cancelHeldWallet()->total->toDecimal())->toBe('0.00')
+            ->and(RefundRequest::query()->count())->toBe(1)
+            ->and(cancelHeldShelf())->toBe(['available' => 50, 'reserved' => 0, 'processing' => 0, 'sold' => 0]);
+    })->with(['approved, not sent' => RefundStatus::Approved, 'turned down by the gateway' => RefundStatus::Failed]);
+
+    it('is closed with no refund when it came to nothing, as an order from before D34 could', function () {
+        websiteTestWallet($this->account, '0.00');
+        // Only the delivery was paid for when it was placed, and that was free.
+        $order = wholesaleOpsOrder($this->account, $this->stock, 1, ['wholesale_payment_model' => null]);
+        $order->payment->forceFill(['amount' => Money::fromDecimal('0.00')])->save();
+        $order = wholesaleOpsPayOnline($order->refresh());
+        cancelHeldPacked($order);
+        app(RecordManualCourierStatusUpdate::class)->handle($order->shipments()->sole(), OrderCourierStatus::Cancelled, $this->staff, 'Cancelled with the courier.');
+
+        // As ORD-261026-7E25NJVW stood: it reads Cancelled, is still Paid, and its unit is tied up.
+        expect($order->refresh()->status)->toBe(OrderStatus::Paid)
+            ->and($order->stage)->toBe(OrderStage::Cancelled)
+            ->and(cancelHeldShelf()['processing'])->toBe(1)
+            ->and(Artisan::call('orders:held'))->toBe(0)
+            ->and(Artisan::output())->toContain($order->reference)->toContain('nothing paid')->toContain('can be cancelled');
+
+        $this->artisan('orders:held', ['--apply' => true, '--order' => [$order->reference], '--reason' => CANCEL_HELD_REASON])->assertSuccessful();
+
+        expect($order->refresh()->status)->toBe(OrderStatus::Cancelled)
+            ->and($order->cancelled_at)->not->toBeNull()
+            ->and($order->cancellation_reason)->toBe(CANCEL_HELD_REASON)
+            // Ended: not left reading as on hold, nor as holding stock for the business.
+            ->and($order->hold_reason)->toBeNull()
+            ->and(app(WholesaleOrderTracking::class)->detail($order)['stock']['state'])->toBe('released')
+            ->and(cancelHeldShelf())->toBe(['available' => 50, 'reserved' => 0, 'processing' => 0, 'sold' => 0])
+            ->and(cancelHeldWallet()->total->toDecimal())->toBe('0.00')
+            ->and(RefundRequest::query()->count())->toBe(0);
+
+        // No longer stuck, and a second run moves nothing.
+        Artisan::call('orders:held');
+        expect(Artisan::output())->not->toContain($order->reference);
+        $this->artisan('orders:held', ['--apply' => true, '--order' => [$order->reference], '--reason' => CANCEL_HELD_REASON])->assertFailed();
+        expect(cancelHeldShelf()['available'])->toBe(50);
+    });
+
+    it('ends Cancelled, not Refunded, when it was kept at the warehouse and nobody had paid for it', function () {
+        $order = cancelHeldPut(cancelHeldLegacy(free: true));
+        $this->actingAs($this->staff)->post(route('admin.orders.keep-warehoused', $order->public_id), ['reason' => null])->assertSessionHasNoErrors();
+        expect($order->refresh()->status)->toBe(OrderStatus::Stored);
+
+        cancelHeldByStaff($order->refresh())->assertSessionHasNoErrors();
+
+        expect($order->refresh()->status)->toBe(OrderStatus::Cancelled)
+            ->and(RefundRequest::query()->count())->toBe(0)
+            // Back on Banij's shelf, and no longer the business's.
+            ->and(cancelHeldShelf())->toBe(['available' => 50, 'reserved' => 0, 'processing' => 0, 'sold' => 0])
+            ->and(PartnerStockItem::query()->sole()->available)->toBe(0);
     });
 
     it('is refused while a courier holds its parcel, and cancelled once the parcel is', function () {
