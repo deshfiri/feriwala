@@ -92,9 +92,7 @@ export function AppFrame({
                     className="min-h-[calc(100svh-var(--header-height)-var(--safe-top))] min-w-0 overflow-x-clip lg:rounded-t-2xl lg:border-t lg:border-l"
                 >
                     <ImpersonationBanner />
-                    <NavigationSkeleton mainId={mainId}>
-                        {children}
-                    </NavigationSkeleton>
+                    <NavigationSkeleton>{children}</NavigationSkeleton>
                 </AppContent>
             </div>
         </AppShell>

@@ -188,8 +188,11 @@ it('shows money only to those allowed to see reports, and each area only to its 
         ->assertOk()
         ->assertInertia(fn (Assert $page) => $page
             ->missing('kpis')
+            // Said up front, so no panel is drawn only to be taken away.
+            ->where('has_sales_trend', false)
             ->loadDeferredProps(fn (Assert $loaded) => $loaded
                 ->where('kpis.orders.value', 1)
+                ->missing('charts.trend')
                 ->missing('kpis.gmv_placed')
                 ->missing('kpis.revenue')
                 ->has('panels.customers')
@@ -201,6 +204,7 @@ it('shows money only to those allowed to see reports, and each area only to its 
         ->assertOk()
         ->assertInertia(fn (Assert $page) => $page
             ->where('filters.period', 'last_7_days')
+            ->where('has_sales_trend', true)
             ->loadDeferredProps(fn (Assert $loaded) => $loaded
                 ->where('kpis.gmv_placed.value.amount', '1000.00')
                 ->where('kpis.net_profit.available', false)

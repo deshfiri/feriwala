@@ -1,4 +1,4 @@
-import { Deferred, Head, router } from '@inertiajs/react';
+import { Head, router } from '@inertiajs/react';
 import {
     CheckCircle2,
     Clock,
@@ -7,18 +7,18 @@ import {
     PlaySquare,
     Users,
 } from 'lucide-react';
-import {
-    KpiSkeleton,
-    SimpleList,
-} from '@/components/admin-dashboard/overview-blocks';
+import { SimpleList } from '@/components/admin-dashboard/overview-blocks';
 import NativeSelect from '@/components/forms/native-select';
 import { formatDuration, timeAgo } from '@/components/learning/format';
 import PageContainer from '@/components/page-container';
 import PageHeader from '@/components/page-header';
 import SectionCard from '@/components/section-card';
+import LateSection from '@/components/skeleton/late-section';
+import type { Shape } from '@/components/skeleton/section-skeleton';
 import StatCard, { StatCardGrid } from '@/components/stat-card';
 import { useTranslation } from '@/hooks/use-translation';
 import { analytics } from '@/routes/admin/learning-center';
+import learningReportShape from '@/skeletons/learning-report.json';
 
 type Report = {
     period: string;
@@ -104,7 +104,12 @@ export default function LearningAnalytics({ report, period, periods }: Props) {
                     }
                 />
 
-                <Deferred data="report" fallback={<KpiSkeleton />}>
+                <LateSection
+                    name="learning-report"
+                    shape={learningReportShape as Shape}
+                    data="report"
+                    className="space-y-4 sm:space-y-6"
+                >
                     {report ? (
                         <>
                             <StatCardGrid>
@@ -216,7 +221,7 @@ export default function LearningAnalytics({ report, period, periods }: Props) {
                             </SectionCard>
                         </>
                     ) : null}
-                </Deferred>
+                </LateSection>
             </PageContainer>
         </>
     );

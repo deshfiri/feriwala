@@ -1,4 +1,3 @@
-import { Deferred } from '@inertiajs/react';
 import {
     CircleDollarSign,
     Wallet,
@@ -10,13 +9,14 @@ import DashboardFilterBar from '@/components/admin-dashboard/dashboard-filter-ba
 import MetricCard from '@/components/admin-dashboard/metric-card';
 import {
     DashboardSection,
-    KpiSkeleton,
+    withComparison,
     SalesCharts,
     SimpleList,
 } from '@/components/admin-dashboard/overview-blocks';
-import ChartSkeleton from '@/components/dashboard/chart-skeleton';
 import Panel from '@/components/dashboard/panel';
 import Notice from '@/components/notice';
+import LateSection from '@/components/skeleton/late-section';
+import type { Shape } from '@/components/skeleton/section-skeleton';
 import StatCard, {
     StatCardGrid,
     type StatCardTone,
@@ -30,6 +30,10 @@ import type {
     DashboardOption,
     MetricValue,
 } from '@/types/admin-dashboard';
+import partnerChartsShape from '@/skeletons/partner-charts.json';
+import partnerKpisShape from '@/skeletons/partner-kpis.json';
+import partnerKpisComparedShape from '@/skeletons/partner-kpis-compared.json';
+import partnerListsShape from '@/skeletons/partner-lists.json';
 
 export type PartnerKpis = {
     error?: boolean;
@@ -101,33 +105,33 @@ export default function PartnerOverview({
                     url={dashboard().url}
                 />
 
-                <Deferred data="kpis" fallback={<KpiSkeleton />}>
+                <LateSection
+                    {...withComparison(
+                        'partner-kpis',
+                        {
+                            plain: partnerKpisShape,
+                            compared: partnerKpisComparedShape,
+                        },
+                        filters,
+                    )}
+                    data="kpis"
+                >
                     <Headline kpis={kpis} walletUsable={walletUsable} />
-                </Deferred>
+                </LateSection>
 
-                <Deferred
+                <LateSection
+                    name="partner-charts"
+                    shape={partnerChartsShape as Shape}
                     data="charts"
-                    fallback={
-                        <div className="grid grid-cols-1 gap-4 md:gap-6 lg:grid-cols-3">
-                            <div className="lg:col-span-2">
-                                <ChartSkeleton height={300} />
-                            </div>
-                            <ChartSkeleton height={300} />
-                        </div>
-                    }
                 >
                     <SalesCharts charts={charts} />
-                </Deferred>
+                </LateSection>
             </section>
 
-            <Deferred
+            <LateSection
+                name="partner-lists"
+                shape={partnerListsShape as Shape}
                 data="lists"
-                fallback={
-                    <div className="grid grid-cols-1 gap-4 md:grid-cols-2 md:gap-6">
-                        <ChartSkeleton height={220} />
-                        <ChartSkeleton height={220} />
-                    </div>
-                }
             >
                 {lists &&
                 !lists.error &&
@@ -197,7 +201,7 @@ export default function PartnerOverview({
                         {t('dashboard.admin.widget_error')}
                     </Notice>
                 ) : null}
-            </Deferred>
+            </LateSection>
         </>
     );
 }

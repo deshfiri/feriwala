@@ -2,6 +2,9 @@ import { Link, router } from '@inertiajs/react';
 import { ExternalLink, FileText, ImageOff, Pencil, Tag } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import type { FormEvent, ReactNode } from 'react';
+import Bar from '@/components/skeleton/bar';
+import FetchedSection from '@/components/skeleton/fetched-section';
+import type { Shape } from '@/components/skeleton/section-skeleton';
 import Textarea from '@/components/forms/textarea';
 import MoneyAmount from '@/components/money-amount';
 import Notice from '@/components/notice';
@@ -40,6 +43,7 @@ import type { StoreOrderSteps } from '@/pages/admin/orders/store-order-steps';
 import { quickView } from '@/routes/admin/orders';
 import { print as printInvoices } from '@/routes/admin/orders/invoices';
 import CourierLogo from '@/components/courier/courier-logo';
+import orderQuickViewShape from '@/skeletons/order-quick-view.json';
 
 type Note = { id: string; body: string; author: string; at: string };
 
@@ -232,11 +236,15 @@ export default function OrderQuickView({ orderId, onClose }: Props) {
                 <SheetHeader className="border-b max-sm:pe-14">
                     <SheetTitle className="flex flex-wrap items-center gap-2">
                         <span className="min-w-0 font-mono wrap-anywhere">
-                            {data
-                                ? t('orders.admin.quick_view.title', {
-                                      reference: data.order.reference,
-                                  })
-                                : '—'}
+                            {data ? (
+                                t('orders.admin.quick_view.title', {
+                                    reference: data.order.reference,
+                                })
+                            ) : failed ? (
+                                '—'
+                            ) : (
+                                <Bar words={[11.4]} />
+                            )}
                         </span>
                         {data && (
                             <StatusPill
@@ -246,19 +254,22 @@ export default function OrderQuickView({ orderId, onClose }: Props) {
                         )}
                     </SheetTitle>
                     <SheetDescription>
-                        {data
-                            ? [
-                                  data.order.account,
-                                  t(
-                                      `orders.admin.sources.${data.order.source}`,
-                                  ),
-                                  data.order.website,
-                              ]
-                                  .filter(Boolean)
-                                  .join(' · ')
-                            : failed
-                              ? '—'
-                              : t('orders.admin.quick_view.loading')}
+                        {data ? (
+                            [
+                                data.order.account,
+                                t(`orders.admin.sources.${data.order.source}`),
+                                data.order.website,
+                            ]
+                                .filter(Boolean)
+                                .join(' · ')
+                        ) : failed ? (
+                            '—'
+                        ) : (
+                            <Bar
+                                words={[5, 6, 4]}
+                                label={t('orders.admin.quick_view.loading')}
+                            />
+                        )}
                     </SheetDescription>
                 </SheetHeader>
 
@@ -267,11 +278,6 @@ export default function OrderQuickView({ orderId, onClose }: Props) {
                     aria-live="polite"
                     aria-busy={!data && !failed}
                 >
-                    {!data && !failed && (
-                        <div className="flex justify-center p-10">
-                            <Spinner />
-                        </div>
-                    )}
                     {failed && (
                         <div className="space-y-3 p-4">
                             <Notice
@@ -287,7 +293,15 @@ export default function OrderQuickView({ orderId, onClose }: Props) {
                             </Button>
                         </div>
                     )}
-                    {data && <Body data={data} />}
+                    {!failed && (
+                        <FetchedSection
+                            name="order-quick-view"
+                            shape={orderQuickViewShape as Shape}
+                            content={data}
+                        >
+                            {data && <Body data={data} />}
+                        </FetchedSection>
+                    )}
                 </div>
             </SheetContent>
         </Sheet>

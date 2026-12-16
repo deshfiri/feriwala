@@ -2,6 +2,7 @@ import { Form } from '@inertiajs/react';
 import { REGEXP_ONLY_DIGITS } from 'input-otp';
 import { Check, Copy, ScanLine } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import Bar from '@/components/skeleton/bar';
 import AlertError from '@/components/alert-error';
 import InputError from '@/components/input-error';
 import { Button } from '@/components/ui/button';
@@ -17,7 +18,6 @@ import {
     InputOTPGroup,
     InputOTPSlot,
 } from '@/components/ui/input-otp';
-import { Spinner } from '@/components/ui/spinner';
 import { useAppearance } from '@/hooks/use-appearance';
 import { useClipboard } from '@/hooks/use-clipboard';
 import { useTranslation } from '@/hooks/use-translation';
@@ -91,7 +91,13 @@ function TwoFactorSetupStep({
                                         }}
                                     />
                                 ) : (
-                                    <Spinner />
+                                    <div
+                                        data-skeleton=""
+                                        aria-hidden="true"
+                                        className="aspect-square w-full"
+                                    >
+                                        <div className="sk-b size-full rounded-lg" />
+                                    </div>
                                 )}
                             </div>
                         </div>
@@ -113,8 +119,8 @@ function TwoFactorSetupStep({
                     <div className="flex w-full space-x-2">
                         <div className="border-border flex w-full items-stretch overflow-hidden rounded-xl border">
                             {!manualSetupKey ? (
-                                <div className="bg-muted flex h-full w-full items-center justify-center p-3">
-                                    <Spinner />
+                                <div className="bg-background h-full w-full p-3">
+                                    <Bar words={[14]} />
                                 </div>
                             ) : (
                                 <>

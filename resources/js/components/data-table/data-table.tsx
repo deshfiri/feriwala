@@ -6,7 +6,7 @@ import {
     LayoutList,
     Search,
 } from 'lucide-react';
-import { useState, type ReactNode } from 'react';
+import { useRef, useState, type ReactNode } from 'react';
 import ColumnVisibilityMenu from '@/components/data-table/column-visibility-menu';
 import DataTableCard, {
     cardLayout,
@@ -16,16 +16,16 @@ import DataTableCard, {
 import DataTableFilters from '@/components/data-table/data-table-filters';
 import TablePagination from '@/components/data-table/table-pagination';
 import { useCardMode } from '@/components/data-table/use-card-mode';
+import Traced from '@/components/skeleton/traced';
 import EmptyState from '@/components/states/empty-state';
 import ErrorState from '@/components/states/error-state';
 import PermissionDeniedState from '@/components/states/permission-denied-state';
-import TableSkeleton from '@/components/states/table-skeleton';
 import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
 import { Input } from '@/components/ui/input';
-import { useQueryReloading } from '@/hooks/use-navigation-pending';
 import { useTableQuery } from '@/hooks/use-table-query';
 import { useTranslation } from '@/hooks/use-translation';
+import { useWaitingRows } from '@/hooks/use-waiting-rows';
 import { cn } from '@/lib/utils';
 import type { Column, Paginator, TableState } from '@/types';
 
@@ -68,9 +68,10 @@ const OWN_CHECKBOX_HIDES_OURS =
  * The table behind roughly seventy ERP screens.
  *
  * Covers §33.6 in one place: search, filters, sorting, server-side pagination,
- * column visibility, bulk actions, export, and the loading, empty, error, and
- * permission-denied states. Building it once is what stops seventy screens from
- * each inventing their own half of it.
+ * column visibility, bulk actions, export, and the empty, error, and
+ * permission-denied states. While other rows are on their way, the ones on screen
+ * turn to bars where they stand ({@see useWaitingRows}). Building it once is what
+ * stops seventy screens from each inventing their own half of it.
  *
  * Sorting, searching, and paging are all server round trips (§39). The component
  * holds one page of rows and never filters in the browser, because a browser
@@ -212,7 +213,8 @@ export default function DataTable<T>({
     };
 
     const tiled = Boolean(renderTile) && view === 'tile';
-    const reloading = useQueryReloading();
+    const list = useRef<HTMLDivElement>(null);
+    const waiting = useWaitingRows(list);
 
     // `null` until the width is known: both are drawn and the stylesheet
     // picks; after that, only the one on screen.
@@ -269,57 +271,6 @@ export default function DataTable<T>({
     const body = () => {
         if (state === 'forbidden') return <PermissionDeniedState />;
         if (state === 'error') return <ErrorState onRetry={onRetry} />;
-        if (state === 'loading' || (state === 'ready' && reloading)) {
-            // The page being replaced is the best guide to the one coming: the
-            // same number of rows, in the same view.
-            const placeholderRows =
-                rows.length > 0
-                    ? rows.length
-                    : paginator.per_page > 10
-                      ? 8
-                      : paginator.per_page;
-
-            if (tiled) {
-                return (
-                    <div
-                        role="status"
-                        aria-busy="true"
-                        className={cn('grid p-4', tileGridClassName)}
-                    >
-                        <span className="sr-only">
-                            {t('common.table.loading')}
-                        </span>
-                        {Array.from({ length: placeholderRows }).map(
-                            (_, index) => (
-                                <div
-                                    key={index}
-                                    className="bg-card overflow-hidden rounded-xl border shadow-sm"
-                                >
-                                    <div
-                                        className="bg-muted aspect-square animate-pulse"
-                                        style={{
-                                            animationDelay: `${index * 40}ms`,
-                                        }}
-                                    />
-                                    <div className="space-y-2 p-3">
-                                        <div className="bg-muted h-4 w-3/4 animate-pulse rounded-full" />
-                                        <div className="bg-muted h-3 w-1/2 animate-pulse rounded-full" />
-                                        <div className="bg-muted h-3 w-1/3 animate-pulse rounded-full" />
-                                    </div>
-                                </div>
-                            ),
-                        )}
-                    </div>
-                );
-            }
-
-            return (
-                <TableSkeleton
-                    columns={visibleColumns.length}
-                    rows={placeholderRows}
-                />
-            );
-        }
         if (rows.length === 0) {
             return (
                 emptyState ?? (
@@ -333,8 +284,20 @@ export default function DataTable<T>({
         }
 
         if (tiled && renderTile) {
+            if (waiting?.tiles) {
+                return (
+                    <Traced
+                        trace={waiting.tiles}
+                        className={cn('grid p-4', tileGridClassName)}
+                    />
+                );
+            }
+
             return (
-                <div className={cn('grid p-4', tileGridClassName)}>
+                <div
+                    data-rows="tiles"
+                    className={cn('grid p-4', tileGridClassName)}
+                >
                     {rows.map((row) => {
                         const key = rowKey(row);
                         const isSelected = selection?.selected.has(key);
@@ -371,8 +334,17 @@ export default function DataTable<T>({
         return (
             <>
                 {/* Cards below md: the screen's own, or built from its columns. */}
-                {showCards && (
-                    <div className="divide-border divide-y md:hidden">
+                {showCards && waiting?.cards && (
+                    <Traced
+                        trace={waiting.cards}
+                        className="divide-border divide-y md:hidden"
+                    />
+                )}
+                {showCards && !waiting?.cards && (
+                    <div
+                        data-rows="cards"
+                        className="divide-border divide-y md:hidden"
+                    >
                         {selection && (
                             <CardSelectAll
                                 checked={allOnPageSelected}
@@ -555,67 +527,73 @@ export default function DataTable<T>({
                                 </tr>
                             </thead>
 
-                            <tbody>
-                                {rows.map((row) => {
-                                    const key = rowKey(row);
-                                    const isSelected =
-                                        selection?.selected.has(key);
+                            {waiting?.table ? (
+                                <Traced as="tbody" trace={waiting.table} />
+                            ) : (
+                                <tbody data-rows="table">
+                                    {rows.map((row) => {
+                                        const key = rowKey(row);
+                                        const isSelected =
+                                            selection?.selected.has(key);
 
-                                    return (
-                                        <tr
-                                            key={key}
-                                            data-selected={
-                                                isSelected || undefined
-                                            }
-                                            className="group/tr border-border hover:bg-surface-hover data-[selected]:bg-brand-subtle border-b transition-colors last:border-b-0"
-                                        >
-                                            {selection && (
-                                                <td
-                                                    className={cn(
-                                                        'h-(--table-row-height) py-2',
-                                                        CELL_X,
-                                                    )}
-                                                >
-                                                    <Checkbox
-                                                        checked={isSelected}
-                                                        onCheckedChange={() =>
-                                                            toggleRow(row)
-                                                        }
-                                                        aria-label="Select row"
-                                                    />
-                                                </td>
-                                            )}
+                                        return (
+                                            <tr
+                                                key={key}
+                                                data-selected={
+                                                    isSelected || undefined
+                                                }
+                                                className="group/tr border-border hover:bg-surface-hover data-[selected]:bg-brand-subtle border-b transition-colors last:border-b-0"
+                                            >
+                                                {selection && (
+                                                    <td
+                                                        className={cn(
+                                                            'h-(--table-row-height) py-2',
+                                                            CELL_X,
+                                                        )}
+                                                    >
+                                                        <Checkbox
+                                                            checked={isSelected}
+                                                            onCheckedChange={() =>
+                                                                toggleRow(row)
+                                                            }
+                                                            aria-label="Select row"
+                                                        />
+                                                    </td>
+                                                )}
 
-                                            {visibleColumns.map((column) => (
-                                                <td
-                                                    key={column.key}
-                                                    className={cn(
-                                                        'h-(--table-row-height) py-2 align-middle',
-                                                        CELL_X,
-                                                        column.align ===
-                                                            'end' &&
-                                                            'text-right tabular-nums',
-                                                        column.priority ===
-                                                            'secondary' &&
-                                                            'hidden lg:table-cell',
-                                                        column.priority ===
-                                                            'tertiary' &&
-                                                            'hidden xl:table-cell',
-                                                        column.key ===
-                                                            pinnedKey &&
-                                                            cn(
-                                                                PINNED,
-                                                                'bg-card group-hover/tr:bg-surface-hover group-data-[selected]/tr:bg-brand-subtle',
-                                                            ),
-                                                    )}
-                                                >
-                                                    {column.cell(row)}
-                                                </td>
-                                            ))}
-                                        </tr>
-                                    );
-                                })}
-                            </tbody>
+                                                {visibleColumns.map(
+                                                    (column) => (
+                                                        <td
+                                                            key={column.key}
+                                                            className={cn(
+                                                                'h-(--table-row-height) py-2 align-middle',
+                                                                CELL_X,
+                                                                column.align ===
+                                                                    'end' &&
+                                                                    'text-right tabular-nums',
+                                                                column.priority ===
+                                                                    'secondary' &&
+                                                                    'hidden lg:table-cell',
+                                                                column.priority ===
+                                                                    'tertiary' &&
+                                                                    'hidden xl:table-cell',
+                                                                column.key ===
+                                                                    pinnedKey &&
+                                                                    cn(
+                                                                        PINNED,
+                                                                        'bg-card group-hover/tr:bg-surface-hover group-data-[selected]/tr:bg-brand-subtle',
+                                                                    ),
+                                                            )}
+                                                        >
+                                                            {column.cell(row)}
+                                                        </td>
+                                                    ),
+                                                )}
+                                            </tr>
+                                        );
+                                    })}
+                                </tbody>
+                            )}
                         </table>
                     </div>
                 )}
@@ -639,7 +617,16 @@ export default function DataTable<T>({
     const columnsToggleable = columns.some((column) => !column.alwaysVisible);
 
     return (
-        <div className="bg-card overflow-hidden rounded-xl border shadow-sm">
+        <div
+            ref={list}
+            aria-busy={waiting !== null || undefined}
+            className="bg-card overflow-hidden rounded-xl border shadow-sm"
+        >
+            {waiting && (
+                <p role="status" className="sr-only">
+                    {t('common.table.loading')}
+                </p>
+            )}
             <div
                 data-slot="data-table-toolbar"
                 className={cn(
