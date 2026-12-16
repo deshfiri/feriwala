@@ -248,7 +248,7 @@ class CancelPaidWholesaleOrder
             }
 
             // Back on sale in the warehouse that has them, wherever staff moved them.
-            $this->stock->handle($locked, $actor, $reason, $this->partnerPurchases->keptAt($locked));
+            $this->stock->handle($locked, $actor, $reason, $this->partnerPurchases->movedUnits($locked));
 
             if ($byStaff || $locked->shipsPartnerStock()) {
                 $this->stopFulfilment($locked, $actor, $reason, $byStaff);
