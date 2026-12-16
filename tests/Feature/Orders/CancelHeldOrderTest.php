@@ -101,6 +101,47 @@ function cancelHeldShelf(): array
     return ['available' => $stock->available, 'reserved' => $stock->reserved, 'processing' => $stock->processing, 'sold' => $stock->sold];
 }
 
+/** A paid purchase from before 2026-12-14, when every one credited the Partner's stock and was also due to ship. */
+function cancelHeldLegacy(): Order
+{
+    $order = wholesaleOpsPayOnline(wholesaleOpsOrder(test()->account, test()->stock, 2, ['wholesale_destination' => null]));
+    $line = $order->items()->sole();
+
+    app(PartnerStock::class)->receive(test()->account, $line->product_id, null, 2, new MovementContext(
+        reason: 'Wholesale purchase, before the store-or-deliver choice', sourceType: 'order_item', sourceId: $line->id,
+        idempotencyKey: ReversePartnerPurchase::creditKey($line),
+    ));
+
+    return $order;
+}
+
+/** A customer's order on the business's own website, cash on delivery. */
+function cancelHeldCustomerOrder(int $units): Order
+{
+    $total = (2600 * $units).'.00';
+    app(SettingsRepository::class)->define(CodTerms::ENABLED, 'orders', SettingType::Boolean, true);
+    websiteTestFee(FeeType::WebsiteDelivery, 0);
+    test()->account->forceFill(['account_type' => AccountType::NonConditional])->save();
+    $website = Website::factory()->forAccount(test()->account)->active()->create(['sms_verification_enabled' => false]);
+    WebsiteProduct::create([
+        'website_id' => $website->id, 'business_account_id' => test()->account->id, 'product_id' => test()->stock->product_id,
+        'status' => WebsiteProductStatus::Published, 'sync_status' => WebsiteSyncStatus::Pending, 'currency_code' => 'BDT',
+        'price' => Money::fromDecimal('2600.00', Currency::BDT), 'published_at' => now(),
+    ]);
+    $money = fn (string $amount) => Money::fromDecimal($amount, Currency::BDT);
+    $address = ['line1' => 'House 12', 'city' => 'Dhaka', 'country' => 'BD'];
+    [$order] = app(PlaceWebsiteOrder::class)->handle($website, new WebsiteOrderSubmission(
+        deliveryLocation: deliveryTestLocation(), reference: 'SF-HELD-'.Str::upper(Str::random(6)), idempotencyKey: (string) Str::uuid(),
+        customer: new WebsiteCustomerDetails(name: 'Ayesha Rahman', mobile: '+8801712345678'),
+        shippingAddress: $address, billingAddress: $address,
+        items: [['sku' => test()->stock->product->sku, 'quantity' => $units]], claimedUnitPrices: [$money('2600.00')],
+        claimedTotals: ['subtotal' => $money($total), 'discount' => $money('0.00'), 'shipping' => $money('0.00'), 'tax' => $money('0.00'), 'grand_total' => $money($total)],
+        paymentMethod: 'cod',
+    ));
+
+    return $order->refresh();
+}
+
 /** Take a paid order on to packed, with a parcel staff recorded by hand. */
 function cancelHeldPacked(Order $order): void
 {
@@ -249,17 +290,11 @@ describe('a paid wholesale order on hold', function () {
 
     it('takes back a purchase from before the store-or-deliver choice from the Partner\'s stock, unless it was used', function () {
         websiteTestWallet($this->account, '0.00');
-        $order = wholesaleOpsPayOnline(wholesaleOpsOrder($this->account, $this->stock, 2, ['wholesale_destination' => null]));
-        $line = $order->items()->sole();
-        // Before 2026-12-14 every paid purchase credited the Partner's stock.
-        app(PartnerStock::class)->receive($this->account, $line->product_id, null, 2, new MovementContext(
-            reason: 'Wholesale purchase, before the store-or-deliver choice', sourceType: 'order_item', sourceId: $line->id,
-            idempotencyKey: ReversePartnerPurchase::creditKey($line),
-        ));
-        cancelHeldPut($order);
+        $order = cancelHeldPut(cancelHeldLegacy());
         $sold = app(StockReservations::class)->reserveFromPartner($this->account, $this->stock->product, null, 1, ReservationKind::CashOnDelivery, 'HELD-BY-A-CUSTOMER');
 
-        cancelHeldByStaff($order)->assertSessionHasErrors(['reason' => __('orders.wholesale_cancel.stock_in_use_staff')]);
+        // How many, and what to do instead: it can be ended as the business's own stock.
+        cancelHeldByStaff($order)->assertSessionHasErrors(['reason' => __('orders.wholesale_cancel.stock_in_use_staff', ['used' => 1, 'bought' => 2]).' '.__('orders.wholesale_cancel.stock_in_use_keep')]);
         expect(cancelHeldWallet()->total->toDecimal())->toBe('0.00')->and($order->refresh()->stage)->toBe(OrderStage::OnHold);
 
         app(StockReservations::class)->release($sold, 'The customer cancelled.');
@@ -268,6 +303,82 @@ describe('a paid wholesale order on hold', function () {
         expect(PartnerStockItem::query()->sole()->available)->toBe(0)
             ->and(cancelHeldWallet()->total->toDecimal())->toBe('1100.00')
             ->and(cancelHeldShelf()['available'])->toBe(50);
+    });
+});
+
+describe('a paid purchase held before anybody worked on it', function () {
+    it('is released back to where it was, and can then be worked on', function () {
+        $order = wholesaleOpsPayOnline(wholesaleOpsOrder($this->account, $this->stock, 2));
+        expect($order->fulfillment_status)->toBe(OrderFulfillmentStatus::PendingReview);
+        $stage = $order->stage;
+
+        cancelHeldPut($order);
+        $this->actingAs($this->staff)->post(route('admin.orders.hold.release', $order->public_id))->assertSessionHasNoErrors()->assertRedirect();
+
+        expect($order->refresh()->fulfillment_status)->toBe(OrderFulfillmentStatus::PendingReview)
+            ->and($order->stage)->toBe($stage)
+            ->and($order->held_at)->toBeNull()
+            ->and($order->hold_resume)->toBeNull();
+
+        app(AdvanceOrderFulfilmentStatus::class)->handle($order, OrderFulfillmentStatus::SourceAllocationPending, $this->staff);
+        expect($order->refresh()->fulfillment_status)->toBe(OrderFulfillmentStatus::SourceAllocationPending);
+    });
+
+    it('can be held and released at every step it can be held at', function (OrderFulfillmentStatus $step) {
+        expect($step->transitionsTo())->toContain(OrderFulfillmentStatus::OnHold)
+            ->and(OrderFulfillmentStatus::OnHold->transitionsTo())->toContain($step);
+    })->with(fn () => array_filter(OrderFulfillmentStatus::cases(), fn (OrderFulfillmentStatus $step) => in_array(OrderFulfillmentStatus::OnHold, $step->transitionsTo(), true)));
+
+    it('from before the store-or-deliver choice is ended as Warehoused by staff, with nothing shipped or refunded', function () {
+        websiteTestWallet($this->account, '0.00');
+        $order = cancelHeldPut(cancelHeldLegacy());
+        app(StockReservations::class)->reserveFromPartner($this->account, $this->stock->product, null, 1, ReservationKind::CashOnDelivery, 'HELD-BY-A-CUSTOMER');
+
+        $this->actingAs($this->staff)->getJson(route('admin.orders.quick-view', $order->public_id))
+            ->assertJsonPath('order_actions.keep', route('admin.orders.keep-warehoused', $order->public_id));
+
+        $this->post(route('admin.orders.keep-warehoused', $order->public_id), ['reason' => null])->assertSessionHasNoErrors()
+            ->assertInertiaFlash('toast.message', __('orders.keep_warehoused.done', ['reference' => $order->reference]));
+
+        $order->refresh();
+
+        expect($order->status)->toBe(OrderStatus::Stored)
+            ->and($order->stage)->toBe(OrderStage::Stored)
+            ->and($order->held_at)->toBeNull()
+            ->and($order->hold_reason)->toBeNull()
+            ->and($order->payment->status)->toBe(PaymentStatus::Paid)
+            ->and(cancelHeldWallet()->total->toDecimal())->toBe('0.00')
+            // The business keeps its units; Banij's own are recorded as sold to it.
+            ->and(PartnerStockItem::query()->sole()->available)->toBe(1)
+            ->and(cancelHeldShelf())->toBe(['available' => 48, 'reserved' => 0, 'processing' => 0, 'sold' => 2])
+            ->and($order->statusHistory()->reorder()->latest('id')->first()->changed_by)->toBe($this->staff->id);
+
+        // Once: it is no longer offered, and a repeat changes nothing.
+        $this->getJson(route('admin.orders.quick-view', $order->public_id))->assertJsonPath('order_actions.keep', null);
+        $this->post(route('admin.orders.keep-warehoused', $order->public_id))->assertSessionHasNoErrors();
+        expect(cancelHeldShelf()['sold'])->toBe(2);
+    });
+
+    it('is not ended that way when it was placed with the choice, nor by those who may not move orders', function () {
+        $order = cancelHeldPut(wholesaleOpsPayOnline(wholesaleOpsOrder($this->account, $this->stock, 2)));
+
+        $this->actingAs($this->staff)->getJson(route('admin.orders.quick-view', $order->public_id))->assertJsonPath('order_actions.keep', null);
+        $this->post(route('admin.orders.keep-warehoused', $order->public_id))->assertSessionHasErrors(['reason' => __('orders.keep_warehoused.refused')]);
+        expect($order->refresh()->stage)->toBe(OrderStage::OnHold);
+
+        $this->actingAs($this->account->owner)->post(route('admin.orders.keep-warehoused', $order->public_id));
+        expect($order->refresh()->stage)->toBe(OrderStage::OnHold);
+    });
+
+    it('names the customer orders its units are in when it cannot be cancelled', function () {
+        $order = cancelHeldPut(cancelHeldLegacy());
+        $customers = cancelHeldCustomerOrder(1);
+        expect($customers->items()->sole()->stockReservation->isPartnerSourced())->toBeTrue();
+
+        expect(app(CancelPaidWholesaleOrder::class)->blockerForStaff($order))
+            ->toContain($customers->reference)->toContain('1 of its 2 units')
+            // Every word filled in, in both languages.
+            ->not->toMatch('/:[a-z]+/');
     });
 });
 
@@ -319,26 +430,7 @@ describe('an unpaid order on hold', function () {
 
 describe('a storefront order on hold', function () {
     beforeEach(function () {
-        app(SettingsRepository::class)->define(CodTerms::ENABLED, 'orders', SettingType::Boolean, true);
-        websiteTestFee(FeeType::WebsiteDelivery, 0);
-        $this->account->forceFill(['account_type' => AccountType::NonConditional])->save();
-        $this->website = Website::factory()->forAccount($this->account)->active()->create(['sms_verification_enabled' => false]);
-        WebsiteProduct::create([
-            'website_id' => $this->website->id, 'business_account_id' => $this->account->id, 'product_id' => $this->stock->product_id,
-            'status' => WebsiteProductStatus::Published, 'sync_status' => WebsiteSyncStatus::Pending, 'currency_code' => 'BDT',
-            'price' => Money::fromDecimal('2600.00', Currency::BDT), 'published_at' => now(),
-        ]);
-        $money = fn (string $amount) => Money::fromDecimal($amount, Currency::BDT);
-        $address = ['line1' => 'House 12', 'city' => 'Dhaka', 'country' => 'BD'];
-        [$order] = app(PlaceWebsiteOrder::class)->handle($this->website, new WebsiteOrderSubmission(
-            deliveryLocation: deliveryTestLocation(), reference: 'SF-HELD-'.Str::upper(Str::random(6)), idempotencyKey: (string) Str::uuid(),
-            customer: new WebsiteCustomerDetails(name: 'Ayesha Rahman', mobile: '+8801712345678'),
-            shippingAddress: $address, billingAddress: $address,
-            items: [['sku' => $this->stock->product->sku, 'quantity' => 2]], claimedUnitPrices: [$money('2600.00')],
-            claimedTotals: ['subtotal' => $money('5200.00'), 'discount' => $money('0.00'), 'shipping' => $money('0.00'), 'tax' => $money('0.00'), 'grand_total' => $money('5200.00')],
-            paymentMethod: 'cod',
-        ));
-        $this->order = cancelHeldPut($order->refresh());
+        $this->order = cancelHeldPut(cancelHeldCustomerOrder(2));
     });
 
     it('is cancelled by staff from the order page, and its units go back on sale', function () {
