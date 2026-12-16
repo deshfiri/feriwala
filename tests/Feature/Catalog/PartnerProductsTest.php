@@ -313,7 +313,7 @@ describe('the wallet quick view', function () {
         $this->getJson(route('wallet.quick-view'))->assertUnauthorized();
 
         $this->actingAs(testPlatformStaff(PlatformRole::FinanceManager))
-            ->getJson(route('wallet.quick-view'))->assertRedirect();
+            ->getJson(route('wallet.quick-view'))->assertForbidden();
     });
 });
 
