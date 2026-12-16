@@ -719,6 +719,7 @@ describe('what a wider review found', function () {
 
         $allocate(wholesaleChangeLine());
         expect(fn () => wholesaleChangeByStaff(null, ['discount' => '100.00']))->toThrow(fn (OrderRevisionRefused $refused) => expect($refused->refusal)->toBe('line_source_arranged'))
+            ->and(fn () => wholesaleChangeByStaff([[wholesaleChangeLine(), 9, '480.00']]))->toThrow(fn (OrderRevisionRefused $refused) => expect($refused->refusal)->toBe('line_source_arranged'))
             ->and(wholesaleChangeByPartner([[wholesaleChangeLine(), 7]])->revision_number)->toBe(2);
     });
 
@@ -756,6 +757,13 @@ describe('what a wider review found', function () {
         expect(wholesaleChangeState()['lines'])->toBe(['5 × 500.00', '2 × 500.00'])
             ->and(StockAllocation::query()->sole()->quantity)->toBe(0)
             ->and($this->stock->refresh()->available)->toBe(33);
+
+        // Staff set a price and add one in the same save: still two places, one price.
+        $lines = $this->order->refresh()->items()->orderBy('line_number')->get();
+        wholesaleChangeByStaff([[$lines[0], 6, '480.00'], [$lines[1], 2]]);
+        expect(wholesaleChangeState()['lines'])->toEqualCanonicalizing(['2 × 500.00', '5 × 480.00', '1 × 480.00'])
+            ->and(StockAllocation::query()->sole()->quantity)->toBe(0)
+            ->and($this->stock->refresh()->available)->toBe(32);
     });
 
     it('asks for nothing when only an address is corrected on an order not paid yet', function () {

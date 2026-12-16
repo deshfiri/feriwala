@@ -255,8 +255,8 @@ const searchUrlFor = (base: string) => (term: string) =>
  */
 export default function OrderEditorDialog({
     reference,
-    details,
-    amend,
+    details: currentDetails,
+    amend: currentAmend,
     can,
     urls,
     staff = false,
@@ -291,6 +291,14 @@ export default function OrderEditorDialog({
     const open = openProp ?? ownOpen;
     const setOpen = (next: boolean) =>
         onOpenChange ? onOpenChange(next) : setOwnOpen(next);
+    // The order as the person sees it here: taken when the editor opens, and held
+    // until it opens again. The page behind may move on to a newer version; what is
+    // compared and sent stays against this one, so saving over somebody else's
+    // change is refused every time, never only the first.
+    const [{ details, amend }, setStart] = useState({
+        details: currentDetails,
+        amend: currentAmend,
+    });
     const [tab, setTab] = useState<Tab>('customer');
     const [customer, setCustomer] = useState<Fields>(
         details.form.customer ?? {},
@@ -337,17 +345,21 @@ export default function OrderEditorDialog({
     const canDelivery = hasLines && can.edit_delivery;
 
     const reset = () => {
-        setCustomer(details.form.customer ?? {});
-        setShipping(details.form.shipping_address ?? {});
-        setBilling(details.form.billing_address ?? {});
-        setNote(details.form.customer_note ?? '');
-        setLines(initialLines(amend));
-        setDiscount(amend?.discount ?? '0.00');
-        setDelivery(amend?.delivery ?? '0.00');
-        setExtra(extraStart?.amount ?? '0.00');
-        setExtraLabel(extraStart?.label ?? '');
+        const from = { details: currentDetails, amend: currentAmend };
+        const charge = currentAmend?.extra_charge ?? null;
+        setStart(from);
+        setCustomer(from.details.form.customer ?? {});
+        setShipping(from.details.form.shipping_address ?? {});
+        setBilling(from.details.form.billing_address ?? {});
+        setNote(from.details.form.customer_note ?? '');
+        setLines(initialLines(from.amend));
+        setDiscount(from.amend?.discount ?? '0.00');
+        setDelivery(from.amend?.delivery ?? '0.00');
+        setExtra(charge?.amount ?? '0.00');
+        setExtraLabel(charge?.label ?? '');
         setRound((value) => value + 1);
         setPreview(null);
+        setPreviewedFor(null);
         setTab('customer');
         form.setData({
             reason: '',
@@ -359,8 +371,7 @@ export default function OrderEditorDialog({
     };
 
     // It starts from the order as it stands each time it opens, so a save before
-    // never comes back. While it is open nothing typed is touched: if somebody
-    // else changes the order meanwhile, saving is refused and says so here.
+    // never comes back. While it is open, nothing typed is touched.
     const wasOpen = useRef(open);
     useLayoutEffect(() => {
         if (open && !wasOpen.current) {
@@ -616,8 +627,10 @@ export default function OrderEditorDialog({
             onSuccess: () => setOpen(false),
             onError: (failed: Record<string, string>) => {
                 // The figures on screen are no longer the server's: ask again.
+                // They stay until the answer is in, so a method chosen to pay with, or
+                // an address typed for it, is kept; nothing is sent meanwhile.
                 if (amend?.settles_at_once === true) {
-                    setPreview(null);
+                    setPreviewedFor(null);
                     setAttempt((value) => value + 1);
                 }
 

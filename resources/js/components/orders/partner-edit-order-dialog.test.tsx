@@ -191,7 +191,7 @@ describe("the business's Edit order", () => {
         expect(screen.queryByDisplayValue('Khalid Walid')).toBeNull();
     });
 
-    it('keeps what was typed when somebody else changes the order meanwhile', () => {
+    it('never saves over what somebody else changed while it was open', async () => {
         const { rerender } = render(
             <PartnerEditOrderDialog editor={editor()} reference="ORD-1" />,
         );
@@ -201,17 +201,41 @@ describe("the business's Edit order", () => {
         fireEvent.change(screen.getByDisplayValue('Khalid Walid'), {
             target: { value: 'Karim Receiver' },
         });
+        writeReason('The customer gave another name.');
 
-        rerender(
-            <PartnerEditOrderDialog
-                editor={{ ...editor(), number: 3 }}
-                reference="ORD-1"
-            />,
-        );
+        // Meanwhile: another address, another discount and another product.
+        const newer = editor();
+        newer.number = 3;
+        newer.form.shipping_address = { line1: 'Uttara 7' };
 
-        // Still open, so a refused save can say why.
-        expect(screen.getByRole('dialog')).toBeInTheDocument();
+        if (newer.amend) {
+            newer.amend.discount = '50.00';
+            newer.amend.lines.push({
+                ...newer.amend.lines[0],
+                id: 'LINE2',
+                sku: 'FW-2',
+            });
+        }
+
+        rerender(<PartnerEditOrderDialog editor={newer} reference="ORD-1" />);
+
+        // Still open with what was typed, and saved against the order it was typed on:
+        // the server refuses that, the second time as the first.
         expect(screen.getByDisplayValue('Karim Receiver')).toBeInTheDocument();
+        await act(async () => {
+            await vi.advanceTimersByTimeAsync(1000);
+        });
+        await act(async () => {
+            fireEvent.click(screen.getByText('orders.amend.save'));
+        });
+
+        expect(transformed).toMatchObject({
+            base_revision: 2,
+            customer: { name: 'Karim Receiver' },
+        });
+        expect(transformed).not.toHaveProperty('shipping_address');
+        expect(transformed).not.toHaveProperty('discount');
+        expect(transformed).not.toHaveProperty('lines');
     });
 
     it("is Banij staff's editor without the staff-only parts", () => {
